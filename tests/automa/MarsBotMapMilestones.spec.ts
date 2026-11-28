@@ -344,7 +344,7 @@ describe('MarsBot map milestones and awards', () => {
 
     function newUtopiaGame(seed: number): IGame {
       const player = TestPlayer.BLUE.newPlayer();
-      return Game.newInstance('game-id', [player], player, 'spectator-id', {automa: true, boardName: BoardName.UTOPIA_PLANITIA}, new SeededRandom(seed));
+      return Game.newInstance('game-id', [player], player.id, 'spectator-id', {automa: true, boardName: BoardName.UTOPIA_PLANITIA}, new SeededRandom(seed));
     }
 
     it('Terra Cimmeria swaps Planetologist without Venus Next', () => {

@@ -32,7 +32,7 @@ type Setup = {
   placer: MarsBotTilePlacer,
 };
 
-const COSTLY_BONUSES = [SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE_4MC, SpaceBonus.COLONY, SpaceBonus.DELEGATE];
+const COSTLY_BONUSES = [SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE, SpaceBonus.COLONY, SpaceBonus.DELEGATE];
 
 function setup(boardName: BoardName, options: Partial<TestGameOptions> = {}): Setup {
   const [game] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName, ...options});
@@ -573,7 +573,7 @@ describe('MarsBot special placement hexes', () => {
     let northPole: Space;
     beforeEach(() => {
       s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
-      northPole = s.game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE_4MC))!;
+      northPole = s.game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE))!;
     });
 
     function rival(): Space {

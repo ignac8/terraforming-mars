@@ -46,7 +46,7 @@ describe('MarsBot final greenery', () => {
 
   it('does not trigger the Vastitas Borealis north pole', () => {
     const {game, marsBot} = setup(BoardName.VASTITAS_BOREALIS_NOVA);
-    const northPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE_4MC))!;
+    const northPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE))!;
     marsBot.megacredits = 10;
     endGame(game);
     const temperature = game.getTemperature();
