@@ -26,7 +26,7 @@ describe('player passwords', () => {
     res = new MockResponse();
     player = TestPlayer.BLACK.newPlayer();
     opponent = TestPlayer.BLUE.newPlayer();
-    game = Game.newInstance('gameid', [player, opponent], player, 'spectatorid', {playerPasswords: true});
+    game = Game.newInstance('gameid', [player, opponent], player.id, 'spectatorid', {playerPasswords: true});
     await scaffolding.ctx.gameLoader.add(game);
   });
 
@@ -220,7 +220,7 @@ describe('player passwords', () => {
   it('the option off leaves no seat claimed', async () => {
     const solitary = TestPlayer.RED.newPlayer();
     const other = TestPlayer.GREEN.newPlayer();
-    const openGame = Game.newInstance('gameid2', [solitary, other], solitary, 'spectatorid2', {playerPasswords: false});
+    const openGame = Game.newInstance('gameid2', [solitary, other], solitary.id, 'spectatorid2', {playerPasswords: false});
     await scaffolding.ctx.gameLoader.add(openGame);
 
     scaffolding.url = '/api/player?id=' + solitary.id;
@@ -232,7 +232,7 @@ describe('player passwords', () => {
 
   it('a solo game needs no password', async () => {
     const soloPlayer = TestPlayer.RED.newPlayer();
-    const soloGame = Game.newInstance('gameid3', [soloPlayer], soloPlayer, 'spectatorid3', {playerPasswords: true});
+    const soloGame = Game.newInstance('gameid3', [soloPlayer], soloPlayer.id, 'spectatorid3', {playerPasswords: true});
     await scaffolding.ctx.gameLoader.add(soloGame);
 
     scaffolding.url = '/api/player?id=' + soloPlayer.id;

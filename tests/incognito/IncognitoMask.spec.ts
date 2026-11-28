@@ -58,7 +58,7 @@ describe('IncognitoMask', () => {
     const viewerMask = (idSuffix: string) => {
       const viewer = TestPlayer.BLUE.newPlayer({name: 'player1', idSuffix});
       const players = [viewer, TestPlayer.RED.newPlayer({name: 'player2'}), TestPlayer.YELLOW.newPlayer({name: 'player3'})];
-      const game = Game.newInstance('game-id', players, viewer, 'spectator-id', {incognito: true});
+      const game = Game.newInstance('game-id', players, viewer.id, 'spectator-id', {incognito: true});
       return incognitoMask(game, viewer.id);
     };
 

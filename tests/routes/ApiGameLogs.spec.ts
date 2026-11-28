@@ -161,7 +161,7 @@ describe('ApiGameLogs', () => {
       const players = [yellowPlayer, orangePlayer, bluePlayer];
       const playerUnderTest = players[entry.idx];
 
-      const game = Game.newInstance('game-id', players, yellowPlayer, 'spectatorid');
+      const game = Game.newInstance('game-id', players, yellowPlayer.id, 'spectatorid');
       await scaffolding.ctx.gameLoader.add(game);
 
       // Remove logs to-date to simplify the test
@@ -184,7 +184,7 @@ describe('ApiGameLogs', () => {
   it('judge logs include private lines tagged with their owner', async () => {
     const yellowPlayer = TestPlayer.YELLOW.newPlayer();
     const orangePlayer = TestPlayer.ORANGE.newPlayer();
-    const game = Game.newInstance('game-id', [yellowPlayer, orangePlayer], yellowPlayer, 'spectatorid', {judgeLink: true});
+    const game = Game.newInstance('game-id', [yellowPlayer, orangePlayer], yellowPlayer.id, 'spectatorid', {judgeLink: true});
     await scaffolding.ctx.gameLoader.add(game);
 
     game.gameLog.length = 0;
@@ -211,7 +211,7 @@ describe('ApiGameLogs', () => {
     beforeEach(async () => {
       yellowPlayer = TestPlayer.YELLOW.newPlayer();
       orangePlayer = TestPlayer.ORANGE.newPlayer();
-      game = Game.newInstance('game-id', [yellowPlayer, orangePlayer], yellowPlayer, 'spectatorid', {judgeLink: true});
+      game = Game.newInstance('game-id', [yellowPlayer, orangePlayer], yellowPlayer.id, 'spectatorid', {judgeLink: true});
       await scaffolding.ctx.gameLoader.add(game);
       game.gameLog.length = 0;
       game.log('Generation ${0}', (b) => b.forNewGeneration().number(1));
@@ -272,7 +272,7 @@ describe('ApiGameLogs', () => {
   it('judge logs refuse a wrong password once the judge password is claimed', async () => {
     const yellowPlayer = TestPlayer.YELLOW.newPlayer();
     const orangePlayer = TestPlayer.ORANGE.newPlayer();
-    const game = Game.newInstance('game-id', [yellowPlayer, orangePlayer], yellowPlayer, 'spectatorid', {judgeLink: true});
+    const game = Game.newInstance('game-id', [yellowPlayer, orangePlayer], yellowPlayer.id, 'spectatorid', {judgeLink: true});
     game.judgePassword = 'secret';
     await scaffolding.ctx.gameLoader.add(game);
 

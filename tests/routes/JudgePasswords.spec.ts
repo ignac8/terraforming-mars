@@ -21,7 +21,7 @@ describe('judge passwords', () => {
     res = new MockResponse();
     player = TestPlayer.BLACK.newPlayer();
     opponent = TestPlayer.BLUE.newPlayer();
-    game = Game.newInstance('gameid', [player, opponent], player, 'spectatorid', {judgeLink: true});
+    game = Game.newInstance('gameid', [player, opponent], player.id, 'spectatorid', {judgeLink: true});
     await scaffolding.ctx.gameLoader.add(game);
   });
 
@@ -126,7 +126,7 @@ describe('judge passwords', () => {
 
   it('a solo game still requires the password', async () => {
     const solo = TestPlayer.GREEN.newPlayer();
-    game = Game.newInstance('gsolo', [solo], solo, 'solospectator', {judgeLink: true});
+    game = Game.newInstance('gsolo', [solo], solo.id, 'solospectator', {judgeLink: true});
     await scaffolding.ctx.gameLoader.add(game);
     expect(game.isSoloMode()).is.true;
     await getJudge('');
@@ -144,7 +144,7 @@ describe('judge passwords', () => {
   it('requires the password when playerPasswords is off', async () => {
     const first = TestPlayer.GREEN.newPlayer();
     const second = TestPlayer.RED.newPlayer();
-    game = Game.newInstance('gnopw', [first, second], first, 'snopw', {judgeLink: true, playerPasswords: false});
+    game = Game.newInstance('gnopw', [first, second], first.id, 'snopw', {judgeLink: true, playerPasswords: false});
     await scaffolding.ctx.gameLoader.add(game);
     await getJudge('');
 

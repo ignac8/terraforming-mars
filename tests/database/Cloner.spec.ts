@@ -12,14 +12,15 @@ describe('Cloner', () => {
   it('solo game preserved', () => {
     const player = new Player('old-player1', 'yellow', true, 9, 'p-old-player1-id');
     const game = Game.newInstance(
-      'g-old-game-id', [player], player, 'spectatorid', {
+      'g-old-game-id', [player], player.id, 'spectatorid', {
         expansions: {...DEFAULT_EXPANSIONS, turmoil: true},
       }, new SeededRandom(-5179823149812374));
 
     const newPlayer = new Player('new-player1', 'red', false, 3, 'p-new-player1-id');
-    const newGame = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const newGame = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     expect(newGame.id).eq('g-new-id');
+    expect(newGame.spectatorId).eq('s-new-id');
     expect(game.getPlayerById('p-old-player1-id')).is.not.undefined;
     expect(() => game.getPlayerById('p-new-player1-id')).to.throw();
     expect(() => newGame.getPlayerById('p-old-player1-id')).to.throw();
@@ -76,12 +77,12 @@ describe('Cloner', () => {
 
   it('gives a cloned judge game a new judge id and no judge password', () => {
     const player = new Player('old-player1', 'yellow', false, 0, 'p-old-player1-id');
-    const game = Game.newInstance('g-old-game-id', [player], player, 'spectatorid', {judgeLink: true});
+    const game = Game.newInstance('g-old-game-id', [player], player.id, 'spectatorid', {judgeLink: true});
     const serialized = game.serialize();
     serialized.judgePassword = 'abc';
 
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
-    const clone = Cloner.clone('g-new-id', [newPlayer], 0, serialized);
+    const clone = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, serialized);
 
     expect(isJudgeId(game.judgeId!)).is.true;
     expect(isJudgeId(clone.judgeId!)).is.true;
@@ -91,13 +92,13 @@ describe('Cloner', () => {
 
   it('does not carry the table state into a clone', () => {
     const player = new Player('old-player1', 'yellow', false, 0, 'p-old-player1-id');
-    const game = Game.newInstance('g-old-game-id', [player], player, 'spectatorid', {judgeLink: true});
+    const game = Game.newInstance('g-old-game-id', [player], player.id, 'spectatorid', {judgeLink: true});
     game.frozen = true;
     game.rewindVote = {id: 1, requester: player.id, saveId: 0, moveNumber: 1, generation: game.generation, cards: 'same', yes: [player.id], status: 'open', expiresAt: 1};
     game.rewindRequestLimits = {generation: game.generation, players: [player.id]};
 
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
-    const clone = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const clone = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     expect(clone.frozen).is.false;
     expect(clone.rewindVote).is.undefined;
@@ -107,13 +108,13 @@ describe('Cloner', () => {
   it('automa game keeps MarsBot\'s delegates', () => {
     const player = new Player('old-player1', 'yellow', false, 0, 'p-old-player1-id');
     const game = Game.newInstance(
-      'g-old-game-id', [player], player, 'spectatorid', {
+      'g-old-game-id', [player], player.id, 'spectatorid', {
         automa: true,
         expansions: {...DEFAULT_EXPANSIONS, turmoil: true},
       });
 
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
-    const newGame = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const newGame = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     const botPlayer = newGame.marsBotPlayer!;
     expect(botPlayer.id).eq('p-g-new-id-marsbot');

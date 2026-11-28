@@ -194,7 +194,7 @@ describe('ServerModel', () => {
   function newNamedGame(options: Partial<GameOptions>, ...names: Array<string>): IGame {
     const colors = [TestPlayer.RED, TestPlayer.BLUE, TestPlayer.GREEN];
     const players = names.map((name, idx) => colors[idx].newPlayer({name}));
-    return Game.newInstance('game-id', players, players[0], 'spectator-id', options);
+    return Game.newInstance('game-id', players, players[0].id, 'spectator-id', options);
   }
 
   it('incognito simple model is alphabetical and colorless', () => {
@@ -211,7 +211,7 @@ describe('ServerModel', () => {
   it('incognito simple model orders players with the same name by id, not by seat', () => {
     const amy1 = () => TestPlayer.RED.newPlayer({name: 'Amy', idSuffix: '1'});
     const amy2 = () => TestPlayer.BLUE.newPlayer({name: 'Amy', idSuffix: '2'});
-    const seated = (players: Array<TestPlayer>) => Game.newInstance('game-id', players, players[0], 'spectator-id', {incognito: true});
+    const seated = (players: Array<TestPlayer>) => Game.newInstance('game-id', players, players[0].id, 'spectator-id', {incognito: true});
 
     const first = Server.getSimpleGameModel(seated([amy1(), amy2()]));
     const second = Server.getSimpleGameModel(seated([amy2(), amy1()]));
