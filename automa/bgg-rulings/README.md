@@ -8,7 +8,7 @@ are not covered. Fan content (the BGG user-created corporation pack, The Unknown
 |---|---|
 | [base-game.md](base-game.md) | 664 |
 | [automa.md](automa.md) | 184 |
-| [promos.md](promos.md) | 100 |
+| [promos.md](promos.md) | 101 |
 | [prelude.md](prelude.md) | 76 |
 | [prelude-2.md](prelude-2.md) | 74 |
 | [turmoil.md](turmoil.md) | 62 |
@@ -19,7 +19,7 @@ are not covered. Fan content (the BGG user-created corporation pack, The Unknown
 | [milestones-awards.md](milestones-awards.md) | 9 |
 | [big-box.md](big-box.md) | 3 |
 
-[rulings.jsonl](rulings.jsonl) has the same 1303 rulings, one JSON object per line, for grep and scripts.
+[rulings.jsonl](rulings.jsonl) has the same 1304 rulings, one JSON object per line, for grep and scripts.
 
 The game site serves them as a searchable page at `/rulings`. That page is `assets/rulings.html`, built
 from rulings.jsonl, so it has to be rebuilt when rulings.jsonl changes
