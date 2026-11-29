@@ -1,5 +1,6 @@
 <template>
-  <span>{{ playerName }}</span>
+  <span v-if="player !== undefined" class="log-player" :class="'player-bg-color-' + player.color">{{ player.name }}</span>
+  <span v-else>{{ fallbackName }}</span>
 </template>
 
 <script lang="ts">
@@ -19,11 +20,6 @@ export default defineComponent({
     fallbackName: {
       type: String,
       default: '',
-    },
-  },
-  computed: {
-    playerName(): string {
-      return this.player?.name ?? this.fallbackName;
     },
   },
 });
