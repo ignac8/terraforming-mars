@@ -160,6 +160,16 @@ describe('FloaterHandling', () => {
       expect(marsBot.floaters).to.eq(0);
     });
 
+    for (const expansions of [{venus: true}, {colonies: true}]) {
+      it(`cannot be spent beyond what MarsBot has, ${JSON.stringify(expansions)}`, () => {
+        const [game] = testGame(1, {automa: true, expansions, boardName: BoardName.THARSIS});
+        const marsBot = getMarsBot(game);
+        marsBot.addFloaters(1);
+
+        expect(() => marsBot.spendFloaters(2)).to.throw(/spends 2 floaters but has 1/);
+      });
+    }
+
     it('keeping a 4th drafted card spends 5 floaters from Titan storage without Venus Next', () => {
       const [game, human] = testGame(1, {automa: true, expansions: {colonies: true}, draftVariant: true, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
