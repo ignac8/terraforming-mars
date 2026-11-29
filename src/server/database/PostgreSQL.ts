@@ -472,8 +472,13 @@ export class PostgreSQL implements IDatabase {
       databaseMetrics.operationErrors.inc({operation: 'saveGame'});
       console.error('PostgreSQL:saveGame', err);
     }
-    // Finishes before the save does, so it never overlaps the markFinished that follows the last save.
-    await this.trim(game).catch(() => databaseMetrics.operationErrors.inc({operation: 'trim'}));
+    try {
+      // awaited so a trim never overlaps a following markFinished
+      await this.trim(game);
+    } catch (err) {
+      databaseMetrics.operationErrors.inc({operation: 'trim'});
+      console.error('PostgreSQL:trim', err);
+    }
   }
 
   // Rewrites the stored row only: never the shared log or the options, and never a row that is gone.

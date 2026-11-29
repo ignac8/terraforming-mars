@@ -1,5 +1,7 @@
 import {expect} from 'chai';
+import {definedOrThrow} from '@/common/utils/utils';
 import {testGame} from '../TestGame';
+import {Resource} from '@/common/Resource';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
@@ -29,24 +31,23 @@ function emptyLayout(): Array<TrackAction | undefined> {
   return new Array(19).fill(undefined);
 }
 
-function makeResolver(game: IGame, botPlayer: TestPlayer, human: TestPlayer, boardData: ReadonlyArray<TrackDefinition>, difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal') {
-  const marsBot = new MarsBot(game, botPlayer, human, boardData, difficulty, new SeededRandom(0));
+function makeResolver(game: IGame, boardData: ReadonlyArray<TrackDefinition>, difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal') {
+  const marsBot = new MarsBot(game, boardData, difficulty, new SeededRandom(0));
   return {marsBot, board: marsBot.marsBotBoard, resolver: marsBot.turnResolver};
 }
 
 describe('MarsBot Rules Compliance', () => {
   describe('Rule 2.6: Greenery track action places tile + raises oxygen + grants TR', () => {
     it('greenery action places a greenery tile', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
       // Need a tile owned by bot for greenery placement rules
       const spaces = game.board.getAvailableSpacesOnLand(botPlayer);
       game.simpleAddTile(botPlayer, spaces[15], {tileType: TileType.CITY});
 
       const layout = emptyLayout();
       layout[1] = 'greenery';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {resolver} = makeResolver(game, makeBoard(layout));
 
       const greeneryBefore = game.board.getGreeneries(botPlayer).length;
       const trBefore = botPlayer.terraformRating;
@@ -61,13 +62,12 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: Ocean track action places ocean + grants TR', () => {
     it('ocean action places an ocean tile and raises TR', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
       layout[1] = 'ocean';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {resolver} = makeResolver(game, makeBoard(layout));
 
       const oceansBefore = game.board.getOceanSpaces().length;
       const trBefore = botPlayer.terraformRating;
@@ -81,13 +81,12 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: City track action places city', () => {
     it('city action places a city tile', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
       layout[1] = 'city';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {resolver} = makeResolver(game, makeBoard(layout));
 
       const citiesBefore = game.board.getCities(botPlayer).length;
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
@@ -97,13 +96,12 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: Temperature track action raises temp + grants TR', () => {
     it('temperature action raises temperature and TR', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
       layout[1] = 'temperature';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {resolver} = makeResolver(game, makeBoard(layout));
 
       const tempBefore = game.getTemperature();
       const trBefore = botPlayer.terraformRating;
@@ -122,9 +120,8 @@ describe('MarsBot Rules Compliance', () => {
       {ocean: true, expected: 4},
     ]) {
       it('a city pays 1 MC per bonus icon and 2 MC per adjacent ocean: ' + JSON.stringify(run), () => {
-        const [game, human] = testGame(1);
-        const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-        botPlayer.game = game;
+        const [game, human] = testGame(1, {automa: true});
+        const botPlayer = definedOrThrow(game.marsBotPlayer);
         for (const space of game.board.spaces) {
           if (space.tile === undefined && space.spaceType === SpaceType.LAND && space.id !== '03') {
             game.simpleAddTile(human, space, {tileType: TileType.GREENERY});
@@ -136,7 +133,7 @@ describe('MarsBot Rules Compliance', () => {
 
         const layout = emptyLayout();
         layout[1] = 'city';
-        const {marsBot, resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+        const {marsBot, resolver} = makeResolver(game, makeBoard(layout));
 
         resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
 
@@ -148,9 +145,8 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.5: Failed Action scenarios', () => {
     it('greenery action with no available space = failed action', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       for (const s of game.board.spaces) {
         if (s.tile === undefined && s.spaceType === SpaceType.LAND) {
@@ -160,15 +156,14 @@ describe('MarsBot Rules Compliance', () => {
 
       const layout = emptyLayout();
       layout[1] = 'greenery';
-      const {marsBot, resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {marsBot, resolver} = makeResolver(game, makeBoard(layout));
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
       expect(marsBot.megacredits).to.eq(5);
     });
 
     it('city action with no available space = failed action', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const availableSpaces = game.board.getAvailableSpacesOnLand(botPlayer);
       for (const s of availableSpaces) {
@@ -177,7 +172,7 @@ describe('MarsBot Rules Compliance', () => {
 
       const layout = emptyLayout();
       layout[1] = 'city';
-      const {marsBot, resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {marsBot, resolver} = makeResolver(game, makeBoard(layout));
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
       expect(marsBot.megacredits).to.eq(5);
     });
@@ -185,13 +180,14 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: Award funding tiebreakers', () => {
     it('MarsBot gets failed action when tied but not ahead on any award', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
-      // Both at 0 for all awards — MarsBot is not AHEAD
+      const [game, human] = testGame(1, {automa: true});
+      // MarsBot starts at 5 on Thermalist and Miner, and the card's Building tag puts it at 1 on Banker.
+      human.heat = 5;
+      human.steel = 5;
+      human.production.add(Resource.MEGACREDITS, 1);
       const layout = emptyLayout();
       layout[1] = 'award';
-      const {marsBot, resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {marsBot, resolver} = makeResolver(game, makeBoard(layout));
 
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
       expect(marsBot.megacredits).to.eq(5); // Failed action

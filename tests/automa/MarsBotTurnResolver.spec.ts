@@ -1,4 +1,6 @@
 import {expect} from 'chai';
+import {definedOrThrow} from '@/common/utils/utils';
+import {IPlayer} from '@/server/IPlayer';
 import {TrackAction, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {CardResource} from '@/common/CardResource';
 import {CardType} from '@/common/cards/CardType';
@@ -255,16 +257,15 @@ describe('MarsBotTurnResolver', () => {
 
   let game: IGame;
   let human: TestPlayer;
-  let botPlayer: TestPlayer;
+  let botPlayer: IPlayer;
   let marsBot: MarsBot;
   let marsBotBoard: MarsBotBoard;
   let resolver: MarsBotTurnResolver;
 
   beforeEach(() => {
-    [game, human] = testGame(1);
-    botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-    botPlayer.game = game;
-    marsBot = standaloneMarsBot(game, botPlayer, human, THARSIS_MARSBOT_BOARD);
+    [game, human] = testGame(1, {automa: true});
+    botPlayer = definedOrThrow(game.marsBotPlayer);
+    marsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD);
     marsBotBoard = marsBot.marsBotBoard;
     botPlayer.tags = new MarsBotTags(botPlayer, marsBotBoard);
     resolver = marsBot.turnResolver;
@@ -307,7 +308,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('resolves card with multiple tags advancing different tracks', () => {
       const emptyBoardData = makeEmptyBoard();
-      const marsBot = standaloneMarsBot(game, botPlayer, human, emptyBoardData);
+      const marsBot = standaloneMarsBot(game, emptyBoardData);
       const emptyBoard = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
 
@@ -319,7 +320,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('Wild tags advance least-advanced track', () => {
       const emptyBoardData = makeEmptyBoard();
-      const marsBot = standaloneMarsBot(game, botPlayer, human, emptyBoardData);
+      const marsBot = standaloneMarsBot(game, emptyBoardData);
       const emptyBoard = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
       const mockCard = fakeCard({cost: 5, tags: [Tag.WILD], type: CardType.AUTOMATED});
@@ -333,7 +334,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('unmapped tags are ignored without error', () => {
       const emptyBoardData = makeEmptyBoard();
-      const marsBot = standaloneMarsBot(game, botPlayer, human, emptyBoardData);
+      const marsBot = standaloneMarsBot(game, emptyBoardData);
       const emptyBoard = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
       const mockCard = fakeCard({cost: 5, tags: [Tag.VENUS], type: CardType.AUTOMATED});
@@ -346,7 +347,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('card with no tags at all is a failed action', () => {
       const emptyBoardData = makeEmptyBoard();
-      const marsBot = standaloneMarsBot(game, botPlayer, human, emptyBoardData);
+      const marsBot = standaloneMarsBot(game, emptyBoardData);
       const r = marsBot.turnResolver;
       const mockCard = fakeCard({cost: 5, tags: [], type: CardType.AUTOMATED});
       r.resolveProjectCard(mockCard);
@@ -355,7 +356,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('event card with no other tags still advances Event track', () => {
       const emptyBoardData = makeEmptyBoard();
-      const marsBot = standaloneMarsBot(game, botPlayer, human, emptyBoardData);
+      const marsBot = standaloneMarsBot(game, emptyBoardData);
       const emptyBoard = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
       // Event card with no explicit tags — only the injected EVENT tag
@@ -379,7 +380,7 @@ describe('MarsBotTurnResolver', () => {
     });
 
     it('gives 3 MC in easy mode', () => {
-      const easyMarsBot = standaloneMarsBot(game, botPlayer, human, THARSIS_MARSBOT_BOARD, 'easy');
+      const easyMarsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD, 'easy');
       const easyResolver = easyMarsBot.turnResolver;
       const track = easyMarsBot.marsBotBoard.tracks[6];
       for (let i = 0; i < 18; i++) {
@@ -392,7 +393,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('accumulates MC across multiple failed actions', () => {
       const emptyBoardData = makeEmptyBoard();
-      const marsBot = standaloneMarsBot(game, botPlayer, human, emptyBoardData);
+      const marsBot = standaloneMarsBot(game, emptyBoardData);
       const emptyBoard = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
       // Max out track 7
@@ -418,7 +419,7 @@ describe('MarsBotTurnResolver', () => {
   describe('Track actions', () => {
     it('advance action moves same track forward', () => {
       const boardData = makeBoardWithTrack1Action(1, 'advance');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const b = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
 
@@ -429,7 +430,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('advance action ignored in easy mode', () => {
       const boardData = makeBoardWithTrack1Action(1, 'advance');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData, 'easy');
+      const marsBot = standaloneMarsBot(game, boardData, 'easy');
       const b = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
 
@@ -440,7 +441,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('tag_N action advances another track', () => {
       const boardData = makeBoardWithTrack1Action(1, 'tag_6');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const b = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
 
@@ -452,7 +453,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('TR action increases terraform rating', () => {
       const boardData = makeBoardWithTrack1Action(1, 'tr3');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const r = marsBot.turnResolver;
 
       const startTR = botPlayer.terraformRating;
@@ -464,9 +465,9 @@ describe('MarsBotTurnResolver', () => {
     it('TR1 through TR8 all work', () => {
       for (let n = 1; n <= 8; n++) {
         const boardData = makeBoardWithTrack1Action(1, `tr${n}`);
-        const freshBotPlayer = TestPlayer.RED.newPlayer({name: `bot${n}`});
-        freshBotPlayer.game = game;
-        const r = standaloneMarsBot(game, freshBotPlayer, human, boardData).turnResolver;
+        const [freshGame] = testGame(1, {automa: true});
+        const freshBotPlayer = definedOrThrow(freshGame.marsBotPlayer);
+        const r = standaloneMarsBot(freshGame, boardData).turnResolver;
 
         const startTR = freshBotPlayer.terraformRating;
         const mockCard = fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED});
@@ -477,7 +478,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('milestone action at end of track gives failed action if all claimed', () => {
       const boardData = makeBoardWithTrack1Action(1, 'milestone');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const r = marsBot.turnResolver;
 
       // Claim all 3 milestones
@@ -492,7 +493,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('award action gives failed action when all funded', () => {
       const boardData = makeBoardWithTrack1Action(1, 'award');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const r = marsBot.turnResolver;
 
       // Fund all 3 awards
@@ -507,7 +508,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('temperature action fails when already maxed', () => {
       const boardData = makeBoardWithTrack1Action(1, 'temperature');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const r = marsBot.turnResolver;
 
       setTemperature(game, 8); // MAX
@@ -518,7 +519,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('ocean action fails when 9 oceans placed', () => {
       const boardData = makeBoardWithTrack1Action(1, 'ocean');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const r = marsBot.turnResolver;
 
       // Fill all ocean spaces
@@ -535,7 +536,7 @@ describe('MarsBotTurnResolver', () => {
       const layout = new Array(19).fill(undefined);
       layout[18] = 'advance'; // At the very last position
       const boardData = THARSIS_MARSBOT_BOARD.map((def, i) => i === 0 ? {...def, layout} as TrackDefinition : def);
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const b = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
 
@@ -607,7 +608,7 @@ describe('MarsBotTurnResolver', () => {
     });
 
     it('easy mode reduces award values by 5', () => {
-      const easyMarsBot = standaloneMarsBot(game, botPlayer, human, THARSIS_MARSBOT_BOARD, 'easy');
+      const easyMarsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD, 'easy');
       botPlayer.tags = new MarsBotTags(botPlayer, easyMarsBot.marsBotBoard);
       for (let i = 0; i < 3; i++) {
         easyMarsBot.marsBotBoard.tracks[3].advance();
@@ -662,7 +663,7 @@ describe('MarsBotTurnResolver', () => {
   describe('Regressed positions', () => {
     it('regressed position action is skipped on re-advance', () => {
       const boardData = makeBoardWithTrack1Action(2, 'tr5');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const b = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
 

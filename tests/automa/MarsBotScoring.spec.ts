@@ -1,4 +1,6 @@
 import {expect} from 'chai';
+import {definedOrThrow} from '@/common/utils/utils';
+import {IPlayer} from '@/server/IPlayer';
 import {SpaceType} from '@/common/boards/SpaceType';
 import {TileType} from '@/common/TileType';
 import {IMarsBot} from '@/server/automa/IMarsBot';
@@ -199,14 +201,13 @@ describe('MarsBotScoring', () => {
 
   let game: IGame;
   let human: TestPlayer;
-  let botPlayer: TestPlayer;
+  let botPlayer: IPlayer;
   let marsBot: MarsBot;
 
   beforeEach(() => {
-    [game, human] = testGame(1);
-    botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-    botPlayer.game = game;
-    marsBot = standaloneMarsBot(game, botPlayer, human, THARSIS_MARSBOT_BOARD);
+    [game, human] = testGame(1, {automa: true});
+    botPlayer = definedOrThrow(game.marsBotPlayer);
+    marsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD);
   });
 
   function makeScoring(neuralInstanceSpace?: Space) {

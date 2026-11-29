@@ -12,7 +12,6 @@ import {
   getMarsBotCorp,
 } from '@/server/automa/corps/MarsBotCorpRegistry';
 import {IProjectCard} from '@/server/cards/IProjectCard';
-import {IPlayer} from '@/server/IPlayer';
 import {DifficultyLevel, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {SeededRandom} from '@/common/utils/Random';
 import {OrOptions} from '@/server/inputs/OrOptions';
@@ -39,12 +38,12 @@ export function createAutomaGame(options: Partial<TestGameOptions> = {}): Automa
 }
 
 /**
- * Creates a MarsBot on the board `tracks` for `game` without running its setup.
+ * Creates a second MarsBot on the board `tracks` for the automa game `game`, without running its setup.
  *
- * The game's own players stay as they are.
+ * It drives the game's MarsBot player, whose stock and production still report to the first one.
  */
-export function standaloneMarsBot(game: IGame, player: IPlayer, humanPlayer: IPlayer, tracks: ReadonlyArray<TrackDefinition>, difficulty: DifficultyLevel = 'normal'): MarsBot {
-  return new MarsBot(game, player, humanPlayer, tracks, difficulty, new SeededRandom(0));
+export function standaloneMarsBot(game: IGame, tracks: ReadonlyArray<TrackDefinition>, difficulty: DifficultyLevel = 'normal'): MarsBot {
+  return new MarsBot(game, tracks, difficulty, new SeededRandom(0));
 }
 
 /** Creates a Venus game in which MarsBot has run the setup of `corpName`, for the corporation FAQ (rulebook B, p.4). */

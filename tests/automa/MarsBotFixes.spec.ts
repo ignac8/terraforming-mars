@@ -16,7 +16,7 @@ import {CardName} from '../../src/common/cards/CardName';
 import {SaturnSystems} from '../../src/server/cards/corporation/SaturnSystems';
 import {fakeCard, maxOutOceans, runAllActions, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE, MAX_VENUS_SCALE} from '../../src/common/constants';
-import {cast} from '../../src/common/utils/utils';
+import {cast, definedOrThrow} from '../../src/common/utils/utils';
 import {SelectSpace} from '../../src/server/inputs/SelectSpace';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
@@ -311,12 +311,10 @@ describe('MarsBot Fixes', () => {
 
   describe('Easy mode', () => {
     it('advance action is ignored in easy mode', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const boardData = makeBoardWithTrack1Action(1, 'advance');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData, 'easy');
+      const marsBot = standaloneMarsBot(game, boardData, 'easy');
       const marsBotBoard = marsBot.marsBotBoard;
       const resolver = marsBot.turnResolver;
 
@@ -415,12 +413,10 @@ describe('MarsBot Fixes', () => {
 
   describe('Track chain actions', () => {
     it('tag_N action advances another track', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const boardData = makeBoardWithTrack1Action(1, 'tag_1');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const marsBotBoard = marsBot.marsBotBoard;
       const resolver = marsBot.turnResolver;
 
@@ -432,12 +428,10 @@ describe('MarsBot Fixes', () => {
     });
 
     it('advance action moves same track forward again', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const boardData = makeBoardWithTrack1Action(1, 'advance');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const marsBotBoard = marsBot.marsBotBoard;
       const resolver = marsBot.turnResolver;
 
@@ -448,12 +442,11 @@ describe('MarsBot Fixes', () => {
     });
 
     it('TR action increases terraform rating', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const boardData = makeBoardWithTrack1Action(1, 'tr3');
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const resolver = marsBot.turnResolver;
 
       const startTR = botPlayer.terraformRating;

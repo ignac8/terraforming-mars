@@ -9,8 +9,8 @@ import {SeededRandom} from '../../src/common/utils/Random';
 import {testGame} from '../TestGame';
 
 function createMarsBot(): MarsBot {
-  const [game, player] = testGame(1);
-  return new MarsBot(game, player, player, THARSIS_MARSBOT_BOARD, 'normal', new SeededRandom(42));
+  const [game] = testGame(1, {automa: true});
+  return new MarsBot(game, THARSIS_MARSBOT_BOARD, 'normal', new SeededRandom(42));
 }
 
 describe('MarsBot track regression', () => {

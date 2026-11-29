@@ -64,7 +64,7 @@ export class AutomaGameSetup {
     overridable.stock = marsBotStock;
     overridable.production = marsBotProduction;
 
-    const marsBot = new MarsBot(game, marsBotPlayer, humanPlayer, boardData, gameOptions.automaDifficulty, rng, restoring);
+    const marsBot = new MarsBot(game, boardData, gameOptions.automaDifficulty, rng, restoring);
 
     marsBotStock.setMarsBot(marsBot);
     marsBotProduction.setMarsBot(marsBot);

@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import {definedOrThrow} from '@/common/utils/utils';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';
@@ -34,13 +35,11 @@ function makeBoard(track1Layout: ReadonlyArray<TrackAction | undefined>): Readon
 describe('MarsBot Deep Rules Tests', () => {
   describe('Expansion icons ignored when expansion not in use (page 8)', () => {
     it('venus action is ignored (no Failed Action) when Venus not enabled', () => {
-      const [game, human] = testGame(1); // No Venus expansion
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true}); // No Venus expansion
 
       const layout = emptyLayout();
       layout[1] = 'venus';
-      const marsBot = standaloneMarsBot(game, botPlayer, human, makeBoard(layout));
+      const marsBot = standaloneMarsBot(game, makeBoard(layout));
       const marsBotBoard = marsBot.marsBotBoard;
       const resolver = marsBot.turnResolver;
 
@@ -51,13 +50,11 @@ describe('MarsBot Deep Rules Tests', () => {
     });
 
     it('venus2 action is ignored when Venus not enabled', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const layout = emptyLayout();
       layout[1] = 'venus2';
-      const marsBot = standaloneMarsBot(game, botPlayer, human, makeBoard(layout));
+      const marsBot = standaloneMarsBot(game, makeBoard(layout));
       const resolver = marsBot.turnResolver;
 
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
@@ -79,7 +76,7 @@ describe('MarsBot Deep Rules Tests', () => {
       const spaces = game.board.getAvailableSpacesOnLand(marsBot.player);
       game.simpleAddTile(marsBot.player, spaces[15], {tileType: TileType.CITY});
 
-      const resolver = standaloneMarsBot(game, marsBot.player, marsBot.humanPlayer, makeBoard(layout)).turnResolver;
+      const resolver = standaloneMarsBot(game, makeBoard(layout)).turnResolver;
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
 
       expect(game.getOxygenLevel()).to.eq(8);
@@ -92,13 +89,11 @@ describe('MarsBot Deep Rules Tests', () => {
 
   describe('Multiple tags where one track is maxed (page 5)', () => {
     it('maxed track gets Failed Action, other track still advances', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const allEmpty = emptyLayout();
       const boardData = THARSIS_MARSBOT_BOARD.map((def) => ({...def, layout: allEmpty}));
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const marsBotBoard = marsBot.marsBotBoard;
       const resolver = marsBot.turnResolver;
 
@@ -120,14 +115,13 @@ describe('MarsBot Deep Rules Tests', () => {
 
   describe('MarsBot does not pay for milestones or awards (page 8)', () => {
     it('milestone claim does not deduct MC from megacredits', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
       botPlayer.setTerraformRating(35); // Meets Terraformer
 
       const layout = emptyLayout();
       layout[1] = 'milestone';
-      const marsBot = standaloneMarsBot(game, botPlayer, human, makeBoard(layout));
+      const marsBot = standaloneMarsBot(game, makeBoard(layout));
       const resolver = marsBot.turnResolver;
       marsBot.megacredits = 10;
 
@@ -137,9 +131,8 @@ describe('MarsBot Deep Rules Tests', () => {
     });
 
     it('award funding does not deduct MC from megacredits', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       // Give bot some tiles so it's ahead on Landlord
       const spaces = game.board.getAvailableSpacesOnLand(botPlayer);
@@ -148,7 +141,7 @@ describe('MarsBot Deep Rules Tests', () => {
 
       const layout = emptyLayout();
       layout[1] = 'award';
-      const marsBot = standaloneMarsBot(game, botPlayer, human, makeBoard(layout));
+      const marsBot = standaloneMarsBot(game, makeBoard(layout));
       const resolver = marsBot.turnResolver;
       marsBot.megacredits = 10;
 
@@ -283,7 +276,7 @@ describe('MarsBot Deep Rules Tests', () => {
 
       const layout = emptyLayout();
       layout[1] = 'milestone';
-      const standalone = standaloneMarsBot(game, marsBot.player, human, makeBoard(layout));
+      const standalone = standaloneMarsBot(game, makeBoard(layout));
       const resolver = standalone.turnResolver;
 
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
@@ -295,13 +288,11 @@ describe('MarsBot Deep Rules Tests', () => {
 
   describe('Event cards inject Event tag (page 5)', () => {
     it('event card with Building tag advances both Building and Event tracks', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const allEmpty = emptyLayout();
       const boardData = THARSIS_MARSBOT_BOARD.map((def) => ({...def, layout: allEmpty}));
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const marsBotBoard = marsBot.marsBotBoard;
       const resolver = marsBot.turnResolver;
 
@@ -312,13 +303,11 @@ describe('MarsBot Deep Rules Tests', () => {
     });
 
     it('event card with NO explicit tags still advances Event track', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const allEmpty = emptyLayout();
       const boardData = THARSIS_MARSBOT_BOARD.map((def) => ({...def, layout: allEmpty}));
-      const marsBot = standaloneMarsBot(game, botPlayer, human, boardData);
+      const marsBot = standaloneMarsBot(game, boardData);
       const marsBotBoard = marsBot.marsBotBoard;
       const resolver = marsBot.turnResolver;
 

@@ -31,7 +31,7 @@ import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
 import {getMarsBotCorp} from './corps/MarsBotCorpRegistry';
 import {SerializedAutomaState} from '../SerializedGame';
 import {SpaceId} from '../../common/Types';
-import {inplaceRemove} from '../../common/utils/utils';
+import {definedOrThrow, inplaceRemove} from '../../common/utils/utils';
 import {LogHelper} from '../LogHelper';
 import {ColonyName} from '../../common/colonies/ColonyName';
 import {TileType} from '../../common/TileType';
@@ -134,19 +134,21 @@ export class MarsBot implements IMarsBot {
 
   /** Spaces holding one of MarsBot's player markers (Settlers) and no tile yet. */
   public markerSpaceIds: Array<SpaceId> = [];
+  /** The Player instance that represents MarsBot in the game engine. */
+  public readonly player: IPlayer;
+  /** The human opponent. */
+  public readonly humanPlayer: IPlayer;
 
   constructor(
     public readonly game: IGame,
-    /** The Player instance that represents MarsBot in the game engine. */
-    public readonly player: IPlayer,
-    /** The human opponent. */
-    public readonly humanPlayer: IPlayer,
     boardData: ReadonlyArray<TrackDefinition>,
     public readonly difficulty: DifficultyLevel,
     private readonly random: Random,
     /** True when a save is loaded: restoreState fills the bonus deck, so it starts empty. */
     restoring: boolean = false,
   ) {
+    this.player = definedOrThrow(game.marsBotPlayer);
+    this.humanPlayer = game.players[0];
     this.marsBotBoard = new MarsBotBoard(boardData);
     const opts = game.gameOptions;
     if (restoring) {
