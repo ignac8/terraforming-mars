@@ -15,7 +15,7 @@ import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
-import {trackCubeKey} from '@/server/automa/corpTrackCubes';
+import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {CorporateCompetition} from '@/server/automa/bonusCards/CorporateCompetition';
 import {Board} from '@/server/boards/Board';
 import {Space} from '@/server/boards/Space';
@@ -317,7 +317,7 @@ describe('CorporateCompetition', () => {
     game.colonies = [ceres];
     game.fundAward(human, game.awards.find((a) => a.name === 'Miner')!);
     // A colony cube on space track #7, where Miner's helper takes the tracker
-    const key = trackCubeKey(1, 7);
+    const key = MarsBotCorpTrackCubes.key(1, 7);
     marsBot.hasColonyCubes = true;
     marsBot.colonyCubePositions = new Set([key]);
     marsBot.trackCubePositions.set(key, {trackIndex: 1, position: 7, cubeType: 'black'});

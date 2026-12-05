@@ -25,7 +25,7 @@ import {AwardName} from '../../common/ma/AwardName';
 import {milestoneManifest} from '../milestones/Milestones';
 import {awardManifest} from '../awards/Awards';
 import {MAManifest} from '../ma/MAManifest';
-import {trackCubeKey} from './corpTrackCubes';
+import {MarsBotCorpTrackCubes} from './MarsBotCorpTrackCubes';
 
 /**
  * Sets up the automa side of a game and hands `Game` the hooks into its lifecycle.
@@ -234,14 +234,14 @@ export class AutomaGameSetup {
     ];
 
     for (const {trackIndex, position} of cubePositions) {
-      const key = trackCubeKey(trackIndex, position);
+      const key = MarsBotCorpTrackCubes.key(trackIndex, position);
       if (!marsBot.trackCubePositions.has(key)) {
         marsBot.trackCubePositions.set(key, {trackIndex, position, cubeType: 'black'});
       }
     }
 
     marsBot.hasColonyCubes = true;
-    marsBot.colonyCubePositions = new Set(cubePositions.map((c) => trackCubeKey(c.trackIndex, c.position)));
+    marsBot.colonyCubePositions = new Set(cubePositions.map((c) => MarsBotCorpTrackCubes.key(c.trackIndex, c.position)));
     game.log('MarsBot: colony cubes placed on tracks');
   }
 

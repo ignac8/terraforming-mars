@@ -1,5 +1,5 @@
 import {MarsBotCorp} from '../MarsBotCorp';
-import {corpTrackCubes, trackCubeKey} from '../corpTrackCubes';
+import {MarsBotCorpTrackCubes} from '../MarsBotCorpTrackCubes';
 import {CardName} from '../../../common/cards/CardName';
 import {CardType} from '../../../common/cards/CardType';
 import {IProjectCard} from '../../cards/IProjectCard';
@@ -24,8 +24,8 @@ export class MarsBotCorpResolver {
   public static setupCorp(corp: MarsBotCorp, marsBot: MarsBot): void {
     // 1. Place track cubes, skipping tracks this game's board lacks (Venus without Venus Next).
     // A save keeps the positions, so a restored game never re-resolves them.
-    for (const cube of corpTrackCubes(corp, marsBot.marsBotBoard)) {
-      marsBot.trackCubePositions.set(trackCubeKey(cube.trackIndex, cube.position), cube);
+    for (const cube of MarsBotCorpTrackCubes.onBoard(corp, marsBot.marsBotBoard)) {
+      marsBot.trackCubePositions.set(MarsBotCorpTrackCubes.key(cube.trackIndex, cube.position), cube);
     }
 
     // 2. The Setup box resolves before the starting tags (rulebook B, p.1)
@@ -73,7 +73,7 @@ export class MarsBotCorpResolver {
     // rule cubes that sit on the same tracks.
     const corp = marsBot.corp;
     const corpCube = corp === undefined ? undefined :
-      corpTrackCubes(corp, marsBot.marsBotBoard).find((c) => c.trackIndex === trackIndex && c.position === position);
+      MarsBotCorpTrackCubes.onBoard(corp, marsBot.marsBotBoard).find((c) => c.trackIndex === trackIndex && c.position === position);
     const triggers = firstVisit || corp?.trackCubesTriggerEveryAdvance === true;
     const replacedIcon = corpCube !== undefined && triggers &&
       corp?.onTrackCubeTrigger?.(marsBot, trackIndex, position, corpCube.cubeType) === true;
@@ -83,7 +83,7 @@ export class MarsBotCorpResolver {
 
     // Colony cubes (modular Pioneer and Constructor), set by `AutomaGameSetup`, cost 5 M€ and build a colony
     // on a random eligible tile (rulebook C, p.14)
-    if (marsBot.hasColonyCubes && marsBot.colonyCubePositions.has(trackCubeKey(trackIndex, position))) {
+    if (marsBot.hasColonyCubes && marsBot.colonyCubePositions.has(MarsBotCorpTrackCubes.key(trackIndex, position))) {
       const cost = 5;
       marsBot.megacredits = Math.max(0, marsBot.megacredits - cost);
       marsBot.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(cost));
@@ -95,7 +95,7 @@ export class MarsBotCorpResolver {
 
     // 2nd Trade Fleet cube (Colonies, rulebook C, p.4 and p.6): unlock when the Energy track reaches the cube
     if (marsBot.tradeFleetCubeKey !== undefined &&
-        marsBot.tradeFleetCubeKey === trackCubeKey(trackIndex, position) &&
+        marsBot.tradeFleetCubeKey === MarsBotCorpTrackCubes.key(trackIndex, position) &&
         !marsBot.hasSecondTradeFleet) {
       marsBot.hasSecondTradeFleet = true;
       marsBot.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');

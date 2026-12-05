@@ -22,7 +22,7 @@ import {Space} from '../boards/Space';
 import {Random} from '../../common/utils/Random';
 import {IMarsBot} from './IMarsBot';
 import {MarsBotCorp} from './MarsBotCorp';
-import {trackCubeKey} from './corpTrackCubes';
+import {MarsBotCorpTrackCubes} from './MarsBotCorpTrackCubes';
 import {MarsBotTrackCube} from './MarsBotCorpTypes';
 import {MarsBotShippingBoard} from './colonies/MarsBotShippingBoard';
 import {MarsBotColonyPlacer} from './colonies/MarsBotColonyPlacer';
@@ -167,7 +167,7 @@ export class MarsBot implements IMarsBot {
     if (opts.expansions.colonies) {
       const energyTrackIdx = this.marsBotBoard.tagToTrack[Tag.POWER];
       if (energyTrackIdx !== undefined) {
-        this.tradeFleetCubeKey = trackCubeKey(energyTrackIdx, 9 + marsBotMapRules(opts.boardName).tradeFleetCubeShift);
+        this.tradeFleetCubeKey = MarsBotCorpTrackCubes.key(energyTrackIdx, 9 + marsBotMapRules(opts.boardName).tradeFleetCubeShift);
       }
     }
     this.tilePlacer = new MarsBotTilePlacer(this);
@@ -699,7 +699,7 @@ export class MarsBot implements IMarsBot {
 
   /** Returns the cube on space `position` of the track `trackIndex`, if there is one. */
   public hasCubeAt(trackIndex: number, position: number): MarsBotTrackCube | undefined {
-    return this.trackCubePositions.get(trackCubeKey(trackIndex, position));
+    return this.trackCubePositions.get(MarsBotCorpTrackCubes.key(trackIndex, position));
   }
 
   /**
@@ -714,7 +714,7 @@ export class MarsBot implements IMarsBot {
     if (hasSecondTradeFleet || this.tradeFleetCubeKey === undefined || eventTrack === undefined) {
       return;
     }
-    const legacyKey = trackCubeKey(eventTrack, 9);
+    const legacyKey = MarsBotCorpTrackCubes.key(eventTrack, 9);
     const energyCube = this.trackCubePositions.has(this.tradeFleetCubeKey) && this.corp?.name !== CardName.HELION;
     if (!energyCube && this.trackCubePositions.get(legacyKey)?.cubeType === 'white') {
       this.tradeFleetCubeKey = legacyKey;
@@ -723,12 +723,12 @@ export class MarsBot implements IMarsBot {
 
   /** Whether the cube at this position has already triggered. */
   public isCubeTriggered(trackIndex: number, position: number): boolean {
-    return this.triggeredCubePositions.has(trackCubeKey(trackIndex, position));
+    return this.triggeredCubePositions.has(MarsBotCorpTrackCubes.key(trackIndex, position));
   }
 
   /** Marks the cube at this position as triggered. */
   public markCubeTriggered(trackIndex: number, position: number): void {
-    this.triggeredCubePositions.add(trackCubeKey(trackIndex, position));
+    this.triggeredCubePositions.add(MarsBotCorpTrackCubes.key(trackIndex, position));
   }
 
   // ---- Scoring ----
@@ -907,7 +907,7 @@ export class MarsBot implements IMarsBot {
     if (state.trackCubePositions !== undefined) {
       this.trackCubePositions.clear();
       for (const cube of state.trackCubePositions) {
-        this.trackCubePositions.set(trackCubeKey(cube.trackIndex, cube.position), cube);
+        this.trackCubePositions.set(MarsBotCorpTrackCubes.key(cube.trackIndex, cube.position), cube);
       }
     }
     if (state.tradeFleetCubeKey !== undefined) {

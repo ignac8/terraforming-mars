@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {testGame} from '../../TestGame';
 import {AutomaGameHooks} from '../../../src/server/automa/AutomaGameHooks';
 import {MarsBot} from '../../../src/server/automa/MarsBot';
-import {trackCubeKey} from '../../../src/server/automa/corpTrackCubes';
+import {MarsBotCorpTrackCubes} from '../../../src/server/automa/MarsBotCorpTrackCubes';
 import {Tag} from '../../../src/common/cards/Tag';
 import {BoardName} from '../../../src/common/boards/BoardName';
 import {CardName} from '../../../src/common/cards/CardName';
@@ -19,7 +19,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
 
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER];
     expect(energyTrackIdx).to.not.be.undefined;
-    const key = trackCubeKey(energyTrackIdx!, 9);
+    const key = MarsBotCorpTrackCubes.key(energyTrackIdx!, 9);
     const cube = marsBot.trackCubePositions.get(key);
     expect(cube).to.not.be.undefined;
     expect(cube!.cubeType).to.eq('white');
@@ -31,7 +31,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     const marsBot = getMarsBotFromGame(game);
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER];
     expect(energyTrackIdx).to.not.be.undefined;
-    const key = trackCubeKey(energyTrackIdx!, 9);
+    const key = MarsBotCorpTrackCubes.key(energyTrackIdx!, 9);
     expect(marsBot.trackCubePositions.has(key)).to.be.false;
   });
 
@@ -46,7 +46,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     const marsBot = getMarsBotFromGame(game);
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER]!;
     expect(marsBot.marsBotBoard.tagToTrack[Tag.CITY]).to.eq(energyTrackIdx);
-    expect(marsBot.tradeFleetCubeKey).to.eq(trackCubeKey(energyTrackIdx, 9));
+    expect(marsBot.tradeFleetCubeKey).to.eq(MarsBotCorpTrackCubes.key(energyTrackIdx, 9));
   });
 
   it('hasSecondTradeFleet starts false', () => {
