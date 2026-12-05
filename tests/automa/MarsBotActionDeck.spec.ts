@@ -7,7 +7,7 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
-import {ACTION_DECK_BONUS_CARD_REMOVED} from '@/server/automa/corps/corpHelpers';
+import {ACTION_DECK_BONUS_CARD_REMOVED} from '@/server/automa/MarsBotCorp';
 import {Algae} from '@/server/cards/base/Algae';
 import {Asteroid} from '@/server/cards/base/Asteroid';
 import {Mine} from '@/server/cards/base/Mine';

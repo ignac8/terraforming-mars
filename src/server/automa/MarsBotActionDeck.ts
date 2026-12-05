@@ -11,7 +11,7 @@ import {MarsBotBonusCard} from './bonusCards/MarsBotBonusCard';
 import {MarsBotBonusCards} from './bonusCards/MarsBotBonusCards';
 import {MarsBotBonusDeckCard} from './MarsBotBonusDeck';
 import {MarsBotTags} from './MarsBotTags';
-import {ACTION_DECK_BONUS_CARD_REMOVED} from './corps/corpHelpers';
+import {ACTION_DECK_BONUS_CARD_REMOVED} from './MarsBotCorp';
 
 /** Expansion bonus cards set aside at setup: each generation they go back into the action deck. */
 const SET_ASIDE_BONUS_CARDS: ReadonlySet<BonusCardName> = new Set([
