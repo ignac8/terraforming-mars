@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {isBonusCardName} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 
 /**
  * The id each bonus card had in saves made before BonusCardName.
@@ -53,7 +53,7 @@ const LEGACY_SUFFIX = ':automa';
  * Returns undefined for any other entry, such as a project card's name.
  */
 export function bonusCardNameFromSave(entry: string): BonusCardName | undefined {
-  if (isBonusCardName(entry)) {
+  if (MarsBotBonusCards.isName(entry)) {
     return entry;
   }
   const byId = BY_LEGACY_ID.get(entry);
@@ -62,7 +62,7 @@ export function bonusCardNameFromSave(entry: string): BonusCardName | undefined 
   }
   if (entry.endsWith(LEGACY_SUFFIX)) {
     const name = entry.slice(0, -LEGACY_SUFFIX.length);
-    if (isBonusCardName(name)) {
+    if (MarsBotBonusCards.isName(name)) {
       return name;
     }
   }

@@ -5,7 +5,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Europa} from '@/server/colonies/Europa';
 import {Luna} from '@/server/colonies/Luna';
 import {testGame} from '../../TestGame';
@@ -14,7 +14,7 @@ import {bonusCardsInBonusDeck} from './BonusCardGame';
 
 
 function b19Card(): MarsBotBonusCard {
-  return createBonusCard(BonusCardName.SHIPPING_LINES);
+  return MarsBotBonusCards.create(BonusCardName.SHIPPING_LINES);
 }
 
 describe('ShippingLines', () => {
@@ -87,8 +87,8 @@ describe('ShippingLines', () => {
   it('stays out of the bonus deck after it resolves, and so does Extended Shipping Lines', () => {
     const {marsBot} = createAutomaGame({expansions: {colonies: true}});
 
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.SHIPPING_LINES));
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.EXTENDED_SHIPPING_LINES));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.SHIPPING_LINES));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.EXTENDED_SHIPPING_LINES));
 
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.SHIPPING_LINES);
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.EXTENDED_SHIPPING_LINES);

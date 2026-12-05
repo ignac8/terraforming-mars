@@ -4,7 +4,7 @@ import {expect} from 'chai';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {SeededRandom} from '@/common/utils/Random';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {TestGameOptions, testGame} from '../TestGame';
@@ -444,7 +444,7 @@ describe('MarsBot', () => {
     ]) {
       it(`discards the bonus card it draws, or counts it destroyed, ${JSON.stringify(run)}`, () => {
         const marsBot = newMarsBot();
-        marsBot.bonusDeck.drawPile = [createBonusCard(run.card)];
+        marsBot.bonusDeck.drawPile = [MarsBotBonusCards.create(run.card)];
         marsBot.humanPlayer.plants = run.plants;
 
         marsBot.maybeDrawAndResolveBonusCard();
@@ -456,7 +456,7 @@ describe('MarsBot', () => {
 
     it('puts a bonus card at the bottom of the bonus deck', () => {
       const marsBot = newMarsBot();
-      marsBot.bonusDeck.drawPile = [createBonusCard(BonusCardName.METEOR_SHOWER)];
+      marsBot.bonusDeck.drawPile = [MarsBotBonusCards.create(BonusCardName.METEOR_SHOWER)];
 
       marsBot.addBonusCardToBottomOfBonusDeck(BonusCardName.INVESTORS);
 

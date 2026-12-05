@@ -4,7 +4,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {inplaceRemove} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
 import {bonusCardsInActionDeck, bonusCardsInBonusDeck} from './BonusCardGame';
@@ -29,7 +29,7 @@ describe('Overachievement', () => {
     game.generation = 4;
     // MarsBot can't claim any milestone (all at 0)
     // Gen < 6 means no award attempt
-    const b04 = createBonusCard(BonusCardName.OVERACHIEVEMENT);
+    const b04 = MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT);
 
     const awardsBefore = game.fundedAwards.length;
     const destroyed = marsBot.actionDeck.playBonusCard(b04);
@@ -50,7 +50,7 @@ describe('Overachievement', () => {
     human.steel = 6; // leads Miner by 4
     human.heat = 11;
     marsBot.awardValue = () => 10;
-    const b04 = createBonusCard(BonusCardName.OVERACHIEVEMENT);
+    const b04 = MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT);
 
     marsBot.actionDeck.playBonusCard(b04);
 
@@ -69,7 +69,7 @@ describe('Overachievement', () => {
     for (const i of [40, 41, 42]) {
       game.simpleAddTile(human, land[i], {tileType: TileType.GREENERY});
     }
-    const b04 = createBonusCard(BonusCardName.OVERACHIEVEMENT);
+    const b04 = MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT);
 
     const destroyed = marsBot.actionDeck.playBonusCard(b04);
 
@@ -80,7 +80,7 @@ describe('Overachievement', () => {
 
   it('considers Hoverlord last among tied milestones', () => {
     const {game, marsBot} = setUpTie();
-    const b04 = createBonusCard(BonusCardName.OVERACHIEVEMENT);
+    const b04 = MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT);
 
     marsBot.actionDeck.playBonusCard(b04);
 
@@ -92,7 +92,7 @@ describe('Overachievement', () => {
     const {marsBot} = createAutomaGame();
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.VITOR)!);
 
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.OVERACHIEVEMENT));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT));
 
     expect(marsBot.megacredits).eq(5);
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.OVERACHIEVEMENT);
@@ -106,7 +106,7 @@ describe('Overachievement', () => {
       milestone.marsBotCanClaim = () => true;
     }
 
-    const destroyed = marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.OVERACHIEVEMENT));
+    const destroyed = marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT));
     expect(destroyed).is.true;
     expect(game.claimedMilestones).has.length(1);
 
@@ -122,7 +122,7 @@ describe('Overachievement', () => {
   it('is still discarded to the bonus deck without Vitor', () => {
     const {marsBot} = createAutomaGame();
 
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.OVERACHIEVEMENT));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT));
 
     const discardedIds = marsBot.bonusDeck.discardPile.map((c) => c.name);
     expect(discardedIds).includes(BonusCardName.OVERACHIEVEMENT);

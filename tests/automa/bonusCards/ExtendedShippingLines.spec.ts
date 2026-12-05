@@ -5,14 +5,14 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Luna} from '@/server/colonies/Luna';
 import {testGame} from '../../TestGame';
 import {getMarsBot} from '../corps/CorpGame';
 
 
 function b20Card(): MarsBotBonusCard {
-  return createBonusCard(BonusCardName.EXTENDED_SHIPPING_LINES);
+  return MarsBotBonusCards.create(BonusCardName.EXTENDED_SHIPPING_LINES);
 }
 
 describe('ExtendedShippingLines', () => {

@@ -4,7 +4,7 @@ import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
-import {createBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {MarsBotBonusDeckCard} from '../../src/server/automa/MarsBotBonusDeck';
 import {LEGACY_BONUS_CARD_IDS} from '../../src/server/automa/legacyBonusCards';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
@@ -53,7 +53,7 @@ describe('MarsBot decks', () => {
 
   it('drops generation cards from the bonus deck of an older save', () => {
     const {game, marsBot} = createAutomaGame({expansions: {venus: true}});
-    marsBot.bonusDeck.discardPile.push(createBonusCard(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.bonusDeck.discardPile.push(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
 
@@ -265,9 +265,9 @@ describe('MarsBot decks', () => {
   it('keeps the bonus cards of the action deck across a reload, each as its own class', () => {
     const {game, marsBot} = createAutomaGame();
     marsBot.actionDeck.cards = [
-      createBonusCard(BonusCardName.DO_IT_RIGHT),
+      MarsBotBonusCards.create(BonusCardName.DO_IT_RIGHT),
       new Asteroid(),
-      createBonusCard(BonusCardName.OVERACHIEVEMENT),
+      MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT),
     ];
 
     const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;

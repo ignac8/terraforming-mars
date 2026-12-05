@@ -4,7 +4,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {Game} from '@/server/Game';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {EcoLineMarsBot} from '@/server/automa/corps/base/EcoLineMarsBot';
 import {runAllActions} from '../../../TestingUtils';
@@ -13,7 +13,7 @@ import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 function rapidSprouting(marsBot: MarsBot): void {
-  marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.RAPID_SPROUTING));
+  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.RAPID_SPROUTING));
 }
 
 describe('EcoLineMarsBot', () => {

@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Ants} from '@/server/cards/base/Ants';
 import {Birds} from '@/server/cards/base/Birds';
 import {Fish} from '@/server/cards/base/Fish';
@@ -18,7 +18,7 @@ import {createAutomaGame} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 function invasiveSpecies() {
-  return createBonusCard(BonusCardName.INVASIVE_SPECIES);
+  return MarsBotBonusCards.create(BonusCardName.INVASIVE_SPECIES);
 }
 
 describe('InvasiveSpecies', () => {
@@ -103,7 +103,7 @@ describe('InvasiveSpecies', () => {
     const {marsBot} = createAutomaGame();
     // Human has no cards with resources
 
-    const b02 = createBonusCard(BonusCardName.INVASIVE_SPECIES);
+    const b02 = MarsBotBonusCards.create(BonusCardName.INVASIVE_SPECIES);
 
     marsBot.actionDeck.playBonusCard(b02);
     expect(marsBot.megacredits).to.eq(5);

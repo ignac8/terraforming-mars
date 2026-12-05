@@ -3,7 +3,7 @@ import {TileType} from '@/common/TileType';
 import {SpaceId} from '@/common/Types';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {GlobalParameter} from '@/common/GlobalParameter';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Lobbyists} from '@/server/automa/bonusCards/Lobbyists';
 import {setOxygenLevel, setTemperature} from '../../TestingUtils';
 import {testGame} from '../../TestGame';
@@ -96,7 +96,7 @@ describe('Lobbyists', () => {
     // Temperature at +4 (2 steps from max +8)
     setTemperature(game, 4);
 
-    const b06 = createBonusCard(BonusCardName.LOBBYISTS);
+    const b06 = MarsBotBonusCards.create(BonusCardName.LOBBYISTS);
 
     const destroyed = marsBot.actionDeck.playBonusCard(b06);
     expect(game.getTemperature()).to.eq(8); // Raised 2 steps (4°C)
@@ -107,7 +107,7 @@ describe('Lobbyists', () => {
     const {game, marsBot} = createAutomaGame();
     // From the start temperature has 19 steps left, oxygen 14 and oceans 9
 
-    const b06 = createBonusCard(BonusCardName.LOBBYISTS);
+    const b06 = MarsBotBonusCards.create(BonusCardName.LOBBYISTS);
 
     const tempBefore = game.getTemperature();
     const destroyed = marsBot.actionDeck.playBonusCard(b06);
@@ -123,7 +123,7 @@ describe('Lobbyists', () => {
     for (const id of ['13', '06', '34', '44']) {
       game.simpleAddTile(human, game.board.getSpaceOrThrow(id as SpaceId), {tileType: TileType.OCEAN});
     }
-    const b06 = createBonusCard(BonusCardName.LOBBYISTS);
+    const b06 = MarsBotBonusCards.create(BonusCardName.LOBBYISTS);
 
     marsBot.actionDeck.playBonusCard(b06);
 

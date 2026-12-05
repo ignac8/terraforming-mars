@@ -3,7 +3,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {MAX_VENUS_SCALE} from '@/common/constants';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {AphroditeMarsBot} from '@/server/automa/corps/venusNext/AphroditeMarsBot';
 import {testGame} from '../../../TestGame';
@@ -53,7 +53,7 @@ describe('AphroditeMarsBot', () => {
     const tr = marsBot.player.terraformRating;
     const mc = marsBot.megacredits;
 
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(game.getVenusScaleLevel()).eq(2);
     expect(marsBot.player.terraformRating).eq(tr);
@@ -66,7 +66,7 @@ describe('AphroditeMarsBot', () => {
     setVenusScaleLevel(game, 6);
     const mc = marsBot.megacredits;
 
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(game.getVenusScaleLevel()).eq(8);
     expect(marsBot.megacredits).eq(mc + 2);

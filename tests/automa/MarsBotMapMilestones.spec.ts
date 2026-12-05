@@ -8,7 +8,7 @@ import {MarsBot} from '../../src/server/automa/MarsBot';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 import {AutomaGameSetup} from '../../src/server/automa/AutomaGameSetup';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
-import {createBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {Tag} from '../../src/common/cards/Tag';
 import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
@@ -52,7 +52,7 @@ function setTrack(marsBot: MarsBot, tag: Tag, position: number): void {
 
 /** Resolves a bonus card the way a turn does, from the action deck. */
 function resolveFromDeck(marsBot: MarsBot, id: BonusCardName): void {
-  marsBot.actionDeck.playBonusCard(createBonusCard(id));
+  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(id));
 }
 
 function claims(milestone: IMilestone, marsBot: MarsBot): boolean {

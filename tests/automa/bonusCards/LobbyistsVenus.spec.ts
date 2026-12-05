@@ -3,7 +3,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {TileType} from '@/common/TileType';
 import {SpaceId} from '@/common/Types';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {LobbyistsVenus} from '@/server/automa/bonusCards/LobbyistsVenus';
 import {setOxygenLevel, setTemperature, setVenusScaleLevel} from '../../TestingUtils';
 import {testGame} from '../../TestGame';
@@ -63,7 +63,7 @@ describe('LobbyistsVenus', () => {
     setVenusScaleLevel(game, 12);
     setTemperature(game, 8); // maxed
     setOxygenLevel(game, 14); // maxed
-    const card = createBonusCard(BonusCardName.LOBBYISTS_VENUS);
+    const card = MarsBotBonusCards.create(BonusCardName.LOBBYISTS_VENUS);
     marsBot.actionDeck.playBonusCard(card);
     expect(game.getVenusScaleLevel()).to.eq(16);
   });
@@ -73,7 +73,7 @@ describe('LobbyistsVenus', () => {
     setVenusScaleLevel(game, 26); // 2 steps from 30% max
     setTemperature(game, 8);
     setOxygenLevel(game, 14);
-    const card = createBonusCard(BonusCardName.LOBBYISTS_VENUS);
+    const card = MarsBotBonusCards.create(BonusCardName.LOBBYISTS_VENUS);
     const destroyed = marsBot.actionDeck.playBonusCard(card);
     expect(game.getVenusScaleLevel()).to.eq(30);
     expect(destroyed).to.be.false;
@@ -83,7 +83,7 @@ describe('LobbyistsVenus', () => {
     const {game, marsBot} = createAutomaGame({expansions: {venus: true}});
     // Temperature at -26 is 1 step from the heat bonus at -24.
     setTemperature(game, -26);
-    const card = createBonusCard(BonusCardName.LOBBYISTS_VENUS);
+    const card = MarsBotBonusCards.create(BonusCardName.LOBBYISTS_VENUS);
     const destroyed = marsBot.actionDeck.playBonusCard(card);
     expect(game.getTemperature()).to.eq(-22); // raised 2 steps
     expect(destroyed).to.be.true;

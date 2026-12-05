@@ -4,7 +4,7 @@ import {BoardName} from '@/common/boards/BoardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {TileType} from '@/common/TileType';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Ceres} from '@/server/colonies/Ceres';
 import {Luna} from '@/server/colonies/Luna';
 import {ExpeditedConstructionColonies} from '@/server/automa/bonusCards/ExpeditedConstructionColonies';
@@ -13,7 +13,7 @@ import {getMarsBot} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 function b17Card(): MarsBotBonusCard {
-  return createBonusCard(BonusCardName.EXPEDITED_CONSTRUCTION_COLONIES);
+  return MarsBotBonusCards.create(BonusCardName.EXPEDITED_CONSTRUCTION_COLONIES);
 }
 
 describe('ExpeditedConstructionColonies', () => {

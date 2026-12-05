@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {GovernmentSubsidy} from '@/server/automa/bonusCards/GovernmentSubsidy';
 import {testGame} from '../../TestGame';
 import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
@@ -22,7 +22,7 @@ describe('GovernmentSubsidy', () => {
   it('raises TR 1 step', () => {
     const {marsBot} = createAutomaGame();
     const tr = marsBot.player.terraformRating;
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.GOVERNMENT_SUBSIDY));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_SUBSIDY));
     expect(marsBot.player.terraformRating).to.eq(tr + 1);
     expect(marsBot.megacredits).to.eq(0);
   });

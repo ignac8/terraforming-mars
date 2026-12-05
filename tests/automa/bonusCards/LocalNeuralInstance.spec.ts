@@ -3,7 +3,7 @@ import {TileType} from '@/common/TileType';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {SpaceType} from '@/common/boards/SpaceType';
 import {IMarsBot} from '@/server/automa/IMarsBot';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {LocalNeuralInstance} from '@/server/automa/bonusCards/LocalNeuralInstance';
 import {Space} from '@/server/boards/Space';
@@ -14,7 +14,7 @@ import {createAutomaGame} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 function neuralInstance() {
-  return createBonusCard(BonusCardName.LOCAL_NEURAL_INSTANCE);
+  return MarsBotBonusCards.create(BonusCardName.LOCAL_NEURAL_INSTANCE);
 }
 
 /** Covers the board with the player's greeneries until no space is left for the Neural Instance tile. */
@@ -85,7 +85,7 @@ describe('LocalNeuralInstance', () => {
   it('records the project card in its fallback', () => {
     const {marsBot} = createAutomaGame();
     leaveNoNeuralInstanceSpace(marsBot);
-    const b07 = createBonusCard(BonusCardName.LOCAL_NEURAL_INSTANCE);
+    const b07 = MarsBotBonusCards.create(BonusCardName.LOCAL_NEURAL_INSTANCE);
 
     marsBot.actionDeck.playBonusCard(b07);
 

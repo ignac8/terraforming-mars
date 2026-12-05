@@ -7,7 +7,7 @@ import {MarsBot} from '../../src/server/automa/MarsBot';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {GlobalParameter} from '../../src/common/GlobalParameter';
 import {Phase} from '../../src/common/Phase';
-import {createBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {CardName} from '../../src/common/cards/CardName';
 import {Asteroid} from '../../src/server/cards/base/Asteroid';
@@ -180,7 +180,7 @@ describe('MarsBotReload', () => {
 
   it("keeps MarsBot's player markers across a reload", () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.SETTLERS));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.SETTLERS));
     const [id] = marsBot.markerSpaceIds;
 
     const restored = Game.deserialize(game.serialize());

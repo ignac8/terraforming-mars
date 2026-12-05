@@ -3,7 +3,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {OuterSystemFoothold} from '@/server/automa/bonusCards/OuterSystemFoothold';
 import {Luna} from '@/server/colonies/Luna';
@@ -12,14 +12,14 @@ import {getMarsBot} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 function b18Card(): MarsBotBonusCard {
-  return createBonusCard(BonusCardName.OUTER_SYSTEM_FOOTHOLD);
+  return MarsBotBonusCards.create(BonusCardName.OUTER_SYSTEM_FOOTHOLD);
 }
 
 describe('OuterSystemFoothold', () => {
   it('places a colony, then draws a bonus card and discards it without resolving it', () => {
     const [game] = testGame(1, {expansions: {colonies: true}});
-    const investors = createBonusCard(BonusCardName.INVESTORS);
-    const meteorShower = createBonusCard(BonusCardName.METEOR_SHOWER);
+    const investors = MarsBotBonusCards.create(BonusCardName.INVESTORS);
+    const meteorShower = MarsBotBonusCards.create(BonusCardName.METEOR_SHOWER);
     const {marsBot, calls} = recordingMarsBot({game, bonusDeck: new MarsBotBonusDeck([meteorShower, investors], [], game.rng)});
 
     const kept = new OuterSystemFoothold().resolve(marsBot);
@@ -32,8 +32,8 @@ describe('OuterSystemFoothold', () => {
 
   it('keeps itself out of the reshuffle when the draw pile is empty', () => {
     const [game] = testGame(1, {expansions: {colonies: true}});
-    const self = createBonusCard(BonusCardName.OUTER_SYSTEM_FOOTHOLD);
-    const investors = createBonusCard(BonusCardName.INVESTORS);
+    const self = MarsBotBonusCards.create(BonusCardName.OUTER_SYSTEM_FOOTHOLD);
+    const investors = MarsBotBonusCards.create(BonusCardName.INVESTORS);
     const {marsBot} = recordingMarsBot({game, bonusDeck: new MarsBotBonusDeck([], [self, investors], game.rng)});
 
     new OuterSystemFoothold().resolve(marsBot);
@@ -65,7 +65,7 @@ describe('OuterSystemFoothold', () => {
     game.colonies = [new Luna()];
 
     // A filler card for the draw to find.
-    const fillerCard = createBonusCard(BonusCardName.RESEARCH_AND_DEVELOPMENT);
+    const fillerCard = MarsBotBonusCards.create(BonusCardName.RESEARCH_AND_DEVELOPMENT);
     marsBot.bonusDeck.drawPile = [fillerCard];
 
     const card = b18Card();

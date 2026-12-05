@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Diversification} from '@/server/automa/bonusCards/Diversification';
 import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
 import {setAllTracks} from '../FakeMarsBot';
@@ -24,15 +24,15 @@ describe('Diversification', () => {
     const {marsBot} = createAutomaGame();
     marsBot.turnResolver.advanceTrack = () => true;
     marsBot.megacredits = 6;
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.DIVERSIFICATION));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
     expect(marsBot.megacredits).to.eq(2);
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.DIVERSIFICATION));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
     expect(marsBot.megacredits).to.eq(0);
   });
 
   it('advances least-advanced track', () => {
     const {marsBot} = createAutomaGame();
-    const card = createBonusCard(BonusCardName.DIVERSIFICATION);
+    const card = MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION);
     // Advance track 1 to create a non-uniform state
     marsBot.marsBotBoard.tracks[0].position = 5;
     // Least advanced should be one of the others (all at 0)
@@ -48,7 +48,7 @@ describe('Diversification', () => {
     const {marsBot} = createAutomaGame();
     maxTracks(marsBot);
     marsBot.megacredits = 4;
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.DIVERSIFICATION));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
     expect(marsBot.megacredits).to.eq(0);
   });
 });

@@ -3,7 +3,7 @@ import {GlobalParameter} from '@/common/GlobalParameter';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {PristarMarsBot} from '@/server/automa/corps/turmoil/PristarMarsBot';
 import {testGame} from '../../../TestGame';
@@ -141,7 +141,7 @@ describe('PristarMarsBot', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
     game.generation = 2; // even generation → furthest-parameter branch
-    createBonusCard(BonusCardName.GOVERNMENT_INTERVENTION).resolve(marsBot);
+    MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION).resolve(marsBot);
     expect(marsBot.corpSpecificState.get('whiteCubeOnCard')).to.eq(1);
   });
 });

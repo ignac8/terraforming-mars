@@ -3,7 +3,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {Tag} from '@/common/cards/Tag';
-import {createBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
@@ -54,7 +54,7 @@ describe('VenusianLobby', () => {
   it('raises Venus, advances the Venus track and raises the furthest parameter', () => {
     const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.VENUSIAN_LOBBY));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.VENUSIAN_LOBBY));
     expect(game.getVenusScaleLevel()).to.eq(2);
     expect(marsBot.marsBotBoard.tracks[7].position).to.eq(1);
     // Everything is at its start, and temperature has the most steps left (19, against 14 and 9)
@@ -68,7 +68,7 @@ describe('VenusianLobby', () => {
     const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
     maxTracks(marsBot);
-    marsBot.actionDeck.playBonusCard(createBonusCard(BonusCardName.VENUSIAN_LOBBY));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.VENUSIAN_LOBBY));
     expect(game.getVenusScaleLevel()).to.eq(2);
     expect(marsBot.megacredits).to.eq(0);
   });
