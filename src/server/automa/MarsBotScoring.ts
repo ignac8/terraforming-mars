@@ -119,7 +119,7 @@ export class MarsBotScoring {
   }
 
   private calculateMCtoVP(): number {
-    const mcPerVP = currentMcPerVP(this.marsBot.game);
+    const mcPerVP = MarsBotScoring.currentMcPerVP(this.marsBot.game);
     if (mcPerVP === undefined) {
       return 0;
     }
@@ -167,36 +167,36 @@ export class MarsBotScoring {
     }
     return Turmoil.getTurmoil(this.marsBot.game).getVictoryPoints(this.marsBot.player);
   }
-}
 
-function buildMcToVpTable(maxGen: number): ReadonlyArray<{maxGeneration: number, mcPerVP: number}> {
-  const table: Array<{maxGeneration: number, mcPerVP: number}> = [];
-  for (let mcPerVP = 8; mcPerVP >= 1; mcPerVP--) {
-    table.push({maxGeneration: maxGen - mcPerVP, mcPerVP});
+  private static buildMcToVpTable(maxGen: number): ReadonlyArray<{maxGeneration: number, mcPerVP: number}> {
+    const table: Array<{maxGeneration: number, mcPerVP: number}> = [];
+    for (let mcPerVP = 8; mcPerVP >= 1; mcPerVP--) {
+      table.push({maxGeneration: maxGen - mcPerVP, mcPerVP});
+    }
+    return table;
   }
-  return table;
-}
 
-/** M€ per VP in `generation` on `boardName`, or undefined from the generation limit on. */
-export function getMcPerVP(generation: number, preludeExtension: boolean, boardName: BoardName): number | undefined {
-  const table = buildMcToVpTable(getAutomaMaxGeneration(preludeExtension, boardName));
-  const entry = table.find((e) => generation <= e.maxGeneration);
-  return entry?.mcPerVP;
-}
-
-/**
- * M€ per VP for the generation the game is in, or undefined once the generation limit is reached.
- *
- * Without a generation limit the table's last row (1 M€ per VP) applies from then on.
- */
-export function currentMcPerVP(game: IGame): number | undefined {
-  const opts = game.gameOptions;
-  const maxGeneration = getAutomaMaxGeneration(opts.expansions.prelude, opts.boardName);
-  let generation = game.generation;
-  if (opts.automaNoGenerationLimit) {
-    generation = Math.min(generation, maxGeneration - 1);
-  } else if (generation >= maxGeneration) {
-    return undefined;
+  /** M€ per VP in `generation` on `boardName`, or undefined from the generation limit on. */
+  public static getMcPerVP(generation: number, preludeExtension: boolean, boardName: BoardName): number | undefined {
+    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(preludeExtension, boardName));
+    const entry = table.find((e) => generation <= e.maxGeneration);
+    return entry?.mcPerVP;
   }
-  return getMcPerVP(generation, opts.expansions.prelude, opts.boardName);
+
+  /**
+   * M€ per VP for the generation the game is in, or undefined once the generation limit is reached.
+   *
+   * Without a generation limit the table's last row (1 M€ per VP) applies from then on.
+   */
+  public static currentMcPerVP(game: IGame): number | undefined {
+    const opts = game.gameOptions;
+    const maxGeneration = getAutomaMaxGeneration(opts.expansions.prelude, opts.boardName);
+    let generation = game.generation;
+    if (opts.automaNoGenerationLimit) {
+      generation = Math.min(generation, maxGeneration - 1);
+    } else if (generation >= maxGeneration) {
+      return undefined;
+    }
+    return MarsBotScoring.getMcPerVP(generation, opts.expansions.prelude, opts.boardName);
+  }
 }

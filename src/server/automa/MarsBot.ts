@@ -8,7 +8,6 @@ import {newCard} from '../createCard';
 import {DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '../../common/automa/AutomaTypes';
 import {marsBotMapRules} from '../../common/automa/MarsBotMapRules';
 import {Tag} from '../../common/cards/Tag';
-import {currentMcPerVP} from './MarsBotScoring';
 import {MarsBotBoard} from './MarsBotBoard';
 import {MarsBotModel} from '../../common/models/MarsBotModel';
 import {BonusCardName} from '../../common/automa/BonusCardName';
@@ -797,7 +796,7 @@ export class MarsBot implements IMarsBot {
       }));
     }
     const opts = this.game.gameOptions;
-    const mcPerVP = currentMcPerVP(this.game);
+    const mcPerVP = MarsBotScoring.currentMcPerVP(this.game);
     if (mcPerVP !== undefined) {
       model.mcPerVP = mcPerVP;
       model.mcVP = Math.floor(this.megacredits / mcPerVP);

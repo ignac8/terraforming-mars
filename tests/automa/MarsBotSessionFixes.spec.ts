@@ -9,7 +9,7 @@ import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMileston
 import {Visionary} from '../../src/server/awards/Visionary';
 import {Phase} from '../../src/common/Phase';
 import {Resource} from '../../src/common/Resource';
-import {getMcPerVP} from '../../src/server/automa/MarsBotScoring';
+import {MarsBotScoring} from '../../src/server/automa/MarsBotScoring';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {cast, inplaceRemove} from '../../src/common/utils/utils';
 import {GlobalParameter} from '../../src/common/GlobalParameter';
@@ -136,16 +136,16 @@ describe('MarsBotSessionFixes', () => {
     // getMcPerVP finds first entry where generation <= maxGeneration
 
     // Generation 12: before conversion window closes → first entry (12, 8) matches
-    expect(getMcPerVP(12, false, BoardName.THARSIS)).to.eq(8);
+    expect(MarsBotScoring.getMcPerVP(12, false, BoardName.THARSIS)).to.eq(8);
 
     // Generation 5: still within window (5 <= 12) → returns 8
-    expect(getMcPerVP(5, false, BoardName.THARSIS)).to.eq(8);
+    expect(MarsBotScoring.getMcPerVP(5, false, BoardName.THARSIS)).to.eq(8);
 
     // Generation 19: last entry (19, 1) matches → returns 1
-    expect(getMcPerVP(19, false, BoardName.THARSIS)).to.eq(1);
+    expect(MarsBotScoring.getMcPerVP(19, false, BoardName.THARSIS)).to.eq(1);
 
     // Generation 20: past all entries (20 > 19) → returns undefined
-    expect(getMcPerVP(20, false, BoardName.THARSIS)).to.eq(undefined);
+    expect(MarsBotScoring.getMcPerVP(20, false, BoardName.THARSIS)).to.eq(undefined);
   });
 
   it('vpByGeneration populated', () => {

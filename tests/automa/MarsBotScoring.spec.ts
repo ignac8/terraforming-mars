@@ -4,7 +4,7 @@ import {IPlayer} from '@/server/IPlayer';
 import {SpaceType} from '@/common/boards/SpaceType';
 import {TileType} from '@/common/TileType';
 import {IMarsBot} from '@/server/automa/IMarsBot';
-import {currentMcPerVP, MarsBotScoring} from '@/server/automa/MarsBotScoring';
+import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {Banker} from '@/server/awards/Banker';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Space} from '@/server/boards/Space';
@@ -151,7 +151,7 @@ describe('MarsBotScoring', () => {
       const [game] = testGame(2, {expansions: {prelude: run.preludeExtension}});
       game.generation = run.generation;
 
-      expect(currentMcPerVP(game)).eq(run.expected);
+      expect(MarsBotScoring.currentMcPerVP(game)).eq(run.expected);
     });
   }
 

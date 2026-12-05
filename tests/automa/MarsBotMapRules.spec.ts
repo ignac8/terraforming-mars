@@ -3,7 +3,7 @@ import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {marsBotMapRules} from '@/common/automa/MarsBotMapRules';
 import {BoardName} from '@/common/boards/BoardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMcPerVP} from '@/server/automa/MarsBotScoring';
+import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {testGame} from '../TestGame';
 
 describe('MarsBotMapRules', () => {
@@ -37,24 +37,24 @@ describe('MarsBotMapRules', () => {
 
   describe('M€ per VP', () => {
     it('counts back from the longer limit on Amazonis Planitia', () => {
-      expect(getMcPerVP(14, false, BoardName.AMAZONIS_PLANITIA)).eq(8);
-      expect(getMcPerVP(15, false, BoardName.AMAZONIS_PLANITIA)).eq(7);
-      expect(getMcPerVP(21, false, BoardName.AMAZONIS_PLANITIA)).eq(1);
-      expect(getMcPerVP(22, false, BoardName.AMAZONIS_PLANITIA)).is.undefined;
+      expect(MarsBotScoring.getMcPerVP(14, false, BoardName.AMAZONIS_PLANITIA)).eq(8);
+      expect(MarsBotScoring.getMcPerVP(15, false, BoardName.AMAZONIS_PLANITIA)).eq(7);
+      expect(MarsBotScoring.getMcPerVP(21, false, BoardName.AMAZONIS_PLANITIA)).eq(1);
+      expect(MarsBotScoring.getMcPerVP(22, false, BoardName.AMAZONIS_PLANITIA)).is.undefined;
     });
 
     it('counts back from the longer Prelude limit on Amazonis Planitia', () => {
-      expect(getMcPerVP(12, true, BoardName.AMAZONIS_PLANITIA)).eq(8);
-      expect(getMcPerVP(13, true, BoardName.AMAZONIS_PLANITIA)).eq(7);
-      expect(getMcPerVP(19, true, BoardName.AMAZONIS_PLANITIA)).eq(1);
-      expect(getMcPerVP(20, true, BoardName.AMAZONIS_PLANITIA)).is.undefined;
+      expect(MarsBotScoring.getMcPerVP(12, true, BoardName.AMAZONIS_PLANITIA)).eq(8);
+      expect(MarsBotScoring.getMcPerVP(13, true, BoardName.AMAZONIS_PLANITIA)).eq(7);
+      expect(MarsBotScoring.getMcPerVP(19, true, BoardName.AMAZONIS_PLANITIA)).eq(1);
+      expect(MarsBotScoring.getMcPerVP(20, true, BoardName.AMAZONIS_PLANITIA)).is.undefined;
     });
 
     it('is unchanged on Tharsis', () => {
-      expect(getMcPerVP(12, false, BoardName.THARSIS)).eq(8);
-      expect(getMcPerVP(13, false, BoardName.THARSIS)).eq(7);
-      expect(getMcPerVP(10, true, BoardName.THARSIS)).eq(8);
-      expect(getMcPerVP(11, true, BoardName.THARSIS)).eq(7);
+      expect(MarsBotScoring.getMcPerVP(12, false, BoardName.THARSIS)).eq(8);
+      expect(MarsBotScoring.getMcPerVP(13, false, BoardName.THARSIS)).eq(7);
+      expect(MarsBotScoring.getMcPerVP(10, true, BoardName.THARSIS)).eq(8);
+      expect(MarsBotScoring.getMcPerVP(11, true, BoardName.THARSIS)).eq(7);
     });
   });
 
