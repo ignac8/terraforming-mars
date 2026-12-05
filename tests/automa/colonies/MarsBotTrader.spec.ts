@@ -86,7 +86,7 @@ describe('MarsBotTrader', () => {
       expect(marsBot.shippingBoard.get(run.colonyName)).eq(run.expected.stored);
       expect(botPlayer.terraformRating - tr).eq(run.expected.tr);
       expect(calls).deep.eq(run.expected.calls);
-      expect(colony.visitor).eq(botPlayer.id);
+      expect(colony.visitors).deep.eq([botPlayer.id]);
     });
   }
 
@@ -111,7 +111,7 @@ describe('MarsBotTrader', () => {
     it('trades only with a tile to trade with and 1 M€ to pay: ' + JSON.stringify(run), () => {
       const {game, human, marsBot, calls} = setup({megacredits: run.megacredits});
       const luna = new Luna();
-      luna.visitor = run.visited ? human.id : undefined;
+      luna.visitors = run.visited ? [human.id] : [];
       game.colonies = [luna];
 
       maybeTrade(marsBot, BonusCardName.SHIPPING_LINES);
@@ -132,7 +132,7 @@ describe('MarsBotTrader', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const luna = new Luna();
-      luna.visitor = 'psome-player';
+      luna.visitors = ['psome-player'];
       game.colonies = [luna];
       expect(selectTradeColony(marsBot)).to.be.undefined;
     });
@@ -198,13 +198,13 @@ describe('MarsBotTrader', () => {
       expect(marsBot.megacredits).to.eq(Math.max(0, mcBefore - 1));
     });
 
-    it('marks colony.visitor with MarsBot player id (rulebook C, p.5)', () => {
+    it('adds MarsBot to colony.visitors (rulebook C, p.5)', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const luna = new Luna();
       game.colonies = [luna];
       tradeWithColony(marsBot, luna);
-      expect(luna.visitor).to.eq(marsBot.player.id);
+      expect(luna.visitors).deep.eq([marsBot.player.id]);
     });
 
     it('gains 2 resources to shipping board (rulebook C, p.5)', () => {

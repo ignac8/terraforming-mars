@@ -39,7 +39,7 @@ describe('ShippingLines', () => {
     // Should have spent 1 MC and gained 2 resources to Luna
     expect(marsBot.megacredits).to.eq(2);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(2);
-    expect(luna.visitor).to.eq(marsBot.player.id);
+    expect(luna.visitors).deep.eq([marsBot.player.id]);
   });
 
   // Nick: with no M€ to pay, the card does nothing (BGG 3599965); rulebook A p.5: no Failed Action.
@@ -54,7 +54,7 @@ describe('ShippingLines', () => {
     marsBot.actionDeck.playBonusCard(card);
     expect(marsBot.megacredits).to.eq(0);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(0);
-    expect(luna.visitor).is.undefined;
+    expect(luna.visitors).is.empty;
   });
 
   // A bonus card that can't resolve is not a Failed Action (rulebook A, p.5)
