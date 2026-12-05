@@ -6,7 +6,6 @@ import {IProjectCard} from '../../cards/IProjectCard';
 import {Random} from '../../../common/utils/Random';
 import {GameOptions} from '../../game/GameOptions';
 import {getAllMarsBotCorps} from './MarsBotCorpRegistry';
-import {selectRandomColony, placeColony} from '../colonies/MarsBotColonyPlacer';
 import type {MarsBot} from '../MarsBot';
 
 /** Chooses MarsBot's corporation, sets it up, and resolves the cubes MarsBot's track markers reach. */
@@ -88,10 +87,7 @@ export class MarsBotCorpResolver {
       const cost = 5;
       marsBot.megacredits = Math.max(0, marsBot.megacredits - cost);
       marsBot.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(cost));
-      const colony = selectRandomColony(marsBot);
-      if (colony !== undefined) {
-        placeColony(colony, marsBot);
-      } else {
+      if (!marsBot.maybePlaceRandomColony()) {
         marsBot.game.log('MarsBot: no colony tile to build on, Failed Action');
         marsBot.turnResolver.failedAction();
       }

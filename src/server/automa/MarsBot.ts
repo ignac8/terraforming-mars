@@ -26,7 +26,7 @@ import {MarsBotCorp} from './MarsBotCorp';
 import {trackCubeKey} from './corpTrackCubes';
 import {MarsBotTrackCube} from './MarsBotCorpTypes';
 import {MarsBotShippingBoard} from './colonies/MarsBotShippingBoard';
-import {selectRandomColony, placeColony} from './colonies/MarsBotColonyPlacer';
+import {MarsBotColonyPlacer} from './colonies/MarsBotColonyPlacer';
 import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
 import {getMarsBotCorp} from './corps/MarsBotCorpRegistry';
 import {SerializedAutomaState} from '../SerializedGame';
@@ -56,6 +56,7 @@ export class MarsBot implements IMarsBot {
   public readonly turnResolver: MarsBotTurnResolver;
   private readonly tilePlacer: MarsBotTilePlacer;
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
+  private readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
 
   /** The current generation's action deck, and the bonus cards MarsBot draws into it. */
   public readonly actionDeck: MarsBotActionDeck;
@@ -680,11 +681,11 @@ export class MarsBot implements IMarsBot {
   }
 
   public maybePlaceRandomColony(): boolean {
-    const colony = selectRandomColony(this);
+    const colony = this.colonyPlacer.selectColony();
     if (colony === undefined) {
       return false;
     }
-    placeColony(colony, this);
+    this.colonyPlacer.place(colony);
     return true;
   }
 

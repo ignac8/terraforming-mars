@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {MarsBotShippingBoard} from '@/server/automa/colonies/MarsBotShippingBoard';
-import {placeColony, selectRandomColony} from '@/server/automa/colonies/MarsBotColonyPlacer';
+import {MarsBotColonyPlacer} from '@/server/automa/colonies/MarsBotColonyPlacer';
 import {Poseidon} from '@/server/cards/colonies/Poseidon';
 import {ColonyDeserializer} from '@/server/colonies/ColonyDeserializer';
 import {Luna} from '@/server/colonies/Luna';
@@ -29,7 +29,7 @@ function setup() {
     shippingBoard: new MarsBotShippingBoard(fakeMarsBot({game})),
     notifyColonyPlaced: () => notices.push('notifyColonyPlaced()'),
   });
-  return {game, human, botPlayer, marsBot, calls, notices};
+  return {game, human, botPlayer, marsBot, calls, notices, placer: new MarsBotColonyPlacer(marsBot)};
 }
 
 function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
@@ -47,7 +47,7 @@ describe('MarsBotColonyPlacer', () => {
     game.colonies = [luna, europa];
     setRulingParty(game, PartyName.REDS);
 
-    expect(selectRandomColony(marsBot)).eq(europa);
+    expect(new MarsBotColonyPlacer(marsBot).selectColony()).eq(europa);
   });
 
   for (const run of [
@@ -56,10 +56,10 @@ describe('MarsBotColonyPlacer', () => {
     {colonyName: ColonyName.TITAN, expected: {stored: 0, calls: ['addFloaters(2)']}},
   ] as const) {
     it("builds a colony and takes MarsBot's reward instead of the tile's: " + JSON.stringify(run), () => {
-      const {game, botPlayer, marsBot, calls} = setup();
+      const {game, botPlayer, marsBot, calls, placer} = setup();
       const colony = ColonyDeserializer.deserialize(run.colonyName)!;
 
-      placeColony(colony, marsBot);
+      placer.place(colony);
 
       expect(colony.colonies).deep.eq([botPlayer.id]);
       expect(botPlayer.production.megacredits).eq(0);
@@ -70,19 +70,19 @@ describe('MarsBotColonyPlacer', () => {
   }
 
   it("moves the colony track up and tells MarsBot's corp and the player's cards", () => {
-    const {human, marsBot, notices} = setup();
+    const {human, notices, placer} = setup();
     human.playedCards.push(new Poseidon());
     const luna = new Luna();
     luna.colonies = [human.id];
 
-    placeColony(luna, marsBot);
+    placer.place(luna);
 
     expect(luna.trackPosition).eq(2);
     expect(notices).deep.eq(['notifyColonyPlaced()']);
     expect(human.production.megacredits).eq(1);
   });
 
-  describe('selectRandomColony', () => {
+  describe('selectColony', () => {
     it('uses card cost to index into eligible colonies', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
@@ -92,10 +92,10 @@ describe('MarsBotColonyPlacer', () => {
 
       // Draw a project card with known cost from the test deck
       const drawnCard = game.projectDeck.drawN(game, 1)[0];
-      // Put the card back so `selectRandomColony` draws it.
+      // Put the card back so `selectColony` draws it.
       game.projectDeck.drawPile.push(drawnCard);
 
-      const colony = selectRandomColony(marsBot);
+      const colony = new MarsBotColonyPlacer(marsBot).selectColony();
       const expectedColony = [luna, ceres][(drawnCard.cost - 1) % 2];
       expect(colony).to.eq(expectedColony);
     });
@@ -105,7 +105,7 @@ describe('MarsBotColonyPlacer', () => {
       const marsBot = getMarsBot(game);
       game.colonies = [new Luna()];
       const discardBefore = game.projectDeck.discardPile.length;
-      selectRandomColony(marsBot);
+      new MarsBotColonyPlacer(marsBot).selectColony();
       expect(game.projectDeck.discardPile.length).to.eq(discardBefore + 1);
     });
 
@@ -113,7 +113,7 @@ describe('MarsBotColonyPlacer', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       game.colonies = []; // No colonies in game
-      const colony = selectRandomColony(marsBot);
+      const colony = new MarsBotColonyPlacer(marsBot).selectColony();
       expect(colony).to.be.undefined;
     });
 
@@ -127,19 +127,19 @@ describe('MarsBotColonyPlacer', () => {
       // Inject a 0-cost card at the front of the draw pile
       game.projectDeck.drawPile.unshift(fakeCard({cost: 0}));
       // Should NOT return undefined — 0-cost maps to last tile (index N-1 = 1 = ceres)
-      const selected = selectRandomColony(marsBot);
+      const selected = new MarsBotColonyPlacer(marsBot).selectColony();
       expect(selected).to.not.be.undefined;
       expect(selected!.name).to.eq(ColonyName.CERES); // (0-1+2)%2 = 1 = ceres
     });
   });
 
-  describe('placeColony', () => {
+  describe('place', () => {
     it('adds MarsBot to colony.colonies array', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const luna = new Luna();
       game.colonies = [luna];
-      placeColony(luna, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(luna);
       expect(luna.colonies).to.include(marsBot.player.id);
     });
 
@@ -148,7 +148,7 @@ describe('MarsBotColonyPlacer', () => {
       const marsBot = getMarsBot(game);
       const luna = new Luna();
       game.colonies = [luna];
-      placeColony(luna, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(luna);
       expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(2);
     });
 
@@ -159,7 +159,7 @@ describe('MarsBotColonyPlacer', () => {
       luna.trackPosition = 1;
       luna.colonies = ['phuman-id']; // 1 colony already
       game.colonies = [luna];
-      placeColony(luna, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(luna);
       expect(luna.trackPosition).to.be.at.least(luna.colonies.length);
     });
   });
@@ -171,7 +171,7 @@ describe('MarsBotColonyPlacer', () => {
       const europa = new Europa();
       game.colonies = [europa];
       const oceansBefore = game.board.getOceanSpaces().length;
-      placeColony(europa, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(europa);
       expect(game.board.getOceanSpaces().length).to.eq(oceansBefore + 1);
       expect(marsBot.shippingBoard.get(ColonyName.EUROPA)).to.eq(0); // No storage
     });
@@ -182,7 +182,7 @@ describe('MarsBotColonyPlacer', () => {
       const europa = new Europa();
       game.colonies = [europa];
       game.projectDeck.discardPile.length = 0;
-      placeColony(europa, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(europa);
       expect(game.projectDeck.discardPile).has.length(1);
     });
 
@@ -191,7 +191,7 @@ describe('MarsBotColonyPlacer', () => {
       const marsBot = getMarsBot(game);
       const europa = new Europa();
       game.colonies = [europa];
-      placeColony(europa, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(europa);
       expect(europa.colonies).to.include(marsBot.player.id);
     });
 
@@ -205,7 +205,7 @@ describe('MarsBotColonyPlacer', () => {
         marsBot.turnResolver.placeOcean();
       }
       const mcBefore = marsBot.megacredits;
-      placeColony(europa, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(europa);
       // Should be a failed action (gains MC)
       expect(marsBot.megacredits).to.be.greaterThan(mcBefore);
       expect(europa.colonies).to.include(marsBot.player.id);
@@ -218,7 +218,7 @@ describe('MarsBotColonyPlacer', () => {
       const marsBot = getMarsBot(game);
       const titan = new Titan();
       game.colonies = [titan];
-      placeColony(titan, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(titan);
       expect(marsBot.shippingBoard.get(ColonyName.TITAN)).to.eq(2);
     });
 
@@ -232,7 +232,7 @@ describe('MarsBotColonyPlacer', () => {
       const titan = new Titan();
       game.colonies = [titan];
       const floatersBefore = marsBot.floaters;
-      placeColony(titan, marsBot);
+      new MarsBotColonyPlacer(marsBot).place(titan);
       expect(marsBot.floaters).to.eq(floatersBefore + 2);
     });
 
@@ -245,7 +245,7 @@ describe('MarsBotColonyPlacer', () => {
       marsBot.shippingBoard.add(ColonyName.TITAN, 3);
       const plantIdx = marsBot.marsBotBoard.tagToTrack[Tag.PLANT]!;
       const plantBefore = marsBot.marsBotBoard.tracks[plantIdx].position;
-      placeColony(titan, marsBot); // 3 + 2 reaches the overflow of 5, which Titan is exempt from (rulebook C, p.4)
+      new MarsBotColonyPlacer(marsBot).place(titan); // 3 + 2 reaches the overflow of 5, which Titan is exempt from (rulebook C, p.4)
       expect(marsBot.marsBotBoard.tracks[plantIdx].position).to.eq(plantBefore); // No overflow
     });
   });
