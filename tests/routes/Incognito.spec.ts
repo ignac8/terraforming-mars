@@ -163,7 +163,7 @@ describe('Incognito routes', () => {
     game.claimedMilestones.push({player: bob, milestone: game.milestones[0]});
     game.fundAward(carol, game.awards[0]);
     game.colonies[0].colonies.push(bob.id);
-    game.colonies[0].visitor = carol.id;
+    game.colonies[0].visitors = [carol.id];
     game.turmoil!.chairman = bob;
     game.turmoil!.sendDelegateToParty(carol, PartyName.REDS, game);
     game.log('${0} and ${1} take their turns', (b) => b.player(bob).player(carol));

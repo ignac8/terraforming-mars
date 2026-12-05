@@ -8,6 +8,7 @@ import {Color, PLAYER_COLORS, PLAYER_COLOR_LABELS, PlayerColor} from '@/common/C
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {InputError} from '@/server/inputs/InputError';
 import {AWARD_DETAIL_MESSAGE} from '@/common/game/VictoryPointsBreakdown';
+import {coloniesToModel} from '@/server/models/ModelUtils';
 
 function label(color: Color | undefined): string {
   return PLAYER_COLOR_LABELS[color as PlayerColor];
@@ -186,6 +187,20 @@ describe('IncognitoMask', () => {
       passedPlayers: [fake, player.color],
       thisPlayer: {color: player.color, name: player.name},
     });
+  });
+
+  it('maskModel rewrites the colony owners and visitors', () => {
+    const [game, player, other] = testGame(3, {incognito: true, expansions: {colonies: true}});
+    const mask = incognitoMask(game, player.id);
+    const fake = mask?.colors.get(other.color);
+    const colony = game.colonies[0];
+    colony.colonies.push(other.id);
+    colony.visitors.push(other.id, player.id);
+
+    const [masked] = maskModel(coloniesToModel(game, [colony], false), mask);
+
+    expect(masked.colonies).deep.eq([fake]);
+    expect(masked.visitors).deep.eq([fake, player.color]);
   });
 
   it('maskModel rewrites VP detail args and "name: " runs in message strings', () => {
