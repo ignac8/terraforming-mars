@@ -3,7 +3,7 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {IColony} from '@/server/colonies/IColony';
 import {ColoniesHandler} from '@/server/colonies/ColoniesHandler';
 import {IMarsBot} from '@/server/automa/IMarsBot';
-import {pickByRevealedCard} from '@/server/automa/MarsBotCardReveal';
+import {MarsBotCardReveal} from '@/server/automa/MarsBotCardReveal';
 
 /** MarsBot's colony trades (rulebook C, p.5). */
 export class MarsBotTrader {
@@ -42,7 +42,7 @@ export class MarsBotTrader {
     }
 
     // A revealed project card picks among the tied tiles
-    return pickByRevealedCard(game, candidates) ?? candidates[0];
+    return MarsBotCardReveal.pick(game, candidates) ?? candidates[0];
   }
 
   /**

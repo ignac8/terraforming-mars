@@ -4,7 +4,7 @@ import {ColonyName} from '../../../common/colonies/ColonyName';
 import {IMarsBot} from '../IMarsBot';
 import {comparing} from '../../../common/utils/Ordering';
 import {inplaceRemove, toName} from '../../../common/utils/utils';
-import {pickByRevealedCard} from '../MarsBotCardReveal';
+import {MarsBotCardReveal} from '../MarsBotCardReveal';
 
 /**
  * Picks a colony tile for MarsBot to build on by revealing a project card (rulebook C, p.4-5).
@@ -12,7 +12,7 @@ import {pickByRevealedCard} from '../MarsBotCardReveal';
  * Returns undefined when no tile is eligible.
  */
 export function selectRandomColony(marsBot: IMarsBot): IColony | undefined {
-  return pickByRevealedCard(marsBot.game, marsBot.player.colonies.getPlayableColonies());
+  return MarsBotCardReveal.pick(marsBot.game, marsBot.player.colonies.getPlayableColonies());
 }
 
 /**
@@ -22,7 +22,7 @@ export function selectRandomColony(marsBot: IMarsBot): IColony | undefined {
  * Returns the added tile, or undefined when every tile is already in play.
  */
 export function addRandomColonyTile(game: IGame): IColony | undefined {
-  const colony = pickByRevealedCard(game, game.discardedColonies);
+  const colony = MarsBotCardReveal.pick(game, game.discardedColonies);
   if (colony === undefined) {
     return undefined;
   }
