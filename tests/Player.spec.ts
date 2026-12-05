@@ -38,6 +38,8 @@ import {PhysicsComplex} from '../src/server/cards/base/PhysicsComplex';
 import {GlobalParameter} from '../src/common/GlobalParameter';
 import {EnergyTapping} from '../src/server/cards/base/EnergyTapping';
 import {cast} from '@/common/utils/utils';
+import {Production} from '@/server/player/Production';
+import {Stock} from '@/server/player/Stock';
 import {Timer} from '../src/common/Timer';
 import {FakeClock} from './common/FakeClock';
 import {InMemoryDatabase} from './testing/InMemoryDatabase';
@@ -784,6 +786,37 @@ describe('Player', () => {
 
       expect(actions.options.some((option) => option instanceof UndoActionOption), `${count} players`).is.false;
     }
+  });
+
+  it('adds an opponent after the other players of the game', () => {
+    const [/* game */, player, player2] = testGame(2);
+    const outsider = TestPlayer.PINK.newPlayer();
+
+    player.addOpponent(outsider);
+
+    expect(player.opponents).deep.eq([player2, outsider]);
+  });
+
+  it('reads its resources from a replaced stock', () => {
+    const [/* game */, player] = testGame(1);
+    const stock = new Stock(player);
+    stock.megacredits = 17;
+
+    player.setStock(stock);
+
+    expect(player.stock).eq(stock);
+    expect(player.megaCredits).eq(17);
+  });
+
+  it('reads its production from a replaced production', () => {
+    const [/* game */, player] = testGame(1);
+    const production = new Production(player);
+    production.energy = 4;
+
+    player.setProduction(production);
+
+    expect(player.production).eq(production);
+    expect(player.production.energy).eq(4);
   });
 
   describe('saves', () => {

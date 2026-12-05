@@ -60,9 +60,8 @@ export class AutomaGameSetup {
     // The overrides intercept resource removal and production decreases.
     const marsBotStock = new MarsBotStock(marsBotPlayer);
     const marsBotProduction = new MarsBotProduction(marsBotPlayer);
-    const overridable = marsBotPlayer as {-readonly [K in 'stock' | 'production']: IPlayer[K]};
-    overridable.stock = marsBotStock;
-    overridable.production = marsBotProduction;
+    marsBotPlayer.setStock(marsBotStock);
+    marsBotPlayer.setProduction(marsBotProduction);
 
     const marsBot = new MarsBot(game, boardData, gameOptions.automaDifficulty, rng, restoring);
 
@@ -73,7 +72,7 @@ export class AutomaGameSetup {
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
 
     // Cards that target opponents can then see MarsBot.
-    (humanPlayer.opponents as Array<IPlayer>).push(marsBotPlayer);
+    humanPlayer.addOpponent(marsBotPlayer);
 
     if (!restoring) {
       // MarsBot's 7 delegates go in the reserve (rulebook C, p.6).
