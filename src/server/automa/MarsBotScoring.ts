@@ -6,7 +6,7 @@ import {Space} from '../boards/Space';
 import {Board} from '../boards/Board';
 import {MADetail} from '../../common/game/VictoryPointsBreakdown';
 import {Turmoil} from '../turmoil/Turmoil';
-import {printedVictoryPoints} from './MarsBotTags';
+import {MarsBotTags} from './MarsBotTags';
 import {sum} from '../../common/utils/utils';
 
 export interface MarsBotVPBreakdown {
@@ -142,7 +142,7 @@ export class MarsBotScoring {
     // Designer ruling, BGG thread 3386410 (TDaver): a card with no VP icon doesn't count, one
     // with a conditional or per-resource icon does, and a negative icon doesn't.
     return this.marsBot.playedProjectCards.filter((card) => {
-      const vp = printedVictoryPoints(card);
+      const vp = MarsBotTags.printedVictoryPoints(card);
       return vp !== undefined && vp >= 0;
     }).length;
   }
