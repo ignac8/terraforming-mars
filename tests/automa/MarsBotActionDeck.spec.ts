@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {Tag} from '@/common/cards/Tag';
-import {ConstRandom, SeededRandom} from '@/common/utils/Random';
+import {ConstRandom} from '@/common/utils/Random';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
@@ -39,18 +39,19 @@ class TestBonusCard extends MarsBotBonusCard {
 function setup(options: Partial<TestGameOptions> = {}, fields: Partial<IMarsBot> = {}) {
   const [game, human, botPlayer] = testGame(2, options);
   const played: Array<string> = [];
+  const random = new ConstRandom(0);
   const {marsBot, corpState} = recordingMarsBot({
     game,
     player: botPlayer,
     humanPlayer: human,
-    bonusDeck: new MarsBotBonusDeck([], [], new SeededRandom(0)),
+    bonusDeck: new MarsBotBonusDeck([], [], random),
     actionDeckBonusCard: undefined,
     replacesPartyPolitics: false,
     hasSecondTradeFleet: false,
     resolveProjectCard: (card) => played.push(card.name),
     ...fields,
   });
-  const deck = new MarsBotActionDeck(marsBot, new ConstRandom(0));
+  const deck = new MarsBotActionDeck(marsBot, random);
   return {game, marsBot, corpState, played, deck};
 }
 
