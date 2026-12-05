@@ -36,7 +36,7 @@ import {LogHelper} from '../LogHelper';
 import {ColonyName} from '../../common/colonies/ColonyName';
 import {TileType} from '../../common/TileType';
 import {IAward} from '../awards/IAward';
-import {maybeTrade} from './colonies/MarsBotTrader';
+import {MarsBotTrader} from './colonies/MarsBotTrader';
 import {getClaimableMilestones, marsBotAwardScore, marsBotCanClaimMilestone, maybeClaimMilestone, maybeFundAward, selectMilestone} from './MarsBotMilestoneAwardEval';
 
 /** Reads a saved action deck or bonus deck entry, which holds a bonus card in any form a save has held it, or a project card. */
@@ -55,6 +55,7 @@ export class MarsBot implements IMarsBot {
   public readonly bonusDeck: MarsBotBonusDeck;
   public readonly turnResolver: MarsBotTurnResolver;
   private readonly tilePlacer: MarsBotTilePlacer;
+  private readonly trader: MarsBotTrader = new MarsBotTrader(this);
 
   /** The current generation's action deck, and the bonus cards MarsBot draws into it. */
   public readonly actionDeck: MarsBotActionDeck;
@@ -586,7 +587,7 @@ export class MarsBot implements IMarsBot {
   }
 
   public maybeTrade(bonusCardName: BonusCardName): void {
-    maybeTrade(this, bonusCardName);
+    this.trader.maybeTrade(bonusCardName);
   }
 
   public addBonusCardToBonusDeck(bonusCardName: BonusCardName): void {

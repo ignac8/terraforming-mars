@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {MarsBotShippingBoard} from '@/server/automa/colonies/MarsBotShippingBoard';
-import {maybeTrade, selectTradeColony, tradeWithColony} from '@/server/automa/colonies/MarsBotTrader';
+import {MarsBotTrader} from '@/server/automa/colonies/MarsBotTrader';
 import {ColonyDeserializer} from '@/server/colonies/ColonyDeserializer';
 import {Luna} from '@/server/colonies/Luna';
 import {fakeCard, runAllActions} from '../../TestingUtils';
@@ -28,7 +28,7 @@ function setup(options: {megacredits?: number} = {}) {
     megacredits: options.megacredits ?? 5,
     shippingBoard: new MarsBotShippingBoard(fakeMarsBot({game})),
   });
-  return {game, human, botPlayer, marsBot, calls};
+  return {game, human, botPlayer, marsBot, calls, trader: new MarsBotTrader(marsBot)};
 }
 
 function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
@@ -52,7 +52,7 @@ describe('MarsBotTrader', () => {
     },
   ] as const) {
     it('trades with the tile furthest along its track, then with its colony, then by a revealed card: ' + JSON.stringify(run), () => {
-      const {game, botPlayer, marsBot} = setup();
+      const {game, botPlayer, trader} = setup();
       game.colonies = run.tiles.map((tile) => {
         const colony = ColonyDeserializer.deserialize(tile.colonyName)!;
         colony.trackPosition = tile.track;
@@ -61,7 +61,7 @@ describe('MarsBotTrader', () => {
       });
       game.projectDeck.drawPile.push(fakeCard({cost: 2}));
 
-      expect(selectTradeColony(marsBot)?.name).eq(run.expected);
+      expect(trader.selectColony()?.name).eq(run.expected);
     });
   }
 
@@ -76,12 +76,12 @@ describe('MarsBotTrader', () => {
     },
   ] as const) {
     it("pays 1 M€ and takes MarsBot's reward instead of the track's income: " + JSON.stringify(run), () => {
-      const {botPlayer, marsBot, calls} = setup();
+      const {botPlayer, marsBot, calls, trader} = setup();
       const colony = ColonyDeserializer.deserialize(run.colonyName)!;
       colony.colonies = run.botColony ? [botPlayer.id] : [];
       const tr = botPlayer.terraformRating;
 
-      tradeWithColony(marsBot, colony);
+      trader.trade(colony);
 
       expect(marsBot.shippingBoard.get(run.colonyName)).eq(run.expected.stored);
       expect(botPlayer.terraformRating - tr).eq(run.expected.tr);
@@ -91,12 +91,12 @@ describe('MarsBotTrader', () => {
   }
 
   it("pays the player's colony bonus and moves the track back", () => {
-    const {game, human, marsBot} = setup();
+    const {game, human, trader} = setup();
     const luna = new Luna();
     luna.colonies = [human.id];
     luna.trackPosition = 5;
 
-    tradeWithColony(marsBot, luna);
+    trader.trade(luna);
     runAllActions(game);
 
     expect(human.megaCredits).eq(2);
@@ -109,23 +109,23 @@ describe('MarsBotTrader', () => {
     {megacredits: 1, visited: true, expected: false},
   ] as const) {
     it('trades only with a tile to trade with and 1 M€ to pay: ' + JSON.stringify(run), () => {
-      const {game, human, marsBot, calls} = setup({megacredits: run.megacredits});
+      const {game, human, calls, trader} = setup({megacredits: run.megacredits});
       const luna = new Luna();
       luna.visitors = run.visited ? [human.id] : [];
       game.colonies = [luna];
 
-      maybeTrade(marsBot, BonusCardName.SHIPPING_LINES);
+      trader.maybeTrade(BonusCardName.SHIPPING_LINES);
 
       expect(calls.includes('loseMc(1)')).eq(run.expected);
     });
   }
 
-  describe('selectTradeColony', () => {
+  describe('selectColony', () => {
     it('returns undefined when no tradeable colonies', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       game.colonies = [];
-      expect(selectTradeColony(marsBot)).to.be.undefined;
+      expect(new MarsBotTrader(marsBot).selectColony()).to.be.undefined;
     });
 
     it('returns undefined when all colonies already visited (rulebook C, p.5)', () => {
@@ -134,7 +134,7 @@ describe('MarsBotTrader', () => {
       const luna = new Luna();
       luna.visitors = ['psome-player'];
       game.colonies = [luna];
-      expect(selectTradeColony(marsBot)).to.be.undefined;
+      expect(new MarsBotTrader(marsBot).selectColony()).to.be.undefined;
     });
 
     it('selects the colony with the highest track position (rulebook C, p.5)', () => {
@@ -145,7 +145,7 @@ describe('MarsBotTrader', () => {
       const ceres = new Ceres();
       ceres.trackPosition = 5;
       game.colonies = [luna, ceres];
-      expect(selectTradeColony(marsBot)!.name).to.eq(ColonyName.CERES);
+      expect(new MarsBotTrader(marsBot).selectColony()!.name).to.eq(ColonyName.CERES);
     });
 
     it('tiebreaks by preferring a colony where MarsBot has a presence (rulebook C, p.5)', () => {
@@ -157,7 +157,7 @@ describe('MarsBotTrader', () => {
       ceres.trackPosition = 4;
       ceres.colonies = [marsBot.player.id];
       game.colonies = [luna, ceres];
-      expect(selectTradeColony(marsBot)!.name).to.eq(ColonyName.CERES);
+      expect(new MarsBotTrader(marsBot).selectColony()!.name).to.eq(ColonyName.CERES);
     });
 
     it('uses random tiebreak when still tied after track position and colony presence (rulebook C, p.5)', () => {
@@ -171,7 +171,7 @@ describe('MarsBotTrader', () => {
 
       expect(game.projectDeck.drawPile.length).to.be.greaterThan(0);
       const discardBefore = game.projectDeck.discardPile.length;
-      const result = selectTradeColony(marsBot);
+      const result = new MarsBotTrader(marsBot).selectColony();
       // Should have revealed one card (random tiebreak)
       expect(game.projectDeck.discardPile.length).to.eq(discardBefore + 1);
       expect(result).to.not.be.undefined;
@@ -183,18 +183,18 @@ describe('MarsBotTrader', () => {
       const luna = new Luna();
       luna.isActive = false;
       game.colonies = [luna];
-      expect(selectTradeColony(marsBot)).to.be.undefined;
+      expect(new MarsBotTrader(marsBot).selectColony()).to.be.undefined;
     });
   });
 
-  describe('tradeWithColony', () => {
+  describe('trade', () => {
     it('deducts 1 MC from marsBot (rulebook C, p.5)', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const luna = new Luna();
       game.colonies = [luna];
       const mcBefore = marsBot.megacredits;
-      tradeWithColony(marsBot, luna);
+      new MarsBotTrader(marsBot).trade(luna);
       expect(marsBot.megacredits).to.eq(Math.max(0, mcBefore - 1));
     });
 
@@ -203,7 +203,7 @@ describe('MarsBotTrader', () => {
       const marsBot = getMarsBot(game);
       const luna = new Luna();
       game.colonies = [luna];
-      tradeWithColony(marsBot, luna);
+      new MarsBotTrader(marsBot).trade(luna);
       expect(luna.visitors).deep.eq([marsBot.player.id]);
     });
 
@@ -213,7 +213,7 @@ describe('MarsBotTrader', () => {
       const luna = new Luna();
       game.colonies = [luna];
       const storeBefore = marsBot.shippingBoard.get(ColonyName.LUNA);
-      tradeWithColony(marsBot, luna);
+      new MarsBotTrader(marsBot).trade(luna);
       expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(storeBefore + 2);
     });
 
@@ -224,7 +224,7 @@ describe('MarsBotTrader', () => {
       luna.colonies = [marsBot.player.id];
       game.colonies = [luna];
       const storeBefore = marsBot.shippingBoard.get(ColonyName.LUNA);
-      tradeWithColony(marsBot, luna);
+      new MarsBotTrader(marsBot).trade(luna);
       expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(storeBefore + 3);
     });
 
@@ -235,7 +235,7 @@ describe('MarsBotTrader', () => {
       luna.trackPosition = 5;
       luna.colonies = ['player1'];
       game.colonies = [luna];
-      tradeWithColony(marsBot, luna);
+      new MarsBotTrader(marsBot).trade(luna);
       expect(luna.trackPosition).to.eq(luna.colonies.length);
     });
 
@@ -246,7 +246,7 @@ describe('MarsBotTrader', () => {
         const europa = new Europa();
         game.colonies = [europa];
         const trBefore = marsBot.player.terraformRating;
-        tradeWithColony(marsBot, europa);
+        new MarsBotTrader(marsBot).trade(europa);
         expect(marsBot.player.terraformRating).to.eq(trBefore + 1);
       });
 
@@ -255,7 +255,7 @@ describe('MarsBotTrader', () => {
         const marsBot = getMarsBot(game);
         const europa = new Europa();
         game.colonies = [europa];
-        tradeWithColony(marsBot, europa);
+        new MarsBotTrader(marsBot).trade(europa);
         expect(marsBot.shippingBoard.get(ColonyName.EUROPA)).to.eq(0);
       });
     });
@@ -268,7 +268,7 @@ describe('MarsBotTrader', () => {
         ceres.colonies = [player.id];
         game.colonies = [ceres];
         const steelBefore = player.steel;
-        tradeWithColony(marsBot, ceres);
+        new MarsBotTrader(marsBot).trade(ceres);
         // Ceres colony bonus = 1 steel
         expect(player.steel).to.be.greaterThan(steelBefore);
       });
@@ -281,7 +281,7 @@ describe('MarsBotTrader', () => {
         game.colonies = [luna];
         // MarsBot gets the 3 resources on its shipping board and no printed Luna bonus.
         const storeBefore = marsBot.shippingBoard.get(ColonyName.LUNA);
-        tradeWithColony(marsBot, luna);
+        new MarsBotTrader(marsBot).trade(luna);
         expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(storeBefore + 3);
       });
     });
@@ -292,7 +292,7 @@ describe('MarsBotTrader', () => {
       const titan = new Titan();
       game.colonies = [titan];
       const storeBefore = marsBot.shippingBoard.get(ColonyName.TITAN);
-      tradeWithColony(marsBot, titan);
+      new MarsBotTrader(marsBot).trade(titan);
       expect(marsBot.shippingBoard.get(ColonyName.TITAN)).to.eq(storeBefore + 2);
     });
 
@@ -307,7 +307,7 @@ describe('MarsBotTrader', () => {
       game.colonies = [titan];
       const floatersBefore = marsBot.floaters;
       const titanStoreBefore = marsBot.shippingBoard.get(ColonyName.TITAN);
-      tradeWithColony(marsBot, titan);
+      new MarsBotTrader(marsBot).trade(titan);
       expect(marsBot.floaters).to.eq(floatersBefore + 2);
       expect(marsBot.shippingBoard.get(ColonyName.TITAN)).to.eq(titanStoreBefore);
     });
@@ -319,7 +319,7 @@ describe('MarsBotTrader', () => {
         const pluto = new Pluto();
         game.colonies = [pluto];
         const storeBefore = marsBot.shippingBoard.get(ColonyName.PLUTO);
-        tradeWithColony(marsBot, pluto);
+        new MarsBotTrader(marsBot).trade(pluto);
         expect(marsBot.shippingBoard.get(ColonyName.PLUTO)).to.eq(storeBefore + 2);
       });
 
