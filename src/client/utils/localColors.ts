@@ -12,7 +12,7 @@ import {getPreferences} from '@/client/utils/PreferencesManager';
 
 // Keys in the server models that hold a player color, or an array of them.
 const COLOR_KEYS: ReadonlySet<string> = new Set([
-  'color', 'coOwner', 'excavator', 'chairman', 'partyLeader', 'visitor', 'activePlayer',
+  'color', 'coOwner', 'excavator', 'chairman', 'partyLeader', 'visitors', 'activePlayer',
   'lobby', 'passedPlayers', 'colonies', 'players', 'waitingFor',
   // Replays and rewind votes.
   'movers', 'viewerColor', 'defaultViewAs', 'viewAs', 'requester',

@@ -36,6 +36,13 @@ describe('localColors', () => {
     expect(serverColor('blue')).eq('blue');
   });
 
+  it('swaps colony owners and visitors', () => {
+    localPlayerView({thisPlayer: {color: 'red'}} as PlayerViewModel);
+
+    expect(localColors({colonies: [{name: 'Luna', colonies: ['red', 'blue'], visitors: ['green', 'red']}]}))
+      .deep.eq({colonies: [{name: 'Luna', colonies: ['green', 'blue'], visitors: ['red', 'green']}]});
+  });
+
   it('swaps players in rewind votes', () => {
     localPlayerView({thisPlayer: {color: 'red'}} as PlayerViewModel);
 
