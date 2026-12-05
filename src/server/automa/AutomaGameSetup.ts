@@ -277,7 +277,7 @@ export class AutomaGameSetup {
     // The rulebook says to "flip a card from the project deck" for the randomness.
     const card = game.projectDeck.draw(game);
     if (card !== undefined) {
-      game.projectDeck.discardPile.push(card);
+      game.projectDeck.discard(card);
       game.log('MarsBot reveals ${0} to place a delegate', (b) => b.card(card, {cost: true}));
     }
     // Without a delegate left in the reserve there is nothing to place.

@@ -264,7 +264,7 @@ export class AutomaGameHooks {
           const result = this.draftResolver().discardAfterDraft(marsBotKept, draftPriority);
           finalMarsBotCards = result.kept;
           for (const discarded of result.discarded) {
-            this.game.projectDeck.discardPile.push(discarded);
+            this.game.projectDeck.discard(discarded);
             this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(discarded));
           }
         }
