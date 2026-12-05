@@ -12,7 +12,7 @@ import {SearchForLife} from '../../src/server/cards/base/SearchForLife';
 import {Ants} from '../../src/server/cards/base/Ants';
 import {NuclearZone} from '../../src/server/cards/base/NuclearZone';
 import {IProjectCard} from '../../src/server/cards/IProjectCard';
-import {humanAwardScore} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -48,7 +48,7 @@ describe('MarsBot Limitations Fixed', () => {
 
       const thermalist = game.awards.find((a) => a.name === 'Thermalist')!;
 
-      expect(humanAwardScore(thermalist, marsBot.humanPlayer)).to.eq(2 + 3 + 5);
+      expect(MarsBotMilestoneAwardEval.humanAwardScore(thermalist, marsBot.humanPlayer)).to.eq(2 + 3 + 5);
     });
 
     it('Miner comparison includes human steel + titanium production', () => {

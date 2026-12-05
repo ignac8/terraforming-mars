@@ -5,7 +5,7 @@ import {IGame} from '../../src/server/IGame';
 import {Game} from '../../src/server/Game';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {BoardName} from '../../src/common/boards/BoardName';
-import {marsBotAwardScore} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 import {Visionary} from '../../src/server/awards/Visionary';
 import {Phase} from '../../src/common/Phase';
 import {Resource} from '../../src/common/Resource';
@@ -27,7 +27,6 @@ import {IProjectCard} from '../../src/server/cards/IProjectCard';
 import {Random} from '../../src/common/utils/Random';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {setMarsBotRandom} from './MarsBotRandom';
-import {marsBotCanClaimMilestone} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -104,7 +103,7 @@ describe('MarsBotSessionFixes', () => {
       game.addCity(marsBot.player, spaces[0]);
     }
 
-    expect(marsBotCanClaimMilestone(mayor, marsBot)).to.be.true;
+    expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(mayor)).to.be.true;
   });
 
   it('Gardener milestone counts MarsBot greeneries', () => {
@@ -117,7 +116,7 @@ describe('MarsBotSessionFixes', () => {
       game.addGreenery(marsBot.player, spaces[0], false);
     }
 
-    expect(marsBotCanClaimMilestone(gardener, marsBot)).to.be.true;
+    expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(gardener)).to.be.true;
   });
 
   it('Landlord award counts MarsBot tiles', () => {
@@ -1024,7 +1023,7 @@ describe('MarsBotVenusNext', () => {
       }
     }
 
-    expect(marsBotAwardScore(new Visionary(), marsBot)).to.eq(2);
+    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Visionary())).to.eq(2);
   });
 
   it('Visionary award uses lowest track without Venus', () => {
@@ -1036,7 +1035,7 @@ describe('MarsBotVenusNext', () => {
       }
     }
 
-    expect(marsBotAwardScore(new Visionary(), marsBot)).to.eq(2);
+    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Visionary())).to.eq(2);
   });
 
   it('Visionary Corporate Competition excludes Venus track', () => {

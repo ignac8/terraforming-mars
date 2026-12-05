@@ -27,7 +27,7 @@ import {SpaceStation} from '../../src/server/cards/base/SpaceStation';
 import {SearchForLife} from '../../src/server/cards/base/SearchForLife';
 import {maxTracks} from './bonusCards/BonusCardGame';
 import {createAutomaGame, standaloneMarsBot} from './corps/CorpGame';
-import {marsBotCanClaimMilestone} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 
 /** The Tharsis tracks without their icons, with `action` on space 1 of the Building track. */
 function tracksWith(action?: TrackAction): ReadonlyArray<TrackDefinition> {
@@ -625,9 +625,9 @@ describe('MarsBotTurnResolver', () => {
       botPlayer.setTerraformRating(34);
       const m = game.milestones.find((ms) => ms.name === 'Terraformer');
       if (m) {
-        expect(marsBotCanClaimMilestone(m, marsBot)).to.be.false;
+        expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(m)).to.be.false;
         botPlayer.setTerraformRating(35);
-        expect(marsBotCanClaimMilestone(m, marsBot)).to.be.true;
+        expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(m)).to.be.true;
       }
     });
 
@@ -637,9 +637,9 @@ describe('MarsBotTurnResolver', () => {
         for (let i = 0; i < 7; i++) {
           marsBotBoard.tracks[0].advance();
         }
-        expect(marsBotCanClaimMilestone(m, marsBot)).to.be.false;
+        expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(m)).to.be.false;
         marsBotBoard.tracks[0].advance();
-        expect(marsBotCanClaimMilestone(m, marsBot)).to.be.true;
+        expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(m)).to.be.true;
       }
     });
 
@@ -651,11 +651,11 @@ describe('MarsBotTurnResolver', () => {
             marsBotBoard.tracks[t].advance();
           }
         }
-        expect(marsBotCanClaimMilestone(m, marsBot)).to.be.false;
+        expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(m)).to.be.false;
         for (let t = 0; t < 7; t++) {
           marsBotBoard.tracks[t].advance();
         }
-        expect(marsBotCanClaimMilestone(m, marsBot)).to.be.true;
+        expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(m)).to.be.true;
       }
     });
   });

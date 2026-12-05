@@ -3,7 +3,7 @@ import {IAward} from '../IAward';
 import {Tag} from '@/common/cards/Tag';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {BoardName} from '@/common/boards/BoardName';
-import {marsBotUsesBoardGoals} from '@/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 export class Manufacturer implements IAward {
   public readonly name = 'Manufacturer';
   public readonly description = 'Have the highest production of steel and heat combined.';
@@ -23,6 +23,6 @@ export class Manufacturer implements IAward {
    */
   public marsBotScore(marsBot: IMarsBot): number {
     const score = marsBot.marsBotBoard.trackPosition(Tag.BUILDING) + marsBot.marsBotBoard.trackPosition(Tag.POWER);
-    return marsBotUsesBoardGoals(marsBot, BoardName.AMAZONIS_PLANITIA) ? score - 3 : score;
+    return MarsBotMilestoneAwardEval.usesBoardGoals(marsBot, BoardName.AMAZONIS_PLANITIA) ? score - 3 : score;
   }
 }

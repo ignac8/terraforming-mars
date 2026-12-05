@@ -15,7 +15,7 @@ import {TileType} from '../../src/common/TileType';
 import {fakeCard, maxOutOceans, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {FAILED_ACTION_MC} from '../../src/common/automa/AutomaTypes';
 import {MAX_TEMPERATURE} from '../../src/common/constants';
-import {selectMilestone} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -441,7 +441,7 @@ describe('MarsBot Deep Rules Tests', () => {
       game.simpleAddTile(human, land[5], {tileType: TileType.CITY});
       game.simpleAddTile(human, land[15], {tileType: TileType.CITY});
 
-      const picked = selectMilestone(marsBot, claimableOf(game, 'Terraformer', 'Mayor'));
+      const picked = new MarsBotMilestoneAwardEval(marsBot).selectMilestone(claimableOf(game, 'Terraformer', 'Mayor'));
 
       expect(picked?.name).to.eq('Mayor');
     });
@@ -452,7 +452,7 @@ describe('MarsBot Deep Rules Tests', () => {
       human.cardsInHand = Array.from({length: 14}, () => fakeCard()); // 2 from Planner
       human.playedCards.push(fakeCard(), fakeCard(), fakeCard(), fakeCard());
 
-      const picked = selectMilestone(marsBot, claimableOf(game, 'Terraformer', 'Planner'));
+      const picked = new MarsBotMilestoneAwardEval(marsBot).selectMilestone(claimableOf(game, 'Terraformer', 'Planner'));
 
       expect(picked?.name).to.eq('Planner');
     });

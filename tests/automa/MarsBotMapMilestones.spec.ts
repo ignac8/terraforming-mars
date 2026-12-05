@@ -5,7 +5,7 @@ import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {GameOptions} from '../../src/server/game/GameOptions';
 import {MarsBot} from '../../src/server/automa/MarsBot';
-import {marsBotAwardScore, marsBotCanClaimMilestone} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 import {AutomaGameSetup} from '../../src/server/automa/AutomaGameSetup';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {createBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
@@ -56,7 +56,7 @@ function resolveFromDeck(marsBot: MarsBot, id: BonusCardName): void {
 }
 
 function claims(milestone: IMilestone, marsBot: MarsBot): boolean {
-  return marsBotCanClaimMilestone(milestone, marsBot);
+  return new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(milestone);
 }
 
 /** Puts `count` of the bot's greenery tiles next to one ocean. */
@@ -168,7 +168,7 @@ describe('MarsBot map milestones and awards', () => {
       game.simpleAddTile(marsBot.player, botNeighbor, {tileType: TileType.GREENERY});
       game.simpleAddTile(human, humanNeighbor, {tileType: TileType.GREENERY});
 
-      expect(marsBotAwardScore(new Founder(), marsBot)).to.eq(1);
+      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Founder())).to.eq(1);
       expect(new Founder().getScore(human)).to.eq(0);
     });
   });
@@ -318,14 +318,14 @@ describe('MarsBot map milestones and awards', () => {
     it('Traveller scores the Jovian/Earth track plus 5', () => {
       const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA});
       setTrack(marsBot, Tag.EARTH, 3);
-      expect(marsBotAwardScore(new Traveller(), marsBot)).to.eq(8);
+      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Traveller())).to.eq(8);
     });
 
     it('Traveller with the modular awards scores the higher of Earth and Jovian plus 5', () => {
       const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA, ...MODULAR});
       setTrack(marsBot, Tag.EARTH, 3);
       setTrack(marsBot, Tag.JOVIAN, 6);
-      expect(marsBotAwardScore(new Traveller(), marsBot)).to.eq(11);
+      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Traveller())).to.eq(11);
     });
   });
 

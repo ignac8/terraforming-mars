@@ -13,7 +13,7 @@ import {inplaceRemove} from '../../common/utils/utils';
 import {inplaceShuffle} from '../utils/shuffle';
 import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
 import {MarsBotDraftResolver} from './corps/MarsBotDraftResolver';
-import {marsBotCanClaimMilestone} from './MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from './MarsBotMilestoneAwardEval';
 import {SerializedAutomaState} from '../SerializedGame';
 import {IAward} from '../awards/IAward';
 import {IMilestone} from '../milestones/IMilestone';
@@ -524,7 +524,7 @@ export class AutomaGameHooks {
 
   /** Checks whether MarsBot can claim `milestone`. */
   public canMarsBotClaimMilestone(milestone: IMilestone): boolean {
-    return marsBotCanClaimMilestone(milestone, this.marsBot);
+    return new MarsBotMilestoneAwardEval(this.marsBot).canClaimMilestone(milestone);
   }
 
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */

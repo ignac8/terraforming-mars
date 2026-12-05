@@ -37,7 +37,7 @@ import {ColonyName} from '../../common/colonies/ColonyName';
 import {TileType} from '../../common/TileType';
 import {IAward} from '../awards/IAward';
 import {MarsBotTrader} from './colonies/MarsBotTrader';
-import {getClaimableMilestones, marsBotAwardScore, marsBotCanClaimMilestone, maybeClaimMilestone, maybeFundAward, selectMilestone} from './MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from './MarsBotMilestoneAwardEval';
 
 /** Reads a saved action deck or bonus deck entry, which holds a bonus card in any form a save has held it, or a project card. */
 function deckEntryFromSave(entry: string): BonusCardName | CardName {
@@ -57,6 +57,7 @@ export class MarsBot implements IMarsBot {
   private readonly tilePlacer: MarsBotTilePlacer;
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
   private readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
+  private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
 
   /** The current generation's action deck, and the bonus cards MarsBot draws into it. */
   public readonly actionDeck: MarsBotActionDeck;
@@ -213,12 +214,12 @@ export class MarsBot implements IMarsBot {
 
     const unclaimed = this.game.milestones.filter((m) => !this.game.milestoneClaimed(m));
     const claimedCount = this.game.claimedMilestones.length;
-    const canClaimCount = unclaimed.filter((m) => marsBotCanClaimMilestone(m, this)).length;
+    const canClaimCount = unclaimed.filter((m) => this.milestoneAwardEval.canClaimMilestone(m)).length;
 
     const shouldClaim = claimedCount < 3 && claimedCount + canClaimCount >= 3;
 
     if (shouldClaim) {
-      const toClaim = selectMilestone(this, getClaimableMilestones(this));
+      const toClaim = this.milestoneAwardEval.selectMilestone(this.milestoneAwardEval.getClaimableMilestones());
       if (toClaim) {
         this.game.claimedMilestones.push({player: this.player, milestone: toClaim});
         this.megacredits -= 8;
@@ -390,18 +391,18 @@ export class MarsBot implements IMarsBot {
   }
 
   public maybeClaimMilestone(): boolean {
-    return maybeClaimMilestone(this);
+    return this.milestoneAwardEval.maybeClaimMilestone();
   }
 
   public maybeFundAward(): boolean {
-    return maybeFundAward(this);
+    return this.milestoneAwardEval.maybeFundAward();
   }
 
   /** MarsBot's score in `award`, with the easy difficulty handicap and its corp's bonus (Nirgal). */
   public awardValue(award: IAward): number {
     const offset = this.difficulty === 'easy' ? -5 : 0;
     const corpBonus = this.corp?.awardScoreBonus?.(this) ?? 0;
-    return marsBotAwardScore(award, this) + offset + corpBonus;
+    return this.milestoneAwardEval.awardScore(award) + offset + corpBonus;
   }
 
   public addProjectCardsToBonusDeck(tag: Tag, count: number): void {
