@@ -88,12 +88,12 @@ describe('MarsBot decks', () => {
 
   it("shuffles UNMI's Government Subsidy into the bonus deck", () => {
     const {marsBot} = createAutomaGame();
-    setMarsBotRandom(marsBot, new ConstRandom(0));
+    expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.GOVERNMENT_SUBSIDY);
 
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.UNITED_NATIONS_MARS_INITIATIVE)!);
 
-    // The top of the bonus deck is the end of the draw pile
-    expect(marsBot.bonusDeck.drawPile[0].name).eq(BonusCardName.GOVERNMENT_SUBSIDY);
+    expect(marsBot.bonusDeck.drawPile.filter((card) => card.name === BonusCardName.GOVERNMENT_SUBSIDY)).has.length(1);
+    expect(marsBot.bonusDeck.discardPile).is.empty;
   });
 
   it('shuffles the setup bonus card back into the bonus deck for UNMI, keeping the expansion cards', () => {

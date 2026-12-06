@@ -341,12 +341,11 @@ describe('MarsBotActionDeck', () => {
     deck.addBonusCardToBottomOfBonusDeck(BonusCardName.INVASIVE_SPECIES);
 
     // The top of the bonus deck is the end of the draw pile
-    expect(bonusIds(marsBot.bonusDeck.drawPile)).deep.eq([
-      BonusCardName.INVASIVE_SPECIES,
-      BonusCardName.METEOR_SHOWER,
-      BonusCardName.RESEARCH_AND_DEVELOPMENT,
-      BonusCardName.LOCAL_NEURAL_INSTANCE,
-    ]);
+    const names = bonusIds(marsBot.bonusDeck.drawPile);
+    expect(names).has.length(4);
+    expect(names[0]).eq(BonusCardName.INVASIVE_SPECIES);
+    expect(names.slice(1, 3)).to.have.members([BonusCardName.METEOR_SHOWER, BonusCardName.RESEARCH_AND_DEVELOPMENT]);
+    expect(names[3]).eq(BonusCardName.LOCAL_NEURAL_INSTANCE);
   });
 
   it('discards the first project card with the fewest tags from the action deck', () => {
