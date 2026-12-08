@@ -10,8 +10,11 @@ import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 describe('InterplanetaryCinematicsMarsBot', () => {
   beforeEach(resetCorpRegistry);
 
-  for (const run of [{track: TRACK.building, tag: 'building'}, {track: TRACK.event, tag: 'event'}]) {
-    it(`gains 2 M€ for each advance of the building and event tracks, ${run.tag} cube`, () => {
+  for (const run of [
+    {track: TRACK.building, tag: 'building'},
+    {track: TRACK.event, tag: 'event'},
+  ]) {
+    it('gains 2 M€ for each advance of the building and event tracks, ' + JSON.stringify(run), () => {
       const {marsBot, calls} = recordingMarsBot();
 
       new InterplanetaryCinematicsMarsBot().onTrackCubeTrigger(marsBot, run.track, 1, 'white');
