@@ -1,13 +1,13 @@
-import {IGame} from '../IGame';
-import {getAutomaMaxGeneration} from '../../common/automa/AutomaTypes';
-import {BoardName} from '../../common/boards/BoardName';
-import {IMarsBot} from './IMarsBot';
-import {Space} from '../boards/Space';
-import {Board} from '../boards/Board';
-import {MADetail} from '../../common/game/VictoryPointsBreakdown';
-import {Turmoil} from '../turmoil/Turmoil';
-import {MarsBotTags} from './MarsBotTags';
-import {sum} from '../../common/utils/utils';
+import {IGame} from '@/server/IGame';
+import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {BoardName} from '@/common/boards/BoardName';
+import {IMarsBot} from '@/server/automa/IMarsBot';
+import {Space} from '@/server/boards/Space';
+import {Board} from '@/server/boards/Board';
+import {MADetail} from '@/common/game/VictoryPointsBreakdown';
+import {Turmoil} from '@/server/turmoil/Turmoil';
+import {MarsBotTags} from '@/server/automa/MarsBotTags';
+import {sum} from '@/common/utils/utils';
 
 export interface MarsBotVPBreakdown {
   terraformRating: number;
