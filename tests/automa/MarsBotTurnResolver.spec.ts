@@ -64,6 +64,8 @@ function setup(action?: TrackAction, fields: Partial<IMarsBot> = {}) {
   return {game, human, botPlayer, marsBot, calls, notices, resolver, positions};
 }
 
+type Setup = ReturnType<typeof setup>;
+
 /** Builds the Tharsis tracks with `action` on space `pos` of the Building track and no other icons on it. */
 function makeBoardWithTrack1Action(pos: number, action: string): ReadonlyArray<TrackDefinition> {
   const layout = new Array(19).fill(undefined);
@@ -194,23 +196,33 @@ describe('MarsBotTurnResolver', () => {
   }
 
   for (const run of [
-    {name: 'a maxed track', action: undefined, fields: {}},
+    {
+      name: 'a maxed track',
+      action: undefined,
+      fields: {},
+      arrange: ({marsBot}: Setup) => {
+        marsBot.marsBotBoard.tracks[0].position = 18;
+      },
+    },
     {name: 'no milestone to claim', action: 'milestone', fields: {maybeClaimMilestone: () => false}},
     {name: 'no award to fund', action: 'award', fields: {maybeFundAward: () => false}},
-    {name: 'a maxed temperature', action: 'temperature', fields: {}},
-    {name: 'no ocean left', action: 'ocean', fields: {}},
+    {
+      name: 'a maxed temperature',
+      action: 'temperature',
+      fields: {},
+      arrange: ({game}: Setup) => setTemperature(game, 8),
+    },
+    {
+      name: 'no ocean left',
+      action: 'ocean',
+      fields: {},
+      arrange: ({human}: Setup) => maxOutOceans(human),
+    },
   ] as const) {
     it('takes a Failed Action when the space reached cannot resolve: ' + JSON.stringify(run), () => {
-      const {game, human, marsBot, resolver, calls, notices} = setup(run.action, run.fields);
-      if (run.name === 'a maxed track') {
-        marsBot.marsBotBoard.tracks[0].position = 18;
-      }
-      if (run.name === 'a maxed temperature') {
-        setTemperature(game, 8);
-      }
-      if (run.name === 'no ocean left') {
-        maxOutOceans(human);
-      }
+      const arranged = setup(run.action, run.fields);
+      const {resolver, calls, notices} = arranged;
+      run.arrange?.(arranged);
 
       resolver.advanceTrack(0);
 
