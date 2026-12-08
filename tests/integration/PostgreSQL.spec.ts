@@ -933,8 +933,9 @@ describeDatabaseSuite({
 
       const first = db.saveGame(game);
       game.log('one more');
-      const second = db.saveGame(game).then(secondWritten);
-      await Promise.all([first, second]);
+      await db.saveGame(game);
+      secondWritten();
+      await first;
 
       const loaded = await db.getGame(game.id);
       expect(loaded.gameLog).has.length(game.gameLog.length);
