@@ -126,7 +126,7 @@ export class MarsBotMilestoneAwardEval {
   }
 
   /** The unclaimed milestones MarsBot meets. */
-  public getClaimableMilestones(): Array<IMilestone> {
+  public getClaimableMilestones(): ReadonlyArray<IMilestone> {
     const game = this.marsBot.game;
     if (game.allMilestonesClaimed()) {
       return [];
