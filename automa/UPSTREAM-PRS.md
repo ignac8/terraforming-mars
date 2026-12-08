@@ -252,10 +252,9 @@ Each can go up as its own PR, independent of the MarsBot chain:
   comment and scaffolding lines of the PR's spec are worded differently there.
 - Card owner labels below the card, and yourself last when removing resources from cards or decreasing
   production, upstream as #8768 (`owner-labels`, 2026-11-24; main merged in 2026-12-07 as `a8053fd95`, kberg's
-  SelectPlayerRow changes had conflicted since 2026-11-29; head `6b617e723` after an empty commit to rerun CI).
-  Automa and tournament carry it too, plus the Polish
-  strings and a `SelectPlayer.spec.ts` case the PR leaves out. When it merges, automa conflicts on one line of
-  `SelectPlayer.vue`: keep the `fallbackName` row and the "(you)" span.
+  SelectPlayerRow changes had conflicted since 2026-11-29). After kberg's review on 2026-12-08 the "Your card"
+  and "(you)" texts are gone and the label stays in `Card`'s slot, placed below the card with CSS.
+  Automa and tournament carry the same code, and `SelectPlayer.vue` is not part of the PR.
 
 ## Blocked (everything else)
 
