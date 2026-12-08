@@ -152,7 +152,11 @@ describe('ApiGameLogs', () => {
     expect(new GameLogs().getLogsForGameEnd(game)).deep.eq(['Log 0', 'Log 3', 'Log 4']);
   });
 
-  [{idx: 0, color: 'Yellow'}, {idx: 1, color: 'Orange'}, {idx: 2, color: 'Blue'}].forEach((entry) => {
+  [
+    {idx: 0, color: 'Yellow'},
+    {idx: 1, color: 'Orange'},
+    {idx: 2, color: 'Blue'},
+  ].forEach((entry) => {
     it('omits private logs for other players: ' + entry.color, async () => {
       const yellowPlayer = TestPlayer.YELLOW.newPlayer();
       const orangePlayer = TestPlayer.ORANGE.newPlayer();
