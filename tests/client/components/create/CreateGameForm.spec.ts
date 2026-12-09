@@ -713,6 +713,8 @@ describe('CreateGameForm', () => {
       const wrapper = shallowMount(CreateGameForm, {
         ...globalConfig,
       });
+      wrapper.vm.expansions.tournament = false;
+      await wrapper.vm.$nextTick();
       const prelude = wrapper.get<HTMLInputElement>('#prelude-checkbox');
       expect(prelude.element.checked).eq(false);
 
