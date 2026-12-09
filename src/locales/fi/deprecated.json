@@ -135,5 +135,6 @@
   "Allow undo": "Salli peruminen",
   "Undo is now in best effort support.": "Peruminen ei välttämättä toimi aina.",
   "No effort will be spent to fix it.": "Sitä ei aiota parantaa.",
-  "undo": "peru"
+  "undo": "peru",
+  "${0} had no events": "${0}:lla ei ollut tapahtumia"
 }

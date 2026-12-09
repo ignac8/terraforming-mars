@@ -114,5 +114,6 @@
   "Convert 6:r:heat: into temperature": "6 hőt alakíts át hőmérsékletre!",
   "When you place a tile, gain 2:r:heat:": "Ha lapkát helyezel le, kapsz 2 hőt",
   "Allow undo": "Visszavonás engedélyezése",
-  "undo": "visszavonás"
+  "undo": "visszavonás",
+  "${0} had no events": "${0} nem volt esemény."
 }

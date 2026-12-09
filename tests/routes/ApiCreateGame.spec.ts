@@ -48,6 +48,7 @@ function newGameConfigForTest(): NewGameConfig {
       underworld: false,
       deltaProject: false,
       tournament: false,
+      extras: false,
     },
     boards: [BoardName.THARSIS],
     seed: 0,

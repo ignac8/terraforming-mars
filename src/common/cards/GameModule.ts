@@ -15,6 +15,7 @@ export const EXPANSIONS = [
   'underworld',
   'deltaProject',
   'tournament',
+  'extras',
 ] as const;
 
 export const GAME_MODULES = [
@@ -44,6 +45,7 @@ export const MODULE_NAMES = {
   underworld: 'Underworld',
   deltaProject: 'Delta Project',
   tournament: 'Tournament',
+  extras: 'Extras',
 } as const satisfies Record<GameModule, string>;
 
 export const DEFAULT_EXPANSIONS = {
@@ -63,4 +65,5 @@ export const DEFAULT_EXPANSIONS = {
   underworld: false,
   deltaProject: false,
   tournament: false,
+  extras: false,
 } as const satisfies Expansions;

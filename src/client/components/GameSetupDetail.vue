@@ -18,6 +18,7 @@
         <a v-if="gameOptions.expansions.starwars" :href="rulebookUrls.starwars" class="tooltip" data-tooltip="Star Wars rules" target="_blank"><div class="create-game-expansion-icon expansion-icon-starwars"></div></a>
         <a v-if="gameOptions.expansions.deltaProject" :href="rulebookUrls.deltaProject" class="tooltip" data-tooltip="Delta Project rules" target="_blank"><div class="create-game-expansion-icon expansion-icon-deltaproject"></div></a>
         <a v-if="gameOptions.expansions.tournament" :href="rulebookUrls.tournament" class="tooltip" data-tooltip="Tournament rules" target="_blank"><div class="create-game-expansion-icon expansion-icon-tournament"></div></a>
+        <a v-if="gameOptions.expansions.extras" :href="rulebookUrls.extras" class="tooltip" data-tooltip="Extras rules" target="_blank"><div class="create-game-expansion-icon expansion-icon-extras"></div></a>
       </li>
 
       <li><div class="setup-item" v-i18n>Board:</div>

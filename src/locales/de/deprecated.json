@@ -137,5 +137,6 @@
   "Allow undo": "Zug rückgängig machen erlauben",
   "Undo is now in best effort support.": "Rückgängig ist nach besten Mühen unterstützt.",
   "No effort will be spent to fix it.": "Es wird keine Bemühungen geben die Probleme zu beheben.",
-  "undo": "rückgängig"
+  "undo": "rückgängig",
+  "${0} had no events": "${0} hatte keine Ereignisse"
 }

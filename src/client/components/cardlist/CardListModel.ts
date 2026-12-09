@@ -41,6 +41,7 @@ const MODULE_ABBREVIATIONS = {
   underworld: 'u',
   deltaProject: 'd',
   tournament: 'T',
+  extras: 'x',
 } satisfies Record<GameModule, string>;
 
 const TYPE_ABBREVIATIONS = {
@@ -102,6 +103,7 @@ export function hashToModel(windowLocationHash: string): CardListModel {
       underworld: true,
       deltaProject: true,
       tournament: true,
+      extras: true,
     },
     types: {
       event: true,

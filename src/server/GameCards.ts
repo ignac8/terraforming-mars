@@ -38,6 +38,7 @@ const DECK_MODULE_ORDER: ReadonlyArray<GameModule> = [
   'underworld',
   'deltaProject',
   'tournament',
+  'extras',
 ];
 
 /**
