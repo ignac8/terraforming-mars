@@ -574,6 +574,7 @@ describe('CreateGameForm', () => {
       const wrapper = shallowMount(CreateGameForm, {
         ...globalConfig,
       });
+      await wrapper.get<HTMLInputElement>('#allOfficialExpansions-checkbox').setValue(false);
       const prelude = wrapper.get<HTMLInputElement>('#prelude-checkbox');
       expect(prelude.element.checked).eq(false);
 
