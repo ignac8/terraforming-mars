@@ -107,5 +107,6 @@
     "Convert 6:r:heat: into temperature": "温熱を温度へ変換するコストが8→6温熱になる(何回でも実行可能)",
     "When you place a tile, gain 2:r:heat:": "タイル配置時、2温熱獲得",
   "Allow undo": "巻き戻し",
-  "undo": "巻き戻し"
+  "undo": "巻き戻し",
+  "${0} had no events": "${0}はイベント未所持"
 }

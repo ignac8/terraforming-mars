@@ -94,5 +94,6 @@
 	"When you place a tile, gain 2:r:heat:": "Når du plasserer en brikke, få 2 varme.",
 	"gain 1:p:megacredits:": "øk din M€-produksjon med 1",
   "Allow undo": "Tillat å angre",
-  "undo": "Angring tillatt"
+  "undo": "Angring tillatt",
+  "${0} had no events": "${0} hadde ingen hendelseskort"
 }
