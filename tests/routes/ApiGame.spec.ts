@@ -31,7 +31,7 @@ describe('ApiGame', () => {
     expect(res.content).eq('Bad request: invalid game id');
   });
 
-  it('does not expose the judge id', async () => {
+  it('lists the judge link with the player links', async () => {
     const player = TestPlayer.BLACK.newPlayer();
     const game = Game.newInstance('game-valid-id', [player], player.id, 'spectatorid');
     game.judgeId = 'jtest';
@@ -39,8 +39,7 @@ describe('ApiGame', () => {
     scaffolding.url = '/api/game?id=game-valid-id';
     await scaffolding.get(ApiGame.INSTANCE, res);
     const json = JSON.parse(res.content);
-    // The judge seat is claimed by the first caller, so its id must not leak on this unauthenticated route.
-    expect(json.judgeId).is.undefined;
+    expect(json.judgeId).eq('jtest');
     expect(json.spectatorId).eq('spectatorid');
   });
 

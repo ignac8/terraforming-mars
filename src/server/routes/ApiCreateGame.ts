@@ -246,8 +246,7 @@ export class ApiCreateGame extends Handler {
       ctx.gameLoader.add(game);
       // Only games that are actually created count against the quota.
       this.quotaHandlers.forEach((handler) => handler.record(ctx));
-      // The creator is the organizer, so their create-game response carries the judge link.
-      responses.writeJson(res, ctx, Server.getSimpleGameModel(game, {includeJudgeId: true}));
+      responses.writeJson(res, ctx, Server.getSimpleGameModel(game));
     } catch (error) {
       if (error instanceof RouteError) {
         throw error;

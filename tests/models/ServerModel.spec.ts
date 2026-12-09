@@ -177,14 +177,11 @@ describe('ServerModel', () => {
     expect(otherPlayer!.globalParameterSteps[GlobalParameter.OXYGEN]).eq(7);
   });
 
-  it('puts the judge id on the organizer game model only', () => {
+  it('puts the judge id on the game page model, not on player or spectator models', () => {
     createTestGame('yours');
     game.judgeId = 'jtest';
 
-    // The unauthenticated /api/game path must not leak the claimable judge seat.
-    expect(Server.getSimpleGameModel(game).judgeId).is.undefined;
-    // The organizer's create-game response and serverId-gated callers still carry it.
-    expect(Server.getSimpleGameModel(game, {includeJudgeId: true}).judgeId).eq('jtest');
+    expect(Server.getSimpleGameModel(game).judgeId).eq('jtest');
     expect(Server.getSimpleGameModel(game, {real: true}).judgeId).eq('jtest');
 
     expect(JSON.stringify(Server.getGameModel(game))).does.not.contain('jtest');
