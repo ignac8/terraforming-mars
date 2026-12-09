@@ -88,6 +88,7 @@ describe('CreateGameForm', () => {
       expect(vm[list], list).is.empty;
     }
     expect(vm.expansions.prelude).eq(false);
+    expect(vm.expansions.extras).eq(false);
     expect(vm.goals.type).eq('board');
   }
 
@@ -155,6 +156,7 @@ describe('CreateGameForm', () => {
     vm.expansions.tournament = false;
     await wrapper.vm.$nextTick();
     vm.expansions.prelude = true;
+    vm.expansions.extras = true;
     seedLockedFields(vm);
     await wrapper.vm.$nextTick();
 

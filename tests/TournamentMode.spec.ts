@@ -244,13 +244,14 @@ describe('TournamentMode', () => {
       customColoniesList: [ColonyName.EUROPA],
       customPreludes: [CardName.DONATION],
       customCeos: [CardName.FLOYD],
-      expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: false, venus: true, prelude: true, tournament: true},
+      expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: false, venus: true, prelude: true, extras: true, tournament: true},
     };
 
     applyTournamentPreset(options);
 
     expect(options.expansions.venus).is.false;
     expect(options.expansions.prelude).is.false;
+    expect(options.expansions.extras).is.false;
     expect(options.expansions.corpera).is.true;
     expect(options.expansions.tournament).is.true;
     expect(options.draftVariant).is.true;

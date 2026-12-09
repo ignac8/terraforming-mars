@@ -116,6 +116,7 @@ export function applyTournamentPreset(options: GameOptions): void {
     starwars: false,
     underworld: false,
     deltaProject: false,
+    extras: false,
     tournament: true,
   };
   options.draftVariant = true;

@@ -867,6 +867,7 @@ export default defineComponent({
       this.expansions.starwars = false;
       this.expansions.underworld = false;
       this.expansions.deltaProject = false;
+      this.expansions.extras = false;
       this.draftVariant = true;
       this.initialDraft = true;
       this.solarPhaseOption = false;
