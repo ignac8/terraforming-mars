@@ -1606,6 +1606,11 @@ export class Game implements IGame, Logger {
         player.withinDeflectionZone = inside.length > 0 && outside.length === 0;
       }
     } else if (this.phase === Phase.SOLAR) {
+      // This still applies during the solar phase, but only rewards the
+      // bonus for tile owners.
+      AresHandler.ifAres(this, () => {
+        AresHandler.earnAdjacencyBonuses(player, space);
+      });
       // World government greeneries during solar phase are unowned
       space.player = undefined;
     }
