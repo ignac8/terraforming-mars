@@ -101,7 +101,7 @@ describe('ThorgateMarsBot', () => {
     const positions = game.gameLog.slice(logsBefore)
       .filter((log) => log.message.startsWith('MarsBot: ${0} track to ${1}') && log.data[0].value === 'power')
       .map((log) => log.data[1].value);
-    // The card's step to 7 resolves inside the cube, then the step to 6 and the advance icon there.
-    expect(positions).to.deep.eq(['7', '6', '8']);
+    // The step to 6 fires the cube, whose card steps to 7, then the advance icon on 6 steps to 8.
+    expect(positions).to.deep.eq(['6', '7', '8']);
   });
 });
