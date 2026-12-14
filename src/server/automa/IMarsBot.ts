@@ -225,6 +225,8 @@ export interface IMarsBot {
   placeMarker(space: Space): void;
   /** Takes the bot's player marker off `space`. True when the space had one. */
   removeMarker(space: Space): boolean;
+  /** True once the game has ended, after which the bot draws no cards and its tracks advance no more. */
+  gameHasEnded(): boolean;
   /** Places the bot's Neural Instance tile on `space` and pays the bot its placement M€. */
   placeNeuralInstance(space: Space): void;
   /** The space holding the bot's Neural Instance tile. Undefined until it places one. */
