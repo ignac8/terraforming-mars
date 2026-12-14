@@ -5,8 +5,7 @@ import {ICard} from '../cards/ICard';
 import {Tag} from '../../common/cards/Tag';
 import {SelectColony} from '../inputs/SelectColony';
 import {IPlayer} from '../IPlayer';
-import {inplaceRemove, toName} from '../../common/utils/utils';
-import {comparing} from '../../common/utils/Ordering';
+import {inplaceRemove} from '../../common/utils/utils';
 import {CardName} from '../../common/cards/CardName';
 
 export class ColoniesHandler {
@@ -64,11 +63,10 @@ export class ColoniesHandler {
   }
 
   /**
-   * Moves a discarded colony tile into the game, in name order with the tiles already there.
+   * Moves a discarded colony tile into the game, after the tiles already there.
    */
   public static addTileToGame(game: IGame, colonyTile: IColony): void {
     game.colonies.push(colonyTile);
-    game.colonies.sort(comparing(toName));
     inplaceRemove(game.discardedColonies, colonyTile);
   }
 

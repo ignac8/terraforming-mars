@@ -106,14 +106,14 @@ describe('Colony', () => {
     expect(botPlayer.production.megacredits).to.eq(0);
   });
 
-  it('adds a discarded colony tile to the game in name order', () => {
+  it('adds a discarded colony tile after the tiles in play', () => {
     const ceres = new Ceres();
     const titan = new Titan();
     game.discardedColonies = [ceres, titan];
 
     ColoniesHandler.addTileToGame(game, ceres);
 
-    expect(game.colonies[1]).eq(ceres);
+    expect(game.colonies.at(-1)).eq(ceres);
     expect(game.discardedColonies).deep.eq([titan]);
   });
 
