@@ -348,7 +348,6 @@ export class MarsBotTurnResolver {
       return;
     }
     if (!this.marsBot.maybePlaceRandomColony()) {
-      this.marsBot.game.log('MarsBot: no colony tile to build on, Failed Action');
       this.failedAction();
     }
   }
