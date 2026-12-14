@@ -55,7 +55,7 @@ export class MarsBot implements IMarsBot {
   public readonly turnResolver: MarsBotTurnResolver;
   private readonly tilePlacer: MarsBotTilePlacer;
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
-  private readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
+  public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
 
   /** The current generation's action deck, and the bonus cards MarsBot draws into it. */

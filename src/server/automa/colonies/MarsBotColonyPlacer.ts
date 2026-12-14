@@ -1,4 +1,3 @@
-import {IGame} from '../../IGame';
 import {ColoniesHandler} from '../../colonies/ColoniesHandler';
 import {IColony} from '../../colonies/IColony';
 import {ColonyName} from '../../../common/colonies/ColonyName';
@@ -24,7 +23,8 @@ export class MarsBotColonyPlacer {
    *
    * Returns the added tile, or undefined when every tile is already in play.
    */
-  public static addRandomTile(game: IGame): IColony | undefined {
+  public addRandomTile(): IColony | undefined {
+    const game = this.marsBot.game;
     const colony = MarsBotCardReveal.pick(game, game.discardedColonies);
     if (colony === undefined) {
       return undefined;

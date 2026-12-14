@@ -10,6 +10,7 @@ import {MarsBotBoard} from './MarsBotBoard';
 import {MarsBotBonusDeck} from './MarsBotBonusDeck';
 import {Space} from '../boards/Space';
 import {MarsBotShippingBoard} from './colonies/MarsBotShippingBoard';
+import {MarsBotColonyPlacer} from './colonies/MarsBotColonyPlacer';
 
 /** The bot as corp handlers see it, implemented by the bot manager. */
 export interface IMarsBot {
@@ -47,6 +48,8 @@ export interface IMarsBot {
   readonly hasSecondTradeFleet: boolean;
   /** The bot's Shipping Board, where its colonies and trades store their resources (rulebook C, p.5). */
   readonly shippingBoard: MarsBotShippingBoard;
+  /** Builds the bot's colonies and adds colony tiles to the game (rulebook C, p.4-5). */
+  readonly colonyPlacer: MarsBotColonyPlacer;
   /**
    * Adds floaters to the bot's floater pool with Venus Next.
    *

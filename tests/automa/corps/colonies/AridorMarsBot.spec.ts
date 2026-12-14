@@ -9,6 +9,7 @@ import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {MarsBotCorpResolver} from '@/server/automa/corps/MarsBotCorpResolver';
 import {AridorMarsBot} from '@/server/automa/corps/colonies/AridorMarsBot';
+import {MarsBotColonyPlacer} from '@/server/automa/colonies/MarsBotColonyPlacer';
 import {Luna} from '@/server/colonies/Luna';
 import {Titan} from '@/server/colonies/Titan';
 import {testGame} from '../../../TestGame';
@@ -62,6 +63,7 @@ describe('AridorMarsBot', () => {
   it('adds a colony tile to the game at setup, active, and builds no colony', () => {
     const [game] = testGame(1, {expansions: {colonies: true}});
     const {marsBot, calls} = recordingMarsBot({game});
+    Object.assign(marsBot, {colonyPlacer: new MarsBotColonyPlacer(marsBot)});
     const titan = new Titan();
     game.discardedColonies = [titan];
 
@@ -76,6 +78,7 @@ describe('AridorMarsBot', () => {
   it('adds nothing at setup when every colony tile is already in play', () => {
     const [game] = testGame(1, {expansions: {colonies: true}});
     const {marsBot} = recordingMarsBot({game});
+    Object.assign(marsBot, {colonyPlacer: new MarsBotColonyPlacer(marsBot)});
     game.discardedColonies = [];
     const inPlay = game.colonies.slice();
 
