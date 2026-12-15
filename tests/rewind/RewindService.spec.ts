@@ -254,7 +254,7 @@ describe('RewindService', () => {
   });
 
   it('restores the results and the replay of a finished game whose rewind failed after its save', async () => {
-    const loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, sweep: 'manual'}, new FakeClock());
+    const loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, recentAccessMillis: 0, sweep: 'manual'}, new FakeClock());
     setTestGameLoader(loader);
     await play({lastGeneration: true});
     await game.finishing;
@@ -281,7 +281,7 @@ describe('RewindService', () => {
   });
 
   it('does not return from a failed rewind of a finished game before its results are written back', async () => {
-    const loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, sweep: 'manual'}, new FakeClock());
+    const loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, recentAccessMillis: 0, sweep: 'manual'}, new FakeClock());
     setTestGameLoader(loader);
     await play({lastGeneration: true});
     await game.finishing;
@@ -355,7 +355,7 @@ describe('RewindService', () => {
       const database = new SnapshotDatabase();
       setTestDatabase(database);
       const clock = new FakeClock();
-      const loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, sweep: 'manual'}, clock);
+      const loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, recentAccessMillis: 0, sweep: 'manual'}, clock);
       setTestGameLoader(loader);
       await play({lastGeneration: true, database});
       if (fails) {
@@ -377,7 +377,7 @@ describe('RewindService', () => {
     const database = new SnapshotDatabase();
     setTestDatabase(database);
     const clock = new FakeClock();
-    const loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, sweep: 'manual'}, clock);
+    const loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, recentAccessMillis: 0, sweep: 'manual'}, clock);
     setTestGameLoader(loader);
     await play({lastGeneration: true, database});
     // A reader that loads the finished game while the rewind runs marks it, as loading any finished game does.
