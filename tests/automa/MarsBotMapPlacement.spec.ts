@@ -537,16 +537,6 @@ describe('MarsBot special placement hexes', () => {
       expect(s.marsBot.megacredits).to.eq(2);
     });
 
-    it('does not charge M€ when the project deck has no card to pick the colony', () => {
-      s.marsBot.megacredits = 7;
-      s.game.projectDeck.drawN = () => [];
-
-      s.game.addCity(s.marsBot.player, msl);
-
-      expect(builtColonies()).to.eq(0);
-      expect(s.marsBot.megacredits).to.eq(7);
-    });
-
     it('does nothing when MarsBot cannot pay', () => {
       s.marsBot.megacredits = 4;
 

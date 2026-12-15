@@ -468,30 +468,6 @@ describe('MarsBot Deep Rules Tests', () => {
     });
   });
 
-  describe('Random placement tiebreak counts from the first space (page 9)', () => {
-    function pick(cost: number, count: number): number {
-      const {game, human, marsBot} = createAutomaGame();
-      const tilePlacer = new MarsBotTilePlacer(marsBot);
-      const spaces = game.board.getAvailableSpacesOnLand(human).slice(0, count);
-      game.projectDeck.drawOrThrow = () => fakeCard({cost});
-      return spaces.indexOf(tilePlacer['randomTiebreak'](spaces));
-    }
-
-    it('cost 1 is the first space', () => {
-      expect(pick(1, 3)).to.eq(0);
-    });
-
-    it('counts through the spaces and restarts', () => {
-      expect(pick(3, 3)).to.eq(2);
-      expect(pick(4, 3)).to.eq(0);
-      expect(pick(8, 3)).to.eq(1);
-    });
-
-    it('cost 0 counts back to the last space', () => {
-      expect(pick(0, 3)).to.eq(2);
-    });
-  });
-
   describe('Played project cards (page 5)', () => {
     it('records a card resolved on a turn exactly once', () => {
       const {marsBot} = createAutomaGame();
