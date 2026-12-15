@@ -214,6 +214,11 @@ These ride along with whichever automa PR needs them:
 
 Each can go up as its own PR, independent of the MarsBot chain:
 
+- Quiet poll retries, upstream as #8819 (`quiet-poll-retry`, opened 2026-12-15): a waiting page shows the error dialog
+  after 30 failed polls in a row instead of after one. Automa has it since `cf6cde701`. Its `WaitingFor.vue` and spec
+  also carry fork-only code, so the merge of upstream conflicts there: keep both.
+- An opponent's Escape Velocity penalty while their VP is hidden, upstream as #8820 (`ev-opponent-penalty`, opened
+  2026-12-15). Automa has it since `2b02c8f0f`. `ServerModel.ts` conflicts with automa and tournament: keep ours.
 - Head Start (X43) re-enabled (2026-10-16), upstream as #8666 (2026-11-02). Upstream keeps it commented out of
   `PromoCardManifest.ts` since #5852 (kberg: "I'm not about to fix Head Start"). The fork keeps its count on
   the card (`HeadStart.data`), so prelude plays no longer eat its 2 actions. During them there is no Pass,
