@@ -3,7 +3,6 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {IColony} from '@/server/colonies/IColony';
 import {ColoniesHandler} from '@/server/colonies/ColoniesHandler';
 import {IMarsBot} from '@/server/automa/IMarsBot';
-import {MarsBotCardReveal} from '@/server/automa/MarsBotCardReveal';
 
 /** Trades with colonies for MarsBot (rulebook C, p.5). */
 export class MarsBotTrader {
@@ -39,7 +38,7 @@ export class MarsBotTrader {
       candidates = withMarsBotColony;
     }
 
-    return MarsBotCardReveal.pick(game, candidates) ?? candidates[0];
+    return game.pickByDiscardedCard(candidates);
   }
 
   /**
