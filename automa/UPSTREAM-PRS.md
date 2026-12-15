@@ -215,7 +215,7 @@ These ride along with whichever automa PR needs them:
 Each can go up as its own PR, independent of the MarsBot chain:
 
 - The discard that kberg's #8822 left out of `discardForCost`, upstream as #8824 (`discard-for-cost-discards`, opened
-  2026-12-15). Automa never lost it. Without it the cards drawn for their cost leave the game, 4 of them in a solo setup.
+  and merged 2026-12-15). Automa never lost it. Without it the cards drawn for their cost leave the game, 4 of them in a solo setup.
 - Quiet poll retries, upstream as #8819 (`quiet-poll-retry`, opened 2026-12-15): a waiting page shows the error dialog
   after 30 failed polls in a row instead of after one. Automa has it since `cf6cde701`. Its `WaitingFor.vue` and spec
   also carry fork-only code, so the merge of upstream conflicts there: keep both.
@@ -281,6 +281,11 @@ The other corporation manifests, the map boards and the expansion bonus cards on
 3. **Core pieces** (core plan A1-A4): turn resolver #8754, goals #8755, scoring #8756 open; action deck
    #8765 (was fork #94) open; #89 closed, superseded by #8760.
    Since 2026-12-05 every open one carries the class conversion (#8798 for the files already on main).
+   Opened ahead of the wiring on 2026-12-15, each only new files off main and unused there until it: #8825 corporation list
+   and choice (`marsbot-corp-choice`, class `MarsBotCorps`), #8826 production (`marsbot-production`), #8827 stock
+   (`marsbot-stock`, M€ only). They are smaller than automa's `MarsBotCorpRegistry`, `selectCorp` and `MarsBotStock.ts`:
+   converge automa once they merge. Follow-ups: corp setup and track cubes after #8754 and #8765, colony storage and the
+   plants on the corp card after #8827, `setStock` and `setProduction` on `Player` with the wiring.
 4. **MarsBot itself** (B1-B4): the `MarsBot` class once A1-A4 and #8753 merge; then the engine
    wiring (`AutomaGameHooks` grown per PR), the create-game route, and the client panel. First playable
    by a person after B4.
