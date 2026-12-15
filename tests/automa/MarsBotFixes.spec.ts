@@ -18,6 +18,7 @@ import {fakeCard, maxOutOceans, runAllActions, setOxygenLevel, setTemperature, s
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE, MAX_VENUS_SCALE} from '../../src/common/constants';
 import {cast, definedOrThrow} from '../../src/common/utils/utils';
 import {SelectSpace} from '../../src/server/inputs/SelectSpace';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -355,7 +356,7 @@ describe('MarsBot Fixes', () => {
       game.generation = 10;
       marsBot.megacredits = 17;
       const vp = marsBot.getVictoryPoints();
-      expect(vp.mcToVP).to.eq(2); // floor(17/8)
+      expect(vpLine(vp, 'MC to VP')).to.eq(2); // floor(17/8)
     });
 
     it('gen 14: 1 VP per 6 MC', () => {
@@ -363,7 +364,7 @@ describe('MarsBot Fixes', () => {
       game.generation = 14;
       marsBot.megacredits = 13;
       const vp = marsBot.getVictoryPoints();
-      expect(vp.mcToVP).to.eq(2); // floor(13/6)
+      expect(vpLine(vp, 'MC to VP')).to.eq(2); // floor(13/6)
     });
 
     it('gen 17: 1 VP per 3 MC', () => {
@@ -371,7 +372,7 @@ describe('MarsBot Fixes', () => {
       game.generation = 17;
       marsBot.megacredits = 10;
       const vp = marsBot.getVictoryPoints();
-      expect(vp.mcToVP).to.eq(3); // floor(10/3)
+      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(10/3)
     });
   });
 

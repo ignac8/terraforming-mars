@@ -52,7 +52,7 @@
 <script lang="ts">
 import {defineComponent} from 'vue';
 import {TrackAction} from '@/common/automa/AutomaTypes';
-import {MarsBotModel, MarsBotTrackModel, MarsBotVPModel} from '@/common/models/MarsBotModel';
+import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 
 const ACTION_LABELS: Partial<Record<TrackAction, string>> = {
   'greenery': 'Place greenery',
@@ -82,26 +82,15 @@ const ACTION_TEXT: Readonly<Record<string, string>> = {
   'advance': '»',
 };
 
-/** A field of `MarsBotVPModel` that holds a number of VP. */
-type VPKey = {[K in keyof MarsBotVPModel]: MarsBotVPModel[K] extends number ? K : never}[keyof MarsBotVPModel];
-
 /** An action square's icon. */
 type ActionIcon = {kind: string, text: string, count: string};
 
-const VP_SOURCES: ReadonlyArray<[VPKey, string]> = [
-  ['terraformRating', 'TR'],
-  ['milestones', 'Milestones'],
-  ['awards', 'Awards'],
-  ['greenery', 'Greenery'],
-  ['cityAdjacentGreenery', 'Cities'],
-  ['neuralInstance', 'NI'],
-  ['mcToVP', 'MC to VP'],
-  ['cardVP', 'Cards'],
-  ['vermin', 'Vermin'],
-  ['leftoverResourcesVP', 'Leftover resources'],
-  ['turmoilVP', 'Turmoil'],
-  ['corpVP', 'Corporation'],
-];
+/** Shorter names for MarsBot's VP lines, to fit the panel. */
+const SHORT_VP_NAMES: Readonly<Record<string, string>> = {
+  'Neural Instance': 'NI',
+  'Card VP (hard mode)': 'Cards',
+  'Turmoil Points': 'Turmoil',
+};
 
 export default defineComponent({
   name: 'MarsBotPanel',
@@ -114,9 +103,14 @@ export default defineComponent({
   computed: {
     vpSources(): Array<{label: string, vp: number}> {
       const breakdown = this.model.vpBreakdown;
-      return VP_SOURCES
-        .map(([key, label]) => ({label, vp: breakdown[key]}))
-        .filter((source) => source.vp);
+      return [
+        {label: 'TR', vp: breakdown.terraformRating},
+        {label: 'Milestones', vp: breakdown.milestones},
+        {label: 'Awards', vp: breakdown.awards},
+        {label: 'Greenery', vp: breakdown.greenery},
+        {label: 'Cities', vp: breakdown.city},
+        ...breakdown.detailsCards.map((line) => ({label: SHORT_VP_NAMES[line.cardName] ?? line.cardName, vp: line.victoryPoint})),
+      ].filter((source) => source.vp);
     },
   },
   methods: {

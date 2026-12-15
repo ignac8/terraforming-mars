@@ -27,6 +27,7 @@ import {IProjectCard} from '../../src/server/cards/IProjectCard';
 import {Random} from '../../src/common/utils/Random';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {setMarsBotRandom} from './MarsBotRandom';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -513,7 +514,7 @@ describe('MarsBotSessionFixes', () => {
     game.verminInEffect = true;
     const vpWith = marsBot.getVictoryPoints();
 
-    expect(vpWith.vermin).to.eq(-1);
+    expect(vpLine(vpWith, 'Vermin')).to.eq(-1);
     expect(vpWith.total).to.eq(vpWithout.total - 1);
   });
 
@@ -663,7 +664,7 @@ describe('MarsBotSessionFixes', () => {
     const {game, marsBot} = createAutomaGame();
     game.verminInEffect = true;
     const vp = marsBot.getVictoryPoints();
-    expect(vp.vermin).to.eq(0);
+    expect(vpLine(vp, 'Vermin')).to.eq(0);
   });
 
   it('vermin penalty scales with number of cities', () => {
@@ -674,7 +675,7 @@ describe('MarsBotSessionFixes', () => {
 
     game.verminInEffect = true;
     const vp = marsBot.getVictoryPoints();
-    expect(vp.vermin).to.eq(-2);
+    expect(vpLine(vp, 'Vermin')).to.eq(-2);
   });
 
   it('multiple tiles preserve ownership through serialization', () => {

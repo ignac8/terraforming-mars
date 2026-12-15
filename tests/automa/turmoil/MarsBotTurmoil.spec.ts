@@ -21,6 +21,7 @@ import {Election} from '../../../src/server/turmoil/globalEvents/Election';
 import {Revolution} from '../../../src/server/turmoil/globalEvents/Revolution';
 import {CardName} from '../../../src/common/cards/CardName';
 import {getMarsBotCorp} from '../../../src/server/automa/corps/MarsBotCorpRegistry';
+import {vpLine} from '../vpLine';
 
 /** The turmoil helper for this game. */
 function turmoilHelper(game: IGame): MarsBotTurmoilHelper {
@@ -215,7 +216,7 @@ describe('MarsBot Turmoil — End-of-game VP (rulebook C, p.7)', () => {
     expect(marsFirst.partyLeader).to.equal(marsBotPlayer);
 
     const vp = marsBot.getVictoryPoints();
-    expect(vp.turmoilVP).to.be.at.least(1);
+    expect(vpLine(vp, 'Turmoil Points')).to.be.at.least(1);
   });
 
   it('MarsBot scores 1 VP for being chairman', () => {
@@ -226,14 +227,14 @@ describe('MarsBot Turmoil — End-of-game VP (rulebook C, p.7)', () => {
     turmoil.chairman = marsBotPlayer;
 
     const vp = marsBot.getVictoryPoints();
-    expect(vp.turmoilVP).to.equal(1);
+    expect(vpLine(vp, 'Turmoil Points')).to.equal(1);
   });
 
   it('turmoilVP is 0 without Turmoil extension', () => {
     const [game] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
     const vp = marsBot.getVictoryPoints();
-    expect(vp.turmoilVP).to.equal(0);
+    expect(vpLine(vp, 'Turmoil Points')).to.equal(0);
   });
 
   it('turmoilVP included in total', () => {
@@ -243,8 +244,7 @@ describe('MarsBot Turmoil — End-of-game VP (rulebook C, p.7)', () => {
 
     const vp = marsBot.getVictoryPoints();
     const expectedTotal = vp.terraformRating + vp.milestones + vp.awards + vp.greenery +
-      vp.cityAdjacentGreenery + vp.neuralInstance + vp.mcToVP + vp.cardVP +
-      vp.vermin + vp.turmoilVP;
+      vp.city + vp.victoryPoints;
     expect(vp.total).to.equal(expectedTotal);
   });
 });

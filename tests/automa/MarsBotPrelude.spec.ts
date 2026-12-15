@@ -8,6 +8,7 @@ import {CardName} from '../../src/common/cards/CardName';
 import {MarsBotBoard} from '../../src/server/automa/MarsBotBoard';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {MARSBOT_MAX_GENERATION, MARSBOT_MAX_GENERATION_PRELUDE} from '../../src/common/automa/AutomaTypes';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(opts: {prelude?: boolean, prelude2?: boolean, difficulty?: 'easy' | 'normal' | 'hard' | 'brutal'} = {}): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -160,7 +161,7 @@ describe('MarsBot Prelude Support', () => {
       game.generation = 15;
       marsBot.megacredits = 9;
       const scoring = marsBot.getVictoryPoints();
-      expect(scoring.mcToVP).to.eq(3); // 9 / 3 = 3
+      expect(vpLine(scoring, 'MC to VP')).to.eq(3); // 9 / 3 = 3
     });
 
     it('MC to VP at gen 17 with Prelude: 1 VP per 1 MC', () => {
@@ -168,7 +169,7 @@ describe('MarsBot Prelude Support', () => {
       game.generation = 17;
       marsBot.megacredits = 12;
       const scoring = marsBot.getVictoryPoints();
-      expect(scoring.mcToVP).to.eq(12); // 12 / 1 = 12
+      expect(vpLine(scoring, 'MC to VP')).to.eq(12); // 12 / 1 = 12
     });
 
     it('instant win at gen 18 with Prelude: mcToVP is 0', () => {
@@ -176,7 +177,7 @@ describe('MarsBot Prelude Support', () => {
       game.generation = 18;
       marsBot.megacredits = 100;
       const scoring = marsBot.getVictoryPoints();
-      expect(scoring.mcToVP).to.eq(0); // Instant win, no VP calculation
+      expect(vpLine(scoring, 'MC to VP')).to.eq(0); // Instant win, no VP calculation
     });
 
     it('gen 18 is NOT instant win without Prelude', () => {
@@ -184,7 +185,7 @@ describe('MarsBot Prelude Support', () => {
       game.generation = 18;
       marsBot.megacredits = 8;
       const scoring = marsBot.getVictoryPoints();
-      expect(scoring.mcToVP).to.eq(4); // 8 / 2 = 4 (gen 18 = 1 VP per 2 MC)
+      expect(vpLine(scoring, 'MC to VP')).to.eq(4); // 8 / 2 = 4 (gen 18 = 1 VP per 2 MC)
     });
   });
 });

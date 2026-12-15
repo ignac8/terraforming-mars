@@ -5,6 +5,7 @@ import {BoardName} from '@/common/boards/BoardName';
 import {Tag} from '@/common/cards/Tag';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {testGame} from '../TestGame';
+import {vpLine} from './vpLine';
 
 describe('MarsBotMapRules', () => {
   it('gives only Amazonis Planitia extra rules', () => {
@@ -104,11 +105,11 @@ describe('MarsBotMapRules', () => {
       marsBot.megacredits = 14;
 
       game.generation = 14;
-      expect(marsBot.getVictoryPoints().mcToVP).eq(1);
+      expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(1);
       expect(marsBot.toModel().mcPerVP).eq(8);
 
       game.generation = 15;
-      expect(marsBot.getVictoryPoints().mcToVP).eq(2);
+      expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(2);
       expect(marsBot.toModel().mcPerVP).eq(7);
     });
 
@@ -117,11 +118,11 @@ describe('MarsBotMapRules', () => {
       marsBot.megacredits = 14;
 
       game.generation = 12;
-      expect(marsBot.getVictoryPoints().mcToVP).eq(1);
+      expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(1);
       expect(marsBot.toModel().mcPerVP).eq(8);
 
       game.generation = 13;
-      expect(marsBot.getVictoryPoints().mcToVP).eq(2);
+      expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(2);
       expect(marsBot.toModel().mcPerVP).eq(7);
     });
 
@@ -134,10 +135,10 @@ describe('MarsBotMapRules', () => {
         marsBot.megacredits = 7;
 
         game.generation = run.secondToLast;
-        expect(marsBot.getVictoryPoints().mcToVP).eq(3);
+        expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(3);
 
         game.generation = run.last;
-        expect(marsBot.getVictoryPoints().mcToVP).eq(7);
+        expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(7);
       });
     }
 

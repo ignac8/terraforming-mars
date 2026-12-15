@@ -2,140 +2,88 @@ import {IGame} from '@/server/IGame';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {BoardName} from '@/common/boards/BoardName';
 import {IMarsBot} from '@/server/automa/IMarsBot';
-import {Space} from '@/server/boards/Space';
+import {CardName} from '@/common/cards/CardName';
+import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {Board} from '@/server/boards/Board';
-import {MADetail} from '@/common/game/VictoryPointsBreakdown';
-import {Turmoil} from '@/server/turmoil/Turmoil';
+import {VictoryPointsBreakdownBuilder} from '@/server/game/VictoryPointsBreakdownBuilder';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {sum} from '@/common/utils/utils';
 
-export interface MarsBotVPBreakdown {
-  terraformRating: number;
-  milestones: number;
-  awards: number;
-  greenery: number;
-  cityAdjacentGreenery: number;
-  neuralInstance: number;
-  mcToVP: number;
-  cardVP: number; // Only in Hard/Brutal mode
-  vermin: number;
-  leftoverResourcesVP: number; // With automaColonyVP: 1 VP per 2 resources left on the shipping board and Venus floaters
-  turmoilVP: number; // 1 VP per party leader or chairman position (rulebook C, p.7)
-  corpVP: number; // VP the corporation adds at the end (Viron)
-  total: number;
-  detailsMilestones: Array<MADetail>;
-  detailsAwards: Array<MADetail>;
-}
-
-/** Calculates MarsBot's final score with its automa-specific rules. */
+/** The calculation of MarsBot's final score, with its automa-specific rules. */
 export class MarsBotScoring {
   constructor(
     private readonly marsBot: IMarsBot,
   ) {}
 
-  /** Calculates MarsBot's complete VP breakdown. */
-  public calculate(): MarsBotVPBreakdown {
-    const tr = this.marsBot.player.terraformRating;
-    const milestoneResult = this.calculateMilestoneVP();
-    const awardResult = this.calculateAwardVP();
-    const greenery = this.countGreeneryVP();
-    const cities = this.marsBot.game.board.getCities(this.marsBot.player);
-    const cityAdjacentGreenery = this.countCityAdjacentGreeneryVP(cities);
-    const neuralInstance = this.calculateNeuralInstanceVP();
-    const mcToVP = this.calculateMCtoVP();
-    const cardVP = this.calculateCardVP();
-    const vermin = this.calculateVerminPenalty(cities);
-    const leftoverResourcesVP = this.calculateLeftoverResourcesVP();
-    const turmoilVP = this.calculateTurmoilVP();
-    const corpVP = this.marsBot.corpVictoryPoints();
+  /** Calculates MarsBot's VP, with what only MarsBot scores listed next to the cards. */
+  public calculate(): VictoryPointsBreakdown {
+    const builder = new VictoryPointsBreakdownBuilder();
+    const board = this.marsBot.game.board;
+    const cities = board.getCities(this.marsBot.player);
 
-    return {
-      terraformRating: tr,
-      milestones: milestoneResult.total,
-      awards: awardResult.total,
-      greenery,
-      cityAdjacentGreenery,
-      neuralInstance,
-      mcToVP,
-      cardVP,
-      vermin,
-      leftoverResourcesVP,
-      turmoilVP,
-      corpVP,
-      total: tr + milestoneResult.total + awardResult.total + greenery + cityAdjacentGreenery + neuralInstance + mcToVP + cardVP + vermin + leftoverResourcesVP + turmoilVP + corpVP,
-      detailsMilestones: milestoneResult.details,
-      detailsAwards: awardResult.details,
-    };
-  }
+    builder.setVictoryPoints('terraformRating', this.marsBot.player.terraformRating);
+    this.scoreMilestones(builder);
+    this.scoreAwards(builder);
+    builder.setVictoryPoints('greenery', board.getGreeneries(this.marsBot.player).length);
+    for (const city of cities) {
+      builder.setVictoryPoints('city', board.getAdjacentSpaces(city).filter(Board.isGreenerySpace).length);
+    }
 
-  private calculateMilestoneVP(): {total: number, details: Array<MADetail>} {
-    const details: Array<MADetail> = [];
-    let total = 0;
-    for (const cm of this.marsBot.game.claimedMilestones) {
-      if (cm.player === this.marsBot.player) {
-        total += 5;
-        details.push({message: 'Claimed ${0} milestone', messageArgs: [cm.milestone.name], victoryPoint: 5});
+    const others: ReadonlyArray<[name: string, vp: number]> = [
+      ['Neural Instance', this.neuralInstanceVP()],
+      ['MC to VP', this.megacreditsVP()],
+      ['Card VP (hard mode)', this.cardVP()],
+      [CardName.VERMIN, this.marsBot.game.verminInEffect ? -cities.length : 0],
+      ['Leftover resources', this.leftoverResourcesVP()],
+      ['Turmoil Points', this.turmoilVP()],
+      ['Corporation', this.marsBot.corpVictoryPoints()],
+    ];
+    for (const [name, vp] of others) {
+      if (vp !== 0) {
+        builder.setVictoryPoints('victoryPoints', vp, name);
       }
     }
-    return {total, details};
+    return builder.build();
   }
 
-  private calculateAwardVP(): {total: number, details: Array<MADetail>} {
-    const details: Array<MADetail> = [];
-    let total = 0;
-    for (const fa of this.marsBot.game.fundedAwards) {
-      const award = fa.award;
-      const marsBotScore = this.marsBot.awardValue(award);
-      const humanScore = award.getScore(this.marsBot.humanPlayer);
-
-      if (marsBotScore >= humanScore) {
-        total += 5;
-        details.push({message: '${0} place for ${1} award (funded by ${2})', messageArgs: ['1st', award.name, fa.player.name], victoryPoint: 5});
+  private scoreMilestones(builder: VictoryPointsBreakdownBuilder): void {
+    for (const claimed of this.marsBot.game.claimedMilestones) {
+      if (claimed.player === this.marsBot.player) {
+        builder.setVictoryPoints('milestones', 5, 'Claimed ${0} milestone', [claimed.milestone.name]);
       }
     }
-    return {total, details};
   }
 
-  private countGreeneryVP(): number {
-    return this.marsBot.game.board.getGreeneries(this.marsBot.player).length;
-  }
-
-  private countCityAdjacentGreeneryVP(cities: ReadonlyArray<Space>): number {
-    let vp = 0;
-    for (const space of cities) {
-      const adj = this.marsBot.game.board.getAdjacentSpaces(space);
-      vp += adj.filter((s) => Board.isGreenerySpace(s)).length;
+  /** Scores 5 VP for each funded award where MarsBot ties or beats the player. */
+  private scoreAwards(builder: VictoryPointsBreakdownBuilder): void {
+    for (const {award, player} of this.marsBot.game.fundedAwards) {
+      if (this.marsBot.awardValue(award) >= award.getScore(this.marsBot.humanPlayer)) {
+        builder.setVictoryPoints('awards', 5, '${0} place for ${1} award (funded by ${2})', ['1st', award.name, player.name]);
+      }
     }
-    return vp;
   }
 
-  /** Scores 1 VP for each space next to the Neural Instance that the human doesn't occupy, empty or MarsBot's. */
-  private calculateNeuralInstanceVP(): number {
+  /** 1 VP for each space next to the Neural Instance that the human doesn't occupy, empty or MarsBot's. */
+  private neuralInstanceVP(): number {
     if (this.marsBot.neuralInstanceSpace === undefined) {
       return 0;
     }
-    const adj = this.marsBot.game.board.getAdjacentSpaces(this.marsBot.neuralInstanceSpace);
-    return adj.filter((s) => s.player !== this.marsBot.humanPlayer).length;
+    const adjacent = this.marsBot.game.board.getAdjacentSpaces(this.marsBot.neuralInstanceSpace);
+    return adjacent.filter((space) => space.player !== this.marsBot.humanPlayer).length;
   }
 
-  private calculateMCtoVP(): number {
+  private megacreditsVP(): number {
     const mcPerVP = MarsBotScoring.currentMcPerVP(this.marsBot.game);
-    if (mcPerVP === undefined) {
-      return 0;
-    }
-    return Math.floor(this.marsBot.megacredits / mcPerVP);
+    return mcPerVP === undefined ? 0 : Math.floor(this.marsBot.megacredits / mcPerVP);
   }
 
-  /** Scores -1 VP for each of MarsBot's cities while Vermin is in effect, with 10 or more animals on its card. */
-  private calculateVerminPenalty(cities: ReadonlyArray<Space>): number {
-    if (!this.marsBot.game.verminInEffect) {
-      return 0;
-    }
-    return -1 * cities.length;
+  /** 1 VP for each Party Leader or Chairman position MarsBot holds (rulebook C, p.7). */
+  private turmoilVP(): number {
+    return this.marsBot.game.turmoil?.getVictoryPoints(this.marsBot.player) ?? 0;
   }
 
   /** On Hard and Brutal, scores 1 VP for each played project card whose printed VP icon isn't negative. */
-  private calculateCardVP(): number {
+  private cardVP(): number {
     if (this.marsBot.difficulty !== 'hard' && this.marsBot.difficulty !== 'brutal') {
       return 0;
     }
@@ -153,19 +101,11 @@ export class MarsBotScoring {
    *
    * The rulebook doesn't score them; it is the designer's intent (TDaver, BGG 3408751, 3373832).
    */
-  private calculateLeftoverResourcesVP(): number {
+  private leftoverResourcesVP(): number {
     if (!this.marsBot.game.gameOptions.automaColonyVP || !this.marsBot.game.gameOptions.expansions.colonies) {
       return 0;
     }
     return Math.floor((sum(Array.from(this.marsBot.shippingBoard.storage.values())) + this.marsBot.floaters) / 2);
-  }
-
-  /** Scores 1 VP for each Party Leader or Chairman position MarsBot holds (rulebook C, p.7). */
-  private calculateTurmoilVP(): number {
-    if (!this.marsBot.game.gameOptions.expansions.turmoil || this.marsBot.game.turmoil === undefined) {
-      return 0;
-    }
-    return Turmoil.getTurmoil(this.marsBot.game).getVictoryPoints(this.marsBot.player);
   }
 
   private static buildMcToVpTable(maxGen: number): ReadonlyArray<{maxGeneration: number, mcPerVP: number}> {

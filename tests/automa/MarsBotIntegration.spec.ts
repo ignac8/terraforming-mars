@@ -8,6 +8,7 @@ import {Tag} from '../../src/common/cards/Tag';
 import {TileType} from '../../src/common/TileType';
 import {Phase} from '../../src/common/Phase';
 import {Color} from '../../src/common/Color';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -229,7 +230,7 @@ describe('MarsBot Integration', () => {
       expect(vp.terraformRating).to.eq(30);
       expect(vp.greenery).to.eq(1);
       expect(vp.milestones).to.eq(5);
-      expect(vp.mcToVP).to.eq(2); // floor(12/6)
+      expect(vpLine(vp, 'MC to VP')).to.eq(2); // floor(12/6)
       expect(vp.total).to.eq(30 + 1 + 5 + 2);
     });
   });

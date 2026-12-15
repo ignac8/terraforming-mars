@@ -13,6 +13,7 @@ import {Ants} from '../../src/server/cards/base/Ants';
 import {NuclearZone} from '../../src/server/cards/base/NuclearZone';
 import {IProjectCard} from '../../src/server/cards/IProjectCard';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -90,7 +91,7 @@ describe('MarsBot Limitations Fixed', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.getVictoryPoints();
-      expect(vp.cardVP).to.eq(2);
+      expect(vpLine(vp, 'Card VP (hard mode)')).to.eq(2);
     });
 
     it('hard mode skips cards with no VP icon (BGG 3386410)', () => {
@@ -98,7 +99,7 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.playedProjectCards.push(new Algae() as IProjectCard);
       game.phase = Phase.END;
 
-      expect(marsBot.getVictoryPoints().cardVP).to.eq(0);
+      expect(vpLine(marsBot.getVictoryPoints(), 'Card VP (hard mode)')).to.eq(0);
     });
 
     it('hard mode skips cards with a negative VP icon', () => {
@@ -106,7 +107,7 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.playedProjectCards.push(new NuclearZone() as IProjectCard);
       game.phase = Phase.END;
 
-      expect(marsBot.getVictoryPoints().cardVP).to.eq(0);
+      expect(vpLine(marsBot.getVictoryPoints(), 'Card VP (hard mode)')).to.eq(0);
     });
 
     it('normal mode gives 0 card VP regardless of played cards', () => {
@@ -115,7 +116,7 @@ describe('MarsBot Limitations Fixed', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.getVictoryPoints();
-      expect(vp.cardVP).to.eq(0);
+      expect(vpLine(vp, 'Card VP (hard mode)')).to.eq(0);
     });
 
     it('brutal mode also gets card VP', () => {
@@ -124,7 +125,7 @@ describe('MarsBot Limitations Fixed', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.getVictoryPoints();
-      expect(vp.cardVP).to.eq(1);
+      expect(vpLine(vp, 'Card VP (hard mode)')).to.eq(1);
     });
   });
 

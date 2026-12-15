@@ -10,6 +10,7 @@ import {Phase} from '../../src/common/Phase';
 import {calculateVictoryPoints} from '../../src/server/game/calculateVictoryPoints';
 import {restoreTestDatabase, setTestDatabase} from '../testing/setup';
 import {InMemoryDatabase} from '../testing/InMemoryDatabase';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -93,7 +94,7 @@ describe('MarsBot Game End Model', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vp.mcToVP).to.eq(3); // floor(18/6) = 3
+      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(18/6) = 3
     });
 
     it('MC to VP at gen 17 (1 per 3 MC)', () => {
@@ -103,7 +104,7 @@ describe('MarsBot Game End Model', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vp.mcToVP).to.eq(3); // floor(10/3) = 3
+      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(10/3) = 3
     });
 
     it('no MC VP at gen 20', () => {
@@ -113,7 +114,7 @@ describe('MarsBot Game End Model', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vp.mcToVP).to.eq(0);
+      expect(vpLine(vp, 'MC to VP')).to.eq(0);
     });
 
     it('total includes all VP sources', () => {
@@ -128,7 +129,7 @@ describe('MarsBot Game End Model', () => {
       const vp = marsBot.toModel().vpBreakdown!;
       expect(vp.terraformRating).to.eq(25);
       expect(vp.greenery).to.eq(1);
-      expect(vp.mcToVP).to.eq(3); // floor(16/5) = 3
+      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(16/5) = 3
       expect(vp.total).to.eq(25 + 1 + 3);
     });
   });

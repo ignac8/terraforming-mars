@@ -15,6 +15,7 @@ import {TileType} from '../../src/common/TileType';
 import {Phase} from '../../src/common/Phase';
 import {SpaceType} from '../../src/common/boards/SpaceType';
 import {fakeCard} from '../TestingUtils';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -225,7 +226,7 @@ describe('MarsBot Rules Compliance', () => {
       const {game, marsBot} = createAutomaGame();
       game.phase = Phase.END;
       const vp = marsBot.getVictoryPoints();
-      expect(vp.cardVP).to.eq(0);
+      expect(vpLine(vp, 'Card VP (hard mode)')).to.eq(0);
     });
   });
 

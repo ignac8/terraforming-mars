@@ -1,8 +1,9 @@
 import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from '../getLocalVue';
+import {fakeVictoryPointsBreakdown} from '../testHelpers';
 import MarsBotPanel from '@/client/components/automa/MarsBotPanel.vue';
-import {MarsBotModel, MarsBotTrackModel, MarsBotVPModel} from '@/common/models/MarsBotModel';
+import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {Tag} from '@/common/cards/Tag';
 
 function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
@@ -15,11 +16,7 @@ function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
     actionDeckSize: 0,
     bonusDeckSize: 0,
     instantWin: false,
-    vpBreakdown: {
-      terraformRating: 20,
-      corpVP: 0,
-      total: 20,
-    } as Partial<MarsBotVPModel> as MarsBotVPModel,
+    vpBreakdown: fakeVictoryPointsBreakdown({terraformRating: 20, total: 20}),
     vpByGeneration: [],
     ...overrides,
   } as Partial<MarsBotModel> as MarsBotModel;
@@ -40,9 +37,12 @@ function iconKinds(model: MarsBotModel): Array<string> {
 
 describe('MarsBotPanel', () => {
   it('shows the VP its corporation adds', () => {
-    const model = fakeMarsBot({vpBreakdown: {terraformRating: 20, corpVP: 6, total: 26} as Partial<MarsBotVPModel> as MarsBotVPModel});
+    const detailsCards = [{cardName: 'Turmoil Points', victoryPoint: 3}, {cardName: 'Corporation', victoryPoint: 6}];
+    const model = fakeMarsBot({
+      vpBreakdown: fakeVictoryPointsBreakdown({terraformRating: 20, victoryPoints: 9, total: 29, detailsCards}),
+    });
     const sources = mount(model).findAll('.marsbot-vp-source').map((source) => source.text());
-    expect(sources).to.include('Corporation 6');
+    expect(sources).to.deep.eq(['TR 20', 'Turmoil 3', 'Corporation 6']);
   });
 
   it('shows no corporation VP when it adds none', () => {

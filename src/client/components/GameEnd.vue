@@ -122,12 +122,12 @@
               <td>{{ game.marsBot.vpBreakdown.milestones }}</td>
               <td>{{ game.marsBot.vpBreakdown.awards }}</td>
               <td>{{ game.marsBot.vpBreakdown.greenery }}</td>
-              <td>{{ game.marsBot.vpBreakdown.cityAdjacentGreenery }}</td>
+              <td>{{ game.marsBot.vpBreakdown.city }}</td>
               <td v-if="game.moon !== undefined">-</td>
               <td v-if="game.moon !== undefined">-</td>
               <td v-if="game.moon !== undefined">-</td>
               <td v-if="game.pathfinders !== undefined">-</td>
-              <td>{{ marsBotOtherVP }}</td>
+              <td>{{ game.marsBot.vpBreakdown.victoryPoints }}</td>
               <td v-if="game.gameOptions.escapeVelocity">-</td>
               <td class="game-end-total">{{ game.marsBot.vpBreakdown.total }}</td>
               <td class="game-end-mc">{{ game.marsBot.megacredits }}</td>
@@ -183,33 +183,9 @@
             <div class="game-end-winner-scorebreak-player-title">
               <div :class="'game-end-player ' + getEndGamePlayerRowColorClass(game.marsBot.color)">{{ game.marsBot.name }}</div>
             </div>
-            <div v-if="game.marsBot.vpBreakdown.turmoilVP" class="game-end-column-row">
-              <div class="game-end-column-vp">{{ game.marsBot.vpBreakdown.turmoilVP }}</div>
-              <div class="game-end-column-text" v-i18n>Turmoil Points</div>
-            </div>
-            <div v-if="game.marsBot.vpBreakdown.neuralInstance > 0" class="game-end-column-row">
-              <div class="game-end-column-vp">{{ game.marsBot.vpBreakdown.neuralInstance }}</div>
-              <div class="game-end-column-text" v-i18n>Neural Instance</div>
-            </div>
-            <div v-if="game.marsBot.vpBreakdown.mcToVP > 0" class="game-end-column-row">
-              <div class="game-end-column-vp">{{ game.marsBot.vpBreakdown.mcToVP }}</div>
-              <div class="game-end-column-text"><span v-i18n>MC to VP</span> ({{ game.marsBot.mcPerVP || '?' }} MC/VP)</div>
-            </div>
-            <div v-if="game.marsBot.vpBreakdown.cardVP > 0" class="game-end-column-row">
-              <div class="game-end-column-vp">{{ game.marsBot.vpBreakdown.cardVP }}</div>
-              <div class="game-end-column-text" v-i18n>Card VP (hard mode)</div>
-            </div>
-            <div v-if="game.marsBot.vpBreakdown.vermin" class="game-end-column-row">
-              <div class="game-end-column-vp">{{ game.marsBot.vpBreakdown.vermin }}</div>
-              <div class="game-end-column-text" v-i18n>Vermin</div>
-            </div>
-            <div v-if="game.marsBot.vpBreakdown.leftoverResourcesVP" class="game-end-column-row">
-              <div class="game-end-column-vp">{{ game.marsBot.vpBreakdown.leftoverResourcesVP }}</div>
-              <div class="game-end-column-text" v-i18n>Leftover resources</div>
-            </div>
-            <div v-if="game.marsBot.vpBreakdown.corpVP" class="game-end-column-row">
-              <div class="game-end-column-vp">{{ game.marsBot.vpBreakdown.corpVP }}</div>
-              <div class="game-end-column-text"><span v-i18n>Corporation</span> ({{ game.marsBot.corpName }})</div>
+            <div v-for="v in game.marsBot.vpBreakdown.detailsCards" :key="v.cardName" class="game-end-column-row">
+              <div class="game-end-column-vp">{{ v.victoryPoint }}</div>
+              <div class="game-end-column-text"><span v-i18n>{{ v.cardName }}</span>{{ marsBotVPNote(v.cardName) }}</div>
             </div>
             <div class="game-end-column-row">
               <div class="game-end-column-vp">&nbsp;</div>
@@ -397,14 +373,6 @@ export default defineComponent({
     isAutomaGame(): boolean {
       return this.game.marsBot !== undefined;
     },
-    /** Every MarsBot VP source that has no column of its own, so the row adds up to the total. */
-    marsBotOtherVP(): number {
-      const vp = this.game.marsBot?.vpBreakdown;
-      if (vp === undefined) {
-        return 0;
-      }
-      return vp.neuralInstance + vp.mcToVP + vp.cardVP + vp.vermin + vp.leftoverResourcesVP + vp.turmoilVP + vp.corpVP;
-    },
     automaHumanWins(): boolean {
       if (!this.game.marsBot?.vpBreakdown) {
         return false;
@@ -509,6 +477,15 @@ export default defineComponent({
     clearTimeout(this.rewindPollTimer);
   },
   methods: {
+    /** What follows the name of one of MarsBot's VP lines: the M€ rate, or its corporation. */
+    marsBotVPNote(name: string): string {
+      const marsBot = this.game.marsBot;
+      switch (name) {
+      case 'MC to VP': return ` (${marsBot?.mcPerVP ?? '?'} MC/VP)`;
+      case 'Corporation': return ` (${marsBot?.corpName})`;
+      default: return '';
+      }
+    },
     scheduleRewindPoll(): void {
       this.rewindPollTimer = setTimeout(() => this.pollForRewind(), FINISHED_GAME_VOTE_POLL_MS);
     },

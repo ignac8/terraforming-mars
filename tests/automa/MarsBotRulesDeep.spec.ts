@@ -16,6 +16,7 @@ import {fakeCard, maxOutOceans, setOxygenLevel, setTemperature, setVenusScaleLev
 import {FAILED_ACTION_MC} from '../../src/common/automa/AutomaTypes';
 import {MAX_TEMPERATURE} from '../../src/common/constants';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -327,7 +328,7 @@ describe('MarsBot Deep Rules Tests', () => {
       game.phase = 'end';
 
       const vp = marsBot.getVictoryPoints();
-      expect(vp.mcToVP).to.eq(4); // floor(24/6) = 4
+      expect(vpLine(vp, 'MC to VP')).to.eq(4); // floor(24/6) = 4
     });
 
     it('example: gen 16, 24 MC → 6 VP (1 per 4 MC)', () => {
@@ -337,7 +338,7 @@ describe('MarsBot Deep Rules Tests', () => {
       game.phase = 'end';
 
       const vp = marsBot.getVictoryPoints();
-      expect(vp.mcToVP).to.eq(6); // floor(24/4) = 6
+      expect(vpLine(vp, 'MC to VP')).to.eq(6); // floor(24/4) = 6
     });
   });
 

@@ -5,7 +5,7 @@ import {globalConfig} from './getLocalVue';
 import {stubFetch} from '../stubFetch';
 import GameEnd from '@/client/components/GameEnd.vue';
 import RewindVoteBanner from '@/client/components/replay/RewindVoteBanner.vue';
-import {fakeGameModel, fakeGameOptionsModel, fakePlayerViewModel, fakePublicPlayerModel, fakeSpectatorModel} from './testHelpers';
+import {fakeGameModel, fakeGameOptionsModel, fakePlayerViewModel, fakePublicPlayerModel, fakeSpectatorModel, fakeVictoryPointsBreakdown} from './testHelpers';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {BoardName} from '@/common/boards/BoardName';
 import {getGlobalParameterMaximums} from '@/common/boards/GlobalParameterMaximums';
@@ -20,23 +20,7 @@ function fakeMarsBot(total: number): MarsBotModel {
     difficulty: 'normal',
     megacredits: 0,
     instantWin: false,
-    vpBreakdown: {
-      terraformRating: total,
-      milestones: 0,
-      awards: 0,
-      greenery: 0,
-      cityAdjacentGreenery: 0,
-      neuralInstance: 0,
-      mcToVP: 0,
-      cardVP: 0,
-      vermin: 0,
-      leftoverResourcesVP: 0,
-      turmoilVP: 0,
-      corpVP: 0,
-      total,
-      detailsMilestones: [],
-      detailsAwards: [],
-    },
+    vpBreakdown: fakeVictoryPointsBreakdown({terraformRating: total, total}),
     vpByGeneration: [],
   } as Partial<MarsBotModel> as MarsBotModel;
 }
@@ -193,8 +177,10 @@ describe('GameEnd', () => {
 
   it('starts the MarsBot detail column with its own VP sources, not a spacer', () => {
     const marsBot = fakeMarsBot(8);
-    marsBot.vpBreakdown!.neuralInstance = 5;
-    marsBot.vpBreakdown!.mcToVP = 3;
+    marsBot.vpBreakdown = fakeVictoryPointsBreakdown({
+      victoryPoints: 8,
+      detailsCards: [{cardName: 'Neural Instance', victoryPoint: 5}, {cardName: 'MC to VP', victoryPoint: 3}],
+    });
     marsBot.mcPerVP = 8;
     const wrapper = shallowMount(GameEnd, {
       ...globalConfig,
@@ -209,12 +195,9 @@ describe('GameEnd', () => {
 
   it('adds the VP without a column of their own to the MarsBot row, so it sums to the total', () => {
     const marsBot = fakeMarsBot(0);
-    const vp = marsBot.vpBreakdown!;
-    Object.assign(vp, {
-      terraformRating: 20, milestones: 5, awards: 5, greenery: 4, cityAdjacentGreenery: 3,
-      neuralInstance: 2, mcToVP: 3, cardVP: 4, vermin: -1, leftoverResourcesVP: 2, turmoilVP: 3, corpVP: 6,
+    marsBot.vpBreakdown = fakeVictoryPointsBreakdown({
+      terraformRating: 20, milestones: 5, awards: 5, greenery: 4, city: 3, victoryPoints: 19, total: 56,
     });
-    vp.total = 20 + 5 + 5 + 4 + 3 + 2 + 3 + 4 - 1 + 2 + 3 + 6;
     const wrapper = shallowMount(GameEnd, {
       ...globalConfig,
       props: {
@@ -225,14 +208,20 @@ describe('GameEnd', () => {
     const cells = row.findAll('td').map((td) => td.text());
     // Name, TR, milestones, awards, greenery, cities, other, total, M€, actions
     const [tr, milestones, awards, greenery, cities, other, total] = cells.slice(1, 8).map(Number);
-    expect(other).to.eq(2 + 3 + 4 - 1 + 2 + 3 + 6);
+    expect(other).to.eq(19);
     expect(tr + milestones + awards + greenery + cities + other).to.eq(total);
   });
 
   it('lists the leftover resources, Turmoil and corporation VP in the MarsBot detail column', () => {
     const marsBot = fakeMarsBot(0);
     marsBot.corpName = 'Viron' as MarsBotModel['corpName'];
-    Object.assign(marsBot.vpBreakdown!, {leftoverResourcesVP: 2, turmoilVP: 3, corpVP: 6});
+    marsBot.vpBreakdown = fakeVictoryPointsBreakdown({
+      detailsCards: [
+        {cardName: 'Leftover resources', victoryPoint: 2},
+        {cardName: 'Turmoil Points', victoryPoint: 3},
+        {cardName: 'Corporation', victoryPoint: 6},
+      ],
+    });
     const wrapper = shallowMount(GameEnd, {
       ...globalConfig,
       props: {
@@ -241,8 +230,7 @@ describe('GameEnd', () => {
     });
     const column = wrapper.findAll('.game-end-column').find((c) => c.find('.game-end-player').exists() && c.find('.game-end-player').text() === 'MarsBot');
     const rows = column!.findAll('.game-end-column-row').map((row) => row.text());
-    expect(rows[0]).to.eq('3Turmoil Points');
-    expect(rows).to.include.members(['2Leftover resources', '6Corporation (Viron)']);
+    expect(rows.slice(0, 3)).to.deep.eq(['2Leftover resources', '3Turmoil Points', '6Corporation (Viron)']);
   });
 
   for (const boardName of [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]) {

@@ -17,7 +17,8 @@ import {MarsBotBonusDeck} from './MarsBotBonusDeck';
 import {MarsBotActionDeck} from './MarsBotActionDeck';
 import {MarsBotTilePlacer} from './MarsBotTilePlacer';
 import {MarsBotTurnResolver} from './MarsBotTurnResolver';
-import {MarsBotScoring, MarsBotVPBreakdown} from './MarsBotScoring';
+import {MarsBotScoring} from './MarsBotScoring';
+import {VictoryPointsBreakdown} from '../../common/game/VictoryPointsBreakdown';
 import {Space} from '../boards/Space';
 import {Random} from '../../common/utils/Random';
 import {IMarsBot} from './IMarsBot';
@@ -722,7 +723,7 @@ export class MarsBot implements IMarsBot {
   // ---- Scoring ----
 
   /** Calculates MarsBot's final VP. */
-  public getVictoryPoints(): MarsBotVPBreakdown {
+  public getVictoryPoints(): VictoryPointsBreakdown {
     return new MarsBotScoring(this).calculate();
   }
 

@@ -1,8 +1,9 @@
 import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from '../getLocalVue';
+import {fakeVictoryPointsBreakdown} from '../testHelpers';
 import MarsBotRow from '@/client/components/automa/MarsBotRow.vue';
-import {MarsBotModel, MarsBotVPModel} from '@/common/models/MarsBotModel';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {CardName} from '@/common/cards/CardName';
 
 function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
@@ -20,7 +21,7 @@ function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
     bonusDeckSize: 7,
     instantWin: false,
     corpName: CardName.SAGITTA_FRONTIER_SERVICES,
-    vpBreakdown: {terraformRating: 29, total: 32} as Partial<MarsBotVPModel> as MarsBotVPModel,
+    vpBreakdown: fakeVictoryPointsBreakdown({terraformRating: 29, total: 32}),
     vpByGeneration: [],
     ...overrides,
   } as Partial<MarsBotModel> as MarsBotModel;
