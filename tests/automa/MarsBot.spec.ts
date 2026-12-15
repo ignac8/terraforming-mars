@@ -7,6 +7,8 @@ import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
+import {Ganymede} from '@/server/colonies/Ganymede';
+import {Luna} from '@/server/colonies/Luna';
 import {TestGameOptions, testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';
@@ -427,6 +429,48 @@ describe('MarsBot', () => {
       expect(marsBot.megacredits).eq(megacredits + kept);
       expect(marsBot.mcKeptThroughIntervention).is.undefined;
     });
+
+    /** Returns a bot in a game with only the Luna and Ganymede tiles, since a colony on Europa places an ocean. */
+    function newMarsBotWithColonyTiles(botOnBothTiles: boolean): MarsBot {
+      const marsBot = newMarsBot();
+      const tiles = [new Luna(), new Ganymede()];
+      if (botOnBothTiles) {
+        for (const tile of tiles) {
+          tile.colonies.push(marsBot.player.id);
+        }
+      }
+      marsBot.game.colonies = tiles;
+      return marsBot;
+    }
+
+    function botColonyCount(marsBot: MarsBot): number {
+      return marsBot.game.colonies.filter((colony) => colony.colonies.includes(marsBot.player.id)).length;
+    }
+
+    for (const run of [
+      {botOnBothTiles: false, expected: true},
+      {botOnBothTiles: true, expected: false},
+    ]) {
+      it('knows whether a colony tile has room, ' + JSON.stringify(run), () => {
+        const marsBot = newMarsBotWithColonyTiles(run.botOnBothTiles);
+
+        expect(marsBot.canPlaceColony()).eq(run.expected);
+      });
+    }
+
+    for (const run of [
+      {botOnBothTiles: false, expected: {placed: true, coloniesAdded: 1}},
+      {botOnBothTiles: true, expected: {placed: false, coloniesAdded: 0}},
+    ]) {
+      it('builds a colony only when a tile has room, ' + JSON.stringify(run), () => {
+        const marsBot = newMarsBotWithColonyTiles(run.botOnBothTiles);
+        const before = botColonyCount(marsBot);
+
+        expect(marsBot.maybePlaceRandomColony()).eq(run.expected.placed);
+
+        expect(botColonyCount(marsBot)).eq(before + run.expected.coloniesAdded);
+      });
+    }
 
     it('resolves a bonus card by name', () => {
       const marsBot = newMarsBot();

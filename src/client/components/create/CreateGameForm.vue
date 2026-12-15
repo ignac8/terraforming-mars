@@ -65,117 +65,122 @@
               <span v-i18n>Promos</span>&nbsp;<a :href="wikiUrls.promo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
 
-            <div class="create-game-subsection-label" v-i18n>Fan-made</div>
+            <div class="create-game-subsection-label create-game-fan-heading">
+              <span v-i18n>Fan-made</span>
+              <AppButton :title="showFanExpansions ? 'Hide' : 'Show'" size="small" @click="showFanExpansions = !showFanExpansions" />
+            </div>
 
-            <input type="checkbox" name="ares" id="ares-checkbox" v-model="expansions.ares" :disabled="automa">
-            <label for="ares-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-              <div class="create-game-expansion-icon expansion-icon-ares"></div>
-              <span v-i18n>Ares</span>&nbsp;<a :href="wikiUrls.ares" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
-
-            <template v-if="expansions.ares">
-              <input type="checkbox" v-model="aresExtremeVariant" id="aresExtremeVariantVariant-checkbox">
-              <label for="aresExtremeVariantVariant-checkbox">
+            <div class="create-game-fan-expansions" :class="{'create-game-fan-expansions--collapsed': !showFanExpansions}">
+              <input type="checkbox" name="ares" id="ares-checkbox" v-model="expansions.ares" :disabled="automa">
+              <label for="ares-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-ares"></div>
-                <span v-i18n>Extreme</span> &nbsp;<a :href="wikiUrls.aresExtreme" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-              </label>
-            </template>
-
-            <input type="checkbox" name="community" id="communityCards-checkbox" v-model="expansions.community" :disabled="automa">
-            <label for="communityCards-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-              <div class="create-game-expansion-icon expansion-icon-community"></div>
-              <span v-i18n>Community</span>&nbsp;<a :href="wikiUrls.community" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
-
-            <input type="checkbox" name="themoon" id="themoon-checkbox" v-model="expansions.moon" :disabled="automa">
-            <label for="themoon-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-              <div class="create-game-expansion-icon expansion-icon-themoon"></div>
-              <span v-i18n>The Moon</span>&nbsp;<a :href="wikiUrls.moon" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
-
-            <template v-if="expansions.moon">
-              <input type="checkbox" v-model="requiresMoonTrackCompletion" id="requiresMoonTrackCompletion-checkbox">
-              <label for="requiresMoonTrackCompletion-checkbox">
-                <span v-i18n>Mandatory Moon Terraforming</span>
+                <span v-i18n>Ares</span>&nbsp;<a :href="wikiUrls.ares" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" v-model="moonStandardProjectVariant" id="moonStandardProjectVariant2-checkbox">
-              <label for="moonStandardProjectVariant2-checkbox">
-                <span v-i18n>Standard Project Variant #2</span>&nbsp;<a :href="wikiUrls.moonStandardProjectVariant" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              <template v-if="expansions.ares">
+                <input type="checkbox" v-model="aresExtremeVariant" id="aresExtremeVariantVariant-checkbox">
+                <label for="aresExtremeVariantVariant-checkbox">
+                  <div class="create-game-expansion-icon expansion-icon-ares"></div>
+                  <span v-i18n>Extreme</span> &nbsp;<a :href="wikiUrls.aresExtreme" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                </label>
+              </template>
+
+              <input type="checkbox" name="community" id="communityCards-checkbox" v-model="expansions.community" :disabled="automa">
+              <label for="communityCards-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                <div class="create-game-expansion-icon expansion-icon-community"></div>
+                <span v-i18n>Community</span>&nbsp;<a :href="wikiUrls.community" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" v-model="moonStandardProjectVariant1" id="moonStandardProjectVariant1-checkbox">
-              <label for="moonStandardProjectVariant1-checkbox">
-                <span v-i18n>Standard Project Variant #1</span>&nbsp;<a :href="wikiUrls.moonStandardProjectVariant" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-              </label>
-            </template>
-
-            <template v-if="expansions.turmoil">
-              <input type="checkbox" name="politicalAgendas" id="politicalAgendas-checkbox" @change="politicalAgendasExtensionToggle()" :disabled="automa">
-              <label for="politicalAgendas-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-                <div class="create-game-expansion-icon expansion-icon-agendas"></div>
-                <span v-i18n>Agendas</span>&nbsp;<a href="https://www.notion.so/Political-Agendas-8c6b0b018a884692be29b3ef44b340a9" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              <input type="checkbox" name="themoon" id="themoon-checkbox" v-model="expansions.moon" :disabled="automa">
+              <label for="themoon-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                <div class="create-game-expansion-icon expansion-icon-themoon"></div>
+                <span v-i18n>The Moon</span>&nbsp;<a :href="wikiUrls.moon" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <div class="create-game-page-column-row" v-if="isPoliticalAgendasExtensionEnabled && !automa">
-                <div>
-                  <input type="radio" name="agendaStyle" v-model="politicalAgendasExtension" :value="getPoliticalAgendasExtensionAgendaStyle('random')" id="randomAgendaStyle-radio">
-                  <label class="label-agenda-style agenda-style-random" for="randomAgendaStyle-radio">
-                    <span class="agendas-text" v-i18n>{{ getPoliticalAgendasExtensionAgendaStyle('random') }}</span>
-                  </label>
+              <template v-if="expansions.moon">
+                <input type="checkbox" v-model="requiresMoonTrackCompletion" id="requiresMoonTrackCompletion-checkbox">
+                <label for="requiresMoonTrackCompletion-checkbox">
+                  <span v-i18n>Mandatory Moon Terraforming</span>
+                </label>
+
+                <input type="checkbox" v-model="moonStandardProjectVariant" id="moonStandardProjectVariant2-checkbox">
+                <label for="moonStandardProjectVariant2-checkbox">
+                  <span v-i18n>Standard Project Variant #2</span>&nbsp;<a :href="wikiUrls.moonStandardProjectVariant" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                </label>
+
+                <input type="checkbox" v-model="moonStandardProjectVariant1" id="moonStandardProjectVariant1-checkbox">
+                <label for="moonStandardProjectVariant1-checkbox">
+                  <span v-i18n>Standard Project Variant #1</span>&nbsp;<a :href="wikiUrls.moonStandardProjectVariant" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                </label>
+              </template>
+
+              <template v-if="expansions.turmoil">
+                <input type="checkbox" name="politicalAgendas" id="politicalAgendas-checkbox" @change="politicalAgendasExtensionToggle()" :disabled="automa">
+                <label for="politicalAgendas-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                  <div class="create-game-expansion-icon expansion-icon-agendas"></div>
+                  <span v-i18n>Agendas</span>&nbsp;<a href="https://www.notion.so/Political-Agendas-8c6b0b018a884692be29b3ef44b340a9" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                </label>
+
+                <div class="create-game-page-column-row" v-if="isPoliticalAgendasExtensionEnabled && !automa">
+                  <div>
+                    <input type="radio" name="agendaStyle" v-model="politicalAgendasExtension" :value="getPoliticalAgendasExtensionAgendaStyle('random')" id="randomAgendaStyle-radio">
+                    <label class="label-agenda-style agenda-style-random" for="randomAgendaStyle-radio">
+                      <span class="agendas-text" v-i18n>{{ getPoliticalAgendasExtensionAgendaStyle('random') }}</span>
+                    </label>
+                  </div>
+
+                  <div>
+                    <input type="radio" name="agendaStyle" v-model="politicalAgendasExtension" :value="getPoliticalAgendasExtensionAgendaStyle('chairman')" id="chairmanAgendaStyle-radio">
+                    <label class="label-agenda-style agenda-style-chairman" for="chairmanAgendaStyle-radio">
+                      <span class="agendas-text" v-i18n>{{ getPoliticalAgendasExtensionAgendaStyle('chairman') }}</span>
+                    </label>
+                  </div>
                 </div>
+              </template>
 
-                <div>
-                  <input type="radio" name="agendaStyle" v-model="politicalAgendasExtension" :value="getPoliticalAgendasExtensionAgendaStyle('chairman')" id="chairmanAgendaStyle-radio">
-                  <label class="label-agenda-style agenda-style-chairman" for="chairmanAgendaStyle-radio">
-                    <span class="agendas-text" v-i18n>{{ getPoliticalAgendasExtensionAgendaStyle('chairman') }}</span>
-                  </label>
-                </div>
-              </div>
-            </template>
-
-            <input type="checkbox" name="pathfinders" id="pathfinders-checkbox" v-model="expansions.pathfinders" :disabled="automa">
-            <label for="pathfinders-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-              <div class="create-game-expansion-icon expansion-icon-pathfinders"></div>
-              <span v-i18n>Pathfinders</span>&nbsp;<a :href="wikiUrls.pathfinders" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
-
-            <template v-if="expansions.venus">
-              <input type="checkbox" v-model="altVenusBoard" id="altVenusBoard-checkbox" :disabled="automa">
-              <label for="altVenusBoard-checkbox" :class="{'automa-disabled': automa}">
-                <span v-i18n>Alt. Venus Board</span> &nbsp;<a :href="wikiUrls.alternativeVenusBoard" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              <input type="checkbox" name="pathfinders" id="pathfinders-checkbox" v-model="expansions.pathfinders" :disabled="automa">
+              <label for="pathfinders-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                <div class="create-game-expansion-icon expansion-icon-pathfinders"></div>
+                <span v-i18n>Pathfinders</span>&nbsp;<a :href="wikiUrls.pathfinders" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
-            </template>
 
-            <input type="checkbox" name="ceo" id="ceo-checkbox" v-model="expansions.ceo" :disabled="automa">
-            <label for="ceo-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-              <div class="create-game-expansion-icon expansion-icon-ceo"></div>
-              <span v-i18n>CEOs</span>&nbsp;<a :href="wikiUrls.ceo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
+              <template v-if="expansions.venus">
+                <input type="checkbox" v-model="altVenusBoard" id="altVenusBoard-checkbox" :disabled="automa">
+                <label for="altVenusBoard-checkbox" :class="{'automa-disabled': automa}">
+                  <span v-i18n>Alt. Venus Board</span> &nbsp;<a :href="wikiUrls.alternativeVenusBoard" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                </label>
+              </template>
 
-            <input type="checkbox" name="starwars" id="starwars-checkbox" v-model="expansions.starwars" :disabled="automa">
-            <label for="starwars-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-              <div class="create-game-expansion-icon expansion-icon-starwars"></div>
-              <span v-i18n>Star Wars</span><span> </span>&nbsp;<a :href="wikiUrls.starwars" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
+              <input type="checkbox" name="ceo" id="ceo-checkbox" v-model="expansions.ceo" :disabled="automa">
+              <label for="ceo-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                <div class="create-game-expansion-icon expansion-icon-ceo"></div>
+                <span v-i18n>CEOs</span>&nbsp;<a :href="wikiUrls.ceo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </label>
 
-            <input type="checkbox" name="ceo" id="underworld-checkbox" v-model="expansions.underworld" :disabled="automa">
-            <label for="underworld-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-              <div class="create-game-expansion-icon expansion-icon-underworld"></div>
-              <span v-i18n>Underworld 2</span><span></span>&nbsp;<a :href="wikiUrls.underworld" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
+              <input type="checkbox" name="starwars" id="starwars-checkbox" v-model="expansions.starwars" :disabled="automa">
+              <label for="starwars-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                <div class="create-game-expansion-icon expansion-icon-starwars"></div>
+                <span v-i18n>Star Wars</span><span> </span>&nbsp;<a :href="wikiUrls.starwars" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </label>
 
-            <input type="checkbox" name="deltaProject" id="deltaProject-checkbox" v-model="expansions.deltaProject" :disabled="automa">
-            <label for="deltaProject-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
-              <div class="create-game-expansion-icon expansion-icon-deltaproject"></div>
-              <span v-i18n>Delta Project</span>&nbsp;<span title="Alpha — work in progress">(&#945;)</span><span></span>&nbsp;<a :href="wikiUrls.deltaProject" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
+              <input type="checkbox" name="ceo" id="underworld-checkbox" v-model="expansions.underworld" :disabled="automa">
+              <label for="underworld-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                <div class="create-game-expansion-icon expansion-icon-underworld"></div>
+                <span v-i18n>Underworld 2</span><span></span>&nbsp;<a :href="wikiUrls.underworld" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </label>
 
-            <input type="checkbox" name="extras" id="extras-checkbox" v-model="expansions.extras">
-            <label for="extras-checkbox" class="expansion-button">
-              <div class="create-game-expansion-icon expansion-icon-extras"></div>
-              <span v-i18n>Extras</span>&nbsp;<a :href="wikiUrls.extras" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
+              <input type="checkbox" name="deltaProject" id="deltaProject-checkbox" v-model="expansions.deltaProject" :disabled="automa">
+              <label for="deltaProject-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                <div class="create-game-expansion-icon expansion-icon-deltaproject"></div>
+                <span v-i18n>Delta Project</span>&nbsp;<span title="Alpha — work in progress">(&#945;)</span><span></span>&nbsp;<a :href="wikiUrls.deltaProject" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </label>
+
+              <input type="checkbox" name="extras" id="extras-checkbox" v-model="expansions.extras">
+              <label for="extras-checkbox" class="expansion-button">
+                <div class="create-game-expansion-icon expansion-icon-extras"></div>
+                <span v-i18n>Extras</span>&nbsp;<a :href="wikiUrls.extras" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </label>
+            </div>
           </div>
 
           <div class="create-game-page-column">
@@ -644,6 +649,7 @@ import AppButton from '@/client/components/common/AppButton.vue';
 import {playerColorClass} from '@/common/utils/utils';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {GameId, JSONObject} from '@/common/Types';
+import {EXPANSIONS, Expansion} from '@/common/cards/GameModule';
 import {AgendaStyle} from '@/common/turmoil/Types';
 import PreferencesIcon from '@/client/components/PreferencesIcon.vue';
 import {getCard} from '@/client/cards/ClientCardManifest';
@@ -677,6 +683,8 @@ type FormModel = {
   preludeToggled: boolean;
   uploading: boolean;
   previousViewport: string;
+  /** True when the Fan-made expansions section is visible. */
+  showFanExpansions: boolean;
 };
 
 type MarsBotSettings = Pick<CreateGameModel,
@@ -707,6 +715,8 @@ const MARSBOT_PRESETS: Record<MarsBotPreset, MarsBotSettings> = {
   },
 };
 
+const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
+
 export default defineComponent({
   name: 'CreateGameForm',
   data(): CreateGameModel & FormModel {
@@ -716,6 +726,7 @@ export default defineComponent({
       preludeToggled: false,
       uploading: false,
       previousViewport: '',
+      showFanExpansions: true,
     };
   },
   components: {
@@ -969,6 +980,12 @@ export default defineComponent({
     isBeginnerToggleEnabled(): Boolean {
       return !(this.initialDraft || this.expansions.prelude || this.expansions.venus || this.expansions.colonies || this.expansions.turmoil);
     },
+    /** True when anything in the Fan-made section is selected. */
+    hasFanSettings(): boolean {
+      return EXPANSIONS.some((expansion) => !OFFICIAL_EXPANSIONS.includes(expansion) && this.expansions[expansion]) ||
+        this.altVenusBoard ||
+        this.politicalAgendasExtension !== 'Standard';
+    },
   },
   methods: {
     restoreLastSettings() {
@@ -999,6 +1016,9 @@ export default defineComponent({
         this.uploading = false;
         throw e;
       }
+      if (this.hasFanSettings) {
+        this.showFanExpansions = true;
+      }
       nextTick(() => {
         try {
           if (!component.seededGame) {
@@ -1024,6 +1044,7 @@ export default defineComponent({
       Object.assign(this, defaultCreateGameModel(), {
         preludeToggled: false,
         uploading: false,
+        showFanExpansions: true,
       });
     },
     async downloadSettings() {
