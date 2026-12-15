@@ -233,7 +233,7 @@ describe('TournamentMode', () => {
       draftVariant: false,
       initialDraftVariant: false,
       solarPhaseOption: true,
-      boardName: BoardName.AMAZONIS,
+      boardName: BoardName.AMAZONIS_PLANITIA_FAN,
       undoOption: true,
       fastModeOption: true,
       showVP: 'all',
