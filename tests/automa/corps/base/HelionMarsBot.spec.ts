@@ -94,7 +94,7 @@ describe('HelionMarsBot', () => {
   // Our reading: the cube replaces only a temperature icon, so the city printed under it on the
   // Terra Cimmeria Nova board still resolves
   it('white cube on a non-temperature icon draws a card and resolves the icon too', () => {
-    const {game, marsBot} = createAutomaGame({boardName: BoardName.TERRA_CIMMERIA_NOVA});
+    const {game, marsBot} = createAutomaGame({boardName: BoardName.TERRA_CIMMERIA});
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
     let drawn = 0;
     marsBot.maybeDrawAndResolveProjectCard = () => drawn++;

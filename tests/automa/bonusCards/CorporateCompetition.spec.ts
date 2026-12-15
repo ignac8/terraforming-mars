@@ -238,7 +238,7 @@ describe('CorporateCompetition', () => {
     {modularMA: true, expected: true},
   ] as const) {
     it('keeps the Vastitas Borealis Highlander greenery away from the spaces reserved for an ocean, unlike the modular one: ' + JSON.stringify(run), () => {
-      const bot = competitionBot({boardName: BoardName.VASTITAS_BOREALIS_NOVA, modularMA: run.modularMA});
+      const bot = competitionBot({boardName: BoardName.VASTITAS_BOREALIS, modularMA: run.modularMA});
       const board = bot.game.board;
       const nextToReservedOcean = (space: Space) => board.getAdjacentSpaces(space).some((s) => s.spaceType === SpaceType.OCEAN);
       for (const space of board.getSpaces(SpaceType.LAND)) {
@@ -450,7 +450,7 @@ describe('CorporateCompetition', () => {
   });
 
   it('Forecaster in a full Corporate Competition costs nothing', () => {
-    const [game, human] = testGame(1, {automa: true, boardName: BoardName.TERRA_CIMMERIA_NOVA});
+    const [game, human] = testGame(1, {automa: true, boardName: BoardName.TERRA_CIMMERIA});
     const marsBot = game.automaHooks!.marsBot;
     game.fundAward(human, game.awards.find((a) => a.name === 'Forecaster')!);
     stackDeck(game, new Mine(), new Algae());
@@ -464,7 +464,7 @@ describe('CorporateCompetition', () => {
 
   // B12: "If MarsBot has at least 5 MC" has no exception for Forecaster
   it('Forecaster in a full Corporate Competition still needs 5 M€', () => {
-    const [game, human] = testGame(1, {automa: true, boardName: BoardName.TERRA_CIMMERIA_NOVA});
+    const [game, human] = testGame(1, {automa: true, boardName: BoardName.TERRA_CIMMERIA});
     const marsBot = game.automaHooks!.marsBot;
     game.fundAward(human, game.awards.find((a) => a.name === 'Forecaster')!);
     stackDeck(game, new Mine(), new Algae());
@@ -579,12 +579,12 @@ describe('CorporateCompetition', () => {
       }
     };
 
-    const [vastitas, vastitasHuman] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS_NOVA});
+    const [vastitas, vastitasHuman] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS});
     fillAwayFromReservedOceans(vastitas, vastitasHuman);
     expect(helper(vastitas.automaHooks!.marsBot, 'Highlander')).is.false;
 
     const [modular, modularHuman] = testGame(1, {
-      automa: true, boardName: BoardName.VASTITAS_BOREALIS_NOVA, randomMA: RandomMAOptionType.UNLIMITED, modularMA: true,
+      automa: true, boardName: BoardName.VASTITAS_BOREALIS, randomMA: RandomMAOptionType.UNLIMITED, modularMA: true,
     });
     fillAwayFromReservedOceans(modular, modularHuman);
     expect(helper(modular.automaHooks!.marsBot, 'Highlander')).is.true;

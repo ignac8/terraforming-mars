@@ -16,8 +16,8 @@ describe('MarsBotMapRules', () => {
       BoardName.HELLAS,
       BoardName.ELYSIUM,
       BoardName.UTOPIA_PLANITIA,
-      BoardName.VASTITAS_BOREALIS_NOVA,
-      BoardName.TERRA_CIMMERIA_NOVA,
+      BoardName.VASTITAS_BOREALIS,
+      BoardName.TERRA_CIMMERIA,
     ]) {
       expect(marsBotMapRules(boardName), boardName).deep.eq(noExtraRules);
     }

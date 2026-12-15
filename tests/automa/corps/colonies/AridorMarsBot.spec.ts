@@ -23,8 +23,8 @@ const boards = [
   {boardName: BoardName.UTOPIA_PLANITIA, jovian: 4, city: 5},
   {boardName: BoardName.HELLAS, jovian: 3, city: 5},
   {boardName: BoardName.ELYSIUM, jovian: 3, city: 5},
-  {boardName: BoardName.TERRA_CIMMERIA_NOVA, jovian: 5, city: 3},
-  {boardName: BoardName.VASTITAS_BOREALIS_NOVA, jovian: 5, city: 4},
+  {boardName: BoardName.TERRA_CIMMERIA, jovian: 5, city: 3},
+  {boardName: BoardName.VASTITAS_BOREALIS, jovian: 5, city: 4},
 ];
 
 function setUpAridor(boardName: BoardName): MarsBot {
@@ -48,7 +48,7 @@ describe('AridorMarsBot', () => {
   // Each board has the Jovian and city tags on different rows, named here by their first tag
   for (const run of [
     {boardName: BoardName.THARSIS, expected: {jovianTrack: 'power', cityTrack: 'earth'}},
-    {boardName: BoardName.TERRA_CIMMERIA_NOVA, expected: {jovianTrack: 'earth', cityTrack: 'science'}},
+    {boardName: BoardName.TERRA_CIMMERIA, expected: {jovianTrack: 'earth', cityTrack: 'science'}},
   ] as const) {
     it('puts a white cube on #6 of the Jovian track and a black one on #6 of the city track: ' + JSON.stringify(run), () => {
       const expected = [

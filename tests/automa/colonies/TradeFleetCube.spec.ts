@@ -42,7 +42,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('follows the Energy track on Vastitas Borealis, where it also carries the City tag', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.VASTITAS_BOREALIS_NOVA});
+    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.VASTITAS_BOREALIS});
     const marsBot = getMarsBotFromGame(game);
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER]!;
     expect(marsBot.marsBotBoard.tagToTrack[Tag.CITY]).to.eq(energyTrackIdx);

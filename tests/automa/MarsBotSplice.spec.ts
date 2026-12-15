@@ -247,7 +247,7 @@ describe("MarsBot track advances and the player's Saturn Systems", () => {
   });
 
   it('Traveller on Vastitas Borealis advances the Earth/Jovian row, a Jovian bump', () => {
-    const [game, human] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS_NOVA});
+    const [game, human] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS});
     const marsBot = game.automaHooks!.marsBot;
     human.playedCards.push(new SaturnSystems());
 

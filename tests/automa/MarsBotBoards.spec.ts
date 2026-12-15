@@ -93,12 +93,12 @@ describe('MarsBot boards', () => {
     {boardName: BoardName.ELYSIUM, tag: Tag.JOVIAN, expected: 3},
     {boardName: BoardName.ELYSIUM, tag: Tag.CITY, expected: 5},
     // Terra Cimmeria: Jovian with Earth, City with Science
-    {boardName: BoardName.TERRA_CIMMERIA_NOVA, tag: Tag.JOVIAN, expected: 5},
-    {boardName: BoardName.TERRA_CIMMERIA_NOVA, tag: Tag.CITY, expected: 3},
+    {boardName: BoardName.TERRA_CIMMERIA, tag: Tag.JOVIAN, expected: 5},
+    {boardName: BoardName.TERRA_CIMMERIA, tag: Tag.CITY, expected: 3},
     // Vastitas Borealis: Microbe with Science, City with Energy, Jovian with Earth
-    {boardName: BoardName.VASTITAS_BOREALIS_NOVA, tag: Tag.MICROBE, expected: 3},
-    {boardName: BoardName.VASTITAS_BOREALIS_NOVA, tag: Tag.CITY, expected: 4},
-    {boardName: BoardName.VASTITAS_BOREALIS_NOVA, tag: Tag.JOVIAN, expected: 5},
+    {boardName: BoardName.VASTITAS_BOREALIS, tag: Tag.MICROBE, expected: 3},
+    {boardName: BoardName.VASTITAS_BOREALIS, tag: Tag.CITY, expected: 4},
+    {boardName: BoardName.VASTITAS_BOREALIS, tag: Tag.JOVIAN, expected: 5},
     // Amazonis Planitia: Animal with Science
     {boardName: BoardName.AMAZONIS_PLANITIA, tag: Tag.ANIMAL, expected: 3},
   ] as const) {
@@ -117,7 +117,7 @@ describe('MarsBot boards', () => {
   });
 
   it('Enceladus microbes advance the Science track on Vastitas Borealis', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.VASTITAS_BOREALIS_NOVA});
+    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.VASTITAS_BOREALIS});
     const marsBot = getMarsBot(game);
     const science = marsBot.marsBotBoard.tracks[3];
     const bio = marsBot.marsBotBoard.tracks[6];
@@ -138,7 +138,7 @@ describe('MarsBot boards', () => {
 
   it('rejects the other maps in the create form', () => {
     expect(isMarsBotBoardChoice(BoardName.ARABIA_TERRA)).is.false;
-    expect(isMarsBotBoardChoice(BoardName.VASTITAS_BOREALIS)).is.false;
+    expect(isMarsBotBoardChoice(BoardName.VASTITAS_BOREALIS_FAN)).is.false;
   });
 
   it('keeps MarsBot off Amazonis Planitia while the Milestones & Awards expansion is in play', () => {

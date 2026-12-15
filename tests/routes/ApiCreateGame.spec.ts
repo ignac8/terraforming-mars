@@ -140,7 +140,7 @@ describe('ApiCreateGame', () => {
   });
 
   it('picks a MarsBot game board only from the selected boards MarsBot supports', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.VASTITAS_BOREALIS, BoardName.HELLAS, BoardName.ARABIA_TERRA]});
+    await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.HELLAS, BoardName.ARABIA_TERRA]});
     expect(res.statusCode).eq(statusCode.ok);
     const model = JSON.parse(res.content) as SimpleGameModel;
     const game = await scaffolding.ctx.gameLoader.getGame(model.id);
@@ -189,7 +189,7 @@ describe('ApiCreateGame', () => {
   });
 
   it('falls back to Tharsis when no selected board supports MarsBot', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.VASTITAS_BOREALIS, BoardName.ARABIA_TERRA]});
+    await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.ARABIA_TERRA]});
     expect(res.statusCode).eq(statusCode.ok);
     const model = JSON.parse(res.content) as SimpleGameModel;
     const game = await scaffolding.ctx.gameLoader.getGame(model.id);

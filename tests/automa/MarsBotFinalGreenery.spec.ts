@@ -45,7 +45,7 @@ describe('MarsBot final greenery', () => {
   });
 
   it('does not trigger the Vastitas Borealis north pole', () => {
-    const {game, marsBot} = setup(BoardName.VASTITAS_BOREALIS_NOVA);
+    const {game, marsBot} = setup(BoardName.VASTITAS_BOREALIS);
     const northPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE))!;
     marsBot.megacredits = 10;
     endGame(game);
@@ -61,7 +61,7 @@ describe('MarsBot final greenery', () => {
     let game: IGame;
     let marsBot: MarsBot;
     beforeEach(() => {
-      ({game, marsBot} = setup(BoardName.TERRA_CIMMERIA_NOVA, {expansions: {colonies: true}}));
+      ({game, marsBot} = setup(BoardName.TERRA_CIMMERIA, {expansions: {colonies: true}}));
       game.colonies = [new Luna(), new Ceres()];
       game.colonies.forEach((colony) => colony.isActive = true);
     });

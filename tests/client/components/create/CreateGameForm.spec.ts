@@ -278,9 +278,9 @@ describe('CreateGameForm', () => {
   });
 
   for (const run of [
-    {boards: [BoardName.VASTITAS_BOREALIS, BoardName.HELLAS, BoardName.ARABIA_TERRA], expected: [BoardName.HELLAS]},
+    {boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.HELLAS, BoardName.ARABIA_TERRA], expected: [BoardName.HELLAS]},
     {boards: [BoardName.AMAZONIS_PLANITIA, BoardName.ARABIA_TERRA], expected: [BoardName.AMAZONIS_PLANITIA]},
-    {boards: [BoardName.VASTITAS_BOREALIS, BoardName.ARABIA_TERRA], expected: [BoardName.THARSIS]},
+    {boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.ARABIA_TERRA], expected: [BoardName.THARSIS]},
   ] as const) {
     it(`enabling automa keeps only the selected MarsBot boards ${JSON.stringify(run)}`, async () => {
       const wrapper = shallowMount(CreateGameForm, {...globalConfig});

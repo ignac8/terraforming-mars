@@ -187,7 +187,7 @@ describe('MarsBot tile placement tiebreakers by map', () => {
     const nextToSpecial: Pred = (space) => s.game.board.getAdjacentSpaces(space).includes(special);
 
     beforeEach(() => {
-      s = setup(BoardName.TERRA_CIMMERIA_NOVA);
+      s = setup(BoardName.TERRA_CIMMERIA);
       placeSomeOceans(s);
       // The Neural Instance is a special tile too.
       special = plainSpaces(s.game).find((sp) => oceansNextTo(s.game, sp) === 0 && s.game.board.getAdjacentSpaces(sp).length === 6)!;
@@ -235,7 +235,7 @@ describe('MarsBot tile placement tiebreakers by map', () => {
   describe('Vastitas Borealis', () => {
     let s: Setup;
     beforeEach(() => {
-      s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
+      s = setup(BoardName.VASTITAS_BOREALIS);
       placeSomeOceans(s);
     });
 
@@ -298,7 +298,7 @@ describe('MarsBot tile placement with the Milestones & Awards expansion', () => 
    * Starts a game on `boardName`, Vastitas Borealis by default, played with the Tharsis aid and with exactly
    * these milestones and awards in play.
    */
-  function modularSetup(milestones: Array<IMilestone> = [], awards: Array<IAward> = [], boardName = BoardName.VASTITAS_BOREALIS_NOVA): Setup {
+  function modularSetup(milestones: Array<IMilestone> = [], awards: Array<IAward> = [], boardName = BoardName.VASTITAS_BOREALIS): Setup {
     const s = setup(boardName, MODULAR);
     s.game.milestones = milestones;
     s.game.awards = awards;
@@ -329,7 +329,7 @@ describe('MarsBot tile placement with the Milestones & Awards expansion', () => 
   });
 
   it('Geologist does not count twice on a map that already does', () => {
-    const s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
+    const s = setup(BoardName.VASTITAS_BOREALIS);
     s.game.milestones = [new Geologist()];
     const volcanic = s.game.board.spaces.find((sp) => sp.volcanic === true)!;
     expect(s.placer['extraIconCount'](volcanic)).eq(1);
@@ -476,7 +476,7 @@ describe('MarsBot special placement hexes', () => {
     let s: Setup;
     let msl: Space;
     beforeEach(() => {
-      s = setup(BoardName.TERRA_CIMMERIA_NOVA, {expansions: {colonies: true}});
+      s = setup(BoardName.TERRA_CIMMERIA, {expansions: {colonies: true}});
       s.game.colonies = [new Luna(), new Ceres()];
       s.game.colonies.forEach((colony) => colony.isActive = true);
       msl = s.game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.COLONY))!;
@@ -557,7 +557,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('is an ordinary space without Colonies', () => {
-      const without = setup(BoardName.TERRA_CIMMERIA_NOVA);
+      const without = setup(BoardName.TERRA_CIMMERIA);
       const spaces = without.game.board.spaces;
       expect(spaces.some((sp) => sp.bonus.includes(SpaceBonus.COLONY))).is.false;
 
@@ -572,7 +572,7 @@ describe('MarsBot special placement hexes', () => {
     let s: Setup;
     let northPole: Space;
     beforeEach(() => {
-      s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
+      s = setup(BoardName.VASTITAS_BOREALIS);
       northPole = s.game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE))!;
     });
 
@@ -655,7 +655,7 @@ describe('MarsBot special placement hexes', () => {
     }
 
     it('is worth 1 M€ and a reward icon with Turmoil', () => {
-      const s = setup(BoardName.VASTITAS_BOREALIS_NOVA, {expansions: {turmoil: true}});
+      const s = setup(BoardName.VASTITAS_BOREALIS, {expansions: {turmoil: true}});
       const space = viking(s.game);
       const other = plainSpaces(s.game).find((sp) => hasIcons(0)(sp) && oceansNextTo(s.game, sp) === oceansNextTo(s.game, space) &&
         nextToVolcano(s.game, sp) === nextToVolcano(s.game, space))!;
@@ -665,7 +665,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('is available with Turmoil when MarsBot has no delegates left in reserve', () => {
-      const s = setup(BoardName.VASTITAS_BOREALIS_NOVA, {expansions: {turmoil: true}});
+      const s = setup(BoardName.VASTITAS_BOREALIS, {expansions: {turmoil: true}});
       const space = viking(s.game);
       const reserve = s.game.turmoil!.delegateReserve;
       while (reserve.count(s.marsBot.player) > 0) {
@@ -676,7 +676,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('is empty without Turmoil', () => {
-      const s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
+      const s = setup(BoardName.VASTITAS_BOREALIS);
       const space = viking(s.game);
 
       expect(s.placer.getPlacementBonusMC(space)).to.eq(0);
