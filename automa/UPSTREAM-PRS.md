@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-16, after #8753, #8754, #8755, #8819 and #8820 merged.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-16, after #8835 and #8838 merged.
 
 ## Merged
 
@@ -217,7 +217,15 @@ Each can go up as its own PR, independent of the MarsBot chain:
 - The discard that kberg's #8822 left out of `discardForCost`, upstream as #8824 (`discard-for-cost-discards`, opened
   and merged 2026-12-15). Automa never lost it. Without it the cards drawn for their cost leave the game, 4 of them in a solo setup.
 - Renamed boards in remembered create-game settings load without the "Old board name" popup, upstream as #8835
-  (`saved-settings-board-names`, opened 2026-12-16). Automa and tournament have the same commit.
+  (`saved-settings-board-names`, opened and merged 2026-12-16). Automa and tournament have the same commit.
+- Fixes to the Require login option that kberg's #8837 added (2026-12-16). It is off on our sites, so none is needed there:
+  - #8838 (`login-redirect-off-site`, merged the same day): login redirects that resolve to another site are ignored.
+  - #8839 (`clone-require-login`, open): a cloned game uses the create form's Require login setting, not the source game's.
+  - #8840 (`login-expired-redirect`, open): a 403 on a poll or an input fetches the player again, which leads to the login page.
+    `WaitingFor.vue` conflicts with tournament and its spec with both branches: keep both sides.
+  - #8841 (`claim-seat-owner-only`, open): claiming a seat updates the owners in the last save through the new
+    `IDatabase.updateSavedPlayers` instead of saving the game, and Undo keeps them. Conflicts with both branches in the database
+    files. Merges cleanly with #8804.
 - Quiet poll retries, upstream as #8819 (`quiet-poll-retry`, opened 2026-12-15, merged 2026-12-16): a waiting page shows the error dialog
   after 30 failed polls in a row instead of after one. Automa has it since `cf6cde701`. Its `WaitingFor.vue` and spec
   also carry fork-only code, so the merge of upstream conflicts there: keep both.
