@@ -216,6 +216,8 @@ Each can go up as its own PR, independent of the MarsBot chain:
 
 - The discard that kberg's #8822 left out of `discardForCost`, upstream as #8824 (`discard-for-cost-discards`, opened
   and merged 2026-12-15). Automa never lost it. Without it the cards drawn for their cost leave the game, 4 of them in a solo setup.
+- Renamed boards in remembered create-game settings load without the "Old board name" popup, upstream as #8835
+  (`saved-settings-board-names`, opened 2026-12-16). Automa and tournament have the same commit.
 - Quiet poll retries, upstream as #8819 (`quiet-poll-retry`, opened 2026-12-15, merged 2026-12-16): a waiting page shows the error dialog
   after 30 failed polls in a row instead of after one. Automa has it since `cf6cde701`. Its `WaitingFor.vue` and spec
   also carry fork-only code, so the merge of upstream conflicts there: keep both.
