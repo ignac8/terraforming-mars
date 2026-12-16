@@ -24,7 +24,7 @@ import {MockResponse} from '../routes/HttpMocks';
 import {RouteTestScaffolding} from '../routes/RouteTestScaffolding';
 import {testGame} from '../TestGame';
 
-const CACHE = {sleepMillis: 0, evictMillis: 100, idleMillis: 1000, sweep: 'manual'} as const;
+const CACHE = {sleepMillis: 0, evictMillis: 100, idleMillis: 1000, recentAccessMillis: 0, sweep: 'manual'} as const;
 
 describe('freeze', () => {
   let db: SnapshotDatabase;
