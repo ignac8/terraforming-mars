@@ -98,7 +98,7 @@ export const AWARD_RENAMES = new Map<string, AwardName>([
   // TODO(yournamehere): remove after YYYY-MM-DD
   // ['EdgeLord', 'Excavator'],
 
-  // TODO(kberg): remove after 2026-12-01
+  // Kept on this fork after upstream removed it: replays still load saves from before the rename.
   ['Edgedancer', 'Suburbian'],
 ]);
 

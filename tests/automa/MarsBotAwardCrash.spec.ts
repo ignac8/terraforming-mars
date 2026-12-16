@@ -110,7 +110,6 @@ describe('MarsBot Award Crash Fix', () => {
     });
 
     it('AwardScorer returns 0 for MarsBot when no automa hooks', () => {
-      // Normal 2-player game — no automa
       const [game, p1, p2] = testGame(2);
       const award = game.awards[0];
       const scorer = new AwardScorer(game, award);
@@ -123,7 +122,6 @@ describe('MarsBot Award Crash Fix', () => {
   describe('Award VP correctly assigned with MarsBot', () => {
     it('human gets 5 VP for winning a funded award over MarsBot', () => {
       const {game, human, marsBot} = createAutomaGame();
-      // Fund Landlord
       const landlord = game.awards.find((a) => a.name === 'Landlord')!;
       game.fundAward(human, landlord);
 

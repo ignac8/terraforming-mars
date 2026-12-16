@@ -1,3 +1,4 @@
+import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {RecursivePartial} from '@/common/utils/utils';
 import {PublicPlayerModel, PlayerViewModel, ViewModel} from '@/common/models/PlayerModel';
 import {GameModel} from '@/common/models/GameModel';
@@ -189,6 +190,29 @@ export function fakePublicPlayerModel(overrides?: RecursivePartial<PublicPlayerM
     globalParameterSteps: {},
     ...overrides,
   } as PublicPlayerModel;
+}
+
+export function fakeVictoryPointsBreakdown(overrides?: Partial<VictoryPointsBreakdown>): VictoryPointsBreakdown {
+  return {
+    terraformRating: 0,
+    milestones: 0,
+    awards: 0,
+    greenery: 0,
+    city: 0,
+    escapeVelocity: 0,
+    moonHabitats: 0,
+    moonMines: 0,
+    moonRoads: 0,
+    planetaryTracks: 0,
+    victoryPoints: 0,
+    total: 0,
+    detailsCards: [],
+    detailsMilestones: [],
+    detailsAwards: [],
+    detailsPlanetaryTracks: [],
+    negativeVP: 0,
+    ...overrides,
+  };
 }
 
 export function fakePlayerViewModel(overrides?: RecursivePartial<PlayerViewModel>): PlayerViewModel {

@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {testGame} from '../TestGame';
+import {testGame, TestGameOptions} from '../TestGame';
 import {setTemperature} from '../TestingUtils';
 import {IGame} from '../../src/server/IGame';
 import {Space} from '../../src/server/boards/Space';
@@ -14,7 +14,6 @@ import {BoardName} from '../../src/common/boards/BoardName';
 import {SpaceBonus} from '../../src/common/boards/SpaceBonus';
 import {SpaceType} from '../../src/common/boards/SpaceType';
 import {TileType} from '../../src/common/TileType';
-import {GameOptions} from '../../src/server/game/GameOptions';
 import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
 import {IMilestone} from '../../src/server/milestones/IMilestone';
 import {IAward} from '../../src/server/awards/IAward';
@@ -33,9 +32,9 @@ type Setup = {
   placer: MarsBotTilePlacer,
 };
 
-const COSTLY_BONUSES = [SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE_4MC, SpaceBonus.COLONY, SpaceBonus.DELEGATE];
+const COSTLY_BONUSES = [SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE, SpaceBonus.COLONY, SpaceBonus.DELEGATE];
 
-function setup(boardName: BoardName, options: Partial<GameOptions> = {}): Setup {
+function setup(boardName: BoardName, options: Partial<TestGameOptions> = {}): Setup {
   const [game] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName, ...options});
   const marsBot = (game.automaHooks as AutomaGameHooks).marsBot;
   return {game, marsBot, placer: marsBot.turnResolver.tilePlacer};
@@ -59,7 +58,10 @@ function nextToVolcano(game: IGame, space: Space): boolean {
   return space.volcanic === true || game.board.getAdjacentSpaces(space).some((s) => s.volcanic === true);
 }
 
-/** Free land spaces whose bonus doesn't cost M€, so only the tiebreaker under test can tell them apart. */
+/**
+ * Lists the free land spaces whose bonus doesn't cost M€, so only the tiebreaker under test can tell them
+ * apart.
+ */
 function plainSpaces(game: IGame): ReadonlyArray<Space> {
   return game.board.getSpaces(SpaceType.LAND).filter((space) =>
     space.tile === undefined &&
@@ -87,7 +89,7 @@ function pair(
   throw new Error('No such pair of spaces on this board');
 }
 
-/** Which of the two spaces MarsBot would put a city on, when nothing else is a candidate. */
+/** Picks the space of the two that MarsBot would put a city on, when nothing else is a candidate. */
 function pick(placer: MarsBotTilePlacer, a: Space, b: Space): Space | undefined {
   return placer.findCitySpace((space) => space === a || space === b);
 }
@@ -95,10 +97,13 @@ function pick(placer: MarsBotTilePlacer, a: Space, b: Space): Space | undefined 
 function expectTie(game: IGame, placer: MarsBotTilePlacer, a: Space, b: Space): void {
   game.projectDeck.discardPile.length = 0;
   pick(placer, a, b);
-  expect(game.projectDeck.discardPile, 'the tie should be broken with a flipped card').has.length(1);
+  expect(game.projectDeck.discardPile, 'the tie should be broken with a revealed card').has.length(1);
 }
 
-/** MarsBot picks `winner` whichever way round the spaces come, without flipping a card to break a tie. */
+/**
+ * Expects MarsBot to pick `winner` whichever way round the spaces come, without revealing a card to break a
+ * tie.
+ */
 function expectWins(game: IGame, placer: MarsBotTilePlacer, winner: Space, loser: Space): void {
   game.projectDeck.discardPile.length = 0;
   expect(pick(placer, winner, loser)).to.eq(winner);
@@ -182,7 +187,7 @@ describe('MarsBot tile placement tiebreakers by map', () => {
     const nextToSpecial: Pred = (space) => s.game.board.getAdjacentSpaces(space).includes(special);
 
     beforeEach(() => {
-      s = setup(BoardName.TERRA_CIMMERIA_NOVA);
+      s = setup(BoardName.TERRA_CIMMERIA);
       placeSomeOceans(s);
       // The Neural Instance is a special tile too.
       special = plainSpaces(s.game).find((sp) => oceansNextTo(s.game, sp) === 0 && s.game.board.getAdjacentSpaces(sp).length === 6)!;
@@ -230,7 +235,7 @@ describe('MarsBot tile placement tiebreakers by map', () => {
   describe('Vastitas Borealis', () => {
     let s: Setup;
     beforeEach(() => {
-      s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
+      s = setup(BoardName.VASTITAS_BOREALIS);
       placeSomeOceans(s);
     });
 
@@ -287,10 +292,13 @@ describe('MarsBot tile placement tiebreakers by map', () => {
 });
 
 describe('MarsBot tile placement with the Milestones & Awards expansion', () => {
-  const MODULAR: Partial<GameOptions> = {randomMA: RandomMAOptionType.UNLIMITED, modularMA: true};
+  const MODULAR: Partial<TestGameOptions> = {randomMA: RandomMAOptionType.UNLIMITED, modularMA: true};
 
-  /** The Vastitas Borealis board played with the Tharsis aid, and exactly these milestones and awards in play. */
-  function modularSetup(milestones: Array<IMilestone> = [], awards: Array<IAward> = [], boardName = BoardName.VASTITAS_BOREALIS_NOVA): Setup {
+  /**
+   * Starts a game on `boardName`, Vastitas Borealis by default, played with the Tharsis aid and with exactly
+   * these milestones and awards in play.
+   */
+  function modularSetup(milestones: Array<IMilestone> = [], awards: Array<IAward> = [], boardName = BoardName.VASTITAS_BOREALIS): Setup {
     const s = setup(boardName, MODULAR);
     s.game.milestones = milestones;
     s.game.awards = awards;
@@ -321,7 +329,7 @@ describe('MarsBot tile placement with the Milestones & Awards expansion', () => 
   });
 
   it('Geologist does not count twice on a map that already does', () => {
-    const s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
+    const s = setup(BoardName.VASTITAS_BOREALIS);
     s.game.milestones = [new Geologist()];
     const volcanic = s.game.board.spaces.find((sp) => sp.volcanic === true)!;
     expect(s.placer['extraIconCount'](volcanic)).eq(1);
@@ -374,34 +382,35 @@ describe('MarsBot special placement hexes', () => {
       southPole = s.game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.OCEAN))!;
     });
 
-    // Polar too, since the polar region comes before reward icons on Hellas.
+    // Finds a space with two icons that is polar too, since the polar region comes before reward icons on
+    // Hellas.
     function rival(): Space {
       return plainSpaces(s.game).find((sp) => hasIcons(2)(sp) && sp.y >= s.game.board.bottomRow - 1 &&
         oceansNextTo(s.game, sp) === oceansNextTo(s.game, southPole))!;
     }
 
     it('is available even when MarsBot cannot pay for it', () => {
-      s.marsBot.turnResolver.megacredits = 0;
+      s.marsBot.megacredits = 0;
 
       expect(s.game.board.getAvailableSpacesOnLand(s.marsBot.player)).to.include(southPole);
     });
 
     it('is preferred to a space with two icons when MarsBot has 6 M€', () => {
-      s.marsBot.turnResolver.megacredits = 6;
+      s.marsBot.megacredits = 6;
       const other = rival();
 
       expectWins(s.game, s.placer, southPole, other);
     });
 
     it('counts as a space without rewards with 5 M€', () => {
-      s.marsBot.turnResolver.megacredits = 5;
+      s.marsBot.megacredits = 5;
       const other = rival();
 
       expectWins(s.game, s.placer, other, southPole);
     });
 
     it('does not count M€ in the Luna storage towards the cost', () => {
-      s.marsBot.turnResolver.megacredits = 5;
+      s.marsBot.megacredits = 5;
       s.marsBot.shippingBoard.storage.set(ColonyName.LUNA, 3);
       const other = rival();
 
@@ -409,7 +418,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('counts as a space without rewards when no ocean is left', () => {
-      s.marsBot.turnResolver.megacredits = 20;
+      s.marsBot.megacredits = 20;
       for (const space of s.game.board.getAvailableSpacesForOcean(s.marsBot.player)) {
         s.game.simpleAddTile(s.marsBot.player, space, {tileType: TileType.OCEAN});
       }
@@ -423,7 +432,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('places an ocean, gains 1 TR and loses 6 M€ instead of gaining resources', () => {
-      s.marsBot.turnResolver.megacredits = 10;
+      s.marsBot.megacredits = 10;
       const tr = s.marsBot.player.terraformRating;
       const oceans = s.game.board.getOceanSpaces().length;
 
@@ -433,32 +442,33 @@ describe('MarsBot special placement hexes', () => {
       expect(placed).has.length(oceans + 1);
       expect(s.marsBot.player.terraformRating).to.eq(tr + 1);
       // 6 M€ lost. The ocean pays out like any other ocean MarsBot places, the city does not.
-      expect(s.marsBot.turnResolver.megacredits).to.eq(4 + s.placer.getTotalPlacementMC(placed[placed.length - 1]));
+      const ocean = placed[placed.length - 1];
+      expect(s.marsBot.megacredits).to.eq(4 + s.placer.getTotalPlacementMC(ocean));
     });
 
     it('does not charge M€ for an ocean its corporation swallows', () => {
       s.marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
       s.marsBot.setCorpState('whiteCubeOnCard', 1);
-      s.marsBot.turnResolver.megacredits = 10;
+      s.marsBot.megacredits = 10;
       const tr = s.marsBot.player.terraformRating;
 
       s.game.addCity(s.marsBot.player, southPole);
 
       expect(s.game.board.getOceanSpaces()).has.length(0);
       // Pristar's own +6 M€ and +1 TR, and nothing paid for the hex
-      expect(s.marsBot.turnResolver.megacredits).to.eq(16);
+      expect(s.marsBot.megacredits).to.eq(16);
       expect(s.marsBot.player.terraformRating).to.eq(tr + 1);
     });
 
     it('does nothing when MarsBot cannot pay', () => {
-      s.marsBot.turnResolver.megacredits = 5;
+      s.marsBot.megacredits = 5;
       const tr = s.marsBot.player.terraformRating;
 
       s.game.addCity(s.marsBot.player, southPole);
 
       expect(s.game.board.getOceanSpaces()).has.length(0);
       expect(s.marsBot.player.terraformRating).to.eq(tr);
-      expect(s.marsBot.turnResolver.megacredits).to.eq(5);
+      expect(s.marsBot.megacredits).to.eq(5);
     });
   });
 
@@ -466,7 +476,7 @@ describe('MarsBot special placement hexes', () => {
     let s: Setup;
     let msl: Space;
     beforeEach(() => {
-      s = setup(BoardName.TERRA_CIMMERIA_NOVA, {coloniesExtension: true});
+      s = setup(BoardName.TERRA_CIMMERIA, {expansions: {colonies: true}});
       s.game.colonies = [new Luna(), new Ceres()];
       s.game.colonies.forEach((colony) => colony.isActive = true);
       msl = s.game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.COLONY))!;
@@ -482,14 +492,14 @@ describe('MarsBot special placement hexes', () => {
     }
 
     it('is available with no M€ and no colony left to build', () => {
-      s.marsBot.turnResolver.megacredits = 0;
+      s.marsBot.megacredits = 0;
       s.game.colonies.forEach((colony) => colony.colonies.push(s.marsBot.player.id));
 
       expect(s.game.board.getAvailableSpacesOnLand(s.marsBot.player)).to.include(msl);
     });
 
     it('is preferred to a space with two icons, but not to one with three, when MarsBot has 5 M€', () => {
-      s.marsBot.turnResolver.megacredits = 5;
+      s.marsBot.megacredits = 5;
       const two = rival(2);
       const three = rival(3);
 
@@ -498,16 +508,20 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('counts as a space without rewards with 4 M€', () => {
-      s.marsBot.turnResolver.megacredits = 4;
+      s.marsBot.megacredits = 4;
 
-      expect(pick(s.placer, msl, rival(2))).to.eq(rival(2));
+      const two = rival(2);
+
+      expect(pick(s.placer, msl, two)).to.eq(two);
     });
 
     it('counts as a space without rewards when MarsBot has a colony on every tile', () => {
-      s.marsBot.turnResolver.megacredits = 20;
+      s.marsBot.megacredits = 20;
       s.game.colonies.forEach((colony) => colony.colonies.push(s.marsBot.player.id));
 
-      expect(pick(s.placer, msl, rival(2))).to.eq(rival(2));
+      const two = rival(2);
+
+      expect(pick(s.placer, msl, two)).to.eq(two);
     });
 
     it('never pays M€ for the colony icon', () => {
@@ -515,42 +529,32 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('builds a colony and loses 5 M€ instead of gaining resources', () => {
-      s.marsBot.turnResolver.megacredits = 7;
+      s.marsBot.megacredits = 7;
 
       s.game.addCity(s.marsBot.player, msl);
 
       expect(builtColonies()).to.eq(1);
-      expect(s.marsBot.turnResolver.megacredits).to.eq(2);
-    });
-
-    it('does not charge M€ when the project deck has no card to pick the colony', () => {
-      s.marsBot.turnResolver.megacredits = 7;
-      s.game.projectDeck.drawN = () => [];
-
-      s.game.addCity(s.marsBot.player, msl);
-
-      expect(builtColonies()).to.eq(0);
-      expect(s.marsBot.turnResolver.megacredits).to.eq(7);
+      expect(s.marsBot.megacredits).to.eq(2);
     });
 
     it('does nothing when MarsBot cannot pay', () => {
-      s.marsBot.turnResolver.megacredits = 4;
+      s.marsBot.megacredits = 4;
 
       s.game.addCity(s.marsBot.player, msl);
 
       expect(builtColonies()).to.eq(0);
-      expect(s.marsBot.turnResolver.megacredits).to.eq(4);
+      expect(s.marsBot.megacredits).to.eq(4);
     });
 
     it('is an ordinary space without Colonies', () => {
-      const without = setup(BoardName.TERRA_CIMMERIA_NOVA);
+      const without = setup(BoardName.TERRA_CIMMERIA);
       const spaces = without.game.board.spaces;
       expect(spaces.some((sp) => sp.bonus.includes(SpaceBonus.COLONY))).is.false;
 
-      without.marsBot.turnResolver.megacredits = 10;
+      without.marsBot.megacredits = 10;
       without.game.addCity(without.marsBot.player, spaces.find((sp) => sp.id === msl.id)!);
 
-      expect(without.marsBot.turnResolver.megacredits).to.eq(10);
+      expect(without.marsBot.megacredits).to.eq(10);
     });
   });
 
@@ -558,8 +562,8 @@ describe('MarsBot special placement hexes', () => {
     let s: Setup;
     let northPole: Space;
     beforeEach(() => {
-      s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
-      northPole = s.game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE_4MC))!;
+      s = setup(BoardName.VASTITAS_BOREALIS);
+      northPole = s.game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE))!;
     });
 
     function rival(): Space {
@@ -568,27 +572,27 @@ describe('MarsBot special placement hexes', () => {
     }
 
     it('is available even when MarsBot cannot pay for it', () => {
-      s.marsBot.turnResolver.megacredits = 0;
+      s.marsBot.megacredits = 0;
 
       expect(s.game.board.getAvailableSpacesOnLand(s.marsBot.player)).to.include(northPole);
     });
 
     it('is preferred to a space with two icons when MarsBot has 4 M€', () => {
-      s.marsBot.turnResolver.megacredits = 4;
+      s.marsBot.megacredits = 4;
       const other = rival();
 
       expectWins(s.game, s.placer, northPole, other);
     });
 
     it('counts as a space without rewards with 3 M€', () => {
-      s.marsBot.turnResolver.megacredits = 3;
+      s.marsBot.megacredits = 3;
       const other = rival();
 
       expectWins(s.game, s.placer, other, northPole);
     });
 
     it('counts as a space without rewards once the temperature is maxed', () => {
-      s.marsBot.turnResolver.megacredits = 20;
+      s.marsBot.megacredits = 20;
       setTemperature(s.game, s.game.max.temperature);
       const other = rival();
 
@@ -600,7 +604,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('raises the temperature, gains 1 TR and loses 4 M€ instead of gaining resources', () => {
-      s.marsBot.turnResolver.megacredits = 6;
+      s.marsBot.megacredits = 6;
       const tr = s.marsBot.player.terraformRating;
       const temperature = s.game.getTemperature();
 
@@ -608,30 +612,30 @@ describe('MarsBot special placement hexes', () => {
 
       expect(s.game.getTemperature()).to.eq(temperature + 2);
       expect(s.marsBot.player.terraformRating).to.eq(tr + 1);
-      expect(s.marsBot.turnResolver.megacredits).to.eq(2);
+      expect(s.marsBot.megacredits).to.eq(2);
     });
 
     it('does not charge M€ for a temperature raise its corporation swallows', () => {
       s.marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
       s.marsBot.setCorpState('whiteCubeOnCard', 1);
-      s.marsBot.turnResolver.megacredits = 6;
+      s.marsBot.megacredits = 6;
       const temperature = s.game.getTemperature();
 
       s.game.addCity(s.marsBot.player, northPole);
 
       expect(s.game.getTemperature()).to.eq(temperature);
       // Pristar's own +6 M€, and nothing paid for the hex
-      expect(s.marsBot.turnResolver.megacredits).to.eq(12);
+      expect(s.marsBot.megacredits).to.eq(12);
     });
 
     it('does nothing when MarsBot cannot pay', () => {
-      s.marsBot.turnResolver.megacredits = 3;
+      s.marsBot.megacredits = 3;
       const temperature = s.game.getTemperature();
 
       s.game.addCity(s.marsBot.player, northPole);
 
       expect(s.game.getTemperature()).to.eq(temperature);
-      expect(s.marsBot.turnResolver.megacredits).to.eq(3);
+      expect(s.marsBot.megacredits).to.eq(3);
     });
   });
 
@@ -641,7 +645,7 @@ describe('MarsBot special placement hexes', () => {
     }
 
     it('is worth 1 M€ and a reward icon with Turmoil', () => {
-      const s = setup(BoardName.VASTITAS_BOREALIS_NOVA, {turmoilExtension: true});
+      const s = setup(BoardName.VASTITAS_BOREALIS, {expansions: {turmoil: true}});
       const space = viking(s.game);
       const other = plainSpaces(s.game).find((sp) => hasIcons(0)(sp) && oceansNextTo(s.game, sp) === oceansNextTo(s.game, space) &&
         nextToVolcano(s.game, sp) === nextToVolcano(s.game, space))!;
@@ -651,7 +655,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('is available with Turmoil when MarsBot has no delegates left in reserve', () => {
-      const s = setup(BoardName.VASTITAS_BOREALIS_NOVA, {turmoilExtension: true});
+      const s = setup(BoardName.VASTITAS_BOREALIS, {expansions: {turmoil: true}});
       const space = viking(s.game);
       const reserve = s.game.turmoil!.delegateReserve;
       while (reserve.count(s.marsBot.player) > 0) {
@@ -662,15 +666,15 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('is empty without Turmoil', () => {
-      const s = setup(BoardName.VASTITAS_BOREALIS_NOVA);
+      const s = setup(BoardName.VASTITAS_BOREALIS);
       const space = viking(s.game);
 
       expect(s.placer.getPlacementBonusMC(space)).to.eq(0);
       expect(s.game.board.getAvailableSpacesOnLand(s.marsBot.player)).to.include(space);
 
-      s.marsBot.turnResolver.megacredits = 3;
+      s.marsBot.megacredits = 3;
       s.game.addCity(s.marsBot.player, space);
-      expect(s.marsBot.turnResolver.megacredits).to.eq(3);
+      expect(s.marsBot.megacredits).to.eq(3);
     });
   });
 });

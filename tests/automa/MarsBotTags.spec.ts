@@ -184,7 +184,7 @@ describe('MarsBotTags', () => {
         marsBot.marsBotBoard.tracks[1].advance();
       }
 
-      // This simulates what Toll Station does: count opponent's Space tags
+      // Toll Station counts the opponent's Space tags.
       const opponentSpaceTags = marsBot.player.tags.count(Tag.SPACE, 'raw');
       expect(opponentSpaceTags).to.eq(5);
     });
@@ -196,7 +196,7 @@ describe('MarsBotTags', () => {
         marsBot.marsBotBoard.tracks[4].advance();
       }
 
-      // Galilean Waystation counts opponent's Jovian tags (but halved and rounded down)
+      // Galilean Waystation counts the opponent's Jovian tags, halved and rounded down.
       const opponentJovianTags = marsBot.player.tags.count(Tag.JOVIAN, 'raw');
       expect(opponentJovianTags).to.eq(8);
       // The card would use floor(8/2) = 4
@@ -209,7 +209,7 @@ describe('MarsBotTags', () => {
       for (let i = 0; i < 3; i++) {
         marsBot.marsBotBoard.tracks[0].advance();
       }
-      // default mode adds wild tags, but MarsBot has 0 wild tags
+      // The default mode adds wild tags, and MarsBot has none.
       expect(marsBot.player.tags.count(Tag.BUILDING, 'default')).to.eq(3);
     });
   });

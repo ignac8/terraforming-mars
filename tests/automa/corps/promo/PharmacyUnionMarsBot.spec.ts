@@ -20,11 +20,15 @@ describe('PharmacyUnionMarsBot', () => {
     new PharmacyUnionMarsBot().setup(marsBot);
     corp.onProjectCardResolved(marsBot, new SearchForLife());
     corp.onProjectCardResolved(marsBot, new Asteroid());
-    expect(calls).deep.eq(['removeBonusCard(B01)', 'addProjectCardsToBonusDeck(science, 1)', 'raiseTR(1)']);
+    expect(calls).deep.eq(['removeBonusCard(Meteor Shower)', 'addProjectCardsToBonusDeck(science, 1)', 'raiseTR(1)']);
 
-    for (const [card, megacredits] of [[new Asteroid(), 6], [new ArchaeBacteria(), 2], [new ArchaeBacteria(), 0]] as const) {
-      corp.onHumanCardPlayed(marsBot, card);
-      expect(marsBot.megacredits).eq(megacredits);
+    for (const run of [
+      {card: new Asteroid(), megacredits: 6},
+      {card: new ArchaeBacteria(), megacredits: 2},
+      {card: new ArchaeBacteria(), megacredits: 0},
+    ]) {
+      corp.onHumanCardPlayed(marsBot, run.card);
+      expect(marsBot.megacredits).eq(run.megacredits);
     }
   });
 
@@ -41,9 +45,9 @@ describe('PharmacyUnionMarsBot', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.PHARMACY_UNION)!;
     marsBot.setCorpAndSetup(corp);
-    marsBot.turnResolver.megacredits = 10;
+    marsBot.megacredits = 10;
     corp.onHumanCardPlayed!(marsBot, fakeCard('MicrobeCard', {tags: [Tag.MICROBE], cost: 5}));
-    expect(marsBot.turnResolver.megacredits).to.eq(6);
+    expect(marsBot.megacredits).to.eq(6);
   });
 
   // Starting tags resolve as a revealed card (rulebook B, setup step 4)

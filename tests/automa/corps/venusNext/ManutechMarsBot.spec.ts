@@ -15,7 +15,7 @@ import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 
 function createVenusGame(): MarsBot {
-  const [game] = testGame(1, {automa: true, venusNextExtension: true, boardName: BoardName.THARSIS});
+  const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
   return game.automaHooks!.marsBot;
 }
 
@@ -33,9 +33,10 @@ describe('ManutechMarsBot', () => {
   });
 
   it('puts a black cube on #5 and #12 of every track, Venus included', () => {
-    expect(trackCubes(new ManutechMarsBot(), [...THARSIS_MARSBOT_BOARD, VENUS_MARSBOT_TRACK])).to.have.members(
-      ['building', 'space', 'event', 'science', 'power', 'earth', 'plant', 'venus'].flatMap((tag) => [`${tag} black 5`, `${tag} black 12`]),
-    );
+    const tags = ['building', 'space', 'event', 'science', 'power', 'earth', 'plant', 'venus'];
+    const expected = tags.flatMap((tag) => [`${tag} black 5`, `${tag} black 12`]);
+
+    expect(trackCubes(new ManutechMarsBot(), [...THARSIS_MARSBOT_BOARD, VENUS_MARSBOT_TRACK])).to.have.members(expected);
   });
 
   it('has 16 black cubes, 2 on each of the 8 tracks, Venus included', () => {
@@ -57,7 +58,8 @@ describe('ManutechMarsBot', () => {
 
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
 
-    expect([...marsBot.trackCubePositions.values()].filter((c) => c.trackIndex === 7)).is.empty;
+    const venusCubes = [...marsBot.trackCubePositions.values()].filter((cube) => cube.trackIndex === 7);
+    expect(venusCubes).is.empty;
   });
 
   it('places its reminder cubes on the Venus track with Venus Next', () => {
@@ -84,14 +86,14 @@ describe('ManutechMarsBot', () => {
     const marsBot = createVenusGame();
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
     marsBot.marsBotBoard.tracks[7].position = 11;
-    const mc = marsBot.turnResolver.megacredits;
+    const mc = marsBot.megacredits;
     const tr = marsBot.player.terraformRating;
 
     marsBot.advanceTrack(7);
 
     expect(marsBot.marsBotBoard.tracks[7].position).to.eq(12);
     expect(marsBot.player.terraformRating).to.eq(tr + 5);
-    expect(marsBot.turnResolver.megacredits).to.eq(mc + FAILED_ACTION_MC);
+    expect(marsBot.megacredits).to.eq(mc + FAILED_ACTION_MC);
   });
 
   it('a save from before the Venus cubes still loads and advances Venus at #5', () => {

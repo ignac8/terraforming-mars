@@ -12,6 +12,8 @@ import {SearchForLife} from '../../src/server/cards/base/SearchForLife';
 import {Ants} from '../../src/server/cards/base/Ants';
 import {NuclearZone} from '../../src/server/cards/base/NuclearZone';
 import {IProjectCard} from '../../src/server/cards/IProjectCard';
+import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -19,8 +21,6 @@ function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'n
 }
 
 describe('MarsBot Limitations Fixed', () => {
-  // ---- Fix 1: Award comparison with resources + production ----
-
   describe('Award comparison uses human resources + production (page 8)', () => {
     it('Thermalist comparison includes human heat production', () => {
       const {game, human, marsBot} = createAutomaGame();
@@ -36,7 +36,7 @@ describe('MarsBot Limitations Fixed', () => {
 
       // MarsBot is ahead (8 > 7), so it should fund Thermalist
       const thermalist = game.awards.find((a) => a.name === 'Thermalist')!;
-      const marsBotVal = marsBot.turnResolver.getMarsBotAwardValue(thermalist);
+      const marsBotVal = marsBot.awardValue(thermalist);
       expect(marsBotVal).to.eq(8);
       // Human standard getScore = 2 (just heat), but for MarsBot comparison = 2 + 5 = 7
     });
@@ -49,7 +49,7 @@ describe('MarsBot Limitations Fixed', () => {
 
       const thermalist = game.awards.find((a) => a.name === 'Thermalist')!;
 
-      expect(marsBot.turnResolver.getHumanAwardValueForComparison(thermalist)).to.eq(2 + 3 + 5);
+      expect(MarsBotMilestoneAwardEval.humanAwardScore(thermalist, marsBot.humanPlayer)).to.eq(2 + 3 + 5);
     });
 
     it('Miner comparison includes human steel + titanium production', () => {
@@ -66,7 +66,7 @@ describe('MarsBot Limitations Fixed', () => {
       human.production.override({steel: 2, titanium: 1, megacredits: 0, heat: 0, plants: 0, energy: 0});
 
       const miner = game.awards.find((a) => a.name === 'Miner')!;
-      const marsBotVal = marsBot.turnResolver.getMarsBotAwardValue(miner);
+      const marsBotVal = marsBot.awardValue(miner);
       expect(marsBotVal).to.eq(9);
     });
 
@@ -77,24 +77,11 @@ describe('MarsBot Limitations Fixed', () => {
       game.simpleAddTile(human, spaces[5], {tileType: TileType.GREENERY});
 
       const landlord = game.awards.find((a) => a.name === 'Landlord')!;
-      // Standard getScore should work for Landlord
       expect(landlord.getScore(human)).to.eq(1);
     });
   });
 
-  // ---- Fix 2: Hard mode card VP ----
-
   describe('Hard mode card VP tracking', () => {
-    it('played project cards are tracked', () => {
-      const {marsBot} = createAutomaGame('hard');
-      expect(marsBot.playedProjectCards.length).to.eq(0);
-
-      marsBot.takeTurn();
-      // After one turn, at least 1 card should be played (if it was a project card)
-      // The first card might be a bonus card, so check >= 0
-      expect(marsBot.playedProjectCards.length).to.be.gte(0);
-    });
-
     it('hard mode scores 1 VP per card with a non-negative VP icon', () => {
       const {game, marsBot} = createAutomaGame('hard');
 
@@ -104,7 +91,7 @@ describe('MarsBot Limitations Fixed', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.getVictoryPoints();
-      expect(vp.cardVP).to.eq(2);
+      expect(vpLine(vp, 'Card VP (hard mode)')).to.eq(2);
     });
 
     it('hard mode skips cards with no VP icon (BGG 3386410)', () => {
@@ -112,7 +99,7 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.playedProjectCards.push(new Algae() as IProjectCard);
       game.phase = Phase.END;
 
-      expect(marsBot.getVictoryPoints().cardVP).to.eq(0);
+      expect(vpLine(marsBot.getVictoryPoints(), 'Card VP (hard mode)')).to.eq(0);
     });
 
     it('hard mode skips cards with a negative VP icon', () => {
@@ -120,7 +107,7 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.playedProjectCards.push(new NuclearZone() as IProjectCard);
       game.phase = Phase.END;
 
-      expect(marsBot.getVictoryPoints().cardVP).to.eq(0);
+      expect(vpLine(marsBot.getVictoryPoints(), 'Card VP (hard mode)')).to.eq(0);
     });
 
     it('normal mode gives 0 card VP regardless of played cards', () => {
@@ -129,7 +116,7 @@ describe('MarsBot Limitations Fixed', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.getVictoryPoints();
-      expect(vp.cardVP).to.eq(0);
+      expect(vpLine(vp, 'Card VP (hard mode)')).to.eq(0);
     });
 
     it('brutal mode also gets card VP', () => {
@@ -138,20 +125,17 @@ describe('MarsBot Limitations Fixed', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.getVictoryPoints();
-      expect(vp.cardVP).to.eq(1);
+      expect(vpLine(vp, 'Card VP (hard mode)')).to.eq(1);
     });
   });
-
-  // ---- Fix 3: Serialization/deserialization ----
 
   describe('MarsBot serialization', () => {
     it('serialize produces valid state', () => {
       const {marsBot} = createAutomaGame();
-      // Advance some tracks
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.marsBotBoard.tracks[2].advance();
-      marsBot.turnResolver.megacredits = 15;
+      marsBot.megacredits = 15;
       marsBot.goesFirst = true;
 
       const state = marsBot.serialize();
@@ -173,7 +157,7 @@ describe('MarsBot Limitations Fixed', () => {
       state.floaterCount = 4;
 
       marsBot.restoreState(state);
-      expect(marsBot.turnResolver.megacredits).to.eq(23);
+      expect(marsBot.megacredits).to.eq(23);
       expect(marsBot.floaters).to.eq(4);
     });
 
@@ -214,18 +198,17 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.marsBotBoard.tracks[0].advance();
-      marsBot.turnResolver.megacredits = 20;
+      marsBot.megacredits = 20;
       marsBot.goesFirst = true;
 
       const state = marsBot.serialize();
 
-      // Create a new game and restore
       const {marsBot: marsBot2} = createAutomaGame();
       expect(marsBot2.marsBotBoard.tracks[0].position).to.eq(0);
 
       marsBot2.restoreState(state);
       expect(marsBot2.marsBotBoard.tracks[0].position).to.eq(3);
-      expect(marsBot2.turnResolver.megacredits).to.eq(20);
+      expect(marsBot2.megacredits).to.eq(20);
       expect(marsBot2.goesFirst).to.be.true;
     });
 
@@ -244,13 +227,11 @@ describe('MarsBot Limitations Fixed', () => {
     });
   });
 
-  // ---- Game.ts serialize/deserialize includes automa ----
-
   describe('Game serialization includes automa state', () => {
     it('serialized game has automaState when automa enabled', () => {
       const {game, marsBot} = createAutomaGame();
       marsBot.marsBotBoard.tracks[0].advance();
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
 
       const serialized = game.serialize();
       expect(serialized.automaState).to.not.be.undefined;

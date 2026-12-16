@@ -1,5 +1,5 @@
 import {SerializedGame} from '../SerializedGame';
-import {Random} from '../../common/utils/Random';
+import {Random, StrongRandom} from '../../common/utils/Random';
 import {inplaceShuffle} from '../utils/shuffle';
 import {shuffleMarsBotHiddenPiles} from '../automa/shuffleMarsBotHiddenPiles';
 
@@ -15,7 +15,8 @@ export function shuffleHiddenPiles(d: SerializedGame, random: Random): void {
   inplaceShuffle(d.preludeDeck.drawPile, random);
   inplaceShuffle(d.ceoDeck.drawPile, random);
   if (d.turmoil !== undefined) {
-    inplaceShuffle(d.turmoil.globalEventDealer.deck, random);
+    const dealer = d.turmoil.globalEventDealer;
+    inplaceShuffle('drawPile' in dealer ? dealer.drawPile : dealer.deck, random);
   }
   if (d.underworldData !== undefined) {
     inplaceShuffle(d.underworldData.tokens, random);
@@ -24,6 +25,8 @@ export function shuffleHiddenPiles(d: SerializedGame, random: Random): void {
     shuffleMarsBotHiddenPiles(d.automaState, random);
   }
 
-  d.seed = random.next();
-  d.currentSeed = Math.floor(d.seed * 4294967296);
+  // Continue on a fresh, strong generator so the reshuffled piles stay unpredictable.
+  d.rng = StrongRandom.newInstance().serialize();
+  delete d.seed;
+  delete d.currentSeed;
 }

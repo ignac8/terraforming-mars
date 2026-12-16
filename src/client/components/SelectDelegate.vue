@@ -5,7 +5,7 @@
       <input type="radio" v-model="selectedPlayer" :value="player">
       <i class="form-icon"></i>
       <span v-if="player === 'NEUTRAL'">Neutral</span>
-      <SelectPlayerRow v-else :player="playerView.players.find((otherPlayer) => otherPlayer.color === player)" :fallbackName="playerView.game?.marsBot?.name" />
+      <SelectPlayerRow v-else :player="getPlayer(player)" :fallbackName="playerView.game?.marsBot?.name" />
     </label>
     <AppButton v-if="showsave === true" size="big" @click="saveData" :title="$t(playerinput.buttonLabel)" />
   </div>
@@ -14,12 +14,13 @@
 <script lang="ts">
 import {defineComponent} from 'vue';
 import AppButton from '@/client/components/common/AppButton.vue';
-import {ColorWithNeutral} from '@/common/Color';
+import {Color, ColorWithNeutral} from '@/common/Color';
 import {SelectDelegateModel} from '@/common/models/PlayerInputModel';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
 import SelectPlayerRow from '@/client/components/SelectPlayerRow.vue';
 import {SelectDelegateResponse} from '@/common/inputs/InputResponse';
 import {serverColor} from '@/client/utils/localColors';
+import {getPlayer} from '@/client/utils/modelUtils';
 
 interface DataModel {
   selectedPlayer: ColorWithNeutral | undefined;
@@ -63,6 +64,10 @@ export default defineComponent({
       if (this.selectedPlayer !== undefined) {
         this.onsave({type: 'delegate', player: serverColor(this.selectedPlayer)});
       }
+    },
+    // Undefined for MarsBot, which is not in the player list.
+    getPlayer(color: Color) {
+      return getPlayer(this.playerView, color);
     },
   },
 });

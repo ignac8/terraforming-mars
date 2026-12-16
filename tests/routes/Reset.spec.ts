@@ -5,6 +5,8 @@ import {RouteError} from '../../src/server/routes/RouteError';
 import {statusCode} from '../../src/common/http/statusCode';
 import {cast} from '../../src/common/utils/utils';
 import {testGame} from '../TestGame';
+import {Game} from '@/server/Game';
+import {TestPlayer} from '../TestPlayer';
 import {MockResponse} from './HttpMocks';
 import {RouteTestScaffolding} from './RouteTestScaffolding';
 
@@ -73,5 +75,20 @@ describe('Reset', () => {
 
     expect(res.statusCode).eq(statusCode.ok);
     expect(isTableLocked(game.id)).is.false;
+  });
+
+  it('refuses a seat claimed by someone else', async () => {
+    const scaffolding = new RouteTestScaffolding();
+    const res = new MockResponse();
+    const player = TestPlayer.BLACK.newPlayer();
+    const game = Game.newInstance('game-id', [player], player.id, 'spectatorid', {experiment: {auth: true}});
+    await scaffolding.ctx.gameLoader.add(game);
+    player.user = '111';
+    scaffolding.ctx.requireLoginEnabled = true;
+    scaffolding.ctx.user = {id: '222', username: 'bob', discriminator: '0'};
+
+    scaffolding.url = '/reset?id=' + player.id;
+    await scaffolding.get(Reset.INSTANCE, res);
+    expect(res.statusCode).eq(statusCode.forbidden);
   });
 });

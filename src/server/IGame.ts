@@ -24,10 +24,10 @@ import {Turmoil} from './turmoil/Turmoil';
 import {AutomaGameHooks} from './automa/AutomaGameHooks';
 import {AresData} from '../common/ares/AresData';
 import {MoonData} from './moon/MoonData';
-import {SeededRandom} from '../common/utils/Random';
+import {GameRandom} from '../common/utils/Random';
 import {PathfindersData} from './pathfinders/PathfindersData';
 import {GameOptions} from './game/GameOptions';
-import {CorporationDeck, PreludeDeck, ProjectDeck, CeoDeck} from './cards/Deck';
+import {CorporationDeck, PreludeDeck, ProjectDeck, CeoDeck} from '@/server/cards/Decks';
 import {Tag} from '../common/cards/Tag';
 import {Tile} from './Tile';
 import {Logger} from './logs/Logger';
@@ -55,7 +55,7 @@ export interface IGame extends Logger {
   readonly gameOptions: Readonly<GameOptions>;
   // Game-level data
   lastSaveId: number;
-  readonly rng: SeededRandom;
+  readonly rng: GameRandom;
   readonly spectatorId: SpectatorId;
   deferredActions: DeferredActionsQueue;
   /** Run every deferred action, including any added while running them, and then call `cb`. */
@@ -207,6 +207,7 @@ export interface IGame extends Logger {
   getPlayerById(id: PlayerId): IPlayer;
   defer<T>(action: IDeferredAction<T>, priority?: Priority): AndThen<T>;
   milestoneClaimed(milestone: IMilestone): boolean;
+  claimMilestone(player: IPlayer, milestone: IMilestone): void;
   /** Returns true if Mars is fully terraformed, meaning the game should end with this generation. */
   marsIsTerraformed(): boolean;
   lastSoloGeneration(): number;
@@ -325,7 +326,14 @@ export interface IGame extends Logger {
   standardProjects: ReadonlyArray<IStandardProjectCard>;
 
   log(message: string, f?: (builder: LogMessageBuilder) => void, options?: {reservedFor?: IPlayer}): void;
-  discardForCost(cardCount: 1 | 2, toPlace: TileType): number;
+  /** Draws and discards `cardCount` project cards, for placing `toPlace` if set, and returns their total cost. */
+  discardForCost(cardCount: number, toPlace?: TileType): number;
+  /**
+   * Discards the top project card and returns the option its cost counts to, starting at 1 on the first option.
+   *
+   * The count wraps around, and a card that costs 0 picks the last option. `options` must not be empty.
+   */
+  pickByDiscardedCard<T>(options: ReadonlyArray<T>): T;
   expectedPurgeTimeMs(): number;
   logIllegalState(description: string, metadata: {}): void;
 

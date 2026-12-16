@@ -1,9 +1,9 @@
 import {expect} from 'chai';
 import {GlobalParameter} from '@/common/GlobalParameter';
-import {BonusCardId} from '@/common/automa/AutomaTypes';
+import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
-import {createBonusCard} from '@/server/automa/MarsBotBonusCard';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {PristarMarsBot} from '@/server/automa/corps/turmoil/PristarMarsBot';
 import {testGame} from '../../../TestGame';
@@ -11,14 +11,13 @@ import {setTemperature, setVenusScaleLevel} from '../../../TestingUtils';
 import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
-// A 2-step raise resolves one step at a time, so Pristar's cube cancels only the first step
-// (BGG threads 3431297 and 3432237, TDaver)
+/** Creates a game where MarsBot has run the setup of Pristar and has its white cube on the card. */
 function pristarGame(venus: boolean = false) {
-  const [game] = testGame(1, {automa: true, venusNextExtension: venus, boardName: BoardName.THARSIS});
+  const [game] = testGame(1, {automa: true, expansions: {venus}, boardName: BoardName.THARSIS});
   const marsBot = game.automaHooks!.marsBot;
   marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
   marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
-  return {game, marsBot, tr: marsBot.player.terraformRating, mc: marsBot.turnResolver.megacredits};
+  return {game, marsBot, tr: marsBot.player.terraformRating, mc: marsBot.megacredits};
 }
 
 describe('PristarMarsBot', () => {
@@ -52,12 +51,12 @@ describe('PristarMarsBot', () => {
     marsBot.setCorpAndSetup(corp);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
     const trBefore = marsBot.player.terraformRating;
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     const skip = corp.interceptGlobalParameterRaise!(marsBot, GlobalParameter.TEMPERATURE);
     expect(skip).to.be.true;
     expect(marsBot.corpSpecificState.get('whiteCubeOnCard')).to.eq(0);
     expect(marsBot.player.terraformRating).to.eq(trBefore + 1);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 6);
+    expect(marsBot.megacredits).to.eq(mcBefore + 6);
   });
 
   it('does not intercept without white cube', () => {
@@ -78,13 +77,15 @@ describe('PristarMarsBot', () => {
     expect(marsBot.corpSpecificState.get('whiteCubeOnCard')).to.eq(1);
   });
 
+  // A 2-step raise resolves one step at a time, so Pristar's cube cancels only the first step
+  // (BGG threads 3431297 and 3432237, TDaver)
   it('on a 2-step raise, temperature2 icon raises the second step', () => {
     const {game, marsBot, tr, mc} = pristarGame();
     setTemperature(game, -30);
     marsBot.turnResolver.raiseTemperature(2);
     expect(game.getTemperature()).to.eq(-28);
     expect(marsBot.player.terraformRating).to.eq(tr + 2);
-    expect(marsBot.turnResolver.megacredits).to.eq(mc + 6);
+    expect(marsBot.megacredits).to.eq(mc + 6);
     expect(marsBot.temperatureRaises).to.eq(1);
   });
 
@@ -98,7 +99,7 @@ describe('PristarMarsBot', () => {
   it('on a 2-step raise, Lobbyists temperature branch raises the second step', () => {
     const {game, marsBot, tr} = pristarGame();
     setTemperature(game, -28);
-    marsBot.resolveBonusCard(BonusCardId.B06_LOBBYISTS);
+    marsBot.resolveBonusCard(BonusCardName.LOBBYISTS);
     expect(game.getTemperature()).to.eq(-26);
     expect(marsBot.player.terraformRating).to.eq(tr + 2);
   });
@@ -106,7 +107,7 @@ describe('PristarMarsBot', () => {
   it('on a 2-step raise, Lobbyists (Venus) Venus branch raises the second step', () => {
     const {game, marsBot, tr} = pristarGame(true);
     setVenusScaleLevel(game, 4);
-    marsBot.resolveBonusCard(BonusCardId.B15_LOBBYISTS_VENUS);
+    marsBot.resolveBonusCard(BonusCardName.LOBBYISTS_VENUS);
     expect(game.getVenusScaleLevel()).to.eq(6);
     expect(marsBot.player.terraformRating).to.eq(tr + 2);
   });
@@ -118,11 +119,11 @@ describe('PristarMarsBot', () => {
     marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
     const oceansBefore = game.board.getOceanSpaces().length;
     const trBefore = marsBot.player.terraformRating;
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     marsBot.turnResolver.placeOcean();
     expect(game.board.getOceanSpaces().length).to.eq(oceansBefore);
     expect(marsBot.player.terraformRating).to.eq(trBefore + 1);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 6);
+    expect(marsBot.megacredits).to.eq(mcBefore + 6);
     expect(marsBot.corpSpecificState.get('whiteCubeOnCard')).to.eq(0);
   });
 
@@ -140,7 +141,7 @@ describe('PristarMarsBot', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
     game.generation = 2; // even generation → furthest-parameter branch
-    marsBot['bonusResolver'].resolveEffect(createBonusCard(BonusCardId.B16_GOVERNMENT_INTERVENTION));
+    MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION).resolve(marsBot);
     expect(marsBot.corpSpecificState.get('whiteCubeOnCard')).to.eq(1);
   });
 });

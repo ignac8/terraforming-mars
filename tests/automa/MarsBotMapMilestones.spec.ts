@@ -1,17 +1,18 @@
 import {expect} from 'chai';
-import {testGame} from '../TestGame';
+import {testGame, TestGameOptions} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
 import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {GameOptions} from '../../src/server/game/GameOptions';
 import {MarsBot} from '../../src/server/automa/MarsBot';
-import {marsBotAwardScore, marsBotCanClaimMilestone} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 import {AutomaGameSetup} from '../../src/server/automa/AutomaGameSetup';
-import {BonusCardId} from '../../src/common/automa/AutomaTypes';
-import {createBonusCard} from '../../src/server/automa/MarsBotBonusCard';
+import {BonusCardName} from '../../src/common/automa/BonusCardName';
+import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {Tag} from '../../src/common/cards/Tag';
 import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
+import {SeededRandom} from '../../src/common/utils/Random';
 import {getCandidates} from '../../src/server/ma/MilestoneAwardSelector';
 import {milestoneManifest} from '../../src/server/milestones/Milestones';
 import {awardManifest} from '../../src/server/awards/Awards';
@@ -38,9 +39,9 @@ import {Founder} from '../../src/server/awards/modular/Founder';
 import {Traveller} from '../../src/server/awards/modular/Traveller';
 
 // The Milestones & Awards expansion plays against the Tharsis board and its own rules.
-const MODULAR: Partial<GameOptions> = {randomMA: RandomMAOptionType.UNLIMITED, modularMA: true};
+const MODULAR: Partial<TestGameOptions> = {randomMA: RandomMAOptionType.UNLIMITED, modularMA: true};
 
-function createGame(options: Partial<GameOptions>) {
+function createGame(options: Partial<TestGameOptions>) {
   const [game, human] = testGame(1, {automa: true, ...options});
   return {game, human, marsBot: game.automaHooks!.marsBot};
 }
@@ -50,12 +51,12 @@ function setTrack(marsBot: MarsBot, tag: Tag, position: number): void {
 }
 
 /** Resolves a bonus card the way a turn does, from the action deck. */
-function resolveFromDeck(marsBot: MarsBot, id: BonusCardId): void {
-  marsBot['bonusResolver'].resolve(createBonusCard(id));
+function resolveFromDeck(marsBot: MarsBot, id: BonusCardName): void {
+  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(id));
 }
 
 function claims(milestone: IMilestone, marsBot: MarsBot): boolean {
-  return marsBotCanClaimMilestone(milestone, marsBot);
+  return new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(milestone);
 }
 
 /** Puts `count` of the bot's greenery tiles next to one ocean. */
@@ -98,7 +99,7 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Diversifier with Venus needs 7 of the 8 tracks at space 3', () => {
-      const {marsBot} = createGame({boardName: BoardName.HELLAS, venusNextExtension: true});
+      const {marsBot} = createGame({boardName: BoardName.HELLAS, expansions: {venus: true}});
       const tracks = marsBot.marsBotBoard.tracks;
       expect(tracks).has.length(8);
       tracks.forEach((track) => track.position = 3);
@@ -111,7 +112,7 @@ describe('MarsBot map milestones and awards', () => {
 
   describe('Terra Cimmeria', () => {
     it('Financier (Fundraiser) needs space 10 on the Event track', () => {
-      const {marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA_NOVA});
+      const {marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA});
       setTrack(marsBot, Tag.EVENT, 9);
       expect(claims(new Fundraiser(), marsBot)).is.false;
       setTrack(marsBot, Tag.EVENT, 10);
@@ -119,7 +120,7 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Fundraiser with the modular milestones needs space 8 on the Event track', () => {
-      const {marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA_NOVA, ...MODULAR});
+      const {marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA, ...MODULAR});
       setTrack(marsBot, Tag.EVENT, 7);
       expect(claims(new Fundraiser(), marsBot)).is.false;
       setTrack(marsBot, Tag.EVENT, 8);
@@ -127,7 +128,7 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Planetologist adds the Earth and Venus tracks up to 5', () => {
-      const {marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA_NOVA, venusNextExtension: true});
+      const {marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA, expansions: {venus: true}});
       setTrack(marsBot, Tag.EARTH, 3);
       setTrack(marsBot, Tag.VENUS, 1);
       expect(claims(new Planetologist(), marsBot)).is.false;
@@ -136,7 +137,7 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Planetologist with the modular milestones wants two tracks at space 3', () => {
-      const {marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA_NOVA, venusNextExtension: true, ...MODULAR});
+      const {marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA, expansions: {venus: true}, ...MODULAR});
       setTrack(marsBot, Tag.EARTH, 4);
       setTrack(marsBot, Tag.VENUS, 2);
       expect(claims(new Planetologist(), marsBot)).is.false;
@@ -146,27 +147,28 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Coast Guard stays at 3 tiles next to an ocean', () => {
-      const {game, marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA_NOVA});
+      const {game, marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA});
       placeTilesNextToOcean(game, marsBot, 3);
       expect(claims(new Coastguard(), marsBot)).is.true;
     });
 
     it('Coastguard with the modular milestones needs 4 tiles next to an ocean', () => {
-      const {game, marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA_NOVA, ...MODULAR});
+      const {game, marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA, ...MODULAR});
       placeTilesNextToOcean(game, marsBot, 3);
       expect(claims(new Coastguard(), marsBot)).is.false;
     });
 
     it('the Neural Instance tile is a special tile for MarsBot only', () => {
-      const {game, human, marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA_NOVA});
+      const {game, human, marsBot} = createGame({boardName: BoardName.TERRA_CIMMERIA});
       const open = (space: Space) => space.spaceType === SpaceType.LAND && space.tile === undefined;
-      const center = game.board.spaces.find((space) => open(space) && game.board.getAdjacentSpaces(space).filter(open).length >= 2)!;
-      const [botNeighbor, humanNeighbor] = game.board.getAdjacentSpaces(center).filter(open);
+      const openNeighbors = (space: Space) => game.board.getAdjacentSpaces(space).filter(open);
+      const center = game.board.spaces.find((space) => open(space) && openNeighbors(space).length >= 2)!;
+      const [botNeighbor, humanNeighbor] = openNeighbors(center);
       game.simpleAddTile(marsBot.player, center, {tileType: TileType.NEURAL_INSTANCE});
       game.simpleAddTile(marsBot.player, botNeighbor, {tileType: TileType.GREENERY});
       game.simpleAddTile(human, humanNeighbor, {tileType: TileType.GREENERY});
 
-      expect(marsBotAwardScore(new Founder(), marsBot)).to.eq(1);
+      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Founder())).to.eq(1);
       expect(new Founder().getScore(human)).to.eq(0);
     });
   });
@@ -174,9 +176,9 @@ describe('MarsBot map milestones and awards', () => {
   describe('Utopia Planitia', () => {
     it('Specialist needs 3 destroyed bonus cards', () => {
       const {marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
-      marsBot.destroyedBonusCards = 2;
+      marsBot.actionDeck.destroyedBonusCards = 2;
       expect(claims(new LandSpecialist(), marsBot)).is.false;
-      marsBot.destroyedBonusCards = 3;
+      marsBot.actionDeck.destroyedBonusCards = 3;
       expect(claims(new LandSpecialist(), marsBot)).is.true;
     });
 
@@ -184,7 +186,7 @@ describe('MarsBot map milestones and awards', () => {
       const {marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
       expect(marsBot.destroyedBonusCards).to.eq(0);
 
-      resolveFromDeck(marsBot, BonusCardId.B07_LOCAL_NEURAL_INSTANCE);
+      resolveFromDeck(marsBot, BonusCardName.LOCAL_NEURAL_INSTANCE);
 
       expect(marsBot.destroyedBonusCards).to.eq(1);
     });
@@ -192,7 +194,7 @@ describe('MarsBot map milestones and awards', () => {
     it('does not count a bonus card a corporation resolves and removes in setup', () => {
       const {marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
 
-      marsBot.resolveBonusCard(BonusCardId.B07_LOCAL_NEURAL_INSTANCE);
+      marsBot.resolveBonusCard(BonusCardName.LOCAL_NEURAL_INSTANCE);
 
       expect(marsBot.destroyedBonusCards).to.eq(0);
     });
@@ -200,7 +202,7 @@ describe('MarsBot map milestones and awards', () => {
     it('does not count a bonus card shuffled back into the bonus deck', () => {
       const {marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
 
-      resolveFromDeck(marsBot, BonusCardId.B27_BUILD_BUILD_BUILD);
+      resolveFromDeck(marsBot, BonusCardName.BUILD_BUILD_BUILD);
 
       expect(marsBot.destroyedBonusCards).to.eq(0);
     });
@@ -208,14 +210,14 @@ describe('MarsBot map milestones and awards', () => {
     it('does not count a bonus card that stays in play', () => {
       const {marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
 
-      resolveFromDeck(marsBot, BonusCardId.B02_INVASIVE_SPECIES);
+      resolveFromDeck(marsBot, BonusCardName.INVASIVE_SPECIES);
 
       expect(marsBot.destroyedBonusCards).to.eq(0);
     });
 
     it('the destroyed bonus card count survives a reload', () => {
       const {game, marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
-      marsBot.destroyedBonusCards = 2;
+      marsBot.actionDeck.destroyedBonusCards = 2;
 
       const restored = Game.deserialize(game.serialize());
 
@@ -230,7 +232,7 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Trader (Tradesman) needs space 2 on the Energy, Earth and Venus tracks', () => {
-      const {marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA, venusNextExtension: true});
+      const {marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA, expansions: {venus: true}});
       setTrack(marsBot, Tag.POWER, 2);
       setTrack(marsBot, Tag.EARTH, 2);
       setTrack(marsBot, Tag.VENUS, 1);
@@ -245,7 +247,8 @@ describe('MarsBot map milestones and awards', () => {
 
       expect(names).has.length(5);
       expect(names).does.not.include('Tradesman');
-      expect([names[0], names[1], names[3], names[4]]).to.deep.eq(['Land Specialist', 'Pioneer', 'Smith', 'Researcher']);
+      const kept = [names[0], names[1], names[3], names[4]];
+      expect(kept).to.deep.eq(['Land Specialist', 'Pioneer', 'Smith', 'Researcher']);
       for (const name of names) {
         expect(AutomaGameSetup.supportsMilestone(name, game.gameOptions), name).is.true;
       }
@@ -272,7 +275,7 @@ describe('MarsBot map milestones and awards', () => {
 
   describe('Vastitas Borealis', () => {
     it('Farmer needs space 6 on the Science/Microbe track', () => {
-      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA});
+      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS});
       setTrack(marsBot, Tag.SCIENCE, 5);
       setTrack(marsBot, Tag.PLANT, 5);
       expect(claims(new Farmer(), marsBot)).is.false;
@@ -281,13 +284,13 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Farmer needs space 6 on the Plant/Animal track', () => {
-      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA});
+      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS});
       setTrack(marsBot, Tag.PLANT, 6);
       expect(claims(new Farmer(), marsBot)).is.true;
     });
 
     it('Farmer with the modular milestones needs space 7 on the bio track', () => {
-      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA, ...MODULAR});
+      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS, ...MODULAR});
       setTrack(marsBot, Tag.PLANT, 6);
       expect(claims(new Farmer(), marsBot)).is.false;
       setTrack(marsBot, Tag.PLANT, 7);
@@ -295,7 +298,7 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Engineer adds the Jovian/Earth and Energy/City tracks up to 10', () => {
-      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA});
+      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS});
       setTrack(marsBot, Tag.POWER, 5);
       setTrack(marsBot, Tag.EARTH, 4);
       expect(claims(new Engineer(), marsBot)).is.false;
@@ -304,7 +307,7 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Engineer with the modular milestones adds the Energy and Earth tracks', () => {
-      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA, ...MODULAR});
+      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS, ...MODULAR});
       setTrack(marsBot, Tag.POWER, 5);
       setTrack(marsBot, Tag.EARTH, 4);
       expect(claims(new Engineer(), marsBot)).is.false;
@@ -313,16 +316,16 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('Traveller scores the Jovian/Earth track plus 5', () => {
-      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA});
+      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS});
       setTrack(marsBot, Tag.EARTH, 3);
-      expect(marsBotAwardScore(new Traveller(), marsBot)).to.eq(8);
+      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Traveller())).to.eq(8);
     });
 
     it('Traveller with the modular awards scores the higher of Earth and Jovian plus 5', () => {
-      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS_NOVA, ...MODULAR});
+      const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS, ...MODULAR});
       setTrack(marsBot, Tag.EARTH, 3);
       setTrack(marsBot, Tag.JOVIAN, 6);
-      expect(marsBotAwardScore(new Traveller(), marsBot)).to.eq(11);
+      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Traveller())).to.eq(11);
     });
   });
 
@@ -330,22 +333,22 @@ describe('MarsBot map milestones and awards', () => {
     it('keeps Merchant without Venus Next, it needs no Venus track', () => {
       const names = (venus: boolean) => [new Merchant(), new Planetologist(), new Tradesman()]
         .map((m) => m.name)
-        .filter((name) => AutomaGameSetup.supportsMilestone(name, {venusNextExtension: venus} as GameOptions));
+        .filter((name) => AutomaGameSetup.supportsMilestone(name, {expansions: {venus}} as GameOptions));
       expect(names(false)).to.deep.eq(['Merchant']);
       expect(names(true)).to.deep.eq(['Merchant', 'Planetologist', 'Tradesman']);
     });
   });
 
-  describe('map sets MarsBot can\'t play in full', () => {
+  describe("map sets MarsBot can't play in full", () => {
     const milestoneNames = (game: IGame) => game.milestones.map((milestone) => milestone.name);
 
     function newUtopiaGame(seed: number): IGame {
       const player = TestPlayer.BLUE.newPlayer();
-      return Game.newInstance('game-id', [player], player, 'spectator-id', {automa: true, boardName: BoardName.UTOPIA_PLANITIA}, seed);
+      return Game.newInstance('game-id', [player], player.id, 'spectator-id', {automa: true, boardName: BoardName.UTOPIA_PLANITIA}, new SeededRandom(seed));
     }
 
     it('Terra Cimmeria swaps Planetologist without Venus Next', () => {
-      const {game} = createGame({boardName: BoardName.TERRA_CIMMERIA_NOVA});
+      const {game} = createGame({boardName: BoardName.TERRA_CIMMERIA});
       const names = milestoneNames(game);
 
       expect(names).has.length(5);
@@ -354,20 +357,27 @@ describe('MarsBot map milestones and awards', () => {
       expect(AutomaGameSetup.supportsMilestone(names[0], game.gameOptions), names[0]).is.true;
     });
 
-    for (const boardName of [BoardName.UTOPIA_PLANITIA, BoardName.TERRA_CIMMERIA_NOVA]) {
+    for (const boardName of [BoardName.UTOPIA_PLANITIA, BoardName.TERRA_CIMMERIA]) {
       it('swaps nothing with Venus Next: ' + boardName, () => {
-        const {game} = createGame({boardName, venusNextExtension: true});
+        const {game} = createGame({boardName, expansions: {venus: true}});
 
-        expect(milestoneNames(game)).to.deep.eq([...milestoneManifest.boards[boardName], 'Hoverlord']);
-        expect(game.awards.map((award) => award.name)).to.deep.eq([...awardManifest.boards[boardName], 'Venuphile']);
+        const awardNames = game.awards.map((award) => award.name);
+        const expectedMilestones = [...milestoneManifest.boards[boardName], 'Hoverlord'];
+        const expectedAwards = [...awardManifest.boards[boardName], 'Venuphile'];
+
+        expect(milestoneNames(game)).to.deep.eq(expectedMilestones);
+        expect(awardNames).to.deep.eq(expectedAwards);
       });
     }
 
     it('draws the same replacement from the same seed', () => {
       const replacements = new Set<MilestoneName>();
       for (const seed of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
-        expect(milestoneNames(newUtopiaGame(seed)), `seed ${seed}`).to.deep.eq(milestoneNames(newUtopiaGame(seed)));
-        replacements.add(milestoneNames(newUtopiaGame(seed))[2]);
+        const first = milestoneNames(newUtopiaGame(seed));
+        const second = milestoneNames(newUtopiaGame(seed));
+
+        expect(first, `seed ${seed}`).to.deep.eq(second);
+        replacements.add(first[2]);
       }
       expect(replacements.size).is.greaterThan(1);
     });
@@ -386,8 +396,12 @@ describe('MarsBot map milestones and awards', () => {
 
   // Our reading: random milestones and awards deal only those the automa rules support
   describe('random milestones and awards', () => {
+    const RANDOM_OPTIONS: Partial<TestGameOptions> = {
+      automa: true, randomMA: RandomMAOptionType.UNLIMITED, includeFanMA: true, expansions: {venus: true},
+    };
+
     it('keeps the ones the automa rules cover', () => {
-      const [game] = testGame(1, {automa: true, randomMA: RandomMAOptionType.UNLIMITED, includeFanMA: true, venusNextExtension: true});
+      const [game] = testGame(1, RANDOM_OPTIONS);
       const [milestones, awards] = getCandidates(game.gameOptions);
 
       expect(milestones).to.include.members(['Terraformer', 'Polar Explorer', 'Hoverlord']);
@@ -396,7 +410,7 @@ describe('MarsBot map milestones and awards', () => {
 
     for (const name of ['Minimalist', 'Tropicalist', 'Economizer', 'Capitalist', 'Merchant3']) {
       it('leaves out a milestone the automa rules do not cover: ' + name, () => {
-        const [game] = testGame(1, {automa: true, randomMA: RandomMAOptionType.UNLIMITED, includeFanMA: true, venusNextExtension: true});
+        const [game] = testGame(1, RANDOM_OPTIONS);
         const [milestones] = getCandidates(game.gameOptions);
 
         expect(milestones).to.not.include(name);
@@ -405,14 +419,14 @@ describe('MarsBot map milestones and awards', () => {
 
     for (const name of ['Curator', 'Tourist', 'Urbanist', 'Warmonger', 'Innovator', 'Physicist']) {
       it('leaves out an award the automa rules do not cover: ' + name, () => {
-        const [game] = testGame(1, {automa: true, randomMA: RandomMAOptionType.UNLIMITED, includeFanMA: true, venusNextExtension: true});
+        const [game] = testGame(1, RANDOM_OPTIONS);
         const [, awards] = getCandidates(game.gameOptions);
 
         expect(awards).to.not.include(name);
       });
     }
 
-    const ALL_EXPANSIONS = {venusNextExtension: true, turmoilExtension: true} as GameOptions;
+    const ALL_EXPANSIONS = {expansions: {venus: true, turmoil: true}} as GameOptions;
 
     it('supports exactly the milestones and awards rulebook C gives MarsBot a rule for', () => {
       const milestones = (Object.keys(milestoneManifest.all) as Array<MilestoneName>)
@@ -425,7 +439,7 @@ describe('MarsBot map milestones and awards', () => {
         'Ecologist', 'Energizer', 'Engineer', 'Farmer', 'Fundraiser', 'Gardener', 'Generalist', 'Geologist',
         'Hoverlord', 'Hydrologist', 'Land Specialist', 'Landshaper', 'Legend', 'Legend4', 'Lobbyist', 'Mayor',
         'Merchant', 'Metallurgist', 'Philantropist', 'Pioneer', 'Planetologist', 'Planner',
-        'Polar Explorer', 'Producer', 'Researcher', 'Rim Settler', 'Smith', 'Spacefarer4', 'Specialist', 'Sponsor',
+        'Polar Explorer', 'Producer', 'Researcher', 'Rim Settler', 'Smith', 'Spacefarer', 'Specialist', 'Sponsor',
         'Tactician', 'Tactician4', 'Terraformer', 'Terran', 'Terran5', 'Thawer', 'Trader', 'Tradesman', 'Tycoon', 'Tycoon10',
         'V. Spacefarer',
       ]);
@@ -439,7 +453,6 @@ describe('MarsBot map milestones and awards', () => {
       ]);
     });
 
-    // A milestone or award upstream adds to the random pool gets no MarsBot rule
     it('does not support a new milestone or award just because it can be dealt at random', () => {
       const milestones = milestoneManifest.all as Record<string, unknown>;
       const awards = awardManifest.all as Record<string, unknown>;
@@ -472,7 +485,7 @@ describe('MarsBot map milestones and awards', () => {
   });
 
   describe('map sets', () => {
-    it('random milestones and awards still use the map rule of the map\'s own milestone', () => {
+    it("random milestones and awards still use the map rule of the map's own milestone", () => {
       const {marsBot} = createGame({boardName: BoardName.HELLAS, randomMA: RandomMAOptionType.UNLIMITED});
       setTrack(marsBot, Tag.JOVIAN, 6);
       expect(claims(new RimSettler(), marsBot)).is.true;
@@ -487,29 +500,35 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('modular games play the Tharsis board', () => {
-      expect(AutomaGameSetup.marsBotBoardName({boardName: BoardName.HELLAS, ...MODULAR} as GameOptions)).to.eq(BoardName.THARSIS);
+      const options = {boardName: BoardName.HELLAS, ...MODULAR} as GameOptions;
+
+      expect(AutomaGameSetup.marsBotBoardName(options)).to.eq(BoardName.THARSIS);
     });
   });
 
   describe('Amazonis Planitia', () => {
-    it('deals the map\'s own milestones and awards without swapping any', () => {
-      const {game} = createGame({boardName: BoardName.AMAZONIS_PLANITIA, turmoilExtension: true, coloniesExtension: true});
+    it("deals the map's own milestones and awards without swapping any", () => {
+      const {game} = createGame({boardName: BoardName.AMAZONIS_PLANITIA, expansions: {turmoil: true, colonies: true}});
+      const milestones = game.milestones.map((milestone) => milestone.name);
+      const awards = game.awards.map((award) => award.name);
 
-      expect(game.milestones.map((milestone) => milestone.name)).to.deep.eq(['Terran', 'Landshaper', 'Merchant3', 'Sponsor', 'Lobbyist']);
-      expect(game.awards.map((award) => award.name)).to.deep.eq(['Collector', 'Innovator', 'Constructor', 'Manufacturer', 'Physicist']);
+      expect(milestones).to.deep.eq(['Terran', 'Landshaper', 'Merchant3', 'Sponsor', 'Lobbyist']);
+      expect(awards).to.deep.eq(['Collector', 'Innovator', 'Constructor', 'Manufacturer', 'Physicist']);
     });
 
     for (const run of [
-      {boardName: BoardName.AMAZONIS_PLANITIA, modularMA: false, supported: true},
-      {boardName: BoardName.THARSIS, modularMA: false, supported: false},
-      {boardName: BoardName.AMAZONIS_PLANITIA, modularMA: true, supported: false},
+      {boardName: BoardName.AMAZONIS_PLANITIA, modularMA: false, expected: true},
+      {boardName: BoardName.THARSIS, modularMA: false, expected: false},
+      {boardName: BoardName.AMAZONIS_PLANITIA, modularMA: true, expected: false},
     ]) {
       it('supports Merchant3, Innovator and Physicist only in a game on the map without the modular milestones: ' + JSON.stringify(run), () => {
-        const options = {boardName: run.boardName, modularMA: run.modularMA, venusNextExtension: true, turmoilExtension: true} as GameOptions;
+        const options = {
+          boardName: run.boardName, modularMA: run.modularMA, expansions: {venus: true, turmoil: true},
+        } as GameOptions;
 
-        expect(AutomaGameSetup.supportsMilestone('Merchant3', options)).eq(run.supported);
-        expect(AutomaGameSetup.supportsAward('Innovator', options)).eq(run.supported);
-        expect(AutomaGameSetup.supportsAward('Physicist', options)).eq(run.supported);
+        expect(AutomaGameSetup.supportsMilestone('Merchant3', options)).eq(run.expected);
+        expect(AutomaGameSetup.supportsAward('Innovator', options)).eq(run.expected);
+        expect(AutomaGameSetup.supportsAward('Physicist', options)).eq(run.expected);
       });
     }
   });
@@ -524,7 +543,7 @@ describe('MarsBot map milestones and awards', () => {
       AutomaGameSetup['placeColonyCubes'](game, marsBot);
     }
 
-    it('Utopia Planitia\'s own Pioneer places no colony cubes', () => {
+    it("Utopia Planitia's own Pioneer places no colony cubes", () => {
       const {game, marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
       expect(game.milestones.map((m) => m.name)).to.include('Pioneer');
       expect(marsBot.hasColonyCubes).is.false;

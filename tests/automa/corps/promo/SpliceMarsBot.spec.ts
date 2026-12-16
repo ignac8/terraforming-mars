@@ -28,7 +28,14 @@ describe('SpliceMarsBot', () => {
     corp.onHumanCardPlayed(marsBot, new Asteroid());
     corp.onHumanCardPlayed(marsBot, new ArchaeBacteria());
 
-    expect(calls).deep.eq(['gainMc(8)', 'removeBonusCard(B03)', 'addProjectCardsToBonusDeck(microbe, 1)', 'gainMc(4)', 'gainMc(2)']);
+    const expectedCalls = [
+      'gainMc(8)',
+      'removeBonusCard(Research and Development)',
+      'addProjectCardsToBonusDeck(microbe, 1)',
+      'gainMc(4)',
+      'gainMc(2)',
+    ];
+    expect(calls).deep.eq(expectedCalls);
     expect(human.stock.megacredits).eq(2);
   });
 
@@ -51,17 +58,17 @@ describe('SpliceMarsBot', () => {
   it('gains 8 M€ on setup and removes R&D', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.SPLICE)!;
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 8);
+    expect(marsBot.megacredits).to.eq(mcBefore + 8);
   });
 
   it('marsbot microbe card → +4 M€', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.SPLICE)!;
     marsBot.setCorpAndSetup(corp);
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     corp.onProjectCardResolved!(marsBot, fakeCard('Microbe', {tags: [Tag.MICROBE], cost: 5}));
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 4);
+    expect(marsBot.megacredits).to.eq(mcBefore + 4);
   });
 });

@@ -1,8 +1,11 @@
 import {expect} from 'chai';
 import {testGame} from '../TestingUtils';
 import {sameState, stateHash} from '../../src/server/rewind/stateHash';
-import {SerializedAutomaState} from '../../src/server/SerializedGame';
+import {SerializedAutomaState, SerializedGame} from '../../src/server/SerializedGame';
 import {Asteroid} from '../../src/server/cards/base/Asteroid';
+import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
+import {MarsBotBonusDeckCard} from '../../src/server/automa/MarsBotBonusDeck';
+import {LEGACY_BONUS_CARD_IDS} from '../../src/server/automa/legacyBonusCards';
 
 describe('stateHash', () => {
   it('ignores clocks, save ids and log timestamps', () => {
@@ -51,14 +54,31 @@ describe('stateHash', () => {
     const b = structuredClone(a);
     // Older saves hold the piles under their own keys, bonus cards by id
     delete (b.automaState as Partial<SerializedAutomaState>).bonusDeck;
-    b.automaState!.bonusDeckDrawPile = bonusDeck.drawPile.map((c) => c.id ?? c.name);
-    b.automaState!.bonusDeckDiscardPile = bonusDeck.discardPile.map((c) => c.id ?? c.name);
+    const legacyEntry = (c: MarsBotBonusDeckCard) => c instanceof MarsBotBonusCard ? LEGACY_BONUS_CARD_IDS[c.name] : c.name;
+    b.automaState!.bonusDeckDrawPile = bonusDeck.drawPile.map(legacyEntry);
+    b.automaState!.bonusDeckDiscardPile = bonusDeck.discardPile.map(legacyEntry);
     expect(stateHash(b)).eq(stateHash(a));
     expect(sameState(a, b)).is.true;
     a.automaState!.bonusDeck.drawPile.reverse();
     expect(stateHash(b)).not.eq(stateHash(a));
     expect(sameState(a, b)).is.false;
   });
+
+  // Recorded replays hold the hash of their state before BonusCardName, with bonus cards by id.
+  const BEFORE_BONUS_CARD_NAME = '7ace729a0d6c9dd48e88a89e7b5aeddad85293308b3141f32be26cc2ac54035c';
+  for (const run of [
+    {form: 'name', bonusDeck: {drawPile: ['Meteor Shower', 'Asteroid'], discardPile: ['Research and Development']}},
+    {form: 'name with suffix', bonusDeck: {drawPile: ['Meteor Shower:automa', 'Asteroid'], discardPile: ['Research and Development:automa']}},
+    {form: 'id under the older keys', bonusDeckDrawPile: ['B01', 'Asteroid'], bonusDeckDiscardPile: ['B03']},
+  ]) {
+    it('hashes bonus cards as before BonusCardName: ' + run.form, () => {
+      const {form: _form, ...piles} = run;
+      const actionDeckCardNames = run.form === 'name' ? ['Mine', 'Invasive Species'] : ['Mine', 'B02'];
+      const d = {players: [], gameOptions: {automa: true}, gameLog: [], automaState: {actionDeckCardNames, ...piles}};
+
+      expect(stateHash(d as unknown as SerializedGame)).eq(BEFORE_BONUS_CARD_NAME);
+    });
+  }
 
   it('does not depend on key order, and notices a missing log line', () => {
     const [game] = testGame(1);

@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {BonusCardId} from '@/common/automa/AutomaTypes';
+import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {IGame} from '@/server/IGame';
@@ -16,7 +16,7 @@ function createVenusAutomaGame(): {game: IGame, marsBot: MarsBot} {
   const [game] = testGame(1, {
     automa: true,
     automaDifficulty: 'normal',
-    venusNextExtension: true,
+    expansions: {venus: true},
     boardName: BoardName.THARSIS,
   });
   return {game, marsBot: game.automaHooks!.marsBot};
@@ -32,9 +32,15 @@ describe('MorningStarIncMarsBot', () => {
     new MorningStarIncMarsBot().setup(marsBot);
     new MorningStarIncMarsBot().onTrackCubeTrigger(marsBot, 7, 5, 'credit');
 
-    expect(calls).deep.eq(['removeBonusCard(B06)', 'removeBonusCard(B15)', 'addBonusCardToBonusDeck(B26)', 'gainMc(5)']);
-    expect(trackCubes(new MorningStarIncMarsBot(), [...THARSIS_MARSBOT_BOARD, VENUS_MARSBOT_TRACK]))
-      .deep.eq([5, 6, 7, 8, 9, 11, 12].map((position) => `venus credit ${position}`));
+    const expectedCalls = [
+      'removeBonusCard(Lobbyists)',
+      'removeBonusCard(Lobbyists (Venus))',
+      'addBonusCardToBonusDeck(Venusian Lobby)',
+      'gainMc(5)',
+    ];
+    expect(calls).deep.eq(expectedCalls);
+    const expectedCubes = [5, 6, 7, 8, 9, 11, 12].map((position) => `venus credit ${position}`);
+    expect(trackCubes(new MorningStarIncMarsBot(), [...THARSIS_MARSBOT_BOARD, VENUS_MARSBOT_TRACK])).deep.eq(expectedCubes);
   });
 
   for (const position of [5, 6, 7, 8, 9, 11, 12]) {
@@ -55,20 +61,21 @@ describe('MorningStarIncMarsBot', () => {
     const {marsBot} = createVenusAutomaGame();
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MORNING_STAR_INC)!);
     marsBot.marsBotBoard.tracks[7].position = 4;
-    const mc = marsBot.turnResolver.megacredits;
+    const mc = marsBot.megacredits;
 
     marsBot.advanceTrack(7);
 
-    expect(marsBot.turnResolver.megacredits).to.eq(mc + 5);
+    expect(marsBot.megacredits).to.eq(mc + 5);
   });
 
   it('removes the Venus Next Lobbyists from the bonus deck', () => {
     const {marsBot} = createVenusAutomaGame();
     const deck = marsBot['bonusDeck'];
-    const ids = () => [...deck.drawPile, ...deck.discardPile, ...marsBot.actionDeck].map((c) => (c as {id?: BonusCardId}).id);
-    expect(ids()).to.include(BonusCardId.B15_LOBBYISTS_VENUS);
+    const cards = () => [...deck.drawPile, ...deck.discardPile, ...marsBot.actionDeck.cards];
+    const names = () => cards().map((card) => card.name);
+    expect(names()).to.include(BonusCardName.LOBBYISTS_VENUS);
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MORNING_STAR_INC)!);
-    expect(ids()).to.not.include(BonusCardId.B15_LOBBYISTS_VENUS);
-    expect(ids()).to.include(BonusCardId.B26_VENUSIAN_LOBBY);
+    expect(names()).to.not.include(BonusCardName.LOBBYISTS_VENUS);
+    expect(names()).to.include(BonusCardName.VENUSIAN_LOBBY);
   });
 });

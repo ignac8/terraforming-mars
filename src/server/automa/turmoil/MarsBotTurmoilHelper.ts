@@ -3,7 +3,6 @@ import {IParty} from '@/server/turmoil/parties/IParty';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {IPlayer} from '@/server/IPlayer';
 import {IGame} from '@/server/IGame';
-import {pickByFlippedCard} from '@/server/automa/MarsBotCardFlip';
 
 /** MarsBot's delegate placement in an automa game (Party Politics, rulebook C p.6). */
 export class MarsBotTurmoilHelper {
@@ -58,7 +57,7 @@ export class MarsBotTurmoilHelper {
 
   /**
    * Chooses the party for a Gray Eminence delegate (Septem Tribus): the fewest MarsBot
-   * delegates, then the fewest player delegates, then a random party by flipping a project card.
+   * delegates, then the fewest player delegates, then a random party by revealing a project card.
    */
   public selectGrayEminenceParty(): PartyName {
     let candidates = fewestDelegates(this.turmoil.parties, this.marsBotPlayer);
@@ -66,7 +65,7 @@ export class MarsBotTurmoilHelper {
     if (candidates.length === 1) {
       return candidates[0].name;
     }
-    return (pickByFlippedCard(this.game, candidates) ?? candidates[0]).name;
+    return this.game.pickByDiscardedCard(candidates).name;
   }
 
   /**
@@ -84,7 +83,7 @@ export class MarsBotTurmoilHelper {
     return partyName;
   }
 
-  /** Whether one more MarsBot delegate makes MarsBot the party leader, when it doesn't lead already. */
+  /** Checks whether one more MarsBot delegate makes MarsBot the party leader, when it doesn't lead already. */
   private wouldBecomePartyLeader(party: IParty): boolean {
     if (party.partyLeader === this.marsBotPlayer) {
       return false;
@@ -93,7 +92,7 @@ export class MarsBotTurmoilHelper {
     return party.delegates.get(this.marsBotPlayer) + 1 > leaderCount;
   }
 
-  /** Whether one more delegate makes `party` the dominant party, when it isn't dominant already. */
+  /** Checks whether one more delegate makes `party` the dominant party, when it isn't dominant already. */
   private wouldBecomeDominant(party: IParty): boolean {
     if (this.turmoil.dominantParty === party) {
       return false;

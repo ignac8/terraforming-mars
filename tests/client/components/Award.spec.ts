@@ -113,7 +113,7 @@ describe('Award', () => {
     }
 
     it('uses the map wording when the game plays the map\'s set', () => {
-      expect(hint(BoardName.VASTITAS_BOREALIS_NOVA)).to.include(traveller.automaMapDescriptions![BoardName.VASTITAS_BOREALIS_NOVA]!);
+      expect(hint(BoardName.VASTITAS_BOREALIS)).to.include(traveller.automaMapDescriptions![BoardName.VASTITAS_BOREALIS]!);
     });
 
     it('uses the generic wording for any other game', () => {

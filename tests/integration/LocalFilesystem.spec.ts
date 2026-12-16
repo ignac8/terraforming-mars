@@ -77,7 +77,7 @@ describeDatabaseSuite({
       const db = dbFactory();
       await db.initialize();
       const player = TestPlayer.BLACK.newPlayer();
-      const game = Game.newInstance('game-reopened', [player], player, 'spectatorid');
+      const game = Game.newInstance('game-reopened', [player], player.id, 'spectatorid');
       db.saveGameResults(game.id, 1, 5, game.gameOptions, []);
       expect(await db.hasGameResults(game.id)).is.true;
 

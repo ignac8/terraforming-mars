@@ -6,6 +6,7 @@ import {MarsBot} from '../../src/server/automa/MarsBot';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {MARSBOT_MAX_GENERATION} from '../../src/common/automa/AutomaTypes';
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE} from '../../src/common/constants';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(automaNoGenerationLimit: boolean): {game: IGame, marsBot: MarsBot} {
   const [game] = testGame(1, {automa: true, automaNoGenerationLimit, boardName: BoardName.THARSIS});
@@ -37,14 +38,14 @@ describe('MarsBot without a generation limit', () => {
 
   it('converts megacredits at 1 per VP from the last table row onward', () => {
     const {game, marsBot} = createAutomaGame(true);
-    marsBot.turnResolver.megacredits = 7;
+    marsBot.megacredits = 7;
 
     game.generation = MARSBOT_MAX_GENERATION - 1;
-    expect(marsBot.getVictoryPoints().mcToVP).to.eq(7);
+    expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).to.eq(7);
     game.generation = MARSBOT_MAX_GENERATION;
-    expect(marsBot.getVictoryPoints().mcToVP).to.eq(7);
+    expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).to.eq(7);
     game.generation = MARSBOT_MAX_GENERATION + 4;
-    expect(marsBot.getVictoryPoints().mcToVP).to.eq(7);
+    expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).to.eq(7);
   });
 
   it('keeps the limit when the option is off', () => {

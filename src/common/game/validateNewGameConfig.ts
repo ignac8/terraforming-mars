@@ -33,7 +33,6 @@ export type ValidationErrors = {
   marsBotModularMAOnAmazonis: boolean;
   marsBotManualModularMAOnAmazonis: boolean;
   prelude2WithoutPrelude: boolean;
-  deltaProjectWithoutPrelude: boolean;
   notEnoughCorporations: number;
   /** Why customMA is invalid, or empty when it's valid. */
   invalidCustomMA: string;
@@ -110,10 +109,6 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
     blocking: false,
     message: 'Prelude 2 without Prelude will only include its project cards, not its preludes.',
   },
-  deltaProjectWithoutPrelude: {
-    blocking: true,
-    message: 'Delta Project requires the Prelude expansion.',
-  },
   notEnoughCorporations: {
     blocking: true,
     message: (errors) => mustSelectAtLeast('Must select at least ${0} corporations', errors.notEnoughCorporations),
@@ -161,7 +156,6 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     marsBotModularMAOnAmazonis: false,
     marsBotManualModularMAOnAmazonis: false,
     prelude2WithoutPrelude: false,
-    deltaProjectWithoutPrelude: false,
     notEnoughCorporations: 0,
     invalidCustomMA: '',
     milestonesMissingExpansions: false,
@@ -213,10 +207,6 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
 
   if (config.expansions.prelude2 && !config.expansions.prelude) {
     errors.prelude2WithoutPrelude = true;
-  }
-
-  if (config.expansions.deltaProject && !config.expansions.prelude) {
-    errors.deltaProjectWithoutPrelude = true;
   }
 
   function isMissingExpansion(name: CardName): boolean {

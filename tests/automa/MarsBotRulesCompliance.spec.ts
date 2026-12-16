@@ -1,12 +1,11 @@
 import {expect} from 'chai';
+import {definedOrThrow} from '@/common/utils/utils';
 import {testGame} from '../TestGame';
+import {Resource} from '@/common/Resource';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
-import {MarsBotBoard} from '../../src/server/automa/MarsBotBoard';
-import {MarsBotTurnResolver} from '../../src/server/automa/MarsBotTurnResolver';
-import {MarsBotTilePlacer} from '../../src/server/automa/MarsBotTilePlacer';
-import {fakeMarsBot} from './FakeMarsBot';
+import {SeededRandom} from '../../src/common/utils/Random';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {TrackAction, TrackDefinition} from '../../src/common/automa/AutomaTypes';
 import {BoardName} from '../../src/common/boards/BoardName';
@@ -15,8 +14,8 @@ import {Tag} from '../../src/common/cards/Tag';
 import {TileType} from '../../src/common/TileType';
 import {Phase} from '../../src/common/Phase';
 import {SpaceType} from '../../src/common/boards/SpaceType';
-import {Board} from '../../src/server/boards/Board';
 import {fakeCard} from '../TestingUtils';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -33,26 +32,23 @@ function emptyLayout(): Array<TrackAction | undefined> {
   return new Array(19).fill(undefined);
 }
 
-function makeResolver(game: IGame, botPlayer: TestPlayer, human: TestPlayer, boardData: ReadonlyArray<TrackDefinition>, difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal') {
-  const board = new MarsBotBoard(boardData);
-  return {board, resolver: new MarsBotTurnResolver(game, botPlayer, human, board, difficulty, 0, new MarsBotTilePlacer(fakeMarsBot({game, player: botPlayer, humanPlayer: human, megacredits: 0})))};
+function makeResolver(game: IGame, boardData: ReadonlyArray<TrackDefinition>, difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal') {
+  const marsBot = new MarsBot(game, boardData, difficulty, new SeededRandom(0));
+  return {marsBot, board: marsBot.marsBotBoard, resolver: marsBot.turnResolver};
 }
 
 describe('MarsBot Rules Compliance', () => {
-  // ---- Rule 2.6: Track Actions ----
-
   describe('Rule 2.6: Greenery track action places tile + raises oxygen + grants TR', () => {
     it('greenery action places a greenery tile', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
       // Need a tile owned by bot for greenery placement rules
       const spaces = game.board.getAvailableSpacesOnLand(botPlayer);
       game.simpleAddTile(botPlayer, spaces[15], {tileType: TileType.CITY});
 
       const layout = emptyLayout();
       layout[1] = 'greenery';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {resolver} = makeResolver(game, makeBoard(layout));
 
       const greeneryBefore = game.board.getGreeneries(botPlayer).length;
       const trBefore = botPlayer.terraformRating;
@@ -67,13 +63,12 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: Ocean track action places ocean + grants TR', () => {
     it('ocean action places an ocean tile and raises TR', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
       layout[1] = 'ocean';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {resolver} = makeResolver(game, makeBoard(layout));
 
       const oceansBefore = game.board.getOceanSpaces().length;
       const trBefore = botPlayer.terraformRating;
@@ -87,13 +82,12 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: City track action places city', () => {
     it('city action places a city tile', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
       layout[1] = 'city';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {resolver} = makeResolver(game, makeBoard(layout));
 
       const citiesBefore = game.board.getCities(botPlayer).length;
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
@@ -103,13 +97,12 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: Temperature track action raises temp + grants TR', () => {
     it('temperature action raises temperature and TR', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
       layout[1] = 'temperature';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {resolver} = makeResolver(game, makeBoard(layout));
 
       const tempBefore = game.getTemperature();
       const trBefore = botPlayer.terraformRating;
@@ -121,61 +114,41 @@ describe('MarsBot Rules Compliance', () => {
     });
   });
 
-  // ---- Rule 2.7: Placement Bonuses ----
-
   describe('Rule 2.7: Placement bonuses give MC to megacredits', () => {
-    it('tile placement adds 1 MC per bonus icon to megacredits', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+    // Space 03 holds two steel icons and touches the ocean space 04. It is the only land space left open.
+    for (const run of [
+      {ocean: false, expected: 2},
+      {ocean: true, expected: 4},
+    ]) {
+      it('a city pays 1 MC per bonus icon and 2 MC per adjacent ocean: ' + JSON.stringify(run), () => {
+        const [game, human] = testGame(1, {automa: true});
+        const botPlayer = definedOrThrow(game.marsBotPlayer);
+        for (const space of game.board.spaces) {
+          if (space.tile === undefined && space.spaceType === SpaceType.LAND && space.id !== '03') {
+            game.simpleAddTile(human, space, {tileType: TileType.GREENERY});
+          }
+        }
+        if (run.ocean) {
+          game.simpleAddTile(human, game.board.getSpaceOrThrow('04'), {tileType: TileType.OCEAN});
+        }
 
-      const layout = emptyLayout();
-      layout[1] = 'city';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+        const layout = emptyLayout();
+        layout[1] = 'city';
+        const {marsBot, resolver} = makeResolver(game, makeBoard(layout));
 
-      // Find a space with bonus icons
-      const spaceWithBonus = game.board.spaces.find((s) =>
-        s.bonus.length > 0 && s.tile === undefined && s.spaceType === SpaceType.LAND &&
-        game.board.getAdjacentSpaces(s).every((adj) => !Board.isCitySpace(adj)),
-      );
-
-      if (spaceWithBonus) {
-        const mcBefore = resolver.megacredits;
         resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
-        // MC should have increased (from bonus icons and/or ocean adjacency)
-        expect(resolver.megacredits).to.be.gte(mcBefore);
-      }
-    });
 
-    it('tile adjacent to ocean gives 2 MC per adjacent ocean', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
-
-      // Place an ocean tile first
-      const oceanSpaces = game.board.getAvailableSpacesForOcean(botPlayer);
-      game.simpleAddTile(botPlayer, oceanSpaces[0], {tileType: TileType.OCEAN});
-
-      const layout = emptyLayout();
-      layout[1] = 'city';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
-
-      const mcBefore = resolver.megacredits;
-      resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
-      // At minimum, the city might be adjacent to the ocean
-      expect(resolver.megacredits).to.be.gte(mcBefore);
-    });
+        expect(game.board.getCities(botPlayer).map((space) => space.id)).deep.eq(['03']);
+        expect(marsBot.megacredits).to.eq(run.expected);
+      });
+    }
   });
-
-  // ---- Rule 2.5: Failed Actions ----
 
   describe('Rule 2.5: Failed Action scenarios', () => {
     it('greenery action with no available space = failed action', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
-      // Fill all land spaces
       for (const s of game.board.spaces) {
         if (s.tile === undefined && s.spaceType === SpaceType.LAND) {
           game.simpleAddTile(botPlayer, s, {tileType: TileType.GREENERY});
@@ -184,17 +157,15 @@ describe('MarsBot Rules Compliance', () => {
 
       const layout = emptyLayout();
       layout[1] = 'greenery';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {marsBot, resolver} = makeResolver(game, makeBoard(layout));
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
-      expect(resolver.megacredits).to.eq(5);
+      expect(marsBot.megacredits).to.eq(5);
     });
 
     it('city action with no available space = failed action', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
-      // Fill all spaces with cities (impossible to place another city)
       const availableSpaces = game.board.getAvailableSpacesOnLand(botPlayer);
       for (const s of availableSpaces) {
         game.simpleAddTile(botPlayer, s, {tileType: TileType.CITY});
@@ -202,30 +173,27 @@ describe('MarsBot Rules Compliance', () => {
 
       const layout = emptyLayout();
       layout[1] = 'city';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {marsBot, resolver} = makeResolver(game, makeBoard(layout));
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
-      expect(resolver.megacredits).to.eq(5);
+      expect(marsBot.megacredits).to.eq(5);
     });
   });
-
-  // ---- Rule 2.6: Award tiebreakers ----
 
   describe('Rule 2.6: Award funding tiebreakers', () => {
     it('MarsBot gets failed action when tied but not ahead on any award', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'bot'});
-      botPlayer.game = game;
-      // Both at 0 for all awards — MarsBot is not AHEAD
+      const [game, human] = testGame(1, {automa: true});
+      // MarsBot starts at 5 on Thermalist and Miner, and the card's Building tag puts it at 1 on Banker.
+      human.heat = 5;
+      human.steel = 5;
+      human.production.add(Resource.MEGACREDITS, 1);
       const layout = emptyLayout();
       layout[1] = 'award';
-      const {resolver} = makeResolver(game, botPlayer, human, makeBoard(layout));
+      const {marsBot, resolver} = makeResolver(game, makeBoard(layout));
 
       resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
-      expect(resolver.megacredits).to.eq(5); // Failed action
+      expect(marsBot.megacredits).to.eq(5); // Failed action
     });
   });
-
-  // ---- Rule 2.11: Game End ----
 
   describe('Rule 2.11: Final greenery placement', () => {
     it('places greenery for tracks where next action is greenery', () => {
@@ -237,11 +205,11 @@ describe('MarsBot Rules Compliance', () => {
       // Advance Track 7 to position where next action is greenery (pos 3 = greenery on Track 7)
       marsBot.marsBotBoard.tracks[6].advance(); // pos 1
       marsBot.marsBotBoard.tracks[6].advance(); // pos 2
-      // Next action (pos 3) = greenery
 
       const greeneryBefore = game.board.getGreeneries(marsBot.player).length;
       marsBot.placeFinalGreeneries();
-      expect(game.board.getGreeneries(marsBot.player).length).to.be.gte(greeneryBefore);
+      expect(game.board.getGreeneries(marsBot.player).length).to.eq(greeneryBefore + 1);
+      expect(marsBot.marsBotBoard.tracks[6].position).to.eq(3);
     });
 
     it('does NOT place greenery when next action is not greenery', () => {
@@ -258,31 +226,9 @@ describe('MarsBot Rules Compliance', () => {
       const {game, marsBot} = createAutomaGame();
       game.phase = Phase.END;
       const vp = marsBot.getVictoryPoints();
-      expect(vp.cardVP).to.eq(0);
+      expect(vpLine(vp, 'Card VP (hard mode)')).to.eq(0);
     });
   });
-
-  describe('Rule 2.11: Tie = MarsBot wins', () => {
-    it('when scores are equal, MarsBot wins (human does NOT win)', () => {
-      const {game, human, marsBot} = createAutomaGame();
-      // Set both to exact same TR, no other VP sources
-      human.setTerraformRating(25);
-      marsBot.player.setTerraformRating(25);
-      game.phase = Phase.END;
-
-      const humanVP = human.getVictoryPoints().total;
-      const marsBotVP = marsBot.getVictoryPoints().total;
-      // Human total might differ due to card VP etc, but with minimal setup:
-      // The rule is: if marsBot >= human, marsBot wins
-      // We verify the model communicates this
-      if (humanVP === marsBotVP) {
-        // Tie = MarsBot wins per rules
-        expect(marsBot.toModel().instantWin).to.be.false; // Not instant win, just tie win
-      }
-    });
-  });
-
-  // ---- Rule 2.2: First Player Alternation ----
 
   describe('Rule 2.2: First player alternates each generation', () => {
     it('gen 1: human goes first', () => {
@@ -293,7 +239,7 @@ describe('MarsBot Rules Compliance', () => {
     it('gen 2: MarsBot goes first', () => {
       const {game, marsBot} = createAutomaGame();
       // Simulate research phase toggle (which alternates goesFirst)
-      marsBot.buildResearchActionDeck();
+      marsBot.actionDeck.buildResearch();
       game.generation = 2;
       marsBot.goesFirst = !marsBot.goesFirst; // Simulating what gotoResearchPhase does
       expect(marsBot.goesFirst).to.be.true;
@@ -307,12 +253,10 @@ describe('MarsBot Rules Compliance', () => {
     });
   });
 
-  // ---- Rule 2.12: Difficulty Levels ----
-
   describe('Rule 2.12: Hard mode milestone conditions', () => {
     it('does not claim when 0 milestones claimed and MarsBot meets <3', () => {
       const {game, marsBot} = createAutomaGame('hard');
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
       marsBot.player.setTerraformRating(35); // Meets Terraformer only (1 milestone)
       marsBot.player.actionsTakenThisRound = 0;
 
@@ -323,7 +267,7 @@ describe('MarsBot Rules Compliance', () => {
 
     it('claims when 2 milestones claimed and MarsBot meets any', () => {
       const {game, human, marsBot} = createAutomaGame('hard');
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
       marsBot.player.setTerraformRating(35); // Meets Terraformer
 
       // Claim 2 OTHER milestones (not Terraformer) so MarsBot can still claim Terraformer
@@ -334,12 +278,12 @@ describe('MarsBot Rules Compliance', () => {
 
       marsBot['hardModeFirstTurnMilestone']();
       expect(game.claimedMilestones.length).to.eq(3); // Now 3
-      expect(marsBot.turnResolver.megacredits).to.eq(2); // 10 - 8
+      expect(marsBot.megacredits).to.eq(2); // 10 - 8
     });
 
     it('does not claim when not enough MC', () => {
       const {game, human, marsBot} = createAutomaGame('hard');
-      marsBot.turnResolver.megacredits = 5; // Less than 8
+      marsBot.megacredits = 5; // Less than 8
       marsBot.player.setTerraformRating(35);
       game.claimedMilestones.push({player: human, milestone: game.milestones[0]});
       game.claimedMilestones.push({player: human, milestone: game.milestones[1]});
@@ -350,14 +294,12 @@ describe('MarsBot Rules Compliance', () => {
     });
   });
 
-  // ---- Rule 2.9: Production Phase ----
-
   describe('Rule 2.9: MarsBot skips production', () => {
     it('MarsBot MC supply unchanged during production', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 15;
+      marsBot.megacredits = 15;
       marsBot.runProductionPhase();
-      expect(marsBot.turnResolver.megacredits).to.eq(15);
+      expect(marsBot.megacredits).to.eq(15);
     });
 
     it('MarsBot TR does not add MC during production', () => {
@@ -365,22 +307,20 @@ describe('MarsBot Rules Compliance', () => {
       const mcBefore = marsBot.player.megaCredits;
       marsBot.player.setTerraformRating(30);
       marsBot.runProductionPhase();
-      // Normal production would add TR to MC, but MarsBot skips
+      // Normal production would add TR to M€, but MarsBot skips
       expect(marsBot.player.megaCredits).to.eq(mcBefore);
     });
   });
 
-  // ---- Rule 2.4: Turn alternation ----
-
   describe('Rule 2.4: MarsBot plays one card per turn', () => {
     it('action deck decreases after takeTurn', () => {
       const {marsBot} = createAutomaGame();
-      const deckBefore = marsBot.actionDeck.length;
+      const deckBefore = marsBot.actionDeck.cards.length;
       expect(deckBefore).to.eq(4);
 
       marsBot.takeTurn();
       // Deck should decrease (by 1 for project card, possibly more if bonus card draws extra)
-      expect(marsBot.actionDeck.length).to.be.lt(deckBefore);
+      expect(marsBot.actionDeck.cards.length).to.be.lt(deckBefore);
     });
   });
 });

@@ -1,9 +1,12 @@
 import {Phase} from '../common/Phase';
+import {SerializedRandom} from '../common/utils/Random';
 import {SerializedClaimedMilestone} from './milestones/ClaimedMilestone';
 import {SerializedFundedAward} from './awards/FundedAward';
 import {DeferredAction} from './deferredActions/DeferredAction';
 import {SerializedColony} from './SerializedColony';
 import {CubeType} from '../common/automa/AutomaTypes';
+import {BonusCardName} from '../common/automa/BonusCardName';
+import {CardName} from '../common/cards/CardName';
 import {SerializedPlayer} from './SerializedPlayer';
 import {SerializedTurmoil} from './turmoil/SerializedTurmoil';
 import {PlayerId, GameId, SpectatorId, SpaceId} from '../common/Types';
@@ -30,7 +33,9 @@ export type SerializedGame = {
     beholdTheEmperor?: boolean;
     board: SerializedBoard;
     ceoDeck: SerializedDeck;
-    currentSeed: number;
+    // TODO(ignac8): Remove after 2027-01-01, along with the SeededRandom fallback in Game.deserialize.
+    /** @deprecated superseded by `rng`; kept to load saves written before `rng` existed. */
+    currentSeed?: number;
     claimedMilestones: Array<SerializedClaimedMilestone>;
     clonedGamedId?: string;
     colonies: Array<SerializedColony>;
@@ -72,7 +77,12 @@ export type SerializedGame = {
     rewindVote?: SerializedRewindVote;
     /** Written only for the game's current generation. */
     rewindRequestLimits?: RewindRequestLimits;
-    seed: number;
+    // TODO(ignac8): Remove after 2027-01-01, along with the SeededRandom fallback in Game.deserialize.
+    /** @deprecated superseded by `rng`; kept to load saves written before `rng` existed. */
+    seed?: number;
+    // TODO(ignac8): Remove '?' after 2027-01-01
+    /** The game's random generator. Absent only in saves written before `rng` existed, which carry `seed`/`currentSeed`. */
+    rng?: SerializedRandom;
     someoneHasRemovedOtherPlayersPlants: boolean;
     spectatorId: SpectatorId;
     stJosephCathedrals: Array<SpaceId>;
@@ -96,8 +106,10 @@ export type SerializedAutomaState = {
     megacredits: number;
     goesFirst: boolean;
     difficulty: 'easy' | 'normal' | 'hard' | 'brutal';
+    /** Saves made before BonusCardName hold bonus cards here by legacy id. */
     actionDeckCardNames: Array<string>;
-    bonusDeck: SerializedDeck;
+    /** Saves made before BonusCardName hold bonus cards here by name with an ':automa' suffix. */
+    bonusDeck: SerializedDeck<BonusCardName | CardName>;
     neuralInstanceSpaceId: string | undefined;
     playedProjectCardNames: Array<string>;
     /** The last generation whose Hard mode first-turn milestone check has run; older saves lack it. */

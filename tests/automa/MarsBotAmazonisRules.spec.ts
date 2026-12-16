@@ -1,12 +1,15 @@
 import {expect} from 'chai';
-import {BonusCardId, MARSBOT_STARTING_TR} from '@/common/automa/AutomaTypes';
+import {MARSBOT_STARTING_TR} from '@/common/automa/AutomaTypes';
+import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {SpaceType} from '@/common/boards/SpaceType';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
+import {AwardName} from '@/common/ma/AwardName';
 import {TileType} from '@/common/TileType';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {createBaseBonusCards} from '@/server/automa/MarsBotBonusCard';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {CorporateCompetition} from '@/server/automa/bonusCards/CorporateCompetition';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {NirgalEnterprisesMarsBot} from '@/server/automa/corps/prelude2/NirgalEnterprisesMarsBot';
 import {TerralabsResearchMarsBot} from '@/server/automa/corps/turmoil/TerralabsResearchMarsBot';
@@ -34,16 +37,16 @@ describe('MarsBotAmazonisRules', () => {
 
   describe('Terralabs', () => {
     for (const run of [
-      {boardName: BoardName.AMAZONIS_PLANITIA, generation: 9, count: 1},
-      {boardName: BoardName.AMAZONIS_PLANITIA, generation: 10, count: 2},
-      {boardName: BoardName.THARSIS, generation: 9, count: 2},
+      {boardName: BoardName.AMAZONIS_PLANITIA, generation: 9, expected: 1},
+      {boardName: BoardName.AMAZONIS_PLANITIA, generation: 10, expected: 2},
+      {boardName: BoardName.THARSIS, generation: 9, expected: 2},
     ]) {
-      it(`draws ${run.count} card(s) in generation ${run.generation} on ${run.boardName}`, () => {
+      it(`draws ${run.expected} card(s) in generation ${run.generation} on ${run.boardName}`, () => {
         const {marsBot, calls} = recorder(run.boardName, run.generation);
 
         new TerralabsResearchMarsBot().beforeActionPhase(marsBot);
 
-        expect(calls).deep.eq([`drawProjectCardsToActionDeck(${run.count})`]);
+        expect(calls).deep.eq([`drawProjectCardsToActionDeck(${run.expected})`]);
       });
     }
   });
@@ -52,14 +55,16 @@ describe('MarsBotAmazonisRules', () => {
     function resolveOverachievement(generation: number) {
       const {game, marsBot} = amazonisGame();
       game.generation = generation;
-      marsBot.turnResolver.marsBotMeetsMilestone = () => false;
-      marsBot.turnResolver.getMarsBotAwardValue = () => 10;
+      for (const milestone of game.milestones) {
+        milestone.marsBotCanClaim = () => false;
+      }
+      marsBot.awardValue = () => 10;
       for (const award of game.awards) {
         award.getScore = () => 0;
       }
-      const b04 = createBaseBonusCards().find((c) => c.id === BonusCardId.B04_OVERACHIEVEMENT)!;
+      const b04 = MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT);
 
-      marsBot['bonusResolver'].resolve(b04);
+      marsBot.actionDeck.playBonusCard(b04);
 
       return {game, marsBot};
     }
@@ -74,30 +79,37 @@ describe('MarsBotAmazonisRules', () => {
       const {game, marsBot} = resolveOverachievement(6);
 
       expect(game.fundedAwards).is.empty;
-      expect(marsBot.turnResolver.megacredits).eq(5);
+      expect(marsBot.megacredits).eq(5);
     });
   });
 
   describe('Nirgal Enterprises', () => {
     const milestone = 'maybeClaimMilestone()';
     const award = 'maybeFundAward()';
-    for (const [generation, expected] of [
-      [1, []], [2, [milestone]], [6, [milestone]], [7, [award]], [10, [award]], [11, [milestone]],
-    ] as const) {
-      it(`claims a milestone in generations 2 to 6 and from 11, and funds an award in 7 to 10, generation ${generation}`, () => {
-        const {marsBot, calls} = recorder(BoardName.AMAZONIS_PLANITIA, generation);
+    for (const run of [
+      {generation: 1, expected: []},
+      {generation: 2, expected: [milestone]},
+      {generation: 6, expected: [milestone]},
+      {generation: 7, expected: [award]},
+      {generation: 10, expected: [award]},
+      {generation: 11, expected: [milestone]},
+    ]) {
+      it(`claims a milestone in generations 2 to 6 and from 11, and funds an award in 7 to 10, generation ${run.generation}`, () => {
+        const {marsBot, calls} = recorder(BoardName.AMAZONIS_PLANITIA, run.generation);
 
         new NirgalEnterprisesMarsBot().beforeActionPhase(marsBot);
 
-        expect(calls).deep.eq(expected);
+        expect(calls).deep.eq(run.expected);
       });
     }
 
     it('funds an award rather than claim a milestone in generation 10', () => {
       const {game, marsBot} = amazonisGame();
       marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
-      marsBot.turnResolver.marsBotMeetsMilestone = () => true;
-      marsBot.turnResolver.getMarsBotAwardValue = () => 10;
+      for (const milestone of game.milestones) {
+        milestone.marsBotCanClaim = () => true;
+      }
+      marsBot.awardValue = () => 10;
       for (const award of game.awards) {
         award.getScore = () => 0;
       }
@@ -112,8 +124,10 @@ describe('MarsBotAmazonisRules', () => {
     it('claims a milestone in generation 6 and funds no award', () => {
       const {game, marsBot} = amazonisGame();
       marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
-      marsBot.turnResolver.marsBotMeetsMilestone = () => true;
-      marsBot.turnResolver.getMarsBotAwardValue = () => 10;
+      for (const milestone of game.milestones) {
+        milestone.marsBotCanClaim = () => true;
+      }
+      marsBot.awardValue = () => 10;
       game.generation = 6;
 
       marsBot.corp.beforeActionPhase!(marsBot);
@@ -133,7 +147,7 @@ describe('MarsBotAmazonisRules', () => {
       it(`starts MarsBot at ${run.expected} TR with reduction ${run.reduction} on ${run.boardName}`, () => {
         const [game] = testGame(1, {
           automa: true,
-          turmoilExtension: true,
+          expansions: {turmoil: true},
           boardName: run.boardName,
           automaTurmoilTRReduction: run.reduction,
         });
@@ -150,19 +164,19 @@ describe('MarsBotAmazonisRules', () => {
   });
 
   describe('Corporate Competition', () => {
-    function helper(marsBot: MarsBot, awardName: string): boolean {
-      return marsBot['bonusResolver']['tryHelperAction'](awardName);
+    function helper(marsBot: MarsBot, awardName: AwardName): boolean {
+      return new CorporateCompetition().tryHelperAction(marsBot, awardName);
     }
 
     /** Funds the award for the player, which leads it by 1, and gives MarsBot 10 M€. */
     function competeFor(awardName: string) {
       const {game, human, marsBot} = amazonisGame();
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
       const award = game.awards.find((a) => a.name === awardName)!;
       game.fundAward(human, award);
       award.getScore = () => 11;
-      marsBot.turnResolver.getMarsBotAwardValue = () => 10;
-      const b08 = createBaseBonusCards().find((c) => c.id === BonusCardId.B08_CORPORATE_COMPETITION)!;
+      marsBot.awardValue = () => 10;
+      const b08 = MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION);
       return {game, marsBot, b08};
     }
 
@@ -183,7 +197,7 @@ describe('MarsBotAmazonisRules', () => {
       expect(marsBot.marsBotBoard.tracks[space].position).eq(6);
     });
 
-    it('Innovator flips a project card and plays it', () => {
+    it('Innovator reveals a project card and plays it', () => {
       const {game, marsBot} = amazonisGame();
       const mine = new Mine();
       game.projectDeck.drawPile.push(mine);
@@ -201,24 +215,25 @@ describe('MarsBotAmazonisRules', () => {
 
       expect(helper(marsBot, 'Desert Settler')).is.true;
 
-      expect(game.board.getGreeneries(marsBot.player).map((sp) => sp.y)).deep.eq([9]);
+      const greeneryRows = game.board.getGreeneries(marsBot.player).map((space) => space.y);
+      expect(greeneryRows).deep.eq([9]);
     });
 
     it('a funded Physicist makes Corporate Competition push the Space track, the upper of two tied tracks', () => {
       const {marsBot, b08} = competeFor('Physicist');
 
-      marsBot['bonusResolver'].resolve(b08);
+      marsBot.actionDeck.playBonusCard(b08);
 
       expect(marsBot.marsBotBoard.tracks[track(marsBot, Tag.SPACE)].position).greaterThan(0);
       expect(marsBot.marsBotBoard.tracks[track(marsBot, Tag.SCIENCE)].position).eq(0);
     });
 
-    it('a funded Innovator makes Corporate Competition flip a card', () => {
+    it('a funded Innovator makes Corporate Competition reveal a card', () => {
       const {game, marsBot, b08} = competeFor('Innovator');
       const mine = new Mine();
       game.projectDeck.drawPile.push(mine);
 
-      marsBot['bonusResolver'].resolve(b08);
+      marsBot.actionDeck.playBonusCard(b08);
 
       expect(marsBot.playedProjectCards).to.include(mine);
     });

@@ -26,7 +26,7 @@ describe('ApiGame', () => {
 
   it('invalid id', async () => {
     const player = TestPlayer.BLACK.newPlayer();
-    scaffolding.ctx.gameLoader.add(Game.newInstance('game-valid-id', [player], player, 'spectatorid'));
+    scaffolding.ctx.gameLoader.add(Game.newInstance('game-valid-id', [player], player.id, 'spectatorid'));
     scaffolding.url = '/api/game?id=invalidId';
     await scaffolding.get(ApiGame.INSTANCE, res);
     expect(res.statusCode).eq(statusCode.badRequest);
@@ -35,7 +35,7 @@ describe('ApiGame', () => {
 
   it('valid id', async () => {
     const player = TestPlayer.BLACK.newPlayer();
-    scaffolding.ctx.gameLoader.add(Game.newInstance('game-valid-id', [player], player, 'spectatorid'));
+    scaffolding.ctx.gameLoader.add(Game.newInstance('game-valid-id', [player], player.id, 'spectatorid'));
     scaffolding.url = '/api/game?id=game-valid-id';
     await scaffolding.get(ApiGame.INSTANCE, res);
     // This test is probably brittle.
@@ -62,7 +62,7 @@ describe('ApiGame', () => {
           'altVenusBoard': false,
           'aresExtremeVariant': false,
           'bannedCards': [],
-          'boardName': 'tharsis',
+          'boardName': 'Tharsis',
           'draftVariant': false,
           'expansions': {
             'ares': false,
@@ -71,6 +71,7 @@ describe('ApiGame', () => {
             'community': false,
             'corpera': true,
             'deltaProject': false,
+            'extras': false,
             'moon': false,
             'pathfinders': false,
             'prelude': false,
@@ -85,6 +86,7 @@ describe('ApiGame', () => {
           'includedCards': [],
           'includeFanMA': false,
           'initialDraftVariant': false,
+          'keepReplacedCards': false,
           'ceosDraftVariant': false,
           'politicalAgendasExtension': 'Standard',
           'preludeDraftVariant': false,

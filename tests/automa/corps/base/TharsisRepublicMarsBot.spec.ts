@@ -19,17 +19,17 @@ describe('TharsisRepublicMarsBot', () => {
   });
 
   for (const run of [
-    {tileType: TileType.CITY, byMarsBot: true, tile: 'MarsBot city', calls: [`advanceTrack(${TRACK.event})`]},
-    {tileType: TileType.CITY, byMarsBot: false, tile: 'player city', calls: ['gainMc(2)']},
-    {tileType: TileType.CAPITAL, byMarsBot: false, tile: 'player capital', calls: ['gainMc(2)']},
-    {tileType: TileType.GREENERY, byMarsBot: false, tile: 'player greenery', calls: []},
+    {tileType: TileType.CITY, byMarsBot: true, tile: 'MarsBot city', expected: [`advanceTrack(${TRACK.event})`]},
+    {tileType: TileType.CITY, byMarsBot: false, tile: 'player city', expected: ['gainMc(2)']},
+    {tileType: TileType.CAPITAL, byMarsBot: false, tile: 'player capital', expected: ['gainMc(2)']},
+    {tileType: TileType.GREENERY, byMarsBot: false, tile: 'player greenery', expected: []},
   ]) {
     it(`advances the event track for its own city and gains 2 M€ for a city of the player, ${run.tile}`, () => {
       const {marsBot, calls} = recordingMarsBot();
 
       new TharsisRepublicMarsBot().onTilePlaced(marsBot, run.byMarsBot, run.tileType);
 
-      expect(calls).deep.eq(run.calls);
+      expect(calls).deep.eq(run.expected);
     });
   }
 
@@ -37,9 +37,9 @@ describe('TharsisRepublicMarsBot', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.THARSIS_REPUBLIC)!;
     marsBot.setCorpAndSetup(corp);
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     corp.onTilePlaced!(marsBot, false, TileType.CITY, marsBot.game.board.spaces[0]);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 2);
+    expect(marsBot.megacredits).to.eq(mcBefore + 2);
   });
 
   it('advances event track when MarsBot places city, without the 2 M€', () => {
@@ -50,19 +50,19 @@ describe('TharsisRepublicMarsBot', () => {
       marsBot.marsBotBoard.tracks[i].position++;
       return true;
     };
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     const eventBefore = marsBot.marsBotBoard.tracks[2].position;
     corp.onTilePlaced!(marsBot, true, TileType.CITY, marsBot.game.board.spaces[0]);
     expect(marsBot.marsBotBoard.tracks[2].position).to.eq(eventBefore + 1);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore);
+    expect(marsBot.megacredits).to.eq(mcBefore);
   });
 
   it('does not trigger on greenery placement', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.THARSIS_REPUBLIC)!;
     marsBot.setCorpAndSetup(corp);
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     corp.onTilePlaced!(marsBot, false, TileType.GREENERY, marsBot.game.board.spaces[0]);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore);
+    expect(marsBot.megacredits).to.eq(mcBefore);
   });
 });

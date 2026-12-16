@@ -8,9 +8,7 @@ import {MiningGuildMarsBot} from '@/server/automa/corps/base/MiningGuildMarsBot'
 import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
 import {TRACK, recordingMarsBot} from '../RecordingMarsBot';
 
-
-// Our reading: the card ticks for every 10 M€ MarsBot gains (njshaw2, BGG 3553988), so what
-// is left of a gain after the card empties comes off the refilled card.
+/** Creates a MarsBot with Mining Guild, `mcOnCard` M€ on its card and the building track at `building`. */
 function miningGuild(mcOnCard: number, building: number) {
   const {marsBot} = createAutomaGame();
   marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MINING_GUILD)!);
@@ -24,12 +22,13 @@ describe('MiningGuildMarsBot', () => {
 
   const corp = new MiningGuildMarsBot();
 
-  // The M€ MarsBot earns comes off the card, and MarsBot keeps it
+  // Our reading: the card ticks for every 10 M€ MarsBot gains (njshaw2, BGG 3553988), so what
+  // is left of a gain after the card empties comes off the refilled card. MarsBot keeps the M€ it earns.
   for (const run of [
-    {gain: 5, card: 5, advances: 0},
-    {mcOnCard: 2, gain: 5, card: 7, advances: 1},
-    {mcOnCard: 2, gain: 25, card: 7, advances: 3},
-    {mcOnCard: 2, building: 17, gain: 15, card: 10, advances: 1},
+    {gain: 5, expected: {card: 5, advances: 0}},
+    {mcOnCard: 2, gain: 5, expected: {card: 7, advances: 1}},
+    {mcOnCard: 2, gain: 25, expected: {card: 7, advances: 3}},
+    {mcOnCard: 2, building: 17, gain: 15, expected: {card: 10, advances: 1}},
   ]) {
     it('counts down from 10, and advances the building track each time the card empties: ' + JSON.stringify(run), () => {
       const {marsBot, calls, corpState} = recordingMarsBot();
@@ -41,8 +40,9 @@ describe('MiningGuildMarsBot', () => {
 
       corp.onMcGained(marsBot, run.gain);
 
-      expect(corpState.get('mcOnCard')).eq(run.card);
-      expect(calls).deep.eq(Array(run.advances).fill(`advanceTrack(${TRACK.building})`));
+      const expectedCalls = Array(run.expected.advances).fill(`advanceTrack(${TRACK.building})`);
+      expect(corpState.get('mcOnCard')).eq(run.expected.card);
+      expect(calls).deep.eq(expectedCalls);
     });
   }
 
@@ -75,9 +75,9 @@ describe('MiningGuildMarsBot', () => {
   it('card starts at 10, and the M€ its starting tags earn count down from it', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.MINING_GUILD)!;
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
-    const earned = marsBot.turnResolver.megacredits - mcBefore;
+    const earned = marsBot.megacredits - mcBefore;
     expect(earned).is.greaterThan(0);
     expect(marsBot.corpSpecificState.get('mcOnCard')).to.eq(10 - earned);
   });
@@ -95,7 +95,7 @@ describe('MiningGuildMarsBot', () => {
   it('when card empties, refill, advance building track, and take the rest off the refilled card', () => {
     // Tharsis building #3 has no icon
     const marsBot = miningGuild(2, 2);
-    marsBot.turnResolver.gainMc(5);
+    marsBot.gainMc(5);
     expect(marsBot.corpSpecificState.get('mcOnCard')).to.eq(7);
     expect(marsBot.marsBotBoard.tracks[0].position).to.eq(3);
   });
@@ -103,14 +103,14 @@ describe('MiningGuildMarsBot', () => {
   it('a gain that empties the card several times advances once per emptying', () => {
     // Tharsis building #3 and #4 have no icon, #5 gives TR
     const marsBot = miningGuild(2, 2);
-    marsBot.turnResolver.gainMc(25);
+    marsBot.gainMc(25);
     expect(marsBot.corpSpecificState.get('mcOnCard')).to.eq(7);
     expect(marsBot.marsBotBoard.tracks[0].position).to.eq(5);
   });
 
   it('stops once the building track reaches #18', () => {
     const marsBot = miningGuild(2, 17);
-    marsBot.turnResolver.gainMc(15);
+    marsBot.gainMc(15);
     expect(marsBot.corpSpecificState.get('mcOnCard')).to.eq(10);
     expect(marsBot.marsBotBoard.tracks[0].position).to.eq(18);
   });
@@ -118,14 +118,15 @@ describe('MiningGuildMarsBot', () => {
   // Our reading, like Philares (TDaver, BGG 3513998): nothing advances after the game has ended
   it('stops counting down once the game has ended, after the final production', () => {
     const marsBot = miningGuild(2, 2);
-    marsBot.game.generation = getAutomaMaxGeneration(marsBot.game.gameOptions.preludeExtension, marsBot.game.gameOptions.boardName);
+    const {expansions, boardName} = marsBot.game.gameOptions;
+    marsBot.game.generation = getAutomaMaxGeneration(expansions.prelude, boardName);
     marsBot.game.phase = Phase.PRODUCTION;
     expect(marsBot.game.isDoneWithFinalProduction()).is.true;
-    const mc = marsBot.turnResolver.megacredits;
+    const mc = marsBot.megacredits;
 
-    marsBot.turnResolver.gainMc(5);
+    marsBot.gainMc(5);
 
-    expect(marsBot.turnResolver.megacredits).to.eq(mc + 5);
+    expect(marsBot.megacredits).to.eq(mc + 5);
     expect(marsBot.corpSpecificState.get('mcOnCard')).to.eq(2);
     expect(marsBot.marsBotBoard.tracks[0].position).to.eq(2);
   });
@@ -133,21 +134,21 @@ describe('MiningGuildMarsBot', () => {
   it('takes the M€ the building track advance earns off the refilled card', () => {
     // Tharsis building #2 places an ocean, which pays M€
     const marsBot = miningGuild(1, 1);
-    const mc = marsBot.turnResolver.megacredits;
-    marsBot.turnResolver.gainMc(1);
-    const earnedByAdvance = marsBot.turnResolver.megacredits - mc - 1;
+    const mc = marsBot.megacredits;
+    marsBot.gainMc(1);
+    const earnedByAdvance = marsBot.megacredits - mc - 1;
     expect(earnedByAdvance).is.greaterThan(0);
     expect(marsBot.corpSpecificState.get('mcOnCard')).to.eq(10 - earnedByAdvance);
   });
 
   // Corp hook wiring
-  it('counts down through turnResolver.gainMc', () => {
+  it('counts down through gainMc', () => {
     const {marsBot} = createAutomaGame();
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MINING_GUILD)!);
     marsBot.corpSpecificState.set('mcOnCard', 10);
-    const mcBefore = marsBot.turnResolver.megacredits;
-    marsBot.turnResolver.gainMc(4);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 4);
+    const mcBefore = marsBot.megacredits;
+    marsBot.gainMc(4);
+    expect(marsBot.megacredits).to.eq(mcBefore + 4);
     expect(marsBot.corpSpecificState.get('mcOnCard')).to.eq(6);
   });
 });

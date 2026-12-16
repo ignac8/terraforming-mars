@@ -46,13 +46,13 @@ describe('GameLoader', () => {
 
   beforeEach(() => {
     clock = new FakeClock();
-    instance = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 1000, sweep: 'manual'}, clock);
+    instance = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 1000, recentAccessMillis: 0, sweep: 'manual'}, clock);
     setTestGameLoader(instance);
     database = new TestDatabase();
     setTestDatabase(database);
     const player = TestPlayer.BLUE.newPlayer();
     const player2 = TestPlayer.RED.newPlayer();
-    game = Game.newInstance('gameid', [player, player2], player, 'spectatorid');
+    game = Game.newInstance('gameid', [player, player2], player.id, 'spectatorid');
     instance.resetForTesting();
   });
   afterEach(() => {
@@ -161,7 +161,7 @@ describe('GameLoader', () => {
     const numberOfGames = 10;
     for (let i = 0; i < numberOfGames; i++) {
       const player = new Player('name', 'blue', false, 0, 'p-' + i as PlayerId);
-      Game.newInstance('game-' + i as GameId, [player], player, 'spectatorid');
+      Game.newInstance('game-' + i as GameId, [player], player.id, 'spectatorid');
     }
     database.getGameSleep = 500;
     instance.resetForTesting();
@@ -287,7 +287,7 @@ describe('GameLoader', () => {
   // Idle eviction only targets solo games; the shared `gameid` is multiplayer.
   function addSoloGame(id: GameId): void {
     const soloPlayer = new Player('solo', 'blue', false, 0, ('p-' + id) as PlayerId);
-    Game.newInstance(id, [soloPlayer], soloPlayer, ('s' + id) as SpectatorId);
+    Game.newInstance(id, [soloPlayer], soloPlayer.id, ('s' + id) as SpectatorId);
   }
 
   it('evicts a solo game idle past the threshold', async () => {
@@ -339,7 +339,7 @@ describe('GameLoader', () => {
 
   it('does not evict idle games when idle eviction is disabled', async () => {
     addSoloGame('gsolo');
-    const noIdle = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, sweep: 'manual'}, clock);
+    const noIdle = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, recentAccessMillis: 0, sweep: 'manual'}, clock);
     noIdle.resetForTesting();
 
     clock.millis = 1000;
@@ -406,7 +406,7 @@ describe('GameLoader', () => {
   });
 
   it('does not trim logs when idle eviction is disabled', async () => {
-    const noIdle = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, sweep: 'manual'}, clock);
+    const noIdle = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, recentAccessMillis: 0, sweep: 'manual'}, clock);
     noIdle.resetForTesting();
 
     clock.millis = 1000;
@@ -524,5 +524,20 @@ describe('GameLoader', () => {
 
   it('completeGame', () => {
 
+  });
+
+  it('does not evict a recently accessed game', async () => {
+    const recent = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 1000, recentAccessMillis: 1000, sweep: 'manual'}, clock);
+    clock.millis = 1000;
+    await recent.getGame('gameid');
+    recent.mark('gameid');
+
+    clock.millis = 1999; // past evictMillis, but still within recentAccessMillis
+    recent.sweep();
+    expect(await recent.isCached('gameid')).is.true;
+
+    clock.millis = 2000;
+    recent.sweep();
+    expect(await recent.isCached('gameid')).is.false;
   });
 });

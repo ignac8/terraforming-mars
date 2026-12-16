@@ -1,12 +1,21 @@
 import {Resource} from '../../src/common/Resource';
+import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {expect} from 'chai';
-import {testGame} from '../TestGame';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {SeededRandom} from '@/common/utils/Random';
+import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {Banker} from '@/server/awards/Banker';
+import {Landlord} from '@/server/awards/Landlord';
+import {Ganymede} from '@/server/colonies/Ganymede';
+import {Luna} from '@/server/colonies/Luna';
+import {TestGameOptions, testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {TileType} from '../../src/common/TileType';
-import {setOxygenLevel, setTemperature} from '../TestingUtils';
+import {maxOutOceans, setOxygenLevel, setTemperature} from '../TestingUtils';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -15,7 +24,6 @@ function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'n
     boardName: BoardName.THARSIS,
   });
 
-  // The game should have created a MarsBot
   expect(game.automaHooks?.marsBot).to.not.be.undefined;
 
   return {game, human, marsBot: game.automaHooks!.marsBot};
@@ -41,7 +49,7 @@ describe('MarsBot', () => {
 
     it('MarsBot has initial action deck of 4 cards', () => {
       const {marsBot} = createAutomaGame();
-      expect(marsBot.actionDeck.length).to.eq(4);
+      expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
 
     it('milestones are not disabled in automa games', () => {
@@ -56,8 +64,7 @@ describe('MarsBot', () => {
 
     it('no neutral player cities in automa mode', () => {
       const {game} = createAutomaGame();
-      // In normal solo, neutral player places 2 cities + 2 forests
-      // In automa mode, that shouldn't happen
+      // The solo rules have the neutral player place 2 cities and 2 greeneries. Automa games skip that.
       const neutralTiles = game.board.spaces.filter((s) =>
         s.player !== undefined && s.player.name === 'neutral',
       );
@@ -68,21 +75,21 @@ describe('MarsBot', () => {
   describe('Action Deck', () => {
     it('builds research action deck with 4 cards (3 project + 1 bonus)', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.buildResearchActionDeck();
-      expect(marsBot.actionDeck.length).to.eq(4);
+      marsBot.actionDeck.buildResearch();
+      expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
 
     it('brutal mode builds with 5 cards (4 project + 1 bonus)', () => {
       const {marsBot} = createAutomaGame('brutal');
-      marsBot.buildResearchActionDeck();
-      expect(marsBot.actionDeck.length).to.eq(5);
+      marsBot.actionDeck.buildResearch();
+      expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
   });
 
   describe('Turn Resolution', () => {
     it('MarsBot passes when action deck is empty', () => {
       const {game, marsBot} = createAutomaGame();
-      marsBot.actionDeck = []; // Empty deck
+      marsBot.actionDeck.cards = [];
 
       const passedBefore = game.hasPassedThisActionPhase(marsBot.player);
       expect(passedBefore).to.be.false;
@@ -95,7 +102,7 @@ describe('MarsBot', () => {
 
     it('MarsBot action deck has cards after setup', () => {
       const {marsBot} = createAutomaGame();
-      expect(marsBot.actionDeck.length).to.eq(4);
+      expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
   });
 
@@ -140,11 +147,11 @@ describe('MarsBot', () => {
   describe('Production Phase', () => {
     it('MarsBot skips production (no resource changes)', () => {
       const {marsBot} = createAutomaGame();
-      const mcBefore = marsBot.turnResolver.megacredits;
+      const mcBefore = marsBot.megacredits;
 
       marsBot.runProductionPhase();
 
-      expect(marsBot.turnResolver.megacredits).to.eq(mcBefore);
+      expect(marsBot.megacredits).to.eq(mcBefore);
     });
   });
 
@@ -181,13 +188,342 @@ describe('MarsBot', () => {
       // Set all global params to max
       setOxygenLevel(game, 14);
       setTemperature(game, 8);
-      // Place 9 ocean tiles
       const oceanSpaces = game.board.getAvailableSpacesForOcean(game.players[0]);
       for (let i = 0; i < 9 && i < oceanSpaces.length; i++) {
         game.simpleAddTile(game.players[0], oceanSpaces[i], {tileType: TileType.OCEAN});
       }
       expect(game.marsIsTerraformed()).to.be.true;
       expect(game.gameIsOver()).to.be.true;
+    });
+  });
+
+  describe('Bonus card members', () => {
+    it('maybeAdvanceTrack leaves a maxed track where it is, with no Failed Action', () => {
+      const {marsBot} = createAutomaGame();
+      const power = marsBot.marsBotBoard.tracks[4];
+      const max = power.definition.layout.length - 1;
+      power.position = max;
+
+      marsBot.maybeAdvanceTrack(4);
+
+      expect(power.position).to.eq(max);
+      expect(marsBot.megacredits).to.eq(0);
+    });
+
+    for (const run of [
+      {megacredits: 20, expected: {lost: 5, left: 15}},
+      {megacredits: 2, expected: {lost: 2, left: 0}},
+    ] as const) {
+      it('loseMc takes up to the amount, stopping at zero: ' + JSON.stringify(run), () => {
+        const {marsBot} = createAutomaGame();
+        marsBot.megacredits = run.megacredits;
+
+        const lost = marsBot.loseMc(5);
+
+        expect(lost).to.eq(run.expected.lost);
+        expect(marsBot.megacredits).to.eq(run.expected.left);
+      });
+    }
+
+    for (const run of [
+      {temperature: -30, oxygen: 0, oceans: 0, expected: {temperature: -28, oxygen: 0, oceans: 0}},
+      {temperature: 0, oxygen: 0, oceans: 0, expected: {temperature: 0, oxygen: 1, oceans: 0}},
+      {temperature: 0, oxygen: 9, oceans: 0, expected: {temperature: 0, oxygen: 9, oceans: 1}},
+      // Oxygen and temperature both have 9 steps left, though temperature is further along
+      {temperature: -10, oxygen: 5, oceans: 9, expected: {temperature: -10, oxygen: 6, oceans: 9}},
+    ] as const) {
+      it('advanceFurthestParameter raises the parameter with the most steps left: ' + JSON.stringify(run), () => {
+        const {game, human, marsBot} = createAutomaGame();
+        setTemperature(game, run.temperature);
+        setOxygenLevel(game, run.oxygen);
+        maxOutOceans(human, run.oceans);
+
+        marsBot.advanceFurthestParameter(BonusCardName.LOBBYISTS);
+
+        const parameters = {
+          temperature: game.getTemperature(),
+          oxygen: game.getOxygenLevel(),
+          oceans: game.board.getOceanSpaces().length,
+        };
+        expect(parameters).deep.eq(run.expected);
+      });
+    }
+
+    for (const run of [
+      {allowCorpIntercept: true, expected: -30},
+      {allowCorpIntercept: false, expected: -28},
+    ] as const) {
+      it('advanceFurthestParameter lets a corp cancel the raise only when allowed: ' + JSON.stringify(run), () => {
+        const {game, marsBot} = createAutomaGame();
+        marsBot.interceptsParameterRaise = () => true;
+
+        marsBot.advanceFurthestParameter(BonusCardName.GOVERNMENT_INTERVENTION, run.allowCorpIntercept);
+
+        expect(game.getTemperature()).to.eq(run.expected);
+      });
+    }
+
+    for (const run of [
+      {accepted: ['21'], expected: {placed: true, oxygen: 1}},
+      {accepted: [], expected: {placed: false, oxygen: 0}},
+    ] as const) {
+      it('maybePlaceGreenery places a greenery only on a space the filter accepts, raising the oxygen: ' + JSON.stringify(run), () => {
+        const {game, marsBot} = createAutomaGame();
+        const accepted: ReadonlyArray<string> = run.accepted;
+
+        const placed = marsBot.maybePlaceGreenery((space) => accepted.includes(space.id));
+
+        const greeneryIds = game.board.getGreeneries(marsBot.player).map((space) => space.id);
+        expect(greeneryIds).deep.eq(accepted);
+        expect(game.getOxygenLevel()).to.eq(run.expected.oxygen);
+        expect(placed).to.eq(run.expected.placed);
+      });
+    }
+
+    it('withoutTRorMcGain takes back the TR and M€ the action gives', () => {
+      const {marsBot} = createAutomaGame();
+      const tr = marsBot.player.terraformRating;
+
+      marsBot.withoutTRorMcGain(() => {
+        marsBot.player.increaseTerraformRating(2);
+        marsBot.gainMc(6);
+      });
+
+      expect(marsBot.player.terraformRating).to.eq(tr);
+      expect(marsBot.megacredits).to.eq(0);
+    });
+
+    it('withoutMcGain leaves M€ the action spends spent', () => {
+      const {marsBot} = createAutomaGame();
+      marsBot.megacredits = 10;
+
+      marsBot.withoutMcGain(() => marsBot.loseMc(4));
+
+      expect(marsBot.megacredits).to.eq(6);
+    });
+  });
+
+  describe('Members', () => {
+    function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
+      const [game] = testGame(1, {automa: true, ...options});
+      return new MarsBot(game, THARSIS_MARSBOT_BOARD, 'normal', new SeededRandom(0));
+    }
+
+    it('gains M€, and loses no more than it has', () => {
+      const gained = 4;
+      const marsBot = newMarsBot();
+
+      marsBot.gainMc(gained);
+      marsBot.gainMc(-1);
+
+      expect(marsBot.megacredits).eq(gained);
+      expect(marsBot.loseMc(gained + 3)).eq(gained);
+      expect(marsBot.megacredits).eq(0);
+    });
+
+    it('raises and lowers its TR', () => {
+      const marsBot = newMarsBot();
+      const tr = marsBot.player.terraformRating;
+
+      marsBot.raiseTR(3);
+      marsBot.raiseTR(-1);
+
+      expect(marsBot.player.terraformRating).eq(tr + 2);
+    });
+
+    for (const run of [
+      {options: {expansions: {venus: true}}, floaters: 2, titan: 0},
+      {options: {expansions: {colonies: true}}, floaters: 0, titan: 2},
+      {options: {expansions: {venus: true, colonies: true}}, floaters: 2, titan: 0},
+    ]) {
+      it(`keeps floaters where the expansions put them, ${JSON.stringify(run)}`, () => {
+        const marsBot = newMarsBot(run.options);
+
+        marsBot.addFloaters(3);
+        marsBot.spendFloaters(1);
+
+        expect(marsBot.floaters).eq(run.floaters);
+        expect(marsBot.shippingBoard.get(ColonyName.TITAN)).eq(run.titan);
+      });
+    }
+
+    for (const options of [{expansions: {venus: true}}, {expansions: {colonies: true}}]) {
+      it(`cannot spend more floaters than it has, ${JSON.stringify(options)}`, () => {
+        const marsBot = newMarsBot(options);
+        marsBot.addFloaters(1);
+
+        expect(() => marsBot.spendFloaters(2)).to.throw(/spends 2 floaters but has 1/);
+      });
+    }
+
+    for (const run of [
+      {temperature: -30, steps: 2, raises: 2},
+      {temperature: 6, steps: 2, raises: 1},
+      {temperature: 8, steps: 1, raises: 0},
+    ] as const) {
+      it(`counts the temperature steps it raises, ${JSON.stringify(run)}`, () => {
+        const marsBot = newMarsBot();
+        setTemperature(marsBot.game, run.temperature);
+
+        marsBot.raiseTemperature(run.steps);
+
+        expect(marsBot.temperatureRaises).eq(run.raises);
+      });
+    }
+
+    for (const run of [
+      {temperature: -30, raisedTemperature: -28, raisedOxygen: 0}, // 19 temperature steps left, 14 oxygen
+      {temperature: 0, raisedTemperature: 0, raisedOxygen: 1}, // 4 temperature steps left, 14 oxygen
+    ]) {
+      it(`raises the parameter furthest from completion, ${JSON.stringify(run)}`, () => {
+        const marsBot = newMarsBot();
+        setTemperature(marsBot.game, run.temperature);
+
+        expect(marsBot.advanceFurthestParameter(BonusCardName.LOBBYISTS)).is.true;
+
+        expect(marsBot.game.getTemperature()).eq(run.raisedTemperature);
+        expect(marsBot.game.getOxygenLevel()).eq(run.raisedOxygen);
+      });
+    }
+
+    it('places a greenery and raises the oxygen', () => {
+      const marsBot = newMarsBot();
+
+      expect(marsBot.maybePlaceGreenery()).is.true;
+
+      expect(marsBot.game.board.getGreeneries(marsBot.player)).has.length(1);
+      expect(marsBot.game.getOxygenLevel()).eq(1);
+    });
+
+    it('places a greenery only where the filter accepts', () => {
+      const marsBot = newMarsBot();
+
+      expect(marsBot.maybePlaceGreenery(() => false)).is.false;
+
+      expect(marsBot.game.board.getGreeneries(marsBot.player)).is.empty;
+    });
+
+    it('scores an award by its MarsBot rule, else as a player would', () => {
+      const marsBot = newMarsBot();
+      marsBot.marsBotBoard.tracks[0].position = 3;
+      marsBot.maybePlaceGreenery();
+
+      expect(marsBot.awardValue(new Banker())).eq(3);
+      expect(marsBot.awardValue(new Landlord())).eq(1);
+    });
+
+    it('gives back TR and M€ gained under Government Intervention, keeping what it may keep', () => {
+      const megacredits = 4;
+      const kept = 2;
+      const marsBot = newMarsBot();
+      marsBot.megacredits = megacredits;
+      const tr = marsBot.player.terraformRating;
+
+      marsBot.withoutTRorMcGain(() => {
+        marsBot.raiseTR(1);
+        marsBot.gainMc(5);
+        marsBot.mcKeptThroughIntervention = kept;
+      });
+
+      expect(marsBot.player.terraformRating).eq(tr);
+      expect(marsBot.megacredits).eq(megacredits + kept);
+      expect(marsBot.mcKeptThroughIntervention).is.undefined;
+    });
+
+    /** Returns a bot in a game with only the Luna and Ganymede tiles, since a colony on Europa places an ocean. */
+    function newMarsBotWithColonyTiles(botOnBothTiles: boolean): MarsBot {
+      const marsBot = newMarsBot();
+      const tiles = [new Luna(), new Ganymede()];
+      if (botOnBothTiles) {
+        for (const tile of tiles) {
+          tile.colonies.push(marsBot.player.id);
+        }
+      }
+      marsBot.game.colonies = tiles;
+      return marsBot;
+    }
+
+    function botColonyCount(marsBot: MarsBot): number {
+      return marsBot.game.colonies.filter((colony) => colony.colonies.includes(marsBot.player.id)).length;
+    }
+
+    for (const run of [
+      {botOnBothTiles: false, expected: true},
+      {botOnBothTiles: true, expected: false},
+    ]) {
+      it('knows whether a colony tile has room, ' + JSON.stringify(run), () => {
+        const marsBot = newMarsBotWithColonyTiles(run.botOnBothTiles);
+
+        expect(marsBot.canPlaceColony()).eq(run.expected);
+      });
+    }
+
+    for (const run of [
+      {botOnBothTiles: false, expected: {placed: true, coloniesAdded: 1}},
+      {botOnBothTiles: true, expected: {placed: false, coloniesAdded: 0}},
+    ]) {
+      it('builds a colony only when a tile has room, ' + JSON.stringify(run), () => {
+        const marsBot = newMarsBotWithColonyTiles(run.botOnBothTiles);
+        const before = botColonyCount(marsBot);
+
+        expect(marsBot.maybePlaceRandomColony()).eq(run.expected.placed);
+
+        expect(botColonyCount(marsBot)).eq(before + run.expected.coloniesAdded);
+      });
+    }
+
+    it('resolves a bonus card by name', () => {
+      const marsBot = newMarsBot();
+      const tr = marsBot.player.terraformRating;
+
+      marsBot.resolveBonusCard(BonusCardName.GOVERNMENT_SUBSIDY);
+
+      expect(marsBot.player.terraformRating).eq(tr + 1);
+    });
+
+    for (const run of [
+      {card: BonusCardName.GOVERNMENT_SUBSIDY, plants: 0, destroyed: 0, discardPile: [BonusCardName.GOVERNMENT_SUBSIDY]},
+      // Meteor Shower is destroyed when the player loses 3 plants or more
+      {card: BonusCardName.METEOR_SHOWER, plants: 5, destroyed: 1, discardPile: []},
+    ]) {
+      it(`discards the bonus card it draws, or counts it destroyed, ${JSON.stringify(run)}`, () => {
+        const marsBot = newMarsBot();
+        marsBot.bonusDeck.drawPile = [MarsBotBonusCards.create(run.card)];
+        marsBot.humanPlayer.plants = run.plants;
+
+        marsBot.maybeDrawAndResolveBonusCard();
+
+        expect(marsBot.destroyedBonusCards).eq(run.destroyed);
+        expect(marsBot.bonusDeck.serialize()).deep.eq({drawPile: [], discardPile: run.discardPile});
+      });
+    }
+
+    it('puts a bonus card at the bottom of the bonus deck', () => {
+      const marsBot = newMarsBot();
+      marsBot.bonusDeck.drawPile = [MarsBotBonusCards.create(BonusCardName.METEOR_SHOWER)];
+
+      marsBot.addBonusCardToBottomOfBonusDeck(BonusCardName.INVESTORS);
+
+      expect(marsBot.bonusDeck.serialize().drawPile).deep.eq([BonusCardName.INVESTORS, BonusCardName.METEOR_SHOWER]);
+    });
+
+    it('keeps corp state, 0 until set', () => {
+      const marsBot = newMarsBot();
+
+      expect(marsBot.getCorpState('plantResources')).eq(0);
+      marsBot.setCorpState('plantResources', 2);
+      expect(marsBot.getCorpState('plantResources')).eq(2);
+    });
+
+    it('leaves a track at its end where it is', () => {
+      const marsBot = newMarsBot();
+      const track = marsBot.marsBotBoard.tracks[0];
+      const end = track.definition.layout.length - 1;
+      track.position = end;
+
+      marsBot.maybeAdvanceTrack(0);
+
+      expect(track.position).eq(end);
     });
   });
 });

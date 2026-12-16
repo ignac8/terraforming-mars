@@ -1,24 +1,27 @@
 import {expect} from 'chai';
 import {Cloner} from '../../src/server/database/Cloner';
 import {Game} from '../../src/server/Game';
+import {SeededRandom} from '../../src/common/utils/Random';
 import {Player} from '../../src/server/Player';
 import {Turmoil} from '../../src/server/turmoil/Turmoil';
 import {DELEGATES_PER_PLAYER} from '../../src/common/constants';
 import {GameId, PlayerId} from '../../src/common/Types';
 import {PartyName} from '../../src/common/turmoil/PartyName';
+import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
 
 describe('Cloner', () => {
   it('solo game preserved', () => {
     const player = new Player('old-player1', 'yellow', true, 9, 'p-old-player1-id');
     const game = Game.newInstance(
-      'g-old-game-id', [player], player, 'spectatorid', {
-        turmoilExtension: true,
-      }, -5179823149812374);
+      'g-old-game-id', [player], player.id, 'spectatorid', {
+        expansions: {...DEFAULT_EXPANSIONS, turmoil: true},
+      }, new SeededRandom(-5179823149812374));
 
     const newPlayer = new Player('new-player1', 'red', false, 3, 'p-new-player1-id');
-    const newGame = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const newGame = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     expect(newGame.id).eq('g-new-id');
+    expect(newGame.spectatorId).eq('s-new-id');
     expect(game.getPlayerById('p-old-player1-id')).is.not.undefined;
     expect(() => game.getPlayerById('p-new-player1-id')).to.throw();
     expect(() => newGame.getPlayerById('p-old-player1-id')).to.throw();
@@ -42,7 +45,7 @@ describe('Cloner', () => {
     expect(player.playedCards, 'playedCards').deep.eq(newPlayerZero.playedCards);
     expect(player.draftedCards, 'draftedCards').deep.eq(newPlayerZero.draftedCards);
 
-    expect(game.rng.seed).eq(newGame.rng.seed);
+    expect(game.rng.serialize()).to.deep.eq(newGame.rng.serialize());
     expect(game.gameAge).eq(newGame.gameAge);
     expect(game.undoCount).eq(newGame.undoCount);
     expect(game.projectDeck.discardPile, 'discardPile').to.deep.eq(newGame.projectDeck.discardPile);
@@ -76,13 +79,13 @@ describe('Cloner', () => {
   it('automa game keeps MarsBot\'s delegates', () => {
     const player = new Player('old-player1', 'yellow', false, 0, 'p-old-player1-id');
     const game = Game.newInstance(
-      'g-old-game-id', [player], player, 'spectatorid', {
+      'g-old-game-id', [player], player.id, 'spectatorid', {
         automa: true,
-        turmoilExtension: true,
+        expansions: {...DEFAULT_EXPANSIONS, turmoil: true},
       });
 
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
-    const newGame = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const newGame = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     const botPlayer = newGame.marsBotPlayer!;
     expect(botPlayer.id).eq('p-g-new-id-marsbot');
@@ -95,13 +98,10 @@ describe('Cloner, automa games', () => {
   // so it needs the same treatment as the solo neutral player.
   function soloAutomaGame(gameId: GameId, playerId: PlayerId) {
     const player = new Player('old-player1', 'yellow', false, 0, playerId);
-    return Game.newInstance(gameId, [player], player, 'spectatorid', {
+    return Game.newInstance(gameId, [player], player.id, 'spectatorid', {
       automa: true,
-      turmoilExtension: true,
-      coloniesExtension: true,
-      preludeExtension: true,
-      venusNextExtension: true,
-    }, 4654654);
+      expansions: {...DEFAULT_EXPANSIONS, turmoil: true, colonies: true, prelude: true, venus: true},
+    }, new SeededRandom(4654654));
   }
 
   // Reloading in place is the baseline the clone has to match: MarsBot holds delegates in
@@ -119,7 +119,7 @@ describe('Cloner, automa games', () => {
     const game = soloAutomaGame('g-old-game-id', 'p-old-player1-id');
 
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
-    const newGame = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const newGame = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     expect(newGame.automaHooks, 'automaHooks').is.not.undefined;
     expect(newGame.automaHooks!.marsBot.player.id).eq('p-g-new-id-marsbot');
@@ -135,7 +135,7 @@ describe('Cloner, automa games', () => {
     game.addGreenery(botPlayer, space);
 
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
-    const newGame = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const newGame = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     const newMarsBot = newGame.getPlayerById('p-g-new-id-marsbot');
     expect(newGame.turmoil!.getPartyByName(PartyName.MARS).delegates.get(newMarsBot), 'delegate').eq(1);
@@ -146,7 +146,7 @@ describe('Cloner, automa games', () => {
     const game = soloAutomaGame('g-old-game-id', 'p-old-player1-id');
 
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
-    const newGame = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const newGame = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     // `clonedGamedId` deliberately records the source game, and the inherited log recounts
     // the source game's history ('The id of this game is ...'), so neither is live state.
@@ -162,13 +162,13 @@ describe('Cloner, automa games', () => {
 
   it('does not carry the table state into a clone', () => {
     const player = new Player('old-player1', 'yellow', false, 0, 'p-old-player1-id');
-    const game = Game.newInstance('g-old-game-id', [player], player, 'spectatorid');
+    const game = Game.newInstance('g-old-game-id', [player], player.id, 'spectatorid');
     game.frozen = true;
     game.rewindVote = {id: 1, requester: player.id, saveId: 0, moveNumber: 1, generation: game.generation, cards: 'same', yes: [player.id], status: 'open', expiresAt: 1};
     game.rewindRequestLimits = {generation: game.generation, players: [player.id]};
 
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
-    const clone = Cloner.clone('g-new-id', [newPlayer], 0, game.serialize());
+    const clone = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
     expect(clone.frozen).is.false;
     expect(clone.rewindVote).is.undefined;

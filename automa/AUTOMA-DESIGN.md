@@ -254,14 +254,14 @@ Key design decisions:
 src/server/automa/
 ├── AutomaGameHooks.ts      # Single contact point between Game.ts and automa logic
 ├── AutomaGameSetup.ts      # Game setup: creates MarsBot, wires hooks, registers corps
-├── MarsBot.ts              # Main manager: board, decks, turns, scoring, model, serialization
+├── MarsBot.ts              # Main manager: board, turns, scoring, model, serialization
+├── MarsBotActionDeck.ts    # Action deck: builds, plays its top card, moves bonus cards, save
 ├── MarsBotBoard.ts         # 7-track board with positions and tag-to-track mapping
 ├── MarsBotBonusCard.ts     # Bonus card definitions (B01-B08, B22-B32 corp cards)
 ├── MarsBotBonusDeck.ts     # Bonus deck: draw, discard, destroy, reshuffle
-├── MarsBotBonusResolver.ts # All bonus card effects (B01-B08 + B22-B32)
 ├── MarsBotTurnResolver.ts  # Project card resolution, track actions, milestones, awards
 ├── MarsBotTilePlacer.ts    # Tile placement with automa tiebreakers
-├── MarsBotScoring.ts       # End-game VP: TR + milestones + awards + tiles + NI + MC→VP + corpVP
+├── MarsBotScoring.ts       # The VP with MarsBot's own rules: awards, NI, MC→VP, Hard mode cards, leftovers, corp
 ├── MarsBotTags.ts          # Override tag counting to use track positions
 ├── MarsBotStock.ts         # Override stock/production: resource getters → mcSupply, removal → MC deduction, production → track regression
 ├── boards/
@@ -282,7 +282,8 @@ src/common/automa/
 └── MarsBotModel.ts         # Client model (tracks with layout, MC, VP, corp, globalParamSteps)
 
 src/client/components/automa/
-└── MarsBotPanel.vue        # In-game display (tracks with action icons, MC, VP, corp effect, MC/VP ratio)
+├── MarsBotRow.vue          # MarsBot's row in the player overview (MC, MC/VP, decks, VP, TR, track positions)
+└── MarsBotPanel.vue        # MarsBot's tracks under the player rows (game icons, corp effect, VP sources)
 ```
 
 ### 3.3 Integration Points (via AutomaGameHooks)
@@ -330,9 +331,8 @@ Other integration:
 ```
 MarsBot.takeTurn():
   if actionDeck is empty → pass, signal game
-  card = actionDeck.shift()
-  if ProjectCard → turnResolver.resolveProjectCard(card)
-  if BonusCard → bonusResolver.resolve(card)
+  actionDeck.playTopCard(): a project card → resolveProjectCard(card),
+    a bonus card → actionDeck.playBonusCard(card)
   if hard/brutal → hardModeFirstTurnMilestone()
   game.playerIsFinishedTakingActions()
 
@@ -458,7 +458,7 @@ interface MarsBotState {
 | MarsBotBonusDeck.spec.ts | 5 | Draw, discard, destroy, reshuffle |
 | MarsBotTurnResolver.spec.ts | 34 | All tag types, event injection, track actions (TR1-8, advance, tag_N, milestone, award, temp, ocean, greenery, city), failed actions, award/milestone evaluation |
 | MarsBotTilePlacer.spec.ts | 10 | Space finding, adjacency, bonus MC |
-| MarsBotScoring.spec.ts | 27 | TR, milestones, greenery, city adjacency, MC→VP all generations, Neural Instance |
+| MarsBotScoring.spec.ts | 53 | TR, milestones, greenery, city adjacency, MC→VP all generations, Neural Instance |
 | MarsBotTags.spec.ts | 22 | All tag→track mappings, shared tracks, countAllTags, opponent queries |
 | MarsBot.spec.ts | 19 | Setup, deck building, passing, regression, production skip, game end |
 | MarsBotFixes.spec.ts | 32 | isSoloMode, placement bonuses blocked, heat bonus MC, difficulty levels, event tags, chain actions |
@@ -526,12 +526,12 @@ All rules from Rulebook A (base game) and Rulebook B (corporations) are implemen
 |-----------|------|-------------|
 | **Automa hooks** | `src/server/automa/AutomaGameHooks.ts` | All lifecycle hooks into Game.ts |
 | **Automa setup** | `src/server/automa/AutomaGameSetup.ts` | `setup()`, creates MarsBot + hooks |
-| **MarsBot manager** | `src/server/automa/MarsBot.ts` | `takeTurn()`, `buildResearchActionDeck()`, `toModel()` |
+| **MarsBot manager** | `src/server/automa/MarsBot.ts` | `takeTurn()`, `toModel()` |
 | **Turn resolver** | `src/server/automa/MarsBotTurnResolver.ts` | `resolveProjectCard()`, `advanceTrackPublic()`, `getMarsBotAwardValue()`, `marsBotMeetsMilestone()` |
-| **Bonus resolver** | `src/server/automa/MarsBotBonusResolver.ts` | `resolve()` for B01-B08 |
+| **Action deck** | `src/server/automa/MarsBotActionDeck.ts` | `buildResearch()`, `playTopCard()`, `playBonusCard()` |
 | **Tile placer** | `src/server/automa/MarsBotTilePlacer.ts` | `findGreenerySpace()`, `findCitySpace()`, `findOceanSpace()`, `getTotalPlacementMC()` |
 | **Tag override** | `src/server/automa/MarsBotTags.ts` | `rawCount()` returns track positions |
-| **Scoring** | `src/server/automa/MarsBotScoring.ts` | `calculate()` → `MarsBotVPBreakdown` |
+| **Scoring** | `src/server/automa/MarsBotScoring.ts` | `score(builder)`, called by `calculateVictoryPoints(player, marsBot)`, which scores the rest |
 | **Board data** | `src/server/automa/boards/MarsBotBoards.ts` | Track tags and layouts per map |
 | Game flow | `src/server/Game.ts` | `automaHooks?.` at ~15 hook points |
 | Award scoring | `src/server/awards/AwardScorer.ts` | Includes MarsBot track values |
@@ -674,6 +674,12 @@ No 2nd place VP in 2-player automa games (same as standard 2-player TM rules). O
 - Milestone/award MarsBot rules moved below item lists (were above)
 - "All" expansion button works for automa (enables compatible expansions only)
 
+### 9.9 Player-row layout
+- MarsBot is a row in the player overview (`MarsBotRow.vue`), below the human's row, in its player colour. It reuses `PlayerInfo`'s classes, so it wraps with upstream's player rows below 1740px.
+- The row shows M€ (M€ per VP in the production slot), the action and bonus decks, VP, TR and one box per track with that track's tags and MarsBot's position.
+- The tracks (`MarsBotPanel.vue`) follow straight after the player rows, drawn with tag, tile, global parameter and TR icons instead of letter codes. Nothing MarsBot stays in the board area.
+- With MarsBot in the game, `.players-overview--marsbot` makes the overview as wide as its widest row and lets every row fill it, so the human's and MarsBot's rows always share one width. It stays a block (upstream's table-caption), so the rows keep their usual spacing. The panel's text lines use `contain: inline-size` so a long corporation description wraps instead of widening the overview.
+
 ---
 
 ## 10. Implementation Status
@@ -734,7 +740,7 @@ Upstream's side was whitespace-only; kept the automa guard `if (gameOptions.auto
 Upstream added a required `name` parameter as the **2nd** constructor argument (`new Game(id, name, players, …)`), with deserialize falling back to `d.name ?? generateGameName(UnseededRandom.INSTANCE)` for old saves (upstream TODO: remove fallback by 2026-07-01). The automa deserialize path was combined to pass **both** the new `name` and the automa `marsBotPlayer` (last, optional) arguments. Constructor signature is now `(id, name, players, first, activePlayer, gameOptions, rng, board, projectDeck, corporationDeck, preludeDeck, ceoDeck, tags, marsBotPlayer?)`. Pinned by a regression test in `MarsBotSessionFixes.spec.ts` ("serialization roundtrip preserves both game name and MarsBot") so a future bad merge dropping/reordering either arg fails fast.
 
 ### 12.3 GameBoardView coexistence (`GameBoardView.vue`)
-`MarsBotPanel` (automa) and `DeltaProjectBoard` (upstream) now render side by side. Upstream renamed the component's `playerCount` prop to `players`, so the milestones/awards visibility condition was reconciled from `playerCount > 1 || isAutoma` to `players.length > 1 || isAutoma`, preserving the automa-shows-MA behavior.
+`MarsBotPanel` no longer renders here; it moved to `PlayersOverview.vue` with `MarsBotRow` (see 9.9), the only upstream file that change touches. Upstream renamed the component's `playerCount` prop to `players`, so the milestones/awards visibility condition was reconciled from `playerCount > 1 || isAutoma` to `players.length > 1 || isAutoma`, preserving the automa-shows-MA behavior.
 
 ### 12.4 Delta Project ↔ automa
 Delta Project is a community (unofficial) expansion. Automa support is intentionally scoped to official expansions only, so no MarsBot interaction with Delta Project is implemented and none is planned — this is out of scope by design, not a tracked gap. The merge only ensures the two features render side by side without breaking automa.

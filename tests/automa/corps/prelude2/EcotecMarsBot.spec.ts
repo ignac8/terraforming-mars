@@ -25,7 +25,9 @@ describe('EcotecMarsBot', () => {
   });
 
   it('has a white cube on every space of the plant track', () => {
-    expect(trackCubes(new EcotecMarsBot())).deep.eq(Array.from({length: 18}, (_, i) => `plant white ${i + 1}`));
+    const expectedCubes = Array.from({length: 18}, (_, i) => `plant white ${i + 1}`);
+
+    expect(trackCubes(new EcotecMarsBot())).deep.eq(expectedCubes);
   });
 
   it('starts with 2 plants from the Setup box and 1 from its starting plant tag', () => {
@@ -39,7 +41,7 @@ describe('EcotecMarsBot', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
-    marsBot.turnResolver.resolveProjectCard(fakeCard('PlantCard', {tags: [Tag.PLANT, Tag.MICROBE, Tag.SPACE], cost: 5}));
+    marsBot.resolveProjectCard(fakeCard('PlantCard', {tags: [Tag.PLANT, Tag.MICROBE, Tag.SPACE], cost: 5}));
     expect(marsBot.corpSpecificState.get('plantResources')).to.eq(5);
   });
 
@@ -47,7 +49,7 @@ describe('EcotecMarsBot', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
-    marsBot.turnResolver.resolveProjectCard(fakeCard('SpaceCard', {tags: [Tag.SPACE, Tag.BUILDING], cost: 5}));
+    marsBot.resolveProjectCard(fakeCard('SpaceCard', {tags: [Tag.SPACE, Tag.BUILDING], cost: 5}));
     expect(marsBot.corpSpecificState.get('plantResources')).to.eq(3);
   });
 
@@ -68,44 +70,44 @@ describe('EcotecMarsBot', () => {
     marsBot.setCorpAndSetup(corp);
     // Ecotec starts with 2 plant resources and 1 more from its starting plant tag
     expect(marsBot.corpSpecificState.get('plantResources')).to.eq(3);
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     // Remove 4 plants — should take 3 from card, excess lost, NOT from MC supply
     marsBot.player.stock.add(Resource.PLANTS, -4);
     expect(marsBot.corpSpecificState.get('plantResources')).to.eq(0);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore); // No MC deducted
+    expect(marsBot.megacredits).to.eq(mcBefore);
   });
 
   it('non-plant removal still deducts from MC supply', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
-    marsBot.turnResolver.megacredits = 10;
+    marsBot.megacredits = 10;
     marsBot.player.stock.add(Resource.STEEL, -3);
-    expect(marsBot.turnResolver.megacredits).to.eq(7);
+    expect(marsBot.megacredits).to.eq(7);
   });
 
   // Corporation FAQ (rulebook B, p.4): the player may destroy or steal the plants on the corporation card
   it('steals the Ecotec plants, and the excess is lost', () => {
     const {game, human, marsBot} = createCorpFaqGame(CardName.ECOTEC);
-    marsBot.turnResolver.megacredits = 20;
+    marsBot.megacredits = 20;
 
     marsBot.player.stock.steal(Resource.PLANTS, 4, human);
     chooseSource(game, human, 0);
 
     expect(human.plants).eq(3);
     expect(marsBot.getCorpState('plantResources')).eq(0);
-    expect(marsBot.turnResolver.megacredits).eq(20);
+    expect(marsBot.megacredits).eq(20);
   });
 
   it('steals from the M€ supply when the corporation card has no plants', () => {
     const {human, marsBot} = createCorpFaqGame(CardName.ECOTEC);
     marsBot.setCorpState('plantResources', 0);
-    marsBot.turnResolver.megacredits = 20;
+    marsBot.megacredits = 20;
 
     marsBot.player.stock.steal(Resource.PLANTS, 3, human);
 
     expect(human.plants).eq(3);
-    expect(marsBot.turnResolver.megacredits).eq(17);
+    expect(marsBot.megacredits).eq(17);
   });
 
   it('counts the plants on the card for Crash Site Cleanup and Law Suit when the player steals them', () => {

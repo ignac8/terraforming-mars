@@ -1,0 +1,31 @@
+import {expect} from 'chai';
+import {BonusCardName} from '@/common/automa/BonusCardName';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {ResearchAndDevelopment} from '@/server/automa/bonusCards/ResearchAndDevelopment';
+import {IProjectCard} from '@/server/cards/IProjectCard';
+import {Mine} from '@/server/cards/base/Mine';
+import {createAutomaGame} from '../corps/CorpGame';
+import {recordingMarsBot} from '../corps/RecordingMarsBot';
+
+describe('ResearchAndDevelopment', () => {
+  it('resolves the top project card', () => {
+    const played: Array<IProjectCard> = [];
+    const {marsBot} = recordingMarsBot({resolveProjectCard: (card) => played.push(card)});
+    const mine = new Mine();
+    marsBot.game.projectDeck.drawPile.push(mine);
+
+    const destroyed = new ResearchAndDevelopment().resolve(marsBot);
+
+    expect(played).deep.eq([mine]);
+    expect(destroyed).is.false;
+  });
+
+  it('records cards resolved by Research and Development', () => {
+    const {marsBot} = createAutomaGame();
+    const rnd = MarsBotBonusCards.create(BonusCardName.RESEARCH_AND_DEVELOPMENT);
+
+    marsBot.actionDeck.playBonusCard(rnd);
+
+    expect(marsBot.playedProjectCards).to.have.length(1);
+  });
+});

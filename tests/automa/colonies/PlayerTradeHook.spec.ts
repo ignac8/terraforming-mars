@@ -13,18 +13,18 @@ function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
   return (game.automaHooks as AutomaGameHooks).marsBot;
 }
 
-describe('PlayerTradeHook (C-21, C-24c)', () => {
+describe('PlayerTradeHook', () => {
   describe('handleColonyBonus', () => {
     it('returns false for non-MarsBot player IDs', () => {
-      const [game] = testGame(1, {automa: true, coloniesExtension: true, boardName: BoardName.THARSIS});
+      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const luna = new Luna();
       game.colonies = [luna];
       const result = game.automaHooks!.handleColonyBonus(luna, 'psome-other-player');
       expect(result).to.be.false;
     });
 
-    it('C-21: adds 1 resource to shipping board when player trades with a colony MarsBot owns', () => {
-      const [game] = testGame(1, {automa: true, coloniesExtension: true, boardName: BoardName.THARSIS});
+    it('adds 1 resource to shipping board when player trades with a colony MarsBot owns', () => {
+      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const luna = new Luna();
       luna.colonies = [marsBot.player.id];
@@ -35,8 +35,8 @@ describe('PlayerTradeHook (C-21, C-24c)', () => {
       expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(storeBefore + 1);
     });
 
-    it('C-21: adds 1 resource to Ceres storage', () => {
-      const [game] = testGame(1, {automa: true, coloniesExtension: true, boardName: BoardName.THARSIS});
+    it('adds 1 resource to Ceres storage', () => {
+      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const ceres = new Ceres();
       ceres.colonies = [marsBot.player.id];
@@ -46,11 +46,10 @@ describe('PlayerTradeHook (C-21, C-24c)', () => {
       expect(marsBot.shippingBoard.get(ColonyName.CERES)).to.eq(storeBefore + 1);
     });
 
-    it('C-21/C-23: Titan colony bonus with Venus Next gives 1 floater, not Titan storage', () => {
+    it('Titan colony bonus with Venus Next gives 1 floater, not Titan storage', () => {
       const [game] = testGame(1, {
         automa: true,
-        coloniesExtension: true,
-        venusNextExtension: true,
+        expansions: {colonies: true, venus: true},
         boardName: BoardName.THARSIS,
       });
       const marsBot = getMarsBot(game);
@@ -62,45 +61,43 @@ describe('PlayerTradeHook (C-21, C-24c)', () => {
       const result = game.automaHooks!.handleColonyBonus(titan, marsBot.player.id);
       expect(result).to.be.true;
       expect(marsBot.floaters).to.eq(floatersBefore + 1);
-      expect(marsBot.shippingBoard.get(ColonyName.TITAN)).to.eq(titanStoreBefore); // Titan storage unchanged
+      expect(marsBot.shippingBoard.get(ColonyName.TITAN)).to.eq(titanStoreBefore);
     });
 
-    it('C-24c: Europa colony bonus gives 1 MC to megacredits, not shipping board', () => {
-      const [game] = testGame(1, {automa: true, coloniesExtension: true, boardName: BoardName.THARSIS});
+    it('Europa colony bonus gives 1 MC to megacredits, not shipping board', () => {
+      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const europa = new Europa();
       europa.colonies = [marsBot.player.id];
       game.colonies = [europa];
-      const mcBefore = marsBot.turnResolver.megacredits;
+      const mcBefore = marsBot.megacredits;
       const result = game.automaHooks!.handleColonyBonus(europa, marsBot.player.id);
       expect(result).to.be.true;
-      expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 1);
-      // No storage change for Europa
+      expect(marsBot.megacredits).to.eq(mcBefore + 1);
       expect(marsBot.shippingBoard.get(ColonyName.EUROPA)).to.eq(0);
     });
   });
 
-  describe('integration: player trading triggers C-21', () => {
+  describe('integration: player trading with a MarsBot colony', () => {
     it('MarsBot gets 1 resource when player trades with a colony MarsBot owns', () => {
-      const [game, player] = testGame(1, {automa: true, coloniesExtension: true, boardName: BoardName.THARSIS});
+      const [game, player] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const luna = new Luna();
-      luna.colonies = [marsBot.player.id]; // MarsBot has colony on Luna
+      luna.colonies = [marsBot.player.id];
       game.colonies = [luna];
 
       const storeBefore = marsBot.shippingBoard.get(ColonyName.LUNA);
 
-      // Player trades with Luna — GiveColonyBonus should give MarsBot 1 resource via C-21
+      // Player trades with Luna — GiveColonyBonus should give MarsBot 1 resource (rulebook C, p.5)
       luna.trade(player, {usesTradeFleet: false, decreaseTrackAfterTrade: false, giveColonyBonuses: true});
 
-      // Process deferred actions
       game.deferredActions.runAll(() => {});
 
       expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(storeBefore + 1);
     });
 
     it('finishes the trade when MarsBot is the only colony owner', () => {
-      const [game, player] = testGame(1, {automa: true, coloniesExtension: true, boardName: BoardName.THARSIS});
+      const [game, player] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const ceres = new Ceres();
       ceres.colonies = [marsBot.player.id];

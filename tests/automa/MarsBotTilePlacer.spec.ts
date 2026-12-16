@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {testGame} from '../TestGame';
+import {testGame, TestGameOptions} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';
 import {Space} from '../../src/server/boards/Space';
@@ -12,7 +12,6 @@ import {cast, toID} from '@/common/utils/utils';
 import {fakeCard, maxOutOceans, setTemperature} from '../TestingUtils';
 import {fakeMarsBot} from './FakeMarsBot';
 import {BoardName} from '@/common/boards/BoardName';
-import {GameOptions} from '@/server/game/GameOptions';
 import {Founder} from '@/server/awards/modular/Founder';
 import {Highlander} from '@/server/awards/modular/Highlander';
 import {Suburbian} from '@/server/awards/modular/Suburbian';
@@ -30,7 +29,7 @@ describe('MarsBotTilePlacer', () => {
   });
 
   // TODO(kberg): Move to TestingUtils.
-  /** An empty land space whose six neighbours are all empty land, so tiles can be arranged around it. */
+  /** Finds an empty land space whose six neighbours are all empty land, so tiles can go around it. */
   function inlandSpace(): Space {
     return game.board.getAvailableSpacesOnLand(botPlayer).find((space) => {
       const adj = game.board.getAdjacentSpaces(space);
@@ -62,19 +61,21 @@ describe('MarsBotTilePlacer', () => {
 
     const space = tilePlacer.findCitySpace()!;
 
-    expect(game.board.getAdjacentSpaces(space).some((s) => s.id === greenery.id)).is.true;
+    const adjacent = game.board.getAdjacentSpaces(space).map(toID);
+    expect(adjacent).to.include(greenery.id);
   });
 
-  it('findGreenerySpace finds a space next to one of MarsBot\'s tiles', () => {
+  it("findGreenerySpace finds a space next to one of MarsBot's tiles", () => {
     const city = inlandSpace();
     game.simpleAddTile(botPlayer, city, {tileType: TileType.CITY});
 
     const space = tilePlacer.findGreenerySpace()!;
 
-    expect(game.board.getAdjacentSpaces(space).some((s) => s.id === city.id)).is.true;
+    const adjacent = game.board.getAdjacentSpaces(space).map(toID);
+    expect(adjacent).to.include(city.id);
   });
 
-  it('findGreenerySpace prefers a space next to two of MarsBot\'s cities', () => {
+  it("findGreenerySpace prefers a space next to two of MarsBot's cities", () => {
     const first = inlandSpace();
     const second = game.board.getAdjacentSpaces(first)[0];
     game.simpleAddTile(botPlayer, first, {tileType: TileType.CITY});
@@ -86,7 +87,7 @@ describe('MarsBotTilePlacer', () => {
     expect(adjacent).to.include.members([first.id, second.id]);
   });
 
-  it('findGreenerySpace avoids the human\'s cities', () => {
+  it("findGreenerySpace avoids the human's cities", () => {
     // Of the spaces next to MarsBot's city at 17, only 25 covers two bonus icons, so the
     // tiebreakers alone would choose it. The human city at 18 next door is what rules it out.
     game.simpleAddTile(botPlayer, game.board.getSpaceOrThrow('17'), {tileType: TileType.CITY});
@@ -95,7 +96,8 @@ describe('MarsBotTilePlacer', () => {
     const space = tilePlacer.findGreenerySpace()!;
 
     expect(space.id).to.eq('24');
-    expect(game.board.getAdjacentSpaces(space).some((s) => s.id === '18')).is.false;
+    const adjacent = game.board.getAdjacentSpaces(space).map(toID);
+    expect(adjacent).to.not.include('18');
   });
 
   it('findGreenerySpace goes for the greatest net gain of points', () => {
@@ -109,7 +111,8 @@ describe('MarsBotTilePlacer', () => {
     const space = tilePlacer.findGreenerySpace()!;
 
     const cities = game.board.getAdjacentSpaces(space).filter((s) => s.tile?.tileType === TileType.CITY);
-    expect(cities.map((s) => s.player?.id)).deep.eq([botPlayer.id]);
+    const owners = cities.map((s) => s.player?.id);
+    expect(owners).deep.eq([botPlayer.id]);
   });
 
   it('findExpeditedConstructionCitySpace returns undefined on an empty board', () => {
@@ -150,15 +153,15 @@ describe('MarsBotTilePlacer', () => {
     // 30 and 39 border Noctis City and cover two bonus icons each, more than any space the
     // tile may go on, so the tiebreakers alone would choose one of them.
     const noctisCity = game.board.getSpaceOrThrow(SpaceName.NOCTIS_CITY);
-    const bordering = game.board.getAdjacentSpaces(noctisCity);
+    const bordering = game.board.getAdjacentSpaces(noctisCity).map(toID);
     for (const id of ['30', '39'] as const) {
-      expect(bordering.map(toID), id).to.include(id);
+      expect(bordering, id).to.include(id);
       expect(game.board.getSpaceOrThrow(id).bonus, id).has.length(2);
     }
 
     const space = tilePlacer.findNeuralInstanceSpace()!;
 
-    expect(bordering.map(toID)).to.not.include(space.id);
+    expect(bordering).to.not.include(space.id);
   });
 
   it('breaks ties on ocean adjacency first, then on bonus icons', () => {
@@ -177,7 +180,8 @@ describe('MarsBotTilePlacer', () => {
       .filter((s) => game.board.getAdjacentSpaces(s).some((a) => a.tile?.tileType === TileType.OCEAN));
     expect(adjacentOceans.map(toID)).deep.eq(['05', '09', '10']);
     // Spaces covering two bonus icons are available, they just aren't next to an ocean.
-    expect(Math.max(...game.board.getAvailableSpacesOnLand(botPlayer).map((s) => s.bonus.length))).to.eq(2);
+    const iconCounts = game.board.getAvailableSpacesOnLand(botPlayer).map((s) => s.bonus.length);
+    expect(Math.max(...iconCounts)).to.eq(2);
   });
 
   it('draws and discards one project card when spaces are still tied', () => {
@@ -228,7 +232,7 @@ describe('MarsBotTilePlacer', () => {
     expect(tilePlacer.getOceanAdjacencyMC(neighbour)).to.eq(2);
   });
 
-  it('getOceanAdjacencyMC pays the ocean bonus of MarsBot\'s player per adjacent ocean', () => {
+  it("getOceanAdjacencyMC pays the ocean bonus of MarsBot's player per adjacent ocean", () => {
     game.simpleAddTile(botPlayer, game.board.getSpaceOrThrow('04'), {tileType: TileType.OCEAN});
     const neighbour = game.board.getSpaceOrThrow('05');
     botPlayer.oceanBonus = 3;
@@ -256,7 +260,7 @@ describe('MarsBotTilePlacer', () => {
   type BotOptions = {
     megacredits?: number,
     noColonyLeft?: boolean,
-    /** The effect the placer asks of the bot does not happen. */
+    /** True when the effect the placer asks of the bot does not happen. */
     swallows?: boolean,
   };
 
@@ -264,7 +268,7 @@ describe('MarsBotTilePlacer', () => {
    * Starts a game with a placer whose bot has the M€ in `bot`, and notes in `calls` the hex effects
    * it is asked for. The bot carries them out on the game.
    */
-  function startGame(options: Partial<GameOptions> | undefined, bot: BotOptions = {}, calls: Array<string> = []) {
+  function startGame(options: Partial<TestGameOptions> | undefined, bot: BotOptions = {}, calls: Array<string> = []) {
     [game, human, botPlayer] = testGame(2, options);
     // botPlayer is not the game's MarsBot here, so the board charges it like a human.
     botPlayer.megaCredits = 20;
@@ -295,7 +299,7 @@ describe('MarsBotTilePlacer', () => {
     return fake;
   }
 
-  // Each run puts MarsBot's city on `expected` rather than `loser`, with no flipped card needed to decide.
+  // Each run puts MarsBot's city on `expected` rather than `loser`, with no revealed card needed to decide.
   for (const run of [
     {
       // 63 is polar and has no icons, 24 is not polar and has two.
@@ -321,7 +325,7 @@ describe('MarsBotTilePlacer', () => {
     {
       // The tile is on 17. 10 is next to it and has no icons, 12 is not and has two.
       rule: 'Terra Cimmeria: a space next to a special tile comes before reward icons',
-      options: {boardName: BoardName.TERRA_CIMMERIA_NOVA},
+      options: {boardName: BoardName.TERRA_CIMMERIA},
       specialTile: '17',
       loser: '12',
       expected: '10',
@@ -336,14 +340,14 @@ describe('MarsBotTilePlacer', () => {
     {
       // 12 is next to the volcano on 13, 18 is not near one. Both are inland and have one icon.
       rule: 'Vastitas Borealis: a volcanic space and the spaces next to it count as one more reward icon',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       loser: '18',
       expected: '12',
     },
     {
       // The ocean is on 16. 32 has two icons and no ocean next to it, 24 has one icon and is next to the ocean.
       rule: 'Vastitas Borealis: reward icons come before ocean adjacency',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       oceans: ['16'],
       loser: '24',
       expected: '32',
@@ -351,7 +355,7 @@ describe('MarsBotTilePlacer', () => {
     {
       // The ocean is on 16. 03 is on the edge with no ocean next to it, 24 is inland and next to the ocean. Both have one icon.
       rule: 'Vastitas Borealis: an edge space comes before ocean adjacency',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       oceans: ['16'],
       loser: '24',
       expected: '03',
@@ -359,7 +363,7 @@ describe('MarsBotTilePlacer', () => {
     {
       // The ocean is on 15. 08 is next to it, 37 is not. Both are on the edge and have two icons.
       rule: 'Vastitas Borealis: ocean adjacency breaks a tie between edge spaces',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       oceans: ['15'],
       loser: '37',
       expected: '08',
@@ -367,21 +371,21 @@ describe('MarsBotTilePlacer', () => {
     {
       // 03 has one icon. 28 has only the delegate icon. Both are on the edge.
       rule: 'Vastitas Borealis: without Turmoil the delegate hex counts no reward icon',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       loser: '28',
       expected: '03',
     },
     {
       // 28 has the delegate icon, 60 has no icons. Both are on the edge.
       rule: 'Vastitas Borealis: with Turmoil the delegate hex counts a reward icon',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA, turmoilExtension: true},
+      options: {boardName: BoardName.VASTITAS_BOREALIS, expansions: {turmoil: true}},
       loser: '60',
       expected: '28',
     },
     {
       // The ocean is on 16. 24 has one icon and is next to it, 32 has two icons and is not.
       rule: 'Milestones & Awards: any map plays by the Tharsis tiebreakers',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA, modularMA: true},
+      options: {boardName: BoardName.VASTITAS_BOREALIS, modularMA: true},
       oceans: ['16'],
       loser: '32',
       expected: '24',
@@ -445,7 +449,7 @@ describe('MarsBotTilePlacer', () => {
     {
       // The ocean is on 16. 03 is on the edge with no ocean next to it, 24 is inland and next to the ocean. Both have one icon.
       rule: 'Highlander on Vastitas Borealis: ocean adjacency stays after the edge',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       awards: [new Highlander()],
       oceans: ['16'],
       loser: '24',
@@ -477,14 +481,14 @@ describe('MarsBotTilePlacer', () => {
     {
       // 33 is the North Pole. 32 is inland too and has two icons.
       rule: 'North Pole: with 4 M€ and a temperature to raise it beats a space with two icons',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       bot: {megacredits: 4},
       loser: '32',
       expected: '33',
     },
     {
       rule: 'North Pole: with the temperature maxed it counts as a space without rewards',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       bot: {megacredits: 20},
       before: () => setTemperature(game, game.max.temperature),
       loser: '33',
@@ -493,21 +497,21 @@ describe('MarsBotTilePlacer', () => {
     {
       // 16 is MSL Curiosity. 25 has two icons and 40 has three.
       rule: 'MSL Curiosity: with 5 M€ and a colony to place it beats a space with two icons',
-      options: {boardName: BoardName.TERRA_CIMMERIA_NOVA, coloniesExtension: true},
+      options: {boardName: BoardName.TERRA_CIMMERIA, expansions: {colonies: true}},
       bot: {megacredits: 5},
       loser: '25',
       expected: '16',
     },
     {
       rule: 'MSL Curiosity: it does not beat a space with three icons',
-      options: {boardName: BoardName.TERRA_CIMMERIA_NOVA, coloniesExtension: true},
+      options: {boardName: BoardName.TERRA_CIMMERIA, expansions: {colonies: true}},
       bot: {megacredits: 5},
       loser: '16',
       expected: '40',
     },
     {
       rule: 'MSL Curiosity: with no colony left it counts as a space without rewards',
-      options: {boardName: BoardName.TERRA_CIMMERIA_NOVA, coloniesExtension: true},
+      options: {boardName: BoardName.TERRA_CIMMERIA, expansions: {colonies: true}},
       bot: {megacredits: 20, noColonyLeft: true},
       loser: '16',
       expected: '25',
@@ -536,7 +540,7 @@ describe('MarsBotTilePlacer', () => {
 
   for (const run of [
     {rule: 'South Pole', options: {boardName: BoardName.HELLAS}, hex: '61'},
-    {rule: 'MSL Curiosity', options: {boardName: BoardName.TERRA_CIMMERIA_NOVA, coloniesExtension: true}, hex: '16'},
+    {rule: 'MSL Curiosity', options: {boardName: BoardName.TERRA_CIMMERIA, expansions: {colonies: true}}, hex: '16'},
   ] as const) {
     it('offers MarsBot the hex that costs M€ even when it cannot pay, but not the human: ' + run.rule, () => {
       const [soloGame, soloHuman] = testGame(1, {...run.options, automa: true});
@@ -591,7 +595,7 @@ describe('MarsBotTilePlacer', () => {
     },
     {
       rule: 'North Pole: raises the temperature and costs 4 M€',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       hex: '33',
       bot: {megacredits: 6},
       expected: {
@@ -601,7 +605,7 @@ describe('MarsBotTilePlacer', () => {
     },
     {
       rule: 'North Pole: costs nothing when the temperature does not rise',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       hex: '33',
       bot: {megacredits: 6, swallows: true},
       expected: {
@@ -611,7 +615,7 @@ describe('MarsBotTilePlacer', () => {
     },
     {
       rule: 'MSL Curiosity: places a colony and costs 5 M€',
-      options: {boardName: BoardName.TERRA_CIMMERIA_NOVA, coloniesExtension: true},
+      options: {boardName: BoardName.TERRA_CIMMERIA, expansions: {colonies: true}},
       hex: '16',
       bot: {megacredits: 7},
       expected: {
@@ -621,7 +625,7 @@ describe('MarsBotTilePlacer', () => {
     },
     {
       rule: 'MSL Curiosity: costs nothing when no colony is placed',
-      options: {boardName: BoardName.TERRA_CIMMERIA_NOVA, coloniesExtension: true},
+      options: {boardName: BoardName.TERRA_CIMMERIA, expansions: {colonies: true}},
       hex: '16',
       bot: {megacredits: 7, swallows: true},
       expected: {
@@ -631,7 +635,7 @@ describe('MarsBotTilePlacer', () => {
     },
     {
       rule: 'Viking: gives 1 M€ for its delegate icon with Turmoil',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA, turmoilExtension: true},
+      options: {boardName: BoardName.VASTITAS_BOREALIS, expansions: {turmoil: true}},
       hex: '28',
       bot: {megacredits: 3},
       expected: {
@@ -642,7 +646,7 @@ describe('MarsBotTilePlacer', () => {
     },
     {
       rule: 'Viking: gives nothing without Turmoil',
-      options: {boardName: BoardName.VASTITAS_BOREALIS_NOVA},
+      options: {boardName: BoardName.VASTITAS_BOREALIS},
       hex: '28',
       bot: {megacredits: 3},
       expected: {

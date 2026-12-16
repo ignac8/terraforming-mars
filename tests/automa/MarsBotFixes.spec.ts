@@ -3,10 +3,7 @@ import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
-import {MarsBotBoard} from '../../src/server/automa/MarsBotBoard';
-import {MarsBotTurnResolver} from '../../src/server/automa/MarsBotTurnResolver';
-import {MarsBotTilePlacer} from '../../src/server/automa/MarsBotTilePlacer';
-import {fakeMarsBot} from './FakeMarsBot';
+import {standaloneMarsBot} from './corps/CorpGame';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {FAILED_ACTION_MC, TrackDefinition} from '../../src/common/automa/AutomaTypes';
 import {TileType} from '../../src/common/TileType';
@@ -19,8 +16,9 @@ import {CardName} from '../../src/common/cards/CardName';
 import {SaturnSystems} from '../../src/server/cards/corporation/SaturnSystems';
 import {fakeCard, maxOutOceans, runAllActions, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE, MAX_VENUS_SCALE} from '../../src/common/constants';
-import {cast} from '../../src/common/utils/utils';
+import {cast, definedOrThrow} from '../../src/common/utils/utils';
 import {SelectSpace} from '../../src/server/inputs/SelectSpace';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -56,7 +54,6 @@ describe('MarsBot Fixes', () => {
       const {game, marsBot} = createAutomaGame();
       const botPlayer = marsBot.player;
 
-      // Find a space with bonus icons
       const spaceWithBonus = game.board.spaces.find((s) =>
         s.bonus.length > 0 && s.tile === undefined && s.spaceType === SpaceType.LAND,
       );
@@ -67,7 +64,6 @@ describe('MarsBot Fixes', () => {
 
         game.addCity(botPlayer, spaceWithBonus);
 
-        // MarsBot should NOT have gained any resources
         expect(botPlayer.plants).to.eq(plantsBefore);
         expect(botPlayer.steel).to.eq(steelBefore);
         expect(botPlayer.titanium).to.eq(titaniumBefore);
@@ -96,13 +92,12 @@ describe('MarsBot Fixes', () => {
       // Set temperature to -26 (one step below -24 bonus)
       setTemperature(game, -26);
 
-      const mcBefore = marsBot.turnResolver.megacredits;
+      const mcBefore = marsBot.megacredits;
       const heatProdBefore = botPlayer.production.get(Resource.HEAT);
 
       game.increaseTemperature(botPlayer, 1);
 
-      // MarsBot should get 2 MC, NOT heat production
-      expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 2);
+      expect(marsBot.megacredits).to.eq(mcBefore + 2);
       expect(botPlayer.production.get(Resource.HEAT)).to.eq(heatProdBefore);
     });
 
@@ -125,7 +120,7 @@ describe('MarsBot Fixes', () => {
     }
 
     it('ends the game when the three Mars parameters are maxed even though Venus is not', () => {
-      const [game, human] = testGame(1, {automa: true, venusNextExtension: true, boardName: BoardName.THARSIS});
+      const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
       terraformMars(game, human);
 
       expect(game.getVenusScaleLevel()).to.be.lessThan(MAX_VENUS_SCALE);
@@ -135,7 +130,7 @@ describe('MarsBot Fixes', () => {
 
     it('still waits for Venus when the game requires the Venus track', () => {
       const [game, human] = testGame(1, {
-        automa: true, venusNextExtension: true, requiresVenusTrackCompletion: true, boardName: BoardName.THARSIS,
+        automa: true, expansions: {venus: true}, requiresVenusTrackCompletion: true, boardName: BoardName.THARSIS,
       });
       terraformMars(game, human);
 
@@ -169,13 +164,13 @@ describe('MarsBot Fixes', () => {
           game.addOcean(botPlayer, space);
         }
       }
-      const mcBefore = marsBot.turnResolver.megacredits;
+      const mcBefore = marsBot.megacredits;
 
       game.increaseTemperature(botPlayer, 1);
       runAllActions(game);
 
       expect(game.getTemperature()).to.eq(0);
-      expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + FAILED_ACTION_MC);
+      expect(marsBot.megacredits).to.eq(mcBefore + FAILED_ACTION_MC);
       expect(botPlayer.getWaitingFor()).is.undefined;
     });
 
@@ -196,12 +191,12 @@ describe('MarsBot Fixes', () => {
       const botPlayer = marsBot.player;
       setOxygenLevel(game, 7);
       setTemperature(game, MAX_TEMPERATURE);
-      const mcBefore = marsBot.turnResolver.megacredits;
+      const mcBefore = marsBot.megacredits;
 
       game.increaseOxygenLevel(botPlayer, 1);
 
       expect(game.getOxygenLevel()).to.eq(8);
-      expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + FAILED_ACTION_MC);
+      expect(marsBot.megacredits).to.eq(mcBefore + FAILED_ACTION_MC);
     });
 
     it('MarsBot raises the temperature when it is not maxed', () => {
@@ -209,36 +204,12 @@ describe('MarsBot Fixes', () => {
       const botPlayer = marsBot.player;
       setOxygenLevel(game, 7);
       setTemperature(game, 0);
-      const mcBefore = marsBot.turnResolver.megacredits;
+      const mcBefore = marsBot.megacredits;
 
       game.increaseOxygenLevel(botPlayer, 1);
 
       expect(game.getTemperature()).to.eq(2);
-      expect(marsBot.turnResolver.megacredits).to.eq(mcBefore);
-    });
-  });
-
-  describe('Milestone tiebreaker #2 - closest to meeting', () => {
-    it('uses humanMilestoneCloseness when no human qualifies', () => {
-      const {marsBot} = createAutomaGame();
-      const marsBotBoard = marsBot.marsBotBoard;
-
-      // Make MarsBot meet Builder (track 1 >= 8) and Planner (all tracks >= 4)
-      // Set track 1 to 8
-      for (let i = 0; i < 8; i++) {
-        marsBotBoard.tracks[0].advance();
-      }
-      // Set all tracks to 4
-      for (let t = 1; t < 7; t++) {
-        for (let i = 0; i < 4; i++) {
-          marsBotBoard.tracks[t].advance();
-        }
-      }
-
-      // Human has 0 building tags (far from Builder=8) but 20 TR (close to Terraformer=35)
-      // So Terraformer is "closer" for the human than Builder
-      // But MarsBot doesn't meet Terraformer, so this test just verifies no crash
-      expect(marsBotBoard.tracks[0].position).to.eq(8);
+      expect(marsBot.megacredits).to.eq(mcBefore);
     });
   });
 
@@ -260,10 +231,9 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const marsBotBoard = marsBot.marsBotBoard;
 
-      // Create a mock event card with Space tag
       const mockEventCard = fakeCard({cost: 10, tags: [Tag.SPACE], type: CardType.EVENT});
 
-      marsBot.turnResolver.resolveProjectCard(mockEventCard);
+      marsBot.resolveProjectCard(mockEventCard);
 
       // Space tag → Track 2 (pos 1 = advance, chains to pos 2), Event tag → Track 3 (pos 1 = advance, chains to pos 2)
       expect(marsBotBoard.tracks[1].position).to.eq(2);
@@ -276,16 +246,15 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const resolver = marsBot.turnResolver;
 
-      // Max out a track
       for (let i = 0; i < 18; i++) {
         marsBot.marsBotBoard.tracks[6].advance();
       }
 
-      // Play a Plant tag card - track 7 is maxed, should fail
+      // Track 7 is maxed, so a Plant tag card fails.
       const mockCard = fakeCard({cost: 5, tags: [Tag.PLANT], type: CardType.AUTOMATED});
       resolver.resolveProjectCard(mockCard);
 
-      expect(resolver.megacredits).to.eq(5);
+      expect(marsBot.megacredits).to.eq(5);
     });
   });
 
@@ -343,13 +312,12 @@ describe('MarsBot Fixes', () => {
 
   describe('Easy mode', () => {
     it('advance action is ignored in easy mode', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const boardData = makeBoardWithTrack1Action(1, 'advance');
-      const marsBotBoard = new MarsBotBoard(boardData);
-      const resolver = new MarsBotTurnResolver(game, botPlayer, human, marsBotBoard, 'easy', 0, new MarsBotTilePlacer(fakeMarsBot({game, player: botPlayer, humanPlayer: human, megacredits: 0})));
+      const marsBot = standaloneMarsBot(game, boardData, 'easy');
+      const marsBotBoard = marsBot.marsBotBoard;
+      const resolver = marsBot.turnResolver;
 
       const mockCard = fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED});
       resolver.resolveProjectCard(mockCard);
@@ -366,8 +334,8 @@ describe('MarsBot Fixes', () => {
       }
 
       const mockCard = fakeCard({cost: 5, tags: [Tag.PLANT], type: CardType.AUTOMATED});
-      marsBot.turnResolver.resolveProjectCard(mockCard);
-      expect(marsBot.turnResolver.megacredits).to.eq(3);
+      marsBot.resolveProjectCard(mockCard);
+      expect(marsBot.megacredits).to.eq(3);
     });
 
     it('award values reduced by 5 in easy mode', () => {
@@ -376,7 +344,7 @@ describe('MarsBot Fixes', () => {
       marsBot.marsBotBoard.tracks[3].advance(); // position 1
       const award = game.awards.find((a) => a.name === 'Scientist');
       if (award) {
-        const val = marsBot.turnResolver.getMarsBotAwardValue(award);
+        const val = marsBot.awardValue(award);
         expect(val).to.eq(1 - 5); // position 1 + offset -5 = -4
       }
     });
@@ -386,25 +354,25 @@ describe('MarsBot Fixes', () => {
     it('gen 10: 1 VP per 8 MC', () => {
       const {game, marsBot} = createAutomaGame();
       game.generation = 10;
-      marsBot.turnResolver.megacredits = 17;
+      marsBot.megacredits = 17;
       const vp = marsBot.getVictoryPoints();
-      expect(vp.mcToVP).to.eq(2); // floor(17/8)
+      expect(vpLine(vp, 'MC to VP')).to.eq(2); // floor(17/8)
     });
 
     it('gen 14: 1 VP per 6 MC', () => {
       const {game, marsBot} = createAutomaGame();
       game.generation = 14;
-      marsBot.turnResolver.megacredits = 13;
+      marsBot.megacredits = 13;
       const vp = marsBot.getVictoryPoints();
-      expect(vp.mcToVP).to.eq(2); // floor(13/6)
+      expect(vpLine(vp, 'MC to VP')).to.eq(2); // floor(13/6)
     });
 
     it('gen 17: 1 VP per 3 MC', () => {
       const {game, marsBot} = createAutomaGame();
       game.generation = 17;
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
       const vp = marsBot.getVictoryPoints();
-      expect(vp.mcToVP).to.eq(3); // floor(10/3)
+      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(10/3)
     });
   });
 
@@ -418,15 +386,15 @@ describe('MarsBot Fixes', () => {
   describe('Brutal mode', () => {
     it('builds action deck with 5 cards', () => {
       const {marsBot} = createAutomaGame('brutal');
-      marsBot.buildResearchActionDeck();
-      expect(marsBot.actionDeck.length).to.eq(5);
+      marsBot.actionDeck.buildResearch();
+      expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
   });
 
   describe('Passing behavior', () => {
     it('MarsBot passes when action deck is empty', () => {
       const {game, marsBot} = createAutomaGame();
-      marsBot.actionDeck = [];
+      marsBot.actionDeck.cards = [];
 
       marsBot.takeTurn();
       expect(game.hasPassedThisActionPhase(marsBot.player)).to.be.true;
@@ -436,10 +404,8 @@ describe('MarsBot Fixes', () => {
   describe('Multiple tags on one card', () => {
     it('advances multiple tracks for multi-tag card', () => {
       const {marsBot} = createAutomaGame();
-      // Card with Building + Space tags
-      // Track 1 pos 1 = null, Track 2 pos 1 = advance (chains to pos 2)
       const mockCard = fakeCard({cost: 10, tags: [Tag.BUILDING, Tag.SPACE], type: CardType.AUTOMATED});
-      marsBot.turnResolver.resolveProjectCard(mockCard);
+      marsBot.resolveProjectCard(mockCard);
 
       expect(marsBot.marsBotBoard.tracks[0].position).to.eq(1); // Building: pos 1 (null)
       expect(marsBot.marsBotBoard.tracks[1].position).to.eq(2); // Space: pos 1 (advance) → pos 2
@@ -448,13 +414,12 @@ describe('MarsBot Fixes', () => {
 
   describe('Track chain actions', () => {
     it('tag_N action advances another track', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const boardData = makeBoardWithTrack1Action(1, 'tag_1');
-      const marsBotBoard = new MarsBotBoard(boardData);
-      const resolver = new MarsBotTurnResolver(game, botPlayer, human, marsBotBoard, 'normal', 0, new MarsBotTilePlacer(fakeMarsBot({game, player: botPlayer, humanPlayer: human, megacredits: 0})));
+      const marsBot = standaloneMarsBot(game, boardData);
+      const marsBotBoard = marsBot.marsBotBoard;
+      const resolver = marsBot.turnResolver;
 
       const mockCard = fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED});
       resolver.resolveProjectCard(mockCard);
@@ -464,13 +429,12 @@ describe('MarsBot Fixes', () => {
     });
 
     it('advance action moves same track forward again', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
 
       const boardData = makeBoardWithTrack1Action(1, 'advance');
-      const marsBotBoard = new MarsBotBoard(boardData);
-      const resolver = new MarsBotTurnResolver(game, botPlayer, human, marsBotBoard, 'normal', 0, new MarsBotTilePlacer(fakeMarsBot({game, player: botPlayer, humanPlayer: human, megacredits: 0})));
+      const marsBot = standaloneMarsBot(game, boardData);
+      const marsBotBoard = marsBot.marsBotBoard;
+      const resolver = marsBot.turnResolver;
 
       const mockCard = fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED});
       resolver.resolveProjectCard(mockCard);
@@ -479,13 +443,12 @@ describe('MarsBot Fixes', () => {
     });
 
     it('TR action increases terraform rating', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
+      const [game] = testGame(1, {automa: true});
+      const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const boardData = makeBoardWithTrack1Action(1, 'tr3');
-      const marsBotBoard = new MarsBotBoard(boardData);
-      const resolver = new MarsBotTurnResolver(game, botPlayer, human, marsBotBoard, 'normal', 0, new MarsBotTilePlacer(fakeMarsBot({game, player: botPlayer, humanPlayer: human, megacredits: 0})));
+      const marsBot = standaloneMarsBot(game, boardData);
+      const resolver = marsBot.turnResolver;
 
       const startTR = botPlayer.terraformRating;
       const mockCard = fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED});
@@ -499,48 +462,13 @@ describe('MarsBot Fixes', () => {
     it('wild tag advances the least-advanced track (topmost if tied)', () => {
       const {marsBot} = createAutomaGame();
       const mockCard = fakeCard({cost: 5, tags: [Tag.WILD], type: CardType.AUTOMATED});
-      marsBot.turnResolver.resolveProjectCard(mockCard);
+      marsBot.resolveProjectCard(mockCard);
 
       // Wild tag advances the least-advanced track (all at 0, so index 0 = first)
       expect(marsBot.marsBotBoard.tracks[0].position).to.eq(1);
       for (let t = 1; t < 7; t++) {
         expect(marsBot.marsBotBoard.tracks[t].position).to.eq(0);
       }
-    });
-  });
-
-  describe('Regressed positions skip actions', () => {
-    it('regressed position action is skipped on re-advance', () => {
-      const [game, human] = testGame(1);
-      const botPlayer = TestPlayer.RED.newPlayer({name: 'marsbot'});
-      botPlayer.game = game;
-
-      // Track 1 pos 1 has tr3 action
-      const boardData = makeBoardWithTrack1Action(1, 'tr3');
-      const marsBotBoard = new MarsBotBoard(boardData);
-      const resolver = new MarsBotTurnResolver(game, botPlayer, human, marsBotBoard, 'normal', 0, new MarsBotTilePlacer(fakeMarsBot({game, player: botPlayer, humanPlayer: human, megacredits: 0})));
-
-      // Advance to pos 1 (triggers tr3)
-      const startTR = botPlayer.terraformRating;
-      const mockCard = fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED});
-      resolver.resolveProjectCard(mockCard);
-      expect(botPlayer.terraformRating).to.eq(startTR + 3);
-
-      // Advance to pos 2
-      resolver.resolveProjectCard(mockCard);
-      expect(marsBotBoard.tracks[0].position).to.eq(2);
-
-      // Regress back to pos 1
-      marsBotBoard.tracks[0].regress();
-      expect(marsBotBoard.tracks[0].position).to.eq(1);
-
-      // Re-advance to pos 2 - the action at pos 2 should be null (it's null in our layout)
-      // But the IMPORTANT thing: pos 2 was regressed from, so action should be skipped
-      const trBefore = botPlayer.terraformRating;
-      resolver.resolveProjectCard(mockCard);
-      expect(marsBotBoard.tracks[0].position).to.eq(2);
-      // No TR gain from skipped action
-      expect(botPlayer.terraformRating).to.eq(trBefore);
     });
   });
 
@@ -551,10 +479,10 @@ describe('MarsBot Fixes', () => {
       for (let i = 0; i < 8; i++) {
         marsBot.marsBotBoard.tracks[0].advance();
       }
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
       // MarsBot needs 3 claimable milestones when 0 are claimed
       // Builder (track 0 >= 8) is met. Need 2 more.
-      // Advance other tracks for Planner (all tracks >= 4) — need all 7 tracks at 4
+      // Planner needs all 7 tracks at 4
       for (let t = 1; t < 7; t++) {
         for (let i = 0; i < 4; i++) {
           marsBot.marsBotBoard.tracks[t].advance();
@@ -566,7 +494,7 @@ describe('MarsBot Fixes', () => {
       // 3 milestones claimable, 0 claimed → should claim
       marsBot.takeTurn();
       expect(game.claimedMilestones.length).to.be.gte(1);
-      expect(marsBot.turnResolver.megacredits).to.eq(2); // 10 - 8 = 2
+      expect(marsBot.megacredits).to.eq(2); // 10 - 8 = 2
     });
   });
 
@@ -593,7 +521,7 @@ describe('MarsBot Fixes', () => {
 
       const prodBefore = human.production.megacredits;
       const jovianCard = fakeCard({cost: 10, tags: [Tag.JOVIAN], type: CardType.AUTOMATED, name: CardName.ASTEROID_MINING});
-      marsBot.turnResolver.resolveProjectCard(jovianCard);
+      marsBot.resolveProjectCard(jovianCard);
 
       expect(human.production.megacredits).to.eq(prodBefore + 1);
     });

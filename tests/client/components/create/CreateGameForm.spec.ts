@@ -278,9 +278,9 @@ describe('CreateGameForm', () => {
   });
 
   for (const run of [
-    {boards: [BoardName.VASTITAS_BOREALIS, BoardName.HELLAS, BoardName.ARABIA_TERRA], expected: [BoardName.HELLAS]},
+    {boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.HELLAS, BoardName.ARABIA_TERRA], expected: [BoardName.HELLAS]},
     {boards: [BoardName.AMAZONIS_PLANITIA, BoardName.ARABIA_TERRA], expected: [BoardName.AMAZONIS_PLANITIA]},
-    {boards: [BoardName.VASTITAS_BOREALIS, BoardName.ARABIA_TERRA], expected: [BoardName.THARSIS]},
+    {boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.ARABIA_TERRA], expected: [BoardName.THARSIS]},
   ] as const) {
     it(`enabling automa keeps only the selected MarsBot boards ${JSON.stringify(run)}`, async () => {
       const wrapper = shallowMount(CreateGameForm, {...globalConfig});
@@ -604,6 +604,26 @@ describe('CreateGameForm', () => {
     expect(wrapper.find('.create-game-custom-preludes-warning').exists()).is.true;
   });
 
+  for (const run of [
+    {expansion: 'deltaProject', expected: false},
+    {expansion: 'prelude2', expected: true},
+  ]) {
+    it('updates the Prelude checkbox when enabling an expansion ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      await wrapper.get<HTMLInputElement>('#allOfficialExpansions-checkbox').setValue(false);
+      const prelude = wrapper.get<HTMLInputElement>('#prelude-checkbox');
+      expect(prelude.element.checked).eq(false);
+
+      const expansion = wrapper.get<HTMLInputElement>(`#${run.expansion}-checkbox`);
+      await expansion.setValue(true);
+
+      expect(expansion.element.checked).eq(true);
+      expect(prelude.element.checked).eq(run.expected);
+    });
+  }
+
   it('replaces a cleared escape velocity field with its default', async () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,
@@ -622,4 +642,46 @@ describe('CreateGameForm', () => {
       penaltyVPPerPeriod: 1,
     });
   });
+
+  it('disables Create game for a game that requires login until Test finds a login', async () => {
+    const originalFetch = global.fetch;
+    let profile: object = {success: true, requireLoginEnabled: true};
+    global.fetch = (() => Promise.resolve(new Response(JSON.stringify(profile)))) as typeof fetch;
+
+    try {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const createGameButton = () => wrapper.findAllComponents({name: 'AppButton'}).find((button) => button.props('title') === 'Create game');
+
+      wrapper.vm.experiment.auth = true;
+      await wrapper.vm.testLogin();
+      await wrapper.vm.$nextTick();
+      expect(createGameButton()?.props('disabled')).is.true;
+
+      profile = {success: true, requireLoginEnabled: true, _user: {userid: 'alice'}};
+      await wrapper.vm.testLogin();
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.loggedInUser).eq('alice');
+      expect(createGameButton()?.props('disabled')).is.false;
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('hides player names and handicaps for a game that requires login', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    expect(wrapper.find('.create-game-player-name').exists()).is.true;
+    expect(wrapper.find('.player-handicap').exists()).is.true;
+
+    wrapper.vm.requireLoginEnabled = true;
+    wrapper.vm.experiment.auth = true;
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('.create-game-player-name').exists()).is.false;
+    expect(wrapper.find('.player-handicap').exists()).is.false;
+  });
 });
+

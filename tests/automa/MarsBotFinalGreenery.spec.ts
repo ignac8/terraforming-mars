@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {testGame} from '../TestGame';
+import {testGame, TestGameOptions} from '../TestGame';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {Luna} from '../../src/server/colonies/Luna';
@@ -9,7 +9,6 @@ import {BoardName} from '../../src/common/boards/BoardName';
 import {SpaceBonus} from '../../src/common/boards/SpaceBonus';
 import {Phase} from '../../src/common/Phase';
 import {FAILED_ACTION_MC, getAutomaMaxGeneration} from '../../src/common/automa/AutomaTypes';
-import {GameOptions} from '../../src/server/game/GameOptions';
 import {CardName} from '../../src/common/cards/CardName';
 import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
 import {MAX_TEMPERATURE} from '../../src/common/constants';
@@ -19,14 +18,14 @@ import {Space} from '../../src/server/boards/Space';
 // Once the game is decided, the final greeneries are only worth their VP: the special hexes give
 // nothing, and nothing overflows on the Shipping Board.
 describe('MarsBot final greenery', () => {
-  function setup(boardName: BoardName, options: Partial<GameOptions> = {}): {game: IGame, marsBot: MarsBot} {
+  function setup(boardName: BoardName, options: Partial<TestGameOptions> = {}): {game: IGame, marsBot: MarsBot} {
     const [game] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName, ...options});
     return {game, marsBot: game.automaHooks!.marsBot};
   }
 
   /** The state placeFinalGreeneries runs in: the last generation's production phase. */
   function endGame(game: IGame): void {
-    game.generation = getAutomaMaxGeneration(game.gameOptions.preludeExtension, game.gameOptions.boardName);
+    game.generation = getAutomaMaxGeneration(game.gameOptions.expansions.prelude, game.gameOptions.boardName);
     game.phase = Phase.PRODUCTION;
     expect(game.isDoneWithFinalProduction()).is.true;
   }
@@ -34,7 +33,7 @@ describe('MarsBot final greenery', () => {
   it('does not trigger the Hellas south pole', () => {
     const {game, marsBot} = setup(BoardName.HELLAS);
     const southPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.OCEAN))!;
-    marsBot.turnResolver.megacredits = 10;
+    marsBot.megacredits = 10;
     endGame(game);
     const tr = marsBot.player.terraformRating;
 
@@ -42,34 +41,34 @@ describe('MarsBot final greenery', () => {
 
     expect(game.board.getOceanSpaces()).has.length(0);
     expect(marsBot.player.terraformRating).to.eq(tr);
-    expect(marsBot.turnResolver.megacredits).to.eq(10);
+    expect(marsBot.megacredits).to.eq(10);
   });
 
   it('does not trigger the Vastitas Borealis north pole', () => {
-    const {game, marsBot} = setup(BoardName.VASTITAS_BOREALIS_NOVA);
-    const northPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE_4MC))!;
-    marsBot.turnResolver.megacredits = 10;
+    const {game, marsBot} = setup(BoardName.VASTITAS_BOREALIS);
+    const northPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.TEMPERATURE))!;
+    marsBot.megacredits = 10;
     endGame(game);
     const temperature = game.getTemperature();
 
     game.addGreenery(marsBot.player, northPole, false);
 
     expect(game.getTemperature()).to.eq(temperature);
-    expect(marsBot.turnResolver.megacredits).to.eq(10);
+    expect(marsBot.megacredits).to.eq(10);
   });
 
   describe('on Terra Cimmeria with Colonies', () => {
     let game: IGame;
     let marsBot: MarsBot;
     beforeEach(() => {
-      ({game, marsBot} = setup(BoardName.TERRA_CIMMERIA_NOVA, {coloniesExtension: true}));
+      ({game, marsBot} = setup(BoardName.TERRA_CIMMERIA, {expansions: {colonies: true}}));
       game.colonies = [new Luna(), new Ceres()];
       game.colonies.forEach((colony) => colony.isActive = true);
     });
 
     it('builds no colony on MSL Curiosity and advances no track', () => {
       const msl = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.COLONY))!;
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
       marsBot.shippingBoard.storage.set(ColonyName.LUNA, 4);
       marsBot.shippingBoard.storage.set(ColonyName.CERES, 4);
       endGame(game);
@@ -77,28 +76,29 @@ describe('MarsBot final greenery', () => {
 
       game.addGreenery(marsBot.player, msl, false);
 
-      expect(game.colonies.map((colony) => colony.colonies.length)).deep.eq([0, 0]);
+      const colonyCounts = game.colonies.map((colony) => colony.colonies.length);
+      expect(colonyCounts).deep.eq([0, 0]);
       expect(marsBot.marsBotBoard.tracks.map((track) => track.position)).deep.eq(tracks);
-      expect(marsBot.turnResolver.megacredits).to.eq(10);
+      expect(marsBot.megacredits).to.eq(10);
     });
 
     it('still builds the colony during the action phase', () => {
       const msl = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.COLONY))!;
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
       game.phase = Phase.ACTION;
       expect(game.isDoneWithFinalProduction()).is.false;
 
       game.addGreenery(marsBot.player, msl, false);
 
       expect(game.colonies.flatMap((colony) => colony.colonies)).has.length(1);
-      expect(marsBot.turnResolver.megacredits).to.eq(5);
+      expect(marsBot.megacredits).to.eq(5);
     });
 
     it('stops the Shipping Board overflowing', () => {
       endGame(game);
       const tracks = marsBot.marsBotBoard.tracks.map((track) => track.position);
 
-      marsBot.shippingBoard.add(ColonyName.CERES, 5, marsBot);
+      marsBot.shippingBoard.add(ColonyName.CERES, 5);
 
       expect(marsBot.shippingBoard.get(ColonyName.CERES)).to.eq(5);
       expect(marsBot.marsBotBoard.tracks.map((track) => track.position)).deep.eq(tracks);
@@ -108,7 +108,7 @@ describe('MarsBot final greenery', () => {
       game.phase = Phase.ACTION;
       const tracks = marsBot.marsBotBoard.tracks.map((track) => track.position);
 
-      marsBot.shippingBoard.add(ColonyName.CERES, 5, marsBot);
+      marsBot.shippingBoard.add(ColonyName.CERES, 5);
 
       expect(marsBot.shippingBoard.get(ColonyName.CERES)).to.eq(0);
       expect(marsBot.marsBotBoard.tracks.map((track) => track.position)).not.deep.eq(tracks);
@@ -118,7 +118,7 @@ describe('MarsBot final greenery', () => {
   it('counts a special hex as a space without rewards in the tiebreak', () => {
     const {game, marsBot} = setup(BoardName.HELLAS);
     const southPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.OCEAN))!;
-    marsBot.turnResolver.megacredits = 10;
+    marsBot.megacredits = 10;
     const placer = marsBot.turnResolver.tilePlacer;
     const icons = (): number => placer['iconCount'](southPole);
     game.phase = Phase.ACTION;
@@ -133,14 +133,14 @@ describe('MarsBot final greenery', () => {
     // Tharsis Earth track: #12 is a greenery icon
     const EARTH = 5;
 
-    function finalGreenery(corp: CardName | undefined, options: Partial<GameOptions> = {}) {
+    function finalGreenery(corp: CardName | undefined, options: Partial<TestGameOptions> = {}) {
       const {game, marsBot} = setup(BoardName.THARSIS, options);
       if (corp !== undefined) {
         marsBot.setCorpAndSetup(getMarsBotCorp(corp)!);
       }
       marsBot.marsBotBoard.tracks[EARTH].position = 11;
       endGame(game);
-      const mc = marsBot.turnResolver.megacredits;
+      const mc = marsBot.megacredits;
       let placed: Space | undefined;
       const placer = marsBot.turnResolver.tilePlacer;
       const find = placer.findGreenerySpace.bind(placer);
@@ -148,13 +148,13 @@ describe('MarsBot final greenery', () => {
       return {game, marsBot, mc, placementMc: () => placer.getTotalPlacementMC(placed!)};
     }
 
-    it('fires Teractor\'s Earth track cube', () => {
+    it("fires Teractor's Earth track cube", () => {
       const {marsBot, mc, placementMc} = finalGreenery(CardName.TERACTOR);
 
       marsBot.placeFinalGreeneries();
 
       expect(marsBot.marsBotBoard.tracks[EARTH].position).to.eq(12);
-      expect(marsBot.turnResolver.megacredits).to.eq(mc + placementMc() + 2);
+      expect(marsBot.megacredits).to.eq(mc + placementMc() + 2);
     });
 
     it('skips the corp cubes with automaFinalGreeneryNoCorpEffects', () => {
@@ -163,19 +163,19 @@ describe('MarsBot final greenery', () => {
       marsBot.placeFinalGreeneries();
 
       expect(marsBot.marsBotBoard.tracks[EARTH].position).to.eq(12);
-      expect(marsBot.turnResolver.megacredits).to.eq(mc + placementMc());
+      expect(marsBot.megacredits).to.eq(mc + placementMc());
     });
 
-    it('gains nothing from Helion\'s black cube with the temperature maxed', () => {
+    it("gains nothing from Helion's black cube with the temperature maxed", () => {
       const {game, marsBot, mc, placementMc} = finalGreenery(CardName.HELION);
       setTemperature(game, MAX_TEMPERATURE);
 
       marsBot.placeFinalGreeneries();
 
-      expect(marsBot.turnResolver.megacredits).to.eq(mc + placementMc());
+      expect(marsBot.megacredits).to.eq(mc + placementMc());
     });
 
-    it('does not chain into Manutech\'s extra advance (BGG 3385156)', () => {
+    it("does not chain into Manutech's extra advance (BGG 3385156)", () => {
       const {marsBot} = finalGreenery(CardName.MANUTECH);
 
       marsBot.placeFinalGreeneries();
@@ -190,20 +190,20 @@ describe('MarsBot final greenery', () => {
       marsBot.placeFinalGreeneries();
 
       expect(marsBot.marsBotBoard.tracks[EARTH].position).to.eq(11);
-      expect(marsBot.turnResolver.megacredits).to.eq(mc + FAILED_ACTION_MC);
+      expect(marsBot.megacredits).to.eq(mc + FAILED_ACTION_MC);
       expect(game.board.getGreeneries(marsBot.player)).to.have.length(0);
     });
   });
 
-  // Once the game has ended nothing chains: only the final greenery move itself advances a tracker
-  // (user decision, following BGG 3385156 and 3513998). Gains still happen.
+  // Once the game has ended nothing chains: only the final greenery move itself advances a tracker, though
+  // gains still happen (BGG 3385156 and 3513998).
   describe('no chains after the game has ended', () => {
     const ENERGY = 4;
     const PLANT = 6;
     const EVENT = 2;
 
     /** Every tracker at 0, so only `trackIndex` at `position` has a final greenery ahead (Tharsis). */
-    function finalGreeneryOn(corp: CardName, trackIndex: number, position: number, options: Partial<GameOptions> = {}) {
+    function finalGreeneryOn(corp: CardName, trackIndex: number, position: number, options: Partial<TestGameOptions> = {}) {
       const {game, marsBot} = setup(BoardName.THARSIS, options);
       marsBot.setCorpAndSetup(getMarsBotCorp(corp)!);
       marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
@@ -220,7 +220,7 @@ describe('MarsBot final greenery', () => {
       };
     }
 
-    it('Thorgate\'s white cube draws no card but still raises the temperature', () => {
+    it("Thorgate's white cube draws no card but still raises the temperature", () => {
       const {game, marsBot, tracks, played, deck, tr, temperature} = finalGreeneryOn(CardName.THORGATE, ENERGY, 9);
       const expected = tracks();
       expected[ENERGY] = 10;
@@ -237,7 +237,7 @@ describe('MarsBot final greenery', () => {
 
     for (const position of [2, 5]) {
       it(`Aridor's black cube at plant #${position + 1} does not advance the event track`, () => {
-        const {game, marsBot, tracks, tr} = finalGreeneryOn(CardName.ARIDOR, PLANT, position, {coloniesExtension: true});
+        const {game, marsBot, tracks, tr} = finalGreeneryOn(CardName.ARIDOR, PLANT, position, {expansions: {colonies: true}});
         const expected = tracks();
         expected[PLANT] = position + 1;
 

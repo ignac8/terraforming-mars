@@ -214,7 +214,7 @@ land on a Venus icon) cannot raise Venus again in the middle of the first raise.
 
 Lobbyists ("1–2 steps from a bonus or completion") reads these bonus steps from
 `game.globalParameterTracks`, not the standard-map constants (`isNearBonusStep` in
-`MarsBotBonusResolver`). Oxygen 8 % is not a bonus step here.
+`bonusCards/LobbyistsBase.ts`). Oxygen 8 % is not a bonus step here.
 
 Government Intervention's Venus raise across 16 % still builds the colony, or takes the Failed Action when no
 colony tile is left, and the corporation still reacts to it. The M€ gained from the colony (Europa's ocean, the
@@ -225,8 +225,9 @@ raises give MarsBot no rewards to the colony.
 
 ### 4.7 Colonies
 
-No change. The second fleet cube stays on Energy track space 9 (rule C-6); this board moves the Energy
-track at Tharsis' rate.
+The second fleet cube goes on Energy track space 10, not 9 (rule C-6); `tradeFleetCubeShift` in
+`marsBotMapRules` holds the one. The game runs about 2 generations longer, so on space 9 the fleet unlocks by
+game end in about 71 % of games against 55 % on a standard map; on space 10 it is about 56 %.
 
 ### 4.8 Turmoil
 
@@ -241,8 +242,8 @@ track at Tharsis' rate.
 ### 4.9 New bonus card: Corporate Competition (Amazonis)
 
 In code this is not a new card: every map's Corporate Competition runs through B08
-(`bonusCards/CorporateCompetitionMarsBot.ts`), which picks a push by award name in
-`MarsBotBonusResolver.tryHelperAction` (B09–B13 are enum values only). Collector, Constructor, Manufacturer
+(`bonusCards/CorporateCompetition.ts`), which picks a push by award name in
+`CorporateCompetition.tryHelperAction` (B09–B13 are enum values only). Collector, Constructor, Manufacturer
 and Venuphile use helpers the other maps share; Innovator and Physicist are this map's own:
 
 | Award | Push |
@@ -291,7 +292,7 @@ together would make the big map end faster than a standard one.
 
 - `src/server/automa` reads the map's maxima from `game.max.*` and uses no `constants.MAX_*`. With the
   standard-map maxima MarsBot would call temperature done at +8 °C and take Failed Actions.
-- The Lobbyists branches in `MarsBotBonusResolver.ts` ask `isNearBonusStep` whether a parameter is 1 to 2 steps
+- The Lobbyists checks in `bonusCards/LobbyistsBase.ts` ask `isNearBonusStep` whether a parameter is 1 to 2 steps
   from a bonus step or its maximum, from the map's own bonus tracks (4.6a) and the game's maxima.
 - The board is registered in `MARSBOT_BOARD_NAMES` (`src/common/automa/MarsBotBoards.ts`) and `MARSBOT_BOARDS`
   (`src/server/automa/boards/MarsBotBoards.ts`). `MARSBOT_BOARDS` holds one board per map, seven tracks;
@@ -305,7 +306,7 @@ together would make the big map end faster than a standard one.
 ## 6. Decisions the design left open
 
 - The per-map numbers live in one object per map, returned by `marsBotMapRules`: `extraGenerations` 2,
-  `generationShift` 1 and `turmoilTRExtra` 1 on this map, all 0 elsewhere. Manufacturer's −3 sits on the
+  `generationShift` 1, `turmoilTRExtra` 1 and `tradeFleetCubeShift` 1 on this map, all 0 elsewhere. Manufacturer's −3 sits on the
   award itself (`Manufacturer.marsBotScore`), not in that object.
 - The Turmoil harder variant also moves by one: MarsBot starts at 9 TR with the rulebook reduction and at 12
   with the harder one (4.8).

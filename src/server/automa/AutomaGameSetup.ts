@@ -25,11 +25,12 @@ import {AwardName} from '../../common/ma/AwardName';
 import {milestoneManifest} from '../milestones/Milestones';
 import {awardManifest} from '../awards/Awards';
 import {MAManifest} from '../ma/MAManifest';
-import {trackCubeKey} from './corpTrackCubes';
+import {MarsBotCorpTrackCubes} from './MarsBotCorpTrackCubes';
 
 /**
- * Handles automa-specific game setup and provides hooks into the game lifecycle.
- * This is the ONLY automa class that Game.ts needs to know about.
+ * Sets up the automa side of a game and hands `Game` the hooks into its lifecycle.
+ *
+ * It is the only automa class that `Game` needs to know about.
  */
 export class AutomaGameSetup {
   /**
@@ -49,48 +50,42 @@ export class AutomaGameSetup {
    * game would set up, like the delegates and the action deck.
    */
   public static setup(game: IGame, marsBotPlayer: IPlayer, humanPlayer: IPlayer, gameOptions: GameOptions, rng: Random, restoring: boolean): AutomaGameHooks {
-    const boardData = AutomaGameSetup.getBoardData(AutomaGameSetup.marsBotBoardName(gameOptions), gameOptions.venusNextExtension);
-    // T-2/T-14: Turmoil reduces MarsBot's starting TR by 10 (rulebook default) or by 7 (harder variant), and
-    // by one more on Amazonis Planitia.
+    const boardData = AutomaGameSetup.getBoardData(AutomaGameSetup.marsBotBoardName(gameOptions), gameOptions.expansions.venus);
+    // Turmoil reduces MarsBot's starting TR by 10 (rulebook C, p.6) or by 7, the harder variant (rulebook C, p.7),
+    // and by one more on Amazonis Planitia.
     const turmoilTRReduction = (gameOptions.automaTurmoilTRReduction ?? 10) + marsBotMapRules(gameOptions.boardName).turmoilTRExtra;
-    const startingTR = gameOptions.turmoilExtension ? MARSBOT_STARTING_TR - turmoilTRReduction : MARSBOT_STARTING_TR;
+    const startingTR = gameOptions.expansions.turmoil ? MARSBOT_STARTING_TR - turmoilTRReduction : MARSBOT_STARTING_TR;
     marsBotPlayer.setTerraformRating(startingTR);
 
-    // Override stock/production to intercept resource removal and production decrease
+    // The overrides intercept resource removal and production decreases.
     const marsBotStock = new MarsBotStock(marsBotPlayer);
     const marsBotProduction = new MarsBotProduction(marsBotPlayer);
-    const overridable = marsBotPlayer as {-readonly [K in 'stock' | 'production']: IPlayer[K]};
-    overridable.stock = marsBotStock;
-    overridable.production = marsBotProduction;
+    marsBotPlayer.setStock(marsBotStock);
+    marsBotPlayer.setProduction(marsBotProduction);
 
-    const marsBot = new MarsBot(game, marsBotPlayer, humanPlayer, boardData, gameOptions.automaDifficulty, rng, restoring);
+    const marsBot = new MarsBot(game, boardData, gameOptions.automaDifficulty, rng, restoring);
 
-    // Wire MarsBot reference into overridden stock/production
     marsBotStock.setMarsBot(marsBot);
     marsBotProduction.setMarsBot(marsBot);
 
-    // Override tag counting to use track positions instead of played cards
+    // MarsBot counts tags from its track positions, not from played cards.
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
 
-    // Add MarsBot to human's opponents so cards that target opponents can see MarsBot
-    (humanPlayer.opponents as Array<IPlayer>).push(marsBotPlayer);
+    // Cards that target opponents can then see MarsBot.
+    humanPlayer.addOpponent(marsBotPlayer);
 
-    // Wire MarsBot manager ref into turn resolver (for corp cube triggers)
-    marsBot.turnResolver.marsBotManager = marsBot;
-
-    // Only for new games, not deserialization
     if (!restoring) {
-      // T-1: Add MarsBot's 7 delegates to the reserve (Turmoil setup)
-      if (gameOptions.turmoilExtension && game.turmoil !== undefined) {
+      // MarsBot's 7 delegates go in the reserve (rulebook C, p.6).
+      if (gameOptions.expansions.turmoil && game.turmoil !== undefined) {
         game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
         game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
-        // T-15: Extra delegates seeded at setup for increased difficulty
+        // Extra delegates seeded at setup raise the difficulty (rulebook C, p.7).
         const setupDelegates = gameOptions.automaTurmoilSetupDelegates ?? 0;
         for (let i = 0; i < setupDelegates; i++) {
           AutomaGameSetup.placeExtraSetupDelegate(game, marsBotPlayer, rng);
         }
       }
-      marsBot.buildInitialActionDeck();
+      marsBot.actionDeck.buildInitial();
       AutomaGameSetup.activateColonyTiles(game);
       AutomaGameSetup.placeColonyCubes(game, marsBot);
       AutomaGameSetup.place2ndTradeFleetCube(game, marsBot);
@@ -100,18 +95,19 @@ export class AutomaGameSetup {
     return new AutomaGameHooks(game, marsBot);
   }
 
-  /** Force-disable unsupported expansions for automa games. Mutates gameOptions in place. */
+  /** Turns off the expansions an automa game doesn't support, changing `gameOptions` in place. */
   public static sanitizeGameOptions(gameOptions: GameOptions): void {
-    // coloniesExtension is supported — do not force-disable
-    // turmoilExtension is supported — do not force-disable
-    gameOptions.aresExtension = false;
-    gameOptions.moonExpansion = false;
-    gameOptions.pathfindersExpansion = false;
-    gameOptions.ceoExtension = false;
-    gameOptions.starWarsExpansion = false;
-    gameOptions.underworldExpansion = false;
-    gameOptions.communityCardsOption = false;
-    gameOptions.solarPhaseOption = false; // Venus Solar Phase Step 2 replaced by Government Intervention card
+    gameOptions.expansions = {
+      ...gameOptions.expansions,
+      ares: false,
+      moon: false,
+      pathfinders: false,
+      ceo: false,
+      starwars: false,
+      underworld: false,
+      community: false,
+    };
+    gameOptions.solarPhaseOption = false; // The Government Intervention card replaces Venus Solar Phase Step 2.
     // The alternate Venus board's bonuses and the Chairman's agenda choice would ask MarsBot to choose.
     gameOptions.altVenusBoard = false;
     gameOptions.politicalAgendasExtension = 'Standard';
@@ -149,10 +145,10 @@ export class AutomaGameSetup {
    */
   public static supportsMilestone(name: MilestoneName, gameOptions: GameOptions): boolean {
     const unsupported: Array<MilestoneName> = [];
-    if (!gameOptions.venusNextExtension) {
+    if (!gameOptions.expansions.venus) {
       unsupported.push('Planetologist', 'Trader', 'Tradesman');
     }
-    if (!gameOptions.turmoilExtension) {
+    if (!gameOptions.expansions.turmoil) {
       unsupported.push('Lobbyist');
     }
     return coveredByAutomaRules(name, milestoneManifest, MODULAR_MILESTONES, gameOptions) && !unsupported.includes(name);
@@ -167,15 +163,15 @@ export class AutomaGameSetup {
    * (`replaceUnsupportedAgainstMarsBot`).
    */
   public static supportsAward(name: AwardName, gameOptions: GameOptions): boolean {
-    if (name === 'Venuphile' && !gameOptions.venusNextExtension) {
+    if (name === 'Venuphile' && !gameOptions.expansions.venus) {
       return false;
     }
     return coveredByAutomaRules(name, awardManifest, MODULAR_AWARDS, gameOptions);
   }
 
-  /** Filter out cards not supported against MarsBot (e.g., Recession). */
+  /** Filters out the prelude cards not supported against MarsBot (Recession). */
   public static filterPreludeCards<T extends ICard>(cards: Array<T>, gameOptions: GameOptions): Array<T> {
-    if (gameOptions.prelude2Expansion) {
+    if (gameOptions.expansions.prelude2) {
       return cards.filter((c) => c.name !== CardName.RECESSION);
     }
     return cards;
@@ -191,7 +187,7 @@ export class AutomaGameSetup {
     return gameOptions.modularMA ? BoardName.THARSIS : gameOptions.boardName;
   }
 
-  /** Get the MarsBot board data for the selected map, with the Venus track last when Venus is in play. */
+  /** Gets the MarsBot board data for `boardName`, with the Venus track last when Venus is in play. */
   public static getBoardData(boardName: BoardName, venusEnabled: boolean): ReadonlyArray<TrackDefinition> {
     const board = MARSBOT_BOARDS[boardName];
     if (board === undefined) {
@@ -201,7 +197,7 @@ export class AutomaGameSetup {
   }
 
   /**
-   * C-1: Starts every colony tile in play active, Titan, Enceladus and Miranda included.
+   * Starts every colony tile in play active, Titan, Enceladus and Miranda included (rulebook C, p.4).
    *
    * Their trackers already sit on the second step.
    */
@@ -212,9 +208,9 @@ export class AutomaGameSetup {
   }
 
   /**
-   * The modular Pioneer milestone and Constructor award place colony cubes on MarsBot's tracks.
-   * When MarsBot reaches these positions, it loses 5 MC and builds a colony (if Colonies enabled).
-   * Utopia Planitia's own Pioneer has no cubes.
+   * Places the colony cubes of the modular Pioneer milestone and Constructor award on MarsBot's tracks.
+   *
+   * When MarsBot reaches one, it loses 5 M€ and builds a colony. Utopia Planitia's own Pioneer has no cubes.
    */
   private static placeColonyCubes(game: IGame, marsBot: MarsBot): void {
     const hasModularPioneer = game.milestones.some((m) => m.name === 'Pioneer') &&
@@ -237,52 +233,54 @@ export class AutomaGameSetup {
     ];
 
     for (const {trackIndex, position} of cubePositions) {
-      const key = trackCubeKey(trackIndex, position);
+      const key = MarsBotCorpTrackCubes.key(trackIndex, position);
       if (!marsBot.trackCubePositions.has(key)) {
         marsBot.trackCubePositions.set(key, {trackIndex, position, cubeType: 'black'});
       }
     }
 
     marsBot.hasColonyCubes = true;
-    marsBot.colonyCubePositions = new Set(cubePositions.map((c) => trackCubeKey(c.trackIndex, c.position)));
+    marsBot.colonyCubePositions = new Set(cubePositions.map((c) => MarsBotCorpTrackCubes.key(c.trackIndex, c.position)));
     game.log('MarsBot: colony cubes placed on tracks');
   }
 
   /**
-   * C-6: Place the 2nd Trade Fleet cube on space 9 of the Energy track.
-   * When triggered (C-27), MarsBot unlocks the 2nd trade fleet and Extended Shipping Lines.
+   * Places the 2nd Trade Fleet cube on the Energy track: space 9, or 10 on Amazonis Planitia (rulebook C, p.4).
+   *
+   * When triggered (rulebook C, p.6), MarsBot unlocks the 2nd trade fleet and Extended Shipping Lines.
    */
   private static place2ndTradeFleetCube(game: IGame, marsBot: MarsBot): void {
-    if (!game.gameOptions.coloniesExtension || marsBot.tradeFleetCubeKey === undefined) {
+    if (!game.gameOptions.expansions.colonies || marsBot.tradeFleetCubeKey === undefined) {
       return;
     }
     const key = marsBot.tradeFleetCubeKey;
     if (marsBot.trackCubePositions.has(key)) {
       return;
-    } // Already placed (shouldn't happen for new game)
-    // Parse trackIndex and position back from key
+    }
     const [trackStr, posStr] = key.split(':');
     const trackIndex = parseInt(trackStr);
     const position = parseInt(posStr);
     marsBot.trackCubePositions.set(key, {trackIndex, position, cubeType: 'white'});
-    game.log('MarsBot: 2nd Trade Fleet cube placed on Energy track position ${0} (C-6)', (b) => b.number(position));
+    game.log('MarsBot: 2nd Trade Fleet cube placed on Energy track position ${0}', (b) => b.number(position));
   }
 
   /**
-   * T-15: Flip a project card (discard it) and place 1 MarsBot delegate at a random party.
-   * Called during setup once per delegate in automaTurmoilSetupDelegates (0 to 2).
+   * Reveals a project card, discarding it, and places 1 MarsBot delegate in a random party (rulebook C, p.7).
+   *
+   * Setup calls it once per delegate in `automaTurmoilSetupDelegates` (0 to 2).
    */
   private static placeExtraSetupDelegate(game: IGame, marsBotPlayer: IPlayer, rng: Random): void {
     const turmoil = game.turmoil;
     if (turmoil === undefined) {
       return;
     }
-    // Flip a project card for randomness (T-15 rule: "flip a project deck card")
+    // The rulebook says to "flip a card from the project deck" for the randomness.
     const card = game.projectDeck.draw(game);
     if (card !== undefined) {
-      game.projectDeck.discardPile.push(card);
+      game.projectDeck.discard(card);
+      game.log('MarsBot reveals ${0} to place a delegate', (b) => b.card(card, {cost: true}));
     }
-    // Place 1 MarsBot delegate in a random party (only if reserve is non-empty)
+    // Without a delegate left in the reserve there is nothing to place.
     if (!turmoil.delegateReserve.has(marsBotPlayer)) {
       return;
     }
@@ -290,7 +288,7 @@ export class AutomaGameSetup {
     const randomIndex = rng.nextInt(parties.length);
     const party = parties[randomIndex];
     turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
-    game.log('MarsBot: extra setup delegate placed in ${0} (T-15)', (b) => b.partyName(party.name));
+    game.log('MarsBot: extra setup delegate placed in ${0}', (b) => b.partyName(party.name));
   }
 }
 
@@ -303,7 +301,7 @@ const MODULAR_MILESTONES: ReadonlyArray<MilestoneName> = [
   'Briber', 'Builder7', 'Coastguard', 'Diversifier', 'Ecologist', 'Energizer', 'Engineer', 'Farmer',
   'Fundraiser', 'Gardener', 'Generalist', 'Geologist', 'Hydrologist', 'Landshaper', 'Legend4', 'Lobbyist',
   'Mayor', 'Merchant', 'Metallurgist', 'Philantropist', 'Pioneer', 'Planetologist', 'Planner', 'Producer',
-  'Researcher', 'Rim Settler', 'Spacefarer4', 'Sponsor', 'Tactician4', 'Terran', 'Terran5', 'Thawer', 'Trader',
+  'Researcher', 'Rim Settler', 'Spacefarer', 'Sponsor', 'Tactician4', 'Terran', 'Terran5', 'Thawer', 'Trader',
   'Tycoon10',
 ];
 

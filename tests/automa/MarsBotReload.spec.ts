@@ -2,13 +2,13 @@ import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
-import {SerializedGame} from '../../src/server/SerializedGame';
+import {SerializedAutomaState, SerializedGame} from '../../src/server/SerializedGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {GlobalParameter} from '../../src/common/GlobalParameter';
 import {Phase} from '../../src/common/Phase';
-import {createBonusCard} from '../../src/server/automa/MarsBotBonusCard';
-import {BonusCardId} from '../../src/common/automa/AutomaTypes';
+import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
+import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {CardName} from '../../src/common/cards/CardName';
 import {Asteroid} from '../../src/server/cards/base/Asteroid';
 import {Research} from '../../src/server/cards/base/Research';
@@ -17,6 +17,13 @@ import {Tag} from '../../src/common/cards/Tag';
 import {loadSandboxGame} from '../../src/server/replay/sandbox';
 import {Thermalist} from '../../src/server/awards/Thermalist';
 import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
+import {Mine} from '../../src/server/cards/base/Mine';
+import {Tardigrades} from '../../src/server/cards/base/Tardigrades';
+import {InvasiveSpecies} from '../../src/server/automa/bonusCards/InvasiveSpecies';
+import {InterfaceHyperlink} from '../../src/server/automa/bonusCards/InterfaceHyperlink';
+import {MeteorShower} from '../../src/server/automa/bonusCards/MeteorShower';
+import {ResearchAndDevelopment} from '../../src/server/automa/bonusCards/ResearchAndDevelopment';
+import {ExpeditedConstruction} from '../../src/server/automa/bonusCards/ExpeditedConstruction';
 
 function createAutomaGame(): {game: IGame, marsBot: MarsBot} {
   const [game] = testGame(1, {
@@ -51,7 +58,7 @@ describe('MarsBotReload', () => {
   });
 
   // The bot player is rebuilt on load and saves hold no ocean bonus, so saves from before Lakefront set it load the same way
-  it('keeps Lakefront Resorts\' 3 M€ per adjacent ocean across a reload', () => {
+  it("keeps Lakefront Resorts' 3 M€ per adjacent ocean across a reload", () => {
     const {game, marsBot} = createAutomaGame();
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.LAKEFRONT_RESORTS)!);
     expect(marsBot.player.oceanBonus).to.eq(3);
@@ -171,9 +178,9 @@ describe('MarsBotReload', () => {
     expect(restoredSteps[GlobalParameter.VENUS]).eq(steps[GlobalParameter.VENUS]);
   });
 
-  it('keeps MarsBot\'s player markers across a reload', () => {
+  it("keeps MarsBot's player markers across a reload", () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot['bonusResolver'].resolve(createBonusCard(BonusCardId.B22_SETTLERS));
+    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.SETTLERS));
     const [id] = marsBot.markerSpaceIds;
 
     const restored = Game.deserialize(game.serialize());
@@ -183,7 +190,7 @@ describe('MarsBotReload', () => {
     expect(restored.board.getSpaceOrThrow(id).player).to.eq(restoredBot.player);
   });
 
-  it('saves MarsBot\'s corporation before the player\'s first action', () => {
+  it("saves MarsBot's corporation before the player's first action", () => {
     const [game, human] = testGame(1, {
       automa: true,
       automaCorpOption: true,
@@ -212,52 +219,59 @@ describe('MarsBotReload', () => {
   it('keeps the cards MarsBot resolved out of the project discard pile across a reload', () => {
     const {game, marsBot} = createAutomaGame();
     const asteroid = new Asteroid();
-    marsBot.turnResolver.resolveProjectCard(asteroid);
+    marsBot.resolveProjectCard(asteroid);
 
     const restored = Game.deserialize(game.serialize());
 
     const restoredBot = restored.automaHooks!.marsBot;
-    expect(restoredBot.playedProjectCards.map((c) => c.name)).deep.eq([CardName.ASTEROID]);
-    expect(restored.projectDeck.discardPile.map((c) => c.name)).does.not.include(CardName.ASTEROID);
+    const playedNames = restoredBot.playedProjectCards.map((card) => card.name);
+    const discardNames = restored.projectDeck.discardPile.map((card) => card.name);
+    expect(playedNames).deep.eq([CardName.ASTEROID]);
+    expect(discardNames).does.not.include(CardName.ASTEROID);
   });
 
   it('removes cards MarsBot played from the project discard pile in older saves', () => {
     const {game, marsBot} = createAutomaGame();
     const asteroid = new Asteroid();
-    marsBot.turnResolver.resolveProjectCard(asteroid);
+    marsBot.resolveProjectCard(asteroid);
     // Older saves also left the resolved card in the project discard pile
     game.projectDeck.discardPile.push(asteroid);
 
     const restored = Game.deserialize(game.serialize());
 
-    expect(restored.automaHooks!.marsBot.playedProjectCards.map((c) => c.name)).deep.eq([CardName.ASTEROID]);
-    expect(restored.projectDeck.discardPile.map((c) => c.name)).does.not.include(CardName.ASTEROID);
+    const playedNames = restored.automaHooks!.marsBot.playedProjectCards.map((card) => card.name);
+    const discardNames = restored.projectDeck.discardPile.map((card) => card.name);
+    expect(playedNames).deep.eq([CardName.ASTEROID]);
+    expect(discardNames).does.not.include(CardName.ASTEROID);
   });
 
   it('removes every card MarsBot played from the project piles in older saves', () => {
     const {game, marsBot} = createAutomaGame();
     const cards = [new Asteroid(), new Research()];
-    cards.forEach((card) => marsBot.turnResolver.resolveProjectCard(card));
+    cards.forEach((card) => marsBot.resolveProjectCard(card));
     game.projectDeck.discardPile.push(new Asteroid(), new Research());
 
     const restored = Game.deserialize(game.serialize());
 
-    const piles = [...restored.projectDeck.discardPile, ...restored.projectDeck.drawPile].map((c) => c.name);
-    expect(piles).does.not.include(CardName.ASTEROID);
-    expect(piles).does.not.include(CardName.RESEARCH);
+    const piles = [...restored.projectDeck.discardPile, ...restored.projectDeck.drawPile];
+    const pileNames = piles.map((card) => card.name);
+    expect(pileNames).does.not.include(CardName.ASTEROID);
+    expect(pileNames).does.not.include(CardName.RESEARCH);
   });
 
   it('removes cards MarsBot played from the project draw pile in older saves', () => {
     const {game, marsBot} = createAutomaGame();
     const asteroid = new Asteroid();
-    marsBot.turnResolver.resolveProjectCard(asteroid);
+    marsBot.resolveProjectCard(asteroid);
     // An older save may have reshuffled the resolved card into the draw pile
     game.projectDeck.drawPile.push(new Asteroid());
 
     const restored = Game.deserialize(game.serialize());
 
-    expect(restored.automaHooks!.marsBot.playedProjectCards.map((c) => c.name)).deep.eq([CardName.ASTEROID]);
-    expect(restored.projectDeck.drawPile.map((c) => c.name)).does.not.include(CardName.ASTEROID);
+    const playedNames = restored.automaHooks!.marsBot.playedProjectCards.map((card) => card.name);
+    const drawNames = restored.projectDeck.drawPile.map((card) => card.name);
+    expect(playedNames).deep.eq([CardName.ASTEROID]);
+    expect(drawNames).does.not.include(CardName.ASTEROID);
   });
 
   it('records the whole card when a corporation resolves only its first tag, and keeps it across a reload', () => {
@@ -282,19 +296,81 @@ describe('MarsBotReload', () => {
   });
 
   // A replay or a rewind loads the save and expects the same random draws from there on.
-  for (const [label, expansions] of [
-    ['base', {}],
-    ['Venus', {venusNextExtension: true}],
-    ['Colonies', {coloniesExtension: true}],
-    ['Venus and Colonies', {venusNextExtension: true, coloniesExtension: true}],
-  ] as const) {
-    it(`leaves the random generator where the save left it (${label})`, () => {
-      const [game] = testGame(1, {automa: true, automaDifficulty: 'easy', boardName: BoardName.THARSIS, ...expansions});
+  for (const run of [
+    {label: 'base', expansions: {}},
+    {label: 'Venus', expansions: {venus: true}},
+    {label: 'Colonies', expansions: {colonies: true}},
+    {label: 'Venus and Colonies', expansions: {venus: true, colonies: true}},
+  ]) {
+    it(`leaves the random generator where the save left it (${run.label})`, () => {
+      const [game] = testGame(1, {automa: true, automaDifficulty: 'easy', boardName: BoardName.THARSIS, expansions: run.expansions});
       // Nothing is re-entered on load.
       game.phase = Phase.END;
 
-      expect(loadSandboxGame(game.serialize()).rng.current).eq(game.rng.current);
-      expect(Game.deserialize(game.serialize()).rng.current).eq(game.rng.current);
+      const rng = game.rng.serialize();
+      expect(loadSandboxGame(game.serialize()).rng.serialize()).deep.eq(rng);
+      expect(Game.deserialize(game.serialize()).rng.serialize()).deep.eq(rng);
+    });
+  }
+
+  // MarsBot's part of a generation 6 save of a Hard game, written while the turn resolver held MarsBot's M€
+  const savedState: SerializedAutomaState = JSON.parse('{"trackPositions":[4,4,4,4,3,4,4],"trackRegressedPositions":[[],[],[],[],[],[],[]],"megacredits":25,"goesFirst":true,"difficulty":"hard","actionDeckCardNames":["Black Polar Dust","Wave Power","Nuclear Zone","B02"],"bonusDeck":{"drawPile":["Meteor Shower:automa"],"discardPile":["Research and Development:automa","Expedited Construction:automa","Overachievement:automa","Corporate Competition:automa"]},"neuralInstanceSpaceId":"55","playedProjectCardNames":["Adaptation Technology","Martian Rails","Herbivores","Geothermal Power","Tundra Farming","Special Design","Earth Office","Release of Inert Gases","Vesta Shipyard","Cloud Seeding","Imported GHG","Birds","Business Network","Phobos Space Haven","Industrial Microbes","Mohole Area"],"firstTurnCheckedGeneration":5,"beforeActionPhasePending":false,"marsBotPlayerId":"p-game-id-marsbot","terraformRating":33,"globalParameterSteps":{"oceans":2,"oxygen":2,"temperature":3,"venus":0,"moon-habitat":0,"moon-mining":0,"moon-logistic":0},"vpByGeneration":[23,31,36,46,53],"temperatureRaises":1,"destroyedBonusCards":2}');
+  for (const run of [
+    {megacreditsKey: 'megacredits'},
+    {megacreditsKey: 'mcSupply'},
+  ] as const) {
+    it('restores M€, the played pile, the temperature count and the action deck of an older save: ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, automaDifficulty: 'hard', boardName: BoardName.THARSIS});
+      const marsBot = game.automaHooks!.marsBot;
+      const {megacredits, ...rest} = savedState;
+
+      marsBot.restoreState({...rest, [run.megacreditsKey]: megacredits} as SerializedAutomaState);
+
+      expect(marsBot.megacredits).eq(25);
+      const playedNames = marsBot.playedProjectCards.map((card) => card.name);
+      const actionDeckNames = marsBot.actionDeck.cards.map((card) => card.name);
+      expect(playedNames).deep.eq(savedState.playedProjectCardNames);
+      expect(marsBot.temperatureRaises).eq(1);
+      expect(actionDeckNames).deep.eq(['Black Polar Dust', 'Wave Power', 'Nuclear Zone', BonusCardName.INVASIVE_SPECIES]);
+      expect(marsBot.destroyedBonusCards).eq(2);
+      expect(marsBot.serialize()).deep.eq({
+        ...savedState,
+        actionDeckCardNames: ['Black Polar Dust', 'Wave Power', 'Nuclear Zone', BonusCardName.INVASIVE_SPECIES],
+        bonusDeck: {
+          drawPile: [BonusCardName.METEOR_SHOWER],
+          discardPile: [
+            BonusCardName.RESEARCH_AND_DEVELOPMENT,
+            BonusCardName.EXPEDITED_CONSTRUCTION,
+            BonusCardName.OVERACHIEVEMENT,
+            BonusCardName.CORPORATE_COMPETITION,
+          ],
+        },
+      });
+    });
+  }
+
+  // Saves made before BonusCardName hold a bonus card by its id or by its name with an ':automa' suffix
+  for (const run of [
+    {
+      piles: 'bonus deck',
+      state: {bonusDeck: {drawPile: ['B30', 'Meteor Shower:automa', 'Asteroid'], discardPile: ['Research and Development:automa', 'B05', 'Tardigrades']}},
+    },
+    {
+      piles: 'older keys',
+      state: {bonusDeckDrawPile: ['B30', 'Meteor Shower:automa', 'Asteroid'], bonusDeckDiscardPile: ['Research and Development:automa', 'B05', 'Tardigrades']},
+    },
+  ]) {
+    it('loads the bonus cards of a save made before BonusCardName: ' + run.piles, () => {
+      const [game] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
+      const marsBot = game.automaHooks!.marsBot;
+      const {bonusDeck: _bonusDeck, ...state} = marsBot.serialize();
+
+      marsBot.restoreState({...state, actionDeckCardNames: ['Mine', 'B02'], ...run.state} as SerializedAutomaState);
+
+      const cards = (pile: ReadonlyArray<object>) => pile.map((card) => card.constructor);
+      expect(cards(marsBot.actionDeck.cards)).deep.eq([Mine, InvasiveSpecies]);
+      expect(cards(marsBot.bonusDeck.drawPile)).deep.eq([InterfaceHyperlink, MeteorShower, Asteroid]);
+      expect(cards(marsBot.bonusDeck.discardPile)).deep.eq([ResearchAndDevelopment, ExpeditedConstruction, Tardigrades]);
     });
   }
 });

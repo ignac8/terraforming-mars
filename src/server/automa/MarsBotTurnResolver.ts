@@ -1,220 +1,173 @@
-import {IGame} from '../IGame';
-import {IPlayer} from '../IPlayer';
-import {IProjectCard} from '../cards/IProjectCard';
-import {ICard} from '../cards/ICard';
-import {CardName} from '../../common/cards/CardName';
-import {Tag} from '../../common/cards/Tag';
-import {GlobalParameter} from '../../common/GlobalParameter';
-import {ColonyName} from '../../common/colonies/ColonyName';
-import {
-  TrackAction,
-  FAILED_ACTION_MC,
-  FAILED_ACTION_MC_EASY,
-  DifficultyLevel,
-} from '../../common/automa/AutomaTypes';
-import {MarsBotBoard} from './MarsBotBoard';
-import {cardTagsIncludingEvent} from './MarsBotTags';
-import {MarsBotTilePlacer} from './MarsBotTilePlacer';
-import {IMilestone} from '../milestones/IMilestone';
-import {IAward} from '../awards/IAward';
-import {Resource} from '../../common/Resource';
-import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
-import {placeColonyForMarsBot, selectRandomColony} from './colonies/MarsBotColonyPlacer';
-import {marsBotCanClaimMilestone, marsBotAwardScore, milestoneRemaining} from './MarsBotMilestoneAwardEval';
-import type {MarsBot} from './MarsBot';
+import {IProjectCard} from '@/server/cards/IProjectCard';
+import {ICard} from '@/server/cards/ICard';
+import {CardName} from '@/common/cards/CardName';
+import {Tag} from '@/common/cards/Tag';
+import {GlobalParameter} from '@/common/GlobalParameter';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {TrackAction} from '@/common/automa/AutomaTypes';
+import {MarsBotTags} from '@/server/automa/MarsBotTags';
+import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
+import {IMarsBot} from '@/server/automa/IMarsBot';
 
 /**
- * Resolves MarsBot turns: flips cards from the action deck, advances tracks,
- * and performs track actions.
+ * The player's cards that react to a MarsBot track advance naming a tag, as if a card with that tag was played.
+ *
+ * A microbe advance resolves Pharmacy Union or Splice (FAQ, rulebook B p.4), and a Jovian one Saturn Systems
+ * (TDaver, BGG 3356105). The other tags on a shared track don't count.
  */
+const TAG_ADVANCE_CARDS: Partial<Record<Tag, ReadonlyArray<CardName>>> = {
+  [Tag.MICROBE]: [CardName.PHARMACY_UNION, CardName.SPLICE],
+  [Tag.JOVIAN]: [CardName.SATURN_SYSTEMS],
+};
+
+/** Resolves the project cards MarsBot plays: their tags advance its tracks, and the spaces reached resolve their icons. */
 export class MarsBotTurnResolver {
-  public readonly tilePlacer: MarsBotTilePlacer;
-
-  /** Reference to the MarsBot manager (set after construction for corp cube triggers). */
-  public marsBotManager: MarsBot | undefined;
-
   constructor(
-    private readonly game: IGame,
-    private readonly botPlayer: IPlayer,
-    private readonly humanPlayer: IPlayer,
-    public readonly marsBotBoard: MarsBotBoard,
-    private readonly difficulty: DifficultyLevel,
-    public megacredits: number = 0,
-    tilePlacer: MarsBotTilePlacer,
-  ) {
-    this.tilePlacer = tilePlacer;
-  }
+    private readonly marsBot: IMarsBot,
+    public readonly tilePlacer: MarsBotTilePlacer,
+  ) {}
 
   // ---- Project Card Resolution ----
 
   /**
-   * Resolve a project card: advance tracks based on tags. With `firstTagOnly` the other tags are
-   * ignored (Thorgate), but the whole card goes to the played pile.
+   * Resolves a project card, advancing a track for each of its tags.
+   *
+   * With `firstTagOnly` the other tags are ignored (Thorgate).
    */
-  public resolveProjectCard(original: IProjectCard, firstTagOnly: boolean = false): void {
-    this.game.log('MarsBot plays ${0}', (b) => b.card(original));
-    // Every resolved project card goes to MarsBot's played pile (rulebook A, p.5), not the project
-    // discard pile, so it can't be drawn again
-    this.marsBotManager?.playedProjectCards.push(original);
+  public resolveProjectCard(card: IProjectCard, firstTagOnly: boolean = false): void {
+    this.marsBot.game.log('${0} played ${1}', (b) => b.player(this.marsBot.player).card(card));
 
-    const allTags = cardTagsIncludingEvent(original);
+    const allTags = MarsBotTags.cardTagsIncludingEvent(card);
     const tags = firstTagOnly ? allTags.slice(0, 1) : allTags;
-    // Effects below see only the resolved tags. Object.create keeps the prototype (methods like
-    // getVictoryPoints).
-    const card = firstTagOnly ? Object.create(original, {tags: {value: tags}}) as IProjectCard : original;
+    // Effects below see only the resolved tags
+    const resolved = firstTagOnly ? MarsBotTurnResolver.withFields(card, {tags}) : card;
 
     // A card with no tags is still played: its corp and player effects apply below.
     if (tags.length === 0) {
-      this.game.log('MarsBot takes a Failed Action (card has no tags)');
       this.failedAction();
     }
 
-    // Resolve each tag left-to-right
-    let advancedAny = false;
     for (const tag of tags) {
-      this.marsBotManager?.corp?.onTagResolved?.(this.marsBotManager, tag);
+      this.marsBot.notifyTagResolved(tag);
       if (tag === Tag.WILD) {
         // Prelude rule: advance the least-advanced track, topmost if tied
-        const leastIndex = this.marsBotBoard.getLeastAdvancedTrackIndex();
-        this.game.log('MarsBot: wild tag advances least-advanced track ${0}', (b) => b.number(leastIndex + 1));
-        this.advanceTrack(leastIndex);
-        advancedAny = true;
+        this.advanceTrack(this.marsBot.marsBotBoard.getLeastAdvancedTrackIndex());
         continue;
       }
 
-      const trackIndex = this.marsBotBoard.tagToTrack[tag];
-      if (trackIndex === undefined) {
-        this.game.log('MarsBot: tag ${0} has no matching track, ignored', (b) => b.rawString(tag));
-        continue;
+      const trackIndex = this.marsBot.marsBotBoard.tagToTrack[tag];
+      if (trackIndex !== undefined) {
+        this.advanceTrack(trackIndex);
       }
-
-      this.advanceTrack(trackIndex);
-      advancedAny = true;
-    }
-    if (!advancedAny && tags.length > 0) {
-      this.game.log('MarsBot: no tracks advanced');
     }
 
-    // Notify corp of card resolution
-    this.marsBotManager?.corp?.onProjectCardResolved?.(this.marsBotManager, card);
-
-    // Notify human player's effect cards (Solar Logistics, Saturn Systems, etc.)
-    this.notifyPlayerCards(card);
+    this.marsBot.notifyProjectCardResolved(resolved);
+    this.notifyPlayerCards(resolved);
   }
 
   /**
-   * Runs the player's "when any player plays a card" effects for a card MarsBot resolved.
+   * Runs the "when any player plays a card" effects of `effectCards`, the player's cards by default, for a card
+   * MarsBot resolved.
    *
    * MarsBot keeps no resources on its cards, so the effects see the card without a resource
    * type. Otherwise Splice asks MarsBot to pick between M€ and a microbe on the card, and
    * nobody answers for MarsBot.
    */
-  public notifyPlayerCards(card: ICard, onlyCards?: ReadonlyArray<CardName>): void {
-    const played: ICard = Object.create(card, {resourceType: {value: undefined}});
-    for (const effectCard of this.humanPlayer.playedCards) {
-      if (onlyCards !== undefined && !onlyCards.includes(effectCard.name)) {
-        continue;
-      }
-      this.humanPlayer.defer(effectCard.onCardPlayedByAnyPlayer?.(this.humanPlayer, played, this.botPlayer));
+  public notifyPlayerCards(card: ICard, effectCards: Iterable<ICard> = this.marsBot.humanPlayer.playedCards): void {
+    const played = MarsBotTurnResolver.withFields(card, {resourceType: undefined});
+    for (const effectCard of effectCards) {
+      this.marsBot.humanPlayer.defer(effectCard.onCardPlayedByAnyPlayer?.(this.marsBot.humanPlayer, played, this.marsBot.player));
     }
+  }
+
+  /** Copies `card` with `fields` in place of its own, keeping its methods (like `getVictoryPoints`). */
+  private static withFields<T extends ICard>(card: T, fields: Partial<T>): T {
+    return Object.create(card, Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, {value}])));
   }
 
   // ---- Track Advancement ----
 
   private trackName(trackIndex: number): string {
-    return this.marsBotBoard.tracks[trackIndex]?.definition.tags[0] ?? `Track ${trackIndex}`;
+    return this.marsBot.marsBotBoard.tracks[trackIndex]?.definition.tags[0] ?? `Track ${trackIndex}`;
   }
 
   /**
-   * Advance a track by index. Handles chain actions.
+   * Advances the track at `trackIndex` and resolves the space it reaches, which can advance further tracks.
    *
    * Returns false when the track was already at its end, which is a Failed Action instead.
    *
-   * Once the game has ended no track advances and nothing fails: only the final greenery moves a
-   * tracker, which MarsBot.placeFinalGreeneries does without this.
+   * Once the game has ended no track advances and nothing fails. A final greenery still moves its
+   * tracker, without coming through here.
    */
   public advanceTrack(trackIndex: number): boolean {
-    const track = this.marsBotBoard.tracks[trackIndex];
-    const name = this.trackName(trackIndex);
-    if (this.game.isDoneWithFinalProduction()) {
-      this.game.log('MarsBot: the game has ended, ${0} track does not advance', (b) => b.rawString(name));
+    const track = this.marsBot.marsBotBoard.tracks[trackIndex];
+    if (this.marsBot.game.isDoneWithFinalProduction()) {
       return false;
     }
-    // Moving back up after a regression retriggers nothing (rulebook B, p.3)
+    // The corp doesn't trigger again on a space the track regressed from (rulebook B, p.3)
     const reAdvance = track.regressedPositions.has(track.position + 1);
 
     const result = track.advance();
 
     if (result.type === 'maxed') {
-      this.game.log('MarsBot: ${0} track at max, Failed Action', (b) => b.rawString(name));
       this.failedAction();
       return false;
     }
 
-    // A cube's effect can move this track on again, so the log keeps the space reached here.
+    // A cube's effect can move this track on again, so this keeps the space reached here
     const position = track.position;
+    this.marsBot.game.log('MarsBot: ${0} track to ${1}', (b) => b.string(this.trackName(trackIndex)).number(position));
 
-    // Cube trigger — fires BEFORE track icon resolution (corp cubes, colony cubes, trade fleet cube)
-    if (this.marsBotManager !== undefined &&
-        MarsBotCorpResolver.onTrackAdvanced(this.marsBotManager, trackIndex, position)) {
-      this.game.log('MarsBot: ${0} track to ${1}, icon replaced by a corp cube',
-        (b) => b.rawString(name).number(position));
-    } else if (result.type === 'action') {
-      this.game.log('MarsBot: ${0} track to ${1}, action: ${2}',
-        (b) => b.rawString(name).number(position).rawString(result.action));
+    // A cube fires before the icon on its space resolves (corp, colony and trade fleet cubes)
+    if (!this.marsBot.triggerTrackCube(trackIndex, position) && result.type === 'action') {
       this.resolveTrackAction(result.action, trackIndex);
-    } else {
-      this.game.log('MarsBot: ${0} track to ${1}',
-        (b) => b.rawString(name).number(position));
     }
 
-    if (this.marsBotManager !== undefined && !reAdvance) {
-      this.marsBotManager.corp?.afterTrackSpaceResolved?.(this.marsBotManager, trackIndex, position);
+    if (!reAdvance) {
+      this.marsBot.notifyTrackSpaceResolved(trackIndex, position);
     }
     return true;
   }
 
   /**
-   * Advance the track for a tag, for a track or bonus effect that names the tag.
+   * Advances the track that carries `tag`, for a track or bonus effect that names the tag.
+   *
    * Returns false when no track takes that tag.
    */
   public advanceTrackOfTag(tag: Tag): boolean {
-    const trackIndex = this.marsBotBoard.tagToTrack[tag];
+    const trackIndex = this.marsBot.marsBotBoard.tagToTrack[tag];
     if (trackIndex === undefined) {
       return false;
     }
     if (this.advanceTrack(trackIndex)) {
-      this.notifyTagAdvance(tag);
+      this.onTagAdvance(tag);
     }
     return true;
   }
 
   /**
-   * Tells the player's cards about an advance that names `tag`, as if a card with that tag was played.
+   * Called when a track advances for `tag`.
    *
-   * A microbe advance resolves Pharmacy Union or Splice (FAQ, rulebook B p.4), and a Jovian one
-   * Saturn Systems (TDaver, BGG 3356105). The other tags on a shared track don't count.
+   * The player's cards in `TAG_ADVANCE_CARDS` see it as if a card with that tag was played.
    */
-  public notifyTagAdvance(tag: Tag): void {
-    const cards = tag === Tag.MICROBE ? [CardName.PHARMACY_UNION, CardName.SPLICE] :
-      tag === Tag.JOVIAN ? [CardName.SATURN_SYSTEMS] : [];
-    if (cards.length > 0) {
-      this.notifyPlayerCards({tags: [tag]} as Partial<ICard> as ICard, cards);
+  public onTagAdvance(tag: Tag): void {
+    const names = TAG_ADVANCE_CARDS[tag] ?? [];
+    const effectCards = this.marsBot.humanPlayer.playedCards.filter((card) => names.includes(card.name));
+    if (effectCards.length > 0) {
+      this.notifyPlayerCards({tags: [tag]} as Partial<ICard> as ICard, effectCards);
     }
   }
 
-  /** Resolve an action icon on a track position. */
+  /** Resolves an action icon on a track position. */
   private resolveTrackAction(action: TrackAction, currentTrackIndex: number): void {
-    // Parse TR value
     const trMatch = action.match(/^tr(\d+)$/);
     if (trMatch) {
       const amount = parseInt(trMatch[1], 10);
-      this.botPlayer.increaseTerraformRating(amount);
-      this.game.log('MarsBot gains ${0} TR', (b) => b.number(amount));
+      this.marsBot.player.increaseTerraformRating(amount, {log: true});
       return;
     }
 
-    // Parse tag_N (advance another track by index or tag name)
+    // `tag_N` advances another track, N being a track index or a tag name
     if (action.startsWith('tag_')) {
       const value = action.substring(4);
       const numericIndex = parseInt(value, 10);
@@ -228,20 +181,20 @@ export class MarsBotTurnResolver {
 
     switch (action) {
     case 'advance':
-      if (this.difficulty === 'easy') {
+      if (this.marsBot.difficulty === 'easy') {
         return;
       } // Easy mode ignores advance actions
       this.advanceTrack(currentTrackIndex);
       return;
 
     case 'milestone':
-      if (!this.maybeClaimMilestone()) {
+      if (!this.marsBot.maybeClaimMilestone()) {
         this.failedAction();
       }
       return;
 
     case 'award':
-      if (!this.maybeFundAward()) {
+      if (!this.marsBot.maybeFundAward()) {
         this.failedAction();
       }
       return;
@@ -275,14 +228,14 @@ export class MarsBotTurnResolver {
       return;
 
     case 'venus':
-      if (!this.game.gameOptions.venusNextExtension) {
+      if (!this.marsBot.game.gameOptions.expansions.venus) {
         return;
       }
       this.raiseVenus(1);
       return;
 
     case 'venus2':
-      if (!this.game.gameOptions.venusNextExtension) {
+      if (!this.marsBot.game.gameOptions.expansions.venus) {
         return;
       }
       this.raiseVenus(2);
@@ -296,26 +249,13 @@ export class MarsBotTurnResolver {
 
   // ---- Terraforming Actions ----
 
-  /**
-   * Raises the temperature, or takes a Failed Action when it is already at its maximum. The steps
-   * resolve one at a time, so Pristar's cube cancels only the first (BGG 3431297, 3432237).
-   */
+  /** Raises the temperature, or takes a Failed Action when it is already at its maximum. */
   public raiseTemperature(steps: 1 | 2): void {
-    if (this.game.getTemperature() >= this.game.max.temperature) {
+    if (this.marsBot.game.getTemperature() >= this.marsBot.game.max.temperature) {
       this.failedAction();
       return;
     }
-    const taken = this.interceptsRaise(GlobalParameter.TEMPERATURE) ? steps - 1 : steps;
-    if (taken === 0) {
-      return;
-    }
-    const before = this.game.getTemperature();
-    this.game.increaseTemperature(this.botPlayer, taken as 1 | 2);
-    const raised = (this.game.getTemperature() - before) / 2;
-    if (this.marsBotManager) {
-      this.marsBotManager.temperatureRaises += raised;
-    }
-    this.game.log('MarsBot raises temperature ${0} step(s)', (b) => b.number(raised));
+    this.marsBot.raiseTemperature(steps);
   }
 
   public placeGreenery(): void {
@@ -325,18 +265,15 @@ export class MarsBotTurnResolver {
       return;
     }
 
-    // Place tile and raise oxygen (unless the corp intercepts the raise)
-    const raiseOxygen = this.game.getOxygenLevel() >= this.game.max.oxygen ||
-      !this.interceptsRaise(GlobalParameter.OXYGEN);
-    this.game.addGreenery(this.botPlayer, space, raiseOxygen);
+    const raiseOxygen = this.marsBot.game.getOxygenLevel() >= this.marsBot.game.max.oxygen ||
+      !this.marsBot.interceptsParameterRaise(GlobalParameter.OXYGEN);
+    this.marsBot.game.addGreenery(this.marsBot.player, space, raiseOxygen);
 
-    // MarsBot placement bonuses: 1 MC per icon, 2 MC per adjacent ocean
-    this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
-    this.game.log('MarsBot places greenery');
+    this.marsBot.gainMc(this.tilePlacer.getTotalPlacementMC(space));
   }
 
   public placeOcean(): void {
-    if (!this.game.canAddOcean()) {
+    if (!this.marsBot.game.canAddOcean()) {
       this.failedAction();
       return;
     }
@@ -346,14 +283,12 @@ export class MarsBotTurnResolver {
       return;
     }
 
-    if (this.interceptsRaise(GlobalParameter.OCEANS)) {
+    if (this.marsBot.interceptsParameterRaise(GlobalParameter.OCEANS)) {
       return;
     }
-    this.game.addOcean(this.botPlayer, space);
+    this.marsBot.game.addOcean(this.marsBot.player, space);
 
-    // MarsBot placement bonuses
-    this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
-    this.game.log('MarsBot places ocean');
+    this.marsBot.gainMc(this.tilePlacer.getTotalPlacementMC(space));
   }
 
   public placeCity(): void {
@@ -363,245 +298,66 @@ export class MarsBotTurnResolver {
       return;
     }
 
-    this.game.addCity(this.botPlayer, space);
+    this.marsBot.game.addCity(this.marsBot.player, space);
 
-    // MarsBot placement bonuses
-    this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
-    this.game.log('MarsBot places city');
+    this.marsBot.gainMc(this.tilePlacer.getTotalPlacementMC(space));
   }
 
-  /** Like raiseTemperature: Pristar's cube cancels only the first step. */
+  /**
+   * Raises Venus by `steps`, or takes a Failed Action when it is already at its maximum.
+   *
+   * The steps resolve one at a time, so Pristar's cube cancels only the first (BGG 3431297, 3432237).
+   */
   private raiseVenus(steps: 1 | 2): void {
-    if (this.game.getVenusScaleLevel() >= this.game.max.venus) {
+    if (this.marsBot.game.getVenusScaleLevel() >= this.marsBot.game.max.venus) {
       this.failedAction();
       return;
     }
-    const taken = this.interceptsRaise(GlobalParameter.VENUS) ? steps - 1 : steps;
+    const taken = this.marsBot.interceptsParameterRaise(GlobalParameter.VENUS) ? steps - 1 : steps;
     if (taken === 0) {
       return;
     }
-    this.game.increaseVenusScaleLevel(this.botPlayer, taken as 1 | 2);
-    this.game.log('MarsBot raises Venus ${0} step(s)', (b) => b.number(taken));
+    this.marsBot.game.increaseVenusScaleLevel(this.marsBot.player, taken as 1 | 2);
+    this.marsBot.game.log('MarsBot raises Venus ${0} step(s)', (b) => b.number(taken));
   }
 
-  // C-8/C-14: Gain `count` floaters. With Venus → floaters; without Venus but with Colonies and
-  // Titan dealt → Titan storage; otherwise ignored (C-13; Nick, BGG 3341542).
+  /**
+   * Gains `count` floaters (rulebook C, p.4).
+   *
+   * With Venus they are floaters. Without Venus but with Colonies and Titan dealt, they go to Titan
+   * storage, where `addFloaters` puts them then. Otherwise they are ignored (rulebook C, p.4; Nick, BGG 3341542).
+   */
   public gainFloaters(count: number): void {
-    if (this.marsBotManager === undefined) {
-      return;
-    }
-    if (this.game.gameOptions.venusNextExtension) {
-      this.marsBotManager.floaters += count;
-      this.game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
-    } else if (this.game.gameOptions.coloniesExtension && this.game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
-      this.marsBotManager.shippingBoard.add(ColonyName.TITAN, count, this.marsBotManager);
-      this.game.log('MarsBot gains ${0} floater token(s) in Titan storage (C-14)', (b) => b.number(count));
+    if (this.marsBot.game.gameOptions.expansions.venus) {
+      this.marsBot.addFloaters(count);
+      this.marsBot.game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
+    } else if (this.marsBot.game.gameOptions.expansions.colonies && this.marsBot.game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
+      this.marsBot.addFloaters(count);
+      this.marsBot.game.log('MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
     }
   }
 
-  // Utopia Planitia's colony icon and Amazonis Planitia's Venus colony bonus: build like Outer
-  // System Foothold, ignored without Colonies.
+  /**
+   * Builds a colony like Outer System Foothold, for Utopia Planitia's colony icon and Amazonis
+   * Planitia's Venus colony bonus.
+   *
+   * Ignored without Colonies.
+   */
   public placeColony(): void {
-    if (!this.game.gameOptions.coloniesExtension || this.marsBotManager === undefined) {
+    if (!this.marsBot.game.gameOptions.expansions.colonies) {
       return;
     }
-    const colony = selectRandomColony(this.game, this.marsBotManager);
-    if (colony === undefined) {
-      this.game.log('MarsBot: no colony tile to build on, Failed Action');
+    if (!this.marsBot.maybePlaceRandomColony()) {
       this.failedAction();
-      return;
-    }
-    placeColonyForMarsBot(colony, this.marsBotManager);
-    this.game.log('MarsBot places a colony on ${0}', (b) => b.colony(colony));
-  }
-
-  // ---- Milestones & Awards ----
-
-  /** Claims the best milestone MarsBot meets. False when it meets none. */
-  public maybeClaimMilestone(): boolean {
-    const best = this.selectMilestone(this.getClaimableMilestones());
-    if (best === undefined) {
-      return false;
-    }
-
-    this.game.claimedMilestones.push({player: this.botPlayer, milestone: best});
-    this.game.log('MarsBot claims milestone ${0}', (b) => b.rawString(best.name));
-
-    // Briber milestone: lose 12 MC on claim
-    if (best.name === 'Briber') {
-      this.megacredits = Math.max(0, this.megacredits - 12);
-      this.game.log('MarsBot loses 12 MC (Briber)');
-    }
-    return true;
-  }
-
-  /**
-   * Picks the milestone to claim from those MarsBot meets, by the tiebreakers on page 8:
-   * 1) one the human also meets, 2) the one the human is closest to meeting, 3) leftmost
-   * (Hoverlord last).
-   */
-  public selectMilestone(claimable: ReadonlyArray<IMilestone>): IMilestone | undefined {
-    const sorted = claimable.toSorted((a, b) => {
-      if (a.name === 'Hoverlord') {
-        return 1;
-      }
-      if (b.name === 'Hoverlord') {
-        return -1;
-      }
-      return 0;
-    });
-
-    const humanAlsoQualifies = sorted.filter((m) => m.canClaim(this.humanPlayer));
-    if (humanAlsoQualifies.length > 0) {
-      return humanAlsoQualifies[0];
-    }
-
-    let best: IMilestone | undefined;
-    let bestRemaining = Infinity;
-    for (const m of sorted) {
-      const remaining = milestoneRemaining(m, this.humanPlayer);
-      if (best === undefined || remaining < bestRemaining) {
-        bestRemaining = remaining;
-        best = m;
-      }
-    }
-    return best;
-  }
-
-  public getClaimableMilestones(): Array<IMilestone> {
-    if (this.game.allMilestonesClaimed()) {
-      return [];
-    }
-    return this.game.milestones.filter((m) => {
-      if (this.game.milestoneClaimed(m)) {
-        return false;
-      }
-      return this.marsBotMeetsMilestone(m);
-    });
-  }
-
-  /** Check if MarsBot meets a milestone. */
-  public marsBotMeetsMilestone(milestone: IMilestone): boolean {
-    if (this.marsBotManager !== undefined) {
-      return marsBotCanClaimMilestone(milestone, this.marsBotManager);
-    }
-    return milestone.canClaim(this.botPlayer);
-  }
-
-  /** Funds the unfunded award MarsBot leads the player by the most. False when it leads none. */
-  public maybeFundAward(): boolean {
-    if (this.game.allAwardsFunded()) {
-      return false;
-    }
-
-    const unfunded = this.game.awards.filter((a) => !this.game.hasBeenFunded(a));
-    // Find the award where MarsBot is most ahead of the human
-    let bestAward: IAward | undefined;
-    let bestMargin = -Infinity;
-
-    for (const award of unfunded) {
-      const marsBotValue = this.getMarsBotAwardValue(award);
-      // Per rules (page 8): "MarsBot considers your current number of resources plus your production"
-      const humanValue = this.getHumanAwardValueForComparison(award);
-      const margin = marsBotValue - humanValue;
-      if (margin > bestMargin || (margin === bestMargin && bestAward?.name === 'Venuphile')) {
-        bestMargin = margin;
-        bestAward = award;
-      }
-    }
-
-    if (bestAward === undefined || bestMargin <= 0) {
-      // MarsBot is not ahead on any award
-      return false;
-    }
-
-    this.game.fundAward(this.botPlayer, bestAward);
-    this.game.log('MarsBot funds award ${0}', (b) => b.rawString(bestAward.name));
-    return true;
-  }
-
-  /** Get MarsBot's value for an award, with the easy difficulty handicap and its corp's bonus (Nirgal). */
-  public getMarsBotAwardValue(award: IAward): number {
-    const offset = this.difficulty === 'easy' ? -5 : 0;
-    const marsBot = this.marsBotManager;
-    if (marsBot !== undefined) {
-      const corpBonus = marsBot.corp?.awardScoreBonus?.(marsBot) ?? 0;
-      return marsBotAwardScore(award, marsBot) + offset + corpBonus;
-    }
-    return award.getScore(this.botPlayer) + offset;
-  }
-
-  /**
-   * Per rules page 8: "MarsBot considers your current number of resources plus your production"
-   * for resource-based awards like Thermalist (heat) and Miner (steel+titanium).
-   */
-  public getHumanAwardValueForComparison(award: IAward): number {
-    const name = award.name;
-    switch (name) {
-    case 'Thermalist':
-      // Heat resources + energy resources (they become heat) + heat production. Energy
-      // production doesn't count; designer ruling, BGG thread 3350125 (TDaver).
-      return this.humanPlayer.heat + this.humanPlayer.energy + this.humanPlayer.production.get(Resource.HEAT);
-    case 'Miner':
-      return this.humanPlayer.steel + this.humanPlayer.titanium +
-        this.humanPlayer.production.get(Resource.STEEL) + this.humanPlayer.production.get(Resource.TITANIUM);
-    default:
-      return award.getScore(this.humanPlayer);
     }
   }
 
   // ---- Utilities ----
 
-  /** The M€ a Failed Action pays at this difficulty. */
-  public get failedActionMc(): number {
-    return this.difficulty === 'easy' ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
-  }
-
   public failedAction(): void {
-    const mc = this.failedActionMc;
-    this.gainMc(mc);
-    this.game.log('MarsBot takes a Failed Action, gains ${0} MC', (b) => b.number(mc));
-    this.marsBotManager?.corp?.onFailedAction?.(this.marsBotManager);
-  }
-
-  /** Add M€ to MarsBot's supply and tell the corp about it (Mining Guild). */
-  public gainMc(amount: number): void {
-    if (amount <= 0) {
-      return;
-    }
-    this.megacredits += amount;
-    this.marsBotManager?.corp?.onMcGained?.(this.marsBotManager, amount);
-  }
-
-  /**
-   * Runs `action` and caps MarsBot's M€ supply at what it was before, so the action pays MarsBot no
-   * M€ (for Government Intervention). A supply the action lowers stays lowered.
-   *
-   * M€ that Lakefront Resorts' advance brings in stays (rulebook B, p.4).
-   */
-  public withoutMcGain(action: () => void): void {
-    const marsBot = this.marsBotManager;
-    const mcBefore = this.megacredits;
-    if (marsBot !== undefined) {
-      marsBot.mcKeptThroughIntervention = 0;
-    }
-    let kept = 0;
-    try {
-      action();
-    } finally {
-      kept = marsBot?.mcKeptThroughIntervention ?? 0;
-      if (marsBot !== undefined) {
-        marsBot.mcKeptThroughIntervention = undefined;
-      }
-    }
-    if (this.megacredits > mcBefore + kept) {
-      this.megacredits = mcBefore + kept;
-      this.game.log('MarsBot does not receive M€ from Government Intervention');
-    }
-  }
-
-  /** Pristar: true when the corp consumes its cube to skip this raise. */
-  private interceptsRaise(parameter: GlobalParameter): boolean {
-    return this.marsBotManager?.interceptsParameterRaise(parameter) ?? false;
+    const mc = this.marsBot.failedActionMc;
+    this.marsBot.gainMc(mc);
+    this.marsBot.game.log('MarsBot takes a Failed Action, gains ${0} M€', (b) => b.number(mc));
+    this.marsBot.notifyFailedAction();
   }
 }

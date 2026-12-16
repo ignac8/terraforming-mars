@@ -9,21 +9,21 @@ describe('UnitedNationsMarsInitiativeMarsBot', () => {
 
     new UnitedNationsMarsInitiativeMarsBot().setup(marsBot);
 
-    expect(calls).deep.eq(['returnSetupBonusCardToBonusDeck()', 'addBonusCardToBonusDeck(B31)']);
+    expect(calls).deep.eq(['returnSetupBonusCardToBonusDeck()', 'addBonusCardToBonusDeck(Government Subsidy)']);
   });
 
   // The start of a generation (rulebook B p.3)
   for (const run of [
-    {generation: 1, calls: []},
-    {generation: 2, calls: ['maybeMoveBonusCardToActionDeck()']},
+    {generation: 1, expected: []},
+    {generation: 2, expected: ['maybeMoveBonusCardToActionDeck()']},
   ]) {
-    it(`moves a bonus card to the action deck before the action phase from generation 2, generation ${run.generation}`, () => {
+    it('moves a bonus card to the action deck before the action phase from generation 2, ' + JSON.stringify(run), () => {
       const {marsBot, calls} = recordingMarsBot();
       marsBot.game.generation = run.generation;
 
       new UnitedNationsMarsInitiativeMarsBot().beforeActionPhase(marsBot);
 
-      expect(calls).deep.eq(run.calls);
+      expect(calls).deep.eq(run.expected);
     });
   }
 });

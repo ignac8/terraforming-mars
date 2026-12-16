@@ -153,7 +153,7 @@ export class VoteTable {
   }
 
   private newLoader(): void {
-    this.loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, sweep: 'manual'}, new FakeClock());
+    this.loader = GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 100, idleMillis: 0, recentAccessMillis: 0, sweep: 'manual'}, new FakeClock());
     setTestGameLoader(this.loader);
   }
 

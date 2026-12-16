@@ -26,8 +26,9 @@ describe('ThorgateMarsBot', () => {
 
     new ThorgateMarsBot().onTrackCubeTrigger(marsBot, TRACK.power, 1, 'white');
 
+    const expectedCubes = [4, 6, 8, 10].map((position) => `power white ${position}`);
     expect(calls).deep.eq(['maybeDrawAndResolveProjectCardFirstTagOnly()', 'raiseTemperature(1)']);
-    expect(trackCubes(new ThorgateMarsBot())).deep.eq([4, 6, 8, 10].map((position) => `power white ${position}`));
+    expect(trackCubes(new ThorgateMarsBot())).deep.eq(expectedCubes);
   });
 
   it('has 4 white cubes on energy track', () => {
@@ -41,9 +42,9 @@ describe('ThorgateMarsBot', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.THORGATE)!;
 
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 10);
+    expect(marsBot.megacredits).to.eq(mcBefore + 10);
   });
 
   it('has energy draft priority', () => {
@@ -65,24 +66,26 @@ describe('ThorgateMarsBot', () => {
     // Science, Space, Power: "ignoring all except its first tag" leaves Science
     game.projectDeck.drawPile.push(new SolarWindPower());
     marsBot.marsBotBoard.tracks[3].position = 1; // Science 2 has no icon
-    const expected = marsBot.marsBotBoard.tracks.map((t) => t.position);
+    const expected = marsBot.marsBotBoard.tracks.map((track) => track.position);
     expected[3] = 2;
 
     marsBot.maybeDrawAndResolveProjectCardFirstTagOnly();
 
-    expect(marsBot.marsBotBoard.tracks.map((t) => t.position)).to.deep.eq(expected);
+    const positions = marsBot.marsBotBoard.tracks.map((track) => track.position);
+    expect(positions).to.deep.eq(expected);
   });
 
   it('resolves the first printed tag of an event, not its Event tag', () => {
     const {game, marsBot} = createAutomaGame();
     game.projectDeck.drawPile.push(new Asteroid());
     marsBot.marsBotBoard.tracks[1].position = 1; // Space 2 has no icon
-    const expected = marsBot.marsBotBoard.tracks.map((t) => t.position);
+    const expected = marsBot.marsBotBoard.tracks.map((track) => track.position);
     expected[1] = 2;
 
     marsBot.maybeDrawAndResolveProjectCardFirstTagOnly();
 
-    expect(marsBot.marsBotBoard.tracks.map((t) => t.position)).to.deep.eq(expected);
+    const positions = marsBot.marsBotBoard.tracks.map((track) => track.position);
+    expect(positions).to.deep.eq(expected);
   });
 
   it('logs the space it reached when the drawn card moves the same track on', () => {
@@ -98,7 +101,7 @@ describe('ThorgateMarsBot', () => {
     const positions = game.gameLog.slice(logsBefore)
       .filter((log) => log.message.startsWith('MarsBot: ${0} track to ${1}') && log.data[0].value === 'power')
       .map((log) => log.data[1].value);
-    // The card's step to 7 resolves inside the cube, then the step to 6 and the advance icon there.
-    expect(positions).to.deep.eq(['7', '6', '8']);
+    // The step to 6 fires the cube, whose card steps to 7, then the advance icon on 6 steps to 8.
+    expect(positions).to.deep.eq(['6', '7', '8']);
   });
 });

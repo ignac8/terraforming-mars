@@ -10,8 +10,11 @@ import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 describe('InterplanetaryCinematicsMarsBot', () => {
   beforeEach(resetCorpRegistry);
 
-  for (const run of [{track: TRACK.building, tag: 'building'}, {track: TRACK.event, tag: 'event'}]) {
-    it(`gains 2 M€ for each advance of the building and event tracks, ${run.tag} cube`, () => {
+  for (const run of [
+    {track: TRACK.building, tag: 'building'},
+    {track: TRACK.event, tag: 'event'},
+  ]) {
+    it('gains 2 M€ for each advance of the building and event tracks, ' + JSON.stringify(run), () => {
       const {marsBot, calls} = recordingMarsBot();
 
       new InterplanetaryCinematicsMarsBot().onTrackCubeTrigger(marsBot, run.track, 1, 'white');
@@ -22,9 +25,9 @@ describe('InterplanetaryCinematicsMarsBot', () => {
 
   it('puts a white cube on every space of the building and event tracks', () => {
     const all = Array.from({length: 18}, (_, i) => i + 1);
+    const expected = ['building', 'event'].flatMap((tag) => all.map((position) => `${tag} white ${position}`));
 
-    expect(trackCubes(new InterplanetaryCinematicsMarsBot()))
-      .to.have.members(['building', 'event'].flatMap((tag) => all.map((position) => `${tag} white ${position}`)));
+    expect(trackCubes(new InterplanetaryCinematicsMarsBot())).to.have.members(expected);
     expect(new InterplanetaryCinematicsMarsBot().trackCubesTriggerEveryAdvance).is.true;
   });
 
@@ -42,12 +45,12 @@ describe('InterplanetaryCinematicsMarsBot', () => {
     marsBot.advanceTrack(2);
     marsBot.regressTrack(Resource.STEEL);
     marsBot.regressTrack(Resource.MEGACREDITS);
-    const mc = marsBot.turnResolver.megacredits;
+    const mc = marsBot.megacredits;
 
     marsBot.advanceTrack(0);
     marsBot.advanceTrack(2);
 
-    expect(marsBot.turnResolver.megacredits).to.eq(mc + 4);
+    expect(marsBot.megacredits).to.eq(mc + 4);
   });
 
   it('replaces the transparent cubes with 36 white cubes (18 on track 1 + 18 on track 3)', () => {
@@ -63,10 +66,10 @@ describe('InterplanetaryCinematicsMarsBot', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.INTERPLANETARY_CINEMATICS)!;
     marsBot.setCorpAndSetup(corp);
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     corp.onTrackCubeTrigger!(marsBot, 0, 1, 'white');
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 2);
+    expect(marsBot.megacredits).to.eq(mcBefore + 2);
     corp.onTrackCubeTrigger!(marsBot, 2, 1, 'white');
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 4);
+    expect(marsBot.megacredits).to.eq(mcBefore + 4);
   });
 });

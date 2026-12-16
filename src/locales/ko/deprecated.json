@@ -110,5 +110,6 @@
     "Convert 6:r:heat: into temperature": "기온을 열 자원 6개로 변환",
     "When you place a tile, gain 2:r:heat:": "아무 타일을 1장 놓을 때마다 열 자원 2개 획득",
   "Allow undo": "되돌리기 허용",
-  "undo": "되돌리기"
+  "undo": "되돌리기",
+  "${0} had no events": ""
 }

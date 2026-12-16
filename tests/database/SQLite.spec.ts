@@ -63,7 +63,7 @@ describeDatabaseSuite({
     it('a reopened game keeps its saves and its finished status, and can finish again', async () => {
       const db = dbFactory() as TestSQLite;
       const player = TestPlayer.BLACK.newPlayer();
-      const game = Game.newInstance('game-reopened', [player], player, 'spectatorid');
+      const game = Game.newInstance('game-reopened', [player], player.id, 'spectatorid');
       await db.lastSaveGamePromise;
       await db.saveGame(game);
       await db.saveGame(game);
@@ -100,7 +100,7 @@ describeDatabaseSuite({
 
       async function finishedGame(db: TestSQLite, id: GameId, finishedDaysAgo: number) {
         const player = TestPlayer.BLACK.newPlayer();
-        const game = Game.newInstance(id, [player], player, 'spectatorid');
+        const game = Game.newInstance(id, [player], player.id, 'spectatorid');
         await db.lastSaveGamePromise;
         for (let i = 0; i < 5; i++) {
           await db.saveGame(game);

@@ -9,28 +9,34 @@ describe('KuiperCooperativeMarsBot', () => {
   beforeEach(resetCorpRegistry);
 
   for (const run of [
-    {cube: 'white', calls: ['raiseTemperature(1)']},
-    {cube: 'black', calls: ['placeOcean()']},
+    {cube: 'white', expected: ['raiseTemperature(1)']},
+    {cube: 'black', expected: ['placeOcean()']},
   ] as const) {
-    it(`raises the temperature for a white cube and places an ocean for a black one, ${run.cube} cube`, () => {
+    it('raises the temperature for a white cube and places an ocean for a black one, ' + JSON.stringify(run), () => {
       const {marsBot, calls} = recordingMarsBot();
 
       new KuiperCooperativeMarsBot().onTrackCubeTrigger(marsBot, TRACK.space, 4, run.cube);
 
-      expect(calls).deep.eq(run.calls);
+      expect(calls).deep.eq(run.expected);
     });
   }
 
   it('puts its cubes on the space track', () => {
     expect(trackCubes(new KuiperCooperativeMarsBot())).to.have.members([
-      ...[4, 8, 12].map((position) => `space white ${position}`),
-      ...[7, 10, 14].map((position) => `space black ${position}`),
+      'space white 4',
+      'space white 8',
+      'space white 12',
+      'space black 7',
+      'space black 10',
+      'space black 14',
     ]);
   });
 
   it('white cube raises temperature, black cube places ocean', () => {
     const corp = getMarsBotCorp(CardName.KUIPER_COOPERATIVE)!;
-    expect(corp.trackCubes!.filter((c) => c.cubeType === 'white').length).to.eq(3);
-    expect(corp.trackCubes!.filter((c) => c.cubeType === 'black').length).to.eq(3);
+    const whiteCubes = corp.trackCubes!.filter((cube) => cube.cubeType === 'white');
+    const blackCubes = corp.trackCubes!.filter((cube) => cube.cubeType === 'black');
+    expect(whiteCubes).to.have.length(3);
+    expect(blackCubes).to.have.length(3);
   });
 });

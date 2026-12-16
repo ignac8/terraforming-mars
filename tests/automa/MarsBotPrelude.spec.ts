@@ -8,14 +8,14 @@ import {CardName} from '../../src/common/cards/CardName';
 import {MarsBotBoard} from '../../src/server/automa/MarsBotBoard';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {MARSBOT_MAX_GENERATION, MARSBOT_MAX_GENERATION_PRELUDE} from '../../src/common/automa/AutomaTypes';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(opts: {prelude?: boolean, prelude2?: boolean, difficulty?: 'easy' | 'normal' | 'hard' | 'brutal'} = {}): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
     automa: true,
     automaDifficulty: opts.difficulty ?? 'normal',
     boardName: BoardName.THARSIS,
-    preludeExtension: opts.prelude ?? false,
-    prelude2Expansion: opts.prelude2 ?? false,
+    expansions: {prelude: opts.prelude ?? false, prelude2: opts.prelude2 ?? false},
   });
   expect(game.automaHooks?.marsBot).to.not.be.undefined;
   return {game, human, marsBot: game.automaHooks!.marsBot};
@@ -31,34 +31,33 @@ describe('MarsBot Prelude Support', () => {
     it('MarsBot receives 3 extra project cards with Prelude (7 total in initial action deck)', () => {
       const {marsBot} = createAutomaGame({prelude: true});
       // Normal: 3 project + 1 bonus = 4. With Prelude: 6 project + 1 bonus = 7
-      expect(marsBot.actionDeck.length).to.eq(7);
+      expect(marsBot.actionDeck.cards.length).to.eq(7);
     });
 
     it('MarsBot has normal 4-card action deck without Prelude', () => {
       const {marsBot} = createAutomaGame();
-      expect(marsBot.actionDeck.length).to.eq(4);
+      expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
 
     it('Brutal MarsBot starts with 4 project cards instead of 3', () => {
       const {marsBot} = createAutomaGame({difficulty: 'brutal'});
-      expect(marsBot.actionDeck.length).to.eq(5);
+      expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
 
     it('Brutal MarsBot with Prelude starts with 7 project cards', () => {
       const {marsBot} = createAutomaGame({prelude: true, difficulty: 'brutal'});
-      expect(marsBot.actionDeck.length).to.eq(8);
+      expect(marsBot.actionDeck.cards.length).to.eq(8);
     });
 
     it('MarsBot receives 3 extra project cards with Prelude 2 only', () => {
       const {marsBot} = createAutomaGame({prelude: true, prelude2: true});
-      expect(marsBot.actionDeck.length).to.eq(7);
+      expect(marsBot.actionDeck.cards.length).to.eq(7);
     });
   });
 
   describe('Recession removal', () => {
     it('Recession is removed from Prelude deck when automa + Prelude 2', () => {
       const {game} = createAutomaGame({prelude: true, prelude2: true});
-      // Check that Recession is not in any deck
       const allPreludeCards = [
         ...game.preludeDeck.drawPile,
         ...game.preludeDeck.discardPile,
@@ -69,8 +68,7 @@ describe('MarsBot Prelude Support', () => {
 
     it('Recession is NOT removed in non-automa games with Prelude 2', () => {
       const [game] = testGame(2, {
-        preludeExtension: true,
-        prelude2Expansion: true,
+        expansions: {prelude: true, prelude2: true},
       });
       const allPreludeCards = [
         ...game.preludeDeck.drawPile,
@@ -84,11 +82,10 @@ describe('MarsBot Prelude Support', () => {
   describe('Wild tag handling', () => {
     it('Wild tag advances least-advanced track', () => {
       const marsBotBoard = new MarsBotBoard(THARSIS_MARSBOT_BOARD);
-      // Advance track 0 to position 3, leave others at 0
       marsBotBoard.tracks[0].position = 3;
       marsBotBoard.tracks[1].position = 2;
       marsBotBoard.tracks[2].position = 1;
-      // Tracks 3-6 are all at 0, so least-advanced is track 3 (first at 0, topmost)
+      // Tracks 3-6 are all at 0, so the topmost of them is track 3.
       const leastIndex = marsBotBoard.getLeastAdvancedTrackIndex();
       expect(leastIndex).to.eq(3);
     });
@@ -102,7 +99,6 @@ describe('MarsBot Prelude Support', () => {
 
     it('Wild tag with tie: picks lowest index among tied tracks', () => {
       const marsBotBoard = new MarsBotBoard(THARSIS_MARSBOT_BOARD);
-      // Set all tracks to 5, except tracks 2 and 4 at 3
       for (let i = 0; i < 7; i++) {
         marsBotBoard.tracks[i].position = 5;
       }
@@ -163,33 +159,33 @@ describe('MarsBot Prelude Support', () => {
     it('MC to VP at gen 15 with Prelude: 1 VP per 3 MC', () => {
       const {game, marsBot} = createAutomaGame({prelude: true});
       game.generation = 15;
-      marsBot.turnResolver.megacredits = 9;
+      marsBot.megacredits = 9;
       const scoring = marsBot.getVictoryPoints();
-      expect(scoring.mcToVP).to.eq(3); // 9 / 3 = 3
+      expect(vpLine(scoring, 'MC to VP')).to.eq(3); // 9 / 3 = 3
     });
 
     it('MC to VP at gen 17 with Prelude: 1 VP per 1 MC', () => {
       const {game, marsBot} = createAutomaGame({prelude: true});
       game.generation = 17;
-      marsBot.turnResolver.megacredits = 12;
+      marsBot.megacredits = 12;
       const scoring = marsBot.getVictoryPoints();
-      expect(scoring.mcToVP).to.eq(12); // 12 / 1 = 12
+      expect(vpLine(scoring, 'MC to VP')).to.eq(12); // 12 / 1 = 12
     });
 
     it('instant win at gen 18 with Prelude: mcToVP is 0', () => {
       const {game, marsBot} = createAutomaGame({prelude: true});
       game.generation = 18;
-      marsBot.turnResolver.megacredits = 100;
+      marsBot.megacredits = 100;
       const scoring = marsBot.getVictoryPoints();
-      expect(scoring.mcToVP).to.eq(0); // Instant win, no VP calculation
+      expect(vpLine(scoring, 'MC to VP')).to.eq(0); // Instant win, no VP calculation
     });
 
     it('gen 18 is NOT instant win without Prelude', () => {
       const {game, marsBot} = createAutomaGame();
       game.generation = 18;
-      marsBot.turnResolver.megacredits = 8;
+      marsBot.megacredits = 8;
       const scoring = marsBot.getVictoryPoints();
-      expect(scoring.mcToVP).to.eq(4); // 8 / 2 = 4 (gen 18 = 1 VP per 2 MC)
+      expect(vpLine(scoring, 'MC to VP')).to.eq(4); // 8 / 2 = 4 (gen 18 = 1 VP per 2 MC)
     });
   });
 });

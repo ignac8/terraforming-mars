@@ -24,8 +24,9 @@ describe('TeractorMarsBot', () => {
 
     new TeractorMarsBot().onTrackCubeTrigger(marsBot, TRACK.earth, 1, 'white');
 
+    const expectedCubes = Array.from({length: 18}, (_, i) => `earth white ${i + 1}`);
     expect(calls).deep.eq(['gainMc(2)']);
-    expect(trackCubes(new TeractorMarsBot())).deep.eq(Array.from({length: 18}, (_, i) => `earth white ${i + 1}`));
+    expect(trackCubes(new TeractorMarsBot())).deep.eq(expectedCubes);
     expect(new TeractorMarsBot().trackCubesTriggerEveryAdvance).is.true;
   });
 
@@ -33,9 +34,9 @@ describe('TeractorMarsBot', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.TERACTOR)!;
 
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 25);
+    expect(marsBot.megacredits).to.eq(mcBefore + 25);
   });
 
   it('has earth draft priority', () => {
@@ -49,28 +50,29 @@ describe('TeractorMarsBot', () => {
     marsBot.marsBotBoard.tracks[5].position = 3;
     marsBot.advanceTrack(5); // Earth 4: 3 TR
     marsBot.regressTrack(Resource.HEAT);
-    const mc = marsBot.turnResolver.megacredits;
+    const mc = marsBot.megacredits;
     const tr = marsBot.player.terraformRating;
 
     marsBot.advanceTrack(5);
 
-    expect(marsBot.turnResolver.megacredits).to.eq(mc + 2);
+    expect(marsBot.megacredits).to.eq(mc + 2);
     expect(marsBot.player.terraformRating).to.eq(tr);
   });
 
   it('replaces the transparent cubes with 18 white cubes on track 6', () => {
     const corp = getMarsBotCorp(CardName.TERACTOR)!;
+    const allWhiteOnEarth = corp.trackCubes!.every((c) => 'trackIndex' in c && c.trackIndex === 5 && c.cubeType === 'white');
     expect(corp.trackCubes!.length).to.eq(18);
-    expect(corp.trackCubes!.every((c) => 'trackIndex' in c && c.trackIndex === 5 && c.cubeType === 'white')).to.be.true;
+    expect(allWhiteOnEarth).to.be.true;
   });
 
   it('gains 2 M€ per Earth track advance', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.TERACTOR)!;
     marsBot.setCorpAndSetup(corp);
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     // Trigger white cube on Earth track (track 6)
     corp.onTrackCubeTrigger!(marsBot, 5, 1, 'white');
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 2);
+    expect(marsBot.megacredits).to.eq(mcBefore + 2);
   });
 });

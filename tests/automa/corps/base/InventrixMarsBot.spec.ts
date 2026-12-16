@@ -2,8 +2,7 @@ import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {InventrixMarsBot} from '@/server/automa/corps/base/InventrixMarsBot';
-import {ArtificialLake} from '@/server/cards/base/ArtificialLake';
-import {MagneticFieldGenerators} from '@/server/cards/base/MagneticFieldGenerators';
+import {newProjectCard} from '@/server/createCard';
 import {createAutomaGame, fakeCard, resetCorpRegistry} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
@@ -16,19 +15,19 @@ describe('InventrixMarsBot', () => {
 
     new InventrixMarsBot().setup(marsBot);
 
-    expect(calls).deep.eq(['removeBonusCard(B06)', 'removeBonusCard(B15)']);
+    expect(calls).deep.eq(['removeBonusCard(Lobbyists)', 'removeBonusCard(Lobbyists (Venus))']);
   });
 
   for (const run of [
-    {card: new ArtificialLake(), requirements: 'with', calls: ['gainMc(2)']},
-    {card: new MagneticFieldGenerators(), requirements: 'without', calls: []},
+    {cardName: CardName.ARTIFICIAL_LAKE, requirements: 'with', expected: ['gainMc(2)']},
+    {cardName: CardName.MAGNETIC_FIELD_GENERATORS, requirements: 'without', expected: []},
   ]) {
-    it(`gains 2 M€ for a card with requirements, card ${run.requirements} requirements`, () => {
+    it('gains 2 M€ for a card with requirements, ' + JSON.stringify(run), () => {
       const {marsBot, calls} = recordingMarsBot();
 
-      new InventrixMarsBot().onProjectCardResolved(marsBot, run.card);
+      new InventrixMarsBot().onProjectCardResolved(marsBot, newProjectCard(run.cardName)!);
 
-      expect(calls).deep.eq(run.calls);
+      expect(calls).deep.eq(run.expected);
     });
   }
 
@@ -36,17 +35,17 @@ describe('InventrixMarsBot', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.INVENTRIX)!;
     marsBot.setCorpAndSetup(corp);
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     corp.onProjectCardResolved!(marsBot, fakeCard('Req', {cost: 10, requirements: true}));
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 2);
+    expect(marsBot.megacredits).to.eq(mcBefore + 2);
   });
 
   it('does NOT gain M€ for cards without requirements', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.INVENTRIX)!;
     marsBot.setCorpAndSetup(corp);
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     corp.onProjectCardResolved!(marsBot, fakeCard('NoReq', {cost: 10}));
-    expect(marsBot.turnResolver.megacredits).to.eq(mcBefore);
+    expect(marsBot.megacredits).to.eq(mcBefore);
   });
 });

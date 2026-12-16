@@ -12,6 +12,8 @@ import {
   getMarsBotCorp,
 } from '@/server/automa/corps/MarsBotCorpRegistry';
 import {IProjectCard} from '@/server/cards/IProjectCard';
+import {DifficultyLevel, TrackDefinition} from '@/common/automa/AutomaTypes';
+import {SeededRandom} from '@/common/utils/Random';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {testGame, TestGameOptions} from '../../TestGame';
 import {TestPlayer} from '../../TestPlayer';
@@ -19,7 +21,11 @@ import {runAllActions} from '../../TestingUtils';
 
 export type AutomaGame = {game: IGame, human: TestPlayer, marsBot: MarsBot};
 
-/** A 1-player game on the Tharsis board with MarsBot at Normal difficulty. `options` overrides any game option. */
+/**
+ * Creates a 1-player game on the Tharsis board with MarsBot at Normal difficulty.
+ *
+ * `options` overrides any game option.
+ */
 export function createAutomaGame(options: Partial<TestGameOptions> = {}): AutomaGame {
   const [game, human] = testGame(1, {
     automa: true,
@@ -31,17 +37,28 @@ export function createAutomaGame(options: Partial<TestGameOptions> = {}): Automa
   return {game, human, marsBot: game.automaHooks!.marsBot};
 }
 
-/** A Venus game in which MarsBot has run the setup of `corpName`, for the corporation FAQ (rulebook B, p.4). */
+/**
+ * Creates a second MarsBot on the board `tracks` for the automa game `game`, without running its setup.
+ *
+ * It drives the game's MarsBot player, whose stock and production still report to the first one.
+ */
+export function standaloneMarsBot(game: IGame, tracks: ReadonlyArray<TrackDefinition>, difficulty: DifficultyLevel = 'normal'): MarsBot {
+  return new MarsBot(game, tracks, difficulty, new SeededRandom(0));
+}
+
+/** Creates a Venus game in which MarsBot has run the setup of `corpName`, for the corporation FAQ (rulebook B, p.4). */
 export function createCorpFaqGame(corpName: CardName): AutomaGame {
-  const [game, human] = testGame(1, {automa: true, venusNextExtension: true, boardName: BoardName.THARSIS});
+  const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
   const marsBot = game.automaHooks!.marsBot;
   marsBot.setCorpAndSetup(getMarsBotCorp(corpName)!);
   return {game, human, marsBot};
 }
 
 /**
- * `corp` with its ongoing effect removed: what its card prints, and what it does at setup, at the start of a
- * generation and before the action phase.
+ * Copies `corp` without its ongoing effect.
+ *
+ * The copy keeps what the card prints, and what it does at setup, at the start of a generation and before the
+ * action phase.
  */
 export function withoutEffect(corp: MarsBotCorp): MarsBotCorp {
   return {
@@ -71,7 +88,7 @@ export function setupWithAndWithoutEffect(name: CardName) {
     const {marsBot} = createAutomaGame();
     marsBot.setCorpAndSetup(c);
     return {
-      mc: marsBot.turnResolver.megacredits,
+      mc: marsBot.megacredits,
       tr: marsBot.player.terraformRating,
       events: marsBot.marsBotBoard.tracks[2].position,
     };
@@ -79,7 +96,7 @@ export function setupWithAndWithoutEffect(name: CardName) {
   return {withEffect: run(corp), without: run(withoutEffect(corp))};
 }
 
-/** The MarsBot of a game made with `automa: true`. */
+/** Returns the MarsBot of a game made with `automa: true`. */
 export function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
   return (game.automaHooks as AutomaGameHooks).marsBot;
 }
@@ -91,7 +108,7 @@ export function chooseSource(game: IGame, human: TestPlayer, index: number): voi
   runAllActions(game);
 }
 
-/** A project card that has only the fields a corporation's effect reads: tags, cost, requirements and printed VP. */
+/** Creates a project card that has only the fields a corporation's effect reads: tags, cost, requirements and printed VP. */
 export function fakeCard(name: string, opts: {tags?: Array<Tag>, cost?: number, requirements?: boolean, victoryPoints?: number} = {}): IProjectCard {
   return {
     name: name as CardName,

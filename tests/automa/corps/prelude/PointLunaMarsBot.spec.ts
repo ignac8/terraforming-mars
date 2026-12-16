@@ -11,17 +11,17 @@ describe('PointLunaMarsBot', () => {
   beforeEach(resetCorpRegistry);
 
   for (const run of [
-    {cube: 'white', calls: [`advanceTrack(${TRACK.plant})`]},
-    {cube: 'black', calls: [`advanceTrack(${TRACK.space})`]},
+    {cube: 'white', expected: [`advanceTrack(${TRACK.plant})`]},
+    {cube: 'black', expected: [`advanceTrack(${TRACK.space})`]},
   ] as const) {
-    it(`advances its least advanced track for a white cube and the space track for a black one, ${run.cube} cube`, () => {
+    it('advances its least advanced track for a white cube and the space track for a black one, ' + JSON.stringify(run), () => {
       const {marsBot, calls} = recordingMarsBot();
       setAllTracks(marsBot, 2);
       setTrack(marsBot, Tag.PLANT, 1);
 
       new PointLunaMarsBot().onTrackCubeTrigger(marsBot, TRACK.earth, 1, run.cube);
 
-      expect(calls).deep.eq(run.calls);
+      expect(calls).deep.eq(run.expected);
     });
   }
 
@@ -45,9 +45,10 @@ describe('PointLunaMarsBot', () => {
     const corp = getMarsBotCorp(CardName.POINT_LUNA)!;
     marsBot.setCorpAndSetup(corp);
     // All tracks at some position after starting tags. White cube → least advanced.
-    const leastBefore = marsBot.marsBotBoard.tracks[marsBot.marsBotBoard.getLeastAdvancedTrackIndex()].position;
+    const board = marsBot.marsBotBoard;
+    const leastBefore = board.tracks[board.getLeastAdvancedTrackIndex()].position;
     corp.onTrackCubeTrigger!(marsBot, 5, 1, 'white');
-    // Some track should have advanced
-    expect(marsBot.marsBotBoard.tracks[marsBot.marsBotBoard.getLeastAdvancedTrackIndex()].position).to.be.gte(leastBefore);
+    const leastAfter = board.tracks[board.getLeastAdvancedTrackIndex()].position;
+    expect(leastAfter).to.be.gte(leastBefore);
   });
 });

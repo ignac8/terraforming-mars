@@ -17,16 +17,16 @@ describe('TerralabsResearchMarsBot', () => {
   });
 
   for (const run of [
-    {generation: 8, count: 1},
-    {generation: 9, count: 2},
+    {generation: 8, expected: 1},
+    {generation: 9, expected: 2},
   ]) {
-    it(`draws ${run.count} card(s) to the action deck in generation ${run.generation}`, () => {
+    it('draws cards to the action deck ' + JSON.stringify(run), () => {
       const {marsBot, calls} = recordingMarsBot();
       marsBot.game.generation = run.generation;
 
       new TerralabsResearchMarsBot().beforeActionPhase(marsBot);
 
-      expect(calls).deep.eq([`drawProjectCardsToActionDeck(${run.count})`]);
+      expect(calls).deep.eq([`drawProjectCardsToActionDeck(${run.expected})`]);
     });
   }
 
@@ -43,8 +43,8 @@ describe('TerralabsResearchMarsBot', () => {
     const corp = getMarsBotCorp(CardName.TERRALABS_RESEARCH)!;
     marsBot.setCorpAndSetup(corp);
 
-    const deckBefore = marsBot.actionDeck.length;
+    const deckBefore = marsBot.actionDeck.cards.length;
     corp.beforeActionPhase!(marsBot); // gen 1 → 1 card
-    expect(marsBot.actionDeck.length).to.eq(deckBefore + 1);
+    expect(marsBot.actionDeck.cards.length).to.eq(deckBefore + 1);
   });
 });

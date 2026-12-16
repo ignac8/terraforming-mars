@@ -8,6 +8,7 @@ import {Tag} from '../../src/common/cards/Tag';
 import {TileType} from '../../src/common/TileType';
 import {Phase} from '../../src/common/Phase';
 import {Color} from '../../src/common/Color';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -167,10 +168,9 @@ describe('MarsBot Integration', () => {
         marsBot.marsBotBoard.tracks[3].advance();
       }
 
-      // Import Server to get the model (indirect test via automaHooks)
       const award = game.awards.find((a) => a.name === 'Scientist');
       expect(award).to.not.be.undefined;
-      const marsBotScore = marsBot.turnResolver.getMarsBotAwardValue(award!);
+      const marsBotScore = marsBot.awardValue(award!);
       expect(marsBotScore).to.eq(6);
     });
   });
@@ -178,15 +178,14 @@ describe('MarsBot Integration', () => {
   describe('MarsBot turn does not crash', () => {
     it('MarsBot can take a full turn with project card', () => {
       const {marsBot} = createAutomaGame();
-      expect(marsBot.actionDeck.length).to.eq(4);
+      expect(marsBot.actionDeck.cards.length).to.eq(4);
 
-      // Take turn should not crash
       marsBot.takeTurn();
     });
 
     it('MarsBot passes when deck is empty', () => {
       const {game, marsBot} = createAutomaGame();
-      marsBot.actionDeck = [];
+      marsBot.actionDeck.cards = [];
 
       marsBot.takeTurn();
       expect(game.hasPassedThisActionPhase(marsBot.player)).to.be.true;
@@ -203,7 +202,7 @@ describe('MarsBot Integration', () => {
       expect(model.vpBreakdown!.terraformRating).to.eq(20);
     });
 
-    it('model does not include vpBreakdown during play', () => {
+    it('model includes vpBreakdown during play', () => {
       const {game, marsBot} = createAutomaGame();
       game.phase = Phase.ACTION;
 
@@ -220,8 +219,8 @@ describe('MarsBot Integration', () => {
     it('VP total includes all sources', () => {
       const {game, marsBot} = createAutomaGame();
       marsBot.player.setTerraformRating(30);
-      marsBot.turnResolver.megacredits = 12;
-      game.generation = 14; // 1 VP per 6 MC
+      marsBot.megacredits = 12;
+      game.generation = 14; // 1 VP per 6 M€
       const spaces = game.board.getAvailableSpacesOnLand(marsBot.player);
       game.simpleAddTile(marsBot.player, spaces[5], {tileType: TileType.GREENERY});
       game.claimedMilestones.push({player: marsBot.player, milestone: game.milestones[0]});
@@ -231,7 +230,7 @@ describe('MarsBot Integration', () => {
       expect(vp.terraformRating).to.eq(30);
       expect(vp.greenery).to.eq(1);
       expect(vp.milestones).to.eq(5);
-      expect(vp.mcToVP).to.eq(2); // floor(12/6)
+      expect(vpLine(vp, 'MC to VP')).to.eq(2); // floor(12/6)
       expect(vp.total).to.eq(30 + 1 + 5 + 2);
     });
   });

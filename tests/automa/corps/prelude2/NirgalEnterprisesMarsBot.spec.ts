@@ -13,7 +13,7 @@ describe('NirgalEnterprisesMarsBot', () => {
 
     new NirgalEnterprisesMarsBot().setup(marsBot);
 
-    expect(calls).deep.eq(['removeBonusCard(B04)']);
+    expect(calls).deep.eq(['removeBonusCard(Overachievement)']);
   });
 
   it('adds 2 to every award', () => {
@@ -22,20 +22,27 @@ describe('NirgalEnterprisesMarsBot', () => {
 
   const milestone = 'maybeClaimMilestone()';
   const award = 'maybeFundAward()';
-  for (const [generation, expected] of [[1, []], [2, [milestone]], [5, [milestone]], [6, [award]], [9, [award]], [10, [milestone]]] as const) {
-    it(`claims a milestone in generations 2 to 5 and from 10, and funds an award in 6 to 9, generation ${generation}`, () => {
+  for (const run of [
+    {generation: 1, expected: []},
+    {generation: 2, expected: [milestone]},
+    {generation: 5, expected: [milestone]},
+    {generation: 6, expected: [award]},
+    {generation: 9, expected: [award]},
+    {generation: 10, expected: [milestone]},
+  ]) {
+    it(`claims a milestone in generations 2 to 5 and from 10, and funds an award in 6 to 9, generation ${run.generation}`, () => {
       const {marsBot, calls} = recordingMarsBot();
-      marsBot.game.generation = generation;
+      marsBot.game.generation = run.generation;
 
       new NirgalEnterprisesMarsBot().beforeActionPhase(marsBot);
 
-      expect(calls).deep.eq(expected);
+      expect(calls).deep.eq(run.expected);
     });
   }
 
   it('scores 2 more in every award', () => {
     const {game, marsBot} = createAutomaGame();
-    const scores = () => game.awards.map((award) => marsBot.turnResolver.getMarsBotAwardValue(award));
+    const scores = () => game.awards.map((award) => marsBot.awardValue(award));
     const before = scores();
 
     marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
@@ -46,7 +53,7 @@ describe('NirgalEnterprisesMarsBot', () => {
   it('wins a funded award at final scoring with its +2', () => {
     const {game, human, marsBot} = createAutomaGame();
     marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
-    game.fundAward(human, game.awards.find((a) => a.name === 'Scientist')!);
+    game.fundAward(human, game.awards.find((award) => award.name === 'Scientist')!);
     human.tagsForTest = {science: 2};
 
     expect(marsBot.getVictoryPoints().awards).to.eq(5);
@@ -58,11 +65,11 @@ describe('NirgalEnterprisesMarsBot', () => {
       marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
       marsBot.marsBotBoard.tracks[0].position = 8; // 8 building tags: Builder
       game.generation = generation;
+      const builder = game.milestones.find((milestone) => milestone.name === 'Builder')!;
 
       marsBot.corp.beforeActionPhase!(marsBot);
 
-      expect(game.claimedMilestones.map((m) => [m.player, m.milestone.name]), `generation ${generation}`)
-        .to.deep.eq([[marsBot.player, 'Builder']]);
+      expect(game.claimedMilestones, `generation ${generation}`).to.deep.eq([{player: marsBot.player, milestone: builder}]);
       expect(game.fundedAwards, `generation ${generation}`).is.empty;
     });
   }
@@ -76,7 +83,8 @@ describe('NirgalEnterprisesMarsBot', () => {
 
       marsBot.corp.beforeActionPhase!(marsBot);
 
-      expect(game.fundedAwards.map((a) => a.player), `generation ${generation}`).to.deep.eq([marsBot.player]);
+      const funders = game.fundedAwards.map((funded) => funded.player);
+      expect(funders, `generation ${generation}`).to.deep.eq([marsBot.player]);
       expect(game.claimedMilestones, `generation ${generation}`).is.empty;
     });
   }
@@ -87,7 +95,7 @@ describe('NirgalEnterprisesMarsBot', () => {
     for (const award of game.awards.slice(0, 3)) {
       game.fundAward(human, award);
     }
-    const mc = marsBot.turnResolver.megacredits;
+    const mc = marsBot.megacredits;
 
     game.generation = 3; // No milestone is met.
     marsBot.corp.beforeActionPhase!(marsBot);
@@ -96,6 +104,6 @@ describe('NirgalEnterprisesMarsBot', () => {
 
     expect(game.claimedMilestones).is.empty;
     expect(game.fundedAwards).has.length(3);
-    expect(marsBot.turnResolver.megacredits).to.eq(mc);
+    expect(marsBot.megacredits).to.eq(mc);
   });
 });

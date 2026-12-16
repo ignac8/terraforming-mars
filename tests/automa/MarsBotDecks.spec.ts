@@ -1,13 +1,15 @@
 import {expect} from 'chai';
-import {testGame} from '../TestGame';
+import {testGame, TestGameOptions} from '../TestGame';
 import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
-import {MarsBotBonusCard, createBonusCard} from '../../src/server/automa/MarsBotBonusCard';
-import {BonusCardId} from '../../src/common/automa/AutomaTypes';
+import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
+import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusDeckCard} from '../../src/server/automa/MarsBotBonusDeck';
+import {LEGACY_BONUS_CARD_IDS} from '../../src/server/automa/legacyBonusCards';
+import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {CardName} from '../../src/common/cards/CardName';
-import {GameOptions} from '../../src/server/game/GameOptions';
 import {SerializedAutomaState} from '../../src/server/SerializedGame';
 import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
 import {MarsBotCorpResolver} from '../../src/server/automa/corps/MarsBotCorpResolver';
@@ -23,10 +25,10 @@ import {OrOptions} from '../../src/server/inputs/OrOptions';
 import {cast} from '../../src/common/utils/utils';
 import {runAllActions} from '../TestingUtils';
 import {TestPlayer} from '../TestPlayer';
-import {actionDeckIds, bonusDeckIds} from './bonusCards/BonusCardGame';
+import {bonusCardsInActionDeck, bonusCardsInBonusDeck} from './bonusCards/BonusCardGame';
 import {setMarsBotRandom} from './MarsBotRandom';
 
-function createAutomaGame(options: Partial<GameOptions> = {}): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+function createAutomaGame(options: Partial<TestGameOptions> = {}): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, boardName: BoardName.THARSIS, ...options});
   return {game, human, marsBot: game.automaHooks!.marsBot};
 }
@@ -37,7 +39,7 @@ function stackProjectDeck(game: IGame, cards: Array<IProjectCard>) {
 }
 
 describe('MarsBot decks', () => {
-  it('puts a corporation\'s generation card in the action deck only once a generation', () => {
+  it("puts a corporation's generation card in the action deck only once a generation", () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.VITOR)!;
     marsBot.setCorpAndSetup(corp);
@@ -45,19 +47,20 @@ describe('MarsBot decks', () => {
     corp.beforeActionPhase!(marsBot);
     corp.beforeActionPhase!(marsBot);
 
-    expect(actionDeckIds(marsBot).filter((id) => id === BonusCardId.B04_OVERACHIEVEMENT)).has.length(1);
+    const overachievements = bonusCardsInActionDeck(marsBot).filter((id) => id === BonusCardName.OVERACHIEVEMENT);
+    expect(overachievements).has.length(1);
   });
 
   it('drops generation cards from the bonus deck of an older save', () => {
-    const {game, marsBot} = createAutomaGame({venusNextExtension: true});
-    marsBot.bonusDeck.discardPile.push(createBonusCard(BonusCardId.B16_GOVERNMENT_INTERVENTION));
+    const {game, marsBot} = createAutomaGame({expansions: {venus: true}});
+    marsBot.bonusDeck.discardPile.push(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
 
-    expect(bonusDeckIds(restored)).does.not.include(BonusCardId.B16_GOVERNMENT_INTERVENTION);
+    expect(bonusCardsInBonusDeck(restored)).does.not.include(BonusCardName.GOVERNMENT_INTERVENTION);
   });
 
-  it('shuffles a corporation\'s generation card into the action deck', () => {
+  it("shuffles a corporation's generation card into the action deck", () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.ECOLINE)!;
     marsBot.setCorpAndSetup(corp);
@@ -66,11 +69,11 @@ describe('MarsBot decks', () => {
 
     corp.beforeActionPhase!(marsBot);
 
-    expect(marsBot.actionDeck).has.length(5);
-    expect(actionDeckIds(marsBot)[0]).eq(BonusCardId.B23_RAPID_SPROUTING);
+    expect(marsBot.actionDeck.cards).has.length(5);
+    expect(bonusCardsInActionDeck(marsBot)[0]).eq(BonusCardName.RAPID_SPROUTING);
   });
 
-  it('shuffles Terralabs\' generation card into the action deck', () => {
+  it("shuffles Terralabs' generation card into the action deck", () => {
     const {game, marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.TERRALABS_RESEARCH)!;
     marsBot.setCorpAndSetup(corp);
@@ -79,31 +82,32 @@ describe('MarsBot decks', () => {
 
     corp.beforeActionPhase!(marsBot);
 
-    expect(marsBot.actionDeck).has.length(5);
-    expect(marsBot.actionDeck[0]).eq(topCard);
+    expect(marsBot.actionDeck.cards).has.length(5);
+    expect(marsBot.actionDeck.cards[0]).eq(topCard);
   });
 
-  it('shuffles UNMI\'s Government Subsidy into the bonus deck', () => {
+  it("shuffles UNMI's Government Subsidy into the bonus deck", () => {
     const {marsBot} = createAutomaGame();
-    setMarsBotRandom(marsBot, new ConstRandom(0));
+    expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.GOVERNMENT_SUBSIDY);
 
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.UNITED_NATIONS_MARS_INITIATIVE)!);
 
-    // The top of the bonus deck is the end of the draw pile
-    expect(marsBot.bonusDeck.drawPile[0].id).eq(BonusCardId.B31_GOVERNMENT_SUBSIDY);
+    expect(marsBot.bonusDeck.drawPile.filter((card) => card.name === BonusCardName.GOVERNMENT_SUBSIDY)).has.length(1);
+    expect(marsBot.bonusDeck.discardPile).is.empty;
   });
 
   it('shuffles the setup bonus card back into the bonus deck for UNMI, keeping the expansion cards', () => {
-    const {marsBot} = createAutomaGame({venusNextExtension: true, turmoilExtension: true});
-    const expansionCards = [BonusCardId.B16_GOVERNMENT_INTERVENTION, BonusCardId.B21_PARTY_POLITICS];
-    const setupCard = marsBot.actionDeck.find((c) => 'id' in c && !expansionCards.includes(c.id as BonusCardId))!;
+    const {marsBot} = createAutomaGame({expansions: {venus: true, turmoil: true}});
+    const expansionCards: Array<BonusCardName> = [BonusCardName.GOVERNMENT_INTERVENTION, BonusCardName.PARTY_POLITICS];
+    const setupCard = marsBot.actionDeck.cards.find((c) => c instanceof MarsBotBonusCard && !expansionCards.includes(c.name))!;
     expect(setupCard).is.not.undefined;
     const bonusCards = marsBot.bonusDeck.drawPile.length;
 
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.UNITED_NATIONS_MARS_INITIATIVE)!);
 
+    const bonusIdsInActionDeck = bonusCardsInActionDeck(marsBot).filter((id) => id !== undefined);
     // C12: "Do not add a bonus card to MarsBot's action deck during setup."
-    expect(actionDeckIds(marsBot).filter((id) => id !== undefined)).to.have.members(expansionCards);
+    expect(bonusIdsInActionDeck).to.have.members(expansionCards);
     expect(marsBot.bonusDeck.drawPile).includes(setupCard);
     // The setup card and Government Subsidy
     expect(marsBot.bonusDeck.drawPile).has.length(bonusCards + 2);
@@ -111,54 +115,54 @@ describe('MarsBot decks', () => {
 
   describe('a corporation destroying the setup bonus card', () => {
     /** Swaps the dealt setup bonus card for `id`, as if the bonus deck had dealt that one. */
-    function dealSetupCard(marsBot: MarsBot, id: BonusCardId) {
-      const dealt = marsBot.actionDeck.find((c) => 'id' in c)! as MarsBotBonusCard;
-      marsBot.actionDeck = marsBot.actionDeck.filter((c) => c !== dealt);
+    function dealSetupCard(marsBot: MarsBot, id: BonusCardName) {
+      const dealt = marsBot.actionDeck.cards.find((c) => c instanceof MarsBotBonusCard)!;
+      marsBot.actionDeck.cards = marsBot.actionDeck.cards.filter((c) => c !== dealt);
       marsBot.bonusDeck.drawPile.push(dealt);
-      marsBot.actionDeck.push(marsBot.bonusDeck.findAndRemove(id)!);
+      marsBot.actionDeck.cards.push(marsBot.bonusDeck.findAndRemove(id)!);
     }
 
     // Our reading of rulebook A setup step 3 and Inventrix's "destroy Lobbyists": the card is
     // destroyed and the bonus deck deals a replacement, so generation 1 keeps 4 cards.
     it('deals a replacement from the bonus deck (Inventrix)', () => {
       const {marsBot} = createAutomaGame();
-      dealSetupCard(marsBot, BonusCardId.B06_LOBBYISTS);
-      const deckSize = marsBot.actionDeck.length;
+      dealSetupCard(marsBot, BonusCardName.LOBBYISTS);
+      const deckSize = marsBot.actionDeck.cards.length;
       const bonusCards = marsBot.bonusDeck.drawPile.length;
 
       marsBot.setCorpAndSetup(getMarsBotCorp(CardName.INVENTRIX)!);
 
-      expect(marsBot.actionDeck).has.length(deckSize);
-      const ids = actionDeckIds(marsBot).filter((id) => id !== undefined);
+      expect(marsBot.actionDeck.cards).has.length(deckSize);
+      const ids = bonusCardsInActionDeck(marsBot).filter((id) => id !== undefined);
       expect(ids).has.length(1);
-      expect(ids).does.not.include(BonusCardId.B06_LOBBYISTS);
-      expect(bonusDeckIds(marsBot)).does.not.include(BonusCardId.B06_LOBBYISTS);
+      expect(ids).does.not.include(BonusCardName.LOBBYISTS);
+      expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.LOBBYISTS);
       expect(marsBot.bonusDeck.drawPile).has.length(bonusCards - 1);
     });
 
     it('deals no replacement when the dealt card is another one', () => {
       const {marsBot} = createAutomaGame();
-      dealSetupCard(marsBot, BonusCardId.B02_INVASIVE_SPECIES);
-      const before = actionDeckIds(marsBot);
+      dealSetupCard(marsBot, BonusCardName.INVASIVE_SPECIES);
+      const before = bonusCardsInActionDeck(marsBot);
 
       marsBot.setCorpAndSetup(getMarsBotCorp(CardName.INVENTRIX)!);
 
-      expect(actionDeckIds(marsBot)).to.have.members(before);
+      expect(bonusCardsInActionDeck(marsBot)).to.have.members(before);
     });
 
     it('keeps the replacement across a reload', () => {
       const {game, marsBot} = createAutomaGame();
-      dealSetupCard(marsBot, BonusCardId.B06_LOBBYISTS);
+      dealSetupCard(marsBot, BonusCardName.LOBBYISTS);
       marsBot.setCorpAndSetup(getMarsBotCorp(CardName.INVENTRIX)!);
-      const ids = actionDeckIds(marsBot);
+      const ids = bonusCardsInActionDeck(marsBot);
 
       const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
 
-      expect(actionDeckIds(restored)).deep.eq(ids);
+      expect(bonusCardsInActionDeck(restored)).deep.eq(ids);
     });
   });
 
-  it('moves a bonus card into UNMI\'s action deck from generation 2', () => {
+  it("moves a bonus card into UNMI's action deck from generation 2", () => {
     const {game, marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.UNITED_NATIONS_MARS_INITIATIVE)!;
     marsBot.setCorpAndSetup(corp);
@@ -167,18 +171,18 @@ describe('MarsBot decks', () => {
 
     corp.beforeActionPhase!(marsBot);
     // The 3 project cards: UNMI keeps the setup bonus card out
-    expect(marsBot.actionDeck).has.length(3);
+    expect(marsBot.actionDeck.cards).has.length(3);
 
     game.generation = 2;
     corp.beforeActionPhase!(marsBot);
 
-    expect(marsBot.actionDeck).has.length(4);
-    expect(marsBot.actionDeck).includes(topBonusCard);
+    expect(marsBot.actionDeck.cards).has.length(4);
+    expect(marsBot.actionDeck.cards).includes(topBonusCard);
     expect(marsBot.bonusDeck.drawPile).has.length(bonusCards - 1);
     expect(marsBot.bonusDeck.discardPile).is.empty;
   });
 
-  it('puts Tycho Magnetics\' Interface Hyperlink at the bottom of the bonus deck', () => {
+  it("puts Tycho Magnetics' Interface Hyperlink at the bottom of the bonus deck", () => {
     const {marsBot} = createAutomaGame();
     // A shuffle would put the card on top with this random draw
     setMarsBotRandom(marsBot, new ConstRandom(0.99));
@@ -186,10 +190,10 @@ describe('MarsBot decks', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.TYCHO_MAGNETICS)!);
 
     // The top of the bonus deck is the end of the draw pile
-    expect(marsBot.bonusDeck.drawPile[0].id).eq(BonusCardId.B30_INTERFACE_HYPERLINK);
+    expect(marsBot.bonusDeck.drawPile[0].name).eq(BonusCardName.INTERFACE_HYPERLINK);
   });
 
-  it('puts Phobolog\'s first 2 space cards in the bonus deck and discards the others it reveals', () => {
+  it("puts Phobolog's first 2 space cards in the bonus deck and discards the others it reveals", () => {
     const {game, marsBot} = createAutomaGame();
     const mine = new Mine();
     const asteroid = new Asteroid();
@@ -204,7 +208,7 @@ describe('MarsBot decks', () => {
     expect(game.projectDeck.discardPile).to.include(mine);
   });
 
-  it('puts a science card in Pharmacy Union\'s bonus deck', () => {
+  it("puts a science card in Pharmacy Union's bonus deck", () => {
     const {game, marsBot} = createAutomaGame();
     const searchForLife = new SearchForLife();
     stackProjectDeck(game, [new Mine(), searchForLife]);
@@ -212,10 +216,10 @@ describe('MarsBot decks', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PHARMACY_UNION)!);
 
     expect(marsBot.bonusDeck.drawPile).to.include(searchForLife);
-    expect(bonusDeckIds(marsBot)).does.not.include(BonusCardId.B01_METEOR_SHOWER);
+    expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.METEOR_SHOWER);
   });
 
-  it('puts a microbe card in Splice\'s bonus deck', () => {
+  it("puts a microbe card in Splice's bonus deck", () => {
     const {game, marsBot} = createAutomaGame();
     const tardigrades = new Tardigrades();
     stackProjectDeck(game, [new Mine(), tardigrades]);
@@ -223,7 +227,7 @@ describe('MarsBot decks', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SPLICE)!);
 
     expect(marsBot.bonusDeck.drawPile).to.include(tardigrades);
-    expect(bonusDeckIds(marsBot)).does.not.include(BonusCardId.B03_RESEARCH_AND_DEVELOPMENT);
+    expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.RESEARCH_AND_DEVELOPMENT);
   });
 
   it('plays a project card drawn from the bonus deck like any other card', () => {
@@ -247,34 +251,67 @@ describe('MarsBot decks', () => {
 
     const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
 
-    expect(restored.bonusDeck.drawPile.map((c) => c.name)).deep.eq(marsBot.bonusDeck.drawPile.map((c) => c.name));
-    expect(restored.bonusDeck.discardPile.map((c) => c.name)).deep.eq([CardName.TARDIGRADES]);
+    const drawNames = marsBot.bonusDeck.drawPile.map((c) => c.name);
+    const restoredDrawNames = restored.bonusDeck.drawPile.map((c) => c.name);
+    const restoredDiscardNames = restored.bonusDeck.discardPile.map((c) => c.name);
+    const drawClasses = marsBot.bonusDeck.drawPile.map((c) => c.constructor);
+    const restoredDrawClasses = restored.bonusDeck.drawPile.map((c) => c.constructor);
+    expect(restoredDrawNames).deep.eq(drawNames);
+    expect(restoredDiscardNames).deep.eq([CardName.TARDIGRADES]);
+    expect(restoredDrawClasses).deep.eq(drawClasses);
+    expect(restored.bonusDeck.discardPile[0]).instanceOf(Tardigrades);
+  });
+
+  it('keeps the bonus cards of the action deck across a reload, each as its own class', () => {
+    const {game, marsBot} = createAutomaGame();
+    marsBot.actionDeck.cards = [
+      MarsBotBonusCards.create(BonusCardName.DO_IT_RIGHT),
+      new Asteroid(),
+      MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT),
+    ];
+
+    const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
+
+    const names = marsBot.actionDeck.cards.map((c) => c.name);
+    const restoredNames = restored.actionDeck.cards.map((c) => c.name);
+    const classes = marsBot.actionDeck.cards.map((c) => c.constructor);
+    const restoredClasses = restored.actionDeck.cards.map((c) => c.constructor);
+    expect(restoredNames).deep.eq(names);
+    expect(restoredClasses).deep.eq(classes);
   });
 
   it('loads the bonus deck of an older save, which holds bonus cards by id, and plays on from it', () => {
-    const {game, marsBot} = createAutomaGame({venusNextExtension: true, coloniesExtension: true});
-    const corporateCompetition = marsBot.bonusDeck.findAndRemove(BonusCardId.B08_CORPORATE_COMPETITION)!;
-    const invasiveSpecies = marsBot.bonusDeck.findAndRemove(BonusCardId.B02_INVASIVE_SPECIES)!;
-    marsBot.addBonusCardToBottomOfBonusDeck(BonusCardId.B30_INTERFACE_HYPERLINK);
+    const {game, marsBot} = createAutomaGame({expansions: {venus: true, colonies: true}});
+    const corporateCompetition = marsBot.bonusDeck.findAndRemove(BonusCardName.CORPORATE_COMPETITION)!;
+    const invasiveSpecies = marsBot.bonusDeck.findAndRemove(BonusCardName.INVASIVE_SPECIES)!;
+    marsBot.addBonusCardToBottomOfBonusDeck(BonusCardName.INTERFACE_HYPERLINK);
     marsBot.bonusDeck.discard(marsBot.bonusDeck.drawPile.pop()!, new Tardigrades());
     marsBot.bonusDeck.drawPile.push(new Asteroid(), invasiveSpecies);
     // MarsBot has no M€ for Corporate Competition, so it draws another bonus card
-    marsBot.actionDeck = [corporateCompetition];
+    marsBot.actionDeck.cards = [corporateCompetition];
     const serialized = game.serialize();
     const state = serialized.automaState!;
     delete (state as Partial<SerializedAutomaState>).bonusDeck;
-    state.bonusDeckDrawPile = marsBot.bonusDeck.drawPile.map((c) => c.id ?? c.name);
-    state.bonusDeckDiscardPile = marsBot.bonusDeck.discardPile.map((c) => c.id ?? c.name);
+    const legacyEntry = (c: MarsBotBonusDeckCard) => c instanceof MarsBotBonusCard ? LEGACY_BONUS_CARD_IDS[c.name] : c.name;
+    state.bonusDeckDrawPile = marsBot.bonusDeck.drawPile.map(legacyEntry);
+    state.bonusDeckDiscardPile = marsBot.bonusDeck.discardPile.map(legacyEntry);
 
     const restored = Game.deserialize(serialized).automaHooks!.marsBot;
 
     expect(restored.bonusDeck.drawPile).deep.eq(marsBot.bonusDeck.drawPile);
     expect(restored.bonusDeck.discardPile).deep.eq(marsBot.bonusDeck.discardPile);
+    const drawClasses = marsBot.bonusDeck.drawPile.map((c) => c.constructor);
+    const restoredDrawClasses = restored.bonusDeck.drawPile.map((c) => c.constructor);
+    const discardClasses = marsBot.bonusDeck.discardPile.map((c) => c.constructor);
+    const restoredDiscardClasses = restored.bonusDeck.discardPile.map((c) => c.constructor);
+    expect(restoredDrawClasses).deep.eq(drawClasses);
+    expect(restoredDiscardClasses).deep.eq(discardClasses);
 
     restored.takeTurn();
 
+    const lastDiscarded = restored.bonusDeck.discardPile.slice(-2).map((c) => c.name);
     expect(restored.bonusDeck.drawPile.at(-1)?.name).eq(CardName.ASTEROID);
-    expect(restored.bonusDeck.discardPile.slice(-2).map((c) => c.id)).deep.eq([BonusCardId.B02_INVASIVE_SPECIES, BonusCardId.B08_CORPORATE_COMPETITION]);
+    expect(lastDiscarded).deep.eq([BonusCardName.INVASIVE_SPECIES, BonusCardName.CORPORATE_COMPETITION]);
   });
 
   it('lets the player add a microbe to the microbe card they play against Splice', () => {

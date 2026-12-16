@@ -7,8 +7,8 @@ import {BoardName} from '../../src/common/boards/BoardName';
 import {Resource} from '../../src/common/Resource';
 import {ProtectedHabitats} from '../../src/server/cards/base/ProtectedHabitats';
 import {SponsoredAcademies} from '../../src/server/cards/venusNext/SponsoredAcademies';
-import {BonusCardId} from '../../src/common/automa/AutomaTypes';
-import {createBonusCard} from '../../src/server/automa/MarsBotBonusCard';
+import {BonusCardName} from '../../src/common/automa/BonusCardName';
+import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {Livestock} from '../../src/server/cards/base/Livestock';
 import {Tardigrades} from '../../src/server/cards/base/Tardigrades';
 import {Flooding} from '../../src/server/cards/base/Flooding';
@@ -18,6 +18,7 @@ import {HiredRaiders} from '../../src/server/cards/base/HiredRaiders';
 import {CardName} from '../../src/common/cards/CardName';
 import {Units} from '../../src/common/Units';
 import {SpaceType} from '../../src/common/boards/SpaceType';
+import {Space} from '../../src/server/boards/Space';
 import {PlayerInput} from '../../src/server/PlayerInput';
 import {OrOptions} from '../../src/server/inputs/OrOptions';
 import {SelectOption} from '../../src/server/inputs/SelectOption';
@@ -50,48 +51,46 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
   describe('Remove resources from MarsBot → deduct from MC supply', () => {
     it('removing plants from MarsBot deducts from megacredits', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
 
-      // Simulate removing 3 plants (via stock.add with negative amount)
       marsBot.player.stock.add(Resource.PLANTS, -3, {log: true, from: {player: marsBot.player}});
-      expect(marsBot.turnResolver.megacredits).to.eq(7);
+      expect(marsBot.megacredits).to.eq(7);
     });
 
     it('removing steel from MarsBot deducts from megacredits', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
 
       marsBot.player.stock.add(Resource.STEEL, -2, {log: true, from: {player: marsBot.player}});
-      expect(marsBot.turnResolver.megacredits).to.eq(8);
+      expect(marsBot.megacredits).to.eq(8);
     });
 
     it('removing more than megacredits clamps to 0', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 3;
+      marsBot.megacredits = 3;
 
       marsBot.player.stock.add(Resource.PLANTS, -10, {log: true, from: {player: marsBot.player}});
-      expect(marsBot.turnResolver.megacredits).to.eq(0);
+      expect(marsBot.megacredits).to.eq(0);
     });
 
     it('removing heat from MarsBot deducts from megacredits', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 15;
+      marsBot.megacredits = 15;
 
       marsBot.player.stock.add(Resource.HEAT, -5, {log: true, from: {player: marsBot.player}});
-      expect(marsBot.turnResolver.megacredits).to.eq(10);
+      expect(marsBot.megacredits).to.eq(10);
     });
   });
 
   describe('Steal resources from MarsBot → deduct from MC supply', () => {
     it('stealing resources deducts from MarsBot megacredits', () => {
       const {human, marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
 
       // Use stock.steal which calls deduct internally
       marsBot.player.stock.steal(Resource.PLANTS, 3, human);
 
-      // MarsBot should have lost MC
-      expect(marsBot.turnResolver.megacredits).to.eq(7);
+      expect(marsBot.megacredits).to.eq(7);
     });
   });
 
@@ -102,7 +101,6 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
       marsBot.marsBotBoard.tracks[0].advance();
       expect(marsBot.marsBotBoard.tracks[0].position).to.eq(2);
 
-      // Decrease steel production via production.add with negative
       marsBot.player.production.add(Resource.STEEL, -1, {log: true, from: {player: marsBot.player}});
       expect(marsBot.marsBotBoard.tracks[0].position).to.eq(1);
     });
@@ -166,7 +164,6 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
       const posBefore = marsBot.marsBotBoard.tracks[0].position;
 
       marsBot.player.production.add(Resource.STEEL, 3, {log: true});
-      // No change — MarsBot ignores production increases
       expect(marsBot.marsBotBoard.tracks[0].position).to.eq(posBefore);
     });
   });
@@ -174,18 +171,18 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
   describe('Resource additions to MarsBot are ignored', () => {
     it('adding plants to MarsBot does not affect megacredits', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
 
       marsBot.player.stock.add(Resource.PLANTS, 5);
-      expect(marsBot.turnResolver.megacredits).to.eq(10); // Unchanged
+      expect(marsBot.megacredits).to.eq(10);
     });
 
     it('adding MC to MarsBot does not affect megacredits', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
 
       marsBot.player.stock.add(Resource.MEGACREDITS, 5);
-      expect(marsBot.turnResolver.megacredits).to.eq(10); // Unchanged
+      expect(marsBot.megacredits).to.eq(10);
     });
   });
 
@@ -234,9 +231,9 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
     it('Sponsored Academies gives MarsBot 1 MC instead of card draw', () => {
       const {human, marsBot} = createAutomaGame();
       human.cardsInHand.push(...human.game.projectDeck.drawN(human.game, 3));
-      const mcBefore = marsBot.turnResolver.megacredits;
+      const mcBefore = marsBot.megacredits;
       human.playCard(new SponsoredAcademies());
-      expect(marsBot.turnResolver.megacredits).to.eq(mcBefore + 1);
+      expect(marsBot.megacredits).to.eq(mcBefore + 1);
     });
   });
 
@@ -260,9 +257,9 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
       throw new Error(`The default choice is a ${input.constructor.name}`);
     }
 
-    /** MarsBot's M€ plus the positions of all its tracks: removing, stealing or decreasing production lowers it. */
+    /** Sums MarsBot's M€ and the positions of all its tracks, which removing, stealing or decreasing production lowers. */
     function marsBotHoldings(marsBot: MarsBot): number {
-      return marsBot.turnResolver.megacredits + marsBot.marsBotBoard.tracks.reduce((sum, track) => sum + track.position, 0);
+      return marsBot.megacredits + marsBot.marsBotBoard.tracks.reduce((sum, track) => sum + track.position, 0);
     }
 
     const cards: Array<{name: CardName, action?: boolean}> = [
@@ -286,10 +283,10 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
       it(name, () => {
         const [game, human] = testGame(1, {
           automa: true, automaDifficulty: 'normal', boardName: BoardName.THARSIS,
-          venusNextExtension: true, coloniesExtension: true, turmoilExtension: true, promoCardsOption: true, prelude2Expansion: true,
+          expansions: {venus: true, colonies: true, turmoil: true, promo: true, prelude2: true},
         });
         const marsBot = game.automaHooks!.marsBot;
-        marsBot.turnResolver.megacredits = 20;
+        marsBot.megacredits = 20;
         for (const track of marsBot.marsBotBoard.tracks) {
           track.advance();
           track.advance();
@@ -319,18 +316,21 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
         }
         runAllActions(game);
 
+        const resourceCounts = resourceCards.map((c) => c.resourceCount);
+
         expect(marsBotHoldings(marsBot), 'MarsBot lost something').lt(holdingsBefore);
-        expect(resourceCards.map((c) => c.resourceCount), 'the human\'s cards kept their resources').deep.eq([3, 3]);
+        expect(resourceCounts, "the human's cards kept their resources").deep.eq([3, 3]);
       });
     }
 
-    it('Flooding defaults to the adjacent MarsBot tile\'s owner', () => {
+    it("Flooding defaults to the adjacent MarsBot tile's owner", () => {
       const {game, human, marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 20;
+      marsBot.megacredits = 20;
       human.megaCredits = 20;
+      const isEmptyLand = (space: Space) => space.spaceType === SpaceType.LAND && space.tile === undefined;
       const ocean = game.board.getAvailableSpacesForOcean(human)
-        .find((space) => game.board.getAdjacentSpaces(space).some((s) => s.spaceType === SpaceType.LAND && s.tile === undefined))!;
-      const land = game.board.getAdjacentSpaces(ocean).find((s) => s.spaceType === SpaceType.LAND && s.tile === undefined)!;
+        .find((space) => game.board.getAdjacentSpaces(space).some(isEmptyLand))!;
+      const land = game.board.getAdjacentSpaces(ocean).find(isEmptyLand)!;
       addGreenery(marsBot.player, land.id);
 
       new Flooding().play(human);
@@ -340,28 +340,28 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
       takeDefault(cast(human.popWaitingFor(), OrOptions), human, marsBot);
       runAllActions(game);
 
-      expect(marsBot.turnResolver.megacredits).eq(16);
+      expect(marsBot.megacredits).eq(16);
       expect(human.megaCredits).gte(20);
     });
 
     // MarsBot pays every resource out of its M€ supply, so the M€ option takes the most from it.
     it('Sabotage defaults to removing 7 M€ from MarsBot', () => {
       const {human, marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 20;
+      marsBot.megacredits = 20;
 
       takeDefault(cast(new Sabotage().play(human), OrOptions), human, marsBot);
 
-      expect(marsBot.turnResolver.megacredits).eq(13);
+      expect(marsBot.megacredits).eq(13);
     });
 
     it('Hired Raiders defaults to stealing 3 M€ from MarsBot', () => {
       const {human, marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 20;
+      marsBot.megacredits = 20;
       human.megaCredits = 0;
 
       takeDefault(cast(new HiredRaiders().play(human), OrOptions), human, marsBot);
 
-      expect(marsBot.turnResolver.megacredits).eq(17);
+      expect(marsBot.megacredits).eq(17);
       expect(human.megaCredits).eq(3);
       expect(human.steel).eq(0);
     });
@@ -372,7 +372,7 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
       human.plants = 10;
       expect(new LawSuit().canPlay(human)).is.false;
 
-      marsBot['bonusResolver'].resolveEffect(createBonusCard(BonusCardId.B01_METEOR_SHOWER));
+      MarsBotBonusCards.create(BonusCardName.METEOR_SHOWER).resolve(marsBot);
 
       expect(human.plants).eq(5);
       expect(new LawSuit().canPlay(human)).is.true;
@@ -384,7 +384,7 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
       human.playedCards.push(tardigrades);
       tardigrades.resourceCount = 4;
 
-      marsBot['bonusResolver'].resolveEffect(createBonusCard(BonusCardId.B02_INVASIVE_SPECIES));
+      MarsBotBonusCards.create(BonusCardName.INVASIVE_SPECIES).resolve(marsBot);
 
       expect(tardigrades.resourceCount).eq(3);
       expect(new LawSuit().canPlay(human)).is.true;
@@ -395,7 +395,7 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
       human.plants = 10;
       human.playedCards.push(new ProtectedHabitats());
 
-      marsBot['bonusResolver'].resolveEffect(createBonusCard(BonusCardId.B01_METEOR_SHOWER));
+      MarsBotBonusCards.create(BonusCardName.METEOR_SHOWER).resolve(marsBot);
 
       expect(human.plants).eq(10);
       expect(new LawSuit().canPlay(human)).is.false;
@@ -403,12 +403,12 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
 
     it('Law Suit defaults to MarsBot', () => {
       const {human, marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 20;
+      marsBot.megacredits = 20;
       human.removingPlayers.push(marsBot.player.id);
 
       takeDefault(new LawSuit().play(human)!, human, marsBot);
 
-      expect(marsBot.turnResolver.megacredits).eq(17);
+      expect(marsBot.megacredits).eq(17);
     });
   });
 });

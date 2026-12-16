@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {Resource} from '../../src/common/Resource';
 import {CardName} from '../../src/common/cards/CardName';
-import {trackCubeKey} from '../../src/server/automa/corpTrackCubes';
+import {MarsBotCorpTrackCubes} from '../../src/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotTrackCube} from '../../src/server/automa/MarsBotCorpTypes';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
@@ -9,8 +9,8 @@ import {SeededRandom} from '../../src/common/utils/Random';
 import {testGame} from '../TestGame';
 
 function createMarsBot(): MarsBot {
-  const [game, player] = testGame(1);
-  return new MarsBot(game, player, player, THARSIS_MARSBOT_BOARD, 'normal', new SeededRandom(42));
+  const [game] = testGame(1, {automa: true});
+  return new MarsBot(game, THARSIS_MARSBOT_BOARD, 'normal', new SeededRandom(42));
 }
 
 describe('MarsBot track regression', () => {
@@ -61,7 +61,7 @@ describe('MarsBot serialization roundtrip', () => {
   it('preserves cube positions', () => {
     const mb = createMarsBot();
     const cube: MarsBotTrackCube = {trackIndex: 1, position: 5, cubeType: 'black'};
-    mb.trackCubePositions.set(trackCubeKey(1, 5), cube);
+    mb.trackCubePositions.set(MarsBotCorpTrackCubes.key(1, 5), cube);
     mb.corp = {name: 'TestCorp' as CardName, description: '', tags: []};
 
     const state = mb.serialize();
@@ -76,12 +76,12 @@ describe('MarsBot serialization roundtrip', () => {
 
   it('preserves megacredits', () => {
     const mb = createMarsBot();
-    mb.turnResolver.megacredits = 42;
+    mb.megacredits = 42;
 
     const state = mb.serialize();
     const mb2 = createMarsBot();
     mb2.restoreState(state);
 
-    expect(mb2.turnResolver.megacredits).to.eq(42);
+    expect(mb2.megacredits).to.eq(42);
   });
 });

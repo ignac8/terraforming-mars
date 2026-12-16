@@ -13,15 +13,15 @@ describe('HelionMarsBot', () => {
   beforeEach(resetCorpRegistry);
 
   for (const run of [
-    {track: TRACK.building, cube: 'white', calls: ['maybeDrawAndResolveProjectCard()']},
-    {track: TRACK.earth, cube: 'black', calls: ['raiseTemperature(1)']},
+    {track: TRACK.building, cube: 'white', expected: ['maybeDrawAndResolveProjectCard()']},
+    {track: TRACK.earth, cube: 'black', expected: ['raiseTemperature(1)']},
   ] as const) {
-    it(`draws a project card for a white cube and raises the temperature for a black one, ${run.cube} cube`, () => {
+    it('draws a project card for a white cube and raises the temperature for a black one, ' + JSON.stringify(run), () => {
       const {marsBot, calls} = recordingMarsBot();
 
       new HelionMarsBot().onTrackCubeTrigger(marsBot, run.track, 1, run.cube);
 
-      expect(calls).deep.eq(run.calls);
+      expect(calls).deep.eq(run.expected);
     });
   }
 
@@ -40,7 +40,8 @@ describe('HelionMarsBot', () => {
 
   // The card replaces the temperature step only
   it('white cube replaces a temperature step, and no other icon', () => {
-    const white = (position: number) => new HelionMarsBot().onTrackCubeTrigger(recordingMarsBot().marsBot, TRACK.building, position, 'white');
+    const white = (position: number) =>
+      new HelionMarsBot().onTrackCubeTrigger(recordingMarsBot().marsBot, TRACK.building, position, 'white');
 
     expect(white(6)).is.true;
     expect(white(7)).is.false;
@@ -93,7 +94,7 @@ describe('HelionMarsBot', () => {
   // Our reading: the cube replaces only a temperature icon, so the city printed under it on the
   // Terra Cimmeria Nova board still resolves
   it('white cube on a non-temperature icon draws a card and resolves the icon too', () => {
-    const {game, marsBot} = createAutomaGame({boardName: BoardName.TERRA_CIMMERIA_NOVA});
+    const {game, marsBot} = createAutomaGame({boardName: BoardName.TERRA_CIMMERIA});
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
     let drawn = 0;
     marsBot.maybeDrawAndResolveProjectCard = () => drawn++;
@@ -123,11 +124,11 @@ describe('HelionMarsBot', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
     setTemperature(game, MAX_TEMPERATURE);
     marsBot.marsBotBoard.tracks[5].position = 2; // Earth 3: no icon, a black cube
-    const mc = marsBot.turnResolver.megacredits;
+    const mc = marsBot.megacredits;
 
     marsBot.advanceTrack(5);
 
     expect(game.getTemperature()).to.eq(MAX_TEMPERATURE);
-    expect(marsBot.turnResolver.megacredits).to.eq(mc);
+    expect(marsBot.megacredits).to.eq(mc);
   });
 });

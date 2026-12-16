@@ -1,11 +1,12 @@
 import {expect} from 'chai';
 import {TileType} from '@/common/TileType';
-import {BonusCardId} from '@/common/automa/AutomaTypes';
+import {BonusCardName} from '@/common/automa/BonusCardName';
 import {SpaceType} from '@/common/boards/SpaceType';
 import {CardName} from '@/common/cards/CardName';
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE} from '@/common/constants';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {createBonusCard} from '@/server/automa/MarsBotBonusCard';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {LakefrontResortsMarsBot} from '@/server/automa/corps/turmoil/LakefrontResortsMarsBot';
 import {IMarsBot} from '@/server/automa/IMarsBot';
@@ -16,13 +17,14 @@ import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
 import {TRACK, RecordingMarsBot, recordingMarsBot} from '../RecordingMarsBot';
 
 
-/** A recording bot whose player is MarsBot's player in an automa game. */
+/** Creates a recording bot whose player is MarsBot's player in an automa game. */
 function lakefrontBot(fields: Partial<IMarsBot> = {}): RecordingMarsBot {
   const [game] = testGame(1, {automa: true});
   return recordingMarsBot({game, player: game.marsBotPlayer, megacredits: 0, ...fields});
 }
 
-// Government Intervention places an ocean, whose Lakefront cube advances the building track
+// Creates a game with the building track at `position`, where Government Intervention places an ocean whose
+// Lakefront cube advances the building track.
 function interventionWithBuildingAt(position: number) {
   const {game, marsBot} = createAutomaGame();
   marsBot.setCorpAndSetup(getMarsBotCorp(CardName.LAKEFRONT_RESORTS)!);
@@ -34,7 +36,7 @@ function interventionWithBuildingAt(position: number) {
 }
 
 function resolveIntervention(marsBot: MarsBot) {
-  marsBot['bonusResolver'].resolve(createBonusCard(BonusCardId.B16_GOVERNMENT_INTERVENTION));
+  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 }
 
 describe('LakefrontResortsMarsBot', () => {
@@ -98,7 +100,7 @@ describe('LakefrontResortsMarsBot', () => {
     const ocean = game.board.getAvailableSpacesForOcean(marsBot.player)[0];
     const land = game.board.getAdjacentSpaces(ocean).find((s) => s.spaceType === SpaceType.LAND)!;
     game.simpleAddTile(marsBot.player, ocean, {tileType: TileType.OCEAN});
-    const tilePlacer = marsBot['bonusResolver']['tilePlacer'];
+    const tilePlacer = new MarsBotTilePlacer(marsBot);
     expect(tilePlacer.getOceanAdjacencyMC(land)).to.eq(2);
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.LAKEFRONT_RESORTS)!);
     expect(tilePlacer.getOceanAdjacencyMC(land)).to.eq(3);

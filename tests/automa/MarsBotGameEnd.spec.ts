@@ -10,6 +10,7 @@ import {Phase} from '../../src/common/Phase';
 import {calculateVictoryPoints} from '../../src/server/game/calculateVictoryPoints';
 import {restoreTestDatabase, setTestDatabase} from '../testing/setup';
 import {InMemoryDatabase} from '../testing/InMemoryDatabase';
+import {vpLine} from './vpLine';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -88,39 +89,39 @@ describe('MarsBot Game End Model', () => {
 
     it('MC to VP at gen 14 (1 per 6 MC)', () => {
       const {game, marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 18;
+      marsBot.megacredits = 18;
       game.generation = 14;
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vp.mcToVP).to.eq(3); // floor(18/6) = 3
+      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(18/6) = 3
     });
 
     it('MC to VP at gen 17 (1 per 3 MC)', () => {
       const {game, marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 10;
+      marsBot.megacredits = 10;
       game.generation = 17;
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vp.mcToVP).to.eq(3); // floor(10/3) = 3
+      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(10/3) = 3
     });
 
     it('no MC VP at gen 20', () => {
       const {game, marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 50;
+      marsBot.megacredits = 50;
       game.generation = 20;
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vp.mcToVP).to.eq(0);
+      expect(vpLine(vp, 'MC to VP')).to.eq(0);
     });
 
     it('total includes all VP sources', () => {
       const {game, marsBot} = createAutomaGame();
       marsBot.player.setTerraformRating(25);
-      marsBot.turnResolver.megacredits = 16;
-      game.generation = 15; // 1 per 5 MC
+      marsBot.megacredits = 16;
+      game.generation = 15; // 1 VP per 5 M€
       const spaces = game.board.getAvailableSpacesOnLand(marsBot.player);
       game.simpleAddTile(marsBot.player, spaces[10], {tileType: TileType.GREENERY});
       game.phase = Phase.END;
@@ -128,7 +129,7 @@ describe('MarsBot Game End Model', () => {
       const vp = marsBot.toModel().vpBreakdown!;
       expect(vp.terraformRating).to.eq(25);
       expect(vp.greenery).to.eq(1);
-      expect(vp.mcToVP).to.eq(3); // floor(16/5) = 3
+      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(16/5) = 3
       expect(vp.total).to.eq(25 + 1 + 3);
     });
   });
@@ -143,20 +144,6 @@ describe('MarsBot Game End Model', () => {
       const humanVP = human.getVictoryPoints().total;
       const marsBotVP = marsBot.getVictoryPoints().total;
       expect(humanVP).to.be.gt(marsBotVP);
-    });
-
-    it('MarsBot wins on tie', () => {
-      const {game, human, marsBot} = createAutomaGame();
-      // Set both to same TR, no other VP
-      human.setTerraformRating(25);
-      marsBot.player.setTerraformRating(25);
-      game.phase = Phase.END;
-
-      // Both have TR 25 as base. Human might have additional VP from cards, but
-      // the key rule: tie = MarsBot wins.
-      // We verify the model includes this info
-      const model = marsBot.toModel();
-      expect(model.vpBreakdown).to.not.be.undefined;
     });
 
     it('MarsBot instant win at gen 20', () => {
@@ -212,7 +199,7 @@ describe('MarsBot Game End Model', () => {
 
     it('has megacredits', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.turnResolver.megacredits = 42;
+      marsBot.megacredits = 42;
       expect(marsBot.toModel().megacredits).to.eq(42);
     });
 

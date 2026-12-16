@@ -1,22 +1,34 @@
 import {expect} from 'chai';
-import {BonusCardId} from '@/common/automa/AutomaTypes';
+import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {createBonusCard} from '@/server/automa/MarsBotBonusCard';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {PolyphemosMarsBot} from '@/server/automa/corps/colonies/PolyphemosMarsBot';
 import {IceCapMelting} from '@/server/cards/base/IceCapMelting';
 import {Research} from '@/server/cards/base/Research';
 import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('PolyphemosMarsBot', () => {
   beforeEach(resetCorpRegistry);
 
+  it('gains 25 M€ at setup and discards a project card before the action phase', () => {
+    const {marsBot, calls} = recordingMarsBot();
+    const corp = new PolyphemosMarsBot();
+
+    corp.setup(marsBot);
+    corp.beforeActionPhase(marsBot);
+
+    expect(calls).deep.eq(['gainMc(25)', 'maybeDiscardProjectCardWithFewestTags()']);
+  });
+
   it('gains at least 25 M€ on setup (plus MC from starting tag track actions)', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.POLYPHEMOS)!;
-    const mcBefore = marsBot.turnResolver.megacredits;
+    const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
-    expect(marsBot.turnResolver.megacredits).to.be.gte(mcBefore + 25);
+    expect(marsBot.megacredits).to.be.gte(mcBefore + 25);
   });
 
   it('has 6 starting tags (3 Space + 3 Event)', () => {
@@ -28,31 +40,32 @@ describe('PolyphemosMarsBot', () => {
     const {game, marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.POLYPHEMOS)!;
     const iceCapMelting = new IceCapMelting(); // Its Event tag only
-    const bonus = createBonusCard(BonusCardId.B03_RESEARCH_AND_DEVELOPMENT);
-    marsBot.actionDeck = [bonus, new Research(), iceCapMelting];
+    const bonus = MarsBotBonusCards.create(BonusCardName.RESEARCH_AND_DEVELOPMENT);
+    marsBot.actionDeck.cards = [bonus, new Research(), iceCapMelting];
 
     corp.beforeActionPhase!(marsBot);
 
-    expect(marsBot.actionDeck.map((c) => c.name)).to.deep.eq([bonus.name, CardName.RESEARCH]);
+    const names = marsBot.actionDeck.cards.map((card) => card.name);
+    expect(names).to.deep.eq([bonus.name, CardName.RESEARCH]);
     expect(game.projectDeck.discardPile).to.include(iceCapMelting);
   });
 
   it('discards nothing when the action deck holds no project card', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.POLYPHEMOS)!;
-    marsBot.actionDeck = [createBonusCard(BonusCardId.B03_RESEARCH_AND_DEVELOPMENT)];
+    marsBot.actionDeck.cards = [MarsBotBonusCards.create(BonusCardName.RESEARCH_AND_DEVELOPMENT)];
 
     corp.beforeActionPhase!(marsBot);
 
-    expect(marsBot.actionDeck).has.length(1);
+    expect(marsBot.actionDeck.cards).has.length(1);
   });
 
   it('discards card with fewest tags from action deck', () => {
     const {marsBot} = createAutomaGame();
     const corp = getMarsBotCorp(CardName.POLYPHEMOS)!;
     marsBot.setCorpAndSetup(corp);
-    const deckBefore = marsBot.actionDeck.length;
+    const deckBefore = marsBot.actionDeck.cards.length;
     corp.beforeActionPhase!(marsBot);
-    expect(marsBot.actionDeck.length).to.eq(deckBefore - 1);
+    expect(marsBot.actionDeck.cards.length).to.eq(deckBefore - 1);
   });
 });
