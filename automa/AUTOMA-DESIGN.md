@@ -261,7 +261,7 @@ src/server/automa/
 ├── MarsBotBonusDeck.ts     # Bonus deck: draw, discard, destroy, reshuffle
 ├── MarsBotTurnResolver.ts  # Project card resolution, track actions, milestones, awards
 ├── MarsBotTilePlacer.ts    # Tile placement with automa tiebreakers
-├── MarsBotScoring.ts       # End-game VP: TR + milestones + awards + tiles + NI + MC→VP + corpVP
+├── MarsBotScoring.ts       # The VP with MarsBot's own rules: awards, NI, MC→VP, Hard mode cards, leftovers, corp
 ├── MarsBotTags.ts          # Override tag counting to use track positions
 ├── MarsBotStock.ts         # Override stock/production: resource getters → mcSupply, removal → MC deduction, production → track regression
 ├── boards/
@@ -458,7 +458,7 @@ interface MarsBotState {
 | MarsBotBonusDeck.spec.ts | 5 | Draw, discard, destroy, reshuffle |
 | MarsBotTurnResolver.spec.ts | 34 | All tag types, event injection, track actions (TR1-8, advance, tag_N, milestone, award, temp, ocean, greenery, city), failed actions, award/milestone evaluation |
 | MarsBotTilePlacer.spec.ts | 10 | Space finding, adjacency, bonus MC |
-| MarsBotScoring.spec.ts | 27 | TR, milestones, greenery, city adjacency, MC→VP all generations, Neural Instance |
+| MarsBotScoring.spec.ts | 53 | TR, milestones, greenery, city adjacency, MC→VP all generations, Neural Instance |
 | MarsBotTags.spec.ts | 22 | All tag→track mappings, shared tracks, countAllTags, opponent queries |
 | MarsBot.spec.ts | 19 | Setup, deck building, passing, regression, production skip, game end |
 | MarsBotFixes.spec.ts | 32 | isSoloMode, placement bonuses blocked, heat bonus MC, difficulty levels, event tags, chain actions |
@@ -531,7 +531,7 @@ All rules from Rulebook A (base game) and Rulebook B (corporations) are implemen
 | **Action deck** | `src/server/automa/MarsBotActionDeck.ts` | `buildResearch()`, `playTopCard()`, `playBonusCard()` |
 | **Tile placer** | `src/server/automa/MarsBotTilePlacer.ts` | `findGreenerySpace()`, `findCitySpace()`, `findOceanSpace()`, `getTotalPlacementMC()` |
 | **Tag override** | `src/server/automa/MarsBotTags.ts` | `rawCount()` returns track positions |
-| **Scoring** | `src/server/automa/MarsBotScoring.ts` | `calculate()` → `MarsBotVPBreakdown` |
+| **Scoring** | `src/server/automa/MarsBotScoring.ts` | `score(builder)`, called by `calculateVictoryPoints(player, marsBot)`, which scores the rest |
 | **Board data** | `src/server/automa/boards/MarsBotBoards.ts` | Track tags and layouts per map |
 | Game flow | `src/server/Game.ts` | `automaHooks?.` at ~15 hook points |
 | Award scoring | `src/server/awards/AwardScorer.ts` | Includes MarsBot track values |
