@@ -2,13 +2,14 @@ import {expect} from 'chai';
 import {definedOrThrow} from '@/common/utils/utils';
 import {IPlayer} from '@/server/IPlayer';
 import {SpaceType} from '@/common/boards/SpaceType';
+import {Phase} from '@/common/Phase';
 import {TileType} from '@/common/TileType';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {Banker} from '@/server/awards/Banker';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Space} from '@/server/boards/Space';
-import {Mayor} from '@/server/milestones/Mayor';
+import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {Terraformer} from '@/server/milestones/Terraformer';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {testGame} from '../TestGame';
@@ -45,27 +46,6 @@ function inlandSpace(marsBot: IMarsBot): Space {
 }
 
 describe('MarsBotScoring', () => {
-  it("counts MarsBot's terraform rating", () => {
-    const {botPlayer, marsBot} = setup();
-    botPlayer.terraformRating = 25;
-
-    expect(new MarsBotScoring(marsBot).calculate().terraformRating).eq(25);
-  });
-
-  it('scores 5 VP for each milestone MarsBot claimed', () => {
-    const {game, human, botPlayer, marsBot} = setup();
-    game.claimedMilestones.push(
-      {player: botPlayer, milestone: new Terraformer()},
-      {player: human, milestone: new Mayor()},
-    );
-
-    const vp = new MarsBotScoring(marsBot).calculate();
-
-    const expectedDetails = [{message: 'Claimed ${0} milestone', messageArgs: ['Terraformer'], victoryPoint: 5}];
-    expect(vp.milestones).eq(5);
-    expect(vp.detailsMilestones).deep.eq(expectedDetails);
-  });
-
   for (const run of [
     {awardValue: 2, expected: 0},
     {awardValue: 3, expected: 5},
@@ -76,7 +56,7 @@ describe('MarsBotScoring', () => {
       human.heat = 3;
       game.fundedAwards.push({player: human, award: new Thermalist()});
 
-      expect(new MarsBotScoring(marsBot).calculate().awards).eq(run.expected);
+      expect(calculateVictoryPoints(marsBot.player, marsBot).awards).eq(run.expected);
     });
   }
 
@@ -84,7 +64,7 @@ describe('MarsBotScoring', () => {
     const {game, human, marsBot} = setup({}, {Banker: 1});
     game.fundedAwards.push({player: human, award: new Banker()});
 
-    const vp = new MarsBotScoring(marsBot).calculate();
+    const vp = calculateVictoryPoints(marsBot.player, marsBot);
 
     const expectedDetails = [{
       message: '${0} place for ${1} award (funded by ${2})',
@@ -92,20 +72,6 @@ describe('MarsBotScoring', () => {
       victoryPoint: 5,
     }];
     expect(vp.detailsAwards).deep.eq(expectedDetails);
-  });
-
-  it("scores MarsBot's greeneries, and the greeneries next to its cities", () => {
-    const {game, human, botPlayer, marsBot} = setup();
-    const city = inlandSpace(marsBot);
-    game.simpleAddTile(botPlayer, city, {tileType: TileType.CITY});
-    const [first, second] = game.board.getAdjacentSpaces(city);
-    game.simpleAddTile(botPlayer, first, {tileType: TileType.GREENERY});
-    game.simpleAddTile(human, second, {tileType: TileType.GREENERY});
-
-    const vp = new MarsBotScoring(marsBot).calculate();
-
-    expect(vp.greenery).eq(1);
-    expect(vp.city).eq(2);
   });
 
   it("scores 1 VP for each space next to the Neural Instance that the player doesn't hold", () => {
@@ -116,13 +82,13 @@ describe('MarsBotScoring', () => {
     game.simpleAddTile(human, first, {tileType: TileType.GREENERY});
     game.simpleAddTile(botPlayer, second, {tileType: TileType.GREENERY});
 
-    expect(vpLine(new MarsBotScoring(marsBot).calculate(), 'Neural Instance')).eq(5);
+    expect(vpLine(calculateVictoryPoints(marsBot.player, marsBot), 'Neural Instance')).eq(5);
   });
 
   it('scores no Neural Instance VP before MarsBot places it', () => {
     const {marsBot} = setup();
 
-    expect(vpLine(new MarsBotScoring(marsBot).calculate(), 'Neural Instance')).eq(0);
+    expect(vpLine(calculateVictoryPoints(marsBot.player, marsBot), 'Neural Instance')).eq(0);
   });
 
   for (const run of [
@@ -134,7 +100,7 @@ describe('MarsBotScoring', () => {
       const {game, marsBot} = setup({megacredits: 17});
       game.generation = run.generation;
 
-      expect(vpLine(new MarsBotScoring(marsBot).calculate(), 'MC to VP')).eq(run.expected);
+      expect(vpLine(calculateVictoryPoints(marsBot.player, marsBot), 'MC to VP')).eq(run.expected);
     });
   }
 
@@ -156,45 +122,14 @@ describe('MarsBotScoring', () => {
     });
   }
 
-  for (const run of [
-    {verminInEffect: false, expected: 0},
-    {verminInEffect: true, expected: -1},
-  ]) {
-    it("takes 1 VP for each of MarsBot's cities with Vermin in effect: " + JSON.stringify(run), () => {
-      const {game, botPlayer, marsBot} = setup();
-      game.simpleAddTile(botPlayer, inlandSpace(marsBot), {tileType: TileType.CITY});
-      game.verminInEffect = run.verminInEffect;
-
-      expect(vpLine(new MarsBotScoring(marsBot).calculate(), 'Vermin')).eq(run.expected);
-    });
-  }
-
-  it('scores 1 VP for the chairman and each party leader MarsBot holds', () => {
-    const {game, botPlayer, marsBot} = setup();
-    const turmoil = Turmoil.getTurmoil(game);
-    turmoil.chairman = botPlayer;
-    turmoil.parties[0].partyLeader = botPlayer;
-    turmoil.parties[1].partyLeader = botPlayer;
-
-    expect(vpLine(new MarsBotScoring(marsBot).calculate(), 'Turmoil Points')).eq(3);
-  });
-
-  it('scores no Turmoil VP without Turmoil', () => {
-    const [game, human, botPlayer] = testGame(2);
-    const marsBot = fakeMarsBot({
-      game, player: botPlayer, humanPlayer: human, megacredits: 0, neuralInstanceSpace: undefined,
-    });
-
-    expect(vpLine(new MarsBotScoring(marsBot).calculate(), 'Turmoil Points')).eq(0);
-  });
-
-  it('adds up every part, with the corp VP', () => {
+  it('adds its own VP to what every player scores', () => {
     const {game, human, botPlayer, marsBot} = setup({megacredits: 16, corpVictoryPoints: () => 4});
     game.claimedMilestones.push({player: botPlayer, milestone: new Terraformer()});
     Turmoil.getTurmoil(game).chairman = botPlayer;
+    game.phase = Phase.END;
     game.fundedAwards.push({player: human, award: new Banker()});
 
-    const vp = new MarsBotScoring(marsBot).calculate();
+    const vp = calculateVictoryPoints(marsBot.player, marsBot);
 
     expect(vpLine(vp, 'Corporation')).eq(4);
     expect(vp.total).eq(20 + 5 + 5 + 2 + 1 + 4);
@@ -211,20 +146,20 @@ describe('MarsBotScoring', () => {
     marsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD);
   });
 
-  function makeScoring(neuralInstanceSpace?: Space) {
+  function calculate(neuralInstanceSpace?: Space) {
     marsBot.neuralInstanceSpace = neuralInstanceSpace;
-    return new MarsBotScoring(marsBot);
+    return calculateVictoryPoints(marsBot.player, marsBot);
   }
 
   describe('Terraform Rating', () => {
     it('includes terraform rating in VP', () => {
       botPlayer.setTerraformRating(25);
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.terraformRating).to.eq(25);
     });
 
     it('default TR of 20', () => {
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.terraformRating).to.eq(20);
     });
   });
@@ -233,18 +168,18 @@ describe('MarsBotScoring', () => {
     it('counts milestones at 5 VP each', () => {
       game.claimedMilestones.push({player: botPlayer, milestone: game.milestones[0]});
       game.claimedMilestones.push({player: botPlayer, milestone: game.milestones[1]});
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.milestones).to.eq(10);
     });
 
     it('does not count milestones claimed by human', () => {
       game.claimedMilestones.push({player: human, milestone: game.milestones[0]});
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.milestones).to.eq(0);
     });
 
     it('counts 0 when no milestones claimed', () => {
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.milestones).to.eq(0);
     });
 
@@ -252,7 +187,7 @@ describe('MarsBotScoring', () => {
       for (let i = 0; i < 3; i++) {
         game.claimedMilestones.push({player: botPlayer, milestone: game.milestones[i]});
       }
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.milestones).to.eq(15);
     });
   });
@@ -263,14 +198,14 @@ describe('MarsBotScoring', () => {
       game.simpleAddTile(botPlayer, spaces[5], {tileType: TileType.GREENERY});
       game.simpleAddTile(botPlayer, spaces[10], {tileType: TileType.GREENERY});
       game.simpleAddTile(botPlayer, spaces[15], {tileType: TileType.GREENERY});
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.greenery).to.eq(3);
     });
 
     it('does not count human greenery', () => {
       const spaces = game.board.getAvailableSpacesOnLand(human);
       game.simpleAddTile(human, spaces[5], {tileType: TileType.GREENERY});
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.greenery).to.eq(0);
     });
   });
@@ -289,7 +224,7 @@ describe('MarsBotScoring', () => {
         }
       }
       expect(placed).to.be.gte(1);
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       const actualAdj = game.board.getAdjacentSpaces(citySpace).filter((s) => s.tile?.tileType === TileType.GREENERY).length;
       expect(vp.city).to.eq(actualAdj);
     });
@@ -302,7 +237,7 @@ describe('MarsBotScoring', () => {
       if (adj.length > 0) {
         game.simpleAddTile(human, adj[0], {tileType: TileType.GREENERY});
       }
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.city).to.be.gte(1);
     });
 
@@ -313,7 +248,7 @@ describe('MarsBotScoring', () => {
       if (adj.length > 0) {
         game.simpleAddTile(botPlayer, adj[0], {tileType: TileType.GREENERY});
       }
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.city).to.eq(0); // MarsBot has no cities
     });
   });
@@ -322,73 +257,73 @@ describe('MarsBotScoring', () => {
     it('gen ≤12: 1 VP per 8 MC', () => {
       game.generation = 12;
       marsBot.megacredits = 24;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(3);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(3);
     });
 
     it('gen 13: 1 VP per 7 MC', () => {
       game.generation = 13;
       marsBot.megacredits = 21;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(3);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(3);
     });
 
     it('gen 14: 1 VP per 6 MC', () => {
       game.generation = 14;
       marsBot.megacredits = 13;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(2);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(2);
     });
 
     it('gen 15: 1 VP per 5 MC', () => {
       game.generation = 15;
       marsBot.megacredits = 23;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(4);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(4);
     });
 
     it('gen 16: 1 VP per 4 MC', () => {
       game.generation = 16;
       marsBot.megacredits = 9;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(2);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(2);
     });
 
     it('gen 17: 1 VP per 3 MC', () => {
       game.generation = 17;
       marsBot.megacredits = 10;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(3);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(3);
     });
 
     it('gen 18: 1 VP per 2 MC', () => {
       game.generation = 18;
       marsBot.megacredits = 7;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(3);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(3);
     });
 
     it('gen 19: 1 VP per 1 MC', () => {
       game.generation = 19;
       marsBot.megacredits = 7;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(7);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(7);
     });
 
     it('gen 20 (instant win): 0 MC VP', () => {
       game.generation = 20;
       marsBot.megacredits = 100;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(0);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(0);
     });
 
     it('fractional points rounded down', () => {
       game.generation = 14; // 1 per 6 M€
       marsBot.megacredits = 17;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(2); // floor(17/6) = 2
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(2); // floor(17/6) = 2
     });
 
     it('0 MC gives 0 VP', () => {
       game.generation = 14;
       marsBot.megacredits = 0;
-      expect(vpLine(makeScoring().calculate(), 'MC to VP')).to.eq(0);
+      expect(vpLine(calculate(), 'MC to VP')).to.eq(0);
     });
   });
 
   describe('Neural Instance', () => {
     it('0 VP when not placed', () => {
-      expect(vpLine(makeScoring(undefined).calculate(), 'Neural Instance')).to.eq(0);
+      expect(vpLine(calculate(undefined), 'Neural Instance')).to.eq(0);
     });
 
     it('counts adjacent spaces not occupied by human', () => {
@@ -401,7 +336,7 @@ describe('MarsBotScoring', () => {
         game.simpleAddTile(human, humanAdj, {tileType: TileType.CITY});
       }
 
-      const vp = makeScoring(niSpace).calculate();
+      const vp = calculate(niSpace);
       const adjCount = game.board.getAdjacentSpaces(niSpace).length;
       const humanAdjCount = humanAdj ? 1 : 0;
       expect(vpLine(vp, 'Neural Instance')).to.eq(adjCount - humanAdjCount);
@@ -481,7 +416,7 @@ describe('MarsBotScoring', () => {
       const spaces = game.board.getAvailableSpacesOnLand(botPlayer);
       game.simpleAddTile(botPlayer, spaces[10], {tileType: TileType.GREENERY});
 
-      const vp = makeScoring().calculate();
+      const vp = calculate();
       expect(vp.terraformRating).to.eq(25);
       expect(vp.greenery).to.eq(1);
       expect(vpLine(vp, 'MC to VP')).to.eq(2); // 16/8

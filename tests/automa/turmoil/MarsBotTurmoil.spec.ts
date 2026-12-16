@@ -214,7 +214,7 @@ describe('MarsBot Turmoil — End-of-game VP (rulebook C, p.7)', () => {
     turmoil.sendDelegateToParty(marsBotPlayer, PartyName.MARS, game);
     const marsFirst = turmoil.getPartyByName(PartyName.MARS);
     expect(marsFirst.partyLeader).to.equal(marsBotPlayer);
-
+    game.phase = Phase.END;
     const vp = marsBot.getVictoryPoints();
     expect(vpLine(vp, 'Turmoil Points')).to.be.at.least(1);
   });
@@ -225,7 +225,7 @@ describe('MarsBot Turmoil — End-of-game VP (rulebook C, p.7)', () => {
     const marsBotPlayer = marsBot.player;
 
     turmoil.chairman = marsBotPlayer;
-
+    game.phase = Phase.END;
     const vp = marsBot.getVictoryPoints();
     expect(vpLine(vp, 'Turmoil Points')).to.equal(1);
   });
@@ -241,7 +241,7 @@ describe('MarsBot Turmoil — End-of-game VP (rulebook C, p.7)', () => {
     const {game, marsBot} = createTurmoilGame();
     const turmoil = Turmoil.getTurmoil(game);
     turmoil.chairman = marsBot.player;
-
+    game.phase = Phase.END;
     const vp = marsBot.getVictoryPoints();
     const expectedTotal = vp.terraformRating + vp.milestones + vp.awards + vp.greenery +
       vp.city + vp.victoryPoints;

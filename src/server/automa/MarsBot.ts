@@ -18,6 +18,7 @@ import {MarsBotActionDeck} from './MarsBotActionDeck';
 import {MarsBotTilePlacer} from './MarsBotTilePlacer';
 import {MarsBotTurnResolver} from './MarsBotTurnResolver';
 import {MarsBotScoring} from './MarsBotScoring';
+import {calculateVictoryPoints} from '../game/calculateVictoryPoints';
 import {VictoryPointsBreakdown} from '../../common/game/VictoryPointsBreakdown';
 import {Space} from '../boards/Space';
 import {Random} from '../../common/utils/Random';
@@ -724,7 +725,7 @@ export class MarsBot implements IMarsBot {
 
   /** Calculates MarsBot's final VP. */
   public getVictoryPoints(): VictoryPointsBreakdown {
-    return new MarsBotScoring(this).calculate();
+    return calculateVictoryPoints(this.player, this);
   }
 
   /** Checks whether MarsBot instantly wins: at generation 20, 18 with Prelude, two more on Amazonis Planitia. Never without a generation limit. */
