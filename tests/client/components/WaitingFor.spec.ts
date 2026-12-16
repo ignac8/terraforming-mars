@@ -592,4 +592,45 @@ describe('WaitingFor', () => {
       expect(wrapper.text()).does.not.include('Not your turn');
     });
   });
+
+  it('fetches the player once when a poll is forbidden', async () => {
+    vi.useFakeTimers();
+    const polls = stubPolls(403);
+    const updatePlayer = vi.fn(async () => false);
+    const playerView = draftingView();
+    playerView.game.phase = Phase.ACTION;
+    mount(WaitingFor, {
+      ...globalConfig,
+      global: {...globalConfig.global, stubs: {'PlayerInputFactory': true}, mocks: {updatePlayer}},
+      props: {playerView},
+    });
+
+    await vi.advanceTimersByTimeAsync(5500);
+
+    expect(updatePlayer.mock.calls).has.length(1);
+    expect(polls.count).eq(1);
+  });
+
+  it('fetches the player instead of alerting when an input is forbidden', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ok: false, status: 403, statusText: 'Forbidden'}) as Response));
+    const updatePlayer = vi.fn(async () => false);
+    const showAlert = vi.fn();
+    const playerView = draftingView();
+    playerView.game.phase = Phase.ACTION;
+    const wrapper = mount(WaitingFor, {
+      ...globalConfig,
+      global: {
+        ...globalConfig.global,
+        stubs: {'PlayerInputFactory': PlayerInputFactoryStub},
+        mocks: {updatePlayer, showAlert, isServerSideRequestInProgress: false},
+      },
+      props: {playerView, waitingfor: {type: 'option', title: 'test', buttonLabel: 'save'}},
+    });
+
+    wrapper.vm.onsave({type: 'option'});
+    await flushPromises();
+
+    expect(updatePlayer.mock.calls).has.length(1);
+    expect(showAlert.mock.calls).is.empty;
+  });
 });
