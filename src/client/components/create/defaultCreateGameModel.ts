@@ -28,6 +28,7 @@ export function defaultCreateGameModel(): CreateGameModel {
       colonies: true,
       turmoil: true,
     },
+    experiment: {},
     draftVariant: true,
     initialDraft: false,
     randomFirstPlayer: false,

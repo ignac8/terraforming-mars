@@ -109,14 +109,19 @@ function validate(config: NewGameConfig): void {
   }
 }
 
-/** Creates the players described in `gameReq`, each with a new random id. */
+/**
+ * Creates the players described in `gameReq`, each with a new random id.
+ *
+ * In a game that requires login, players are named for their colors and have no handicap.
+ */
 function toPlayers(config: NewGameConfig): Array<Player> {
+  const requireLogin = config.experiment?.auth === true;
   return config.players.map((p) => {
     return new Player(
-      p.name,
+      requireLogin ? p.color.charAt(0).toUpperCase() + p.color.slice(1) : p.name,
       p.color,
       p.beginner,
-      Number(p.handicap), // For some reason handicap is coming up a string.
+      requireLogin ? 0 : Number(p.handicap), // For some reason handicap is coming up a string.
       safeCast(generateRandomId('p'), isPlayerId),
     );
   });
@@ -133,6 +138,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
     expansions: config.expansions,
+    experiment: config.experiment?.auth === true ? {auth: true} : undefined,
     ceosDraftVariant: config.ceosDraftVariant,
     customCeos: config.customCeos,
     customColoniesList: config.customColoniesList,
@@ -229,6 +235,13 @@ export class ApiCreateGame extends Handler {
     try {
       const config = JSON.parse(body) as NewGameConfig;
       validate(config);
+      if (config.experiment?.auth === true) {
+        if (!ctx.requireLoginEnabled) {
+          config.experiment = {...config.experiment, auth: undefined};
+        } else if (ctx.user === undefined) {
+          throw RouteError.forbidden('Log in to create a game that requires login.');
+        }
+      }
       const game = await createGame(config);
       ctx.gameLoader.add(game);
       // Only games that are actually created count against the quota.
