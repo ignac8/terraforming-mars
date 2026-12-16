@@ -200,4 +200,16 @@ describe('ApiWaitingFor', () => {
       expect(res.statusCode).eq(statusCode.badRequest);
     });
   });
+
+  it('login required, refuses an unclaimed seat', async () => {
+    const player = TestPlayer.BLACK.newPlayer();
+    const game = Game.newInstance('game-id', [player], player.id, 'spectatorid', {experiment: {auth: true}});
+    await scaffolding.ctx.gameLoader.add(game);
+    scaffolding.ctx.requireLoginEnabled = true;
+    scaffolding.ctx.user = {id: '111', username: 'alice', discriminator: '0'};
+
+    scaffolding.url = '/api/waitingfor?id=' + player.id + '&gameAge=50&undoCount=0';
+    await scaffolding.get(ApiWaitingFor.INSTANCE, res);
+    expect(res.statusCode).eq(statusCode.forbidden);
+  });
 });

@@ -3,7 +3,12 @@
     <div class="player-status-and-res">
       <div class="player-status">
         <div class="player-info-details">
-          <div class="player-info-name" @click="togglePlayerDetails">{{ playerSymbol + player.name }}</div>
+          <div class="player-info-name" @click="togglePlayerDetails">
+            {{ playerSymbol + player.name }}
+            <a v-if="discordProfileUrl !== undefined" class="player-info-discord" :href="discordProfileUrl" target="_blank" :title="$t('Discord profile')" @click.stop>
+              <DiscordLogo class="player-info-discord-logo" />
+            </a>
+          </div>
           <span @click="togglePlayerDetails" v-for="(corporationName, index) in corporationNames" :key="index" v-i18n>
             <div class="player-info-corp" :title="$t(corporationName)">
               {{ corporationName }}
@@ -57,6 +62,7 @@ import {Phase} from '@/common/Phase';
 import {ActionLabel} from './ActionLabel';
 import {playerSymbol} from '@/client/utils/playerSymbol';
 import {escapeVelocityAllowanceMs} from '@/client/utils/escapeVelocityClock';
+import DiscordLogo from '@/client/components/auth/DiscordLogo.vue';
 
 export default defineComponent({
   name: 'PlayerInfo',
@@ -91,6 +97,7 @@ export default defineComponent({
     },
   },
   components: {
+    DiscordLogo,
     AppButton,
     PlayerResources,
     PlayerTags,
@@ -100,6 +107,13 @@ export default defineComponent({
   computed: {
     tooltipCss(): string {
       return 'tooltip tooltip-' + (this.isTopBar ? 'bottom' : 'top');
+    },
+    /** The Discord profile of the user holding this seat, when the viewer may see it. */
+    discordProfileUrl(): string | undefined {
+      if (this.player.discordId === undefined) {
+        return undefined;
+      }
+      return 'https://discord.com/users/' + encodeURIComponent(this.player.discordId);
     },
     playerSymbol(): string {
       return playerSymbol(this.player.color, ' ');

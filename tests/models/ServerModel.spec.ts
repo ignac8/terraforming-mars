@@ -350,4 +350,31 @@ describe('ServerModel', () => {
 
     expect(Server.getJudgeSignature(game)).not.eq(before);
   });
+
+  it('sends the Discord ids of seat owners', () => {
+    [game, player, player2] = testGame(2, {experiment: {auth: true}});
+    player.user = '111';
+
+    const players = Server.getPlayerModel(player2).players;
+
+    expect(players.find((p) => p.color === player.color)?.discordId).eq('111');
+    expect(players.find((p) => p.color === player2.color)?.discordId).is.undefined;
+  });
+
+  it('hides Discord ids from opponents until an incognito game ends', () => {
+    [game, player, player2] = testGame(2, {incognito: true, experiment: {auth: true}});
+    player.user = '111';
+    const discordId = () => Server.getPlayerModel(player2).players.find((p) => p.color === player.color)?.discordId;
+
+    expect(discordId()).is.undefined;
+    game.phase = Phase.END;
+    expect(discordId()).eq('111');
+  });
+
+  it('hides Discord ids from spectators', () => {
+    [game, player, player2] = testGame(2, {experiment: {auth: true}});
+    player.user = '111';
+
+    expect(Server.getSpectatorModel(game).players.find((p) => p.color === player.color)?.discordId).is.undefined;
+  });
 });

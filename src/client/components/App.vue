@@ -87,6 +87,7 @@ const ReplayScreen = defineAsyncComponent(() => import('@/client/components/repl
 const StartScreen = defineAsyncComponent(() => import('@/client/components/StartScreen.vue'));
 import {$t, setTranslationContext} from '@/client/directives/i18n';
 import {paths} from '@/common/app/paths';
+import {LOGIN_REQUIRED_MESSAGE, LoginRequiredResponse} from '@/common/app/LoginRequiredResponse';
 import {statusCode} from '@/common/http/statusCode';
 import {passwordParam} from '@/client/utils/playerPassword';
 
@@ -271,16 +272,40 @@ export default defineComponent({
       const url = 'api/' + path + window.location.search.replace('&noredirect', '');
 
       return fetch(url)
-        .then((resp) => {
-          if (resp.status === statusCode.unauthorized) {
+        .then(async (resp) => {
+          // A 401 means a wrong seat password, except where the game requires login.
+          if (resp.status === statusCode.unauthorized && (path !== paths.PLAYER || await resp.text() !== LOGIN_REQUIRED_MESSAGE)) {
             throw new UnauthorizedError();
           }
+          if (path === paths.PLAYER) {
+            switch (resp.status) {
+            // TODO(kberg): send any 401 to the login page, which needs a shared fetch helper.
+            case statusCode.unauthorized: {
+              // Access to this player page is denied because the player isn't logged in.
+              const redirect = window.location.pathname + window.location.search;
+              window.location.replace(`${paths.LOGIN}?redirect=${encodeURIComponent(redirect)}`);
+              return undefined;
+            }
+
+            case statusCode.forbidden:
+              if (resp.headers.get('Content-Type')?.startsWith('application/json')) {
+                // Access to this player page is denied because they don't own that player.
+                const refusal: LoginRequiredResponse = await resp.json();
+                window.location.replace(`${paths.SPECTATOR}?id=${refusal.spectatorId}`);
+                return undefined;
+              }
+            }
+          }
+
           if (!resp.ok) {
             throw new Error(`Error getting game data: ${resp.statusText}`);
           }
           return resp.json();
         })
-        .then((model: ViewModel) => {
+        .then((model: ViewModel | undefined) => {
+          if (model === undefined) {
+            return false;
+          }
           if (path === paths.PLAYER) {
             app.playerView = translateFakeNames(localPlayerView(model as PlayerViewModel));
             setTranslationContext(app.playerView);

@@ -39,7 +39,11 @@ export class ApiGameLogs extends Handler {
     // A player's log carries private lines (cards bought and drawn), so it needs
     // the same seat password as the player page. The spectator log has none.
     if (isPlayerId(id)) {
-      this.checkPlayerPassword(game.getPlayerById(id), ctx);
+      const player = game.getPlayerById(id);
+      if (!this.isPlayerUser(player, ctx)) {
+        throw RouteError.forbidden();
+      }
+      this.checkPlayerPassword(player, ctx);
     }
     const logs = this.gameLogs.getLogsForGameView(id, game, generation);
     responses.writeJson(res, ctx, maskModel(logs, incognitoMask(game, id)));

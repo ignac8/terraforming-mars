@@ -106,7 +106,7 @@ export class ApiWaitingFor extends Handler {
       throw RouteError.notFound('player not found');
     }
 
-    if (!this.isUser(player.user, ctx)) {
+    if (!this.isPlayerUser(player, ctx)) {
       throw RouteError.forbidden();
     }
     this.checkPlayerPassword(player, ctx);

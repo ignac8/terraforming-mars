@@ -157,6 +157,7 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   escapeVelocityBonusSeconds: 2,
   escapeVelocityPeriod: 1,
   escapeVelocityPenalty: 1,
+  experiment: {},
   twoCorpsVariant: false,
   customCeos: [],
   startingCeos: 3,

@@ -47,6 +47,9 @@ export class Reset extends Handler {
     if (player === undefined) {
       throw RouteError.notFound();
     }
+    if (!this.isPlayerUser(player, ctx)) {
+      throw RouteError.forbidden();
+    }
     this.checkPlayerPassword(player, ctx);
     // A forced reload mid-rewind would serve an object the rewind is about to retire.
     if (game.frozen) {

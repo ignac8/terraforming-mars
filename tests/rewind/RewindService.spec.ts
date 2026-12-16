@@ -974,7 +974,7 @@ describe('RewindService whole table', () => {
     buyer.megaCredits = 3;
     buyer.process({type: 'card', cards: [cast(buyer.getWaitingFor(), SelectCard).cards[0].name]});
     expect(buyer.cardsInHand).has.length(hand + 1);
-    expect(Server.getPlayer(buyer, false).cardsInHandNbr).eq(hand);
+    expect(Server.getSpectatorModel(restored).players.find((p) => p.color === buyer.color)?.cardsInHandNbr).eq(hand);
   });
 
   describe('to a move an earlier rewind undid', () => {

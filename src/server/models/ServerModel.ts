@@ -73,6 +73,9 @@ function viewerSeatId(viewer: Viewer): PlayerId | undefined {
   return viewer !== undefined && viewer !== 'judge' ? viewer.id : undefined;
 }
 
+/* Who a player model is for: the player themselves, another player in the game, or a spectator. */
+type SeatViewer = 'self' | 'opponent' | 'spectator';
+
 export class Server {
   /**
    * Returns the light view of a game: who sits at it, and how to reach it.
@@ -163,7 +166,7 @@ export class Server {
   public static getPlayerModel(player: IPlayer): PlayerViewModel {
     const game = player.game;
 
-    const players: Array<PublicPlayerModel> = game.playersInGenerationOrder.map((p) => this.getPlayer(p, p.color === player.color));
+    const players: Array<PublicPlayerModel> = game.playersInGenerationOrder.map((p) => this.getPlayer(p, p.color === player.color ? 'self' : 'opponent'));
 
     const thisPlayerIndex = players.findIndex((p) => p.color === player.color);
     const thisPlayer: PublicPlayerModel = players[thisPlayerIndex];
@@ -211,9 +214,9 @@ export class Server {
       id: game.judgeId,
       password: game.judgePassword,
       game: this.getGameModel(game, 'judge'),
-      // The judge sees every player's VP. Passing true also skips the research-phase snapshot,
+      // The judge sees every player's VP. Passing 'self' also skips the research-phase snapshot,
       // so the judge sees live values. Player ids stay hidden until the game ends.
-      players: players.map((p) => this.getPlayer(p, true)),
+      players: players.map((p) => this.getPlayer(p, 'self')),
       thisPlayer: undefined,
       allVictoryPoints: true,
       signature: this.getJudgeSignature(game),
@@ -232,7 +235,7 @@ export class Server {
       color: 'neutral',
       id: game.spectatorId,
       game: this.getGameModel(game),
-      players: game.playersInGenerationOrder.map((p) => this.getPlayer(p, false)),
+      players: game.playersInGenerationOrder.map((p) => this.getPlayer(p, 'spectator')),
       thisPlayer: undefined,
     };
   }
@@ -342,12 +345,16 @@ export class Server {
     // showReset: player.game.inputsThisRound > 0 && player.game.resettable === true && player.game.phase === Phase.ACTION,
   }
 
-  /** When the model is for this player, show the VP. Players like seeing their own VP even if the feature is off. */
-  public static getPlayer(player: IPlayer, modelIsForThisPlayer: boolean): PublicPlayerModel {
+  /**
+   * Builds the public model of `player` as `viewer` sees it.
+   *
+   * Players see their own VP even if the feature is off. Spectators don't see Discord ids.
+   */
+  private static getPlayer(player: IPlayer, viewer: SeatViewer): PublicPlayerModel {
     const game = player.game;
     const useHandicap = game.players.some((p) => p.handicap !== 0);
     // Research purchases another player made this phase stay hidden until everyone has chosen.
-    const beforeResearch = modelIsForThisPlayer ? undefined : game.researchSnapshot?.players.get(player.id);
+    const beforeResearch = viewer === 'self' ? undefined : game.researchSnapshot?.players.get(player.id);
     const model: PublicPlayerModel = {
       actionsTakenThisRound: player.actionsTakenThisRound,
       actionsTakenThisGame: player.actionsTakenThisGame,
@@ -360,6 +367,8 @@ export class Server {
       citiesCount: game.board.getCities(player).length,
       coloniesCount: player.getColoniesCount(),
       color: player.color,
+      // A Discord id would tell everyone who sits where in a running incognito game.
+      discordId: viewer === 'spectator' || (game.gameOptions.incognito && game.phase !== Phase.END) ? undefined : player.user,
       energy: player.energy,
       energyProduction: player.production.energy,
       fleetSize: player.colonies.getFleetSize(),
@@ -367,7 +376,7 @@ export class Server {
       heat: player.heat,
       heatProduction: player.production.heat,
       // A finished game rewinds on a player's id alone when there are no seat passwords to check, and a solo seat never has one.
-      id: game.phase === Phase.END && (modelIsForThisPlayer || !game.isSoloMode()) ? player.id : undefined,
+      id: game.phase === Phase.END && (viewer === 'self' || !game.isSoloMode()) ? player.id : undefined,
       influence: game.turmoil?.getInfluence(player) ?? 0,
       isActive: player.id === game.activePlayer.id,
       lastCardPlayed: player.lastCardPlayed,
@@ -417,7 +426,7 @@ export class Server {
       globalParameterSteps: {},
     };
 
-    if (Server.isVictoryPointsVisible(game, modelIsForThisPlayer)) {
+    if (Server.isVictoryPointsVisible(game, viewer)) {
       this.addVictoryPoints(model, player);
     } else {
       // The clock and the action count are public, so the time penalty shows even while the rest of the VP is hidden.
@@ -433,7 +442,7 @@ export class Server {
   }
 
   /** Returns true when the player's victory points may be sent in this model. */
-  private static isVictoryPointsVisible(game: IGame, modelIsForThisPlayer: boolean): boolean {
+  private static isVictoryPointsVisible(game: IGame, viewer: SeatViewer): boolean {
     if (game.phase === Phase.END) {
       return true;
     }
@@ -441,7 +450,7 @@ export class Server {
     case 'all':
       return true;
     case 'yours':
-      return modelIsForThisPlayer || game.isSoloMode();
+      return viewer === 'self' || game.isSoloMode();
     case 'none':
       return false;
     }
@@ -586,6 +595,7 @@ export class Server {
       draftVariant: options.draftVariant,
       escapeVelocity: options.escapeVelocity,
       expansions: options.expansions,
+      experiment: options.experiment,
       fastModeOption: options.fastModeOption,
       includedCards: options.includedCards,
       includeFanMA: options.includeFanMA,
