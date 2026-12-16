@@ -837,8 +837,8 @@ export class Game implements IGame, Logger {
   }
 
   public allAwardsFunded(): boolean {
-    // Awards are disabled for 1 player games (except automa where MarsBot funds them)
-    if (this.players.length === 1 && this.automaHooks === undefined) {
+    // Awards are disabled for solo games, but not for a game against MarsBot.
+    if (this.isSoloMode()) {
       return true;
     }
 
@@ -846,8 +846,8 @@ export class Game implements IGame, Logger {
   }
 
   public allMilestonesClaimed(): boolean {
-    // Milestones are disabled for 1 player games (except automa where MarsBot claims them)
-    if (this.players.length === 1 && this.automaHooks === undefined) {
+    // Milestones are disabled for solo games, but not for a game against MarsBot.
+    if (this.isSoloMode()) {
       return true;
     }
 
