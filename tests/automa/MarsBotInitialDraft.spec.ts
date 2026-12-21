@@ -3,7 +3,8 @@ import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
 import {cast, toName} from '@/common/utils/utils';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {rankForInitialDraft} from '@/server/automa/corps/MarsBotDraftResolver';
+import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
+import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
@@ -29,6 +30,12 @@ function pick(game: IGame, count: number): Array<Array<CardName>> {
   return offers;
 }
 
+/** The names of `cards` in the order MarsBot wants them. */
+function ranked(game: IGame, cards: ReadonlyArray<IProjectCard>): Array<CardName> {
+  const marsBot = game.automaHooks!.marsBot;
+  return new MarsBotDraftResolver(marsBot.marsBotBoard, () => {}).rankForInitialDraft(cards, marsBot.revealedCorp?.draftPriority).map(toName);
+}
+
 function actionDeckProjectCards(game: IGame): Array<CardName> {
   return game.automaHooks!.marsBot.actionDeck.cards.flatMap((card) => card instanceof MarsBotBonusCard ? [] : [card.name]);
 }
@@ -50,9 +57,9 @@ describe('MarsBot initial draft', () => {
       const lastCard = cast(game.players[0].getWaitingFor(), SelectCard<IProjectCard>).cards[1];
       pick(game, 1);
 
-      const ranked = rankForInitialDraft([...drafted, lastCard]).map(toName);
-      expect(actionDeckProjectCards(game)).to.have.members(ranked.slice(0, run.expected));
-      expect(game.projectDeck.discardPile.map(toName)).to.have.members(ranked.slice(run.expected));
+      const names = ranked(game, [...drafted, lastCard]);
+      expect(actionDeckProjectCards(game)).to.have.members(names.slice(0, run.expected));
+      expect(game.projectDeck.discardPile.map(toName)).to.have.members(names.slice(run.expected));
       expect(marsBot.player.draftedCards).is.empty;
       expect(game.players[0].dealtProjectCards).has.length(10);
       expect(game.phase).eq(Phase.RESEARCH);
@@ -100,6 +107,46 @@ describe('MarsBot initial draft', () => {
       expect(actual).deep.eq(expected);
     });
   }
+
+  it('reveals a corporation the player was not dealt, before the first pick', () => {
+    const game = setup({automaCorpOption: true});
+    const marsBot = game.automaHooks!.marsBot;
+    const revealed = marsBot.revealedCorp!;
+
+    expect(game.players[0].dealtCorporationCards.map(toName)).does.not.include(revealed.name);
+    expect(marsBot.toModel().corpName).eq(revealed.name);
+    // Its effects wait for the player's corporation.
+    expect(marsBot.corp).is.undefined;
+    expect(marsBot.marsBotBoard.tracks.every((track) => track.position === 0)).is.true;
+  });
+
+  it("drafts by the revealed corporation's priority", () => {
+    const game = setup({automaCorpOption: true});
+    const marsBot = game.automaHooks!.marsBot;
+    marsBot.revealCorp(getMarsBotCorp(CardName.CREDICOR)!);
+    // The player's hand less one card is MarsBot's next hand.
+    const passed = cast(game.players[0].getWaitingFor(), SelectCard<IProjectCard>).cards.slice(1);
+
+    pick(game, 1);
+
+    expect(marsBot.player.draftedCards[1].cost).eq(Math.max(...passed.map((card) => card.cost)));
+  });
+
+  it('plays the revealed corporation once the player has played theirs, also after a load', () => {
+    const game = Game.deserialize(structuredClone(setup({automaCorpOption: true}).serialize()));
+    const revealed = game.automaHooks!.marsBot.revealedCorp!;
+    pick(game, 8);
+    const human = game.players[0];
+    human.process({type: 'initialCards', responses: [
+      {type: 'card', cards: [human.dealtCorporationCards[0].name]},
+      {type: 'card', cards: []},
+    ]});
+
+    expect(game.automaHooks!.marsBot.corp?.name).eq(revealed.name);
+    expect(game.automaHooks!.marsBot.revealedCorp).is.undefined;
+    const selected = game.gameLog.map(formatMessage).filter((message) => message.startsWith('MarsBot selects corporation'));
+    expect(selected).deep.eq(['MarsBot selects corporation: ' + revealed.name]);
+  });
 
   it('drafts preludes with MarsBot, which discards its own', () => {
     const game = setup({expansions: {prelude: true}, preludeDraftVariant: true});

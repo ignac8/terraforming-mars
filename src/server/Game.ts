@@ -516,6 +516,7 @@ export class Game implements IGame, Logger {
     // Initial Draft
     if (this.gameOptions.initialDraftVariant) {
       this.phase = Phase.INITIALDRAFTING;
+      this.automaHooks?.revealCorporation();
       newInitialDraft(this).startDraft();
     } else {
       this.gotoInitialResearchPhase();

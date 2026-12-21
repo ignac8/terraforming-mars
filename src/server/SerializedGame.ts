@@ -119,6 +119,8 @@ export type SerializedAutomaState = {
     marsBotPlayerId: string;
     // Corporation framework
     corpId?: string;
+    /** The corporation the bot will play, during the initial draft and until the player has played theirs. */
+    revealedCorpId?: CardName;
     trackCubePositions?: Array<{trackIndex: number, position: number, cubeType: CubeType}>;
     triggeredCubePositions?: Array<string>;
     corpSpecificState?: Record<string, unknown>;

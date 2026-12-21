@@ -4,15 +4,19 @@ import {CardName} from '../../../common/cards/CardName';
 import {CardType} from '../../../common/cards/CardType';
 import {IProjectCard} from '../../cards/IProjectCard';
 import {Random} from '../../../common/utils/Random';
+import {asArray} from '../../../common/utils/utils';
+import {OneOrArray} from '../../../common/utils/types';
 import {GameOptions} from '../../game/GameOptions';
 import {getAllMarsBotCorps} from './MarsBotCorpRegistry';
 import type {MarsBot} from '../MarsBot';
 
 /** Chooses MarsBot's corporation, sets it up, and resolves the cubes MarsBot's track markers reach. */
 export class MarsBotCorpResolver {
-  public static selectCorp(humanCorpName: CardName, gameOptions: GameOptions, rng: Random): MarsBotCorp {
+  /** Picks a random corporation for MarsBot, other than `humanCorpNames`. */
+  public static selectCorp(humanCorpNames: OneOrArray<CardName>, gameOptions: GameOptions, rng: Random): MarsBotCorp {
     const allCorps = getAllMarsBotCorps();
-    const eligible = allCorps.filter((c) => c.name !== humanCorpName &&
+    const excluded = asArray(humanCorpNames);
+    const eligible = allCorps.filter((c) => !excluded.includes(c.name) &&
       (c.requiredExpansions === undefined || c.requiredExpansions.some((expansion) => gameOptions.expansions[expansion])));
     if (eligible.length === 0) {
       throw new Error('No MarsBot corps registered');

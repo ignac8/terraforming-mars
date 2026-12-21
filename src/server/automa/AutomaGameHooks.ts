@@ -9,10 +9,10 @@ import {MarsBotModel} from '../../common/models/MarsBotModel';
 import {getAutomaMaxGeneration} from '../../common/automa/AutomaTypes';
 import {SelectCard} from '../inputs/SelectCard';
 import {IProjectCard} from '../cards/IProjectCard';
-import {copyAndClear, inplaceRemove} from '../../common/utils/utils';
+import {copyAndClear, inplaceRemove, toName} from '../../common/utils/utils';
 import {inplaceShuffle} from '../utils/shuffle';
 import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
-import {MarsBotDraftResolver, rankForInitialDraft} from './corps/MarsBotDraftResolver';
+import {MarsBotDraftResolver} from './corps/MarsBotDraftResolver';
 import {IPreludeCard} from '../cards/prelude/IPreludeCard';
 import {MarsBotMilestoneAwardEval} from './MarsBotMilestoneAwardEval';
 import {SerializedAutomaState} from '../SerializedGame';
@@ -321,14 +321,27 @@ export class AutomaGameHooks {
   // ---- Initial draft ----
 
   /**
-   * Moves MarsBot's pick from its draft hand to its drafted cards, in the initial or the prelude draft.
+   * Reveals the corporation MarsBot will play, if the corp option is on, so it can draft by its priority.
    *
-   * The automa rules have no initial draft, so this is a house rule: MarsBot has no corporation yet, and so
-   * no draft priority, and takes the best card by `rankForInitialDraft`.
+   * A house rule: the rulebook picks it after the player has played theirs (rulebook B, p.1), and has no
+   * initial draft. It is never one the player was dealt, so it can't turn out to be the player's.
    */
+  public revealCorporation(): void {
+    if (!this.game.gameOptions.automaCorpOption) {
+      return;
+    }
+    const dealt = this.game.players[0].dealtCorporationCards.map(toName);
+    this.marsBot.revealCorp(MarsBotCorpResolver.selectCorp(dealt, this.game.gameOptions, this.game.rng));
+  }
+
+  private rankForInitialDraft(cards: ReadonlyArray<IProjectCard>): Array<IProjectCard> {
+    return this.draftResolver().rankForInitialDraft(cards, this.marsBot.revealedCorp?.draftPriority);
+  }
+
+  /** Moves MarsBot's pick from its draft hand to its drafted cards, in the initial or the prelude draft. */
   public pickInitialDraftCard(): void {
     const player = this.marsBot.player;
-    const picked = rankForInitialDraft(player.draftHand)[0];
+    const picked = this.rankForInitialDraft(player.draftHand)[0];
     inplaceRemove(player.draftHand, picked);
     player.draftedCards.push(picked);
     this.game.log('MarsBot drafts ${0}', (b) => b.card(picked));
@@ -336,7 +349,7 @@ export class AutomaGameHooks {
 
   /** Builds MarsBot's first action deck from the project cards it drafted. */
   public finishInitialDraft(): void {
-    this.marsBot.actionDeck.buildInitial(copyAndClear(this.marsBot.player.draftedCards));
+    this.marsBot.actionDeck.buildInitial(this.rankForInitialDraft(copyAndClear(this.marsBot.player.draftedCards)));
   }
 
   /** Discards the preludes MarsBot drafted: it plays none, and gets extra project cards instead. */
@@ -360,7 +373,7 @@ export class AutomaGameHooks {
       return;
     }
 
-    const corp = MarsBotCorpResolver.selectCorp(humanCorpName, this.game.gameOptions, this.game.rng);
+    const corp = this.marsBot.revealedCorp ?? MarsBotCorpResolver.selectCorp(humanCorpName, this.game.gameOptions, this.game.rng);
     if (corp === undefined) {
       this.game.log('No MarsBot corporations available');
       return;
