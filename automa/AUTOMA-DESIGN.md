@@ -46,11 +46,12 @@ Alternate the first player between human and MarsBot each generation.
 
 The automa rules have no initial draft, so this is our own rule (2026-12-21), offered by the Initial Draft option.
 - The normal initial draft: two rounds of 5 cards, swapping hands with MarsBot after each pick.
-- MarsBot has no corporation yet, so no draft priority. It takes the card with the most tags, then the highest cost, then the first in hand (`rankForInitialDraft`). Nothing is random, so the same cards always lead to the same picks.
+- With the corporation option on, MarsBot's corporation is picked and shown before the first pick (`revealedCorp`), never one the human was dealt. The rulebook picks it after the human has played theirs (rulebook B, p.1). Its setup box, starting tags and effects still wait for that moment.
+- MarsBot takes the best card by the corporation's draft priority, then the most tags, then the highest cost, then the first in hand (`MarsBotDraftResolver.rankForInitialDraft`). Without a corporation or a priority it starts at the most tags. Nothing is random, so the same cards always lead to the same picks.
 - Of its 10 cards MarsBot keeps the best ones by the same ranking, as many as its first action deck needs: 3, 4 on Brutal, and 3 more with Prelude. The rest are discarded. The first action deck is built when the draft ends, not at setup.
 - With Prelude Draft, MarsBot is dealt as many preludes as the human, drafts them by the same ranking and discards them all. When a short custom prelude list can't deal it a hand, the prelude draft is skipped.
 - MarsBot's draft hand and picks are in `SerializedAutomaState` (`draftHand`, `draftedCards`), because its player is rebuilt on every load.
-- It makes MarsBot stronger in generation 1: about 7 tags in its first deck instead of 4.4, and 11 to 13 instead of 8.6 with Prelude (400 simulated drafts per setup).
+- It makes MarsBot stronger in generation 1: about 7 tags in its first deck instead of 4.3, and 12.5 instead of 8.5 with Prelude (400 simulated drafts per setup).
 
 ### 2.4 Action Phase
 
