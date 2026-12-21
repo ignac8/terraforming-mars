@@ -52,7 +52,7 @@ export class ApiReplayView extends Handler {
 
     const sandbox = await loadReplayState(game, saveId, {undone});
     // Once the game is over, everyone sees every player's VP.
-    responses.writeJson(res, ctx, buildReplayView(sandbox, id, saveId, viewAs, !running));
+    responses.writeJson(res, buildReplayView(sandbox, id, saveId, viewAs, !running));
   }
 }
 

@@ -6,7 +6,7 @@ import {MockResponse} from './HttpMocks';
 import {PlayerViewModel} from '../../src/common/models/PlayerModel';
 import {RouteTestScaffolding} from './RouteTestScaffolding';
 import {statusCode} from '@/common/http/statusCode';
-import {DiscordUser} from '@/server/server/auth/discord';
+import {AuthUser} from '@/server/server/auth/AuthUser';
 import {LoginRequiredResponse} from '@/common/app/LoginRequiredResponse';
 import {IGame} from '@/server/IGame';
 import {handlerMetrics} from '@/server/routes/Handler';
@@ -55,9 +55,9 @@ describe('ApiPlayer', () => {
     const player = TestPlayer.BLACK.newPlayer();
     const game = Game.newInstance('game-id', [player], player.id, 'spectatorid');
     await scaffolding.ctx.gameLoader.add(game);
-    player.user = '111';
+    player.user = 'discord:111';
     scaffolding.ctx.requireLoginEnabled = true;
-    scaffolding.ctx.user = {id: '222', username: 'bob', discriminator: '0'};
+    scaffolding.ctx.user = {id: 'discord:222', provider: 'discord', name: 'bob'};
     scaffolding.url = '/api/player?id=' + player.id;
 
     await scaffolding.get(ApiPlayer.INSTANCE, res);
@@ -65,8 +65,8 @@ describe('ApiPlayer', () => {
     expect(res.statusCode).eq(statusCode.forbidden);
   });
 
-  const alice: DiscordUser = {id: '111', username: 'alice', discriminator: '0'};
-  const bob: DiscordUser = {id: '222', username: 'bob', discriminator: '0'};
+  const alice: AuthUser = {id: 'discord:111', provider: 'discord', name: 'alice'};
+  const bob: AuthUser = {id: 'discord:222', provider: 'discord', name: 'bob'};
 
   function loginRequiredGame(): [IGame, TestPlayer, TestPlayer] {
     const player = TestPlayer.BLUE.newPlayer();
@@ -196,23 +196,12 @@ describe('ApiPlayer', () => {
   it('login required, a claimed seat takes the display name', async () => {
     const [game, player] = loginRequiredGame();
     await scaffolding.ctx.gameLoader.add(game);
-    scaffolding.ctx.user = {...alice, global_name: 'Alice A.'};
+    scaffolding.ctx.user = {...alice, name: 'Alice A.'};
     scaffolding.url = '/api/player?id=' + player.id;
 
     await scaffolding.get(ApiPlayer.INSTANCE, res);
 
     expect(player.name).eq('Alice A.');
-  });
-
-  it('login required, a claimed seat takes the username without a display name', async () => {
-    const [game, player] = loginRequiredGame();
-    await scaffolding.ctx.gameLoader.add(game);
-    scaffolding.ctx.user = alice;
-    scaffolding.url = '/api/player?id=' + player.id;
-
-    await scaffolding.get(ApiPlayer.INSTANCE, res);
-
-    expect(player.name).eq('alice');
   });
 
   it('login required, a claim that fails to save is undone', async () => {
@@ -228,5 +217,30 @@ describe('ApiPlayer', () => {
     expect(res.statusCode).eq(statusCode.internalServerError);
     expect(player.user).is.undefined;
     expect(player.name).eq(name);
+  });
+
+  it('login required, a Google user claims an unclaimed seat', async () => {
+    const [game, player] = loginRequiredGame();
+    await scaffolding.ctx.gameLoader.add(game);
+    scaffolding.ctx.user = {id: 'google:111', provider: 'google', name: 'alice'};
+    scaffolding.url = '/api/player?id=' + player.id;
+
+    await scaffolding.get(ApiPlayer.INSTANCE, res);
+
+    expect(res.statusCode).eq(statusCode.ok);
+    expect(player.user).eq('google:111');
+  });
+
+  it('login required, the same id at another provider is someone else', async () => {
+    const [game, player] = loginRequiredGame();
+    await scaffolding.ctx.gameLoader.add(game);
+    player.user = 'discord:111';
+    scaffolding.ctx.user = {id: 'google:111', provider: 'google', name: 'alice'};
+    scaffolding.url = '/api/player?id=' + player.id;
+
+    await scaffolding.get(ApiPlayer.INSTANCE, res);
+
+    expectSpectatorRedirect();
+    expect(player.user).eq('discord:111');
   });
 });

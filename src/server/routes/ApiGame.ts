@@ -27,6 +27,6 @@ export class ApiGame extends Handler {
     if (game.phase === Phase.END && game.players.length === 1) {
       model.players = model.players.map(({color, name}) => ({color, name}));
     }
-    responses.writeJson(res, ctx, model);
+    responses.writeJson(res, model);
   }
 }

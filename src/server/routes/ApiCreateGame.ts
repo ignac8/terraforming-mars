@@ -17,7 +17,7 @@ import {QuotaConfig, QuotaHandler} from '../server/QuotaHandler';
 import {durationToMilliseconds} from '../utils/durations';
 import {readBody} from './readBody';
 import {RouteError} from './RouteError';
-import {CEO_CARDS_DEALT_PER_PLAYER} from '../../common/constants';
+import {CEO_CARDS_DEALT_PER_PLAYER, MAX_PLAYER_NAME_LENGTH} from '../../common/constants';
 import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '../../common/game/escapeVelocity';
 import {MARSBOT_BOARD_NAMES, modularMABlocksMarsBot} from '../../common/automa/MarsBotBoards';
 import {AutomaGameSetup} from '../automa/AutomaGameSetup';
@@ -106,6 +106,9 @@ function validate(config: NewGameConfig): void {
   // Game setup only adds MarsBot to a one-player game; with more it would sit there and never act.
   if (config.automa === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
+  }
+  if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
+    throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
 }
 
@@ -210,6 +213,8 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
 
   if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {
     const serialized = await Database.getInstance().getGameVersion(gameOptions.clonedGamedId, 0);
+    // Requiring login is a choice about the new game, not a part of the setup being cloned.
+    serialized.gameOptions.experiment = gameOptions.experiment;
     return Cloner.clone(gameId, spectatorId, players, firstPlayerId, serialized);
   } else {
     return Game.newInstance(gameId, players, firstPlayerId, spectatorId, gameOptions, StrongRandom.newInstance());
@@ -246,7 +251,7 @@ export class ApiCreateGame extends Handler {
       ctx.gameLoader.add(game);
       // Only games that are actually created count against the quota.
       this.quotaHandlers.forEach((handler) => handler.record(ctx));
-      responses.writeJson(res, ctx, Server.getSimpleGameModel(game));
+      responses.writeJson(res, Server.getSimpleGameModel(game));
     } catch (error) {
       if (error instanceof RouteError) {
         throw error;
