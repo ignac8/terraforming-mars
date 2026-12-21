@@ -160,6 +160,17 @@ export class MarsBotDraftResolver {
   }
 }
 
+/**
+ * Sorts `cards` from the one MarsBot wants most to the one it wants least, before it has a corporation.
+ *
+ * Most tags first, since every tag advances a track, then the highest cost. Cards that tie on both keep
+ * their order, so the same cards always rank the same.
+ */
+export function rankForInitialDraft(cards: ReadonlyArray<IProjectCard>): Array<IProjectCard> {
+  const score = (card: IProjectCard) => [MarsBotTags.cardTagsIncludingEvent(card).length, card.cost];
+  return [...cards].sort((a, b) => compareScores(score(b), score(a)));
+}
+
 /** Returns the items tied for the highest score, which is every item when they all score alike. */
 function topScoring<T>(items: ReadonlyArray<T>, scorer: (item: T) => number): ReadonlySet<T> {
   const best = Math.max(...items.map(scorer));

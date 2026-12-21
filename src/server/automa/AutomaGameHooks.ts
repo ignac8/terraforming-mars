@@ -9,10 +9,11 @@ import {MarsBotModel} from '../../common/models/MarsBotModel';
 import {getAutomaMaxGeneration} from '../../common/automa/AutomaTypes';
 import {SelectCard} from '../inputs/SelectCard';
 import {IProjectCard} from '../cards/IProjectCard';
-import {inplaceRemove} from '../../common/utils/utils';
+import {copyAndClear, inplaceRemove} from '../../common/utils/utils';
 import {inplaceShuffle} from '../utils/shuffle';
 import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
-import {MarsBotDraftResolver} from './corps/MarsBotDraftResolver';
+import {MarsBotDraftResolver, rankForInitialDraft} from './corps/MarsBotDraftResolver';
+import {IPreludeCard} from '../cards/prelude/IPreludeCard';
 import {MarsBotMilestoneAwardEval} from './MarsBotMilestoneAwardEval';
 import {SerializedAutomaState} from '../SerializedGame';
 import {IAward} from '../awards/IAward';
@@ -315,6 +316,32 @@ export class AutomaGameHooks {
     };
 
     runDraftRound(1);
+  }
+
+  // ---- Initial draft ----
+
+  /**
+   * Moves MarsBot's pick from its draft hand to its drafted cards, in the initial or the prelude draft.
+   *
+   * The automa rules have no initial draft, so this is a house rule: MarsBot has no corporation yet, and so
+   * no draft priority, and takes the best card by `rankForInitialDraft`.
+   */
+  public pickInitialDraftCard(): void {
+    const player = this.marsBot.player;
+    const picked = rankForInitialDraft(player.draftHand)[0];
+    inplaceRemove(player.draftHand, picked);
+    player.draftedCards.push(picked);
+    this.game.log('MarsBot drafts ${0}', (b) => b.card(picked));
+  }
+
+  /** Builds MarsBot's first action deck from the project cards it drafted. */
+  public finishInitialDraft(): void {
+    this.marsBot.actionDeck.buildInitial(copyAndClear(this.marsBot.player.draftedCards));
+  }
+
+  /** Discards the preludes MarsBot drafted: it plays none, and gets extra project cards instead. */
+  public finishPreludeDraft(): void {
+    this.game.preludeDeck.discard(...copyAndClear(this.marsBot.player.draftedCards) as Array<IPreludeCard>);
   }
 
   /**

@@ -8,7 +8,7 @@ import {RecordedInput} from '../rewind/RecordedInput';
 /** The cards that one player chose with one answer. `auto`: the draft handed them over without asking. */
 export type PlayerPick = {playerId: PlayerId; cards: Array<CardName>; auto?: boolean};
 
-/** A save in the middle of a draft round: every player's hand, in seat order, and who has yet to pick. */
+/** A save in the middle of a draft round: every player's hand, in seat order with MarsBot last, and who has yet to pick. */
 export type DraftHands = ReadonlyArray<{playerId: PlayerId; needsToDraft: boolean; hand: ReadonlyArray<CardName>}>;
 
 // The cards of every card answer in `response`, in the order they were given.
@@ -37,6 +37,10 @@ export function draftHandsOf(save: SerializedGame): DraftHands | undefined {
     return undefined;
   }
   const hands = save.players.map((p) => ({playerId: p.id, needsToDraft: p.needsToDraft === true, hand: p.draftHand}));
+  if (save.automaState?.draftHand !== undefined) {
+    // MarsBot picks as soon as it gets a hand, so it never keeps a round waiting.
+    hands.push({playerId: save.automaState.marsBotPlayerId as PlayerId, needsToDraft: false, hand: save.automaState.draftHand});
+  }
   return hands.some((p) => p.needsToDraft) ? hands : undefined;
 }
 
