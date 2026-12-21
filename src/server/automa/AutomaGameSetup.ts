@@ -131,7 +131,7 @@ export class AutomaGameSetup {
    * Awards expansion and of Venus Next. Merchant3 has a rule only for Amazonis Planitia, so it counts
    * only in a game on that map. A few of the covered milestones still need an expansion that isn't in play:
    *
-   * - Trader and Tradesman: MarsBot needs space 2 on its Venus track (rulebook C p.14 and, for
+   * - Trader: MarsBot needs space 2 on its Venus track (rulebook C p.14 and, for
    *   Utopia Planitia, p.10), which never moves without Venus Next, while you can still meet them.
    *   The designers haven't ruled on this; Nick Shaw's advice for milestones and awards that don't
    *   fit is "just swap them out for different ones" (BGG thread 3781613, article 48285468).
@@ -149,7 +149,7 @@ export class AutomaGameSetup {
   public static supportsMilestone(name: MilestoneName, gameOptions: GameOptions): boolean {
     const unsupported: Array<MilestoneName> = [];
     if (!gameOptions.expansions.venus) {
-      unsupported.push('Planetologist', 'Trader', 'Tradesman');
+      unsupported.push('Planetologist', 'Trader');
     }
     if (!gameOptions.expansions.turmoil) {
       unsupported.push('Lobbyist');
@@ -304,7 +304,7 @@ const MODULAR_MILESTONES: ReadonlyArray<MilestoneName> = [
   'Briber', 'Builder7', 'Coastguard', 'Diversifier', 'Ecologist', 'Energizer', 'Engineer', 'Farmer',
   'Fundraiser', 'Gardener', 'Generalist', 'Geologist', 'Hydrologist', 'Landshaper', 'Legend4', 'Lobbyist',
   'Mayor', 'Merchant', 'Metallurgist', 'Philantropist', 'Pioneer', 'Planetologist', 'Planner', 'Producer',
-  'Researcher', 'Rim Settler', 'Spacefarer', 'Sponsor', 'Tactician4', 'Terran', 'Terran5', 'Thawer', 'Trader',
+  'Researcher', 'Rim Settler', 'Spacefarer', 'Sponsor', 'Tactician4', 'Terran', 'Thawer', 'Trader',
   'Tycoon10',
 ];
 

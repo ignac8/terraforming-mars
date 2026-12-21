@@ -11,7 +11,7 @@ import {DEFAULT_GAME_OPTIONS, GameOptions} from '../../src/server/game/GameOptio
 describe('marsBotGoalNeeds', () => {
   for (const run of [
     {name: 'Mayor', expected: []},
-    {name: 'Tradesman', expected: ['venus']},
+    {name: 'Trader', expected: ['venus']},
     {name: 'Lobbyist', expected: ['turmoil']},
     {name: 'Merchant3', expected: ['amazonisPlanitia']},
     {name: 'Networker', expected: undefined},
