@@ -372,8 +372,8 @@
                 </div>
 
                 <div>
-                  <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
-                  <label for="initialDraft-checkbox">
+                  <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox" :disabled="automa">
+                  <label for="initialDraft-checkbox" :class="{'automa-disabled': automa}">
                     <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                   </label>
                 </div>
@@ -820,6 +820,7 @@ export default defineComponent({
         if (this.boards.length === 0) {
           this.boards = [BoardName.THARSIS];
         }
+        this.initialDraft = false;
         this.randomFirstPlayer = false;
         // Random milestones and awards in a MarsBot game don't draw from the fan maps.
         if (this.goals.random.pool === 'maps-fan') {
