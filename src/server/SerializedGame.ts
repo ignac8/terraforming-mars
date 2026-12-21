@@ -137,6 +137,10 @@ export type SerializedAutomaState = {
     shippingBoard?: Record<string, number>;
     /** Spaces holding one of the bot's player markers (Settlers) and no tile yet. */
     markerSpaceIds?: Array<SpaceId>;
+    /** The hand the bot passes on next in the initial or the prelude draft. Absent outside of them. */
+    draftHand?: Array<CardName>;
+    /** The cards the bot has picked so far in the initial or the prelude draft. Absent outside of them. */
+    draftedCards?: Array<CardName>;
 
     // Older saved games hold megacredits and floaters under these names.
     mcSupply?: number;

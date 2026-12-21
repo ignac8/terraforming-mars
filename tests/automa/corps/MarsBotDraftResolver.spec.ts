@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {MarsBotDraftResolver, Shuffler} from '../../../src/server/automa/corps/MarsBotDraftResolver';
+import {MarsBotDraftResolver, rankForInitialDraft, Shuffler} from '../../../src/server/automa/corps/MarsBotDraftResolver';
 import {MarsBotDraftPriority} from '../../../src/server/automa/MarsBotCorpTypes';
 import {Tag} from '../../../src/common/cards/Tag';
 import {MarsBotBoard} from '../../../src/server/automa/MarsBotBoard';
@@ -339,5 +339,12 @@ describe('MarsBotDraftResolver', () => {
       expect(discarded).to.deep.eq([buildingCard]);
       expect(kept).to.deep.eq([buildingAndSpaceCard, earthCard]);
     });
+  });
+
+  it('ranks cards for the initial draft by tags, then by cost, then in the order given', () => {
+    const cards = [plantCard, spaceCard, earthCard, buildingAndSpaceCard, scienceAndBuildingCard];
+
+    // Asteroid counts its Event tag, Space Elevator costs more than it, and Algae and Acquired Company tie.
+    expect(rankForInitialDraft(cards)).deep.eq([scienceAndBuildingCard, buildingAndSpaceCard, spaceCard, plantCard, earthCard]);
   });
 });
