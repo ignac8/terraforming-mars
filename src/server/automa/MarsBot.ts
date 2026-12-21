@@ -4,7 +4,7 @@ import {IProjectCard} from '../cards/IProjectCard';
 import {Resource} from '../../common/Resource';
 import {GlobalParameter} from '../../common/GlobalParameter';
 import {CardName} from '../../common/cards/CardName';
-import {newCard} from '../createCard';
+import {cardsFromJSON, newCard} from '../createCard';
 import {DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '../../common/automa/AutomaTypes';
 import {marsBotMapRules} from '../../common/automa/MarsBotMapRules';
 import {Tag} from '../../common/cards/Tag';
@@ -32,7 +32,7 @@ import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
 import {getMarsBotCorp} from './corps/MarsBotCorpRegistry';
 import {SerializedAutomaState} from '../SerializedGame';
 import {SpaceId} from '../../common/Types';
-import {definedOrThrow, inplaceRemove} from '../../common/utils/utils';
+import {definedOrThrow, inplaceRemove, toName} from '../../common/utils/utils';
 import {LogHelper} from '../LogHelper';
 import {ColonyName} from '../../common/colonies/ColonyName';
 import {TileType} from '../../common/TileType';
@@ -83,6 +83,14 @@ export class MarsBot implements IMarsBot {
 
   /** MarsBot's corporation (rulebook B). Undefined until it selects one. */
   public corp: MarsBotCorp | undefined;
+
+  /**
+   * The corporation MarsBot will play, known to the player from the start of the initial draft.
+   *
+   * It only sets the draft priority: its effects start when it becomes `corp`. Undefined without an initial
+   * draft, and once `corp` is set.
+   */
+  public revealedCorp: MarsBotCorp | undefined;
 
   public megacredits: number = 0;
 
@@ -275,6 +283,19 @@ export class MarsBot implements IMarsBot {
   public setCorpAndSetup(corp: MarsBotCorp): void {
     this.corp = corp;
     MarsBotCorpResolver.setupCorp(corp, this);
+    if (this.revealedCorp === undefined) {
+      this.logCorp(corp);
+    }
+    this.revealedCorp = undefined;
+  }
+
+  /** Shows the player the corporation MarsBot will play, without setting it up. */
+  public revealCorp(corp: MarsBotCorp): void {
+    this.revealedCorp = corp;
+    this.logCorp(corp);
+  }
+
+  private logCorp(corp: MarsBotCorp): void {
     this.game.log('MarsBot selects corporation: ${0}', (b) => b.rawString(corp.name));
   }
 
@@ -777,9 +798,10 @@ export class MarsBot implements IMarsBot {
       globalParameterSteps: this.player.globalParameterSteps,
       vpByGeneration: this.vpByGeneration,
     };
-    if (this.corp !== undefined) {
-      model.corpName = this.corp.name as CardName;
-      model.corpDescription = this.corp.description;
+    const corp = this.corp ?? this.revealedCorp;
+    if (corp !== undefined) {
+      model.corpName = corp.name as CardName;
+      model.corpDescription = corp.description;
       // Cube track indexes match `model.tracks`, which the panel iterates from 0.
       model.trackCubes = Array.from(this.trackCubePositions.values()).map((c) => ({
         trackIndex: c.trackIndex, position: c.position, cubeType: c.cubeType,
@@ -819,6 +841,9 @@ export class MarsBot implements IMarsBot {
     if (this.corp !== undefined) {
       state.corpId = this.corp.name;
     }
+    if (this.revealedCorp !== undefined) {
+      state.revealedCorpId = this.revealedCorp.name;
+    }
     // Corp cubes and the trade fleet cube both go in the cube positions.
     if (this.trackCubePositions.size > 0) {
       state.trackCubePositions = Array.from(this.trackCubePositions.values());
@@ -852,6 +877,12 @@ export class MarsBot implements IMarsBot {
     }
     if (this.markerSpaceIds.length > 0) {
       state.markerSpaceIds = [...this.markerSpaceIds];
+    }
+    if (this.player.draftHand.length > 0) {
+      state.draftHand = this.player.draftHand.map(toName);
+    }
+    if (this.player.draftedCards.length > 0) {
+      state.draftedCards = this.player.draftedCards.map(toName);
     }
     return state;
   }
@@ -889,6 +920,9 @@ export class MarsBot implements IMarsBot {
       if (corp !== undefined) {
         this.corp = corp;
       }
+    }
+    if (state.revealedCorpId !== undefined) {
+      this.revealedCorp = getMarsBotCorp(state.revealedCorpId);
     }
     // The bot player is rebuilt from scratch on load, so what a corporation's setup put on it comes back here
     if (this.corp?.name === CardName.LAKEFRONT_RESORTS) {
@@ -936,6 +970,8 @@ export class MarsBot implements IMarsBot {
     if (state.markerSpaceIds !== undefined) {
       this.markerSpaceIds = [...state.markerSpaceIds];
     }
+    this.player.draftHand = cardsFromJSON(state.draftHand ?? []);
+    this.player.draftedCards = cardsFromJSON(state.draftedCards ?? []);
 
     this.actionDeck.restore({...state, actionDeckCardNames: state.actionDeckCardNames?.map(deckEntryFromSave)});
 

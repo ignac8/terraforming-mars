@@ -67,6 +67,31 @@ export class MarsBotDraftResolver {
   }
 
   /**
+   * Sorts `cards` from the one MarsBot wants most to the one it wants least, in a draft before generation 1.
+   *
+   * The corp's draft priority comes first, when it has one, then the most tags, since every tag advances a
+   * track, then the highest cost. Cards that tie on all of them keep their order, so nothing is random.
+   */
+  public rankForInitialDraft(cards: ReadonlyArray<IProjectCard>, priority: MarsBotDraftPriority | undefined): Array<IProjectCard> {
+    const score = (card: IProjectCard) => [...this.scoreByPriority(card, priority), this.countTags(card), card.cost];
+    return [...cards].sort((a, b) => compareScores(score(b), score(a)));
+  }
+
+  private scoreByPriority(card: IProjectCard, priority: MarsBotDraftPriority | undefined): ReadonlyArray<number> {
+    switch (priority?.type) {
+    case 'tags':
+      return this.scoreByTags(card, priority.tags);
+    case 'mostExpensive':
+      return [card.cost];
+    case 'leastAdvancedTrack':
+      return this.scoreByTrack(card);
+    case 'mostTags':
+    case undefined:
+      return [];
+    }
+  }
+
+  /**
    * Returns the drafted cards the corp's draft priority keeps out of the discard.
    *
    * Corps drafting on tags save every card carrying one, and the others save the cards that
