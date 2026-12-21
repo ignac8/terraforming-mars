@@ -20,6 +20,6 @@ export class ApiSpectator extends Handler {
     if (game === undefined) {
       throw RouteError.notFound();
     }
-    responses.writeJson(res, ctx, maskModel(Server.getSpectatorModel(game), incognitoMask(game, id)));
+    responses.writeJson(res, maskModel(Server.getSpectatorModel(game), incognitoMask(game, id)));
   }
 }

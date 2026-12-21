@@ -54,6 +54,6 @@ export class ApiJudgeRewind extends Handler {
     const restored = await ifServedGame(game, ctx, () => rewindTable(game, saveId, {cards, clocks, freeze: true}, {kind: 'judge'}));
     // The restored game holds no vote, so the one the old game had ends here.
     voteService.endForJudge(game, 'judge-rewound');
-    responses.writeJson(res, ctx, maskModel(Server.getJudgeModel(restored), incognitoMask(restored, ctx.urlParams.judgeId('id'))));
+    responses.writeJson(res, maskModel(Server.getJudgeModel(restored), incognitoMask(restored, ctx.urlParams.judgeId('id'))));
   }
 }

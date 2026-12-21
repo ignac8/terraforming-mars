@@ -25,7 +25,7 @@ export class ApiGameLogs extends Handler {
         checkMayShowUndone(judgeGame, ctx.urlParams.judgeId('id'));
       }
       const logs = this.gameLogs.getLogsForJudge(judgeGame, generation, undone);
-      responses.writeJson(res, ctx, maskModel(logs, incognitoMask(judgeGame, ctx.urlParams.judgeId('id'))));
+      responses.writeJson(res, maskModel(logs, incognitoMask(judgeGame, ctx.urlParams.judgeId('id'))));
       return;
     }
     const id = ctx.urlParams.participantId('id');
@@ -46,7 +46,7 @@ export class ApiGameLogs extends Handler {
       this.checkPlayerPassword(player, ctx);
     }
     const logs = this.gameLogs.getLogsForGameView(id, game, generation);
-    responses.writeJson(res, ctx, maskModel(logs, incognitoMask(game, id)));
+    responses.writeJson(res, maskModel(logs, incognitoMask(game, id)));
   }
 }
 

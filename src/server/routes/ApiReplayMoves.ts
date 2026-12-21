@@ -35,7 +35,7 @@ export class ApiReplayMoves extends Handler {
         this.checkJudgePassword(judgeGame, ctx);
       }
       const moves = await getReplayMoves(judgeGame, judgeId, {undone});
-      responses.writeJson(res, ctx, maskModel(moves, incognitoMask(judgeGame, judgeId)));
+      responses.writeJson(res, maskModel(moves, incognitoMask(judgeGame, judgeId)));
       return;
     }
     const id = ctx.urlParams.participantId('id');
@@ -58,6 +58,6 @@ export class ApiReplayMoves extends Handler {
       }
     }
     const moves = await getReplayMoves(game, id, {undone});
-    responses.writeJson(res, ctx, maskModel(moves, incognitoMask(game, id)));
+    responses.writeJson(res, maskModel(moves, incognitoMask(game, id)));
   }
 }

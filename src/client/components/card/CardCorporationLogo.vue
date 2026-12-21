@@ -40,6 +40,9 @@
       <template v-else-if="title === CardName.ATHENA">
         <div class="card-athena-logo">Athena</div>
       </template>
+      <template v-else-if="title === CardName.HOTSPRINGS">
+        <div class="card-hotsprings-logo">Hotsprings</div>
+      </template>
       <template v-else-if="title === CardName.CELESTIC">
         <div class="card-celestic-logo">
           <span
@@ -58,6 +61,9 @@
           &nbsp;Cheung Shing <br>
           <div style="margin-left:10px"> ■■MARS■■ </div>
         </div>
+      </template>
+      <template v-else-if="title === CardName.COLONIAL_ONE">
+        <div class="card-colonial-one-logo">Colonial One</div>
       </template>
       <template v-else-if="title === CardName.CRESCENT_RESEARCH_ASSOCIATION">
         <div class="card-crescent-research-association-logo">
@@ -319,6 +325,7 @@ const logos: Partial<Record<CardName, 'image' | 'css' | 'bespoke'>> = {
   [CardName.CHEUNG_SHING_MARS]: 'bespoke',
   [CardName.CHIMERA]: 'image',
   [CardName.COLLEGIUM_COPERNICUS]: 'image',
+  [CardName.COLONIAL_ONE]: 'bespoke',
   [CardName.CREDICOR]: 'css',
   [CardName.CRESCENT_RESEARCH_ASSOCIATION]: 'bespoke',
   [CardName.CURIOSITY_II]: 'bespoke',
@@ -333,6 +340,7 @@ const logos: Partial<Record<CardName, 'image' | 'css' | 'bespoke'>> = {
   [CardName.HECATE_SPEDITIONS]: 'bespoke',
   [CardName.HELION]: 'css',
   [CardName.HENKEI_GENETICS]: 'bespoke',
+  [CardName.HOTSPRINGS]: 'bespoke',
   [CardName.INCITE]: 'bespoke',
   [CardName.INTERPLANETARY_CINEMATICS]: 'bespoke',
   [CardName.INTRAGEN_SANCTUARY_HEADQUARTERS]: 'image',
@@ -377,9 +385,11 @@ const logos: Partial<Record<CardName, 'image' | 'css' | 'bespoke'>> = {
   [CardName.ROBINSON_INDUSTRIES]: 'bespoke',
   [CardName.SAGITTA_FRONTIER_SERVICES]: 'bespoke',
   [CardName.SATURN_SYSTEMS]: 'bespoke',
+  [CardName.SECRET_SANTA_SOCIETY]: 'image',
   [CardName.SEPTUM_TRIBUS]: 'bespoke',
   [CardName.SOLBANK]: 'bespoke',
   [CardName.SOYLENT_SEEDLING_SYSTEMS]: 'image',
+  [CardName.SPACEWAYS]: 'image',
   [CardName.SPIRE]: 'image',
   [CardName.SPLICE]: 'bespoke',
   [CardName.STEELARIS]: 'image',

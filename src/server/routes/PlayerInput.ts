@@ -86,12 +86,12 @@ export class PlayerInput extends Handler {
     } catch (err) {
       console.error(err);
     }
-    this.writeModel(res, ctx, player);
+    this.writeModel(res, player);
   }
 
   // Answers with the player's model as of now, so a move that ends the game shows the names.
-  private writeModel(res: Response, ctx: Context, player: IPlayer): void {
-    responses.writeJson(res, ctx, maskModel(Server.getPlayerModel(player), incognitoMask(player.game, player.id)));
+  private writeModel(res: Response, player: IPlayer): void {
+    responses.writeJson(res, maskModel(Server.getPlayerModel(player), incognitoMask(player.game, player.id)));
   }
 
   private async processInput(req: Request, res: Response, ctx: Context, player: IPlayer): Promise<void> {
@@ -116,7 +116,7 @@ export class PlayerInput extends Handler {
         await withTableLock(player.game.id, () => this.performUndo(req, res, ctx, player));
       } else {
         player.process(entity);
-        this.writeModel(res, ctx, player);
+        this.writeModel(res, player);
       }
     } catch (e) {
       if (!(e instanceof AppError || e instanceof InputError)) {

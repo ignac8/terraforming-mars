@@ -28,6 +28,8 @@ import {ApiWaitingFor} from '../routes/ApiWaitingFor';
 import {Autopass} from '../routes/Autopass';
 import {AuthDiscordCallback} from '../routes/AuthDiscordCallback';
 import {AuthDiscordStart} from '../routes/AuthDiscordStart';
+import {AuthGoogleCallback} from '@/server/routes/AuthGoogleCallback';
+import {AuthGoogleStart} from '@/server/routes/AuthGoogleStart';
 import {GameHandler} from '../routes/Game';
 import {GamesOverview} from '../routes/GamesOverview';
 import {Context, IHandler} from '../routes/IHandler';
@@ -46,7 +48,7 @@ import {newIpTracker} from './IPTracker';
 import {SessionManager} from './auth/SessionManager';
 import {AuthCookies} from '@/server/server/auth/authcookies';
 import {CookieName} from '@/server/server/auth/CookieName';
-import {DiscordUser} from './auth/discord';
+import {AuthUser, configuredLoginProviders} from '@/server/server/auth/AuthUser';
 import {getHerokuIpAddress} from './heroku';
 import * as responses from './responses';
 import {EndGameLog} from '../routes/EndGameLog';
@@ -130,6 +132,8 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_LOGOUT, ApiLogout.INSTANCE],
     [paths.AUTH_DISCORD_CALLBACK, AuthDiscordCallback.INSTANCE],
     [paths.AUTH_DISCORD_START, AuthDiscordStart.INSTANCE],
+    [paths.AUTH_GOOGLE_CALLBACK, AuthGoogleCallback.INSTANCE],
+    [paths.AUTH_GOOGLE_START, AuthGoogleStart.INSTANCE],
     [paths.NEW_GAME, ServeApp.INSTANCE],
     [paths.PLAYER, ServeApp.INSTANCE],
     [paths.PLAYER_INPUT, PlayerInput.INSTANCE],
@@ -194,10 +198,11 @@ export function metricsPathOf(pathname: string): string {
 }
 
 const AUTH_ENABLED = stringToBoolean(process.env.AUTH_ENABLED, false);
+const LOGIN_PROVIDERS = configuredLoginProviders();
 
-function getAuthenticatedUser(req: Request): { user: DiscordUser | undefined; sessionid: SessionId | undefined } {
+function getAuthenticatedUser(req: Request): { user: AuthUser | undefined; sessionid: SessionId | undefined } {
   const sessionManager = SessionManager.getInstance();
-  let user: DiscordUser | undefined = undefined;
+  let user: AuthUser | undefined = undefined;
   let sessionid: SessionId | undefined = undefined;
   try {
     sessionid = AuthCookies.extract(req, CookieName.sessionId);
@@ -253,6 +258,7 @@ export async function processRequest(req: Request, res: Response): Promise<void>
         sessionid: sessionid,
         user: user,
         requireLoginEnabled: AUTH_ENABLED,
+        loginProviders: LOGIN_PROVIDERS,
         urlParams: new UrlParams(url.searchParams),
       };
 

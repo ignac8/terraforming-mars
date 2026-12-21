@@ -17,7 +17,7 @@ import {QuotaConfig, QuotaHandler} from '../server/QuotaHandler';
 import {durationToMilliseconds} from '../utils/durations';
 import {readBody} from './readBody';
 import {RouteError} from './RouteError';
-import {CEO_CARDS_DEALT_PER_PLAYER} from '../../common/constants';
+import {CEO_CARDS_DEALT_PER_PLAYER, MAX_PLAYER_NAME_LENGTH} from '../../common/constants';
 import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '../../common/game/escapeVelocity';
 import {UnseededRandom} from '../../common/utils/Random';
 import {shuffleSeats} from '../incognito/shuffleSeats';
@@ -106,6 +106,9 @@ function validate(config: NewGameConfig): void {
   }
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
+  }
+  if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
+    throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
 }
 
@@ -223,6 +226,8 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
   }
 
   if (source !== undefined) {
+    // Requiring login is a choice about the new game, not a part of the setup being cloned.
+    source.gameOptions.experiment = gameOptions.experiment;
     return Cloner.clone(gameId, spectatorId, players, firstPlayerId, source);
   } else {
     return Game.newInstance(gameId, players, firstPlayerId, spectatorId, gameOptions, StrongRandom.newInstance());
@@ -259,7 +264,7 @@ export class ApiCreateGame extends Handler {
       ctx.gameLoader.add(game);
       // Only games that are actually created count against the quota.
       this.quotaHandlers.forEach((handler) => handler.record(ctx));
-      responses.writeJson(res, ctx, Server.getSimpleGameModel(game));
+      responses.writeJson(res, Server.getSimpleGameModel(game));
     } catch (error) {
       if (error instanceof RouteError) {
         throw error;

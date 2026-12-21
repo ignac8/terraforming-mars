@@ -31,6 +31,7 @@ import {cardsToModel, coloniesToModel} from './ModelUtils';
 import {toName} from '../../common/utils/utils';
 import {MAX_AWARDS, MAX_MILESTONES} from '../../common/constants';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
+import {providerId} from '@/server/server/auth/AuthUser';
 
 /**
  * Whose view a game model is being built for. A player sees their own live research values; the
@@ -368,7 +369,7 @@ export class Server {
       coloniesCount: player.getColoniesCount(),
       color: player.color,
       // A Discord id would tell everyone who sits where in a running incognito game.
-      discordId: viewer === 'spectator' || (game.gameOptions.incognito && game.phase !== Phase.END) ? undefined : player.user,
+      discordId: viewer === 'spectator' || (game.gameOptions.incognito && game.phase !== Phase.END) || player.user === undefined ? undefined : providerId(player.user, 'discord'),
       energy: player.energy,
       energyProduction: player.production.energy,
       fleetSize: player.colonies.getFleetSize(),

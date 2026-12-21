@@ -93,7 +93,7 @@ export class ApiReplayView extends Handler {
       throw e;
     }
     // The judge sees every player's VP live, and once the game is over so does everyone.
-    responses.writeJson(res, ctx, maskModel(buildReplayView(sandbox, id, saveId, viewAs, judge || !running), mask));
+    responses.writeJson(res, maskModel(buildReplayView(sandbox, id, saveId, viewAs, judge || !running), mask));
   }
 }
 

@@ -353,7 +353,7 @@ describe('ServerModel', () => {
 
   it('sends the Discord ids of seat owners', () => {
     [game, player, player2] = testGame(2, {experiment: {auth: true}});
-    player.user = '111';
+    player.user = 'discord:111';
 
     const players = Server.getPlayerModel(player2).players;
 
@@ -363,7 +363,7 @@ describe('ServerModel', () => {
 
   it('hides Discord ids from opponents until an incognito game ends', () => {
     [game, player, player2] = testGame(2, {incognito: true, experiment: {auth: true}});
-    player.user = '111';
+    player.user = 'discord:111';
     const discordId = () => Server.getPlayerModel(player2).players.find((p) => p.color === player.color)?.discordId;
 
     expect(discordId()).is.undefined;
@@ -373,7 +373,7 @@ describe('ServerModel', () => {
 
   it('hides Discord ids from spectators', () => {
     [game, player, player2] = testGame(2, {experiment: {auth: true}});
-    player.user = '111';
+    player.user = 'discord:111';
 
     expect(Server.getSpectatorModel(game).players.find((p) => p.color === player.color)?.discordId).is.undefined;
   });

@@ -53,6 +53,6 @@ export class ApiRewind extends Handler {
     this.checkPlayerPassword(player, ctx);
     const {saveId, cards} = parse(await readBody(req));
     const restored = await rewindGame(game, player, saveId, cards);
-    responses.writeJson(res, ctx, maskModel(Server.getPlayerModel(restored.getPlayerById(playerId)), incognitoMask(restored, playerId)));
+    responses.writeJson(res, maskModel(Server.getPlayerModel(restored.getPlayerById(playerId)), incognitoMask(restored, playerId)));
   }
 }

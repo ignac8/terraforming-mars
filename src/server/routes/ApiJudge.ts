@@ -16,6 +16,6 @@ export class ApiJudge extends Handler {
   public override async get(_req: Request, res: Response, ctx: Context): Promise<void> {
     const game = await this.loadJudgeGame(ctx);
     // The judge sees every hand, but not who sits where while an incognito game runs.
-    responses.writeJson(res, ctx, maskModel(Server.getJudgeModel(game), incognitoMask(game, ctx.urlParams.judgeId('id'))));
+    responses.writeJson(res, maskModel(Server.getJudgeModel(game), incognitoMask(game, ctx.urlParams.judgeId('id'))));
   }
 }

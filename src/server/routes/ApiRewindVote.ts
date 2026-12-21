@@ -51,7 +51,7 @@ export class ApiRewindVote extends Handler {
 
   public override async get(_req: Request, res: Response, ctx: Context): Promise<void> {
     const player = await this.seat(ctx);
-    responses.writeJson(res, ctx, maskModel(voteService.poll(player.game, player), incognitoMask(player.game, player.id)));
+    responses.writeJson(res, maskModel(voteService.poll(player.game, player), incognitoMask(player.game, player.id)));
   }
 
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
@@ -79,7 +79,7 @@ export class ApiRewindVote extends Handler {
     if (live.gameOptions.incognito) {
       live = await ctx.gameLoader.getGame(live.id) ?? live;
     }
-    responses.writeJson(res, ctx, maskModel(poll, incognitoMask(live, player.id)));
+    responses.writeJson(res, maskModel(poll, incognitoMask(live, player.id)));
   }
 
   // The player in the `id` parameter, once the seat password is checked.

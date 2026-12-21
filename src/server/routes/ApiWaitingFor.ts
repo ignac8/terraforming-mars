@@ -79,7 +79,7 @@ export class ApiWaitingFor extends Handler {
       const game = await this.loadJudgeGame(ctx);
       const signature = ctx.urlParams.get('signature');
       const judgeId = ctx.urlParams.judgeId('id');
-      responses.writeJson(res, ctx, maskModel(this.getJudgeWaitingForModel(game, signature), incognitoMask(game, judgeId)));
+      responses.writeJson(res, maskModel(this.getJudgeWaitingForModel(game, signature), incognitoMask(game, judgeId)));
       return;
     }
 
@@ -93,7 +93,7 @@ export class ApiWaitingFor extends Handler {
     }
 
     if (isSpectatorId(id)) {
-      responses.writeJson(res, ctx, maskModel(this.getSpectatorWaitingForModel(game, gameAge, undoCount), incognitoMask(game, id)));
+      responses.writeJson(res, maskModel(this.getSpectatorWaitingForModel(game, gameAge, undoCount), incognitoMask(game, id)));
       return;
     }
 
@@ -111,6 +111,6 @@ export class ApiWaitingFor extends Handler {
     }
     this.checkPlayerPassword(player, ctx);
     ctx.ipTracker.addParticipant(id, ctx.ip);
-    responses.writeJson(res, ctx, maskModel(this.getPlayerWaitingForModel(player, game, gameAge, undoCount), incognitoMask(game, id)));
+    responses.writeJson(res, maskModel(this.getPlayerWaitingForModel(player, game, gameAge, undoCount), incognitoMask(game, id)));
   }
 }

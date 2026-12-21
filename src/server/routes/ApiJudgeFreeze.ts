@@ -52,6 +52,6 @@ export class ApiJudgeFreeze extends Handler {
     if (!saved) {
       throw RouteError.badRequest(frozen ? FREEZE_NOT_SAVED : UNFREEZE_NOT_SAVED);
     }
-    responses.writeJson(res, ctx, maskModel(Server.getJudgeModel(game), incognitoMask(game, ctx.urlParams.judgeId('id'))));
+    responses.writeJson(res, maskModel(Server.getJudgeModel(game), incognitoMask(game, ctx.urlParams.judgeId('id'))));
   }
 }
