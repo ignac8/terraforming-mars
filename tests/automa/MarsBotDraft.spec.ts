@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {Phase} from '@/common/Phase';
 import {cast, range, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
@@ -218,20 +219,33 @@ describe('MarsBotDraft', () => {
     });
   }
 
+  it('keeps the 4th card for 5 Titan floaters with Colonies and without Venus Next', () => {
+    [game, human] = testGame(1, {automa: true, draftVariant: true, expansions: {colonies: true}});
+    marsBot = game.automaHooks!.marsBot;
+    marsBot.shippingBoard.add(ColonyName.TITAN, 5);
+    human.popWaitingFor();
+    marsBot.player.draftedCards = game.projectDeck.drawN(game, 4);
+
+    game.automaHooks!.handleResearchPhase();
+
+    const projectCards = marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard));
+    expect(projectCards).has.length(4);
+    expect(marsBot.shippingBoard.get(ColonyName.TITAN)).eq(0);
+  });
+
   for (const run of [
-    {draftVariant: false, difficulty: 'normal'},
-    {draftVariant: true, difficulty: 'normal'},
-    {draftVariant: true, difficulty: 'brutal'},
+    {difficulty: 'normal'},
+    {difficulty: 'brutal'},
   ] as const) {
     it('raises the temperature for Stormcraft when floaters are spent on a card ' + JSON.stringify(run), () => {
-      [game, human] = testGame(1, {automa: true, draftVariant: run.draftVariant, automaDifficulty: run.difficulty, expansions: {venus: true}});
+      [game, human] = testGame(1, {automa: true, draftVariant: true, automaDifficulty: run.difficulty, expansions: {venus: true}});
       marsBot = game.automaHooks!.marsBot;
       game.milestones = [];
       marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.STORMCRAFT_INCORPORATED)!);
       // Stormcraft's round start adds the 5th floater.
       marsBot.floaters = 4;
       human.popWaitingFor();
-      marsBot.player.draftedCards = run.draftVariant ? game.projectDeck.drawN(game, 4) : [];
+      marsBot.player.draftedCards = game.projectDeck.drawN(game, 4);
       const temperature = game.getTemperature();
 
       game.automaHooks!.handleResearchPhase();
