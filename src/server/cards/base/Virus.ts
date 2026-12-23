@@ -59,6 +59,11 @@ export class Virus extends Card implements IProjectCard {
       return undefined;
     }
 
+    // Removing MarsBot's plants takes more from it than removing animals, so that is the default.
+    if (game.marsBotPlayer !== undefined && removePlants !== undefined) {
+      removeAnimals?.forEach((option) => option.eligibleForDefault = false);
+    }
+
     const orOptions = new OrOptions();
     if (removeAnimals !== undefined) {
       orOptions.options.push(...removeAnimals);
