@@ -440,6 +440,16 @@
               <label for="automa-checkbox">
                 <span v-i18n>MarsBot (Automa)</span>
               </label>
+
+              <label for="automa-difficulty" v-if="automa">
+                <span v-i18n>Difficulty:</span>&nbsp;
+                <select v-model="automaDifficulty" id="automa-difficulty">
+                  <option value="easy" v-i18n>Easy</option>
+                  <option value="normal" v-i18n>Normal</option>
+                  <option value="hard" v-i18n>Hard</option>
+                  <option value="brutal" v-i18n>Brutal</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -843,6 +853,7 @@ export default defineComponent({
         startingCeos: this.startingCeos,
         startingPreludes: this.startingPreludes,
         automa: this.automa,
+        automaDifficulty: this.automaDifficulty,
         experiment: {...this.experiment},
       };
     },

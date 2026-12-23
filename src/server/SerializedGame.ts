@@ -103,6 +103,7 @@ export type SerializedAutomaState = {
     globalParameterSteps: Record<GlobalParameter, number>;
     corpSpecificState?: Record<string, number>;
     destroyedBonusCards?: number;
+    firstTurnCheckedGeneration?: number;
     floaters?: number;
     hasSecondTradeFleet?: boolean;
     markerSpaceIds?: Array<SpaceId>;

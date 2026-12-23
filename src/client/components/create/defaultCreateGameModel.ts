@@ -68,5 +68,6 @@ export function defaultCreateGameModel(): CreateGameModel {
     preludeDraftVariant: undefined,
     ceosDraftVariant: undefined,
     automa: false,
+    automaDifficulty: 'normal',
   };
 }
