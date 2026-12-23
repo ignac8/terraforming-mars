@@ -57,8 +57,8 @@ export class AutomaGameHooks {
    */
   private handleDraftResearchPhase(): void {
     const {humanPlayer} = this.marsBot;
-    let humanPile = this.marsBot.game.projectDeck.drawN(this.game, 4);
-    let marsBotPile = this.marsBot.game.projectDeck.drawN(this.game, 4);
+    let humanPile = this.marsBot.game.projectDeck.drawN(this.marsBot.game, 4);
+    let marsBotPile = this.marsBot.game.projectDeck.drawN(this.marsBot.game, 4);
     const humanKept: Array<IProjectCard> = [];
     const marsBotKept: Array<IProjectCard> = [];
 
