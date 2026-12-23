@@ -257,7 +257,7 @@
             </label>
 
             <template v-if="expansions.prelude">
-              <input type="checkbox" v-model="twoCorpsVariant" id="twoCorps-checkbox" :disabled="automa">
+              <input type="checkbox" v-model="twoCorpsVariant" id="twoCorps-checkbox" :disabled="automa && isSetByMarsBot('prelude')">
               <label for="twoCorps-checkbox" title="Always gain the Merger Prelude card (will be given post-draft)">
                 <div class="create-game-expansion-icon expansion-icon-prelude"></div>
                 <span v-i18n>Merger</span>&nbsp;<a :href="wikiUrls.merger" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -354,91 +354,93 @@
 
           </div>
 
-          <div class="create-game-page-column" v-if="playersCount > 1 || automa">
-            <h4 v-i18n>Multiplayer Options</h4>
+          <div class="create-game-page-column-stack">
+            <div class="create-game-page-column" v-if="playersCount > 1 || automa">
+              <h4 v-i18n>Multiplayer Options</h4>
 
-            <div class="create-game-page-column-row">
-              <div>
-                <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox">
-                <label for="draft-checkbox">
-                  <span v-i18n>Draft variant</span>
-                </label>
+              <div class="create-game-page-column-row">
+                <div>
+                  <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox">
+                  <label for="draft-checkbox">
+                    <span v-i18n>Draft variant</span>
+                  </label>
+                </div>
+
+                <div>
+                  <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
+                  <label for="initialDraft-checkbox">
+                    <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                  </label>
+                </div>
+              </div>
+              <div class="create-game-page-column-row" v-if="initialDraft">
+                <div v-if="expansions.prelude">
+                  <input type="checkbox" name="preludeDraft" v-model="preludeDraftVariant" id="preludeDraft-checkbox">
+                  <label for="preludeDraft-checkbox">
+                    <span v-i18n>Prelude Draft</span>
+                  </label>
+                </div>
+
+                <div v-if="expansions.ceo">
+                  <input type="checkbox" name="ceosDraft" v-model="ceosDraftVariant" id="ceosDraft-checkbox">
+                  <label for="ceosDraft-checkbox">
+                    <span v-i18n>CEO Draft</span>
+                  </label>
+                </div>
               </div>
 
-              <div>
-                <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
-                <label for="initialDraft-checkbox">
-                  <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-                </label>
-              </div>
-            </div>
-            <div class="create-game-page-column-row" v-if="initialDraft">
-              <div v-if="expansions.prelude">
-                <input type="checkbox" name="preludeDraft" v-model="preludeDraftVariant" id="preludeDraft-checkbox">
-                <label for="preludeDraft-checkbox">
-                  <span v-i18n>Prelude Draft</span>
-                </label>
-              </div>
-
-              <div v-if="expansions.ceo">
-                <input type="checkbox" name="ceosDraft" v-model="ceosDraftVariant" id="ceosDraft-checkbox">
-                <label for="ceosDraft-checkbox">
-                  <span v-i18n>CEO Draft</span>
-                </label>
-              </div>
-            </div>
-
-            <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox" :disabled="automa">
-            <label for="randomFirstPlayer-checkbox">
-              <span v-i18n>Random first player</span>
-            </label>
-
-            <GoalButton v-model="goals" v-if="!automa" />
-
-            <template v-if="expansions.venus">
-              <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox" :disabled="automa">
-              <label for="requiresVenusTrackCompletion-checkbox">
-                <span v-i18n>Mandatory Venus Terraforming</span> &nbsp;<a :href="wikiUrls.venusTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox" :disabled="automa">
+              <label for="randomFirstPlayer-checkbox">
+                <span v-i18n>Random first player</span>
               </label>
-            </template>
 
-            <div class="create-game-subsection-label">
-              <span v-i18n>Show real-time VP</span>&nbsp;<a :href="wikiUrls.showRealtimeVP" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              <GoalButton v-model="goals" v-if="!automa" />
+
+              <template v-if="expansions.venus">
+                <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox" :disabled="automa">
+                <label for="requiresVenusTrackCompletion-checkbox">
+                  <span v-i18n>Mandatory Venus Terraforming</span> &nbsp;<a :href="wikiUrls.venusTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                </label>
+              </template>
+
+              <div class="create-game-subsection-label">
+                <span v-i18n>Show real-time VP</span>&nbsp;<a :href="wikiUrls.showRealtimeVP" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </div>
+              <div class="create-game-page-column-row create-game-showVP-options">
+                <div>
+                  <input type="radio" name="showVP" v-model="showVP" value="none" id="showVP-none-radio">
+                  <label class="label-showVP" for="showVP-none-radio">
+                    <span v-i18n>None</span>
+                  </label>
+                </div>
+                <div>
+                  <input type="radio" name="showVP" v-model="showVP" value="yours" id="showVP-yours-radio">
+                  <label class="label-showVP" for="showVP-yours-radio">
+                    <span v-i18n>Yours</span>
+                  </label>
+                </div>
+                <div>
+                  <input type="radio" name="showVP" v-model="showVP" value="all" id="showVP-all-radio">
+                  <label class="label-showVP" for="showVP-all-radio">
+                    <span v-i18n>All</span>
+                  </label>
+                </div>
+              </div>
+
+              <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox" :disabled="automa">
+              <label for="fastMode-checkbox">
+                <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </label>
             </div>
-            <div class="create-game-page-column-row create-game-showVP-options">
-              <div>
-                <input type="radio" name="showVP" v-model="showVP" value="none" id="showVP-none-radio">
-                <label class="label-showVP" for="showVP-none-radio">
-                  <span v-i18n>None</span>
-                </label>
-              </div>
-              <div>
-                <input type="radio" name="showVP" v-model="showVP" value="yours" id="showVP-yours-radio">
-                <label class="label-showVP" for="showVP-yours-radio">
-                  <span v-i18n>Yours</span>
-                </label>
-              </div>
-              <div>
-                <input type="radio" name="showVP" v-model="showVP" value="all" id="showVP-all-radio">
-                <label class="label-showVP" for="showVP-all-radio">
-                  <span v-i18n>All</span>
-                </label>
-              </div>
+
+            <div class="create-game-page-column" v-if="playersCount === 1">
+              <h4 v-i18n>MarsBot Options</h4>
+
+              <input type="checkbox" v-model="automa" id="automa-checkbox">
+              <label for="automa-checkbox">
+                <span v-i18n>MarsBot (Automa)</span>
+              </label>
             </div>
-
-            <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox" :disabled="automa">
-            <label for="fastMode-checkbox">
-              <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
-          </div>
-
-          <div class="create-game-page-column" v-if="playersCount === 1">
-            <h4 v-i18n>MarsBot Options</h4>
-
-            <input type="checkbox" v-model="automa" id="automa-checkbox">
-            <label for="automa-checkbox">
-              <span v-i18n>MarsBot (Automa)</span>
-            </label>
           </div>
 
           <div class="create-game-players-cont">
@@ -1067,13 +1069,15 @@ export default defineComponent({
       }
       for (const expansion of EXPANSIONS) {
         if (this.isSetByMarsBot(expansion)) {
-          this.expansions[expansion] = expansion === 'corpera';
+          this.expansions[expansion] = false;
         }
       }
       this.solarPhaseOption = false;
       this.soloTR = false;
       this.fastModeOption = false;
-      this.twoCorpsVariant = false;
+      if (this.isSetByMarsBot('prelude')) {
+        this.twoCorpsVariant = false;
+      }
       this.altVenusBoard = false;
       this.requiresVenusTrackCompletion = false;
       this.randomFirstPlayer = false;
@@ -1084,10 +1088,10 @@ export default defineComponent({
     /**
      * True when MarsBot decides whether `expansion` is in the game.
      *
-     * Corporate Era is then on, and an expansion MarsBot can't play with is off.
+     * An expansion MarsBot can't play with is then off.
      */
     isSetByMarsBot(expansion: Expansion): boolean {
-      return expansion === 'corpera' || !MARSBOT_EXPANSIONS.includes(expansion);
+      return !MARSBOT_EXPANSIONS.includes(expansion);
     },
     /**
      * Brings back what ticking MarsBot changed.
@@ -1098,11 +1102,15 @@ export default defineComponent({
       if (this.beforeMarsBot === undefined) {
         return;
       }
-      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, ...before} = this.beforeMarsBot;
+      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, twoCorpsVariant, ...before} = this.beforeMarsBot;
       this.beforeMarsBot = undefined;
       // As in `applySettings`, keeps the expansion watchers from changing other settings.
       this.uploading = true;
       Object.assign(this, before);
+      // Merger comes with Prelude: it was cleared only if MarsBot held Prelude off.
+      if (this.isSetByMarsBot('prelude')) {
+        this.twoCorpsVariant = twoCorpsVariant;
+      }
       if (this.boards.join() === boardsLeft.join()) {
         this.boards = boards;
       }
