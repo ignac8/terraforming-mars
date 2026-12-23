@@ -49,7 +49,7 @@ export class AutomaGameHooks {
 
   /** True when `player` can take a card resource from MarsBot's M€ supply or colony storage. */
   public hasRemoveResourceTarget(player: IPlayer, source: Source, resourceType?: CardResource): boolean {
-    if (source === 'self' || player.isMarsBot) {
+    if (source === 'self') {
       return false;
     }
     const storage = this.storageHolding(resourceType);
