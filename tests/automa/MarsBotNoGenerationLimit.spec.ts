@@ -41,11 +41,11 @@ describe('MarsBot without a generation limit', () => {
     marsBot.megacredits = 7;
 
     game.generation = MARSBOT_MAX_GENERATION - 1;
-    expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).to.eq(7);
+    expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).to.eq(7);
     game.generation = MARSBOT_MAX_GENERATION;
-    expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).to.eq(7);
+    expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).to.eq(7);
     game.generation = MARSBOT_MAX_GENERATION + 4;
-    expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).to.eq(7);
+    expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).to.eq(7);
   });
 
   it('keeps the limit when the option is off', () => {

@@ -235,7 +235,7 @@ client hides the "of N" generation cap for such games.
 
 **Hard:**
 - MarsBot gains 1 VP for each card in played pile with a non-negative VP icon. A card with no VP icon doesn't count, one with a conditional or per-resource icon does (BGG thread 3386410).
-- On MarsBot's first turn each gen, if it has 8 MC and meets milestone conditions (3+ milestones if none claimed, 2+ if one claimed, any if two claimed), claim and lose 8 MC.
+- On MarsBot's first turn each gen, if it has 8 MC and meets milestone conditions (3+ milestones if none claimed, 2+ if one claimed, any if two claimed), claim and lose 8 MC. Briber costs its 12 MC on top.
 
 **Brutal:**
 - Both Hard rules.
