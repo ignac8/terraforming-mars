@@ -1,5 +1,4 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
@@ -11,10 +10,7 @@ import {MarsBot} from '@/server/automa/MarsBot';
  * decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
-  constructor(
-    private readonly game: IGame,
-    public readonly marsBot: MarsBot,
-  ) {}
+  constructor(public readonly marsBot: MarsBot) {}
 
   // ---- Turn flow ----
 
@@ -25,22 +21,6 @@ export class AutomaGameHooks {
     }
     this.marsBot.takeTurn();
     return true;
-  }
-
-  /**
-   * Gets the player who takes the next turn. The two alternate until one passes, and the other goes on alone.
-   *
-   * Returns undefined when both have passed.
-   */
-  public getNextPlayer(): IPlayer | undefined {
-    const {player, humanPlayer} = this.marsBot;
-    const order = this.game.activePlayer === humanPlayer ? [player, humanPlayer] : [humanPlayer, player];
-    return order.find((next) => !this.game.hasPassedThisActionPhase(next));
-  }
-
-  /** True when MarsBot, the human's only opponent, has passed. */
-  public allOtherPlayersHavePassed(): boolean {
-    return this.game.hasPassedThisActionPhase(this.marsBot.player);
   }
 
   /** Gets the player who starts the action phase. */
@@ -70,8 +50,8 @@ export class AutomaGameHooks {
     if (this.marsBot.floaters < 5) {
       return false;
     }
-    const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
-    return hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord);
+    const hoverlord = this.marsBot.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
+    return hoverlord === undefined || this.marsBot.game.allMilestonesClaimed() || this.marsBot.game.milestoneClaimed(hoverlord);
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -81,7 +61,7 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.game.log('MarsBot spends 5 floaters for an extra card');
+    this.marsBot.game.log('MarsBot spends 5 floaters for an extra card');
     this.onFloatersSpentForExtraCard();
   }
 
@@ -100,11 +80,11 @@ export class AutomaGameHooks {
       return false;
     }
     if (this.marsBot.bonusMcBlocked) {
-      this.game.log('MarsBot (${0}): gains no M€ for the card bonus', (b) => b.bonusCardName(BonusCardName.GOVERNMENT_INTERVENTION));
+      this.marsBot.game.log('MarsBot (${0}): gains no M€ for the card bonus', (b) => b.bonusCardName(BonusCardName.GOVERNMENT_INTERVENTION));
       return true;
     }
     this.marsBot.gainMc(2);
-    this.game.log('MarsBot gains 2 M€ (card bonus)');
+    this.marsBot.game.log('MarsBot gains 2 M€ (card bonus)');
     return true;
   }
 

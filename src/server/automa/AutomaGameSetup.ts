@@ -37,7 +37,7 @@ export class AutomaGameSetup {
       game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
       marsBot.actionDeck.buildInitial();
     }
-    return new AutomaGameHooks(game, marsBot);
+    return new AutomaGameHooks(marsBot);
   }
 
   /**
