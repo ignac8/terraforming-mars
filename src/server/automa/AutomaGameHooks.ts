@@ -41,7 +41,7 @@ export class AutomaGameHooks {
    */
   public handleResearchPhase(): boolean {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
-    if (this.game.gameOptions.draftVariant) {
+    if (this.marsBot.game.gameOptions.draftVariant) {
       this.handleDraftResearchPhase();
       return true;
     }
@@ -53,40 +53,41 @@ export class AutomaGameHooks {
    * Drafts the research phase between the human and MarsBot (rulebook A, p.4).
    *
    * Each takes 1 card from their pile of 4, MarsBot at random, and they swap piles until both have 4.
-   * MarsBot builds its action deck from its cards, and the human buys from theirs.
+   * The last card needs no choice. MarsBot builds its action deck from its cards, and the human buys from theirs.
    */
   private handleDraftResearchPhase(): void {
     const {humanPlayer} = this.marsBot;
-    let humanPile = this.game.projectDeck.drawN(this.game, 4);
-    let marsBotPile = this.game.projectDeck.drawN(this.game, 4);
+    let humanPile = this.marsBot.game.projectDeck.drawN(this.game, 4);
+    let marsBotPile = this.marsBot.game.projectDeck.drawN(this.game, 4);
     const humanKept: Array<IProjectCard> = [];
     const marsBotKept: Array<IProjectCard> = [];
 
-    const runDraftRound = (round: number) => {
-      if (round > 4) {
+    const runDraftRound = () => {
+      if (marsBotPile.length > 0) {
+        const picked = marsBotPile[this.marsBot.game.rng.nextInt(marsBotPile.length)];
+        inplaceRemove(marsBotPile, picked);
+        marsBotKept.push(picked);
+      }
+
+      if (humanPile.length <= 1) {
+        humanKept.push(...humanPile);
         this.marsBot.actionDeck.buildResearchFromDraft(marsBotKept);
         humanPlayer.draftedCards = humanKept;
         humanPlayer.runResearchPhase();
         return;
       }
 
-      if (marsBotPile.length > 0) {
-        const picked = marsBotPile[this.game.rng.nextInt(marsBotPile.length)];
-        inplaceRemove(marsBotPile, picked);
-        marsBotKept.push(picked);
-      }
-
-      const title = message('Draft round ${0}/4: Pick 1 card to keep', (b) => b.number(round));
+      const title = message('Select a card to keep and pass the rest to ${0}', (b) => b.rawString(this.marsBot.player.name));
       humanPlayer.setWaitingFor(new SelectCard(title, 'Keep', humanPile).andThen(([selected]) => {
         humanKept.push(selected);
         inplaceRemove(humanPile, selected);
         [humanPile, marsBotPile] = [marsBotPile, humanPile];
-        runDraftRound(round + 1);
+        runDraftRound();
         return undefined;
       }));
     };
 
-    runDraftRound(1);
+    runDraftRound();
   }
 
   // ---- Save and restore ----
