@@ -53,11 +53,11 @@ describe('MarsBotPanel', () => {
   });
 
   it('lists the sources that score VP', () => {
-    const detailsCards = [{cardName: 'Neural Instance', victoryPoint: 3}, {cardName: 'MC to VP', victoryPoint: 4}];
+    const detailsCards = [{cardName: 'Neural Instance', victoryPoint: 3}, {cardName: 'M€ to VP', victoryPoint: 4}];
     const vpBreakdown = {...fakePublicPlayerModel().victoryPointsBreakdown, awards: 5, detailsCards};
     const wrapper = mount(undefined, {vpBreakdown});
 
-    expect(wrapper.findAll('.marsbot-vp-source').map((source) => source.text())).deep.eq(['TR 20', 'Awards 5', 'Neural Instance 3', 'MC to VP 4']);
+    expect(wrapper.findAll('.marsbot-vp-source').map((source) => source.text())).deep.eq(['TR 20', 'Awards 5', 'Neural Instance 3', 'M€ to VP 4']);
   });
 
   it('marks the spaces holding a cube', () => {
