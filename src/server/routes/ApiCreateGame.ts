@@ -19,6 +19,7 @@ import {readBody} from './readBody';
 import {RouteError} from './RouteError';
 import {CEO_CARDS_DEALT_PER_PLAYER, MAX_PLAYER_NAME_LENGTH} from '../../common/constants';
 import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '../../common/game/escapeVelocity';
+import {CardName} from '@/common/cards/CardName';
 import {MARSBOT_BOARD_NAMES, modularMABlocksMarsBot} from '../../common/automa/MarsBotBoards';
 import {AutomaGameSetup} from '../automa/AutomaGameSetup';
 import {isObject} from '@/common/utils/utils';
@@ -85,7 +86,9 @@ function validateCustomLists(config: NewGameConfig): void {
       return;
     }
     const required = playerCount * perPlayerCount;
-    if (list.length > 0 && list.length < required) {
+    // Mons Insurance never reaches the deck of a MarsBot game.
+    const dealt = config.automa === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
+    if (list.length > 0 && dealt.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
   }
@@ -136,7 +139,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: config.automa ?? false,
+    automa: config.automa === true,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
