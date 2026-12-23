@@ -105,11 +105,11 @@ describe('MarsBotMapRules', () => {
       marsBot.megacredits = 14;
 
       game.generation = 14;
-      expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(1);
+      expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).eq(1);
       expect(marsBot.toModel().mcPerVP).eq(8);
 
       game.generation = 15;
-      expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(2);
+      expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).eq(2);
       expect(marsBot.toModel().mcPerVP).eq(7);
     });
 
@@ -118,11 +118,11 @@ describe('MarsBotMapRules', () => {
       marsBot.megacredits = 14;
 
       game.generation = 12;
-      expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(1);
+      expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).eq(1);
       expect(marsBot.toModel().mcPerVP).eq(8);
 
       game.generation = 13;
-      expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(2);
+      expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).eq(2);
       expect(marsBot.toModel().mcPerVP).eq(7);
     });
 
@@ -135,10 +135,10 @@ describe('MarsBotMapRules', () => {
         marsBot.megacredits = 7;
 
         game.generation = run.secondToLast;
-        expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(3);
+        expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).eq(3);
 
         game.generation = run.last;
-        expect(vpLine(marsBot.getVictoryPoints(), 'MC to VP')).eq(7);
+        expect(vpLine(marsBot.getVictoryPoints(), 'M€ to VP')).eq(7);
       });
     }
 

@@ -481,7 +481,7 @@ export default defineComponent({
     marsBotVPNote(name: string): string {
       const marsBot = this.game.marsBot;
       switch (name) {
-      case 'MC to VP': return ` (${marsBot?.mcPerVP ?? '?'} MC/VP)`;
+      case 'M€ to VP': return ` (${marsBot?.mcPerVP ?? '?'} M€/VP)`;
       case 'Corporation': return ` (${marsBot?.corpName})`;
       default: return '';
       }

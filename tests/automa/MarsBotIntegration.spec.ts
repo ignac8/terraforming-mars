@@ -230,7 +230,7 @@ describe('MarsBot Integration', () => {
       expect(vp.terraformRating).to.eq(30);
       expect(vp.greenery).to.eq(1);
       expect(vp.milestones).to.eq(5);
-      expect(vpLine(vp, 'MC to VP')).to.eq(2); // floor(12/6)
+      expect(vpLine(vp, 'M€ to VP')).to.eq(2); // floor(12/6)
       expect(vp.total).to.eq(30 + 1 + 5 + 2);
     });
   });

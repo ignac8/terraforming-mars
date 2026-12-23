@@ -319,7 +319,7 @@ describe('MarsBot Deep Rules Tests', () => {
     });
   });
 
-  describe('MC to VP rulebook example (page 10)', () => {
+  describe('M€ to VP rulebook example (page 10)', () => {
     it('example: gen 14, 24 MC → 4 VP (1 per 6 MC)', () => {
       const {game, marsBot} = createAutomaGame();
       game.generation = 14;
@@ -327,7 +327,7 @@ describe('MarsBot Deep Rules Tests', () => {
       game.phase = 'end';
 
       const vp = marsBot.getVictoryPoints();
-      expect(vpLine(vp, 'MC to VP')).to.eq(4); // floor(24/6) = 4
+      expect(vpLine(vp, 'M€ to VP')).to.eq(4); // floor(24/6) = 4
     });
 
     it('example: gen 16, 24 MC → 6 VP (1 per 4 MC)', () => {
@@ -337,7 +337,7 @@ describe('MarsBot Deep Rules Tests', () => {
       game.phase = 'end';
 
       const vp = marsBot.getVictoryPoints();
-      expect(vpLine(vp, 'MC to VP')).to.eq(6); // floor(24/4) = 6
+      expect(vpLine(vp, 'M€ to VP')).to.eq(6); // floor(24/4) = 6
     });
   });
 
