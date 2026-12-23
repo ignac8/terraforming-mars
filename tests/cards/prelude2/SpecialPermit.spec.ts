@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {runAllActions} from '../../TestingUtils';
 import {TestPlayer} from '../../TestPlayer';
 import {testGame} from '../../TestGame';
@@ -81,4 +82,42 @@ describe('SpecialPermit', () => {
     expect(player3.plants).to.equal(0);
     expect(player4.plants).to.equal(4);
   });
+
+  for (const run of [
+    {supply: 2, onCard: 2, stored: 0, source: undefined, expected: {playable: false, supply: 2, onCard: 2, stored: 0, plants: 0}},
+    {supply: 2, onCard: 0, stored: 2, source: undefined, expected: {playable: false, supply: 2, onCard: 0, stored: 2, plants: 0}},
+    {supply: 10, onCard: 2, stored: 0, source: undefined, expected: {playable: true, supply: 6, onCard: 2, stored: 0, plants: 4}},
+    {supply: 1, onCard: 5, stored: 0, source: undefined, expected: {playable: true, supply: 1, onCard: 1, stored: 0, plants: 4}},
+    {supply: 1, onCard: 0, stored: 4, source: undefined, expected: {playable: true, supply: 1, onCard: 0, stored: 0, plants: 4}},
+    {supply: 10, onCard: 4, stored: 0, source: 0, expected: {playable: true, supply: 10, onCard: 0, stored: 0, plants: 4}},
+    {supply: 10, onCard: 4, stored: 0, source: 1, expected: {playable: true, supply: 6, onCard: 4, stored: 0, plants: 4}},
+  ] as const) {
+    it('steals all of it from one of MarsBot\'s sources ' + JSON.stringify(run), () => {
+      const [game, player] = testGame(1, {automa: true});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.megacredits = run.supply;
+      marsBot.setCorpState('plantResources', run.onCard);
+      marsBot.shippingBoard.add(ColonyName.GANYMEDE, run.stored);
+      const card = new SpecialPermit();
+
+      expect(card.bespokeCanPlay(player)).eq(run.expected.playable);
+      if (run.expected.playable) {
+        card.play(player);
+        runAllActions(game);
+        cast(player.popWaitingFor(), OrOptions).options[0].cb();
+        runAllActions(game);
+        const source = player.popWaitingFor();
+        expect(source !== undefined).eq(run.source !== undefined);
+        if (run.source !== undefined) {
+          cast(source, OrOptions).options[run.source].cb();
+          runAllActions(game);
+        }
+      }
+
+      expect(marsBot.megacredits).eq(run.expected.supply);
+      expect(marsBot.getCorpState('plantResources')).eq(run.expected.onCard);
+      expect(marsBot.shippingBoard.get(ColonyName.GANYMEDE)).eq(run.expected.stored);
+      expect(player.plants).eq(run.expected.plants);
+    });
+  }
 });
