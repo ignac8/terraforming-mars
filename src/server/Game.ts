@@ -1055,7 +1055,7 @@ export class Game implements IGame, Logger {
   }
 
   private allPlayersHavePassed(): boolean {
-    for (const player of this.players) {
+    for (const player of this.playersPlusMarsBot) {
       if (!this.hasPassedThisActionPhase(player)) {
         return false;
       }
@@ -1110,23 +1110,14 @@ export class Game implements IGame, Logger {
     this.drainQueue(() => {
       this.inputsThisRound = 0;
 
-      if (this.automaHooks !== undefined) {
-        const nextPlayer = this.automaHooks.getNextPlayer();
-        if (nextPlayer === undefined) {
-          this.gotoProductionPhase();
-        } else {
-          this.startActionsForPlayer(nextPlayer);
-        }
-        return;
-      }
-
       // This next section can be done more simply.
       if (this.allPlayersHavePassed()) {
         this.gotoProductionPhase();
         return;
       }
 
-      const nextPlayer = this.getPlayerAfter(this.activePlayer);
+      const players = this.playersPlusMarsBot;
+      const nextPlayer = players[(players.indexOf(this.activePlayer) + 1) % players.length];
       if (!this.hasPassedThisActionPhase(nextPlayer)) {
         this.startActionsForPlayer(nextPlayer);
       } else {

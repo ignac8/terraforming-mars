@@ -1,6 +1,5 @@
 import {PlayerId} from '@/common/Types';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {IGame} from '@/server/IGame';
 import {IColony} from '@/server/colonies/IColony';
 import {IPlayer} from '@/server/IPlayer';
 import {SerializedAutomaState} from '@/server/SerializedGame';
@@ -13,10 +12,7 @@ import {MarsBot} from '@/server/automa/MarsBot';
  * decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
-  constructor(
-    private readonly game: IGame,
-    public readonly marsBot: MarsBot,
-  ) {}
+  constructor(public readonly marsBot: MarsBot) {}
 
   // ---- Turn flow ----
 
@@ -27,22 +23,6 @@ export class AutomaGameHooks {
     }
     this.marsBot.takeTurn();
     return true;
-  }
-
-  /**
-   * Gets the player who takes the next turn. The two alternate until one passes, and the other goes on alone.
-   *
-   * Returns undefined when both have passed.
-   */
-  public getNextPlayer(): IPlayer | undefined {
-    const {player, humanPlayer} = this.marsBot;
-    const order = this.game.activePlayer === humanPlayer ? [player, humanPlayer] : [humanPlayer, player];
-    return order.find((next) => !this.game.hasPassedThisActionPhase(next));
-  }
-
-  /** True when MarsBot, the human's only opponent, has passed. */
-  public allOtherPlayersHavePassed(): boolean {
-    return this.game.hasPassedThisActionPhase(this.marsBot.player);
   }
 
   /** Gets the player who starts the action phase. */
@@ -70,8 +50,11 @@ export class AutomaGameHooks {
    * as unavailable because it is not in the game (rulebook C, p.4).
    */
   private canSpendFloatersForExtraCard(): boolean {
-    const {expansions} = this.game.gameOptions;
-    return expansions.colonies && !expansions.venus && this.marsBot.shippingBoard.get(ColonyName.TITAN) >= 5;
+    const {expansions} = this.marsBot.game.gameOptions;
+    if (expansions.colonies && !expansions.venus) {
+      return this.marsBot.shippingBoard.get(ColonyName.TITAN) >= 5;
+    }
+    return false;
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -81,7 +64,7 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.game.log('MarsBot spends 5 Titan floaters for an extra card');
+    this.marsBot.game.log('MarsBot spends 5 floaters for an extra card');
   }
 
   // ---- Colonies ----
@@ -98,14 +81,14 @@ export class AutomaGameHooks {
     }
     if (colony.name === ColonyName.EUROPA) {
       this.marsBot.gainMc(1);
-      this.game.log('MarsBot gains 1 M€ as ${0} colony bonus', (b) => b.colony(colony));
-    } else if (colony.name === ColonyName.TITAN && this.game.gameOptions.expansions.venus) {
+      this.marsBot.game.log('MarsBot gains 1 M€ as ${0} colony bonus', (b) => b.colony(colony));
+    } else if (colony.name === ColonyName.TITAN && this.marsBot.game.gameOptions.expansions.venus) {
       // Titan storage only holds floaters without Venus Next
       this.marsBot.addFloaters(1);
-      this.game.log('MarsBot gains 1 floater as ${0} colony bonus', (b) => b.colony(colony));
+      this.marsBot.game.log('MarsBot gains 1 floater as ${0} colony bonus', (b) => b.colony(colony));
     } else {
       this.marsBot.shippingBoard.add(colony.name, 1);
-      this.game.log('MarsBot gains 1 resource to ${0} storage', (b) => b.colony(colony));
+      this.marsBot.game.log('MarsBot gains 1 resource to ${0} storage', (b) => b.colony(colony));
     }
     return true;
   }

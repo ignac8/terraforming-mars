@@ -41,7 +41,7 @@ export class AutomaGameSetup {
       AutomaGameSetup.activateColonyTiles(game);
       AutomaGameSetup.placeColonyCubes(game, marsBot);
     }
-    return new AutomaGameHooks(game, marsBot);
+    return new AutomaGameHooks(marsBot);
   }
 
   /** Gets the MarsBot board of the game's map, or Tharsis's with the Milestones & Awards expansion (rulebook C, p.13). */

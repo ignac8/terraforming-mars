@@ -285,10 +285,9 @@ export class MarsBotTurnResolver {
   }
 
   /**
-   * Gains `count` floaters from a track icon.
+   * Gains `count` floaters in Titan storage, with Colonies and without Venus Next.
    *
-   * With Colonies and Titan dealt they go to Titan storage. Otherwise they are ignored (rulebook C, p.4;
-   * Nick, BGG 3341542).
+   * Without the Titan tile in the game the icon does nothing (rulebook C, p.4; Nick, BGG 3341542).
    */
   private gainFloaters(count: number): void {
     const {game} = this.marsBot;

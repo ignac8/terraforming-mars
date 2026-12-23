@@ -31,7 +31,7 @@ describe('AutomaGameSetup', () => {
   for (const run of [
     {modularMA: false, expected: HELLAS_MARSBOT_BOARD},
     {modularMA: true, expected: THARSIS_MARSBOT_BOARD},
-  ]) {
+  ] as const) {
     it('gives MarsBot the board of the map, or Tharsis with the Milestones & Awards expansion, modularMA: ' + run.modularMA, () => {
       const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS, modularMA: run.modularMA});
 
