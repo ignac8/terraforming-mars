@@ -73,13 +73,14 @@ describe('MarsBotPanel', () => {
   });
 
   for (const run of [
-    {shippingBoard: {[ColonyName.LUNA]: 3, [ColonyName.TITAN]: 0}, expected: ['Luna: 3', 'Titan: 0']},
-    {shippingBoard: undefined, expected: []},
+    {shippingBoard: {[ColonyName.LUNA]: 3, [ColonyName.TITAN]: 0}, expected: {board: true, areas: ['Luna: 3', 'Titan: 0']}},
+    {shippingBoard: undefined, expected: {board: false, areas: []}},
   ]) {
     it('lists the shipping board, ' + JSON.stringify(run), () => {
       const wrapper = mount(undefined, {shippingBoard: run.shippingBoard});
 
-      expect(wrapper.findAll('.marsbot-shipping-area').map((area) => area.text())).deep.eq(run.expected);
+      const areas = wrapper.findAll('.marsbot-shipping-area').map((area) => area.text());
+      expect({board: wrapper.find('.marsbot-shipping-board').exists(), areas}).deep.eq(run.expected);
     });
   }
 });
