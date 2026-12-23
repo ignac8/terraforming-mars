@@ -271,7 +271,6 @@ describe('CreateGameForm', () => {
     expect(vm.altVenusBoard).to.be.false;
     expect(vm.requiresVenusTrackCompletion).to.be.false;
     expect(vm.fastModeOption).to.be.false;
-    expect(vm.escapeVelocityMode).to.be.false;
     expect(vm.expansions.deltaProject).to.be.false;
     expect(vm.randomFirstPlayer).to.be.false;
     expect(vm.showColoniesList).to.be.false;
@@ -336,7 +335,7 @@ describe('CreateGameForm', () => {
     expect(vm.altVenusBoard).to.be.false;
     expect(vm.requiresVenusTrackCompletion).to.be.false;
     expect(vm.fastModeOption).to.be.false;
-    expect(vm.escapeVelocityMode).to.be.false;
+    expect(vm.escapeVelocityMode).to.be.true;
     expect(vm.randomFirstPlayer).to.be.false;
     expect(vm.showColoniesList).to.be.false;
     expect(vm.customColonies).to.deep.equal([]);
@@ -373,6 +372,11 @@ describe('CreateGameForm', () => {
     await vm.$nextTick();
 
     expect(snapshot()).to.deep.equal(defaultState);
+  });
+
+  it('leaves Escape Velocity to the player in a MarsBot game', () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
   });
 
   it('sends the selected player as first player', async () => {

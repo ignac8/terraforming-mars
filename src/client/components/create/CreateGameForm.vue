@@ -230,8 +230,8 @@
               <span v-i18n>Show timers</span>
             </label>
 
-            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox" :disabled="automa">
-            <label for="escapevelocity-checkbox" :class="{'automa-disabled': automa}">
+            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox">
+            <label for="escapevelocity-checkbox">
               <div class="create-game-expansion-icon expansion-icon-escape-velocity"></div>
               <span v-i18n>Escape Velocity</span>&nbsp;<a :href="wikiUrls.escapeVelocity" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
@@ -840,7 +840,6 @@ export default defineComponent({
         this.altVenusBoard = false;
         this.requiresVenusTrackCompletion = false;
         this.fastModeOption = false;
-        this.escapeVelocityMode = false;
         this.showColoniesList = false;
         this.customColonies = [];
         // Mirrors AutomaGameSetup.sanitizeGameOptions (server forces this off).
