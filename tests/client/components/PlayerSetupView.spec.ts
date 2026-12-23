@@ -41,8 +41,8 @@ describe('PlayerSetupView', () => {
   }
 
   for (const run of [
-    {corpName: undefined, expected: false},
-    {corpName: CardName.CREDICOR, expected: true},
+    {corpName: undefined, expected: {name: undefined, description: false}},
+    {corpName: CardName.CREDICOR, expected: {name: CardName.CREDICOR, description: true}},
   ] as const) {
     it("shows MarsBot's corporation once it is known, " + JSON.stringify(run), () => {
       const game = fakeGameModel({marsBot: {name: 'MarsBot', color: 'bronze', corpName: run.corpName}});
@@ -53,7 +53,11 @@ describe('PlayerSetupView', () => {
           tileView: 'show',
         },
       });
-      expect(wrapper.find('.marsbot-corp-desc').exists()).eq(run.expected);
+      const name = wrapper.find('.player-home-block > b');
+      expect({
+        name: name.exists() ? name.text() : undefined,
+        description: wrapper.find('.marsbot-corp-desc').exists(),
+      }).deep.eq(run.expected);
     });
   }
 });
