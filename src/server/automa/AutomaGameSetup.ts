@@ -1,8 +1,18 @@
+import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
+import {TrackDefinition} from '@/common/automa/AutomaTypes';
+import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {EXPANSIONS} from '@/common/cards/GameModule';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
+import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
+import {MarsBot} from '@/server/automa/MarsBot';
+import {MarsBotTags} from '@/server/automa/MarsBotTags';
+import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
+import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
 import {GameOptions} from '@/server/game/GameOptions';
 import {MARSBOT_BOARD_NAMES} from '@/common/automa/MarsBotBoards';
 import {MilestoneName} from '@/common/ma/MilestoneName';
@@ -22,16 +32,64 @@ export class AutomaGameSetup {
     return new Player('MarsBot', 'bronze', false, 0, playerId);
   }
 
-  /** Gives MarsBot its delegates in a new automa game when Turmoil is on. */
-  public static setup(game: IGame, marsBotPlayer: IPlayer): void {
-    game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+  /**
+   * Builds MarsBot and returns the hooks that let it into `game`.
+   *
+   * `restoring` is true when a save is loaded: then the saved state replaces what a new game deals
+   * MarsBot, its delegates and its first action deck.
+   */
+  public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): AutomaGameHooks {
+    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions), game.rng, restoring);
+    marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
+
+    if (!restoring) {
+      game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+      marsBot.actionDeck.buildInitial();
+    }
+    return new AutomaGameHooks(marsBot);
+  }
+
+  /** Changes every option in `gameOptions` that MarsBot can't play to one it can. */
+  public static sanitizeGameOptions(gameOptions: GameOptions): void {
+    if (!MARSBOT_BOARD_CHOICES.includes(gameOptions.boardName)) {
+      gameOptions.boardName = BoardName.THARSIS;
+    }
+    gameOptions.expansions = {...gameOptions.expansions};
+    for (const expansion of EXPANSIONS) {
+      if (!MARSBOT_EXPANSIONS.includes(expansion)) {
+        gameOptions.expansions[expansion] = false;
+      }
+    }
+    gameOptions.solarPhaseOption = false; // The Government Intervention card replaces it.
+    // The alternate Venus board's bonuses and the Chairman's agenda choice would ask MarsBot to choose.
+    gameOptions.altVenusBoard = false;
+    gameOptions.politicalAgendasExtension = 'Standard';
+    gameOptions.draftVariant = false;
+    gameOptions.initialDraftVariant = false;
+    gameOptions.preludeDraftVariant = false;
+    gameOptions.escapeVelocity = undefined;
+    gameOptions.twoCorpsVariant = false;
+  }
+
+  /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
+  public static filterCorporationCards(cards: ReadonlyArray<ICorporationCard>): Array<ICorporationCard> {
+    return cards.filter((card) => card.name !== CardName.MONS_INSURANCE);
+  }
+
+  /** Gets the MarsBot board of the game's map, or Tharsis's with the Milestones & Awards expansion (rulebook C, p.13). */
+  private static getBoardData(gameOptions: GameOptions): ReadonlyArray<TrackDefinition> {
+    const boardName = gameOptions.modularMA ? BoardName.THARSIS : gameOptions.boardName;
+    const board = MARSBOT_BOARDS[boardName];
+    if (board === undefined) {
+      throw new Error(`No MarsBot board for ${boardName}`);
+    }
+    return board;
   }
 
   /**
    * The Milestones & Awards expansion's milestones that rulebook C (p.13-14) gives MarsBot a rule for.
    *
-   * Its Terraformer is "NOT SUPPORTED AGAINST THE AUTOMA" (C p.14). They are listed by name, so a new
-   * milestone is not dealt against MarsBot until it is added here.
+   * Listed by name, so a new milestone is not dealt against MarsBot until it is added here.
    */
   private static readonly MODULAR_MILESTONES: ReadonlyArray<MilestoneName> = [
     'Briber', 'Builder7', 'Coastguard', 'Diversifier', 'Ecologist', 'Energizer', 'Engineer', 'Farmer',
@@ -53,16 +111,11 @@ export class AutomaGameSetup {
   /**
    * Whether MarsBot can play against a milestone in this game.
    *
-   * The automa rules cover the milestones of the maps with a MarsBot board, of the Milestones & Awards
-   * expansion and of Venus Next. A few of those still need an expansion that isn't in play:
+   * On top of what the automa rules cover:
    *
-   * - Trader: MarsBot needs space 2 on its Venus track (rulebook C p.14 and, for Utopia Planitia, p.10),
-   *   which never moves without Venus Next, while you can still meet it. The designers haven't ruled on
-   *   this; Nick Shaw's advice for milestones and awards that don't fit is "just swap them out for
-   *   different ones" (BGG thread 3781613, article 48285468).
-   * - Planetologist: without Venus Next MarsBot can still claim it on its other tracks, while you
-   *   practically can't without Venus tags. This is our reading. Fryxen's "can be used normally"
-   *   (BGG thread 3242831, article 43755615) rules on games between players, not against MarsBot.
+   * - Trader needs Venus Next, because MarsBot needs space 2 on its Venus track (rulebook C, p.14).
+   * - Planetologist needs Venus Next, because without Venus tags only MarsBot can practically claim it
+   *   (our reading).
    * - Lobbyist needs Turmoil.
    */
   public static supportsMilestone(name: MilestoneName, gameOptions: GameOptions): boolean {

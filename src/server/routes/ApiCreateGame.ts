@@ -7,6 +7,7 @@ import {Game} from '../Game';
 import {GameOptions} from '../game/GameOptions';
 import {Player} from '../Player';
 import {Server} from '../models/ServerModel';
+import {AutomaGameSetup} from '../automa/AutomaGameSetup';
 import {NewGameConfig} from '../../common/game/NewGameConfig';
 import {safeCast, isGameId, isSpectatorId, isPlayerId} from '../../common/Types';
 import {generateRandomId} from '../utils/server-ids';
@@ -101,6 +102,9 @@ function validate(config: NewGameConfig): void {
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
   }
+  if (config.automa === true && config.players.length > 1) {
+    throw RouteError.badRequest('MarsBot plays against one player only');
+  }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
@@ -130,7 +134,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: false, // No create-game UI yet.
+    automa: config.automa ?? false,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
@@ -178,6 +182,19 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const firstPlayerId = players[firstPlayerIdx].id;
   const boardName = config.boards[Math.floor(Math.random() * config.boards.length)];
   const gameOptions = toGameOptions(config, boardName);
+  if (gameOptions.automa) {
+    AutomaGameSetup.sanitizeGameOptions(gameOptions);
+  }
+  if (gameOptions.automa && gameOptions.customMA !== undefined) {
+    // Game setup would silently swap these for random ones, overriding the player's picks.
+    const unsupported = [
+      ...gameOptions.customMA.milestones.filter((name) => !AutomaGameSetup.supportsMilestone(name, gameOptions)),
+      ...gameOptions.customMA.awards.filter((name) => !AutomaGameSetup.supportsAward(name, gameOptions)),
+    ];
+    if (unsupported.length > 0) {
+      throw RouteError.badRequest('MarsBot can\'t play these milestones and awards: ' + unsupported.join(', '));
+    }
+  }
 
   if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {
     const serialized = await Database.getInstance().getGameVersion(gameOptions.clonedGamedId, 0);

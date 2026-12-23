@@ -12,6 +12,8 @@ import {Phase} from '../../src/common/Phase';
 import {ShowVP} from '../../src/common/game/ShowVP';
 import {Timer} from '../../src/common/Timer';
 import {FakeClock} from '../common/FakeClock';
+import {setTrack} from '../automa/FakeMarsBot';
+import {Tag} from '@/common/cards/Tag';
 
 describe('ServerModel', () => {
   let player: TestPlayer;
@@ -186,5 +188,45 @@ describe('ServerModel', () => {
     player.user = 'discord:111';
 
     expect(Server.getSpectatorModel(game).players.find((p) => p.color === player.color)?.discordId).is.undefined;
+  });
+
+  it('Should include MarsBot in a game against it', () => {
+    [game, player] = testGame(1, {automa: true});
+    const marsBot = game.automaHooks!.marsBot;
+    marsBot.megacredits = 17;
+    marsBot.vpByGeneration = [20];
+    setTrack(marsBot, Tag.SPACE, 3);
+
+    const model = Server.getPlayerModel(player).game.marsBot!;
+
+    expect(model.name).eq('MarsBot');
+    expect(model.color).eq('bronze');
+    expect(model.tracks.find((track) => track.tags.includes(Tag.SPACE))?.position).eq(3);
+    expect(model.terraformRating).eq(20);
+    expect(model.megacredits).eq(17);
+    expect(model.actionDeckSize).eq(4);
+    // In generation 1 of 20, 8 M€ are worth 1 VP.
+    expect(model.mcPerVP).eq(8);
+    expect(model.mcVP).eq(2);
+    expect(model.vpBreakdown.total).eq(22);
+    expect(model.instantWin).is.false;
+    expect(model.vpByGeneration).deep.eq([20]);
+  });
+
+  it("Should include MarsBot's milestone and award scores", () => {
+    [game, player] = testGame(1, {automa: true});
+    const marsBot = game.automaHooks!.marsBot;
+    marsBot.player.setTerraformRating(35);
+    setTrack(marsBot, Tag.SCIENCE, 3);
+
+    const model = Server.getPlayerModel(player).game;
+
+    expect({
+      milestone: model.milestones.find((m) => m.name === 'Terraformer')?.scores.find((s) => s.color === 'bronze'),
+      award: model.awards.find((a) => a.name === 'Scientist')?.scores.find((s) => s.color === 'bronze'),
+    }).deep.eq({
+      milestone: {color: 'bronze', score: 35, claimable: true},
+      award: {color: 'bronze', score: 3},
+    });
   });
 });

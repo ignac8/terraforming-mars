@@ -6,9 +6,12 @@ import {RouteTestScaffolding} from './RouteTestScaffolding';
 import {statusCode} from '../../src/common/http/statusCode';
 import {NewGameConfig} from '../../src/common/game/NewGameConfig';
 import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
+import {CustomMA} from '@/common/ma/CustomMA';
 import {SimpleGameModel} from '../../src/common/models/SimpleGameModel';
 import {FakeClock} from '../common/FakeClock';
 import {CardName} from '../../src/common/cards/CardName';
+import {definedOrThrow} from '@/common/utils/utils';
+import {IGame} from '@/server/IGame';
 
 // A complete create-game request for a one-player game.
 function newGameConfigForTest(): NewGameConfig {
@@ -133,6 +136,13 @@ describe('ApiCreateGame', () => {
       scaffolding.req.emitter.emit('end');
     });
     await Promise.all(([emit, post]));
+  }
+
+  /** Returns the game the last request created. */
+  async function createdGame(): Promise<IGame> {
+    expect(res.statusCode).eq(statusCode.ok);
+    const model = JSON.parse(res.content) as SimpleGameModel;
+    return definedOrThrow(await scaffolding.ctx.gameLoader.getGame(model.id));
   }
 
   // A complete create-game request for a two-player game.
@@ -369,6 +379,63 @@ describe('ApiCreateGame', () => {
     const res3 = new MockResponse();
     await postGame(apiCreateGame, req3, res3);
     expect(res3.statusCode).not.eq(statusCode.tooManyRequests);
+  });
+
+  it('creates a MarsBot game, without the options MarsBot does not support', async () => {
+    const config = newGameConfigForTest();
+    const unsupported: Partial<NewGameConfig> = {
+      boards: [BoardName.HELLAS],
+      expansions: {...config.expansions, venus: true, turmoil: true},
+      solarPhaseOption: true,
+      altVenusBoard: true,
+      politicalAgendasExtension: 'Chairman',
+      draftVariant: true,
+      initialDraft: true,
+      preludeDraftVariant: true,
+      escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
+      twoCorpsVariant: true,
+    };
+    await postConfig({...config, automa: true});
+    const plain = await createdGame();
+    res = new MockResponse();
+    await postConfig({...config, ...unsupported, automa: true});
+    const corrected = await createdGame();
+
+    expect(corrected.automaHooks).is.not.undefined;
+    expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+  });
+
+  it('creates a MarsBot game with the hand-picked milestones and awards', async () => {
+    const customMA: CustomMA = {
+      milestones: ['Terraformer', 'Gardener', 'Builder', 'Legend4', 'Mayor'],
+      awards: ['Banker', 'Scientist', 'Thermalist', 'Founder', 'Miner'],
+    };
+    await postConfig({...newGameConfigForTest(), automa: true, randomMA: RandomMAOptionType.MANUAL, customMA});
+    const game = await createdGame();
+
+    expect({
+      milestones: game.milestones.map((milestone) => milestone.name),
+      awards: game.awards.map((award) => award.name),
+    }).deep.eq(customMA);
+  });
+
+  it("rejects hand-picked milestones and awards MarsBot can't play", async () => {
+    await postConfig({
+      ...newGameConfigForTest(),
+      automa: true,
+      randomMA: RandomMAOptionType.MANUAL,
+      customMA: {milestones: ['Terraformer', 'Gardener', 'Minimalist'], awards: ['Banker', 'Scientist', 'Venuphile']},
+    });
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot can\'t play these milestones and awards: Minimalist, Venuphile');
+  });
+
+  it('rejects MarsBot with more than one player', async () => {
+    await postConfig({...twoPlayerConfig, automa: true});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot plays against one player only');
   });
 
   it('rejects an empty board list', async () => {

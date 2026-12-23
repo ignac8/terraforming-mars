@@ -1,11 +1,15 @@
 import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {addCity} from '../TestingUtils';
+import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
+import {HELLAS_MARSBOT_BOARD} from '@/server/automa/boards/HellasMarsBot';
+import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
-import {BoardName} from '@/common/boards/BoardName';
 import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
 
 describe('AutomaGameSetup', () => {
@@ -19,6 +23,27 @@ describe('AutomaGameSetup', () => {
     expect(game.isSoloMode()).is.false;
     const tiledSpaces = game.board.spaces.filter((space) => space.tile !== undefined);
     expect(tiledSpaces).is.empty;
+  });
+
+  for (const run of [
+    {modularMA: false, expected: HELLAS_MARSBOT_BOARD},
+    {modularMA: true, expected: THARSIS_MARSBOT_BOARD},
+  ] as const) {
+    it('gives MarsBot the board of the map, or Tharsis with the Milestones & Awards expansion, modularMA: ' + run.modularMA, () => {
+      const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS, modularMA: run.modularMA});
+
+      expect(game.automaHooks!.marsBot.marsBotBoard.definitions).eq(run.expected);
+    });
+  }
+
+  it('leaves Mons Insurance out of the corporations, even when picked by hand', () => {
+    const [game, human] = testGame(1, {
+      automa: true,
+      customCorporationsList: [CardName.MONS_INSURANCE, CardName.CREDICOR, CardName.ECOLINE],
+    });
+
+    const corporations = [...game.corporationDeck.drawPile, ...human.dealtCorporationCards].map(toName);
+    expect(corporations).to.have.members([CardName.CREDICOR, CardName.ECOLINE]);
   });
 
   it('keeps what MarsBot owns when the game is loaded', () => {
