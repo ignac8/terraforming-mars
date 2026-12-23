@@ -1,5 +1,6 @@
 import {IGame} from '@/server/IGame';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {sum} from '@/common/utils/utils';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {VictoryPointsBreakdownBuilder} from '@/server/game/VictoryPointsBreakdownBuilder';
 
@@ -16,6 +17,7 @@ export class MarsBotScoring {
     const others: ReadonlyArray<[name: string, vp: number]> = [
       ['Neural Instance', this.neuralInstanceVP()],
       ['MC to VP', this.megacreditsVP()],
+      ['Leftover resources', this.leftoverResourcesVP()],
       ['Corporation', this.marsBot.corpVictoryPoints()],
     ];
     for (const [name, vp] of others) {
@@ -46,6 +48,20 @@ export class MarsBotScoring {
   private megacreditsVP(): number {
     const mcPerVP = MarsBotScoring.currentMcPerVP(this.marsBot.game);
     return mcPerVP === undefined ? 0 : Math.floor(this.marsBot.megacredits / mcPerVP);
+  }
+
+  /**
+   * With the `automaColonyVP` option in a Colonies game, scores 1 VP for each 2 resources MarsBot has left
+   * on its Colonies shipping board and floaters in its floater pool, rounded down.
+   *
+   * No rulebook prints this (TDaver, BGG 3408751 and 3373832).
+   */
+  private leftoverResourcesVP(): number {
+    const {gameOptions} = this.marsBot.game;
+    if (!gameOptions.automaColonyVP || !gameOptions.expansions.colonies) {
+      return 0;
+    }
+    return Math.floor((sum(Array.from(this.marsBot.shippingBoard.storage.values())) + this.marsBot.floaters) / 2);
   }
 
   private static buildMcToVpTable(maxGen: number): ReadonlyArray<{maxGeneration: number, mcPerVP: number}> {

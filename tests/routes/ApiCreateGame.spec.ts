@@ -446,6 +446,23 @@ describe('ApiCreateGame', () => {
     });
   }
 
+  for (const run of [
+    {automaColonyVP: true, expected: true},
+    {automaColonyVP: undefined, expected: false},
+  ] as const) {
+    it("scores MarsBot's leftover resources only when asked to, " + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, automaColonyVP: run.automaColonyVP});
+
+      expect((await createdGame()).gameOptions.automaColonyVP).eq(run.expected);
+    });
+  }
+
+  it('rejects a leftover resources option that is not a boolean', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, automaColonyVP: 'yes'});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+  });
+
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 
