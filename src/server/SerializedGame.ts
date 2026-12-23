@@ -112,6 +112,7 @@ export type SerializedAutomaState = {
     /** The cubes the tracks have reached, by `MarsBotCorpTrackCubes.key`. */
     triggeredCubePositions?: Array<string>;
     destroyedBonusCards?: number;
+    firstTurnCheckedGeneration?: number;
     /** The hand MarsBot passes on next in a draft. Absent outside of one. */
     draftHand?: Array<CardName>;
     /** The cards MarsBot has drafted so far. Absent once its action deck is built from them. */

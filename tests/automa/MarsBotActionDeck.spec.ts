@@ -79,6 +79,24 @@ describe('MarsBotActionDeck', () => {
   }
 
   for (const run of [
+    {difficulty: 'easy', expected: {first: 3, research: 3}},
+    {difficulty: 'normal', expected: {first: 3, research: 3}},
+    {difficulty: 'hard', expected: {first: 3, research: 3}},
+    {difficulty: 'brutal', expected: {first: 4, research: 4}},
+  ] as const) {
+    it('draws one more project card on Brutal: ' + JSON.stringify(run), () => {
+      const {deck} = setup({}, {difficulty: run.difficulty});
+
+      deck.buildInitial();
+      const first = projectCardCount(deck.cards);
+      deck.buildResearch();
+
+      const actual = {first, research: projectCardCount(deck.cards)};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  for (const run of [
     {options: {expansions: {venus: true}}, replacesPartyPolitics: false, expected: [BonusCardName.GOVERNMENT_INTERVENTION]},
     {options: {expansions: {turmoil: true}}, replacesPartyPolitics: false, expected: [BonusCardName.PARTY_POLITICS]},
     {options: {expansions: {turmoil: true}}, replacesPartyPolitics: true, expected: []},
