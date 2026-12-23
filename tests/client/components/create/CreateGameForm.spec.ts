@@ -355,7 +355,7 @@ describe('CreateGameForm', () => {
       const playable = MARSBOT_EXPANSIONS as Array<Expansion>;
       const original = [...playable];
       const official: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
-      playable.push(...official.filter((expansion) => expansion !== 'turmoil' || !run.blocked));
+      playable.splice(0, playable.length, ...official.filter((expansion) => expansion !== 'turmoil' || !run.blocked));
       try {
         const wrapper = shallowMount(CreateGameForm, {...globalConfig});
         const model = wrapper.vm as unknown as CreateGameModel;
