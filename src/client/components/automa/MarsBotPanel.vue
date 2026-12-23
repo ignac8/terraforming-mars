@@ -2,6 +2,7 @@
 <template>
   <div class="marsbot-panel">
     <h2 class="marsbot-title" v-i18n>MarsBot tracks</h2>
+    <div v-if="model.corpDescription" class="marsbot-corp-desc" v-i18n>{{ model.corpDescription }}</div>
     <div v-if="showVp" class="marsbot-vp-sources">
       <span v-for="source in vpSources" :key="source.label" class="marsbot-vp-source"><span v-i18n>{{ source.label }}</span> <b>{{ source.vp }}</b></span>
     </div>
@@ -20,6 +21,7 @@
               filled: i <= track.position,
               'cube-white': hasCube(trackIndex, i, 'white'),
               'cube-black': hasCube(trackIndex, i, 'black'),
+              'cube-credit': hasCube(trackIndex, i, 'credit'),
               'has-action': getAction(track, i) !== undefined,
             }"
             :title="getActionTooltip(track, i)"

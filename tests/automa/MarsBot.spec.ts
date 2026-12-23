@@ -104,6 +104,19 @@ describe('MarsBot', () => {
     expect(model.trackCubes).deep.eq(corp.trackCubes);
   });
 
+  it('sends the colony cubes and the corporation cubes together', () => {
+    const marsBot = newMarsBot({expansions: {colonies: true}});
+    marsBot.colonyCubePositions = new Set(['1:7']);
+    const corp = new ThorgateMarsBot();
+    marsBot.setCorpAndSetup(corp);
+
+    expect(marsBot.toModel().trackCubes).deep.eq([
+      {trackIndex: 1, position: 7, cubeType: 'black'},
+      {trackIndex: 4, position: 9, cubeType: 'white'},
+      ...corp.trackCubes!,
+    ]);
+  });
+
   it('restores what it saved', () => {
     const saved: SerializedAutomaState = {
       trackPositions: [1, 2, 3, 4, 5, 6, 7],

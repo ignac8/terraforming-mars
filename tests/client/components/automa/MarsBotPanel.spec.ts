@@ -60,16 +60,28 @@ describe('MarsBotPanel', () => {
     expect(wrapper.findAll('.marsbot-vp-source').map((source) => source.text())).deep.eq(['TR 20', 'Awards 5', 'Neural Instance 3', 'MC to VP 4']);
   });
 
+  for (const run of [
+    {corpDescription: 'Setup: +10 M€.', expected: ['Setup: +10 M€.']},
+    {corpDescription: undefined, expected: []},
+  ] as const) {
+    it('describes the corporation, ' + JSON.stringify(run), () => {
+      const wrapper = mount(undefined, {corpDescription: run.corpDescription});
+
+      expect(wrapper.findAll('.marsbot-corp-desc').map((desc) => desc.text())).deep.eq(run.expected);
+    });
+  }
+
   it('marks the spaces holding a cube', () => {
     const trackCubes = [
       {trackIndex: 0, position: 1, cubeType: 'white'},
       {trackIndex: 0, position: 3, cubeType: 'black'},
+      {trackIndex: 0, position: 2, cubeType: 'credit'},
       {trackIndex: 1, position: 2, cubeType: 'black'},
     ] as const;
     const wrapper = mount([undefined, undefined, undefined, undefined], {trackCubes});
 
     expect(wrapper.findAll('.marsbot-square').map((square) => square.classes().filter((name) => name.startsWith('cube-'))))
-      .deep.eq([['cube-white'], [], ['cube-black']]);
+      .deep.eq([['cube-white'], ['cube-credit'], ['cube-black']]);
   });
 
   for (const run of [
