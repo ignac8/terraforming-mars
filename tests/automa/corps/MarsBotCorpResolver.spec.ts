@@ -14,6 +14,7 @@ import {TeractorMarsBot} from '@/server/automa/corps/base/TeractorMarsBot';
 import {ThorgateMarsBot} from '@/server/automa/corps/base/ThorgateMarsBot';
 import {AridorMarsBot} from '@/server/automa/corps/colonies/AridorMarsBot';
 import {ArklightMarsBot} from '@/server/automa/corps/colonies/ArklightMarsBot';
+import {EcotecMarsBot} from '@/server/automa/corps/prelude2/EcotecMarsBot';
 import {PoseidonMarsBot} from '@/server/automa/corps/colonies/PoseidonMarsBot';
 import {NirgalEnterprisesMarsBot} from '@/server/automa/corps/prelude2/NirgalEnterprisesMarsBot';
 import {LakefrontResortsMarsBot} from '@/server/automa/corps/turmoil/LakefrontResortsMarsBot';
@@ -42,12 +43,12 @@ describe('MarsBotCorpResolver', () => {
     }
   }
 
-  it('runs the setup box', () => {
+  it('runs the setup box, then shows the corp its starting tags', () => {
     const marsBot = newMarsBot();
 
-    marsBot.setCorpAndSetup(new LakefrontResortsMarsBot());
+    marsBot.setCorpAndSetup(new EcotecMarsBot());
 
-    expect(marsBot.player.oceanBonus).eq(3);
+    expect(marsBot.getCorpState('plantResources')).eq(3); // 2 from the setup box, 1 for the Plant tag
   });
 
   it('resolves the starting tags on its tracks and for the corp', () => {
