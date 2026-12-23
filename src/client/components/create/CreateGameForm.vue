@@ -72,7 +72,7 @@
 
             <div class="create-game-fan-expansions" :class="{'create-game-fan-expansions--collapsed': !showFanExpansions}">
               <input type="checkbox" name="ares" id="ares-checkbox" :disabled="automa && isSetByMarsBot('ares')" v-model="expansions.ares">
-              <label for="ares-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="ares-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-ares"></div>
                 <span v-i18n>Ares</span>&nbsp;<a :href="wikiUrls.ares" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -86,13 +86,13 @@
               </template>
 
               <input type="checkbox" name="community" id="communityCards-checkbox" :disabled="automa && isSetByMarsBot('community')" v-model="expansions.community">
-              <label for="communityCards-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="communityCards-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-community"></div>
                 <span v-i18n>Community</span>&nbsp;<a :href="wikiUrls.community" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="themoon" id="themoon-checkbox" :disabled="automa && isSetByMarsBot('moon')" v-model="expansions.moon">
-              <label for="themoon-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="themoon-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-themoon"></div>
                 <span v-i18n>The Moon</span>&nbsp;<a :href="wikiUrls.moon" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -116,7 +116,7 @@
 
               <template v-if="expansions.turmoil">
                 <input type="checkbox" name="politicalAgendas" id="politicalAgendas-checkbox" @change="politicalAgendasExtensionToggle()" :checked="politicalAgendasExtension !== 'Standard'" :disabled="automa">
-                <label for="politicalAgendas-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+                <label for="politicalAgendas-checkbox" class="expansion-button">
                   <div class="create-game-expansion-icon expansion-icon-agendas"></div>
                   <span v-i18n>Agendas</span>&nbsp;<a href="https://www.notion.so/Political-Agendas-8c6b0b018a884692be29b3ef44b340a9" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                 </label>
@@ -139,38 +139,38 @@
               </template>
 
               <input type="checkbox" name="pathfinders" id="pathfinders-checkbox" :disabled="automa && isSetByMarsBot('pathfinders')" v-model="expansions.pathfinders">
-              <label for="pathfinders-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="pathfinders-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-pathfinders"></div>
                 <span v-i18n>Pathfinders</span>&nbsp;<a :href="wikiUrls.pathfinders" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <template v-if="expansions.venus">
                 <input type="checkbox" v-model="altVenusBoard" id="altVenusBoard-checkbox" :disabled="automa">
-                <label for="altVenusBoard-checkbox" :class="{'automa-disabled': automa}">
+                <label for="altVenusBoard-checkbox">
                   <span v-i18n>Alt. Venus Board</span> &nbsp;<a :href="wikiUrls.alternativeVenusBoard" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                 </label>
               </template>
 
               <input type="checkbox" name="ceo" id="ceo-checkbox" :disabled="automa && isSetByMarsBot('ceo')" v-model="expansions.ceo">
-              <label for="ceo-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="ceo-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-ceo"></div>
                 <span v-i18n>CEOs</span>&nbsp;<a :href="wikiUrls.ceo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="starwars" id="starwars-checkbox" :disabled="automa && isSetByMarsBot('starwars')" v-model="expansions.starwars">
-              <label for="starwars-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="starwars-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-starwars"></div>
                 <span v-i18n>Star Wars</span><span> </span>&nbsp;<a :href="wikiUrls.starwars" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="ceo" id="underworld-checkbox" :disabled="automa && isSetByMarsBot('underworld')" v-model="expansions.underworld">
-              <label for="underworld-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="underworld-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-underworld"></div>
                 <span v-i18n>Underworld 2</span><span></span>&nbsp;<a :href="wikiUrls.underworld" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="deltaProject" id="deltaProject-checkbox" :disabled="automa && isSetByMarsBot('deltaProject')" v-model="expansions.deltaProject">
-              <label for="deltaProject-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="deltaProject-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-deltaproject"></div>
                 <span v-i18n>Delta Project</span>&nbsp;<span title="Alpha — work in progress">(&#945;)</span><span></span>&nbsp;<a :href="wikiUrls.deltaProject" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -209,7 +209,7 @@
             </template>
 
             <input type="checkbox" v-model="solarPhaseOption" id="WGT-checkbox" :disabled="automa">
-            <label for="WGT-checkbox" :class="{'automa-disabled': automa}">
+            <label for="WGT-checkbox">
               <span v-i18n>World Government Terraforming</span>&nbsp;<a :href="wikiUrls.worldGovernmentTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
 
@@ -326,7 +326,7 @@
 
             <template v-if="expansions.colonies">
               <input type="checkbox" v-model="showColoniesList" id="customColonies-checkbox" :disabled="automa">
-              <label for="customColonies-checkbox" :class="{'automa-disabled': automa}">
+              <label for="customColonies-checkbox">
                 <span v-i18n>Custom Colonies list</span>
                 <span v-if="customColonies.length">&nbsp;({{ customColonies.length }})</span>
               </label>
@@ -359,151 +359,149 @@
 
           </div>
 
-          <div class="create-game-page-column-stack">
-            <div class="create-game-page-column" v-if="playersCount > 1 || automa">
-              <h4 v-i18n>Multiplayer Options</h4>
+          <div class="create-game-page-column" v-if="playersCount > 1 || automa">
+            <h4 v-i18n>Multiplayer Options</h4>
 
-              <div class="create-game-page-column-row">
-                <div>
-                  <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox">
-                  <label for="draft-checkbox">
-                    <span v-i18n>Draft variant</span>
-                  </label>
-                </div>
-
-                <div>
-                  <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
-                  <label for="initialDraft-checkbox">
-                    <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-                  </label>
-                </div>
-              </div>
-              <div class="create-game-page-column-row" v-if="initialDraft">
-                <div v-if="expansions.prelude">
-                  <input type="checkbox" name="preludeDraft" v-model="preludeDraftVariant" id="preludeDraft-checkbox">
-                  <label for="preludeDraft-checkbox">
-                    <span v-i18n>Prelude Draft</span>
-                  </label>
-                </div>
-
-                <div v-if="expansions.ceo">
-                  <input type="checkbox" name="ceosDraft" v-model="ceosDraftVariant" id="ceosDraft-checkbox">
-                  <label for="ceosDraft-checkbox">
-                    <span v-i18n>CEO Draft</span>
-                  </label>
-                </div>
+            <div class="create-game-page-column-row">
+              <div>
+                <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox">
+                <label for="draft-checkbox">
+                  <span v-i18n>Draft variant</span>
+                </label>
               </div>
 
-              <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox" :disabled="automa">
-              <label for="randomFirstPlayer-checkbox" :class="{'automa-disabled': automa}">
-                <span v-i18n>Random first player</span>
+              <div>
+                <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
+                <label for="initialDraft-checkbox">
+                  <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                </label>
+              </div>
+            </div>
+            <div class="create-game-page-column-row" v-if="initialDraft">
+              <div v-if="expansions.prelude">
+                <input type="checkbox" name="preludeDraft" v-model="preludeDraftVariant" id="preludeDraft-checkbox">
+                <label for="preludeDraft-checkbox">
+                  <span v-i18n>Prelude Draft</span>
+                </label>
+              </div>
+
+              <div v-if="expansions.ceo">
+                <input type="checkbox" name="ceosDraft" v-model="ceosDraftVariant" id="ceosDraft-checkbox">
+                <label for="ceosDraft-checkbox">
+                  <span v-i18n>CEO Draft</span>
+                </label>
+              </div>
+            </div>
+
+            <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox" :disabled="automa">
+            <label for="randomFirstPlayer-checkbox">
+              <span v-i18n>Random first player</span>
+            </label>
+
+            <GoalButton v-model="goals" :isGoalDisabled="isGoalDisabledForAutoma" />
+
+            <template v-if="expansions.venus">
+              <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox" :disabled="automa">
+              <label for="requiresVenusTrackCompletion-checkbox">
+                <span v-i18n>Mandatory Venus Terraforming</span> &nbsp;<a :href="wikiUrls.venusTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </label>
+            </template>
+
+            <div class="create-game-subsection-label">
+              <span v-i18n>Show real-time VP</span>&nbsp;<a :href="wikiUrls.showRealtimeVP" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+            </div>
+            <div class="create-game-page-column-row create-game-showVP-options">
+              <div>
+                <input type="radio" name="showVP" v-model="showVP" value="none" id="showVP-none-radio">
+                <label class="label-showVP" for="showVP-none-radio">
+                  <span v-i18n>None</span>
+                </label>
+              </div>
+              <div>
+                <input type="radio" name="showVP" v-model="showVP" value="yours" id="showVP-yours-radio">
+                <label class="label-showVP" for="showVP-yours-radio">
+                  <span v-i18n>Yours</span>
+                </label>
+              </div>
+              <div>
+                <input type="radio" name="showVP" v-model="showVP" value="all" id="showVP-all-radio">
+                <label class="label-showVP" for="showVP-all-radio">
+                  <span v-i18n>All</span>
+                </label>
+              </div>
+            </div>
+
+            <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox" :disabled="automa">
+            <label for="fastMode-checkbox">
+              <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+            </label>
+          </div>
+
+          <div class="create-game-page-column" v-if="playersCount === 1">
+            <h4 v-i18n>MarsBot Options</h4>
+
+            <input type="checkbox" v-model="automa" id="automa-checkbox">
+            <label for="automa-checkbox">
+              <span v-i18n>MarsBot (Automa)</span>
+            </label>
+
+            <template v-if="automa">
+              <label for="automa-difficulty">
+                <span v-i18n>Difficulty:</span>&nbsp;
+                <select v-model="automaDifficultyChoice" id="automa-difficulty">
+                  <option value="easiest" v-i18n>Easiest</option>
+                  <option value="easy" v-i18n>Easy</option>
+                  <option value="normal" v-i18n>Normal</option>
+                  <option value="hard" v-i18n>Hard</option>
+                  <option value="brutal" v-i18n>Brutal</option>
+                  <option value="hardest" v-i18n>Hardest</option>
+                </select>
               </label>
 
-              <GoalButton v-model="goals" :isGoalDisabled="isGoalDisabledForAutoma" />
+              <input type="checkbox" v-model="automaCorpOption" id="automa-corp-checkbox">
+              <label for="automa-corp-checkbox">
+                <span v-i18n>MarsBot Corporation</span>
+              </label>
 
-              <template v-if="expansions.venus">
-                <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox" :disabled="automa">
-                <label for="requiresVenusTrackCompletion-checkbox" :class="{'automa-disabled': automa}">
-                  <span v-i18n>Mandatory Venus Terraforming</span> &nbsp;<a :href="wikiUrls.venusTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              <input type="checkbox" v-model="automaNoGenerationLimit" id="automa-no-generation-limit-checkbox">
+              <label for="automa-no-generation-limit-checkbox">
+                <span v-i18n>No generation limit</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="The game goes on until Mars is terraformed. MarsBot no longer wins when the last generation ends.">&#9432;</span>
+              </label>
+
+              <input type="checkbox" v-model="automaFinalGreeneryNoCorpEffects" id="automa-final-greenery-no-corp-checkbox">
+              <label for="automa-final-greenery-no-corp-checkbox">
+                <span v-i18n>Final greeneries skip MarsBot's corporation</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end, MarsBot's tracker moving onto a final greenery doesn't trigger its corporation's cube there, such as Teractor's 2 M€. This makes MarsBot a little weaker. A designer left it up to the players.">&#9432;</span>
+              </label>
+
+              <template v-if="expansions.colonies">
+                <input type="checkbox" v-model="automaColonyVP" id="automa-colony-vp-checkbox">
+                <label for="automa-colony-vp-checkbox">
+                  <span v-i18n>MarsBot's leftover resources score 1/2 VP each</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end MarsBot gets 1 VP for every 2 resources left on its Colonies shipping board and floaters on its Venus board. This is how the designer intended it, but the rulebook leaves it out.">&#9432;</span>
                 </label>
               </template>
 
-              <div class="create-game-subsection-label">
-                <span v-i18n>Show real-time VP</span>&nbsp;<a :href="wikiUrls.showRealtimeVP" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-              </div>
-              <div class="create-game-page-column-row create-game-showVP-options">
-                <div>
-                  <input type="radio" name="showVP" v-model="showVP" value="none" id="showVP-none-radio">
-                  <label class="label-showVP" for="showVP-none-radio">
-                    <span v-i18n>None</span>
-                  </label>
-                </div>
-                <div>
-                  <input type="radio" name="showVP" v-model="showVP" value="yours" id="showVP-yours-radio">
-                  <label class="label-showVP" for="showVP-yours-radio">
-                    <span v-i18n>Yours</span>
-                  </label>
-                </div>
-                <div>
-                  <input type="radio" name="showVP" v-model="showVP" value="all" id="showVP-all-radio">
-                  <label class="label-showVP" for="showVP-all-radio">
-                    <span v-i18n>All</span>
-                  </label>
-                </div>
-              </div>
-
-              <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox" :disabled="automa">
-              <label for="fastMode-checkbox" :class="{'automa-disabled': automa}">
-                <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-              </label>
-            </div>
-
-            <div class="create-game-page-column" v-if="playersCount === 1">
-              <h4 v-i18n>MarsBot Options</h4>
-
-              <input type="checkbox" v-model="automa" id="automa-checkbox">
-              <label for="automa-checkbox">
-                <span v-i18n>MarsBot (Automa)</span>
-              </label>
-
-              <template v-if="automa">
-                <label for="automa-difficulty">
-                  <span v-i18n>Difficulty:</span>&nbsp;
-                  <select v-model="automaDifficultyChoice" id="automa-difficulty">
-                    <option value="easiest" v-i18n>Easiest</option>
-                    <option value="easy" v-i18n>Easy</option>
-                    <option value="normal" v-i18n>Normal</option>
-                    <option value="hard" v-i18n>Hard</option>
-                    <option value="brutal" v-i18n>Brutal</option>
-                    <option value="hardest" v-i18n>Hardest</option>
+              <template v-if="expansions.turmoil">
+                <label for="automa-turmoil-tr">
+                  <span v-i18n>MarsBot starting TR:</span>&nbsp;
+                  <select v-model.number="automaTurmoilTRReduction" id="automa-turmoil-tr">
+                    <option :value="10" v-i18n>10 (rulebook)</option>
+                    <option :value="7" v-i18n>13 (harder)</option>
                   </select>
                 </label>
+                <div class="create-game-option-note">
+                  <span v-i18n>One less on Amazonis Planitia</span>
+                </div>
 
-                <input type="checkbox" v-model="automaCorpOption" id="automa-corp-checkbox">
-                <label for="automa-corp-checkbox">
-                  <span v-i18n>MarsBot Corporation</span>
+                <label for="automa-turmoil-delegates">
+                  <span v-i18n>MarsBot delegates seeded at setup:</span>&nbsp;
+                  <select v-model.number="automaTurmoilSetupDelegates" id="automa-turmoil-delegates">
+                    <option :value="0">0</option>
+                    <option :value="1">1</option>
+                    <option :value="2">2</option>
+                  </select>
                 </label>
-
-                <input type="checkbox" v-model="automaNoGenerationLimit" id="automa-no-generation-limit-checkbox">
-                <label for="automa-no-generation-limit-checkbox">
-                  <span v-i18n>No generation limit</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="The game goes on until Mars is terraformed. MarsBot no longer wins when the last generation ends.">&#9432;</span>
-                </label>
-
-                <input type="checkbox" v-model="automaFinalGreeneryNoCorpEffects" id="automa-final-greenery-no-corp-checkbox">
-                <label for="automa-final-greenery-no-corp-checkbox">
-                  <span v-i18n>Final greeneries skip MarsBot's corporation</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end, MarsBot's tracker moving onto a final greenery doesn't trigger its corporation's cube there, such as Teractor's 2 M€. This makes MarsBot a little weaker. A designer left it up to the players.">&#9432;</span>
-                </label>
-
-                <template v-if="expansions.colonies">
-                  <input type="checkbox" v-model="automaColonyVP" id="automa-colony-vp-checkbox">
-                  <label for="automa-colony-vp-checkbox">
-                    <span v-i18n>MarsBot's leftover resources score 1/2 VP each</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end MarsBot gets 1 VP for every 2 resources left on its Colonies shipping board and floaters on its Venus board. This is how the designer intended it, but the rulebook leaves it out.">&#9432;</span>
-                  </label>
-                </template>
-
-                <template v-if="expansions.turmoil">
-                  <label for="automa-turmoil-tr">
-                    <span v-i18n>MarsBot starting TR:</span>&nbsp;
-                    <select v-model.number="automaTurmoilTRReduction" id="automa-turmoil-tr">
-                      <option :value="10" v-i18n>10 (rulebook)</option>
-                      <option :value="7" v-i18n>13 (harder)</option>
-                    </select>
-                  </label>
-                  <div class="create-game-option-note">
-                    <span v-i18n>One less on Amazonis Planitia</span>
-                  </div>
-
-                  <label for="automa-turmoil-delegates">
-                    <span v-i18n>MarsBot delegates seeded at setup:</span>&nbsp;
-                    <select v-model.number="automaTurmoilSetupDelegates" id="automa-turmoil-delegates">
-                      <option :value="0">0</option>
-                      <option :value="1">1</option>
-                      <option :value="2">2</option>
-                    </select>
-                  </label>
-                </template>
               </template>
-            </div>
+            </template>
           </div>
 
           <div class="create-game-players-cont">
@@ -1239,32 +1237,32 @@ export default defineComponent({
      * Boards picked since then stay.
      */
     restoreBeforeMarsBot() {
-      const before = this.beforeMarsBot;
-      if (before === undefined) {
+      if (this.beforeMarsBot === undefined) {
         return;
       }
+      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, goalPool, ...before} = this.beforeMarsBot;
       this.beforeMarsBot = undefined;
-      if (this.boards.join() === before.boardsLeft.join()) {
-        this.boards = before.boards;
+      // As in `applySettings`, keeps the expansion watchers from changing other settings.
+      this.uploading = true;
+      Object.assign(this, before);
+      if (this.boards.join() === boardsLeft.join()) {
+        this.boards = boards;
       }
       for (const expansion of EXPANSIONS) {
         if (this.isSetByMarsBot(expansion)) {
-          this.expansions[expansion] = before.expansions[expansion];
+          this.expansions[expansion] = expansions[expansion];
         }
       }
-      // World Government follows Venus Next when that changed since.
-      this.solarPhaseOption = this.expansions.venus === before.expansions.venus ? before.solarPhaseOption : this.expansions.venus;
-      this.politicalAgendasExtension = this.expansions.turmoil ? before.politicalAgendasExtension : 'Standard';
-      this.requiresVenusTrackCompletion = this.expansions.venus && before.requiresVenusTrackCompletion;
-      if (before.goalPool === 'maps-fan' && this.goals.random.pool === 'maps') {
-        this.goals = {...this.goals, random: {...this.goals.random, pool: before.goalPool}};
+      this.politicalAgendasExtension = this.expansions.turmoil ? politicalAgendasExtension : 'Standard';
+      this.requiresVenusTrackCompletion = this.expansions.venus && requiresVenusTrackCompletion;
+      if (goalPool === 'maps-fan' && this.goals.random.pool === 'maps') {
+        this.goals = {...this.goals, random: {...this.goals.random, pool: goalPool}};
       }
-      this.randomFirstPlayer = before.randomFirstPlayer;
-      this.fastModeOption = before.fastModeOption;
-      this.altVenusBoard = before.altVenusBoard;
-      this.showColoniesList = before.showColoniesList;
-      this.customColonies = before.customColonies;
-      this.soloTR = before.soloTR;
+      nextTick(() => {
+        // World Government follows Venus Next when that changed since.
+        this.solarPhaseOption = this.expansions.venus === expansions.venus ? solarPhaseOption : this.expansions.venus;
+        this.uploading = false;
+      });
     },
     getPlayerCubeColorClass(color: Color): string {
       return playerColorClass(color, 'bg');

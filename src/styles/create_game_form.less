@@ -85,13 +85,6 @@
   padding: 20px 10px;
 }
 
-// Multiplayer Options with the MarsBot options under them, sharing one column.
-.create-game-page-column-stack {
-  display: flex;
-  flex-flow: column nowrap;
-  min-width: 0;
-}
-
 .create-game-page-column-row {
   display: flex;
   flex-flow: row nowrap;
@@ -140,6 +133,14 @@
   line-height: 40px;
   display: flex;
   justify-content: center;
+}
+
+// Dimmed, and without the hover highlight, so it reads as unclickable.
+.create-game-page-column input:disabled + label,
+.create-game-page-column input:disabled + label:hover {
+  background-color: @grey_850;
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .create-game-page-column .expansion-button {
@@ -394,11 +395,6 @@
   .create-game-action-gap {
     margin-left: 12px;
   }
-}
-
-.automa-disabled {
-  opacity: 0.4;
-  pointer-events: none;
 }
 
 @media only screen and (max-width: 1023px) {
