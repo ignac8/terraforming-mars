@@ -210,6 +210,20 @@ export class MarsBotTurnResolver {
     case 'city':
       this.placeCity();
       return;
+
+    case 'floater':
+      this.gainFloaters(1);
+      return;
+
+    case 'floater2':
+      this.gainFloaters(2);
+      return;
+
+    case 'venus':
+      if (this.marsBot.game.gameOptions.expansions.venus) {
+        this.raiseVenus();
+      }
+      return;
     }
   }
 
@@ -267,6 +281,27 @@ export class MarsBotTurnResolver {
     this.marsBot.game.addCity(this.marsBot.player, space);
 
     this.marsBot.gainMc(this.tilePlacer.getTotalPlacementMC(space));
+  }
+
+  /** Raises Venus 1 step, or takes a Failed Action when it is already at its maximum. */
+  private raiseVenus(): void {
+    if (this.marsBot.game.getVenusScaleLevel() >= this.marsBot.game.max.venus) {
+      this.failedAction();
+      return;
+    }
+    if (this.marsBot.interceptsParameterRaise(GlobalParameter.VENUS)) {
+      return;
+    }
+    this.marsBot.game.increaseVenusScaleLevel(this.marsBot.player, 1);
+    this.marsBot.game.log('MarsBot raises Venus ${0} step(s)', (b) => b.number(1));
+  }
+
+  /** Gains `count` floaters with Venus Next. Without it the icon does nothing (rulebook C, p.4). */
+  private gainFloaters(count: number): void {
+    if (this.marsBot.game.gameOptions.expansions.venus) {
+      this.marsBot.addFloaters(count);
+      this.marsBot.game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
+    }
   }
 
   // ---- Utilities ----

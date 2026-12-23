@@ -9,6 +9,7 @@ import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
+import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
 import {GameOptions} from '@/server/game/GameOptions';
 
 export class AutomaGameSetup {
@@ -39,13 +40,17 @@ export class AutomaGameSetup {
     return new AutomaGameHooks(game, marsBot);
   }
 
-  /** Gets the MarsBot board of the game's map, or Tharsis's with the Milestones & Awards expansion (rulebook C, p.13). */
+  /**
+   * Gets the MarsBot board of the game's map, or Tharsis's with the Milestones & Awards expansion (rulebook C, p.13).
+   *
+   * With Venus Next the Venus track comes last (rulebook C, p.2).
+   */
   private static getBoardData(gameOptions: GameOptions): ReadonlyArray<TrackDefinition> {
     const boardName = gameOptions.modularMA ? BoardName.THARSIS : gameOptions.boardName;
     const board = MARSBOT_BOARDS[boardName];
     if (board === undefined) {
       throw new Error(`No MarsBot board for ${boardName}`);
     }
-    return board;
+    return gameOptions.expansions.venus ? [...board, VENUS_MARSBOT_TRACK] : board;
   }
 }
