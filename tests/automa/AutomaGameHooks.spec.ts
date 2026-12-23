@@ -2,11 +2,12 @@ import {expect} from 'chai';
 import {Phase} from '@/common/Phase';
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE} from '@/common/constants';
 import {Tag} from '@/common/cards/Tag';
-import {toName} from '@/common/utils/utils';
+import {cast, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {Thermalist} from '@/server/awards/Thermalist';
+import {OrOptions} from '@/server/inputs/OrOptions';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
 import {maxOutOceans, setOxygenLevel, setTemperature} from '../TestingUtils';
@@ -140,23 +141,34 @@ describe('AutomaGameHooks', () => {
     expect(marsBot.vpByGeneration).deep.eq([20]);
   });
 
-  it('places the final greeneries once Mars is terraformed', () => {
+  /** Terraforms Mars, with MarsBot out of cards and about to reach a greenery. */
+  function finishTerraforming(): void {
     setTemperature(game, MAX_TEMPERATURE);
     setOxygenLevel(game, MAX_OXYGEN_LEVEL);
     maxOutOceans(human);
     marsBot.actionDeck.cards = [];
-    // The next two spaces of the Plant track are both greeneries.
     setTrack(marsBot, Tag.PLANT, 4);
-    human.plants = human.plantsNeededForGreenery;
-    skipResearch();
+  }
 
-    endTurn(/* pass= */ true);
-    expect(human.getWaitingFor()).is.not.undefined;
-    human.popWaitingFor();
-    game.playerIsDoneWithGame(human);
+  for (const run of [
+    {goesFirst: false, expected: {whenAsked: 0, atTheEnd: 1}},
+    {goesFirst: true, expected: {whenAsked: 1, atTheEnd: 1}},
+  ] as const) {
+    it('places the final greeneries in turn order, once, ' + JSON.stringify(run), () => {
+      finishTerraforming();
+      marsBot.goesFirst = run.goesFirst;
+      human.plants = human.plantsNeededForGreenery;
+      skipResearch();
 
-    expect(game.phase).eq(Phase.END);
-    expect(game.generation).eq(1);
-    expect(game.board.getGreeneries(marsBot.player)).has.length(1);
-  });
+      endTurn(/* pass= */ true);
+      const greeneries = () => game.board.getGreeneries(marsBot.player).length;
+      const whenAsked = greeneries();
+      cast(human.popWaitingFor(), OrOptions);
+      game.playerIsDoneWithGame(human);
+
+      expect({whenAsked, atTheEnd: greeneries()}).deep.eq(run.expected);
+      expect(game.phase).eq(Phase.END);
+      expect(game.generation).eq(1);
+    });
+  }
 });

@@ -1,4 +1,3 @@
-import {PlayerId} from '@/common/Types';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
@@ -31,7 +30,13 @@ export class AutomaGameHooks {
 
   /** Gets the player who starts the action phase. */
   public getFirstPlayerForActionPhase(): IPlayer {
-    return this.marsBot.goesFirst ? this.marsBot.player : this.marsBot.humanPlayer;
+    return this.playersInGenerationOrder[0];
+  }
+
+  /** The human and MarsBot, in the turn order of this generation. */
+  public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
+    const {player, humanPlayer, goesFirst} = this.marsBot;
+    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phases ----
@@ -46,13 +51,14 @@ export class AutomaGameHooks {
     this.marsBot.actionDeck.buildResearch();
   }
 
-  /** Places MarsBot's final greeneries, unless `donePlayers` already holds it, and adds it there. */
-  public handleFinalGreenery(donePlayers: Set<PlayerId>): void {
-    const playerId = this.marsBot.player.id;
-    if (!donePlayers.has(playerId)) {
-      this.marsBot.placeFinalGreeneries();
-      donePlayers.add(playerId);
+  /** Places MarsBot's final greeneries when `player` is MarsBot. Returns false when it is the human. */
+  public handleFinalGreenery(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
     }
+    this.marsBot.placeFinalGreeneries();
+    this.game.playerIsDoneWithGame(player);
+    return true;
   }
 
   // ---- Game end ----
