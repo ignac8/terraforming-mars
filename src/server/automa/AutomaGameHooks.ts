@@ -492,7 +492,8 @@ export class AutomaGameHooks {
         .andThen(() => {
           const removed = Math.min(count, this.marsBot.shippingBoard.get(storage));
           this.marsBot.shippingBoard.spend(storage, removed);
-          this.game.log('${0} resources removed from MarsBot\'s ${1} colony storage', (b) => b.number(removed).string(storage));
+          this.game.log('${0} lost ${1} ${2} from its ${3} colony storage because of ${4}',
+            (b) => b.player(this.marsBot.player).number(removed).cardResource(resourceType).string(storage).player(player));
           cb();
           return undefined;
         }));
