@@ -1,17 +1,21 @@
 import {expect} from 'chai';
 import {Phase} from '@/common/Phase';
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE, MIN_TEMPERATURE} from '@/common/constants';
-import {Units} from '@/common/Units';
 import {BoardName} from '@/common/boards/BoardName';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {Tag} from '@/common/cards/Tag';
-import {toName} from '@/common/utils/utils';
+import {TileType} from '@/common/TileType';
+import {Units} from '@/common/Units';
+import {cast, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Board} from '@/server/boards/Board';
 import {Space} from '@/server/boards/Space';
+import {Philares} from '@/server/cards/promo/Philares';
+import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectResources} from '@/server/inputs/SelectResources';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
 import {maxOutOceans, runAllActions, setOxygenLevel, setTemperature} from '../TestingUtils';
@@ -149,25 +153,60 @@ describe('AutomaGameHooks', () => {
     expect(marsBot.vpByGeneration).deep.eq([20]);
   });
 
-  it('places the final greeneries once Mars is terraformed', () => {
+  /** Terraforms Mars, with MarsBot out of cards and about to reach a greenery. */
+  function finishTerraforming(): void {
     setTemperature(game, MAX_TEMPERATURE);
     setOxygenLevel(game, MAX_OXYGEN_LEVEL);
     maxOutOceans(human);
     marsBot.actionDeck.cards = [];
-    // The next two spaces of the Plant track are both greeneries.
     setTrack(marsBot, Tag.PLANT, 4);
-    human.plants = human.plantsNeededForGreenery;
-    skipResearch();
+  }
 
-    endTurn(/* pass= */ true);
-    expect(human.getWaitingFor()).is.not.undefined;
-    human.popWaitingFor();
-    game.playerIsDoneWithGame(human);
+  for (const run of [
+    {goesFirst: false, expected: {whenAsked: 0, atTheEnd: 1}},
+    {goesFirst: true, expected: {whenAsked: 1, atTheEnd: 1}},
+  ] as const) {
+    it('places the final greeneries in turn order, once, ' + JSON.stringify(run), () => {
+      finishTerraforming();
+      marsBot.goesFirst = run.goesFirst;
+      human.plants = human.plantsNeededForGreenery;
+      skipResearch();
 
-    expect(game.phase).eq(Phase.END);
-    expect(game.generation).eq(1);
-    expect(game.board.getGreeneries(marsBot.player)).has.length(1);
-  });
+      endTurn(/* pass= */ true);
+      const greeneries = () => game.board.getGreeneries(marsBot.player).length;
+      const whenAsked = greeneries();
+      cast(human.popWaitingFor(), OrOptions);
+      game.playerIsDoneWithGame(human);
+
+      expect({whenAsked, atTheEnd: greeneries()}).deep.eq(run.expected);
+      expect(game.phase).eq(Phase.END);
+      expect(game.generation).eq(1);
+    });
+  }
+
+  for (const run of [
+    {goesFirst: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
+    {goesFirst: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+  ] as const) {
+    it("gives the human what MarsBot's final greenery earns them, " + JSON.stringify(run), () => {
+      finishTerraforming();
+      marsBot.goesFirst = run.goesFirst;
+      human.playedCards.push(new Philares());
+      const [space] = game.board.getAvailableSpacesOnLand(human);
+      game.simpleAddTile(human, space, {tileType: TileType.CITY});
+      const [neighbor] = game.board.getAvailableSpacesOnLand(human).filter((s) => game.board.getAdjacentSpaces(s).includes(space));
+      game.board.getAvailableSpacesForGreenery = (player) => player.isMarsBot ? [neighbor] : game.board.getAvailableSpacesOnLand(player);
+      human.plants = human.plantsNeededForGreenery - 1;
+      skipResearch();
+
+      endTurn(/* pass= */ true);
+      cast(human.getWaitingFor(), SelectResources);
+      human.process({type: 'resources', units: {...Units.EMPTY, plants: 1}});
+
+      expect(game.phase).eq(run.expected.phase);
+      expect(human.getWaitingFor() instanceof OrOptions).eq(run.expected.canPlaceGreenery);
+    });
+  }
 
   for (const run of [
     {boardName: BoardName.THARSIS, bonus: SpaceBonus.PLANT},
