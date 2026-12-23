@@ -54,6 +54,7 @@ export class AutomaGameSetup {
       marsBot.actionDeck.buildInitial();
       AutomaGameSetup.activateColonyTiles(game);
       AutomaGameSetup.placeColonyCubes(game, marsBot);
+      game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(game.gameOptions.automaDifficulty));
     }
     return new AutomaGameHooks(marsBot);
   }

@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import * as constants from '../../common/constants';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
@@ -54,6 +55,8 @@ export type GameOptions = {
   automaTurmoilTRReduction: 7 | 10;
   /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7) */
   automaTurmoilSetupDelegates: 0 | 1 | 2;
+  /** MarsBot's difficulty level in an automa game. */
+  automaDifficulty: DifficultyLevel;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -121,6 +124,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automaColonyVP: false,
   automaTurmoilTRReduction: 10,
   automaTurmoilSetupDelegates: 0,
+  automaDifficulty: 'normal',
   undoOption: false,
   twoCorpsVariant: false,
 };

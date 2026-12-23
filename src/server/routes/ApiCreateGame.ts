@@ -152,6 +152,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     automaColonyVP: config.automaColonyVP ?? false,
     automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
     automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
+    automaDifficulty: config.automaDifficulty ?? 'normal',
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,

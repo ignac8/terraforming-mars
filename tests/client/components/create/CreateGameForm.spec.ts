@@ -2,10 +2,12 @@ import {mount, shallowMount} from '@vue/test-utils';
 import {globalConfig} from '../getLocalVue';
 import {expect} from 'chai';
 import CreateGameForm from '@/client/components/create/CreateGameForm.vue';
+import BoardSelector from '@/client/components/create/BoardSelector.vue';
 import {createGameSettingsStorage} from '@/client/components/create/createGameSettingsStorage';
 import {useFakeLocalStorage} from '../FakeLocalStorage';
 import {BoardName} from '@/common/boards/BoardName';
-import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
+import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
+import {DEFAULT_EXPANSIONS, Expansion} from '@/common/cards/GameModule';
 import {JSONObject} from '@/common/Types';
 import {defineComponent} from 'vue';
 import {NewGameConfig} from '@/common/game/NewGameConfig';
@@ -66,6 +68,345 @@ describe('CreateGameForm', () => {
       ...globalConfig,
     });
     expect(wrapper.exists()).to.be.true;
+  });
+
+  it('sends a MarsBot game with what MarsBot cannot play turned off', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    model.expansions.ares = true;
+    model.boards = [BoardName.HELLAS];
+    model.solarPhaseOption = true;
+    model.escapeVelocityMode = true;
+    model.soloTR = true;
+    model.fastModeOption = true;
+    model.twoCorpsVariant = true;
+    model.altVenusBoard = true;
+    model.requiresVenusTrackCompletion = true;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    expect(wrapper.find('#soloTR-checkbox').exists()).is.false;
+    const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
+    expect(config).deep.include({
+      automa: true,
+      expansions: DEFAULT_EXPANSIONS,
+      boards: [BoardName.THARSIS],
+      solarPhaseOption: false,
+      escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
+      soloTR: false,
+      fastModeOption: false,
+      twoCorpsVariant: false,
+      altVenusBoard: false,
+      requiresVenusTrackCompletion: false,
+    });
+  });
+
+  it('locks what MarsBot holds', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    for (const id of ['allOfficialExpansions', 'ares', 'themoon', 'WGT']) {
+      expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
+    }
+    expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
+    const isBoardDisabled = wrapper.findComponent(BoardSelector).props('isBoardDisabled');
+    expect(isBoardDisabled?.(BoardName.HELLAS)).is.true;
+    expect(isBoardDisabled?.(BoardName.THARSIS)).is.false;
+  });
+
+  it('leaves Corporate Era to the player', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    await wrapper.find('#corporateEra-checkbox').setValue(false);
+    const expected = {...DEFAULT_EXPANSIONS, corpera: false};
+    expect(wrapper.vm.newGameConfig.expansions).deep.eq(expected);
+
+    wrapper.vm.applySettings(createNewGameConfig({
+      players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+      expansions: expected,
+      solarPhaseOption: false,
+      automa: true,
+    }));
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.newGameConfig.expansions).deep.eq(expected);
+  });
+
+  for (const run of [
+    {title: 'off', automa: false},
+    {title: 'on', automa: true},
+  ] as const) {
+    it(`applies the MarsBot limits to loaded settings with MarsBot ${run.title} before`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      model.automa = run.automa;
+      await wrapper.vm.$nextTick();
+
+      wrapper.vm.applySettings(createNewGameConfig({
+        players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+        expansions: {...DEFAULT_EXPANSIONS, ares: true},
+        solarPhaseOption: true,
+        automa: true,
+      }));
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+
+      expect(model.automa).is.true;
+      expect(model.expansions).deep.eq(DEFAULT_EXPANSIONS);
+      expect(model.boards).deep.eq([BoardName.THARSIS]);
+      expect(model.solarPhaseOption).is.false;
+    });
+  }
+
+  for (const run of [
+    {title: 'unticking MarsBot', leave: (model: CreateGameModel) => model.automa = false},
+    {title: 'switching to two players', leave: (model: CreateGameModel) => model.playersCount = 2},
+  ] as const) {
+    it(`${run.title} brings back what ticking it cleared`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      Object.assign(model.expansions, {venus: true, turmoil: true, prelude2: true});
+      await wrapper.vm.$nextTick();
+      model.expansions.prelude = false;
+      model.boards = [BoardName.HELLAS, BoardName.ELYSIUM];
+      model.solarPhaseOption = false;
+      model.politicalAgendasExtension = 'Random';
+      model.soloTR = true;
+      model.fastModeOption = true;
+      model.twoCorpsVariant = true;
+      model.altVenusBoard = true;
+      model.requiresVenusTrackCompletion = true;
+      await wrapper.vm.$nextTick();
+      const before = JSON.parse(JSON.stringify(wrapper.vm.newGameConfig));
+
+      model.automa = true;
+      await wrapper.vm.$nextTick();
+      model.startingCorporations = 4;
+      run.leave(model);
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+
+      expect(JSON.parse(JSON.stringify(wrapper.vm.newGameConfig))).deep.include({
+        ...before,
+        startingCorporations: 4,
+        players: wrapper.vm.newGameConfig.players,
+      });
+    });
+  }
+
+  for (const run of [
+    {title: 'loading settings into a ticked form', ticked: true, reset: false},
+    {title: 'loading settings into an unticked form', ticked: false, reset: false},
+    {title: 'resetting the form', ticked: true, reset: true},
+  ] as const) {
+    it(`has nothing to bring back after ${run.title}`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      model.expansions.ares = true;
+      await wrapper.vm.$nextTick();
+      model.automa = run.ticked;
+      await wrapper.vm.$nextTick();
+
+      if (run.reset) {
+        wrapper.vm.resetSettings();
+      } else {
+        wrapper.vm.applySettings(createNewGameConfig({
+          players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+          expansions: {...DEFAULT_EXPANSIONS, ares: true},
+          solarPhaseOption: false,
+          automa: true,
+        }));
+      }
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+      model.automa = false;
+      await wrapper.vm.$nextTick();
+
+      expect(model.expansions.ares).is.false;
+    });
+  }
+
+  it('brings back loaded expansions as they were', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    wrapper.vm.applySettings(createNewGameConfig({
+      players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+      expansions: {...DEFAULT_EXPANSIONS, prelude2: true},
+    }));
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    model.automa = true;
+    await wrapper.vm.$nextTick();
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(model.expansions.prelude2).is.true;
+    expect(model.expansions.prelude).is.false;
+  });
+
+  for (const run of [
+    {expansion: 'venus', id: 'venusNext', expected: ['WGT', 'altVenusBoard']},
+    {expansion: 'colonies', id: 'colonies', expected: ['customColonies']},
+    {expansion: 'turmoil', id: 'turmoil', expected: ['politicalAgendas']},
+    {expansion: 'prelude', id: 'prelude', expected: []},
+    {expansion: 'prelude2', id: 'prelude2', expected: []},
+  ] as const) {
+    it(`leaves ${run.expansion} to the player once MarsBot plays with it`, async () => {
+      const playable = MARSBOT_EXPANSIONS as Array<Expansion>;
+      const original = [...playable];
+      if (!playable.includes(run.expansion)) {
+        playable.push(run.expansion);
+      }
+      try {
+        const wrapper = shallowMount(CreateGameForm, {
+          ...globalConfig,
+        });
+        const model = wrapper.vm as unknown as CreateGameModel;
+        model.playersCount = 1;
+        await wrapper.find('#automa-checkbox').setValue(true);
+        const checkbox = wrapper.get<HTMLInputElement>(`#${run.id}-checkbox`);
+        expect(checkbox.element.disabled).is.false;
+        expect(checkbox.element.checked).is.false;
+
+        await checkbox.setValue(true);
+        const expected = {
+          ...DEFAULT_EXPANSIONS,
+          [run.expansion]: true,
+          // Prelude 2 ticks Prelude, unless MarsBot holds it off.
+          prelude: run.expansion === 'prelude' || (run.expansion === 'prelude2' && playable.includes('prelude')),
+        };
+        expect(wrapper.vm.newGameConfig.expansions).deep.eq(expected);
+        expect(wrapper.vm.newGameConfig.solarPhaseOption).is.false;
+        for (const id of run.expected) {
+          expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
+        }
+
+        wrapper.vm.applySettings(createNewGameConfig({
+          players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+          expansions: {...expected, ares: true},
+          solarPhaseOption: true,
+          politicalAgendasExtension: 'Random',
+          twoCorpsVariant: true,
+          altVenusBoard: true,
+          customColoniesList: [ColonyName.CERES],
+          automa: true,
+        }));
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+        expect(wrapper.vm.newGameConfig).deep.include({
+          expansions: expected,
+          solarPhaseOption: false,
+          politicalAgendasExtension: 'Standard',
+          // Merger comes with Prelude.
+          twoCorpsVariant: expected.prelude,
+          altVenusBoard: false,
+          customColoniesList: [],
+        });
+
+        // Ticked before MarsBot, then unticked while it was on.
+        model.automa = false;
+        await wrapper.vm.$nextTick();
+        model.automa = true;
+        await wrapper.vm.$nextTick();
+        expect(model.expansions[run.expansion]).is.true;
+        if (run.expansion === 'prelude') {
+          await wrapper.find('#twoCorps-checkbox').setValue(false);
+        }
+        await checkbox.setValue(false);
+        model.automa = false;
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+        expect(model.expansions[run.expansion]).is.false;
+        if (run.expansion === 'prelude') {
+          expect(model.twoCorpsVariant).is.false;
+        }
+      } finally {
+        playable.splice(0, playable.length, ...original);
+      }
+    });
+  }
+
+  it('keeps a board picked while MarsBot was ticked', async () => {
+    const playable = MARSBOT_BOARD_CHOICES as Array<BoardName>;
+    const original = [...playable];
+    playable.splice(0, playable.length, BoardName.THARSIS, BoardName.HELLAS);
+    try {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      model.boards = [BoardName.ELYSIUM];
+      await wrapper.find('#automa-checkbox').setValue(true);
+      model.boards = [BoardName.HELLAS];
+      await wrapper.find('#automa-checkbox').setValue(false);
+      expect(model.boards).deep.eq([BoardName.HELLAS]);
+    } finally {
+      playable.splice(0, playable.length, ...original);
+    }
+  });
+
+  it('sends the chosen MarsBot difficulty', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    await wrapper.find('#automa-difficulty').setValue('hard');
+    const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
+    expect(config?.automaDifficulty).eq('hard');
+  });
+
+  it('turns MarsBot off with more than one player', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    model.playersCount = 2;
+    await wrapper.vm.$nextTick();
+    expect(model.automa).is.false;
+    expect(wrapper.find('#automa-checkbox').exists()).is.false;
+  });
+
+  it('keeps the Agendas box in step with the setting with MarsBot', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.automa = false;
+    model.expansions.turmoil = true;
+    await wrapper.vm.$nextTick();
+    const checkbox = () => wrapper.get<HTMLInputElement>('#politicalAgendas-checkbox').element;
+    await wrapper.find('#politicalAgendas-checkbox').setValue(true);
+
+    model.automa = true;
+    await wrapper.vm.$nextTick();
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(model.politicalAgendasExtension).eq('Random');
+    expect(checkbox().checked).is.true;
   });
 
   it('sends the selected player as first player', async () => {
