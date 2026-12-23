@@ -456,6 +456,14 @@ describe('ApiCreateGame', () => {
     expect(res.content).contains('MarsBot can\'t play these milestones and awards: Minimalist, Venuphile');
   });
 
+  it('creates a MarsBot game with the Extras cards', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({...config, expansions: {...config.expansions, extras: true}, automa: true});
+
+    const game = await createdGame();
+    expect(game.gameOptions.expansions.extras).is.true;
+  });
+
   for (const run of [
     {automa: false, expected: statusCode.ok},
     {automa: true, expected: statusCode.badRequest},
