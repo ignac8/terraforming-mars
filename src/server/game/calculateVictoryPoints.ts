@@ -15,6 +15,12 @@ import {MarsBotScoring} from '../automa/MarsBotScoring';
 export function calculateVictoryPoints(player: IPlayer, marsBot?: IMarsBot) {
   const builder = new VictoryPointsBreakdownBuilder();
 
+  // In a MarsBot game Turmoil heads the list, ahead of the cards.
+  const marsBotGame = player.game.marsBotPlayer !== undefined;
+  if (marsBotGame) {
+    giveTurmoilVP(player, builder);
+  }
+
   // Victory points from cards
   let playerOwnsVermin = false; // For Vermin
   let negativeVP = 0; // For Underworld.
@@ -72,10 +78,8 @@ export function calculateVictoryPoints(player: IPlayer, marsBot?: IMarsBot) {
     }
   });
 
-  // Turmoil Victory Points
-  const includeTurmoilVP = player.game.gameIsOver() || player.game.phase === Phase.END;
-  if (player.game.turmoil && includeTurmoilVP) {
-    builder.setVictoryPoints('victoryPoints', player.game.turmoil.getVictoryPoints(player), 'Turmoil Points');
+  if (!marsBotGame) {
+    giveTurmoilVP(player, builder);
   }
 
   const coloniesVP = player.colonies.getVictoryPoints();
@@ -123,6 +127,13 @@ function maybeSetVP(thisPlayer: IPlayer, awardWinner: IPlayer, fundedAward: Fund
       '${0} place for ${1} award (funded by ${2})',
       [place, fundedAward.award.name, fundedAward.player.name],
     );
+  }
+}
+
+function giveTurmoilVP(player: IPlayer, builder: VictoryPointsBreakdownBuilder) {
+  const includeTurmoilVP = player.game.gameIsOver() || player.game.phase === Phase.END;
+  if (player.game.turmoil && includeTurmoilVP) {
+    builder.setVictoryPoints('victoryPoints', player.game.turmoil.getVictoryPoints(player), 'Turmoil Points');
   }
 }
 
