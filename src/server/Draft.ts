@@ -83,7 +83,7 @@ export abstract class Draft {
       player.draftHand = draftHand;
       if (player.isMarsBot) {
         // MarsBot picks as soon as it gets a hand.
-        this.game.automaHooks?.pickDraftCard();
+        this.game.automaHooks?.pickResearchDraftCard();
         continue;
       }
       player.needsToDraft = true;
@@ -227,7 +227,11 @@ export abstract class Draft {
 
     // Push last cards for each player
     for (const player of this.drafters) {
-      player.draftedCards.push(...copyAndEmpty(this.takingFrom(player).draftHand));
+      const lastCards = copyAndEmpty(this.takingFrom(player).draftHand);
+      player.draftedCards.push(...lastCards);
+      if (player.isMarsBot && this.type === 'standard') {
+        this.game.automaHooks?.logResearchDraftPicks(lastCards);
+      }
       player.needsToDraft = undefined;
     }
 
