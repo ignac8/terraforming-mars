@@ -202,13 +202,14 @@ describe('LogMessageComponent', () => {
     const marsBot = {name: 'MarsBot', color: 'bronze'} as MarsBotModel;
     const viewModel = fakePlayerViewModel({game: fakeGameModel({marsBot})});
     const data = [{type: LogMessageDataType.PLAYER, value: 'bronze'} as const];
+    const neutral = {type: LogMessageDataType.PLAYER, value: 'neutral'} as const;
     const wrapper = shallowMount(LogMessageComponent, {
       ...globalConfig,
-      props: {message: new LogMessage(LogMessageType.DEFAULT, '${0}', data), viewModel},
+      props: {message: new LogMessage(LogMessageType.DEFAULT, '${0} ${1}', [...data, neutral]), viewModel},
     });
     setTranslationContext(viewModel);
 
-    expect(wrapper.find('.log-player').text()).eq('MarsBot');
+    expect(wrapper.findAll('.log-player').map((player) => player.text())).deep.eq(['MarsBot', 'neutral']);
     expect(translateMessage({message: 'Steal from ${0}', data})).eq('Steal from MarsBot');
   });
 });
