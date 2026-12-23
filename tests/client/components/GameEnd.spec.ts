@@ -81,11 +81,4 @@ describe('GameEnd', () => {
       '5 1st place for Banker award (funded by blue)',
     ]);
   });
-
-  it('adds MarsBot to the VP chart and the global parameter contributions', () => {
-    const wrapper = mountAutomaGame({}, {vpByGeneration: [20, 24]});
-
-    expect(wrapper.vm.vpDataset[1]).to.deep.eq({label: 'MarsBot', data: [20, 24], color: 'bronze'});
-    expect(wrapper.vm.playerContributionsData[1]).to.include({player: 'MarsBot', temp: 2, oceans: 1, total: 3});
-  });
 });

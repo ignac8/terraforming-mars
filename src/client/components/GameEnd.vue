@@ -348,15 +348,15 @@ export default defineComponent({
       return winners;
     },
     isSoloGame(): boolean {
-      return !this.isAutomaGame && this.participant.players.length === 1;
+      return this.participant.players.length === 1;
     },
     isAutomaGame(): boolean {
       return this.game.marsBot !== undefined;
     },
-    /** True when the human outscores MarsBot before the generation limit. MarsBot wins ties. */
+    /** True when the human outscores MarsBot. MarsBot wins ties. */
     automaHumanWins(): boolean {
       const marsBot = this.game.marsBot;
-      return marsBot !== undefined && !marsBot.instantWin &&
+      return marsBot !== undefined &&
         this.participant.players[0].victoryPointsBreakdown.total > marsBot.vpBreakdown.total;
     },
     vpDataset(): ReadonlyArray<DataSet> {
