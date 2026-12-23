@@ -114,7 +114,7 @@
               <td v-if="game.gameOptions.showTimers"><div class="game-end-timer">{{ getTimer(p) }}</div></td>
               <td><div class="game-end-timer">{{ p.actionsTakenThisGame }}</div></td>
             </tr>
-            <tr v-if="game.marsBot" :class="getEndGamePlayerRowColorClass(game.marsBot.color)">
+            <tr v-if="game.marsBot && showsMarsBotScore" :class="getEndGamePlayerRowColorClass(game.marsBot.color)">
               <td>{{ game.marsBot.name }}</td>
               <td>{{ game.marsBot.vpBreakdown.terraformRating }}</td>
               <td>{{ game.marsBot.vpBreakdown.milestones }}</td>
@@ -176,7 +176,7 @@
               </div>
             </div>
           </div>
-          <div v-if="game.marsBot" class="game-end-column">
+          <div v-if="game.marsBot && showsMarsBotScore" class="game-end-column">
             <div class="game-end-winner-scorebreak-player-title">
               <div :class="'game-end-player ' + getEndGamePlayerRowColorClass(game.marsBot.color)">{{ game.marsBot.name }}</div>
             </div>
@@ -353,6 +353,10 @@ export default defineComponent({
     isAutomaGame(): boolean {
       return this.game.marsBot !== undefined;
     },
+    /** True when MarsBot has a score. A win at the generation limit gives none (rulebook A, p.10). */
+    showsMarsBotScore(): boolean {
+      return this.game.marsBot !== undefined && !this.game.marsBot.instantWin;
+    },
     /** True when the human outscores MarsBot. MarsBot wins ties. */
     automaHumanWins(): boolean {
       const marsBot = this.game.marsBot;
@@ -368,7 +372,7 @@ export default defineComponent({
         };
       });
       const marsBot = this.game.marsBot;
-      if (marsBot !== undefined && marsBot.vpByGeneration.length > 0) {
+      if (marsBot !== undefined && this.showsMarsBotScore && marsBot.vpByGeneration.length > 0) {
         datasets.push({
           label: marsBot.name,
           data: marsBot.vpByGeneration,
