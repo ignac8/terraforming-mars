@@ -298,6 +298,45 @@ describe('ApiCreateGame', () => {
   });
 
   for (const run of [
+    {goals: {milestones: ['Hoverlord', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']}, expected: 'and awards: Hoverlord'},
+    {goals: {milestones: ['Mayor', 'Gardener', 'Builder'], awards: ['Constructor', 'Scientist', 'Thermalist']}, expected: 'and awards: Constructor'},
+    {goals: null, expected: 'randomMA Manual requires customMA'},
+  ] as const) {
+    it('rejects hand-picked MarsBot goals that are missing or need an expansion that is off ' + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, randomMA: RandomMAOptionType.MANUAL, customMA: run.goals});
+
+      expect(res.statusCode).eq(statusCode.badRequest);
+      expect(res.content).contains(run.expected);
+    });
+  }
+
+  for (const run of [
+    {customMA: null},
+    {customMA: {milestones: ['Networker', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']}},
+  ] as const) {
+    it('ignores customMA in a MarsBot game without hand-picked goals ' + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, customMA: run.customMA});
+
+      expect(res.statusCode).eq(statusCode.ok);
+    });
+  }
+
+  for (const run of [
+    {options: {automaDifficulty: 'bogus'}, expected: 'MarsBot\'s difficulty is easy, normal, hard or brutal'},
+    {options: {automaTurmoilTRReduction: 0}, expected: 'Turmoil lowers MarsBot\'s TR by 7 or 10'},
+    {options: {automaTurmoilSetupDelegates: 1000}, expected: 'MarsBot can start with at most 2 delegates in parties'},
+    {options: {automaColonyVP: 'yes'}, expected: 'The MarsBot leftover resources option is on or off'},
+    {options: {automaNoGenerationLimit: 'yes'}, expected: 'The MarsBot generation limit option is on or off'},
+  ] as const) {
+    it('rejects the MarsBot options ' + JSON.stringify(run.options), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, ...run.options});
+
+      expect(res.statusCode).eq(statusCode.badRequest);
+      expect(res.content).contains(run.expected);
+    });
+  }
+
+  for (const run of [
     {automa: false, expected: statusCode.ok},
     {automa: true, expected: statusCode.badRequest},
   ] as const) {

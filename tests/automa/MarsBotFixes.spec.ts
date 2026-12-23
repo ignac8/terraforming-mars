@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
+import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {standaloneMarsBot} from './corps/CorpGame';
@@ -128,10 +129,11 @@ describe('MarsBot Fixes', () => {
       expect(game.gameIsOver()).is.true;
     });
 
-    it('still waits for Venus when the game requires the Venus track', () => {
-      const [game, human] = testGame(1, {
-        automa: true, expansions: {venus: true}, requiresVenusTrackCompletion: true, boardName: BoardName.THARSIS,
-      });
+    it('still waits for Venus in a game created when MarsBot games could require the Venus track', () => {
+      const [created] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
+      const saved = created.serialize();
+      const game = Game.deserialize({...saved, gameOptions: {...saved.gameOptions, requiresVenusTrackCompletion: true}});
+      const human = game.players[0] as TestPlayer;
       terraformMars(game, human);
 
       expect(game.marsIsTerraformed()).is.false;

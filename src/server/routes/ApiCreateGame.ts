@@ -26,6 +26,11 @@ import {AutomaGameSetup} from '../automa/AutomaGameSetup';
 import {intersection, isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
+import {validateCustomMA} from '@/common/ma/CustomMA';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {isCompatible} from '@/server/ma/MAManifest';
+import {milestoneManifest} from '@/server/milestones/Milestones';
+import {awardManifest} from '@/server/awards/Awards';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -110,6 +115,21 @@ function validate(config: NewGameConfig): void {
   if (config.automa === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
+  if (![undefined, 7, 10].includes(config.automaTurmoilTRReduction)) {
+    throw RouteError.badRequest('Turmoil lowers MarsBot\'s TR by 7 or 10');
+  }
+  if (![undefined, 0, 1, 2].includes(config.automaTurmoilSetupDelegates)) {
+    throw RouteError.badRequest('MarsBot can start with at most 2 delegates in parties');
+  }
+  if (![undefined, true, false].includes(config.automaColonyVP)) {
+    throw RouteError.badRequest('The MarsBot leftover resources option is on or off');
+  }
+  if (![undefined, true, false].includes(config.automaNoGenerationLimit)) {
+    throw RouteError.badRequest('The MarsBot generation limit option is on or off');
+  }
+  if (![undefined, 'easy', 'normal', 'hard', 'brutal'].includes(config.automaDifficulty)) {
+    throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
+  }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
@@ -141,7 +161,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa === true,
     automaDifficulty: config.automaDifficulty ?? 'normal',
-    automaCorpOption: config.automaCorpOption ?? false,
+    automaCorpOption: config.automaCorpOption === true,
     automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
     automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
     automaFinalGreeneryNoCorpEffects: config.automa === true && config.automaFinalGreeneryNoCorpEffects === true,
@@ -195,6 +215,25 @@ function pickBoard(config: NewGameConfig): BoardName {
   return boards[Math.floor(Math.random() * boards.length)] ?? BoardName.THARSIS;
 }
 
+/** Refuses hand-picked goals MarsBot can't play in this game, which game setup would silently swap for random ones. */
+function validateMarsBotGoals(gameOptions: GameOptions): void {
+  const {customMA, randomMA} = gameOptions;
+  try {
+    validateCustomMA(customMA, randomMA);
+  } catch (e) {
+    throw RouteError.badRequest(e instanceof Error ? e.message : String(e));
+  }
+  const unsupported = [
+    ...(customMA?.milestones ?? []).filter((name) =>
+      !AutomaGameSetup.supportsMilestone(name, gameOptions) || !isCompatible(name, milestoneManifest, gameOptions)),
+    ...(customMA?.awards ?? []).filter((name) =>
+      !AutomaGameSetup.supportsAward(name, gameOptions) || !isCompatible(name, awardManifest, gameOptions)),
+  ];
+  if (unsupported.length > 0) {
+    throw RouteError.badRequest('MarsBot can\'t play these milestones and awards: ' + unsupported.join(', '));
+  }
+}
+
 async function createGame(config: NewGameConfig): Promise<IGame> {
   const gameId = safeCast(generateRandomId('g'), isGameId);
   const spectatorId = safeCast(generateRandomId('s'), isSpectatorId);
@@ -203,15 +242,10 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const firstPlayerId = players[firstPlayerIdx].id;
   const boardName = pickBoard(config);
   const gameOptions = toGameOptions(config, boardName);
-
-  if (gameOptions.automa && gameOptions.customMA !== undefined) {
-    // Game setup would silently swap these for random ones, overriding the player's picks.
-    const unsupported = [
-      ...gameOptions.customMA.milestones.filter((name) => !AutomaGameSetup.supportsMilestone(name, gameOptions)),
-      ...gameOptions.customMA.awards.filter((name) => !AutomaGameSetup.supportsAward(name, gameOptions)),
-    ];
-    if (unsupported.length > 0) {
-      throw RouteError.badRequest('MarsBot can\'t play these milestones and awards: ' + unsupported.join(', '));
+  if (gameOptions.automa) {
+    AutomaGameSetup.sanitizeGameOptions(gameOptions);
+    if (gameOptions.randomMA === RandomMAOptionType.MANUAL) {
+      validateMarsBotGoals(gameOptions);
     }
   }
 
