@@ -1,5 +1,4 @@
 import {expect} from 'chai';
-import {ColonyName} from '@/common/colonies/ColonyName';
 import {Resource} from '@/common/Resource';
 import {Units} from '@/common/Units';
 import {SeededRandom} from '@/common/utils/Random';
@@ -51,15 +50,6 @@ describe('MarsBotStock', () => {
       expect(marsBot.megacredits).eq(run.expected.left);
     });
   }
-
-  it('keeps the colony storage when no player takes', () => {
-    marsBot.shippingBoard.add(ColonyName.CERES, 3);
-
-    stock.add(Resource.STEEL, -12);
-
-    expect(marsBot.shippingBoard.get(ColonyName.CERES)).eq(3);
-    expect(marsBot.megacredits).eq(0);
-  });
 
   it('counts as a loss of plants for Crash Site Cleanup', () => {
     stock.add(Resource.STEEL, -1, {from: {player}});

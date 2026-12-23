@@ -68,8 +68,7 @@ export class MarsBotStock extends Stock {
   /**
    * Takes up to `wanted` of `resource` from MarsBot, then calls `andThen` with the amount taken.
    *
-   * Another player picks between the sources when more than one can pay, so `andThen` may run later. Plants on the
-   * corporation card are otherwise taken first.
+   * The human picks between the sources when more than one can pay, so `andThen` may run later.
    */
   private lose(
     resource: Resource,
@@ -78,7 +77,6 @@ export class MarsBotStock extends Stock {
     andThen?: (lost: number) => void,
   ): void {
     const from = options?.from;
-    const taker = isFromPlayer(from) && from.player !== this.player ? from.player : undefined;
     const report = (lost: number) => {
       if (options?.log === true) {
         this.logUnitDelta(resource, -lost, /* production*/ false, from, options.stealing);
@@ -88,13 +86,13 @@ export class MarsBotStock extends Stock {
       }
       andThen?.(lost);
     };
-    const fromSupplyAndStorage = () => this.takeFromSupplyAndStorage(resource, wanted, taker, report);
+    const fromSupplyAndStorage = () => this.takeFromSupplyAndStorage(resource, wanted, report);
     const fromCard = () => report(this.takePlantsFromCard(wanted));
 
     if (this.plantsOnCard(resource) === 0) {
       fromSupplyAndStorage();
-    } else if (taker !== undefined && this.marsBot.megacredits + this.stored(resource) > 0) {
-      this.choosePlantSource(taker, options?.stealing === true, wanted, fromCard, fromSupplyAndStorage);
+    } else if (this.marsBot.megacredits + this.stored(resource) > 0) {
+      this.choosePlantSource(options?.stealing === true, wanted, fromCard, fromSupplyAndStorage);
     } else {
       fromCard();
     }
@@ -109,11 +107,11 @@ export class MarsBotStock extends Stock {
   }
 
   /**
-   * Lets `taker` choose between the plants on the corporation card and the usual sources.
+   * Lets the human choose between the plants on the corporation card and the usual sources.
    *
    * It is one or the other, never both, and what the card can't cover is lost (rulebook B, p.4; BGG 3341536).
    */
-  private choosePlantSource(taker: IPlayer, stealing: boolean, wanted: number, fromCard: () => void, fromSupplyAndStorage: () => void): void {
+  private choosePlantSource(stealing: boolean, wanted: number, fromCard: () => void, fromSupplyAndStorage: () => void): void {
     const verb = stealing ? 'Steal' : 'Remove';
     const cardAmount = Math.min(wanted, this.plantsOnCard(Resource.PLANTS));
     const otherAmount = Math.min(wanted, this.marsBot.megacredits + this.stored(Resource.PLANTS));
@@ -121,7 +119,7 @@ export class MarsBotStock extends Stock {
       message('${0} ${1} from MarsBot\'s M€ supply or its ${2} colony storage',
         (b) => b.string(verb).number(otherAmount).string(COLONY_STORAGE_FOR_RESOURCE[Resource.PLANTS])) :
       message('${0} ${1} from MarsBot\'s M€ supply', (b) => b.string(verb).number(otherAmount));
-    taker.defer(new OrOptions(
+    this.marsBot.humanPlayer.defer(new OrOptions(
       new SelectOption(message('${0} ${1} plants from MarsBot\'s corporation card (the rest is lost)', (b) => b.string(verb).number(cardAmount)))
         .andThen(() => {
           fromCard();
@@ -138,11 +136,11 @@ export class MarsBotStock extends Stock {
    * Takes up to `wanted` of `resource` from the M€ supply and the colony storage area that holds it, then calls
    * `andThen` with the amount taken.
    *
-   * Only a `taker` reaches the storage area, and picks the split when there is one (BGG 3398852, 3599965).
+   * The human picks the split when there is one (BGG 3398852, 3599965).
    */
-  private takeFromSupplyAndStorage(resource: Resource, wanted: number, taker: IPlayer | undefined, andThen: (taken: number) => void): void {
+  private takeFromSupplyAndStorage(resource: Resource, wanted: number, andThen: (taken: number) => void): void {
     const colony = COLONY_STORAGE_FOR_RESOURCE[resource];
-    const stored = taker === undefined ? 0 : this.stored(resource);
+    const stored = this.stored(resource);
     const total = Math.min(wanted, this.marsBot.megacredits + stored);
     const least = Math.max(0, total - this.marsBot.megacredits);
     const most = Math.min(total, stored);
@@ -152,11 +150,11 @@ export class MarsBotStock extends Stock {
       this.marsBot.shippingBoard.spend(colony, fromStorage);
       andThen(fromStorage + this.marsBot.loseMc(total - chosen));
     };
-    if (taker === undefined || least === most) {
+    if (least === most) {
       take(least);
       return;
     }
-    taker.defer(new SelectAmount(
+    this.marsBot.humanPlayer.defer(new SelectAmount(
       message('Take ${0} ${1} from MarsBot: how many from its ${2} colony storage? The rest comes from its M€ supply',
         (b) => b.number(total).string(resource).string(colony)),
       'Take', least, most, true)
