@@ -1,3 +1,4 @@
+import {LogHelper} from '@/server/LogHelper';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {ICard} from '@/server/cards/ICard';
 import {CardName} from '@/common/cards/CardName';
@@ -225,6 +226,12 @@ export class MarsBotTurnResolver {
     case 'colony':
       this.placeColony();
       return;
+
+    case 'venus':
+      if (this.marsBot.game.gameOptions.expansions.venus) {
+        this.raiseVenus();
+      }
+      return;
     }
   }
 
@@ -284,15 +291,30 @@ export class MarsBotTurnResolver {
     this.marsBot.gainMc(this.tilePlacer.getTotalPlacementMC(space));
   }
 
+  /** Raises Venus 1 step, or takes a Failed Action when it is already at its maximum. */
+  private raiseVenus(): void {
+    if (this.marsBot.game.getVenusScaleLevel() >= this.marsBot.game.max.venus) {
+      this.failedAction();
+      return;
+    }
+    if (this.marsBot.interceptsParameterRaise(GlobalParameter.VENUS)) {
+      return;
+    }
+    this.marsBot.game.increaseVenusScaleLevel(this.marsBot.player, 1);
+    LogHelper.logVenusIncrease(this.marsBot.player, 1);
+  }
+
   /**
-   * Gains `count` floaters in Titan storage, with Colonies and without Venus Next.
+   * Gains `count` floaters with Venus Next, or in Titan storage with Colonies alone.
    *
-   * Without the Titan tile in the game the icon does nothing (rulebook C, p.4; Nick, BGG 3341542).
+   * Without Venus Next and without the Titan tile the icon is ignored (rulebook C, p.4; BGG 3341542, 3509922).
    */
   private gainFloaters(count: number): void {
     const {game} = this.marsBot;
-    const {expansions} = game.gameOptions;
-    if (expansions.colonies && !expansions.venus && game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
+    if (game.gameOptions.expansions.venus) {
+      this.marsBot.addFloaters(count);
+      game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
+    } else if (game.gameOptions.expansions.colonies && game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
       this.marsBot.addFloaters(count);
       game.log('MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
     }

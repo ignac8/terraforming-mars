@@ -94,5 +94,6 @@ export type NewGameConfig = {
   automa?: boolean;
   automaCorpOption?: boolean;
   automaFinalGreeneryNoCorpEffects?: boolean;
+  automaColonyVP?: boolean;
   experiment?: ExperimentOptions;
 }
