@@ -10,7 +10,6 @@ import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
-import {BoardName} from '@/common/boards/BoardName';
 import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
 
 describe('AutomaGameSetup', () => {
