@@ -12,6 +12,10 @@ import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry'
 import {CardName} from '../../src/common/cards/CardName';
 import {formatMessage} from '../TestingUtils';
 import {EarthCatapult} from '../../src/server/cards/base/EarthCatapult';
+import {Algae} from '../../src/server/cards/base/Algae';
+import {GanymedeColony} from '../../src/server/cards/base/GanymedeColony';
+import {Mine} from '../../src/server/cards/base/Mine';
+import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
 
 function createAutomaGameWithDraft(): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -221,6 +225,34 @@ describe('MarsBot Draft Variant', () => {
         input.cb([input.cards[0]]);
       }
       return offered;
+    }
+
+    it('has MarsBot take the best card for its draft priority', () => {
+      const {game, human, marsBot} = createAutomaGameWithDraft();
+      marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SATURN_SYSTEMS)!);
+      // The human is dealt the first 4 cards and MarsBot the next 4, with the Jovian card third.
+      const ganymede = new GanymedeColony();
+      game.projectDeck.drawPile.splice(0, 8, new Mine(), new Mine(), new Mine(), new Mine(), new Algae(), new Algae(), ganymede, new Algae());
+
+      startDraft(game, human);
+
+      expect(marsBot.player.draftedCards).deep.eq([ganymede]);
+    });
+
+    for (const run of [
+      {difficulty: 'normal', expected: {projectCards: 3, discarded: 1}},
+      {difficulty: 'brutal', expected: {projectCards: 4, discarded: 0}},
+    ] as const) {
+      it('builds the action deck from the drafted cards ' + JSON.stringify(run), () => {
+        const [game, human] = testGame(1, {automa: true, automaDifficulty: run.difficulty, draftVariant: true});
+        const marsBot = game.automaHooks!.marsBot;
+        startDraft(game, human);
+
+        draft(game, human);
+
+        const projectCards = marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard)).length;
+        expect({projectCards, discarded: game.projectDeck.discardPile.length}).deep.eq(run.expected);
+      });
     }
 
     it('shows the cards at their discounted cost', () => {
