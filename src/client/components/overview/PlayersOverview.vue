@@ -22,7 +22,7 @@
       :firstForGen="getIsFirstForGen(thisPlayer)"
       :actionLabel="getActionLabel(thisPlayer)"
       :playerIndex="-1" />
-    <MarsBotRow v-if="playerView.game.marsBot" :model="playerView.game.marsBot" />
+    <MarsBotRow v-if="playerView.game.marsBot" :model="playerView.game.marsBot" :showVp="showMarsBotVp" />
   </div>
 </template>
 
@@ -68,6 +68,10 @@ export default defineComponent({
     },
     hasPlayers(): boolean {
       return this.players.length > 0;
+    },
+    showMarsBotVp(): boolean {
+      // Hidden only while the game shows nobody's VP.
+      return this.playerView.game.gameOptions.showVP !== 'none' || this.playerView.game.phase === Phase.END;
     },
     playersInOrder(): Array<PublicPlayerModel> {
       const players = this.players;
