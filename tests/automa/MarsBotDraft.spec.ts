@@ -159,7 +159,7 @@ describe('MarsBotDraft', () => {
         return {
           offered,
           bought: cast(player.getWaitingFor(), SelectCard<IProjectCard>).cards.map(toName),
-          actionDeck: g.automaHooks!.marsBot.actionDeck.cards.map(toName),
+          actionDeck: g.automaHooks!.marsBot.actionDeck.cards.map((card) => card.name),
         };
       }
 
