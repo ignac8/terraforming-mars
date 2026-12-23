@@ -188,17 +188,6 @@ function close() {
   margin-bottom: 12px;
 }
 
-.create-game-board-mode,
-.create-game-board-list {
-  // Dimmed, and without the hover highlight, so it reads as unclickable.
-  input:disabled + label,
-  input:disabled + label:hover {
-    background-color: @grey_850;
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-}
-
 .create-game-board-groups {
   display: flex;
   flex-flow: row wrap;
