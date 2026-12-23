@@ -198,6 +198,7 @@ describe('Cards that attack MarsBot', () => {
       expect(marsBot.getCorpState('plantResources')).eq(run.expected.onCard);
       expect(marsBot.shippingBoard.get(ColonyName.GANYMEDE)).eq(run.expected.stored);
       expect(player.plants).eq(run.expected.plants);
+      expect(game.someoneHasRemovedOtherPlayersPlants).eq(run.expected.playable);
     });
   }
 

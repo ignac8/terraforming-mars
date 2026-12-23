@@ -37,6 +37,17 @@ describe('Virus', () => {
     expect(player.plants).to.eq(0);
   });
 
+  it('defaults to animals against a human opponent', () => {
+    const birds = new Birds();
+    player.playedCards.push(birds);
+    player.addResourceTo(birds);
+    player.plants = 5;
+
+    const orOptions = cast(card.play(player2), OrOptions);
+
+    expect(orOptions.toModel(player2).initialIdx).eq(0);
+  });
+
   it('Can play when no other player has resources', () => {
     player.plants = 5;
     cast(card.play(player), undefined);
