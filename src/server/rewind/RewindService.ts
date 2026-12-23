@@ -320,6 +320,8 @@ function promote(sandbox: Game, swap: Swap): void {
       startedAt: 0,
       lastStoppedAt: 0,
     });
+    // A replay doesn't reproduce autopass, which is not an input.
+    p.autopass = target.players[i].autoPass ?? false;
   }
   sandbox.lastSaveId = record.saveId;
   sandbox.isSandbox = false;
