@@ -9,9 +9,10 @@ import {Priority} from './Priority';
 import {Message} from '../../common/logs/Message';
 import {message} from '../logs/MessageBuilder';
 import {CardName} from '../../common/cards/CardName';
+import {PlayerInput} from '../PlayerInput';
 
 export type Source = 'self' | 'opponents' | 'all';
-export type Response = {card: ICard | undefined, owner: IPlayer | undefined, proceed: boolean};
+export type Response = {card: ICard, owner: IPlayer, proceed: boolean} | {card: undefined, owner: undefined, proceed: boolean};
 export class RemoveResourcesFromCard extends DeferredAction<Response> {
   public cardResource: CardResource | undefined;
   public count: number;
@@ -69,18 +70,15 @@ export class RemoveResourcesFromCard extends DeferredAction<Response> {
 
     const cards = RemoveResourcesFromCard.getAvailableTargetCards(this.player, this.cardResource, this.source, this.min);
 
-    // Automa: MarsBot's MC supply can be targeted as if it held any resource type, and so can
-    // the colony storage area that holds this one
     const marsBotOptions = this.player.game.automaHooks?.getRemoveResourceOptions(
-      this.player, this.count, this.source, () => this.cb({card: undefined, owner: undefined, proceed: true}), this.cardResource,
-    ) ?? [];
+      this.count, this.source, () => this.cb({card: undefined, owner: undefined, proceed: true}), this.cardResource) ?? [];
 
     if (cards.length === 0 && marsBotOptions.length === 0) {
       this.cb({card: undefined, owner: undefined, proceed: false});
       return undefined;
     }
 
-    const selectCard = cards.length > 0 ? new SelectCard(
+    const selectCard = cards.length === 0 ? undefined : new SelectCard(
       this.title,
       'Remove resource(s)',
       cards,
@@ -88,35 +86,27 @@ export class RemoveResourcesFromCard extends DeferredAction<Response> {
       .andThen(([card]) => {
         this.attack(card);
         return undefined;
-      }) : undefined;
+      });
 
-    // Build the options list
-    const options: Array<SelectCard<ICard> | SelectOption> = [];
+    const options: Array<PlayerInput> = [...marsBotOptions];
     if (selectCard !== undefined) {
-      options.push(selectCard);
-    }
-    if (marsBotOptions.length > 0) {
-      options.push(...marsBotOptions);
-      // Default to MarsBot rather than to a card, which is usually the human's own.
-      if (selectCard !== undefined) {
+      // Default to MarsBot rather than to a card, which is usually the player's own.
+      if (marsBotOptions.length > 0) {
         selectCard.eligibleForDefault = false;
       }
+      options.unshift(selectCard);
     }
 
     if (this.mandatory) {
-      if (options.length === 1 && cards.length === 1 && this.autoselect === true && marsBotOptions.length === 0) {
+      if (marsBotOptions.length === 0 && cards.length === 1 && this.autoselect === true) {
         this.attack(cards[0]);
         return undefined;
       }
-      if (options.length === 1 && cards.length === 0 && marsBotOptions.length === 1) {
-        // Only one MarsBot target available, auto-execute it
+      if (cards.length === 0 && marsBotOptions.length === 1) {
         marsBotOptions[0].cb(undefined);
         return undefined;
       }
-      if (options.length === 1) {
-        return options[0];
-      }
-      return new OrOptions(...options);
+      return options.length === 1 ? options[0] : new OrOptions(...options);
     }
 
     return new OrOptions(
@@ -142,18 +132,15 @@ export class RemoveResourcesFromCard extends DeferredAction<Response> {
     target.maybeBlockAttack(this.player, msg, resolve);
   }
 
-  /** Returns true if there are any valid targets (cards or MarsBot's MC supply and colony storage). */
+  /** True when a card, or MarsBot's M€ supply or colony storage, can be removed from. */
   public static hasAvailableTargets(player: IPlayer, resourceType: CardResource | undefined, source: Source = 'all', min: number = 1): boolean {
-    // Check MarsBot MC first (O(1)) before expensive card iteration (O(n*m))
-    if (player.game.automaHooks?.hasRemoveResourceTarget(player, source, resourceType)) {
-      return true;
-    }
-    return RemoveResourcesFromCard.getAvailableTargetCards(player, resourceType, source, min).length > 0;
+    return player.game.automaHooks?.hasRemoveResourceTarget(source, resourceType) === true ||
+      RemoveResourcesFromCard.getAvailableTargetCards(player, resourceType, source, min).length > 0;
   }
 
   public static getAvailableTargetCards(player: IPlayer, resourceType: CardResource | undefined, source: Source = 'all', min: number = 1): Array<ICard> {
     const resourceCards: Array<ICard> = [];
-    for (const p of player.game.playersPlusMarsBot) {
+    for (const p of player.game.players) {
       if (p === player) {
         if (source !== 'opponents') {
           for (const card of p.getCardsWithResources(resourceType)) {

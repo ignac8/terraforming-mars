@@ -48,7 +48,7 @@ describe('ArcadianCommunitiesMarsBot', () => {
     marsBot.revealCorp(corp);
     human.pickedCorporationCard = new EcoLine();
 
-    game.automaHooks!.handlePostCorporationSetup();
+    game.automaHooks!.handleBeforeActionPhase();
     // The corp's before-action-phase box waits for the player's preludes
     game.automaHooks!.handleActionPhaseStart();
 
@@ -69,7 +69,7 @@ describe('ArcadianCommunitiesMarsBot', () => {
     human.preludeCardsInHand = [biofuels];
     const settlers = () => marsBot.actionDeck.cards.filter((c) => c.name === BonusCardName.SETTLERS);
 
-    game.automaHooks!.handlePostCorporationSetup();
+    game.automaHooks!.handleBeforeActionPhase();
     expect(marsBot.beforeActionPhasePending).is.true;
     human.takeAction();
     runAllActions(game);
@@ -97,7 +97,7 @@ describe('ArcadianCommunitiesMarsBot', () => {
     human.heat = 8;
     const settlers = () => marsBot.actionDeck.cards.filter((c) => c.name === BonusCardName.SETTLERS);
 
-    game.automaHooks!.handlePostCorporationSetup();
+    game.automaHooks!.handleBeforeActionPhase();
     human.takeAction();
     runAllActions(game);
     expect(settlers()).has.length(0);

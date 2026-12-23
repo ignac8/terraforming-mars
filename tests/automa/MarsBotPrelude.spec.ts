@@ -158,14 +158,14 @@ describe('MarsBot Prelude Support', () => {
       expect(game.automaHooks!.lastSoloGeneration()).to.eq(20);
     });
 
-    it('getMaxGeneration returns 18 with Prelude', () => {
+    it('lastSoloGeneration returns 18 with Prelude', () => {
       const {game} = createAutomaGame({prelude: true});
-      expect(game.automaHooks!.getMaxGeneration()).to.eq(MARSBOT_MAX_GENERATION_PRELUDE);
+      expect(game.automaHooks!.lastSoloGeneration()).to.eq(MARSBOT_MAX_GENERATION_PRELUDE);
     });
 
-    it('getMaxGeneration returns 20 without Prelude', () => {
+    it('lastSoloGeneration returns 20 without Prelude', () => {
       const {game} = createAutomaGame();
-      expect(game.automaHooks!.getMaxGeneration()).to.eq(MARSBOT_MAX_GENERATION);
+      expect(game.automaHooks!.lastSoloGeneration()).to.eq(MARSBOT_MAX_GENERATION);
     });
 
     it('isGameOver returns true at generation 18 with Prelude', () => {
