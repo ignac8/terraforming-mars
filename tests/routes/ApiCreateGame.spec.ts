@@ -396,14 +396,15 @@ describe('ApiCreateGame', () => {
       twoCorpsVariant: true,
       soloTR: true,
     };
+    const escapeVelocity = {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1};
     await postConfig({...config, draftVariant: true, automa: true});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, draftVariant: true, automa: true});
+    await postConfig({...config, ...unsupported, escapeVelocity, draftVariant: true, automa: true});
     const corrected = await createdGame();
 
     expect(corrected.automaHooks).is.not.undefined;
-    expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+    expect(corrected.gameOptions).deep.eq({...plain.gameOptions, escapeVelocity});
     expect(corrected.gameOptions.draftVariant).is.true;
   });
 

@@ -67,6 +67,16 @@ describe('BoardSelector', () => {
     expect(wrapper.findComponent(BoardPopup).exists()).is.true;
   });
 
+  it('gives the popup the disabled boards', async () => {
+    const isBoardDisabled = (board: BoardName) => board !== BoardName.THARSIS;
+    const wrapper = mount(BoardSelector, {
+      ...globalConfig,
+      props: {boards: [BoardName.THARSIS], shuffleMap: false, isBoardDisabled},
+    });
+    await openPopup(wrapper);
+    expect(wrapper.findComponent(BoardPopup).props('isBoardDisabled')).eq(isBoardDisabled);
+  });
+
   it('hides the popup when it closes without a selection', async () => {
     const wrapper = mountSelector();
     await openPopup(wrapper);
