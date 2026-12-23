@@ -4,6 +4,7 @@ import {globalConfig} from './getLocalVue';
 import GameEnd from '@/client/components/GameEnd.vue';
 import {fakeGameModel, fakePlayerViewModel, fakeVictoryPointsBreakdown} from './testHelpers';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
+import {CardName} from '@/common/cards/CardName';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 
 function mountAutomaGame(vp: Partial<VictoryPointsBreakdown>, overrides?: Partial<MarsBotModel>) {
@@ -62,6 +63,16 @@ describe('GameEnd', () => {
 
     const row = wrapper.findAll('tbody tr').find((r) => r.find('td').text() === 'MarsBot')!;
     expect(row.findAll('td').map((td) => td.text())).to.deep.eq(['MarsBot', '30', '5', '10', '4', '3', '6', '58', '17', '-']);
+  });
+
+  it('names MarsBot\'s corporation under its name and on its VP line', () => {
+    const wrapper = mountAutomaGame(
+      {detailsCards: [{cardName: 'Corporation', victoryPoint: 4}]},
+      {corpName: CardName.THORGATE});
+
+    const row = wrapper.findAll('tbody tr').find((r) => r.find('td').text().startsWith('MarsBot'))!;
+    expect(row.find('.column-corporation').text()).eq(CardName.THORGATE);
+    expect(wrapper.findAll('.game-end-column-text').map((text) => text.text())).to.include('Corporation (Thorgate)');
   });
 
   it('adds a MarsBot column with its VP sources', () => {

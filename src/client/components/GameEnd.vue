@@ -115,7 +115,9 @@
               <td><div class="game-end-timer">{{ p.actionsTakenThisGame }}</div></td>
             </tr>
             <tr v-if="game.marsBot" :class="getEndGamePlayerRowColorClass(game.marsBot.color)">
-              <td>{{ game.marsBot.name }}</td>
+              <td>{{ game.marsBot.name }}
+                <div v-if="game.marsBot.corpName" class="column-corporation"><div v-i18n>{{ game.marsBot.corpName }}</div></div>
+              </td>
               <td>{{ game.marsBot.vpBreakdown.terraformRating }}</td>
               <td>{{ game.marsBot.vpBreakdown.milestones }}</td>
               <td>{{ game.marsBot.vpBreakdown.awards }}</td>
@@ -461,10 +463,13 @@ export default defineComponent({
     getEndGamePlayerRowColorClass(color: Color): string {
       return playerColorClass(color, 'bg_transparent');
     },
-    /** What follows the name of one of MarsBot's VP lines: the M€ rate. */
+    /** What follows the name of one of MarsBot's VP lines: the M€ rate, or its corporation. */
     marsBotVPNote(name: string): string {
-      const mcPerVP = this.game.marsBot?.mcPerVP;
-      return name === 'M€ to VP' && mcPerVP !== undefined ? ` (${mcPerVP} M€/VP)` : '';
+      const {mcPerVP, corpName} = this.game.marsBot ?? {};
+      if (name === 'M€ to VP' && mcPerVP !== undefined) {
+        return ` (${mcPerVP} M€/VP)`;
+      }
+      return name === 'Corporation' && corpName !== undefined ? ` (${corpName})` : '';
     },
     getTimer(p: PublicPlayerModel): string {
       return Timer.toString(p.timer);
