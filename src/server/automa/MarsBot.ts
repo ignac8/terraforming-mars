@@ -70,6 +70,8 @@ export class MarsBot implements IMarsBot {
   public corpSpecificState: Map<string, number> = new Map();
   /** True once the bot has unlocked its 2nd Trade Fleet (Colonies, rulebook C, p.6). */
   public hasSecondTradeFleet: boolean = false;
+  /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
+  public colonyCubePositions: Set<string> = new Set();
   /** True when the bot goes first this generation. */
   public goesFirst: boolean = false;
   /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
@@ -399,6 +401,24 @@ export class MarsBot implements IMarsBot {
     this.corp?.onTagResolved?.(this, tag);
   }
 
+  public triggerColoniesCubes(trackIndex: number, position: number): void {
+    // A colony cube costs 5 M€ and builds a colony (rulebook C, p.14)
+    if (this.colonyCubePositions.delete(MarsBotCorpTrackCubes.key(trackIndex, position))) {
+      const lost = this.loseMc(5);
+      this.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(lost));
+      if (!this.maybePlaceRandomColony()) {
+        this.turnResolver.failedAction();
+      }
+    }
+
+    // The 2nd Trade Fleet sits on space 9 of the Energy track (rulebook C, p.4 and p.6)
+    if (this.game.gameOptions.expansions.colonies && !this.hasSecondTradeFleet &&
+        trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === 9) {
+      this.hasSecondTradeFleet = true;
+      this.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
+    }
+  }
+
   public notifyProjectCardResolved(card: IProjectCard): void {
     this.corp?.onProjectCardResolved?.(this, card);
   }
@@ -587,6 +607,9 @@ export class MarsBot implements IMarsBot {
     if (this.hasSecondTradeFleet) {
       state.hasSecondTradeFleet = true;
     }
+    if (this.colonyCubePositions.size > 0) {
+      state.colonyCubePositions = Array.from(this.colonyCubePositions);
+    }
     if (this.markerSpaceIds.length > 0) {
       state.markerSpaceIds = [...this.markerSpaceIds];
     }
@@ -631,6 +654,7 @@ export class MarsBot implements IMarsBot {
     this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
     this.floaters = state.floaters ?? 0;
     this.hasSecondTradeFleet = state.hasSecondTradeFleet ?? false;
+    this.colonyCubePositions = new Set(state.colonyCubePositions);
     this.markerSpaceIds = [...state.markerSpaceIds ?? []];
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});

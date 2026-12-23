@@ -108,6 +108,9 @@ function validate(config: NewGameConfig): void {
   if (config.automa === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
+  if (![undefined, true, false].includes(config.automaColonyVP)) {
+    throw RouteError.badRequest('The MarsBot leftover resources option is on or off');
+  }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
@@ -139,6 +142,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa === true,
     automaCorpOption: false,
+    automaColonyVP: config.automaColonyVP ?? false,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,

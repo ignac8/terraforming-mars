@@ -46,6 +46,8 @@ export type GameOptions = {
   automa: boolean;
   /** MarsBot plays a corporation (rulebook B) */
   automaCorpOption: boolean;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
+  automaColonyVP: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -109,6 +111,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
   automa: false,
   automaCorpOption: false,
+  automaColonyVP: false,
   undoOption: false,
   twoCorpsVariant: false,
 };

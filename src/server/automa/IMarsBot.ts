@@ -168,6 +168,13 @@ export interface IMarsBot {
    * True when a corp cube replaced the icon printed on that space, which then stays unresolved.
    */
   triggerTrackCube(trackIndex: number, position: number): boolean;
+  /**
+   * Resolves the colony cube and the 2nd Trade Fleet on space `position` of the track `trackIndex`, which
+   * the bot's track just reached (Colonies).
+   *
+   * These cubes are not the corp's, and they leave the space's icon in play.
+   */
+  triggerColoniesCubes(trackIndex: number, position: number): void;
   /** Tells the bot's corp that space `position` of the track `trackIndex` finished resolving, its icon included. */
   notifyTrackSpaceResolved(trackIndex: number, position: number): void;
   /** Tells the bot's corp that the bot took a Failed Action, after it gained its M€ for it. */
