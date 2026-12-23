@@ -60,6 +60,8 @@ export class MarsBot implements IMarsBot {
   public corpSpecificState: Map<string, number> = new Map();
   /** True once the bot has unlocked its 2nd Trade Fleet (Colonies, rulebook C, p.6). */
   public hasSecondTradeFleet: boolean = false;
+  /** The last generation whose first turn the bot has started. 0 before its first. */
+  public firstTurnCheckedGeneration: number = 0;
   /** True when the bot goes first this generation. */
   public goesFirst: boolean = false;
 
@@ -90,6 +92,10 @@ export class MarsBot implements IMarsBot {
 
   /** Plays the bot's next action deck card, or passes when the deck is empty, and ends its turn. */
   public takeTurn(): void {
+    if (this.firstTurnCheckedGeneration !== this.game.generation) {
+      this.firstTurnCheckedGeneration = this.game.generation;
+      this.hardModeFirstTurnMilestone();
+    }
     if (this.actionDeck.cards.length === 0) {
       this.game.playerHasPassed(this.player);
       this.game.log('${0} passed', (b) => b.player(this.player));
@@ -97,6 +103,27 @@ export class MarsBot implements IMarsBot {
       this.actionDeck.playTopCard();
     }
     this.game.playerIsFinishedTakingActions();
+  }
+
+  /**
+   * On Hard and Brutal, claims a milestone for 8 M€ when the claimed milestones and the ones the bot
+   * meets add up to 3 or more (rulebook A p.11).
+   */
+  private hardModeFirstTurnMilestone(): void {
+    if ((this.difficulty !== 'hard' && this.difficulty !== 'brutal') || this.megacredits < 8) {
+      return;
+    }
+    const claimable = this.milestoneAwardEval.getClaimableMilestones();
+    if (this.game.claimedMilestones.length + claimable.length < 3) {
+      return;
+    }
+    const milestone = this.milestoneAwardEval.selectMilestone(claimable);
+    if (milestone === undefined) {
+      return;
+    }
+    this.game.claimMilestone(this.player, milestone);
+    this.loseMc(8);
+    this.game.log('MarsBot loses 8 M€ (Hard mode)');
   }
 
   /**

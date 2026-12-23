@@ -14,6 +14,7 @@ import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {Ganymede} from '@/server/colonies/Ganymede';
 import {Luna} from '@/server/colonies/Luna';
+import {Gardener} from '@/server/milestones/Gardener';
 import {newProjectCard} from '@/server/createCard';
 import {TestGameOptions, testGame} from '../TestGame';
 import {fakeCard, setTemperature} from '../TestingUtils';
@@ -409,6 +410,31 @@ describe('MarsBot', () => {
       marsBot.marsBotBoard.tracks[0].position = 3;
 
       expect(marsBot.awardValue(new Banker())).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', expected: {claimed: 1, megacredits: 16}},
+    {difficulty: 'normal', expected: {claimed: 1, megacredits: 16}},
+    {difficulty: 'hard', expected: {claimed: 2, megacredits: 8}},
+    {difficulty: 'brutal', expected: {claimed: 2, megacredits: 8}},
+  ] as const) {
+    it("claims a milestone on a generation's first turn on Hard and Brutal, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+      marsBot.game.claimedMilestones.push({player: marsBot.humanPlayer, milestone: new Gardener()});
+      // MarsBot meets Terraformer and Mayor
+      marsBot.raiseTR(35 - marsBot.player.terraformRating);
+      marsBot.placeCity();
+      marsBot.placeCity();
+      marsBot.placeCity();
+      marsBot.megacredits = 16;
+      marsBot.game.playerIsFinishedTakingActions = () => {};
+
+      marsBot.takeTurn();
+      marsBot.takeTurn();
+
+      const actual = {claimed: marsBot.game.claimedMilestones.length, megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
     });
   }
 });
