@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {cast} from '@/common/utils/utils';
 import {Birds} from '../../../src/server/cards/base/Birds';
 import {Predators} from '../../../src/server/cards/base/Predators';
@@ -7,7 +8,7 @@ import {MonsInsurance} from '@/server/cards/promo/MonsInsurance';
 import {OrOptions} from '../../../src/server/inputs/OrOptions';
 import {TestPlayer} from '../../TestPlayer';
 import {testGame} from '../../TestGame';
-import {formatMessage} from '../../TestingUtils';
+import {formatMessage, runAllActions} from '../../TestingUtils';
 
 describe('Virus', () => {
   let card: Virus;
@@ -68,6 +69,34 @@ describe('Virus', () => {
     expect(player.megaCredits).eq(7);
     expect(game.someoneHasRemovedOtherPlayersPlants).is.true;
   });
+
+  for (const run of [
+    {animalCard: true, supply: 10, miranda: 0, pick: "Remove 2 from MarsBot's M€ supply", expected: {supply: 8, miranda: 0}},
+    {animalCard: true, supply: 0, miranda: 2, pick: "Remove 2 Animal from MarsBot's Miranda colony storage", expected: {supply: 0, miranda: 0}},
+    {animalCard: false, supply: 10, miranda: 2, pick: "Remove 2 from MarsBot's M€ supply", expected: {supply: 8, miranda: 2}},
+    {animalCard: false, supply: 10, miranda: 2, pick: "Remove 2 Animal from MarsBot's Miranda colony storage", expected: {supply: 10, miranda: 0}},
+  ] as const) {
+    it('takes animals from MarsBot ' + JSON.stringify(run), () => {
+      const [game, player] = testGame(1, {automa: true});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.megacredits = run.supply;
+      marsBot.shippingBoard.add(ColonyName.MIRANDA, run.miranda);
+      if (run.animalCard) {
+        const birds = new Birds();
+        player.playedCards.push(birds);
+        player.addResourceTo(birds);
+      }
+
+      const orOptions = cast(card.play(player), OrOptions);
+      const option = orOptions.options.find((o) => formatMessage(o.title) === run.pick);
+      expect(option, run.pick).is.not.undefined;
+      option!.cb();
+      runAllActions(game);
+
+      expect(marsBot.megacredits).eq(run.expected.supply);
+      expect(marsBot.shippingBoard.get(ColonyName.MIRANDA)).eq(run.expected.miranda);
+    });
+  }
 
   it('Can remove own plants', () => {
     player.plants = 5;
