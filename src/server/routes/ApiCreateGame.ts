@@ -148,6 +148,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     automaCorpOption: config.automaCorpOption === true,
     automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
     automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
+    automaFinalGreeneryNoCorpEffects: config.automaFinalGreeneryNoCorpEffects === true,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,

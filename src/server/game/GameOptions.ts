@@ -53,6 +53,8 @@ export type GameOptions = {
   automaTurmoilTRReduction: 7 | 10;
   /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7) */
   automaTurmoilSetupDelegates: 0 | 1 | 2;
+  /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. */
+  automaFinalGreeneryNoCorpEffects: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -119,6 +121,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automaCorpOption: false,
   automaTurmoilTRReduction: 10,
   automaTurmoilSetupDelegates: 0,
+  automaFinalGreeneryNoCorpEffects: false,
   undoOption: false,
   twoCorpsVariant: false,
 };
