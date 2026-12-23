@@ -180,7 +180,7 @@ async function rewind(live: IGame, saveId: number, options: RewindOptions, by: R
           promote(sandbox, swap);
         }
       }});
-      // Drafting asks again from the saved hands without saving first.
+      // A load that saved nothing still has to take over.
       if (!live.retired) {
         promote(restored, swap);
       }

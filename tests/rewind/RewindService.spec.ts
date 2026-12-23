@@ -763,7 +763,7 @@ describe('RewindService whole table', () => {
         expect(rows()[newest].inputs?.[0]?.playerId, phase).eq(player.id);
       }
 
-      // A restart loads the newest save. The draft asks again without saving.
+      // A restart loads the newest save. The draft asks again from it.
       const loaded = Game.deserialize(structuredClone(rows()[newest]));
 
       expect(await moversOf(loaded, newest), phase).deep.eq([]);
@@ -878,7 +878,7 @@ describe('RewindService whole table', () => {
   });
 
   it('asks both players again from the saved draft hands, with one new save', async () => {
-    // 'same' replays to the moment; a shuffle loads the save, and drafting asks again without saving.
+    // 'same' replays to the moment; a shuffle loads the save, and drafting asks again from it.
     for (const cards of ['same', 'shuffle'] as const) {
       await playTable({draftVariant: true});
       const before = structuredClone(rows());
@@ -900,6 +900,35 @@ describe('RewindService whole table', () => {
         expect(offered, cards).deep.eq(before[draft].players.find((s) => s.id === p.id)!.draftHand);
       }
     }
+  });
+
+  it('replays the initial draft, also after a rewind into it', async () => {
+    clearReplayCache();
+    db = new SnapshotDatabase();
+    setTestDatabase(db);
+    [game, player, player2] = testGame(2, {undoOption: true, initialDraftVariant: true, skipInitialCardSelection: false});
+    await GameLoader.getInstance().add(game);
+    const pickBoth = (g: IGame) => {
+      for (const p of g.players) {
+        p.process({type: 'card', cards: [cast(p.getWaitingFor(), SelectCard).cards[0].name]});
+      }
+    };
+    const actor: RewindActor = {kind: 'vote', requester: player2};
+    const replayed = await rebuilds('replayed');
+    pickBoth(game);
+    pickBoth(game);
+
+    const pick = game.lastSaveId - 1;
+    const restored = await rewindTable(game, pick, {cards: 'same', clocks: 'keep'}, actor);
+
+    expect(await rebuilds('replayed')).eq(replayed + 1);
+    expect(holdsMoment(rows()[rows().length - 1], rows()[pick])).is.true;
+
+    // The second rewind replays from the save of the first.
+    pickBoth(restored);
+    await rewindTable(restored, restored.lastSaveId - 1, {cards: 'same', clocks: 'keep'}, actor);
+
+    expect(await rebuilds('replayed')).eq(replayed + 2);
   });
 
   it('lists a draft pick as a move, and asks both players again from its hands', async () => {
