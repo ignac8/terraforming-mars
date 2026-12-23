@@ -6,6 +6,7 @@ import {TileType} from '@/common/TileType';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {definedOrThrow, inplaceRemove, toName} from '@/common/utils/utils';
 import {Random} from '@/common/utils/Random';
 import {IGame} from '@/server/IGame';
@@ -22,6 +23,7 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -44,7 +46,7 @@ export class MarsBot implements IMarsBot {
   public readonly shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
   private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
   private readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
-  private readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
+  public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
 
@@ -64,6 +66,8 @@ export class MarsBot implements IMarsBot {
   public hasSecondTradeFleet: boolean = false;
   /** True when the bot goes first this generation. */
   public goesFirst: boolean = false;
+  /** The bot's VP at the end of each generation. */
+  public vpByGeneration: Array<number> = [];
 
   constructor(
     public readonly game: IGame,
@@ -493,6 +497,30 @@ export class MarsBot implements IMarsBot {
     this.corpSpecificState.set(key, value);
   }
 
+  public toModel(): MarsBotModel {
+    const mcPerVP = MarsBotScoring.currentMcPerVP(this.game);
+    return {
+      name: this.player.name,
+      color: this.player.color,
+      difficulty: 'normal',
+      tracks: this.marsBotBoard.tracks.map((track) => ({
+        tags: track.definition.tags,
+        position: track.position,
+        layout: track.definition.layout,
+      })),
+      terraformRating: this.player.terraformRating,
+      megacredits: this.megacredits,
+      actionDeckSize: this.actionDeck.cards.length,
+      bonusDeckSize: this.bonusDeck.drawPile.length,
+      vpBreakdown: this.getVictoryPoints(),
+      instantWin: this.isInstantWin(),
+      mcPerVP,
+      mcVP: mcPerVP === undefined ? undefined : Math.floor(this.megacredits / mcPerVP),
+      globalParameterSteps: this.player.globalParameterSteps,
+      vpByGeneration: this.vpByGeneration,
+    };
+  }
+
   public serialize(): SerializedAutomaState {
     const state: SerializedAutomaState = {
       trackPositions: this.marsBotBoard.tracks.map((track) => track.position),
@@ -526,6 +554,9 @@ export class MarsBot implements IMarsBot {
     if (this.temperatureRaises > 0) {
       state.temperatureRaises = this.temperatureRaises;
     }
+    if (this.vpByGeneration.length > 0) {
+      state.vpByGeneration = [...this.vpByGeneration];
+    }
     return state;
   }
 
@@ -551,5 +582,6 @@ export class MarsBot implements IMarsBot {
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
     this.temperatureRaises = state.temperatureRaises ?? 0;
+    this.vpByGeneration = [...state.vpByGeneration ?? []];
   }
 }
