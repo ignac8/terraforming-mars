@@ -6,6 +6,13 @@
         <div class="player-info-details">
           <div class="player-info-name">{{ model.name }}</div>
         </div>
+        <div class="player-status">
+          <div class="player-status-bottom">
+            <div class="player-action-status-container no-timer">
+              <div class="player-action-status"><span v-i18n>{{ model.difficulty }}</span></div>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="resource-items-cont">
         <div class="resource-item resource-item--megacredits">

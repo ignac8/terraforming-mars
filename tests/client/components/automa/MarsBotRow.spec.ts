@@ -11,6 +11,7 @@ describe('MarsBotRow', () => {
   const model = {
     name: 'MarsBot',
     color: 'bronze',
+    difficulty: 'hard',
     tracks: [{tags: [Tag.POWER, Tag.JOVIAN], productions: ['energy'], position: 7}],
     terraformRating: 29,
     megacredits: 31,
@@ -20,11 +21,12 @@ describe('MarsBotRow', () => {
     vpBreakdown: {...fakePublicPlayerModel().victoryPointsBreakdown, total: 32},
   } as Partial<MarsBotModel> as MarsBotModel;
 
-  it('shows the name, colour, M€, M€ per VP, deck sizes, VP, TR and the track positions', () => {
+  it('shows the name, colour, difficulty, M€, M€ per VP, deck sizes, VP, TR and the track positions', () => {
     const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {model, showVp: true}});
 
     expect(wrapper.classes()).includes('player-translucent-bg-color-bronze');
     expect(wrapper.find('.player-info-name').text()).eq('MarsBot');
+    expect(wrapper.find('.player-action-status').text()).eq('hard');
     expect(wrapper.find('.resource-item--megacredits .resource-item-stock-count').text()).eq('31');
     expect(wrapper.find('.resource-item--megacredits .resource-item-prod-count').text()).eq('8/VP');
     expect(wrapper.findAll('.marsbot-deck .resource-item-stock-count').map((deck) => deck.text())).deep.eq(['9', '6']);
