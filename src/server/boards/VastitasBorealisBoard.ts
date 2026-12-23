@@ -49,7 +49,8 @@ export class VastitasBorealisBoard extends MarsBoard {
     return super.getAvailableSpacesOnLand(player, canAffordOptions).filter((space) => {
       if (space.bonus.includes(SpaceBonus.DELEGATE)) {
         const turmoil = player.game.turmoil;
-        return !turmoil || turmoil.delegateReserve.has(player);
+        // MarsBot collects no placement bonuses, so it needs no delegate in its reserve.
+        return !turmoil || player.isMarsBot || turmoil.delegateReserve.has(player);
       }
       return true;
     });
