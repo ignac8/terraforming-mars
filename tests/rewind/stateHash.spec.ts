@@ -25,6 +25,18 @@ describe('stateHash', () => {
     expect(sameState(a, b)).is.false;
   });
 
+  it('counts autopass as off, as recordings hold it', () => {
+    const [game] = testGame(2);
+    const a = game.serialize();
+    const b = structuredClone(a);
+    b.players[0].autoPass = true;
+    expect(stateHash(b)).eq(stateHash(a));
+    expect(sameState(a, b)).is.true;
+
+    const recorded = {players: [{autoPass: false}], gameOptions: {}, gameLog: []} as unknown as SerializedGame;
+    expect(stateHash(recorded)).eq('863ea5c54034582c21864d040313adb0c0f224560e24a0a2bf02af732e3d3c64');
+  });
+
   it('ignores the table state', () => {
     const [game, player] = testGame(2);
     const a = game.serialize();

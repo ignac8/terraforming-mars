@@ -4,7 +4,6 @@ import {PlayerInput} from '../../PlayerInput';
 import {CardRenderer} from '../render/CardRenderer';
 import {CeoCard} from './CeoCard';
 import {inplaceShuffle} from '../../utils/shuffle';
-import {UnseededRandom} from '../../../common/utils/Random';
 import {OrOptions} from '../../inputs/OrOptions';
 import {SelectOption} from '../../inputs/SelectOption';
 import {Size} from '../../../common/cards/render/Size';
@@ -50,7 +49,7 @@ export class Asimov extends CeoCard {
     const game = player.game;
     const awardCount = Math.max(1, 10 - game.generation);
     const validAwards = this.getValidAwards(player);
-    inplaceShuffle(validAwards, UnseededRandom.INSTANCE);
+    inplaceShuffle(validAwards, game.rng);
 
     const freeAward = new OrOptions()
       .setTitle('Select award to put into play and fund')

@@ -109,6 +109,17 @@ describe('rebuild', () => {
     }
   });
 
+  it('replays from a save that play goes on from, whether or not the saves on the way were stored', () => {
+    // Passing goes on to the research phase of generation 3.
+    player.process({type: 'card', cards: []});
+    const [pass, onTheWay, answered] = structuredClone(db.games.get(game.id)!.slice(target)) as Array<SerializedGame>;
+    expect(onTheWay.inputs).deep.eq([]);
+
+    expect(replayToSave([pass, onTheWay, answered]).outcome).eq('replayed');
+    // As after a rewind to the pass.
+    expect(replayToSave([pass, {...answered, lastSaveId: onTheWay.lastSaveId}]).outcome).eq('replayed');
+  });
+
   it('stops reporting saves once the sandbox becomes a live game', () => {
     let calls = 0;
     const sandbox = Game.deserialize(structuredClone(db.games.get(game.id)![research]!), {sandbox: true, onSave: () => calls++});

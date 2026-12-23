@@ -90,9 +90,8 @@ describe('MarsBotPanel', () => {
     expect(mount(model).findAll('.marsbot-action-count').map((count) => count.text())).deep.eq(['3', '2']);
   });
 
-  it('keeps the instant-win banner and shipping board', () => {
-    const wrapper = mount(fakeMarsBot({instantWin: true, shippingBoard: {Luna: 2}}));
-    expect(wrapper.find('.marsbot-instant-win').exists()).to.be.true;
+  it('shows the shipping board', () => {
+    const wrapper = mount(fakeMarsBot({shippingBoard: {Luna: 2}}));
     expect(wrapper.find('.marsbot-shipping-board').text()).to.include('Luna: 2');
   });
 

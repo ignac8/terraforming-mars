@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import {Game} from '../../../src/server/Game';
 import {IGame} from '../../../src/server/IGame';
 import {OrOptions} from '../../../src/server/inputs/OrOptions';
 import {TestPlayer} from '../../TestPlayer';
@@ -67,6 +68,15 @@ describe('Asimov', () => {
     game.generation = 15;
     const orOptions = cast(card.action(player), OrOptions);
     expect(orOptions.options).has.length(1+1); // The +1 here is for the "Do Nothing" option
+  });
+
+  it('Draws the same awards again after the game is loaded again', () => {
+    const saved = game.serialize();
+    const [first, second] = [1, 2].map(() => {
+      const loaded = Game.deserialize(structuredClone(saved), {sandbox: true});
+      return cast(new Asimov().action(loaded.getPlayerById(player.id)), OrOptions).options.map((option) => option.title);
+    });
+    expect(second).deep.eq(first);
   });
 
   it('Number of awards increases after play, and the new award is funded', () => {
