@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {testGame} from '../TestingUtils';
 import {sameState, stateHash} from '../../src/server/rewind/stateHash';
+import {SerializedGame} from '../../src/server/SerializedGame';
 
 describe('stateHash', () => {
   it('ignores clocks, save ids, log timestamps and seat passwords', () => {
@@ -20,6 +21,18 @@ describe('stateHash', () => {
     b.players[0].megaCredits += 1;
     expect(stateHash(b)).not.eq(stateHash(a));
     expect(sameState(a, b)).is.false;
+  });
+
+  it('counts autopass as off, as recordings hold it', () => {
+    const [game] = testGame(2);
+    const a = game.serialize();
+    const b = structuredClone(a);
+    b.players[0].autoPass = true;
+    expect(stateHash(b)).eq(stateHash(a));
+    expect(sameState(a, b)).is.true;
+
+    const recorded = {players: [{autoPass: false}], gameOptions: {}, gameLog: []} as unknown as SerializedGame;
+    expect(stateHash(recorded)).eq('863ea5c54034582c21864d040313adb0c0f224560e24a0a2bf02af732e3d3c64');
   });
 
   it('ignores the table state', () => {

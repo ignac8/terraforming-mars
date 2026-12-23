@@ -32,7 +32,7 @@ export class Autopass extends Handler {
 
     this.checkPlayerPassword(player, ctx);
 
-    // This doesn't get saved.
+    // The game's next save holds this. It is not an input, so a replay doesn't reproduce it.
     player.autopass = autopass;
   }
 }
