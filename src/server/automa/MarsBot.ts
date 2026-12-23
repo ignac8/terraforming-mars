@@ -532,7 +532,7 @@ export class MarsBot implements IMarsBot {
 
   public toModel(): MarsBotModel {
     const mcPerVP = MarsBotScoring.currentMcPerVP(this.game);
-    return {
+    const model: MarsBotModel = {
       name: this.player.name,
       color: this.player.color,
       difficulty: 'normal',
@@ -552,6 +552,18 @@ export class MarsBot implements IMarsBot {
       globalParameterSteps: this.player.globalParameterSteps,
       vpByGeneration: this.vpByGeneration,
     };
+    this.addCorpToModel(model);
+    return model;
+  }
+
+  /** Adds MarsBot's corporation to `model`, its cubes next to any already on the tracks. */
+  private addCorpToModel(model: MarsBotModel): void {
+    if (this.corp === undefined) {
+      return;
+    }
+    model.corpName = this.corp.name;
+    model.corpDescription = this.corp.description;
+    model.trackCubes = [...(model.trackCubes ?? []), ...this.trackCubePositions.values()];
   }
 
   public serialize(): SerializedAutomaState {
