@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import {BoardName} from '../boards/BoardName';
 import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 import {AgendaStyle} from '../turmoil/Types';
@@ -37,6 +38,12 @@ export type GameOptionsModel = {
   undoOption: boolean,
   automa: boolean,
   automaNoGenerationLimit: boolean,
+  automaDifficulty: DifficultyLevel,
+  automaCorpOption: boolean,
+  automaTurmoilTRReduction: 7 | 10,
+  automaTurmoilSetupDelegates: 0 | 1 | 2,
+  automaColonyVP: boolean,
+  automaFinalGreeneryNoCorpEffects: boolean,
 
   // These are only supplied for the JSON, and
   // some of them can be a bit large.
