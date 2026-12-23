@@ -318,4 +318,31 @@ describe('MarsBot', () => {
       expect(botColonyCount(marsBot)).eq(before + run.expected.coloniesAdded);
     });
   }
+
+  for (const run of [
+    {difficulty: 'easy', expected: 3},
+    {difficulty: 'normal', expected: 5},
+    {difficulty: 'hard', expected: 5},
+    {difficulty: 'brutal', expected: 5},
+  ] as const) {
+    it('pays the Failed Action M€ of its difficulty, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+
+      expect(marsBot.failedActionMc).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', expected: -2},
+    {difficulty: 'normal', expected: 3},
+    {difficulty: 'hard', expected: 3},
+    {difficulty: 'brutal', expected: 3},
+  ] as const) {
+    it('lowers its award values on Easy, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+      marsBot.marsBotBoard.tracks[0].position = 3;
+
+      expect(marsBot.awardValue(new Banker())).eq(run.expected);
+    });
+  }
 });

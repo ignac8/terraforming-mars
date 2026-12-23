@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {FAILED_ACTION_MC, TrackDefinition} from '@/common/automa/AutomaTypes';
+import {DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
@@ -47,7 +47,6 @@ export class MarsBot implements IMarsBot {
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
 
   public megacredits: number = 0;
-  public readonly failedActionMc: number = FAILED_ACTION_MC;
   public mcKeptThroughIntervention: number | undefined = undefined;
   public bonusMcBlocked: boolean = false;
   public floaters: number = 0;
@@ -76,6 +75,14 @@ export class MarsBot implements IMarsBot {
       modularMA: game.gameOptions.modularMA,
     });
     this.actionDeck = new MarsBotActionDeck(this, random);
+  }
+
+  public get difficulty(): DifficultyLevel {
+    return this.game.gameOptions.automaDifficulty;
+  }
+
+  public get failedActionMc(): number {
+    return this.difficulty === 'easy' ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
   }
 
   public get destroyedBonusCards(): number {
@@ -290,7 +297,8 @@ export class MarsBot implements IMarsBot {
   }
 
   public awardValue(award: IAward): number {
-    return award.marsBotScore?.(this) ?? award.getScore(this.player);
+    const handicap = this.difficulty === 'easy' ? -5 : 0;
+    return (award.marsBotScore?.(this) ?? award.getScore(this.player)) + handicap;
   }
 
   /** Raises the temperature `steps` times. Pristar's cube cancels only the first, as the steps resolve one at a time (BGG 3431297, 3432237). */
