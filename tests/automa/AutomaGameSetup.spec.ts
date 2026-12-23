@@ -2,6 +2,8 @@ import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {addCity} from '../TestingUtils';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {HELLAS_MARSBOT_BOARD} from '@/server/automa/boards/HellasMarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
@@ -35,18 +37,25 @@ describe('AutomaGameSetup', () => {
     });
   }
 
-  for (const run of [
-    {automa: false, players: 2, expected: true},
-    {automa: true, players: 1, expected: false},
-  ] as const) {
-    it('leaves Recession out of a MarsBot game, ' + JSON.stringify(run), () => {
-      const [game, ...players] = testGame(run.players, {automa: run.automa, expansions: {prelude: true, prelude2: true}});
-
-      const preludes = [...game.preludeDeck.drawPile, ...players.flatMap((player) => player.dealtPreludeCards)].map(toName);
-
-      expect(preludes.includes(CardName.RECESSION)).eq(run.expected);
+  it('leaves Mons Insurance out of the corporations, even when picked by hand', () => {
+    const [game, human] = testGame(1, {
+      automa: true,
+      customCorporationsList: [CardName.MONS_INSURANCE, CardName.CREDICOR, CardName.ECOLINE],
     });
-  }
+
+    const corporations = [...game.corporationDeck.drawPile, ...human.dealtCorporationCards].map(toName);
+    expect(corporations).to.have.members([CardName.CREDICOR, CardName.ECOLINE]);
+  });
+
+  it('leaves Recession out of the preludes, even when picked by hand', () => {
+    const [game, human] = testGame(1, {
+      automa: true,
+      customPreludes: [CardName.RECESSION, CardName.ALLIED_BANK, CardName.SUPPLIER],
+    });
+
+    const preludes = [...game.preludeDeck.drawPile, ...human.dealtPreludeCards].map(toName);
+    expect(preludes).to.have.members([CardName.ALLIED_BANK, CardName.SUPPLIER]);
+  });
 
   it('keeps what MarsBot owns when the game is loaded', () => {
     const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});

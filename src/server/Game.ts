@@ -302,12 +302,16 @@ export class Game implements IGame, Logger {
     const projectDeck = new ProjectDeck(gameCards.getProjectCards(), [], rng);
     projectDeck.shuffle();
 
-    const corporationDeck = new CorporationDeck(gameCards.getCorporationCards(), [], rng);
+    let corporationCards = gameCards.getCorporationCards();
+    if (gameOptions.automa) {
+      corporationCards = AutomaGameSetup.filterCorporationCards(corporationCards);
+    }
+    const corporationDeck = new CorporationDeck(corporationCards, [], rng);
     corporationDeck.shuffle();
 
     let preludeCards = gameCards.getPreludeCards();
     if (gameOptions.automa) {
-      preludeCards = AutomaGameSetup.filterPreludeCards(preludeCards, gameOptions);
+      preludeCards = AutomaGameSetup.filterPreludeCards(preludeCards);
     }
     const preludeDeck = new PreludeDeck(preludeCards, [], rng);
     preludeDeck.shuffle();
@@ -623,6 +627,9 @@ export class Game implements IGame, Logger {
   }
 
   public lastSoloGeneration(): number {
+    if (this.automaHooks !== undefined) {
+      return this.automaHooks.lastSoloGeneration();
+    }
     let lastGeneration = 14;
     const options = this.gameOptions;
     if (options.expansions.prelude) {
@@ -802,6 +809,9 @@ export class Game implements IGame, Logger {
   }
 
   public gameIsOver(): boolean {
+    if (this.automaHooks !== undefined) {
+      return this.automaHooks.isGameOver();
+    }
     if (this.isSoloMode()) {
       // Solo games continue until the designated generation end even if Mars is already terraformed
       return this.generation === this.lastSoloGeneration();
@@ -891,6 +901,7 @@ export class Game implements IGame, Logger {
     this.players.forEach((player) => {
       player.victoryPointsByGeneration.push(player.getVictoryPoints().total);
     });
+    this.automaHooks?.updateVPForGeneration();
   }
 
   private updateGlobalsForTheGeneration(): void {
@@ -919,6 +930,13 @@ export class Game implements IGame, Logger {
 
     this.generation++;
     this.log('Generation ${0}', (b) => b.forNewGeneration().number(this.generation));
+
+    if (this.automaHooks?.marsBot.isInstantWin()) {
+      this.log('MarsBot wins! (Generation limit reached)');
+      this.gotoEndGame();
+      return;
+    }
+
     this.setNextFirstPlayer();
 
     this.players.forEach((player) => {
@@ -1058,7 +1076,7 @@ export class Game implements IGame, Logger {
   }
 
   private allPlayersHavePassed(): boolean {
-    for (const player of this.players) {
+    for (const player of this.playersPlusMarsBot) {
       if (!this.hasPassedThisActionPhase(player)) {
         return false;
       }
@@ -1113,23 +1131,14 @@ export class Game implements IGame, Logger {
     this.drainQueue(() => {
       this.inputsThisRound = 0;
 
-      if (this.automaHooks !== undefined) {
-        const nextPlayer = this.automaHooks.getNextPlayer();
-        if (nextPlayer === undefined) {
-          this.gotoProductionPhase();
-        } else {
-          this.startActionsForPlayer(nextPlayer);
-        }
-        return;
-      }
-
       // This next section can be done more simply.
       if (this.allPlayersHavePassed()) {
         this.gotoProductionPhase();
         return;
       }
 
-      const nextPlayer = this.getPlayerAfter(this.activePlayer);
+      const players = this.playersPlusMarsBot;
+      const nextPlayer = players[(players.indexOf(this.activePlayer) + 1) % players.length];
       if (!this.hasPassedThisActionPhase(nextPlayer)) {
         this.startActionsForPlayer(nextPlayer);
       } else {
@@ -1184,9 +1193,13 @@ export class Game implements IGame, Logger {
    * If nobody can add a greenery, end the game.
    */
   public /* for testing */ takeNextFinalGreeneryAction(): void {
-    for (const player of this.playersInGenerationOrder) {
+    for (const player of this.automaHooks?.playersInGenerationOrder ?? this.playersInGenerationOrder) {
       if (this.donePlayers.has(player.id)) {
         continue;
+      }
+
+      if (this.automaHooks?.handleFinalGreenery(player)) {
+        return;
       }
 
       // You many not place greeneries in solo mode unless you have already won the game
@@ -1400,7 +1413,7 @@ export class Game implements IGame, Logger {
     this.simpleAddTile(player, space, tile);
 
     // Part 5. Collect the bonuses
-    if (this.phase !== Phase.SOLAR) {
+    if (this.phase !== Phase.SOLAR && !player.isMarsBot) {
       this.grantPlacementBonuses(player, space, coveringExistingTile);
       this.grantTilePlacementBonuses(player, space, arcadianCommunityBonus);
 
@@ -1413,7 +1426,7 @@ export class Game implements IGame, Logger {
         const [inside, outside] = partition(spaces, ((space) => space.spaceType === SpaceType.DEFLECTION_ZONE));
         player.withinDeflectionZone = inside.length > 0 && outside.length === 0;
       }
-    } else {
+    } else if (this.phase === Phase.SOLAR) {
       // This still applies during the solar phase, but only rewards the
       // bonus for tile owners.
       AresHandler.ifAres(this, () => {
@@ -1426,6 +1439,7 @@ export class Game implements IGame, Logger {
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
+    this.automaHooks?.handleTilePlaced(player, space);
 
     if (initialTileType !== undefined) {
       AresHandler.ifAres(this, () => {
