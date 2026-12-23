@@ -115,7 +115,7 @@
               </template>
 
               <template v-if="expansions.turmoil">
-                <input type="checkbox" name="politicalAgendas" id="politicalAgendas-checkbox" @change="politicalAgendasExtensionToggle()" :disabled="automa">
+                <input type="checkbox" name="politicalAgendas" id="politicalAgendas-checkbox" @change="politicalAgendasExtensionToggle()" :checked="politicalAgendasExtension !== 'Standard'" :disabled="automa">
                 <label for="politicalAgendas-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                   <div class="create-game-expansion-icon expansion-icon-agendas"></div>
                   <span v-i18n>Agendas</span>&nbsp;<a href="https://www.notion.so/Political-Agendas-8c6b0b018a884692be29b3ef44b340a9" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -471,7 +471,7 @@
 
                 <input type="checkbox" v-model="automaFinalGreeneryNoCorpEffects" id="automa-final-greenery-no-corp-checkbox">
                 <label for="automa-final-greenery-no-corp-checkbox">
-                  <span v-i18n>Final greeneries skip MarsBot's corporation</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end, MarsBot's tracker moving onto a final greenery triggers none of its corporation's effects, such as Teractor's 2 M€ or Helion's black cube. This makes MarsBot a little weaker. The designers leave it up to you.">&#9432;</span>
+                  <span v-i18n>Final greeneries skip MarsBot's corporation</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end, MarsBot's tracker moving onto a final greenery doesn't trigger its corporation's cube there, such as Teractor's 2 M€. This makes MarsBot a little weaker. A designer left it up to the players.">&#9432;</span>
                 </label>
 
                 <template v-if="expansions.colonies">

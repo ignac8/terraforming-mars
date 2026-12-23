@@ -476,6 +476,28 @@ describe('CreateGameForm', () => {
     });
   }
 
+  it('keeps the Agendas box in step with the setting after MarsBot', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.automa = false;
+    model.expansions.turmoil = true;
+    await wrapper.vm.$nextTick();
+    await wrapper.find('#politicalAgendas-checkbox').setValue(true);
+
+    model.automa = true;
+    await wrapper.vm.$nextTick();
+    model.expansions.turmoil = false;
+    await wrapper.vm.$nextTick();
+    model.expansions.turmoil = true;
+    await wrapper.vm.$nextTick();
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.get<HTMLInputElement>('#politicalAgendas-checkbox').element.checked).eq(model.politicalAgendasExtension !== 'Standard');
+    expect(model.politicalAgendasExtension).eq('Random');
+  });
+
   it('sends the selected player as first player', async () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,
