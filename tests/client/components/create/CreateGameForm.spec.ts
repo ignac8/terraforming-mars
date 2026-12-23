@@ -571,6 +571,19 @@ describe('CreateGameForm', () => {
     });
   }
 
+  it('keeps World Government off in a MarsBot game when all official expansions are ticked', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    wrapper.vm.allOfficialExpansions = false;
+    await wrapper.vm.$nextTick();
+    wrapper.vm.expansions.venus = true;
+    await wrapper.vm.$nextTick();
+
+    wrapper.vm.allOfficialExpansions = true;
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.solarPhaseOption).is.false;
+  });
+
   it('sends no 63 TR solo mode in a MarsBot game, and brings it back after', async () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     const model = wrapper.vm as unknown as CreateGameModel;
