@@ -16,6 +16,8 @@ const COLOR_KEYS: ReadonlySet<string> = new Set([
   'lobby', 'passedPlayers', 'colonies', 'players', 'waitingFor',
   // Replays and rewind votes.
   'movers', 'viewerColor', 'defaultViewAs', 'viewAs', 'requester',
+  // Private log lines, once the game has ended.
+  'owner',
 ]);
 
 type Swap = ReadonlyMap<string, Color>;

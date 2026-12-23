@@ -50,6 +50,12 @@ describe('localColors', () => {
       .deep.eq({vote: {requester: 'green', votes: [{color: 'red', choice: 'yes'}]}});
   });
 
+  it('swaps the owner of a private log line', () => {
+    localPlayerView({thisPlayer: {color: 'red'}} as PlayerViewModel);
+
+    expect(localColors([{owner: 'red', data: []}])).deep.eq([{owner: 'green', data: []}]);
+  });
+
   it('swaps players in log messages', () => {
     localPlayerView({thisPlayer: {color: 'red'}} as PlayerViewModel);
 
