@@ -1,5 +1,5 @@
 <template>
-  <div class="players-overview" v-if="hasPlayers">
+  <div class="players-overview" :class="{'players-overview--marsbot': playerView.game.marsBot !== undefined}" v-if="hasPlayers">
     <OverviewSettings />
     <div class="other-player" v-if="thisPlayer === undefined || players.length > 1">
       <div v-for="(otherPlayer, index) in playersInOrder" :key="otherPlayer.color">
@@ -22,6 +22,10 @@
       :firstForGen="getIsFirstForGen(thisPlayer)"
       :actionLabel="getActionLabel(thisPlayer)"
       :playerIndex="-1" />
+    <template v-if="playerView.game.marsBot">
+      <MarsBotRow :model="playerView.game.marsBot" :showVp="showMarsBotVp" />
+      <MarsBotPanel :model="playerView.game.marsBot" :showVp="showMarsBotVp" />
+    </template>
   </div>
 </template>
 
@@ -30,6 +34,8 @@ import {defineComponent} from 'vue';
 import PlayerInfo from '@/client/components/overview/PlayerInfo.vue';
 import OverviewSettings from '@/client/components/overview/OverviewSettings.vue';
 import OtherPlayer from '@/client/components/OtherPlayer.vue';
+import MarsBotRow from '@/client/components/automa/MarsBotRow.vue';
+import MarsBotPanel from '@/client/components/automa/MarsBotPanel.vue';
 import {ViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
 import {ActionLabel} from '@/client/components/overview/ActionLabel';
 import {Phase} from '@/common/Phase';
@@ -67,6 +73,10 @@ export default defineComponent({
     hasPlayers(): boolean {
       return this.players.length > 0;
     },
+    showMarsBotVp(): boolean {
+      // MarsBot is everyone's opponent, so only public VP or the end of the game shows it.
+      return this.playerView.game.gameOptions.showVP === 'all' || this.playerView.game.phase === Phase.END;
+    },
     playersInOrder(): Array<PublicPlayerModel> {
       const players = this.players;
       if (this.thisPlayer === undefined) {
@@ -93,6 +103,8 @@ export default defineComponent({
     PlayerInfo,
     OverviewSettings,
     OtherPlayer,
+    MarsBotRow,
+    MarsBotPanel,
   },
   methods: {
     getIsFirstForGen(player: PublicPlayerModel): boolean {
