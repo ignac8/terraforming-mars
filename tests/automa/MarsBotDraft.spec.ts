@@ -219,6 +219,22 @@ describe('MarsBotDraft', () => {
     });
   }
 
+  it('discards nothing on Brutal when the corporation has a draft priority', () => {
+    [game, human] = testGame(1, {automa: true, draftVariant: true, automaDifficulty: 'brutal'});
+    marsBot = game.automaHooks!.marsBot;
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.CREDICOR)!);
+    human.popWaitingFor();
+    // CrediCor's priority would discard one of the cheaper cards.
+    marsBot.player.draftedCards = [new Mine(), new Algae(), new Algae(), new GanymedeColony()];
+    game.projectDeck.discardPile.length = 0;
+
+    game.automaHooks!.handleResearchPhase();
+
+    const projectCards = marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard));
+    expect(projectCards).has.length(4);
+    expect(game.projectDeck.discardPile).is.empty;
+  });
+
   it('keeps the 4th card for 5 Titan floaters with Colonies and without Venus Next', () => {
     [game, human] = testGame(1, {automa: true, draftVariant: true, expansions: {colonies: true}});
     marsBot = game.automaHooks!.marsBot;
