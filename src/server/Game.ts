@@ -934,12 +934,10 @@ export class Game implements IGame, Logger {
     this.phase = Phase.RESEARCH;
     this.researchedPlayers.clear();
     this.save();
-    const automaDraftHandled = this.automaHooks?.handleResearchPhase() ?? false;
-    if (!automaDraftHandled) {
-      this.players.forEach((player) => {
-        player.runResearchPhase();
-      });
-    }
+    this.automaHooks?.handleResearchPhase();
+    this.players.forEach((player) => {
+      player.runResearchPhase();
+    });
   }
 
   private gotoDraftPhase(): void {
@@ -1091,7 +1089,7 @@ export class Game implements IGame, Logger {
       player.trThisGeneration = 0;
     });
 
-    if (this.gameOptions.draftVariant && this.automaHooks === undefined) {
+    if (this.gameOptions.draftVariant) {
       this.gotoDraftPhase();
     } else {
       this.gotoResearchPhase();
@@ -2121,7 +2119,12 @@ export class Game implements IGame, Logger {
     } else if (game.phase === Phase.DRAFTING) {
       newStandardDraft(game).restoreDraft();
     } else if (game.phase === Phase.RESEARCH) {
-      game.gotoResearchPhase();
+      // TODO: Remove after 2027-03-01. A MarsBot draft used to be saved as a research phase with nothing drafted.
+      if (game.automaHooks?.isResearchDraftMissing() === true) {
+        game.gotoDraftPhase();
+      } else {
+        game.gotoResearchPhase();
+      }
     } else if (game.phase === Phase.PRODUCTION) {
       if (game.gameIsOver() && game.isDoneWithFinalProduction()) {
         game.takeNextFinalGreeneryAction();

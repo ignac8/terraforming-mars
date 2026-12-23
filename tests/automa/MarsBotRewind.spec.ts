@@ -34,8 +34,8 @@ describe('Rewinding a MarsBot game', () => {
   let db: SnapshotDatabase;
   let game: IGame;
   let player: TestPlayer;
-  // The second generation's research save, which comes before MarsBot's draft deals.
-  let research: number;
+  // The save of the second generation's first draft round.
+  let deal: number;
   // The cards the first draft round of that generation offered.
   let firstPile: Array<CardName>;
   // Where the random generator stood when that pile was offered.
@@ -54,12 +54,12 @@ describe('Rewinding a MarsBot game', () => {
     player.heat = 40;
     player.takeAction();
     choose(player, 'Pass for this generation');
-    expect(game.phase).eq(Phase.RESEARCH);
-    research = game.lastSaveId - 1;
+    expect(game.phase).eq(Phase.DRAFTING);
+    deal = game.lastSaveId - 1;
     firstPile = offered(player);
     firstSeed = game.rng.serialize();
     // Every draft pick, against MarsBot's random ones, then the buy.
-    while (cast(player.getWaitingFor(), SelectCard).title.toString().startsWith('Draft round')) {
+    while (game.phase === Phase.DRAFTING) {
       player.process({type: 'card', cards: [offered(player)[0]]});
     }
     player.process({type: 'card', cards: []});
@@ -74,7 +74,7 @@ describe('Rewinding a MarsBot game', () => {
   });
 
   it('offers the same first draft pile again with the same cards', async () => {
-    const restored = await rewindGame(game, player, research, 'same');
+    const restored = await rewindGame(game, player, deal, 'same');
 
     expect(offered(restored.getPlayerById(player.id))).deep.eq(firstPile);
     expect(restored.rng.serialize()).deep.eq(firstSeed);
@@ -95,7 +95,7 @@ describe('Rewinding a MarsBot game', () => {
 
   it("brings back the moves an earlier rewind undid, MarsBot's draft picks with them", async () => {
     // The first rewind undid the draft and both conversions.
-    const first = await rewindGame(game, player, research, 'same');
+    const first = await rewindGame(game, player, deal, 'same');
     const mismatches = await rebuilds('mismatch');
     const saved = structuredClone(rows()[convert]);
 

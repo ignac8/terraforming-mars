@@ -11,6 +11,7 @@ import {IProjectCard} from '../../src/server/cards/IProjectCard';
 import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
 import {CardName} from '../../src/common/cards/CardName';
 import {formatMessage} from '../TestingUtils';
+import {EarthCatapult} from '../../src/server/cards/base/EarthCatapult';
 
 function createAutomaGameWithDraft(): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -20,6 +21,12 @@ function createAutomaGameWithDraft(): {game: IGame, human: TestPlayer, marsBot: 
     draftVariant: true,
   });
   return {game, human, marsBot: game.automaHooks!.marsBot};
+}
+
+/** Drops what the human is asked and starts the research draft. */
+function startDraft(game: IGame, human: TestPlayer) {
+  human.popWaitingFor();
+  (game as Game)['gotoDraftPhase']();
 }
 
 function createAutomaGameNoDraft(): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
@@ -44,10 +51,10 @@ describe('MarsBot Draft Variant', () => {
   describe('Draft research phase', () => {
     it('draft presents SelectCard to human player', () => {
       const {game, human} = createAutomaGameWithDraft();
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
       // Human should be waiting for a SelectCard (draft round 1)
-      const waitingFor = human.getWaitingFor();
+      const waitingFor = human.popWaitingFor();
       expect(waitingFor).to.not.be.undefined;
       // The waitingFor should be a SelectCard with 4 cards
       expect(waitingFor).to.be.instanceOf(SelectCard);
@@ -55,48 +62,48 @@ describe('MarsBot Draft Variant', () => {
 
     it('draft round 1 offers 4 cards', () => {
       const {game, human} = createAutomaGameWithDraft();
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
-      const waitingFor = human.getWaitingFor() as SelectCard<IProjectCard>;
+      const waitingFor = human.popWaitingFor() as SelectCard<IProjectCard>;
       expect(waitingFor.cards.length).to.eq(4);
     });
 
     it('after picking 1 card, next round offers 3 cards (swapped pile)', () => {
       const {game, human} = createAutomaGameWithDraft();
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
-      const round1 = human.getWaitingFor() as SelectCard<IProjectCard>;
+      const round1 = human.popWaitingFor() as SelectCard<IProjectCard>;
       const firstCard = round1.cards[0];
 
       round1.cb([firstCard]);
 
-      const round2 = human.getWaitingFor() as SelectCard<IProjectCard>;
+      const round2 = human.popWaitingFor() as SelectCard<IProjectCard>;
       expect(round2).to.not.be.undefined;
       expect(round2.cards.length).to.eq(3);
     });
 
-    it('after 4 rounds of picking, human has buy phase', () => {
+    it('after 3 rounds of picking, human has buy phase', () => {
       const {game, human} = createAutomaGameWithDraft();
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
-      for (let round = 0; round < 4; round++) {
-        const selectCard = human.getWaitingFor() as SelectCard<IProjectCard>;
+      for (let round = 0; round < 3; round++) {
+        const selectCard = human.popWaitingFor() as SelectCard<IProjectCard>;
         expect(selectCard).to.not.be.undefined;
         expect(selectCard.cards.length).to.eq(4 - round);
         selectCard.cb([selectCard.cards[0]]);
       }
 
-      // After 4 rounds, human should be in buy phase (ChooseCards / SelectCard)
-      const buyPhase = human.getWaitingFor();
-      expect(buyPhase).to.not.be.undefined;
+      // After 3 rounds, the 4th card comes by itself and the human buys
+      const buyPhase = human.popWaitingFor() as SelectCard<IProjectCard>;
+      expect(buyPhase.cards.length).to.eq(4);
     });
 
     it('MarsBot gets 4 drafted cards → 3 kept + 1 bonus = 4 action deck', () => {
       const {game, human, marsBot} = createAutomaGameWithDraft();
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
-      for (let round = 0; round < 4; round++) {
-        const selectCard = human.getWaitingFor() as SelectCard<IProjectCard>;
+      for (let round = 0; round < 3; round++) {
+        const selectCard = human.popWaitingFor() as SelectCard<IProjectCard>;
         selectCard.cb([selectCard.cards[0]]);
       }
 
@@ -106,10 +113,10 @@ describe('MarsBot Draft Variant', () => {
     });
 
     it('project deck reduces by 8 cards (two piles of 4)', () => {
-      const {game} = createAutomaGameWithDraft();
+      const {game, human} = createAutomaGameWithDraft();
       const deckSizeBefore = game.projectDeck.drawPile.length;
 
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
       const totalDrawn = deckSizeBefore - game.projectDeck.drawPile.length;
       expect(totalDrawn).to.eq(8);
@@ -119,10 +126,10 @@ describe('MarsBot Draft Variant', () => {
       const {game, human} = createAutomaGameWithDraft();
       const discardBefore = game.projectDeck.discardPile.length;
 
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
-      for (let round = 0; round < 4; round++) {
-        const selectCard = human.getWaitingFor() as SelectCard<IProjectCard>;
+      for (let round = 0; round < 3; round++) {
+        const selectCard = human.popWaitingFor() as SelectCard<IProjectCard>;
         selectCard.cb([selectCard.cards[0]]);
       }
 
@@ -134,10 +141,10 @@ describe('MarsBot Draft Variant', () => {
       const {game, human, marsBot} = createAutomaGameWithDraft();
       marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SATURN_SYSTEMS)!);
       game.gameLog.length = 0;
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
-      for (let round = 0; round < 4; round++) {
-        const selectCard = human.getWaitingFor() as SelectCard<IProjectCard>;
+      for (let round = 0; round < 3; round++) {
+        const selectCard = human.popWaitingFor() as SelectCard<IProjectCard>;
         selectCard.cb([selectCard.cards[0]]);
       }
 
@@ -150,10 +157,10 @@ describe('MarsBot Draft Variant', () => {
 
     it("does not log MarsBot's picks without a draft priority", () => {
       const {game, human} = createAutomaGameWithDraft();
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
-      for (let round = 0; round < 4; round++) {
-        const selectCard = human.getWaitingFor() as SelectCard<IProjectCard>;
+      for (let round = 0; round < 3; round++) {
+        const selectCard = human.popWaitingFor() as SelectCard<IProjectCard>;
         selectCard.cb([selectCard.cards[0]]);
       }
 
@@ -164,12 +171,13 @@ describe('MarsBot Draft Variant', () => {
 
     it('swapped piles mean the human sees the other pile each round', () => {
       const {game, human} = createAutomaGameWithDraft();
-      game.gotoResearchPhase();
+      startDraft(game, human);
 
-      const round1Cards = [...(human.getWaitingFor() as SelectCard<IProjectCard>).cards];
-      (human.getWaitingFor() as SelectCard<IProjectCard>).cb([round1Cards[0]]);
+      const round1 = human.popWaitingFor() as SelectCard<IProjectCard>;
+      const round1Cards = [...round1.cards];
+      round1.cb([round1Cards[0]]);
 
-      const round2Cards = [...(human.getWaitingFor() as SelectCard<IProjectCard>).cards];
+      const round2Cards = [...(human.popWaitingFor() as SelectCard<IProjectCard>).cards];
       expect(round2Cards).has.length(3);
       expect(round2Cards.filter((card) => round1Cards.includes(card))).is.empty;
     });
@@ -192,13 +200,121 @@ describe('MarsBot Draft Variant', () => {
     });
   });
 
-  describe('Draft disabled in automa mode', () => {
-    it('standard draft phase is bypassed for automa', () => {
-      const {game} = createAutomaGameWithDraft();
+  describe('A new generation', () => {
+    it('starts with the draft', () => {
+      const {game, human} = createAutomaGameWithDraft();
+      human.popWaitingFor();
 
       (game as Game)['startGeneration']();
 
-      expect(game.phase).to.eq(Phase.RESEARCH);
+      expect(game.phase).to.eq(Phase.DRAFTING);
+    });
+  });
+
+  describe('Like the players draft', () => {
+    /** Takes the first card offered in every round, and returns how many each round offered. */
+    function draft(game: IGame, human: TestPlayer): Array<number> {
+      const offered: Array<number> = [];
+      while (game.phase === Phase.DRAFTING) {
+        const input = human.popWaitingFor() as SelectCard<IProjectCard>;
+        offered.push(input.cards.length);
+        input.cb([input.cards[0]]);
+      }
+      return offered;
+    }
+
+    it('shows the cards at their discounted cost', () => {
+      const {game, human} = createAutomaGameWithDraft();
+      human.playedCards.push(new EarthCatapult());
+      startDraft(game, human);
+
+      const input = human.popWaitingFor() as SelectCard<IProjectCard>;
+
+      expect(input.toModel(human).cards.map((card) => card.calculatedCost))
+        .deep.eq(input.cards.map((card) => Math.max(0, card.cost - 2)));
+    });
+
+    it('shows the picks as drafted during the draft', () => {
+      const {game, human} = createAutomaGameWithDraft();
+      startDraft(game, human);
+      const input = human.popWaitingFor() as SelectCard<IProjectCard>;
+      const picked = input.cards[0];
+
+      input.cb([picked]);
+
+      expect(human.draftedCards).deep.eq([picked]);
+    });
+
+    for (const run of [
+      {cardsLeft: 0, expected: {offered: [], bought: 0}},
+      {cardsLeft: 1, expected: {offered: [], bought: 0}},
+      {cardsLeft: 2, expected: {offered: [1], bought: 1}},
+      {cardsLeft: 5, expected: {offered: [2], bought: 2}},
+      {cardsLeft: 7, expected: {offered: [3, 2], bought: 3}},
+    ] as const) {
+      it('drafts from a nearly empty deck ' + JSON.stringify(run), () => {
+        const {game, human} = createAutomaGameWithDraft();
+        game.projectDeck.drawPile.length = run.cardsLeft;
+        game.projectDeck.discardPile.length = 0;
+        startDraft(game, human);
+
+        const offered = draft(game, human);
+
+        const bought = (human.popWaitingFor() as SelectCard<IProjectCard>).cards.length;
+        expect({offered, bought}).deep.eq(run.expected);
+      });
+    }
+
+    for (const run of [
+      {picks: 1, expected: Phase.DRAFTING},
+      {picks: 3, expected: Phase.RESEARCH},
+    ] as const) {
+      it('continues where it was after a reload ' + JSON.stringify(run), () => {
+        const {game, human} = createAutomaGameWithDraft();
+        game.generation = 2;
+        let saved = game.serialize();
+        game.save = () => {
+          saved = game.serialize();
+          return Promise.resolve();
+        };
+        startDraft(game, human);
+        for (let i = 0; i < run.picks; i++) {
+          const input = human.popWaitingFor() as SelectCard<IProjectCard>;
+          input.cb([input.cards[0]]);
+        }
+        /* Takes the first card offered until the buy step, and returns what both sides end up with. */
+        function finish(g: IGame) {
+          const player = g.players[0];
+          const offered = [];
+          while (g.phase === Phase.DRAFTING) {
+            const input = player.getWaitingFor() as SelectCard<IProjectCard>;
+            player.clearWaitingFor();
+            offered.push(input.cards.map((card) => card.name));
+            input.cb([input.cards[0]]);
+          }
+          return {
+            offered,
+            bought: (player.getWaitingFor() as SelectCard<IProjectCard>).cards.map((card) => card.name),
+            actionDeck: g.automaHooks!.marsBot.actionDeck.cards.map((card) => card.name),
+          };
+        }
+
+        const reloaded = Game.deserialize(JSON.parse(JSON.stringify(saved)));
+
+        expect(reloaded.phase).eq(run.expected);
+        expect(finish(reloaded)).deep.eq(finish(game));
+      });
+    }
+
+    it('starts the draft of a game saved with nothing drafted', () => {
+      const {game} = createAutomaGameWithDraft();
+      game.generation = 2;
+      game.phase = Phase.RESEARCH;
+
+      const reloaded = Game.deserialize(JSON.parse(JSON.stringify(game.serialize())));
+
+      expect(reloaded.phase).eq(Phase.DRAFTING);
+      expect(reloaded.players[0].getWaitingFor()).is.not.undefined;
     });
   });
 });

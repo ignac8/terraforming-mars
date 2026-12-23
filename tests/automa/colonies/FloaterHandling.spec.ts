@@ -1,3 +1,4 @@
+import {Game} from '../../../src/server/Game';
 import {expect} from 'chai';
 import {testGame} from '../../TestGame';
 import {AutomaGameHooks} from '../../../src/server/automa/AutomaGameHooks';
@@ -174,10 +175,11 @@ describe('FloaterHandling', () => {
       const [game, human] = testGame(1, {automa: true, expansions: {colonies: true}, draftVariant: true, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       marsBot.shippingBoard.add(ColonyName.TITAN, 5);
+      human.popWaitingFor();
 
-      game.gotoResearchPhase();
-      for (let round = 0; round < 4; round++) {
-        const selectCard = cast(human.getWaitingFor(), SelectCard<IProjectCard>);
+      (game as Game)['gotoDraftPhase']();
+      for (let round = 0; round < 3; round++) {
+        const selectCard = cast(human.popWaitingFor(), SelectCard<IProjectCard>);
         selectCard.cb([selectCard.cards[0]]);
       }
 
