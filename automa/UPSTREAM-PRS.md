@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-23, after #8880, #8883 and #8884 merged.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-23, after #8880, #8883, #8884 and #8885 merged.
 
 ## Merged
 
@@ -85,6 +85,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-23, after
 | [#8880](https://github.com/terraforming-mars/terraforming-mars/pull/8880) | `colony-dealer-restore`: a loaded game's unused colony tiles come from its own list. kberg rewrote `colonyPool()` before merging (2026-12-23), and automa took his lines whole |
 | [#8883](https://github.com/terraforming-mars/terraforming-mars/pull/8883) | `marsbot-goal-texts`: four MarsBot milestone and award texts, among them Architect (City track) and Investor (Earth track) (merged 2026-12-23). No automa divergence |
 | [#8884](https://github.com/terraforming-mars/terraforming-mars/pull/8884) | `delegate-spaces-need-delegates`: a delegate space needs that many delegates in reserve, Kaguya Tech and Frontier Town included (merged 2026-12-23). MarsBot's exemption is a `hasDelegatesFor` override in `MarsBoard.ts` on automa. Automa's and tournament's own tests are in `SendDelegateToAreaReserve.spec.ts` |
+| [#8885](https://github.com/terraforming-mars/terraforming-mars/pull/8885) | `polish-gain-loss-logs`: Polish texts for three gain and loss log lines (merged 2026-12-23). Automa also has the MarsBot and Splice forms |
 
 ## Open
 
@@ -126,7 +127,7 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | [#8827](https://github.com/terraforming-mars/terraforming-mars/pull/8827) | `marsbot-stock` | `MarsBotStock`, M€ only. Colony storage and the corporation card's plants come with fork #116 and #117 | See Remaining phases |
 | [#8829](https://github.com/terraforming-mars/terraforming-mars/pull/8829) | `marsbot-break-tie` | Proposal: break MarsBot's ties on `MarsBot`, not `Game`. No fork PR waits for it | None |
 | [#8882](https://github.com/terraforming-mars/terraforming-mars/pull/8882) | `milestone-claim-marks` | A small raised ✓ on milestone scores that can be claimed, in kberg's form. Approved 2026-12-23 | MarsBot's bronze box has no number and keeps a full-size ✓ or ✗. Its `<p>` stays on one line until the squash is merged into automa, or the merge conflicts |
-| [#8885](https://github.com/terraforming-mars/terraforming-mars/pull/8885) | `polish-gain-loss-logs` | Polish texts for three gain and loss log lines | Automa also has the MarsBot and Splice forms |
+| [#8886](https://github.com/terraforming-mars/terraforming-mars/pull/8886) | `vitor-initial-action` | Vitor's first action is skipped in a loaded game once all awards are funded | None. Automa and tournament have the same commit, so change both if the PR changes |
 
 ### Held on the fork
 
