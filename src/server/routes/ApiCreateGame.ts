@@ -185,6 +185,16 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   if (gameOptions.automa) {
     AutomaGameSetup.sanitizeGameOptions(gameOptions);
   }
+  if (gameOptions.automa && gameOptions.customMA !== undefined) {
+    // Game setup would silently swap these for random ones, overriding the player's picks.
+    const unsupported = [
+      ...gameOptions.customMA.milestones.filter((name) => !AutomaGameSetup.supportsMilestone(name, gameOptions)),
+      ...gameOptions.customMA.awards.filter((name) => !AutomaGameSetup.supportsAward(name, gameOptions)),
+    ];
+    if (unsupported.length > 0) {
+      throw RouteError.badRequest('MarsBot can\'t play these milestones and awards: ' + unsupported.join(', '));
+    }
+  }
 
   if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {
     const serialized = await Database.getInstance().getGameVersion(gameOptions.clonedGamedId, 0);

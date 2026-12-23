@@ -5,7 +5,6 @@ import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {EXPANSIONS} from '@/common/cards/GameModule';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
-import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
@@ -68,9 +67,6 @@ export class AutomaGameSetup {
     gameOptions.draftVariant = false;
     gameOptions.initialDraftVariant = false;
     gameOptions.preludeDraftVariant = false;
-    gameOptions.randomMA = RandomMAOptionType.NONE;
-    gameOptions.modularMA = false;
-    gameOptions.customMA = undefined;
     gameOptions.escapeVelocity = undefined;
     gameOptions.twoCorpsVariant = false;
   }
@@ -93,8 +89,7 @@ export class AutomaGameSetup {
   /**
    * The Milestones & Awards expansion's milestones that rulebook C (p.13-14) gives MarsBot a rule for.
    *
-   * Its Terraformer is "NOT SUPPORTED AGAINST THE AUTOMA" (C p.14). They are listed by name, so a new
-   * milestone is not dealt against MarsBot until it is added here.
+   * Listed by name, so a new milestone is not dealt against MarsBot until it is added here.
    */
   private static readonly MODULAR_MILESTONES: ReadonlyArray<MilestoneName> = [
     'Briber', 'Builder7', 'Coastguard', 'Diversifier', 'Ecologist', 'Energizer', 'Engineer', 'Farmer',
@@ -116,16 +111,11 @@ export class AutomaGameSetup {
   /**
    * Whether MarsBot can play against a milestone in this game.
    *
-   * The automa rules cover the milestones of the maps with a MarsBot board, of the Milestones & Awards
-   * expansion and of Venus Next. A few of those still need an expansion that isn't in play:
+   * On top of what the automa rules cover:
    *
-   * - Trader: MarsBot needs space 2 on its Venus track (rulebook C p.14 and, for Utopia Planitia, p.10),
-   *   which never moves without Venus Next, while you can still meet it. The designers haven't ruled on
-   *   this; Nick Shaw's advice for milestones and awards that don't fit is "just swap them out for
-   *   different ones" (BGG thread 3781613, article 48285468).
-   * - Planetologist: without Venus Next MarsBot can still claim it on its other tracks, while you
-   *   practically can't without Venus tags. This is our reading. Fryxen's "can be used normally"
-   *   (BGG thread 3242831, article 43755615) rules on games between players, not against MarsBot.
+   * - Trader needs Venus Next, because MarsBot needs space 2 on its Venus track (rulebook C, p.14).
+   * - Planetologist needs Venus Next, because without Venus tags only MarsBot can practically claim it
+   *   (our reading).
    * - Lobbyist needs Turmoil.
    */
   public static supportsMilestone(name: MilestoneName, gameOptions: GameOptions): boolean {
