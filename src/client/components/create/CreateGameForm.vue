@@ -18,7 +18,7 @@
           <div class="create-game-page-column">
             <h4 v-i18n>Expansions</h4>
 
-            <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" :disabled="automa" v-model="allOfficialExpansions">
+            <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" :disabled="automa && marsBotBlocksOfficialExpansion" v-model="allOfficialExpansions">
             <label for="allOfficialExpansions-checkbox">
               <span v-i18n>All</span>
             </label>
@@ -697,7 +697,7 @@ export default defineComponent({
       this.expansions.turmoil = value;
       this.expansions.prelude2 = value;
       this.expansions.promo = value;
-      this.solarPhaseOption = value;
+      this.solarPhaseOption = value && !this.automa;
     },
     'expansions.venus': function(value: boolean) {
       this.solarPhaseOption = value && !this.automa;
@@ -802,6 +802,10 @@ export default defineComponent({
     },
     wikiUrls(): typeof RULEBOOK_URLS & typeof WIKI_URLS {
       return {...RULEBOOK_URLS, ...WIKI_URLS};
+    },
+    /** True while MarsBot holds some official expansion off. */
+    marsBotBlocksOfficialExpansion(): boolean {
+      return OFFICIAL_EXPANSIONS.some((expansion) => this.isSetByMarsBot(expansion));
     },
     /**
      * The game settings, as they'd be sent to the server.
