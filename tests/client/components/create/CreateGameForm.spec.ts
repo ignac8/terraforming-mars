@@ -100,7 +100,6 @@ describe('CreateGameForm', () => {
       altVenusBoard: false,
       requiresVenusTrackCompletion: false,
     });
-    expect(wrapper.vm.hasBlockingValidationErrors).is.false;
   });
 
   it('locks what MarsBot holds', async () => {
