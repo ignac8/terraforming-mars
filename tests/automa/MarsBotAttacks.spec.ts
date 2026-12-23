@@ -202,6 +202,15 @@ describe('Cards that attack MarsBot', () => {
     });
   }
 
+  it('opens no storage area when the M€ supply pays a removal alone', () => {
+    play(CardName.SABOTAGE);
+
+    cast(player.popWaitingFor(), OrOptions).options[0].cb();
+    runAllActions(game);
+
+    expect(marsBot.shippingBoard.serialize()).deep.eq({});
+  });
+
   it('splits a steal that is not mandatory between the M€ supply and colony storage', () => {
     marsBot.megacredits = 2;
     marsBot.shippingBoard.add(ColonyName.LUNA, 2);
