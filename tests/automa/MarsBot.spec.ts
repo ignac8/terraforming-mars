@@ -575,4 +575,35 @@ describe('MarsBot', () => {
 
     expect(botColonyCount(marsBot)).eq(before);
   });
+
+  // Energy is track 4 on Tharsis
+  for (const run of [
+    {
+      colonies: true,
+      secondTradeFleet: false,
+      expected: {
+        shippingBoard: {[ColonyName.LUNA]: 2},
+        trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}, {trackIndex: 4, position: 9, cubeType: 'white'}],
+      },
+    },
+    {
+      colonies: true,
+      secondTradeFleet: true,
+      expected: {shippingBoard: {[ColonyName.LUNA]: 2}, trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}]},
+    },
+    {colonies: false, secondTradeFleet: false, expected: {shippingBoard: undefined, trackCubes: undefined}},
+  ] as const) {
+    it("sends the client MarsBot's Colonies pieces, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: {colonies: run.colonies}});
+      marsBot.hasSecondTradeFleet = run.secondTradeFleet;
+      if (run.colonies) {
+        marsBot.shippingBoard.add(ColonyName.LUNA, 2);
+        marsBot.colonyCubePositions = new Set(['4:8']);
+      }
+
+      const model = marsBot.toModel();
+
+      expect({shippingBoard: model.shippingBoard, trackCubes: model.trackCubes}).deep.eq(run.expected);
+    });
+  }
 });

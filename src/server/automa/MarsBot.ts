@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {CubeType, DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
@@ -626,8 +626,27 @@ export class MarsBot implements IMarsBot {
       globalParameterSteps: this.player.globalParameterSteps,
       vpByGeneration: this.vpByGeneration,
     };
+    this.addColoniesToModel(model);
     this.addCorpToModel(model);
     return model;
+  }
+
+  /** Adds the Colonies pieces to `model`: the Shipping Board, and the colony and Trade Fleet cubes still on the tracks. */
+  private addColoniesToModel(model: MarsBotModel): void {
+    if (this.shippingBoard.storage.size > 0) {
+      model.shippingBoard = this.shippingBoard.serialize();
+    }
+    const cubes: Array<{trackIndex: number, position: number, cubeType: CubeType}> = Array.from(this.colonyCubePositions, (key) => {
+      const [trackIndex, position] = key.split(':').map(Number);
+      return {trackIndex, position, cubeType: 'black'};
+    });
+    const energyTrack = this.marsBotBoard.tagToTrack[Tag.POWER];
+    if (this.game.gameOptions.expansions.colonies && !this.hasSecondTradeFleet && energyTrack !== undefined) {
+      cubes.push({trackIndex: energyTrack, position: 9, cubeType: 'white'});
+    }
+    if (cubes.length > 0) {
+      model.trackCubes = cubes;
+    }
   }
 
   /** Adds MarsBot's corporation to `model`, its cubes next to any already on the tracks. */
