@@ -8,6 +8,8 @@ import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
 import {Pioneer} from '@/server/milestones/arabiaTerra/Pioneer';
 import {Constructor} from '@/server/awards/modular/Constructor';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {HELLAS_MARSBOT_BOARD} from '@/server/automa/boards/HellasMarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
@@ -38,6 +40,16 @@ describe('AutomaGameSetup', () => {
       expect(game.automaHooks!.marsBot.marsBotBoard.definitions).eq(run.expected);
     });
   }
+
+  it('leaves Mons Insurance out of the corporations, even when picked by hand', () => {
+    const [game, human] = testGame(1, {
+      automa: true,
+      customCorporationsList: [CardName.MONS_INSURANCE, CardName.CREDICOR, CardName.ECOLINE],
+    });
+
+    const corporations = [...game.corporationDeck.drawPile, ...human.dealtCorporationCards].map(toName);
+    expect(corporations).to.have.members([CardName.CREDICOR, CardName.ECOLINE]);
+  });
 
   it('keeps what MarsBot owns when the game is loaded', () => {
     const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});

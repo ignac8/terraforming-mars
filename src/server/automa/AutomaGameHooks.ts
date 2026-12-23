@@ -2,6 +2,7 @@ import {PlayerId} from '@/common/Types';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {IGame} from '@/server/IGame';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IColony} from '@/server/colonies/IColony';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
@@ -173,6 +174,12 @@ export class AutomaGameHooks {
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
     this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
+  }
+
+  // ---- Client model ----
+
+  public toModel(): MarsBotModel {
+    return this.marsBot.toModel();
   }
 
   // ---- Save and restore ----
