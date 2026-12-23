@@ -8,6 +8,7 @@ import {MarsBot} from '@/server/automa/MarsBot';
 import {IActionCard} from '@/server/cards/ICard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {Ants} from '@/server/cards/base/Ants';
+import {FloatingRefinery} from '@/server/cards/prelude2/FloatingRefinery';
 import {Predators} from '@/server/cards/base/Predators';
 import {Tardigrades} from '@/server/cards/base/Tardigrades';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
@@ -196,6 +197,16 @@ describe('Cards that attack MarsBot', () => {
       expect(card.resourceCount).eq(1);
     });
   }
+
+  it("does not offer Floating Refinery MarsBot's M€ for the floaters it spends itself", () => {
+    const card = new FloatingRefinery();
+
+    const choice = act(card);
+
+    expect(choice).is.undefined;
+    expect(card.resourceCount).eq(1);
+    expect(marsBot.megacredits).eq(10);
+  });
 
   it('cannot take a card resource when MarsBot has no M€ and stores none', () => {
     marsBot.megacredits = 0;
