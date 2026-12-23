@@ -1434,7 +1434,7 @@ export class Game implements IGame, Logger {
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
-    this.automaHooks?.handleTilePlaced(player, space);
+    this.automaHooks?.handleTilePlaced(player, tile.tileType, space);
 
     if (initialTileType !== undefined) {
       AresHandler.ifAres(this, () => {

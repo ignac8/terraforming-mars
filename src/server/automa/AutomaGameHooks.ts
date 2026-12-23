@@ -1,6 +1,7 @@
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
+import {TileType} from '@/common/TileType';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {Space} from '@/server/boards/Space';
@@ -131,11 +132,16 @@ export class AutomaGameHooks {
 
   // ---- Tiles and global parameters ----
 
-  /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
-  public handleTilePlaced(player: IPlayer, space: Space): void {
+  /**
+   * Called when either side places a tile on `space`.
+   *
+   * Resolves a hex whose bonus costs M€ when MarsBot placed it, then tells MarsBot's corporation.
+   */
+  public handleTilePlaced(player: IPlayer, tileType: TileType, space: Space): void {
     if (player.isMarsBot) {
       this.marsBot.turnResolver.tilePlacer.resolveSpecialHex(space);
     }
+    this.marsBot.corp?.onTilePlaced?.(this.marsBot, player.isMarsBot, tileType, space);
   }
 
   /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */

@@ -282,6 +282,7 @@ export class MarsBot implements IMarsBot {
   public placeNeuralInstance(space: Space): void {
     this.game.simpleAddTile(this.player, space, {tileType: TileType.NEURAL_INSTANCE});
     this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
+    this.game.automaHooks?.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
     this.neuralInstanceSpace = space;
   }
 

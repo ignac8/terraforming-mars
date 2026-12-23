@@ -456,4 +456,29 @@ describe('AutomaGameHooks', () => {
 
     expect(marsBot.megacredits).eq(6);
   });
+
+  for (const run of [
+    {placer: 'human', expected: {megacredits: 2, eventTrack: 0}},
+    {placer: 'MarsBot', expected: {megacredits: 0, eventTrack: 2}}, // the advance icon on space 1
+  ] as const) {
+    it('tells the corp about a tile, ' + JSON.stringify(run), () => {
+      marsBot.corp = newCorp(CardName.THARSIS_REPUBLIC);
+      const player = run.placer === 'human' ? human : marsBot.player;
+
+      game.addCity(player, game.board.getAvailableSpacesOnLand(player)[0]);
+
+      expect({megacredits: marsBot.megacredits, eventTrack: marsBot.marsBotBoard.trackPosition(Tag.EVENT)}).deep.eq(run.expected);
+    });
+  }
+
+  it('tells the corp about the Neural Instance tile', () => {
+    marsBot.corp = newCorp(CardName.PHILARES);
+    const [space] = game.board.getAvailableSpacesOnLand(human);
+    game.simpleAddTile(human, space, {tileType: TileType.CITY});
+    const [neighbor] = game.board.getAvailableSpacesOnLand(human).filter((s) => game.board.getAdjacentSpaces(s).includes(space));
+
+    marsBot.placeNeuralInstance(neighbor);
+
+    expect(marsBot.getCorpState('scienceResources')).eq(1);
+  });
 });
