@@ -204,9 +204,14 @@ export abstract class Board {
     return AresHandler.canPayProduction(player, additionalCosts.production);
   }
 
+  /** True when `player`'s reserve covers the delegates on `space`, collected `multiplier` times. */
+  public hasDelegatesFor(player: IPlayer, space: Space, multiplier: number = 1): boolean {
+    const delegates = space.bonus.filter((bonus) => bonus === SpaceBonus.DELEGATE).length * multiplier;
+    const turmoil = player.game.turmoil;
+    return turmoil === undefined || delegates <= turmoil.delegateReserve.get(player);
+  }
+
   public getAvailableSpacesOnLand(player: IPlayer, canAffordOptions?: CanAffordOptions, subjectToHazardAdjacency: boolean = true): ReadonlyArray<Space> {
-    // MarsBot never collects placement bonuses.
-    const availableDelegates = player.isMarsBot ? undefined : player.game.turmoil?.delegateReserve.get(player);
     // Does this also apply to cove spaces?
     const landSpaces = this.getSpaces(SpaceType.LAND).filter((space) => {
       // A space is available if it doesn't have a player marker on it, or it belongs to |player|
@@ -232,8 +237,7 @@ export abstract class Board {
         return false;
       }
 
-      // A delegate bonus can't be skipped, so the player needs a delegate for each one.
-      if (availableDelegates !== undefined && space.bonus.filter((bonus) => bonus === SpaceBonus.DELEGATE).length > availableDelegates) {
+      if (!this.hasDelegatesFor(player, space, canAffordOptions?.bonusMultiplier)) {
         return false;
       }
 
