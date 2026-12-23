@@ -342,10 +342,12 @@ describe('MarsBotDraftResolver', () => {
   });
 
   describe('rankForInitialDraft', () => {
+    const buildingFirst: MarsBotDraftPriority = {type: 'tags', tags: [Tag.BUILDING]};
+
     for (const run of [
       // Without a priority: the most tags, then the highest cost.
       {priority: undefined, expected: [buildingAndSpaceCard, spaceCard, buildingCard]},
-      {priority: {type: 'tags', tags: [Tag.BUILDING]}, expected: [buildingAndSpaceCard, buildingCard, spaceCard]},
+      {priority: buildingFirst, expected: [buildingAndSpaceCard, buildingCard, spaceCard]},
       {priority: {type: 'mostExpensive'}, expected: [buildingAndSpaceCard, spaceCard, buildingCard]},
     ] as const) {
       it('ranks the cards, priority first ' + JSON.stringify(run.priority), () => {

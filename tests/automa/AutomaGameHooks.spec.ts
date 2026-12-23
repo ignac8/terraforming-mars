@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {definedOrThrow} from '@/common/utils/utils';
+import {definedOrThrow, asArray} from '@/common/utils/utils';
 import {SerializedGame} from '@/server/SerializedGame';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {CrediCor} from '@/server/cards/corporation/CrediCor';
@@ -58,7 +58,7 @@ describe('AutomaGameHooks', () => {
   function newCorpGame(corp: CardName, options: Partial<TestGameOptions>): Array<CardName> {
     const excluded: Array<CardName> = [];
     MarsBotCorps.choose = (humanCorp) => {
-      excluded.push(humanCorp);
+      excluded.push(...asArray(humanCorp));
       return newCorp(corp);
     };
     [game, human] = testGame(1, {automa: true, ...options});
