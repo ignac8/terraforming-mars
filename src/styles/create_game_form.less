@@ -85,6 +85,13 @@
   padding: 20px 10px;
 }
 
+// Multiplayer Options with the MarsBot options under them, sharing one column.
+.create-game-page-column-stack {
+  display: flex;
+  flex-flow: column nowrap;
+  min-width: 0;
+}
+
 .create-game-page-column-row {
   display: flex;
   flex-flow: row nowrap;
@@ -131,7 +138,7 @@
 .create-game-page-column input:disabled + label,
 .create-game-page-column input:disabled + label:hover {
   background-color: @grey_850;
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
