@@ -89,6 +89,32 @@ export class AutomaGameHooks {
     return true;
   }
 
+  /** Pays MarsBot 2 M€ instead of the plant production of Amazonis Planitia's temperature bonus. Returns true if handled. */
+  public handleTemperaturePlantBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(2);
+    this.game.log('MarsBot gains 2:r:mc: (temperature plant bonus)');
+    return true;
+  }
+
+  /**
+   * Pays MarsBot 2 M€ instead of the card on a global parameter track (BGG 3358342, 3424237, 3733436).
+   *
+   * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
+   */
+  public handleVenusCardBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    if (!this.marsBot.bonusMcBlocked) {
+      this.marsBot.gainMc(2);
+      this.game.log('MarsBot gains 2 M€ (card bonus)');
+    }
+    return true;
+  }
+
   /**
    * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
    *
@@ -113,7 +139,7 @@ export class AutomaGameHooks {
 
   /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
   public lastSoloGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude, this.game.gameOptions.boardName);
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */

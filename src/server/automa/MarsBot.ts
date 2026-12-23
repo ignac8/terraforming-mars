@@ -131,9 +131,9 @@ export class MarsBot implements IMarsBot {
     return calculateVictoryPoints(this.player, this);
   }
 
-  /** True once the game reaches its generation limit, 20 or 18 with Prelude, which wins it for the bot. */
+  /** True once the game reaches its generation limit, 20 or 18 with Prelude and two more on Amazonis Planitia, which wins it for the bot. */
   public isInstantWin(): boolean {
-    return this.game.generation >= getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return this.game.generation >= getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude, this.game.gameOptions.boardName);
   }
 
   public get destroyedBonusCards(): number {
