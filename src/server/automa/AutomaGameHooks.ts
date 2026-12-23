@@ -1,3 +1,5 @@
+import {PlayerId} from '@/common/Types';
+import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {SerializedAutomaState} from '@/server/SerializedGame';
@@ -57,6 +59,32 @@ export class AutomaGameHooks {
   public handleResearchPhase(): void {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
     this.marsBot.actionDeck.buildResearch();
+  }
+
+  /** Places MarsBot's final greeneries, unless `donePlayers` already holds it, and adds it there. */
+  public handleFinalGreenery(donePlayers: Set<PlayerId>): void {
+    const playerId = this.marsBot.player.id;
+    if (!donePlayers.has(playerId)) {
+      this.marsBot.placeFinalGreeneries();
+      donePlayers.add(playerId);
+    }
+  }
+
+  // ---- Game end ----
+
+  /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
+  public lastSoloGeneration(): number {
+    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+  }
+
+  /** True once Mars is terraformed or the generation limit is reached. */
+  public isGameOver(): boolean {
+    return this.marsBot.isInstantWin() || this.game.marsIsTerraformed();
+  }
+
+  /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
+  public updateVPForGeneration(): void {
+    this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 
   // ---- Save and restore ----

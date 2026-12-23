@@ -64,6 +64,8 @@ export class MarsBot implements IMarsBot {
   public hasSecondTradeFleet: boolean = false;
   /** True when the bot goes first this generation. */
   public goesFirst: boolean = false;
+  /** The bot's VP at the end of each generation. */
+  public vpByGeneration: Array<number> = [];
 
   constructor(
     public readonly game: IGame,
@@ -526,6 +528,9 @@ export class MarsBot implements IMarsBot {
     if (this.temperatureRaises > 0) {
       state.temperatureRaises = this.temperatureRaises;
     }
+    if (this.vpByGeneration.length > 0) {
+      state.vpByGeneration = [...this.vpByGeneration];
+    }
     return state;
   }
 
@@ -551,5 +556,6 @@ export class MarsBot implements IMarsBot {
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
     this.temperatureRaises = state.temperatureRaises ?? 0;
+    this.vpByGeneration = [...state.vpByGeneration ?? []];
   }
 }

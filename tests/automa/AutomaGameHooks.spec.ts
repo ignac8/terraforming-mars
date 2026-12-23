@@ -1,12 +1,15 @@
 import {expect} from 'chai';
 import {Phase} from '@/common/Phase';
+import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE} from '@/common/constants';
 import {Tag} from '@/common/cards/Tag';
 import {toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {Thermalist} from '@/server/awards/Thermalist';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
+import {maxOutOceans, setOxygenLevel, setTemperature} from '../TestingUtils';
 import {setTrack} from './FakeMarsBot';
 
 describe('AutomaGameHooks', () => {
@@ -94,5 +97,66 @@ describe('AutomaGameHooks', () => {
 
     expect(loadedHooks.marsBot.playedProjectCards.map(toName)).deep.eq(marsBot.playedProjectCards.map(toName));
     expect(loadedHooks.getFirstPlayerForActionPhase()).eq(loadedHooks.marsBot.player);
+  });
+
+  // MarsBot counts its Energy track plus 5, and starts on space 0.
+  for (const run of [
+    {heat: 4, expected: {human: 0, marsBot: 5}},
+    {heat: 5, expected: {human: 5, marsBot: 5}},
+    {heat: 6, expected: {human: 5, marsBot: 0}},
+  ]) {
+    it('scores an award between the human and MarsBot, ' + JSON.stringify(run), () => {
+      human.heat = run.heat;
+      game.fundAward(human, new Thermalist());
+
+      expect(human.getVictoryPoints().awards).eq(run.expected.human);
+      expect(marsBot.getVictoryPoints().awards).eq(run.expected.marsBot);
+    });
+  }
+
+  for (const run of [
+    {prelude: false, expected: 20},
+    {prelude: true, expected: 18},
+  ]) {
+    it('ends when the last generation starts, ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, expansions: {prelude: run.prelude}});
+      game.generation = run.expected - 1;
+      skipResearch();
+
+      endTurn(/* pass= */ true);
+
+      expect(game.lastSoloGeneration()).eq(run.expected);
+      expect(game.generation).eq(run.expected);
+      expect(game.phase).eq(Phase.END);
+      expect(game.gameIsOver()).is.true;
+    });
+  }
+
+  it("records MarsBot's VP for each generation", () => {
+    marsBot.actionDeck.cards = [];
+    skipResearch();
+    endTurn(/* pass= */ true);
+
+    expect(marsBot.vpByGeneration).deep.eq([20]);
+  });
+
+  it('places the final greeneries once Mars is terraformed', () => {
+    setTemperature(game, MAX_TEMPERATURE);
+    setOxygenLevel(game, MAX_OXYGEN_LEVEL);
+    maxOutOceans(human);
+    marsBot.actionDeck.cards = [];
+    // The next two spaces of the Plant track are both greeneries.
+    setTrack(marsBot, Tag.PLANT, 4);
+    human.plants = human.plantsNeededForGreenery;
+    skipResearch();
+
+    endTurn(/* pass= */ true);
+    expect(human.getWaitingFor()).is.not.undefined;
+    human.popWaitingFor();
+    game.playerIsDoneWithGame(human);
+
+    expect(game.phase).eq(Phase.END);
+    expect(game.generation).eq(1);
+    expect(game.board.getGreeneries(marsBot.player)).has.length(1);
   });
 });
