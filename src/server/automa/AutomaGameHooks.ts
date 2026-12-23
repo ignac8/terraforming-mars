@@ -38,6 +38,11 @@ export class AutomaGameHooks {
     return this.playersInGenerationOrder[0];
   }
 
+  /** Gets who goes first once the next research phase has switched the turn order. */
+  public nextFirstPlayer(): IPlayer {
+    return this.marsBot.goesFirst ? this.marsBot.humanPlayer : this.marsBot.player;
+  }
+
   /** The human and MarsBot, in the turn order of this generation. */
   public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
     const {player, humanPlayer, goesFirst} = this.marsBot;
@@ -53,7 +58,6 @@ export class AutomaGameHooks {
    */
   public handleResearchPhase(): void {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
-    this.game.log('First player this generation is ${0}', (b) => b.player(this.playersInGenerationOrder[0]));
     this.marsBot.actionDeck.buildResearch();
     this.handleFloaterExtraCard();
   }
@@ -129,6 +133,8 @@ export class AutomaGameHooks {
     if (!this.marsBot.bonusMcBlocked) {
       this.marsBot.gainMc(2);
       this.game.log('MarsBot gains 2 M€ (card bonus)');
+    } else {
+      this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
     }
     return true;
   }
@@ -182,6 +188,7 @@ export class AutomaGameHooks {
   /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
   public handleUnresolvableTerraformingBonus(player: IPlayer): void {
     if (player.isMarsBot) {
+      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
       this.marsBot.turnResolver.failedAction();
     }
   }
