@@ -597,6 +597,7 @@ import {translateText, translateTextWithParams} from '@/client/directives/i18n';
 import ColoniesFilter from '@/client/components/create/ColoniesFilter.vue';
 import GoalButton from '@/client/components/create/goals/GoalButton.vue';
 import {toGameOptions} from '@/client/components/create/goals/conversions';
+import {Pool} from '@/client/components/create/goals/types';
 import {MarsBotGoalFilter} from '@/client/components/automa/MarsBotGoalFilter';
 import {MilestoneName} from '@/common/ma/MilestoneName';
 import {AwardName} from '@/common/ma/AwardName';
@@ -649,7 +650,8 @@ type FormModel = {
 
 type BeforeMarsBot = Pick<CreateGameModel,
   'boards' | 'expansions' | 'solarPhaseOption' | 'politicalAgendasExtension' | 'soloTR' |
-  'fastModeOption' | 'twoCorpsVariant' | 'altVenusBoard' | 'requiresVenusTrackCompletion'>;
+  'fastModeOption' | 'twoCorpsVariant' | 'altVenusBoard' | 'requiresVenusTrackCompletion' |
+  'draftVariant' | 'initialDraft' | 'preludeDraftVariant' | 'randomFirstPlayer'> & {goalPool: Pool};
 
 const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
 
@@ -739,6 +741,11 @@ export default defineComponent({
             twoCorpsVariant: this.twoCorpsVariant,
             altVenusBoard: this.altVenusBoard,
             requiresVenusTrackCompletion: this.requiresVenusTrackCompletion,
+            draftVariant: this.draftVariant,
+            initialDraft: this.initialDraft,
+            preludeDraftVariant: this.preludeDraftVariant,
+            randomFirstPlayer: this.randomFirstPlayer,
+            goalPool: this.goals.random.pool,
           };
         }
         this.applyMarsBotLimits();
@@ -1075,17 +1082,25 @@ export default defineComponent({
       this.draftVariant = false;
       this.initialDraft = false;
       this.preludeDraftVariant = false;
+      this.randomFirstPlayer = false;
+      // Random milestones and awards in a MarsBot game don't draw from the fan maps.
+      if (this.goals.random.pool === 'maps-fan') {
+        this.goals = {...this.goals, random: {...this.goals.random, pool: 'maps'}};
+      }
     },
     /** Brings back what ticking MarsBot changed. */
     restoreBeforeMarsBot() {
       if (this.beforeMarsBot === undefined) {
         return;
       }
-      const {solarPhaseOption, ...before} = this.beforeMarsBot;
+      const {solarPhaseOption, goalPool, ...before} = this.beforeMarsBot;
       this.beforeMarsBot = undefined;
       // As in `applySettings`, keeps the expansion watchers from changing other settings.
       this.uploading = true;
       Object.assign(this, before);
+      if (goalPool === 'maps-fan' && this.goals.random.pool === 'maps') {
+        this.goals = {...this.goals, random: {...this.goals.random, pool: goalPool}};
+      }
       nextTick(() => {
         this.solarPhaseOption = solarPhaseOption;
         this.uploading = false;
