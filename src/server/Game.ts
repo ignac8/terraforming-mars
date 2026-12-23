@@ -1079,6 +1079,7 @@ export class Game implements IGame, Logger {
         this.passedPlayers.clear();
         this.potentiallyChangeFirstPlayer();
 
+        this.automaHooks?.handleBeforeActionPhase();
         this.startActionsForPlayer(this.automaHooks?.getFirstPlayerForActionPhase() ?? this.first);
       }
     });
@@ -1291,6 +1292,8 @@ export class Game implements IGame, Logger {
     }
 
     this.venusScaleLevel = newValue;
+
+    this.automaHooks?.handleVenusRaised(steps);
 
     return steps;
   }

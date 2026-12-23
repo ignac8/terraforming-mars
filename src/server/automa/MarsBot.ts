@@ -70,6 +70,8 @@ export class MarsBot implements IMarsBot {
   public hasSecondTradeFleet: boolean = false;
   /** True when the bot goes first this generation. */
   public goesFirst: boolean = false;
+  /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
+  public beforeActionPhasePending: boolean = false;
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
@@ -532,6 +534,9 @@ export class MarsBot implements IMarsBot {
       terraformRating: this.player.terraformRating,
       globalParameterSteps: {...this.player.globalParameterSteps},
     };
+    if (this.beforeActionPhasePending) {
+      state.beforeActionPhasePending = true;
+    }
     if (this.corp !== undefined) {
       state.corpId = this.corp.name;
     }
@@ -580,6 +585,7 @@ export class MarsBot implements IMarsBot {
     this.playedProjectCards = cardsFromJSON(state.playedProjectCardNames);
     this.player.setTerraformRating(state.terraformRating);
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
+    this.beforeActionPhasePending = state.beforeActionPhasePending ?? false;
     this.corp = state.corpId === undefined ? undefined : MarsBotCorps.get(state.corpId);
     // What the corp's setup put on the bot's player, which the setup doesn't run again to restore
     if (this.corp?.name === CardName.LAKEFRONT_RESORTS) {

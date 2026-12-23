@@ -103,6 +103,7 @@ export type SerializedAutomaState = {
     /** The global parameter steps of MarsBot's player. */
     globalParameterSteps: Record<GlobalParameter, number>;
     corpId?: CardName;
+    beforeActionPhasePending?: boolean;
     corpSpecificState?: Record<string, number>;
     /** The corp's cubes on the tracks. */
     trackCubePositions?: Array<MarsBotTrackCube>;
