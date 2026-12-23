@@ -80,6 +80,34 @@ describe('Rewinding a MarsBot game', () => {
     expect(restored.rng.serialize()).deep.eq(firstSeed);
   });
 
+  /** The cards a save's draft can deal or has dealt, in order of name. */
+  function draftCards(save: SerializedGame) {
+    const state = save.automaState!;
+    return [...save.projectDeck.drawPile, ...save.players[0].draftHand, ...state.draftHand ?? [], ...state.draftedCards ?? []].sort();
+  }
+
+  it('deals the first draft round again after a shuffle, from the same cards', async () => {
+    const saved = structuredClone(rows()[deal]);
+
+    const restored = await rewindGame(game, player, deal, 'shuffle');
+
+    const dealt = rows()[rows().length - 1];
+    expect(offered(restored.getPlayerById(player.id))).not.deep.eq(firstPile);
+    expect(dealt.automaState!.draftedCards).not.deep.eq(saved.automaState!.draftedCards);
+    expect(dealt.players[0].draftHand).has.length(4);
+    expect(dealt.automaState!.draftHand).has.length(3);
+    expect(dealt.automaState!.draftedCards).has.length(1);
+    expect(draftCards(dealt)).deep.eq(draftCards(saved));
+  });
+
+  it('keeps the hands on a shuffle to a round after a pick', async () => {
+    const saved = structuredClone(rows()[deal + 1]);
+
+    const restored = await rewindGame(game, player, deal + 1, 'shuffle');
+
+    expect(offered(restored.getPlayerById(player.id))).deep.eq(saved.players[0].draftHand);
+  });
+
   it("replays MarsBot's draft picks to a later move without a mismatch", async () => {
     const replayed = await rebuilds('replayed');
     const mismatches = await rebuilds('mismatch');
