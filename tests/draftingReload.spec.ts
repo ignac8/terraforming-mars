@@ -104,7 +104,7 @@ describe('drafting after the game is loaded again', () => {
     expect(saves).eq(1);
   });
 
-  it('does not save when a sandbox loads the draft', () => {
+  it('saves a draft that a sandbox loads in the sandbox alone', () => {
     pick(first);
     const count = rows().length;
     const newest = structuredClone(rows()[count - 1]);
@@ -112,8 +112,9 @@ describe('drafting after the game is loaded again', () => {
 
     const sandbox = Game.deserialize(structuredClone(newest), {sandbox: true, onSave: (_game, state) => saved.push(state)});
 
-    expect(saved).is.empty;
+    expect(saved.map((save) => save.lastSaveId)).deep.eq([newest.lastSaveId]);
+    expect(sameState(saved[0], newest)).is.true;
+    expect(sandbox.lastSaveId).eq(newest.lastSaveId + 1);
     expect(rows()).has.length(count);
-    expect(sandbox.lastSaveId).eq(newest.lastSaveId);
   });
 });
