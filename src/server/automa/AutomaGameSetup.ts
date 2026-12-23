@@ -1,6 +1,7 @@
 import {GameId, PlayerId} from '@/common/Types';
 import {TrackDefinition} from '@/common/automa/AutomaTypes';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
@@ -9,6 +10,7 @@ import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
+import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {GameOptions} from '@/server/game/GameOptions';
 
 export class AutomaGameSetup {
@@ -37,6 +39,14 @@ export class AutomaGameSetup {
       marsBot.actionDeck.buildInitial();
     }
     return new AutomaGameHooks(game, marsBot);
+  }
+
+  /** Removes the preludes that can't be played against MarsBot: Recession, from Prelude 2 (rulebook C, p.1). */
+  public static filterPreludeCards(cards: Array<IPreludeCard>, gameOptions: GameOptions): Array<IPreludeCard> {
+    if (gameOptions.expansions.prelude2) {
+      return cards.filter((card) => card.name !== CardName.RECESSION);
+    }
+    return cards;
   }
 
   /** Gets the MarsBot board of the game's map, or Tharsis's with the Milestones & Awards expansion (rulebook C, p.13). */

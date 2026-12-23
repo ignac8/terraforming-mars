@@ -8,6 +8,8 @@ import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
+import {CardName} from '@/common/cards/CardName';
+import {toName} from '@/common/utils/utils';
 
 describe('AutomaGameSetup', () => {
   it('plays a one player automa game against MarsBot instead of the solo rules', () => {
@@ -30,6 +32,19 @@ describe('AutomaGameSetup', () => {
       const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS, modularMA: run.modularMA});
 
       expect(game.automaHooks!.marsBot.marsBotBoard.definitions).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {automa: false, players: 2, expected: true},
+    {automa: true, players: 1, expected: false},
+  ] as const) {
+    it('leaves Recession out of a MarsBot game, ' + JSON.stringify(run), () => {
+      const [game, ...players] = testGame(run.players, {automa: run.automa, expansions: {prelude: true, prelude2: true}});
+
+      const preludes = [...game.preludeDeck.drawPile, ...players.flatMap((player) => player.dealtPreludeCards)].map(toName);
+
+      expect(preludes.includes(CardName.RECESSION)).eq(run.expected);
     });
   }
 

@@ -305,7 +305,11 @@ export class Game implements IGame, Logger {
     const corporationDeck = new CorporationDeck(gameCards.getCorporationCards(), [], rng);
     corporationDeck.shuffle();
 
-    const preludeDeck = new PreludeDeck(gameCards.getPreludeCards(), [], rng);
+    let preludeCards = gameCards.getPreludeCards();
+    if (gameOptions.automa) {
+      preludeCards = AutomaGameSetup.filterPreludeCards(preludeCards, gameOptions);
+    }
+    const preludeDeck = new PreludeDeck(preludeCards, [], rng);
     preludeDeck.shuffle();
 
     const ceoDeck = new CeoDeck(gameCards.getCeoCards(), [], rng);
