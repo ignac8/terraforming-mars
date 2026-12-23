@@ -112,24 +112,37 @@ export class MarsBotStock extends Stock {
    * It is one or the other, never both, and what the card can't cover is lost (rulebook B, p.4; BGG 3341536).
    */
   private choosePlantSource(stealing: boolean, wanted: number, fromCard: () => void, fromSupplyAndStorage: () => void): void {
-    const verb = stealing ? 'Steal' : 'Remove';
     const cardAmount = Math.min(wanted, this.plantsOnCard(Resource.PLANTS));
     const otherAmount = Math.min(wanted, this.marsBot.megacredits + this.stored(Resource.PLANTS));
-    const otherTitle = this.stored(Resource.PLANTS) > 0 ?
-      message('${0} ${1} from MarsBot\'s M€ supply or its ${2} colony storage',
-        (b) => b.string(verb).number(otherAmount).string(COLONY_STORAGE_FOR_RESOURCE[Resource.PLANTS])) :
-      message('${0} ${1} from MarsBot\'s M€ supply', (b) => b.string(verb).number(otherAmount));
+    const storage = COLONY_STORAGE_FOR_RESOURCE[Resource.PLANTS];
+
+    const cardTitle = stealing ?
+      message('Steal ${0} plants from MarsBot\'s corporation card (the rest is lost)', (b) => b.number(cardAmount)) :
+      message('Remove ${0} plants from MarsBot\'s corporation card (the rest is lost)', (b) => b.number(cardAmount));
+    let otherTitle;
+    if (this.stored(Resource.PLANTS) > 0) {
+      otherTitle = stealing ?
+        message('Steal ${0} plants from MarsBot\'s M€ supply or its ${1} colony storage', (b) => b.number(otherAmount).string(storage)) :
+        message('Remove ${0} plants from MarsBot\'s M€ supply or its ${1} colony storage', (b) => b.number(otherAmount).string(storage));
+    } else {
+      otherTitle = stealing ?
+        message('Steal ${0} plants from MarsBot\'s M€ supply', (b) => b.number(otherAmount)) :
+        message('Remove ${0} plants from MarsBot\'s M€ supply', (b) => b.number(otherAmount));
+    }
+    const title = stealing ?
+      message('Steal ${0} ${1} from ${2}', (b) => b.number(wanted).string(Resource.PLANTS).player(this.player)) :
+      message('Remove ${0} plants from ${1}', (b) => b.number(wanted).player(this.player));
+
     this.marsBot.humanPlayer.defer(new OrOptions(
-      new SelectOption(message('${0} ${1} plants from MarsBot\'s corporation card (the rest is lost)', (b) => b.string(verb).number(cardAmount)))
-        .andThen(() => {
-          fromCard();
-          return undefined;
-        }),
+      new SelectOption(cardTitle).andThen(() => {
+        fromCard();
+        return undefined;
+      }),
       new SelectOption(otherTitle).andThen(() => {
         fromSupplyAndStorage();
         return undefined;
       }),
-    ).setTitle(message('${0} ${1} plants from MarsBot', (b) => b.string(verb).number(wanted))), Priority.BEFORE_OPPONENT_TRIGGER);
+    ).setTitle(title), Priority.BEFORE_OPPONENT_TRIGGER);
   }
 
   /**

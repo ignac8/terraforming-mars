@@ -69,7 +69,7 @@ export class AutomaGameHooks {
     }
     if (this.marsBot.megacredits > 0) {
       const amount = Math.min(count, this.marsBot.megacredits);
-      options.push(new SelectOption(message('${0} ${1} from MarsBot\'s M€ supply', (b) => b.string('Remove').number(amount)))
+      options.push(new SelectOption(message('Remove ${0} ${1} from ${2}', (b) => b.number(amount).string('M€').player(this.marsBot.player)))
         .andThen(() => {
           const lost = this.marsBot.loseMc(count);
           this.marsBot.game.log('${0} lost ${1} ${2} because of ${3}',
