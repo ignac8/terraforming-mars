@@ -1722,7 +1722,7 @@ export class Player implements IPlayer {
     if (game.isSoloMode()) {
       return true;
     }
-    const players = game.players;
+    const players = game.playersPlusMarsBot;
     const passedPlayers = game.getPassedPlayers();
     return passedPlayers.length === players.length - 1 && passedPlayers.includes(this.color) === false;
   }
