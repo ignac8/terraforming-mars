@@ -51,11 +51,15 @@ export class MarsBotActionDeck {
    * Builds the first action deck: 3 project cards and 1 bonus card.
    *
    * With Prelude MarsBot gets 3 more project cards, in place of Prelude cards.
+   *
+   * With `draftedCards`, best first, the project cards are the first of those, and the rest are discarded.
    */
-  public buildInitial(): void {
+  public buildInitial(draftedCards?: ReadonlyArray<IProjectCard>): void {
     const game = this.marsBot.game;
     const numProjectCards = 3 + (game.gameOptions.expansions.prelude ? 3 : 0);
-    const deck: Array<IProjectCard | MarsBotBonusCard> = game.projectDeck.drawN(game, numProjectCards);
+    const deck: Array<IProjectCard | MarsBotBonusCard> = draftedCards === undefined ?
+      game.projectDeck.drawN(game, numProjectCards) :
+      this.keepFirst(draftedCards, numProjectCards);
     const bonusCard = this.marsBot.bonusDeck.draw(game);
     if (bonusCard) {
       deck.push(bonusCard);
@@ -64,6 +68,16 @@ export class MarsBotActionDeck {
     this.addPartyPolitics(deck);
     inplaceShuffle(deck, this.random);
     this.cards = deck;
+  }
+
+  /** Returns the first `count` cards MarsBot drafted before generation 1, and discards the others. */
+  private keepFirst(draftedCards: ReadonlyArray<IProjectCard>, count: number): Array<IProjectCard> {
+    const game = this.marsBot.game;
+    for (const card of draftedCards.slice(count)) {
+      game.projectDeck.discard(card);
+      game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
+    }
+    return draftedCards.slice(0, count);
   }
 
   /** Adds Government Intervention (B16) to `deck` when Venus Next is in play. */

@@ -388,22 +388,21 @@ describe('ApiCreateGame', () => {
       solarPhaseOption: true,
       altVenusBoard: true,
       politicalAgendasExtension: 'Chairman',
-      initialDraft: true,
-      preludeDraftVariant: true,
       randomMA: RandomMAOptionType.MANUAL,
       customMA: {milestones: ['Terraformer', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']},
       modularMA: true,
       soloTR: true,
     };
-    await postConfig({...config, draftVariant: true, automa: true});
+    const drafts = {draftVariant: true, initialDraft: true, preludeDraftVariant: true};
+    await postConfig({...config, ...drafts, automa: true});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, draftVariant: true, automa: true});
+    await postConfig({...config, ...unsupported, ...drafts, automa: true});
     const corrected = await createdGame();
 
     expect(corrected.automaHooks).is.not.undefined;
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
-    expect(corrected.gameOptions.draftVariant).is.true;
+    expect(corrected.gameOptions).includes({draftVariant: true, initialDraftVariant: true, preludeDraftVariant: true});
   });
 
   it('creates a MarsBot game with Prelude, Prelude 2 and two corporations', async () => {

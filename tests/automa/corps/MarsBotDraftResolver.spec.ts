@@ -340,4 +340,19 @@ describe('MarsBotDraftResolver', () => {
       expect(kept).to.deep.eq([buildingAndSpaceCard, earthCard]);
     });
   });
+
+  describe('rankForInitialDraft', () => {
+    for (const run of [
+      // Without a priority: the most tags, then the highest cost.
+      {priority: undefined, expected: [buildingAndSpaceCard, spaceCard, buildingCard]},
+      {priority: {type: 'tags', tags: [Tag.BUILDING]}, expected: [buildingAndSpaceCard, buildingCard, spaceCard]},
+      {priority: {type: 'mostExpensive'}, expected: [buildingAndSpaceCard, spaceCard, buildingCard]},
+    ] as const) {
+      it('ranks the cards, priority first ' + JSON.stringify(run.priority), () => {
+        const ranked = resolver().rankForInitialDraft([buildingCard, spaceCard, buildingAndSpaceCard], run.priority);
+
+        expect(ranked).to.deep.eq(run.expected);
+      });
+    }
+  });
 });

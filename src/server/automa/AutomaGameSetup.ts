@@ -40,7 +40,10 @@ export class AutomaGameSetup {
 
     if (!restoring) {
       game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
-      marsBot.actionDeck.buildInitial();
+      // The initial draft builds the first action deck when it ends.
+      if (!game.gameOptions.initialDraftVariant) {
+        marsBot.actionDeck.buildInitial();
+      }
     }
     return new AutomaGameHooks(marsBot);
   }
@@ -59,8 +62,6 @@ export class AutomaGameSetup {
     // The alternate Venus board's bonuses and the Chairman's agenda choice would ask MarsBot to choose.
     gameOptions.altVenusBoard = false;
     gameOptions.politicalAgendasExtension = 'Standard';
-    gameOptions.initialDraftVariant = false;
-    gameOptions.preludeDraftVariant = false;
     gameOptions.randomMA = RandomMAOptionType.NONE;
     gameOptions.modularMA = false;
     gameOptions.customMA = undefined;

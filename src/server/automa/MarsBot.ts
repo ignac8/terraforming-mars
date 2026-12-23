@@ -79,6 +79,13 @@ export class MarsBot implements IMarsBot {
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
+  /**
+   * The corporation MarsBot will play, known to the player from the start of the initial draft.
+   *
+   * It only sets the draft priority: its effects start when it becomes `corp`. Undefined without an initial
+   * draft, and once `corp` is set.
+   */
+  public revealedCorp: MarsBotCorp | undefined = undefined;
   /** The corp's cubes on the bot's tracks, by `MarsBotCorpTrackCubes.key`. */
   public trackCubePositions: Map<string, MarsBotTrackCube> = new Map();
   /** Keys of the cubes the bot's tracks have reached, which stay reached when a track regresses. */
@@ -518,8 +525,21 @@ export class MarsBot implements IMarsBot {
   /** Sets MarsBot's corporation and runs its setup. */
   public setCorpAndSetup(corp: MarsBotCorp): void {
     this.corp = corp;
-    this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
+    if (this.revealedCorp === undefined) {
+      this.logCorp(corp);
+    }
     MarsBotCorpResolver.setupCorp(corp, this);
+    this.revealedCorp = undefined;
+  }
+
+  /** Shows the player the corporation MarsBot will play, without setting it up. */
+  public revealCorp(corp: MarsBotCorp): void {
+    this.revealedCorp = corp;
+    this.logCorp(corp);
+  }
+
+  private logCorp(corp: MarsBotCorp): void {
+    this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
   }
 
   public getCorpState(key: string): number {
@@ -558,11 +578,12 @@ export class MarsBot implements IMarsBot {
 
   /** Adds MarsBot's corporation to `model`, its cubes next to any already on the tracks. */
   private addCorpToModel(model: MarsBotModel): void {
-    if (this.corp === undefined) {
+    const corp = this.corp ?? this.revealedCorp;
+    if (corp === undefined) {
       return;
     }
-    model.corpName = this.corp.name;
-    model.corpDescription = this.corp.description;
+    model.corpName = corp.name;
+    model.corpDescription = corp.description;
     model.trackCubes = [...(model.trackCubes ?? []), ...this.trackCubePositions.values()];
   }
 
@@ -583,6 +604,9 @@ export class MarsBot implements IMarsBot {
     }
     if (this.corp !== undefined) {
       state.corpId = this.corp.name;
+    }
+    if (this.revealedCorp !== undefined) {
+      state.revealedCorpId = this.revealedCorp.name;
     }
     if (this.trackCubePositions.size > 0) {
       state.trackCubePositions = Array.from(this.trackCubePositions.values());
@@ -640,6 +664,7 @@ export class MarsBot implements IMarsBot {
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
     this.beforeActionPhasePending = state.beforeActionPhasePending ?? false;
     this.corp = state.corpId === undefined ? undefined : MarsBotCorps.get(state.corpId);
+    this.revealedCorp = state.revealedCorpId === undefined ? undefined : MarsBotCorps.get(state.revealedCorpId);
     // What the corp's setup put on the bot's player, which the setup doesn't run again to restore
     if (this.corp?.name === CardName.LAKEFRONT_RESORTS) {
       this.player.oceanBonus = LAKEFRONT_OCEAN_BONUS;
