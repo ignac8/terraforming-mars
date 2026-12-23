@@ -3,6 +3,7 @@ import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {Resource} from '@/common/Resource';
 import {IGame} from '@/server/IGame';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
 import {SerializedAutomaState} from '@/server/SerializedGame';
@@ -52,6 +53,7 @@ export class AutomaGameHooks {
    */
   public handleResearchPhase(): void {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
+    this.game.log('First player this generation is ${0}', (b) => b.player(this.playersInGenerationOrder[0]));
     this.marsBot.actionDeck.buildResearch();
   }
 
@@ -171,6 +173,12 @@ export class AutomaGameHooks {
     if (excess > 0) {
       player.production.add(Resource.MEGACREDITS, -excess, {log: true});
     }
+  }
+
+  // ---- Client model ----
+
+  public toModel(): MarsBotModel {
+    return this.marsBot.toModel();
   }
 
   // ---- Save and restore ----
