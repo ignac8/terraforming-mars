@@ -396,14 +396,15 @@ describe('ApiCreateGame', () => {
       soloTR: true,
       modularMA: true, // With random milestones and awards off
     };
+    const escapeVelocity = {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1};
     await postConfig({...config, automa: true});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, automa: true});
+    await postConfig({...config, ...unsupported, escapeVelocity, automa: true});
     const corrected = await createdGame();
 
     expect(corrected.automaHooks).is.not.undefined;
-    expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+    expect(corrected.gameOptions).deep.eq({...plain.gameOptions, escapeVelocity});
   });
 
   it('draws the board of a MarsBot game from the chosen ones MarsBot can play', async () => {
