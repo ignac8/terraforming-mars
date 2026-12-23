@@ -131,6 +131,16 @@ describe('RewindService', () => {
     expect(rows()[before.length].rewinds).deep.eq(row.rewinds);
   });
 
+  it('replays again after a rewind to a save that play goes on from', async () => {
+    const replayed = await rebuilds('replayed');
+    // Passing goes on to production and the next research phase, which the rewind does not store.
+    const restored = await rewindGame(game, player, pass, 'same');
+    restored.players[0].process({type: 'card', cards: []});
+    await rewindGame(restored, restored.players[0], restored.lastSaveId - 1, 'same');
+
+    expect(await rebuilds('replayed')).eq(replayed + 2);
+  });
+
   it('rebuilds by replay when the recording matches and falls back to the save when it does not', async () => {
     for (const run of [{tamper: false, result: 'replayed'}, {tamper: true, result: 'mismatch'}]) {
       await play();

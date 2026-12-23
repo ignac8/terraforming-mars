@@ -55,12 +55,21 @@ function replay(saves: ReadonlyArray<SerializedGame>, onTarget: ((game: Game) =>
   const stored = new Map(saves.map((save) => [save.lastSaveId, save]));
   const inputs: Array<RecordedInput> = saves.slice(1).flatMap((save) => save.inputs ?? []);
 
+  // A rewind stores the save of its moment, but not the saves made from there to the next prompt. A loaded game stores
+  // those too, without inputs. So when the second save holds an input, the saves made while loading were not stored.
+  const baseId = saves[0].lastSaveId;
+  const skipsLoadingSaves = (saves[1].inputs ?? []).length > 0;
+  let loading = true;
+
   let reached = false;
   // Set when a save does not match, so the reason outlives the error thrown through the game.
   let reason: string | undefined;
   const onSave = (game: Game, saved: SerializedGame) => {
     // Play after the target save is not part of the recording.
     if (reached) {
+      return;
+    }
+    if (loading && skipsLoadingSaves && saved.lastSaveId !== baseId) {
       return;
     }
     const row = stored.get(saved.lastSaveId);
@@ -80,7 +89,11 @@ function replay(saves: ReadonlyArray<SerializedGame>, onTarget: ((game: Game) =>
     // Loading saves the game again, and that save is checked against saves[0].
     sandbox = Game.deserialize(structuredClone(saves[0]), {sandbox: true, onSave});
   } catch (e) {
-    return mismatch(`save ${saves[0].lastSaveId} does not load: ${e}`);
+    return mismatch(`save ${baseId} does not load: ${e}`);
+  }
+  loading = false;
+  if (skipsLoadingSaves) {
+    sandbox.lastSaveId = baseId + 1;
   }
 
   for (let i = 0; !reached; i++) {
