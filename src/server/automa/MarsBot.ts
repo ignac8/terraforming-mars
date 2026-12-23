@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {FAILED_ACTION_MC, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {FAILED_ACTION_MC, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
@@ -23,6 +23,7 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
+import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
@@ -32,6 +33,7 @@ import {MarsBotColonyPlacer} from '@/server/automa/colonies/MarsBotColonyPlacer'
 import {MarsBotShippingBoard} from '@/server/automa/colonies/MarsBotShippingBoard';
 import {MarsBotTrader} from '@/server/automa/colonies/MarsBotTrader';
 import {MarsBotCorpResolver} from '@/server/automa/corps/MarsBotCorpResolver';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 
 /**
  * The MarsBot opponent: its board, its M€ and floaters, and its bonus and action decks.
@@ -110,11 +112,13 @@ export class MarsBot implements IMarsBot {
   /**
    * Places the bot's final greeneries, one for each track whose next space is a greenery.
    *
-   * The track moves onto that space. With no legal space for the tile it stays, and the bot takes a
-   * Failed Action (rulebook A p.8, BGG 3404826).
+   * The track moves onto that space and the corp's cube there triggers. Nothing chains from that space
+   * (BGG 3385156): the game has ended, so a cube's track advances and card draws do nothing, while its
+   * M€ and temperature step still count. With no legal space for the tile the track stays, and the bot
+   * takes a Failed Action (rulebook A p.8, BGG 3404826).
    */
   public placeFinalGreeneries(): void {
-    for (const track of this.marsBotBoard.tracks) {
+    for (const [trackIndex, track] of this.marsBotBoard.tracks.entries()) {
       if (track.peek() !== 'greenery') {
         continue;
       }
@@ -127,6 +131,7 @@ export class MarsBot implements IMarsBot {
       this.game.addGreenery(this.player, space, false);
       this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
       track.advance();
+      this.triggerTrackCube(trackIndex, track.position);
     }
   }
 
@@ -533,6 +538,15 @@ export class MarsBot implements IMarsBot {
       terraformRating: this.player.terraformRating,
       globalParameterSteps: {...this.player.globalParameterSteps},
     };
+    if (this.corp !== undefined) {
+      state.corpId = this.corp.name;
+    }
+    if (this.trackCubePositions.size > 0) {
+      state.trackCubePositions = Array.from(this.trackCubePositions.values());
+    }
+    if (this.triggeredCubePositions.size > 0) {
+      state.triggeredCubePositions = Array.from(this.triggeredCubePositions);
+    }
     if (this.corpSpecificState.size > 0) {
       state.corpSpecificState = Object.fromEntries(this.corpSpecificState);
     }
@@ -572,6 +586,13 @@ export class MarsBot implements IMarsBot {
     this.playedProjectCards = cardsFromJSON(state.playedProjectCardNames);
     this.player.setTerraformRating(state.terraformRating);
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
+    this.corp = state.corpId === undefined ? undefined : MarsBotCorps.get(state.corpId);
+    // What the corp's setup put on the bot's player, which the setup doesn't run again to restore
+    if (this.corp?.name === CardName.LAKEFRONT_RESORTS) {
+      this.player.oceanBonus = LAKEFRONT_OCEAN_BONUS;
+    }
+    this.trackCubePositions = new Map((state.trackCubePositions ?? []).map((cube) => [MarsBotCorpTrackCubes.key(cube.trackIndex, cube.position), cube]));
+    this.triggeredCubePositions = new Set(state.triggeredCubePositions);
     this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
     this.floaters = state.floaters ?? 0;
     this.hasSecondTradeFleet = state.hasSecondTradeFleet ?? false;

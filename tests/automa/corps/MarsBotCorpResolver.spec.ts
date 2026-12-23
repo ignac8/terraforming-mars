@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {Tag} from '@/common/cards/Tag';
+import {Phase} from '@/common/Phase';
 import {SeededRandom} from '@/common/utils/Random';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
@@ -10,6 +11,8 @@ import {HelionMarsBot} from '@/server/automa/corps/base/HelionMarsBot';
 import {MiningGuildMarsBot} from '@/server/automa/corps/base/MiningGuildMarsBot';
 import {SaturnSystemsMarsBot} from '@/server/automa/corps/base/SaturnSystemsMarsBot';
 import {TeractorMarsBot} from '@/server/automa/corps/base/TeractorMarsBot';
+import {ThorgateMarsBot} from '@/server/automa/corps/base/ThorgateMarsBot';
+import {AridorMarsBot} from '@/server/automa/corps/colonies/AridorMarsBot';
 import {ArklightMarsBot} from '@/server/automa/corps/colonies/ArklightMarsBot';
 import {PoseidonMarsBot} from '@/server/automa/corps/colonies/PoseidonMarsBot';
 import {NirgalEnterprisesMarsBot} from '@/server/automa/corps/prelude2/NirgalEnterprisesMarsBot';
@@ -25,6 +28,7 @@ import {Splice} from '@/server/cards/promo/Splice';
 import {TestGameOptions, testGame} from '../../TestGame';
 import {fakeCard, runAllActions} from '../../TestingUtils';
 import {TRACK} from './RecordingMarsBot';
+import {setTrack} from '../FakeMarsBot';
 
 describe('MarsBotCorpResolver', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
@@ -184,4 +188,56 @@ describe('MarsBotCorpResolver', () => {
 
     expect(marsBot.actionDeck.cards.map((card) => card.name)).not.includes(BonusCardName.PARTY_POLITICS);
   });
+
+  it('restores the corp, its cubes and the ones its tracks reached', () => {
+    const saved = newMarsBot();
+    saved.setCorpAndSetup(new HelionMarsBot());
+    advance(saved, TRACK.earth, 3); // a black cube on space 3
+    const marsBot = newMarsBot();
+
+    marsBot.restoreState(saved.serialize());
+    marsBot.marsBotBoard.tracks[TRACK.earth].regress();
+    advance(marsBot, TRACK.earth, 4); // back onto space 3, then on to the black cube on space 6
+
+    expect(marsBot.game.getTemperature()).eq(-28);
+  });
+
+  it('restores Lakefront Resorts\' ocean bonus', () => {
+    const saved = newMarsBot();
+    saved.setCorpAndSetup(new LakefrontResortsMarsBot());
+    const marsBot = newMarsBot();
+
+    marsBot.restoreState(saved.serialize());
+
+    expect(marsBot.player.oceanBonus).eq(3);
+  });
+
+  // Each track is one space short of a greenery with one of the corp's cubes. The tile pays 2 M€, and Teractor's cube 2 more.
+  for (const run of [
+    {corp: new TeractorMarsBot(), tag: Tag.EARTH, position: 11, expected: {cubesReached: 1, megacredits: 4, temperature: 0, cardsPlayed: 0, eventTrack: 0}},
+    {corp: new HelionMarsBot(), tag: Tag.EARTH, position: 11, expected: {cubesReached: 1, megacredits: 2, temperature: 2, cardsPlayed: 0, eventTrack: 0}},
+    {corp: new ThorgateMarsBot(), tag: Tag.POWER, position: 9, expected: {cubesReached: 1, megacredits: 2, temperature: 2, cardsPlayed: 0, eventTrack: 0}},
+    {corp: new AridorMarsBot(), tag: Tag.PLANT, position: 2, expected: {cubesReached: 1, megacredits: 2, temperature: 0, cardsPlayed: 0, eventTrack: 0}},
+  ] as const) {
+    it(`triggers the corp's cube on a final greenery, with nothing chaining from it, ${run.corp.name}`, () => {
+      const marsBot = newMarsBot({expansions: {colonies: true}});
+      marsBot.setCorpAndSetup(run.corp);
+      setTrack(marsBot, run.tag, run.position);
+      marsBot.game.phase = Phase.END;
+      const reached = marsBot.triggeredCubePositions.size;
+      const megacredits = marsBot.megacredits;
+      const temperature = marsBot.game.getTemperature();
+      const eventTrack = marsBot.marsBotBoard.tracks[TRACK.event].position;
+
+      marsBot.placeFinalGreeneries();
+
+      expect({
+        cubesReached: marsBot.triggeredCubePositions.size - reached,
+        megacredits: marsBot.megacredits - megacredits,
+        temperature: marsBot.game.getTemperature() - temperature,
+        cardsPlayed: marsBot.playedProjectCards.length,
+        eventTrack: marsBot.marsBotBoard.tracks[TRACK.event].position - eventTrack,
+      }).deep.eq(run.expected);
+    });
+  }
 });
