@@ -363,7 +363,8 @@ describe('CreateGameForm', () => {
     const vm = wrapper.vm;
     expect(vm.automa).to.be.true;
 
-    const snapshot = () => JSON.parse(JSON.stringify(vm.$data));
+    // What MarsBot remembers is not a setting.
+    const snapshot = () => JSON.parse(JSON.stringify(vm.$data, (key, value) => key === 'beforeMarsBot' ? undefined : value));
     const defaultState = snapshot();
 
     vm.automa = false;
@@ -378,6 +379,102 @@ describe('CreateGameForm', () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
   });
+
+  for (const run of [
+    {title: 'unticking MarsBot', leave: (model: CreateGameModel) => model.automa = false},
+    {title: 'switching to two players', leave: (model: CreateGameModel) => model.playersCount = 2},
+  ] as const) {
+    it(`${run.title} brings back what ticking it cleared`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.automa = false;
+      await wrapper.vm.$nextTick();
+      Object.assign(model.expansions, {moon: true, ares: true});
+      model.boards = [BoardName.HELLAS, BoardName.ARABIA_TERRA];
+      model.solarPhaseOption = true;
+      model.politicalAgendasExtension = 'Random';
+      model.randomFirstPlayer = true;
+      model.fastModeOption = true;
+      model.altVenusBoard = true;
+      model.requiresVenusTrackCompletion = true;
+      model.customColonies = [ColonyName.CERES];
+      model.showColoniesList = true;
+      model.goals = {...model.goals, type: 'random', random: {...model.goals.random, pool: 'maps-fan'}};
+      await wrapper.vm.$nextTick();
+      const before = JSON.parse(JSON.stringify(wrapper.vm.newGameConfig));
+
+      model.automa = true;
+      await wrapper.vm.$nextTick();
+      model.startingCorporations = 4;
+      run.leave(model);
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+
+      const after = JSON.parse(JSON.stringify(wrapper.vm.newGameConfig));
+      expect(model.showColoniesList).is.true;
+      expect(after).deep.include({
+        ...before,
+        automa: false,
+        startingCorporations: 4,
+        players: after.players,
+        draftVariant: after.draftVariant,
+      });
+    });
+  }
+
+  it('keeps boards and Venus Next changed while MarsBot was ticked', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    model.boards = [BoardName.HELLAS, BoardName.ARABIA_TERRA];
+    model.requiresVenusTrackCompletion = true;
+    model.solarPhaseOption = true;
+    model.automa = true;
+    await wrapper.vm.$nextTick();
+
+    model.boards = [BoardName.ELYSIUM];
+    model.expansions.venus = false;
+    await wrapper.vm.$nextTick();
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+
+    expect(model.boards).deep.eq([BoardName.ELYSIUM]);
+    expect(model.solarPhaseOption).is.false;
+    expect(model.requiresVenusTrackCompletion).is.false;
+  });
+
+  for (const run of [
+    {title: 'loading settings into a ticked form', ticked: true, reset: false, loadedFastMode: false},
+    {title: 'loading settings into an unticked form', ticked: false, reset: false, loadedFastMode: true},
+    {title: 'resetting the form', ticked: true, reset: true, loadedFastMode: false},
+  ] as const) {
+    it(`has nothing to bring back after ${run.title}`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.automa = false;
+      await wrapper.vm.$nextTick();
+      model.fastModeOption = true;
+      model.automa = run.ticked;
+      await wrapper.vm.$nextTick();
+
+      if (run.reset) {
+        wrapper.vm.resetSettings();
+      } else {
+        wrapper.vm.applySettings(createNewGameConfig({
+          players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+          fastModeOption: run.loadedFastMode,
+          automa: true,
+        }));
+      }
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+      model.automa = false;
+      await wrapper.vm.$nextTick();
+
+      expect(model.fastModeOption).is.false;
+    });
+  }
 
   it('sends the selected player as first player', async () => {
     const wrapper = shallowMount(CreateGameForm, {

@@ -661,6 +661,7 @@ import {translateText, translateTextWithParams} from '@/client/directives/i18n';
 import ColoniesFilter from '@/client/components/create/ColoniesFilter.vue';
 import GoalButton from '@/client/components/create/goals/GoalButton.vue';
 import {toGameOptions} from '@/client/components/create/goals/conversions';
+import {Pool} from '@/client/components/create/goals/types';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import CardsFilter from '@/client/components/create/CardsFilter.vue';
 import AppButton from '@/client/components/common/AppButton.vue';
@@ -708,7 +709,21 @@ type FormModel = {
   loggedInUser: ProfileUser | undefined;
   /** True when this server has Require Login turned on. */
   requireLoginEnabled: boolean;
+  /** What ticking MarsBot changed, as it was before. Undefined when there is nothing to bring back. */
+  beforeMarsBot: BeforeMarsBot | undefined;
 };
+
+type BeforeMarsBot = Pick<CreateGameModel,
+  'boards' | 'expansions' | 'solarPhaseOption' | 'politicalAgendasExtension' | 'randomFirstPlayer' |
+  'fastModeOption' | 'altVenusBoard' | 'requiresVenusTrackCompletion' | 'showColoniesList' | 'customColonies'> & {
+  goalPool: Pool;
+  /** The boards ticking MarsBot left selected. */
+  boardsLeft: ReadonlyArray<BoardName>;
+};
+
+/** The expansions MarsBot can't play with. */
+const EXPANSIONS_WITHOUT_MARSBOT: ReadonlyArray<Expansion> = [
+  'ares', 'community', 'moon', 'pathfinders', 'ceo', 'starwars', 'underworld', 'deltaProject'];
 
 type MarsBotSettings = Pick<CreateGameModel,
   'automaDifficulty' | 'automaCorpOption' | 'automaNoGenerationLimit' | 'automaFinalGreeneryNoCorpEffects' |
@@ -752,6 +767,7 @@ export default defineComponent({
       showFanExpansions: true,
       loggedInUser: undefined,
       requireLoginEnabled: false,
+      beforeMarsBot: undefined,
     };
   },
   components: {
@@ -815,7 +831,21 @@ export default defineComponent({
       }
     },
     automa(value: boolean) {
+      // Loaded settings stand on their own: nothing is remembered or brought back while loading.
       if (value) {
+        const before = {
+          boards: [...this.boards],
+          expansions: {...this.expansions},
+          solarPhaseOption: this.solarPhaseOption,
+          politicalAgendasExtension: this.politicalAgendasExtension,
+          randomFirstPlayer: this.randomFirstPlayer,
+          fastModeOption: this.fastModeOption,
+          altVenusBoard: this.altVenusBoard,
+          requiresVenusTrackCompletion: this.requiresVenusTrackCompletion,
+          showColoniesList: this.showColoniesList,
+          customColonies: [...this.customColonies],
+          goalPool: this.goals.random.pool,
+        };
         this.boards = this.boards.filter(isMarsBotBoardChoice);
         if (this.boards.length === 0) {
           this.boards = [BoardName.THARSIS];
@@ -828,14 +858,9 @@ export default defineComponent({
         // MarsBot ignores ruling party policy (rulebook C, p.6), force Standard agendas
         this.politicalAgendasExtension = 'Standard';
         // Disable unsupported / fan-made expansions (Venus, Colonies, Turmoil are supported and stay as-is)
-        this.expansions.ares = false;
-        this.expansions.community = false;
-        this.expansions.moon = false;
-        this.expansions.pathfinders = false;
-        this.expansions.ceo = false;
-        this.expansions.starwars = false;
-        this.expansions.underworld = false;
-        this.expansions.deltaProject = false;
+        for (const expansion of EXPANSIONS_WITHOUT_MARSBOT) {
+          this.expansions[expansion] = false;
+        }
         // Options incompatible with automa (also greyed out in the UI).
         this.altVenusBoard = false;
         this.requiresVenusTrackCompletion = false;
@@ -844,6 +869,11 @@ export default defineComponent({
         this.customColonies = [];
         // Mirrors AutomaGameSetup.sanitizeGameOptions (server forces this off).
         this.solarPhaseOption = false;
+        if (!this.uploading) {
+          this.beforeMarsBot = {...before, boardsLeft: [...this.boards]};
+        }
+      } else {
+        this.restoreBeforeMarsBot();
       }
     },
     'experiment.auth': function(value: boolean) {
@@ -1057,6 +1087,7 @@ export default defineComponent({
         this.uploading = false;
         throw e;
       }
+      this.beforeMarsBot = undefined;
       if (this.hasFanSettings) {
         this.showFanExpansions = true;
       }
@@ -1086,6 +1117,7 @@ export default defineComponent({
         preludeToggled: false,
         uploading: false,
         showFanExpansions: true,
+        beforeMarsBot: undefined,
       });
     },
     async downloadSettings() {
@@ -1183,6 +1215,36 @@ export default defineComponent({
     },
     isGoalDisabledForAutoma(name: MilestoneName | AwardName): boolean {
       return this.automa && !marsBotCanPlay(name, {venus: this.expansions.venus, turmoil: this.expansions.turmoil, boards: this.boards});
+    },
+    /**
+     * Brings back what ticking MarsBot changed.
+     *
+     * Boards picked since then stay.
+     */
+    restoreBeforeMarsBot() {
+      const before = this.beforeMarsBot;
+      if (before === undefined) {
+        return;
+      }
+      this.beforeMarsBot = undefined;
+      if (this.boards.join() === before.boardsLeft.join()) {
+        this.boards = before.boards;
+      }
+      for (const expansion of EXPANSIONS_WITHOUT_MARSBOT) {
+        this.expansions[expansion] = before.expansions[expansion];
+      }
+      // World Government follows Venus Next when that changed since.
+      this.solarPhaseOption = this.expansions.venus === before.expansions.venus ? before.solarPhaseOption : this.expansions.venus;
+      this.politicalAgendasExtension = this.expansions.turmoil ? before.politicalAgendasExtension : 'Standard';
+      this.requiresVenusTrackCompletion = this.expansions.venus && before.requiresVenusTrackCompletion;
+      if (before.goalPool === 'maps-fan' && this.goals.random.pool === 'maps') {
+        this.goals = {...this.goals, random: {...this.goals.random, pool: before.goalPool}};
+      }
+      this.randomFirstPlayer = before.randomFirstPlayer;
+      this.fastModeOption = before.fastModeOption;
+      this.altVenusBoard = before.altVenusBoard;
+      this.showColoniesList = before.showColoniesList;
+      this.customColonies = before.customColonies;
     },
     getPlayerCubeColorClass(color: Color): string {
       return playerColorClass(color, 'bg');
