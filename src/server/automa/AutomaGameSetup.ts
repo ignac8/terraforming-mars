@@ -5,6 +5,7 @@ import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {EXPANSIONS} from '@/common/cards/GameModule';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
@@ -68,6 +69,10 @@ export class AutomaGameSetup {
     gameOptions.preludeDraftVariant = false;
     gameOptions.twoCorpsVariant = false;
     gameOptions.soloTR = false;
+    // MarsBot would follow the Milestones & Awards expansion's rules with the map's own milestones and awards.
+    if (gameOptions.randomMA === RandomMAOptionType.NONE) {
+      gameOptions.modularMA = false;
+    }
   }
 
   /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */

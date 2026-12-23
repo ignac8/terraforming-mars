@@ -11,6 +11,9 @@ import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
+import {Energizer} from '@/server/milestones/Energizer';
+import {Tag} from '@/common/cards/Tag';
+import {setTrack} from './FakeMarsBot';
 
 describe('AutomaGameSetup', () => {
   it('plays a one player automa game against MarsBot instead of the solo rules', () => {
@@ -101,4 +104,16 @@ describe('AutomaGameSetup', () => {
     expect(names[2]).not.eq('Trader');
     expect(AutomaGameSetup.supportsMilestone(names[2], game.gameOptions)).is.true;
   });
+
+  for (const run of [
+    {position: 5, expected: false},
+    {position: 6, expected: true},
+  ] as const) {
+    it('lets MarsBot claim Energizer from space 6 of its energy track ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
+      setTrack(game.automaHooks!.marsBot, Tag.POWER, run.position);
+
+      expect(game.automaHooks!.canMarsBotClaimMilestone(new Energizer())).eq(run.expected);
+    });
+  }
 });
