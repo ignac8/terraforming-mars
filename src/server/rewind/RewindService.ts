@@ -324,6 +324,8 @@ function promote(sandbox: Game, swap: Swap): void {
     });
     // Seats are claimed by loading a page, which a rewind does not take back.
     p.password = was.password;
+    // A replay doesn't reproduce autopass, which is not an input.
+    p.autopass = target.players[i].autoPass ?? false;
   }
   sandbox.judgePassword = live.judgePassword;
   sandbox.lastSaveId = record.saveId;

@@ -179,6 +179,16 @@ describe('RewindService', () => {
     expect(await rebuilds('replayed')).eq(count + 1);
   });
 
+  it('restores autopass from the save when the recording matches', async () => {
+    const replayed = await rebuilds('replayed');
+    rows()[convert].players[0].autoPass = true;
+
+    const restored = await rewindGame(game, player, convert, 'same');
+
+    expect(await rebuilds('replayed')).eq(replayed + 1);
+    expect(restored.getPlayerById(player.id).autopass).is.true;
+  });
+
   it('deals the same research cards with the same cards, and other ones after a shuffle', async () => {
     for (const cards of ['same', 'shuffle'] as const) {
       await play();
