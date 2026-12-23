@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-23, after #8880, #8883, #8884 and #8885 merged.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-23, after #8880 and #8882 to #8885 merged.
 
 ## Merged
 
@@ -83,6 +83,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-23, after
 | [#8878](https://github.com/terraforming-mars/terraforming-mars/pull/8878) | `marsbot-overachievement`: the Overachievement bonus card, the last one missing (merged 2026-12-23). Automa has upstream's files |
 | [#8879](https://github.com/terraforming-mars/terraforming-mars/pull/8879) | `marsbot-neural-instance-tile`: the Neural Instance tile picture, 176x200 and 15 KB after kberg's note on its size (merged 2026-12-23). No automa divergence |
 | [#8880](https://github.com/terraforming-mars/terraforming-mars/pull/8880) | `colony-dealer-restore`: a loaded game's unused colony tiles come from its own list. kberg rewrote `colonyPool()` before merging (2026-12-23), and automa took his lines whole |
+| [#8882](https://github.com/terraforming-mars/terraforming-mars/pull/8882) | `milestone-claim-marks`: a small raised ✓ on milestone scores that can be claimed, in kberg's form (merged 2026-12-23). MarsBot's bronze box on automa has no number and keeps a full-size ✓ or ✗ |
 | [#8883](https://github.com/terraforming-mars/terraforming-mars/pull/8883) | `marsbot-goal-texts`: four MarsBot milestone and award texts, among them Architect (City track) and Investor (Earth track) (merged 2026-12-23). No automa divergence |
 | [#8884](https://github.com/terraforming-mars/terraforming-mars/pull/8884) | `delegate-spaces-need-delegates`: a delegate space needs that many delegates in reserve, Kaguya Tech and Frontier Town included (merged 2026-12-23). MarsBot's exemption is a `hasDelegatesFor` override in `MarsBoard.ts` on automa. Automa's and tournament's own tests are in `SendDelegateToAreaReserve.spec.ts` |
 | [#8885](https://github.com/terraforming-mars/terraforming-mars/pull/8885) | `polish-gain-loss-logs`: Polish texts for three gain and loss log lines (merged 2026-12-23). Automa also has the MarsBot and Splice forms |
@@ -126,7 +127,6 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | [#8826](https://github.com/terraforming-mars/terraforming-mars/pull/8826) | `marsbot-production` | `MarsBotProduction`: a production loss moves MarsBot's track back | See Remaining phases |
 | [#8827](https://github.com/terraforming-mars/terraforming-mars/pull/8827) | `marsbot-stock` | `MarsBotStock`, M€ only. Colony storage and the corporation card's plants come with fork #116 and #117 | See Remaining phases |
 | [#8829](https://github.com/terraforming-mars/terraforming-mars/pull/8829) | `marsbot-break-tie` | Proposal: break MarsBot's ties on `MarsBot`, not `Game`. No fork PR waits for it | None |
-| [#8882](https://github.com/terraforming-mars/terraforming-mars/pull/8882) | `milestone-claim-marks` | A small raised ✓ on milestone scores that can be claimed, in kberg's form. Approved 2026-12-23 | MarsBot's bronze box has no number and keeps a full-size ✓ or ✗. Its `<p>` stays on one line until the squash is merged into automa, or the merge conflicts |
 | [#8886](https://github.com/terraforming-mars/terraforming-mars/pull/8886) | `vitor-initial-action` | Vitor's first action is skipped in a loaded game once all awards are funded | None. Automa and tournament have the same commit, so change both if the PR changes |
 
 ### Held on the fork
@@ -194,7 +194,7 @@ Amazonis Planitia (#157, #158) stays on the fork until the user decides otherwis
 | [#134](https://github.com/ignac8/terraforming-mars/pull/134) | `marsbot-boards` | fork #133 | Play against MarsBot on six maps |
 | [#135](https://github.com/ignac8/terraforming-mars/pull/135) | `marsbot-goal-greyout` | fork #133 | Grey out the goals MarsBot can't play in the goal popup |
 | [#136](https://github.com/ignac8/terraforming-mars/pull/136) | `marsbot-goal-filter` | fork #134, fork #135, fork #132 | Choose milestones and awards for a MarsBot game in the form |
-| [#137](https://github.com/ignac8/terraforming-mars/pull/137) | `marsbot-goal-rules` | #8882, fork #133 | Show MarsBot's own rule on each milestone and award |
+| [#137](https://github.com/ignac8/terraforming-mars/pull/137) | `marsbot-goal-rules` | fork #133 | Show MarsBot's own rule on each milestone and award |
 | [#138](https://github.com/ignac8/terraforming-mars/pull/138) | `marsbot-no-generation-limit` | fork #115, fork #126 | Add an option to play on past MarsBot's generation limit |
 | [#139](https://github.com/ignac8/terraforming-mars/pull/139) | `marsbot-venus-on` | fork #110, fork #115 | Let MarsBot games use Venus Next |
 | [#140](https://github.com/ignac8/terraforming-mars/pull/140) | `marsbot-final-greenery` | fork #120 | Add an option to skip corporation cubes on MarsBot's final greeneries |
