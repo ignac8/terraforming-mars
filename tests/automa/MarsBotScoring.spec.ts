@@ -100,7 +100,7 @@ describe('MarsBotScoring', () => {
       const {game, marsBot} = setup({megacredits: 17});
       game.generation = run.generation;
 
-      expect(lineVP(marsBot, 'MC to VP')).eq(run.expected);
+      expect(lineVP(marsBot, 'M€ to VP')).eq(run.expected);
     });
   }
 
