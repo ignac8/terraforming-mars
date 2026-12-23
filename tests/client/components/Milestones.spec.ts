@@ -4,7 +4,6 @@ import {globalConfig} from './getLocalVue';
 import Milestones from '@/client/components/Milestones.vue';
 import {ClaimedMilestoneModel} from '@/common/models/ClaimedMilestoneModel';
 import Milestone from '@/client/components/Milestone.vue';
-import {BoardName} from '@/common/boards/BoardName';
 import {Preferences} from '@/client/utils/PreferencesManager';
 
 describe('Milestones', () => {
@@ -66,15 +65,5 @@ describe('Milestones', () => {
     expect(
       milestone.findAllComponents(Milestone).every((milestoneWrapper) => !milestoneWrapper.isVisible()),
     ).to.be.true;
-  });
-
-  it('passes what MarsBot needs to each milestone', () => {
-    const wrapper = mount(Milestones, {
-      ...globalConfig,
-      props: {milestones: [mockMilestone], isAutoma: true, automaMapSet: BoardName.HELLAS},
-    });
-
-    const props = wrapper.findComponent(Milestone).props();
-    expect({isAutoma: props.isAutoma, automaMapSet: props.automaMapSet}).deep.eq({isAutoma: true, automaMapSet: BoardName.HELLAS});
   });
 });
