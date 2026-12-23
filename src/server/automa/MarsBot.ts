@@ -81,7 +81,6 @@ export class MarsBot implements IMarsBot {
     // Cards that remove, steal or decrease then work on MarsBot's M€ and tracks.
     this.player.setStock(new MarsBotStock(this));
     this.player.setProduction(new MarsBotProduction(this));
-    this.humanPlayer.addOpponent(this.player);
   }
 
   public get destroyedBonusCards(): number {

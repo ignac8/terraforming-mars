@@ -247,6 +247,9 @@ export class Game implements IGame, Logger {
     this.ceoDeck = ceoDeck;
     this.board = board;
     this.max = board.max;
+    // `Player.setup` reads these.
+    this.marsBotPlayer = marsBotPlayer;
+    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
 
     this.players.forEach((player) => {
       player.setup(this);
@@ -254,8 +257,6 @@ export class Game implements IGame, Logger {
         this.monsInsuranceOwner = player;
       }
     });
-    this.marsBotPlayer = marsBotPlayer;
-    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     this.marsBotPlayer?.setup(this);
 
     this.tags = tags;
