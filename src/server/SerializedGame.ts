@@ -110,6 +110,7 @@ export type SerializedAutomaState = {
     /** The cubes the tracks have reached, by `MarsBotCorpTrackCubes.key`. */
     triggeredCubePositions?: Array<string>;
     destroyedBonusCards?: number;
+    firstTurnCheckedGeneration?: number;
     floaters?: number;
     hasSecondTradeFleet?: boolean;
     markerSpaceIds?: Array<SpaceId>;

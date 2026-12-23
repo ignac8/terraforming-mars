@@ -38,7 +38,10 @@ export class AutomaGameSetup {
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
 
     if (!restoring) {
-      game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+      if (game.turmoil !== undefined) {
+        game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+        game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
+      }
       marsBot.actionDeck.buildInitial();
     }
     return new AutomaGameHooks(marsBot);
