@@ -396,6 +396,7 @@ describe('ApiCreateGame', () => {
       modularMA: true,
       escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
       twoCorpsVariant: true,
+      soloTR: true,
     };
     await postConfig({...config, automa: true});
     const plain = await createdGame();
