@@ -4,7 +4,7 @@
     <label v-for="player in (playerinput.players || [])" :key="player" class="form-radio form-inline">
       <input type="radio" v-model="selectedPlayer" :value="player">
       <i class="form-icon"></i>
-      <SelectPlayerRow :player="getPlayer(player)" :fallbackName="playerView.game?.marsBot?.name" />
+      <SelectPlayerRow :player="getPlayer(player)" />
     </label>
     <AppButton v-if="showsave === true" size="big" @click="saveData" :title="$t(playerinput.buttonLabel)" />
   </div>
@@ -20,7 +20,8 @@ import SelectPlayerRow from '@/client/components/SelectPlayerRow.vue';
 import {SelectPlayerResponse} from '@/common/inputs/InputResponse';
 import {Color, ColorWithNeutral} from '@/common/Color';
 import {serverColor} from '@/client/utils/localColors';
-import {getPlayer} from '@/client/utils/modelUtils';
+import {getPlayerOrMarsBot} from '@/client/utils/modelUtils';
+import {definedOrThrow} from '@/common/utils/utils';
 
 type DataModel = {
   selectedPlayer: ColorWithNeutral | undefined;
@@ -60,9 +61,8 @@ export default defineComponent({
     AppButton,
   },
   methods: {
-    // Undefined for MarsBot, which is not in the player list.
     getPlayer(color: Color) {
-      return getPlayer(this.playerView, color);
+      return definedOrThrow(getPlayerOrMarsBot(this.playerView, color));
     },
     saveData() {
       if (this.selectedPlayer === undefined) {
