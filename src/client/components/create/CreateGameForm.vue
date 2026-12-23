@@ -739,7 +739,7 @@ export default defineComponent({
           };
         }
         this.applyMarsBotLimits();
-      } else if (!this.uploading) {
+      } else {
         this.restoreBeforeMarsBot();
       }
     },
