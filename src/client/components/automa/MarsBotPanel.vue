@@ -4,7 +4,7 @@
     <h2 class="marsbot-title" v-i18n>MarsBot tracks</h2>
     <div v-if="model.instantWin" class="marsbot-instant-win"><span v-i18n>MarsBot wins!</span> (<span v-i18n>Generation limit reached</span>)</div>
     <div v-if="model.corpDescription" class="marsbot-corp-desc" v-i18n>{{ model.corpDescription }}</div>
-    <div class="marsbot-vp-sources">
+    <div v-if="showVp" class="marsbot-vp-sources">
       <span v-for="source in vpSources" :key="source.label" class="marsbot-vp-source"><span v-i18n>{{ source.label }}</span> <b>{{ source.vp }}</b></span>
     </div>
     <div class="marsbot-tracks">
@@ -97,6 +97,10 @@ export default defineComponent({
   props: {
     model: {
       type: Object as () => MarsBotModel,
+      required: true,
+    },
+    showVp: {
+      type: Boolean,
       required: true,
     },
   },
