@@ -92,7 +92,7 @@ export class AutomaGameSetup {
       AutomaGameSetup.activateColonyTiles(game);
       AutomaGameSetup.placeColonyCubes(game, marsBot);
       AutomaGameSetup.place2ndTradeFleetCube(game, marsBot);
-      game.log('MarsBot is ready with ${0} difficulty', (b) => b.rawString(gameOptions.automaDifficulty));
+      game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(gameOptions.automaDifficulty));
     }
 
     return new AutomaGameHooks(game, marsBot);

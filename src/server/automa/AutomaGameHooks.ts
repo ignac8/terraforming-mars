@@ -638,7 +638,7 @@ export class AutomaGameHooks {
   private executeRemoveStorageResource(storage: ColonyName, count: number, cb: () => void): void {
     const removed = Math.min(count, this.marsBot.shippingBoard.get(storage));
     this.marsBot.shippingBoard.spend(storage, removed);
-    this.game.log('${0} resources removed from MarsBot\'s ${1} colony storage', (b) => b.number(removed).rawString(storage));
+    this.game.log('${0} resources removed from MarsBot\'s ${1} colony storage', (b) => b.number(removed).string(storage));
     cb();
   }
 

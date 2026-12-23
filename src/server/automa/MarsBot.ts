@@ -262,7 +262,7 @@ export class MarsBot implements IMarsBot {
       const name = track.definition.tags[0];
       const space = this.tilePlacer.findGreenerySpace();
       if (space === undefined) {
-        this.game.log('MarsBot: no space for a final greenery (${0} track)', (b) => b.rawString(name));
+        this.game.log('MarsBot: no space for a final greenery (${0} track)', (b) => b.string(name));
         this.turnResolver.failedAction();
         return;
       }
@@ -270,7 +270,7 @@ export class MarsBot implements IMarsBot {
       this.game.addGreenery(this.player, space, false);
       this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
       track.advance();
-      this.game.log('MarsBot places final greenery (${0} track)', (b) => b.rawString(name));
+      this.game.log('MarsBot places final greenery (${0} track)', (b) => b.string(name));
       if (!this.game.gameOptions.automaFinalGreeneryNoCorpEffects) {
         MarsBotCorpResolver.onTrackAdvanced(this, trackIndex, track.position, true);
       }
@@ -296,7 +296,7 @@ export class MarsBot implements IMarsBot {
   }
 
   private logCorp(corp: MarsBotCorp): void {
-    this.game.log('MarsBot selects corporation: ${0}', (b) => b.rawString(corp.name));
+    this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
   }
 
   // ---- IMarsBot: the view corp handlers get ----
@@ -767,7 +767,7 @@ export class MarsBot implements IMarsBot {
       if (trackDef.productions.includes(productionType)) {
         if (this.marsBotBoard.tracks[i].regress()) {
           this.game.log('MarsBot\'s ${0} track regressed (${1} production decreased)',
-            (b) => b.rawString(trackDef.tags[0]).rawString(productionType));
+            (b) => b.string(trackDef.tags[0]).resource(productionType));
         }
         return;
       }

@@ -145,7 +145,7 @@ export class MarsBotStock extends Stock {
         thief.stock.add(resource, removed);
         if (options?.log) {
           this.player.game.log('${0} steals ${1} ${2} from MarsBot (${3} MC deducted, ${4} from colony storage)',
-            (b) => b.player(thief).number(removed).rawString(resource).number(removed - fromStorage).number(fromStorage));
+            (b) => b.player(thief).number(removed).resource(resource).number(removed - fromStorage).number(fromStorage));
         }
       });
     };
@@ -282,10 +282,10 @@ export class MarsBotStock extends Stock {
 
     if (options?.log) {
       this.player.game.log('MarsBot loses ${0} MC (${1} removed)',
-        (b) => b.number(mc).rawString(resource));
+        (b) => b.number(mc).resource(resource));
       if (fromStorage > 0) {
         this.player.game.log('MarsBot loses ${0} ${1} from its ${2} colony storage',
-          (b) => b.number(fromStorage).rawString(resource).rawString(COLONY_STORAGE_FOR_RESOURCE[resource]));
+          (b) => b.number(fromStorage).resource(resource).string(COLONY_STORAGE_FOR_RESOURCE[resource]));
       }
     }
 
