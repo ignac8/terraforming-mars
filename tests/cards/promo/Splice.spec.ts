@@ -1,4 +1,6 @@
 import {expect} from 'chai';
+import {CardName} from '@/common/cards/CardName';
+import {newProjectCard} from '@/server/createCard';
 import {formatMessage, runAllActions} from '../../TestingUtils';
 import {Tardigrades} from '../../../src/server/cards/base/Tardigrades';
 import {PharmacyUnion} from '../../../src/server/cards/promo/PharmacyUnion';
@@ -21,6 +23,23 @@ describe('Splice', () => {
     card = new Splice();
     [game, player, player2] = testGame(2);
   });
+
+  for (const run of [
+    {cardName: CardName.TARDIGRADES, expected: {human: 2, supply: 2}},
+    {cardName: CardName.INDUSTRIAL_MICROBES, expected: {human: 2, supply: 2}},
+  ] as const) {
+    it("pays MarsBot's supply for its microbe card " + JSON.stringify(run), () => {
+      const [game, player] = testGame(1, {automa: true});
+      const marsBot = game.automaHooks!.marsBot;
+      player.playedCards.push(card);
+
+      marsBot.resolveProjectCard(newProjectCard(run.cardName)!);
+      runAllActions(game);
+
+      expect(player.megaCredits).eq(run.expected.human);
+      expect(marsBot.megacredits).eq(run.expected.supply);
+    });
+  }
 
   it('Should play', () => {
     const tardigrades = new Tardigrades();

@@ -158,6 +158,67 @@ export class MarsBotStock extends Stock {
     }
   }
 
+  /** Gets the most of `resource` one source holds: the M€ supply, the corporation card or the colony storage area. */
+  public mostInOneSource(resource: Resource): number {
+    return Math.max(this.supply, this.plantsOnCard(resource), this.storage(resource));
+  }
+
+  /**
+   * `thief` steals `qty` of `resource` from a source that holds it all, never from several (Special Permit, Air Raid).
+   *
+   * The human picks when more than one source does.
+   */
+  public stealFromOneSource(resource: Resource, qty: number, thief: IPlayer): void {
+    const colony = COLONY_STORAGE_FOR_RESOURCE[resource];
+    const logSteal = (fromSupply: number, fromStorage: number) => {
+      this.player.game.log('${0} steals ${1} ${2} from MarsBot (${3} MC deducted, ${4} from colony storage)',
+        (b) => b.player(thief).number(qty).resource(resource).number(fromSupply).number(fromStorage));
+    };
+    const sources = [
+      {
+        held: this.plantsOnCard(resource),
+        title: message('Steal ${0} plants from MarsBot\'s corporation card', (b) => b.number(qty)),
+        take: () => {
+          this.takePlantsFromCard(qty);
+          this.fireRemovalHooks(resource, -qty, thief);
+          this.player.game.log('${0} steals ${1} plant resources from MarsBot\'s corp card', (b) => b.player(thief).number(qty));
+        },
+      },
+      {
+        held: this.supply,
+        title: message('Steal ${0} ${1} from MarsBot\'s M€ supply', (b) => b.number(qty).string(resource)),
+        take: () => {
+          this.removeFromSupply(resource, qty, -qty, {from: {player: thief}});
+          logSteal(qty, 0);
+        },
+      },
+      {
+        held: this.storage(resource),
+        title: message('Steal ${0} ${1} from MarsBot\'s ${2} colony storage', (b) => b.number(qty).string(resource).rawString(colony)),
+        take: () => {
+          this.removeFromSupply(resource, 0, -qty, {from: {player: thief}}, qty);
+          logSteal(0, qty);
+        },
+      },
+    ].filter((source) => source.held >= qty);
+    const steal = (take: () => void) => {
+      take();
+      thief.stock.add(resource, qty);
+    };
+
+    if (sources.length === 1) {
+      steal(sources[0].take);
+      return;
+    }
+    thief.defer(() => new OrOptions(
+      ...sources.map((source) => new SelectOption(source.title).andThen(() => {
+        steal(source.take);
+        return undefined;
+      })),
+    ).setTitle(message('Steal ${0} ${1} from ${2}', (b) => b.number(qty).string(resource).player(this.player))),
+    Priority.BEFORE_OPPONENT_TRIGGER);
+  }
+
   /** Counts the plants on Ecoline's or Ecotec's corporation card, which the player's cards can target. */
   private plantsOnCard(resource: Resource): number {
     return resource === Resource.PLANTS ? this.marsBotRef?.getCorpState('plantResources') ?? 0 : 0;
