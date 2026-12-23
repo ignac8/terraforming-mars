@@ -116,7 +116,7 @@ describe('MarsBot', () => {
       track.advance(); // 3
       expect(track.position).to.eq(3);
 
-      marsBot.regressTrack(Resource.STEEL); // Steel maps to Track 1
+      marsBot.player.production.add(Resource.STEEL, -1); // Steel maps to Track 1
       expect(track.position).to.eq(2);
     });
 
@@ -127,19 +127,19 @@ describe('MarsBot', () => {
         marsBot.marsBotBoard.tracks[i].advance();
       }
 
-      marsBot.regressTrack(Resource.TITANIUM); // → Track 2 (Space)
+      marsBot.player.production.add(Resource.TITANIUM, -1); // → Track 2 (Space)
       expect(marsBot.marsBotBoard.tracks[1].position).to.eq(0);
 
-      marsBot.regressTrack(Resource.MEGACREDITS); // → Track 3 (Event)
+      marsBot.player.production.add(Resource.MEGACREDITS, -1); // → Track 3 (Event)
       expect(marsBot.marsBotBoard.tracks[2].position).to.eq(0);
 
-      marsBot.regressTrack(Resource.ENERGY); // → Track 5 (Energy)
+      marsBot.player.production.add(Resource.ENERGY, -1); // → Track 5 (Energy)
       expect(marsBot.marsBotBoard.tracks[4].position).to.eq(0);
 
-      marsBot.regressTrack(Resource.HEAT); // → Track 6 (Earth)
+      marsBot.player.production.add(Resource.HEAT, -1); // → Track 6 (Earth)
       expect(marsBot.marsBotBoard.tracks[5].position).to.eq(0);
 
-      marsBot.regressTrack(Resource.PLANTS); // → Track 7 (Plant)
+      marsBot.player.production.add(Resource.PLANTS, -1); // → Track 7 (Plant)
       expect(marsBot.marsBotBoard.tracks[6].position).to.eq(0);
     });
   });
@@ -295,7 +295,7 @@ describe('MarsBot', () => {
   describe('Members', () => {
     function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
       const [game] = testGame(1, {automa: true, ...options});
-      return new MarsBot(game, THARSIS_MARSBOT_BOARD, 'normal', new SeededRandom(0));
+      return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
     }
 
     it('gains M€, and loses no more than it has', () => {

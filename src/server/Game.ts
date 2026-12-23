@@ -417,7 +417,7 @@ export class Game implements IGame, Logger {
 
     if (players.length === 1) {
       if (marsBotPlayer !== undefined) {
-        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, gameOptions, game.rng, false);
+        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ false);
       } else {
         //  Setup solo player's starting tiles
         GameSetup.setupNeutralPlayer(game);
@@ -2057,7 +2057,7 @@ export class Game implements IGame, Logger {
 
     // Restore automa with pre-created player, then set real activePlayer
     if (d.automaState !== undefined && marsBotPlayer !== undefined) {
-      game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, gameOptions, rng, true);
+      game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ true);
       game.automaHooks.restoreState(d.automaState);
     }
 

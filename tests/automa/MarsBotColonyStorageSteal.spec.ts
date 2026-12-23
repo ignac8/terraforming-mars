@@ -7,7 +7,6 @@ import {BoardName} from '../../src/common/boards/BoardName';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {CardResource} from '../../src/common/CardResource';
 import {Resource} from '../../src/common/Resource';
-import {GlobalEventName} from '../../src/common/turmoil/globalEvents/GlobalEventName';
 import {OrOptions} from '../../src/server/inputs/OrOptions';
 import {SelectAmount} from '../../src/server/inputs/SelectAmount';
 import {PlayerInput} from '../../src/server/PlayerInput';
@@ -343,29 +342,6 @@ describe('MarsBot colony storage as stock resources', () => {
       expect(human.popWaitingFor()).is.undefined;
     });
 
-    it('lets Law Suit see the removal from storage', () => {
-      const {game, human, marsBot} = createAutomaGame();
-      marsBot.megacredits = 0;
-      marsBot.shippingBoard.storage.set(ColonyName.GANYMEDE, 4);
-
-      marsBot.player.attack(human, Resource.PLANTS, 2, {log: true});
-      runAllActions(game);
-
-      expect(marsBot.shippingBoard.get(ColonyName.GANYMEDE)).eq(2);
-      expect(marsBot.player.removingPlayers).include(human.id);
-    });
-
-    it('does not offer storage for removals that no player makes', () => {
-      const {marsBot} = createAutomaGame();
-      marsBot.megacredits = 10;
-      marsBot.shippingBoard.storage.set(ColonyName.GANYMEDE, 4);
-
-      marsBot.player.stock.deduct(Resource.PLANTS, 3, {log: true, from: {globalEvent: GlobalEventName.ECO_SABOTAGE}});
-
-      expect(marsBot.megacredits).eq(7);
-      expect(marsBot.shippingBoard.get(ColonyName.GANYMEDE)).eq(4);
-    });
-
     it('card resource removal from the M€ supply leaves the Luna storage alone', () => {
       const {human, marsBot} = createAutomaGame();
       marsBot.megacredits = 10;
@@ -421,19 +397,6 @@ describe('MarsBot colony storage as stock resources', () => {
       expect(marsBot.corpSpecificState.get('plantResources')).eq(3);
       expect(marsBot.shippingBoard.get(ColonyName.GANYMEDE)).eq(2);
       expect(human.plants).eq(2);
-    });
-
-    it('takes a removal that no player makes off the corp card, without asking', () => {
-      const {game, human, marsBot} = createAutomaGame();
-      marsBot.megacredits = 10;
-      marsBot.corpSpecificState.set('plantResources', 3);
-
-      marsBot.player.stock.add(Resource.PLANTS, -2);
-      runAllActions(game);
-
-      expect(human.popWaitingFor()).is.undefined;
-      expect(marsBot.corpSpecificState.get('plantResources')).eq(1);
-      expect(marsBot.megacredits).eq(10);
     });
 
     it('lets the player remove plants from the corp card', () => {

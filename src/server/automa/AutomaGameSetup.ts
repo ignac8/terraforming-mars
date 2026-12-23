@@ -16,7 +16,6 @@ import {BoardName} from '../../common/boards/BoardName';
 import {RandomMAOptionType} from '../../common/ma/RandomMAOptionType';
 import {AutomaGameHooks} from './AutomaGameHooks';
 import {MarsBotTags} from './MarsBotTags';
-import {MarsBotStock, MarsBotProduction} from './MarsBotStock';
 import {CardName} from '../../common/cards/CardName';
 import {Tag} from '../../common/cards/Tag';
 import {ICard} from '../cards/ICard';
@@ -49,7 +48,8 @@ export class AutomaGameSetup {
    * `restoring` is true when a saved game is loaded: then the saved state replaces what a new
    * game would set up, like the delegates and the action deck.
    */
-  public static setup(game: IGame, marsBotPlayer: IPlayer, gameOptions: GameOptions, rng: Random, restoring: boolean): AutomaGameHooks {
+  public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): AutomaGameHooks {
+    const {gameOptions, rng} = game;
     const boardData = AutomaGameSetup.getBoardData(AutomaGameSetup.marsBotBoardName(gameOptions), gameOptions.expansions.venus);
     // Turmoil reduces MarsBot's starting TR by 10 (rulebook C, p.6) or by 7, the harder variant (rulebook C, p.7),
     // and by one more on Amazonis Planitia.
@@ -57,17 +57,7 @@ export class AutomaGameSetup {
     const startingTR = gameOptions.expansions.turmoil ? MARSBOT_STARTING_TR - turmoilTRReduction : MARSBOT_STARTING_TR;
     marsBotPlayer.setTerraformRating(startingTR);
 
-    // The overrides intercept resource removal and production decreases.
-    const marsBotStock = new MarsBotStock(marsBotPlayer);
-    const marsBotProduction = new MarsBotProduction(marsBotPlayer);
-    marsBotPlayer.setStock(marsBotStock);
-    marsBotPlayer.setProduction(marsBotProduction);
-
-    const marsBot = new MarsBot(game, boardData, gameOptions.automaDifficulty, rng, restoring);
-
-    marsBotStock.setMarsBot(marsBot);
-    marsBotProduction.setMarsBot(marsBot);
-
+    const marsBot = new MarsBot(game, boardData, rng, restoring);
     // MarsBot counts tags from its track positions, not from played cards.
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
 

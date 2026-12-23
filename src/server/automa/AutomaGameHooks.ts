@@ -4,7 +4,6 @@ import {Phase} from '@/common/Phase';
 import {TileType} from '../../common/TileType';
 import {PlayerId} from '../../common/Types';
 import {MarsBot} from './MarsBot';
-import {MarsBotStock} from './MarsBotStock';
 import {MarsBotModel} from '../../common/models/MarsBotModel';
 import {getAutomaMaxGeneration} from '../../common/automa/AutomaTypes';
 import {IProjectCard} from '../cards/IProjectCard';
@@ -523,7 +522,9 @@ export class AutomaGameHooks {
     if (this.marsBot.megacredits > 0) {
       options.push(new SelectOption(`Remove ${count} from MarsBot MC supply`)
         .andThen(() => {
-          this.executeRemoveResource(player, count, cb);
+          const lost = this.marsBot.loseMc(count);
+          this.game.log('MarsBot loses ${0} MC (${1} removed)', (b) => b.number(lost).resource(Resource.MEGACREDITS));
+          cb();
           return undefined;
         }));
     }
@@ -536,13 +537,6 @@ export class AutomaGameHooks {
         }));
     }
     return options;
-  }
-
-  /** Deducts from MarsBot's M€ supply as if card resources were removed. */
-  private executeRemoveResource(player: IPlayer, count: number, cb: () => void): void {
-    // The supply only: stock.deduct() would offer the colony storage areas too.
-    (this.marsBot.player.stock as MarsBotStock).removeFromSupply(Resource.MEGACREDITS, count, -count, {log: true, from: {player}});
-    cb();
   }
 
   /** Removes resources from a colony storage area, losing any excess. */

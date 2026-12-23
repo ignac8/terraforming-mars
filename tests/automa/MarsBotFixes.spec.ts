@@ -265,7 +265,7 @@ describe('MarsBot Fixes', () => {
       track.advance(); track.advance(); track.advance();
       expect(track.position).to.eq(3);
 
-      marsBot.regressTrack(Resource.STEEL);
+      marsBot.player.production.add(Resource.STEEL, -1);
       expect(track.position).to.eq(2);
     });
 
@@ -273,7 +273,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[1];
       track.advance();
-      marsBot.regressTrack(Resource.TITANIUM);
+      marsBot.player.production.add(Resource.TITANIUM, -1);
       expect(track.position).to.eq(0);
     });
 
@@ -281,7 +281,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[2];
       track.advance(); track.advance();
-      marsBot.regressTrack(Resource.MEGACREDITS);
+      marsBot.player.production.add(Resource.MEGACREDITS, -1);
       expect(track.position).to.eq(1);
     });
 
@@ -289,7 +289,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[4];
       track.advance();
-      marsBot.regressTrack(Resource.ENERGY);
+      marsBot.player.production.add(Resource.ENERGY, -1);
       expect(track.position).to.eq(0);
     });
 
@@ -297,7 +297,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[5];
       track.advance(); track.advance();
-      marsBot.regressTrack(Resource.HEAT);
+      marsBot.player.production.add(Resource.HEAT, -1);
       expect(track.position).to.eq(1);
     });
 
@@ -305,7 +305,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[6];
       track.advance(); track.advance(); track.advance();
-      marsBot.regressTrack(Resource.PLANTS);
+      marsBot.player.production.add(Resource.PLANTS, -1);
       expect(track.position).to.eq(2);
     });
   });

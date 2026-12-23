@@ -40,10 +40,11 @@ export function createAutomaGame(options: Partial<TestGameOptions> = {}): Automa
 /**
  * Creates a second MarsBot on the board `tracks` for the automa game `game`, without running its setup.
  *
- * It drives the game's MarsBot player, whose stock and production still report to the first one.
+ * It takes over the game's MarsBot player, whose stock and production then report to it.
  */
 export function standaloneMarsBot(game: IGame, tracks: ReadonlyArray<TrackDefinition>, difficulty: DifficultyLevel = 'normal'): MarsBot {
-  return new MarsBot(game, tracks, difficulty, new SeededRandom(0));
+  Object.assign(game.gameOptions, {automaDifficulty: difficulty});
+  return new MarsBot(game, tracks, new SeededRandom(0));
 }
 
 /** Creates a Venus game in which MarsBot has run the setup of `corpName`, for the corporation FAQ (rulebook B, p.4). */

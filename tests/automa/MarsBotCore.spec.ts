@@ -10,7 +10,7 @@ import {testGame} from '../TestGame';
 
 function createMarsBot(): MarsBot {
   const [game] = testGame(1, {automa: true});
-  return new MarsBot(game, THARSIS_MARSBOT_BOARD, 'normal', new SeededRandom(42));
+  return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(42));
 }
 
 describe('MarsBot track regression', () => {
@@ -19,7 +19,7 @@ describe('MarsBot track regression', () => {
     mb.marsBotBoard.tracks[0].advance();
     mb.marsBotBoard.tracks[0].advance();
 
-    mb.regressTrack(Resource.STEEL);
+    mb.player.production.add(Resource.STEEL, -1);
     expect(mb.marsBotBoard.tracks[0].position).to.eq(1);
   });
 
@@ -29,7 +29,7 @@ describe('MarsBot track regression', () => {
       mb.marsBotBoard.tracks[4].advance();
     }
 
-    mb.regressTrack(Resource.ENERGY);
+    mb.player.production.add(Resource.ENERGY, -1);
     expect(mb.marsBotBoard.tracks[4].position).to.eq(2);
   });
 
@@ -37,7 +37,7 @@ describe('MarsBot track regression', () => {
     const mb = createMarsBot();
     mb.marsBotBoard.tracks[1].advance();
 
-    mb.regressTrack(Resource.TITANIUM);
+    mb.player.production.add(Resource.TITANIUM, -1);
     expect(mb.marsBotBoard.tracks[1].position).to.eq(0);
   });
 });

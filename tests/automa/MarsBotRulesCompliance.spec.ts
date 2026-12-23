@@ -36,7 +36,8 @@ function emptyLayout(): Array<TrackAction | undefined> {
 }
 
 function makeResolver(game: IGame, boardData: ReadonlyArray<TrackDefinition>, difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal') {
-  const marsBot = new MarsBot(game, boardData, difficulty, new SeededRandom(0));
+  Object.assign(game.gameOptions, {automaDifficulty: difficulty});
+  const marsBot = new MarsBot(game, boardData, new SeededRandom(0));
   return {marsBot, board: marsBot.marsBotBoard, resolver: marsBot.turnResolver};
 }
 

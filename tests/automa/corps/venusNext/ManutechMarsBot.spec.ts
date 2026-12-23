@@ -143,8 +143,8 @@ describe('ManutechMarsBot', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
     marsBot.marsBotBoard.tracks[0].position = 4;
     marsBot.advanceTrack(0);
-    marsBot.regressTrack(Resource.STEEL);
-    marsBot.regressTrack(Resource.STEEL);
+    marsBot.player.production.add(Resource.STEEL, -1);
+    marsBot.player.production.add(Resource.STEEL, -1);
     expect(marsBot.marsBotBoard.tracks[0].position).to.eq(4);
 
     marsBot.advanceTrack(0);

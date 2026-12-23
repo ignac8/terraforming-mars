@@ -43,8 +43,8 @@ describe('InterplanetaryCinematicsMarsBot', () => {
     marsBot.marsBotBoard.tracks[2].position = 10;
     marsBot.advanceTrack(0);
     marsBot.advanceTrack(2);
-    marsBot.regressTrack(Resource.STEEL);
-    marsBot.regressTrack(Resource.MEGACREDITS);
+    marsBot.player.production.add(Resource.STEEL, -1);
+    marsBot.player.production.add(Resource.MEGACREDITS, -1);
     const mc = marsBot.megacredits;
 
     marsBot.advanceTrack(0);

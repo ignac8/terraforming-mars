@@ -1,7 +1,6 @@
 import {IGame} from '../IGame';
 import {IPlayer} from '../IPlayer';
 import {IProjectCard} from '../cards/IProjectCard';
-import {Resource} from '../../common/Resource';
 import {GlobalParameter} from '../../common/GlobalParameter';
 import {CardName} from '../../common/cards/CardName';
 import {cardsFromJSON, newCard} from '../createCard';
@@ -17,7 +16,9 @@ import {MarsBotBonusDeck} from './MarsBotBonusDeck';
 import {MarsBotActionDeck} from './MarsBotActionDeck';
 import {MarsBotTilePlacer} from './MarsBotTilePlacer';
 import {MarsBotTurnResolver} from './MarsBotTurnResolver';
+import {MarsBotProduction} from './MarsBotProduction';
 import {MarsBotScoring} from './MarsBotScoring';
+import {MarsBotStock} from './MarsBotStock';
 import {calculateVictoryPoints} from '../game/calculateVictoryPoints';
 import {VictoryPointsBreakdown} from '../../common/game/VictoryPointsBreakdown';
 import {Space} from '../boards/Space';
@@ -154,7 +155,6 @@ export class MarsBot implements IMarsBot {
   constructor(
     public readonly game: IGame,
     boardData: ReadonlyArray<TrackDefinition>,
-    public readonly difficulty: DifficultyLevel,
     private readonly random: Random,
     /** True when a save is loaded: restoreState fills the bonus deck, so it starts empty. */
     restoring: boolean = false,
@@ -183,6 +183,13 @@ export class MarsBot implements IMarsBot {
     this.tilePlacer = new MarsBotTilePlacer(this);
     this.turnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
     this.actionDeck = new MarsBotActionDeck(this, random);
+    // Cards that remove, steal or decrease then work on MarsBot's M€ and tracks.
+    this.player.setStock(new MarsBotStock(this));
+    this.player.setProduction(new MarsBotProduction(this));
+  }
+
+  public get difficulty(): DifficultyLevel {
+    return this.game.gameOptions.automaDifficulty;
   }
 
   // ---- Action Phase ----
@@ -753,22 +760,6 @@ export class MarsBot implements IMarsBot {
       return false;
     }
     return this.game.generation >= getAutomaMaxGeneration(opts.expansions.prelude, opts.boardName);
-  }
-
-  // ---- Track Regression (human effects) ----
-
-  /** Regresses the track of `productionType` when the human decreases MarsBot's production of it. */
-  public regressTrack(productionType: Resource): void {
-    for (let i = 0; i < this.marsBotBoard.tracks.length; i++) {
-      const trackDef = this.marsBotBoard.definitions[i];
-      if (trackDef.productions.includes(productionType)) {
-        if (this.marsBotBoard.tracks[i].regress()) {
-          this.game.log('MarsBot\'s ${0} track regressed (${1} production decreased)',
-            (b) => b.string(trackDef.tags[0]).resource(productionType));
-        }
-        return;
-      }
-    }
   }
 
   // ---- Client Model ----

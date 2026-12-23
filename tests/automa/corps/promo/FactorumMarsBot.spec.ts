@@ -34,7 +34,7 @@ describe('FactorumMarsBot', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.FACTORUM)!);
     marsBot.marsBotBoard.tracks[0].position = 3;
     marsBot.advanceTrack(0);
-    marsBot.regressTrack(Resource.STEEL);
+    marsBot.player.production.add(Resource.STEEL, -1);
     const mcOnCard = marsBot.getCorpState('mcOnCard');
 
     marsBot.advanceTrack(0);

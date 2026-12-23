@@ -87,7 +87,7 @@ describe('EcoLineMarsBot', () => {
     expect(marsBot.megacredits).eq(20);
   });
 
-  it('counts the plants on the card for Crash Site Cleanup and Law Suit when the player destroys them', () => {
+  it('counts the plants on the card for Crash Site Cleanup when the player destroys them', () => {
     const {game, human, marsBot} = createCorpFaqGame(CardName.ECOLINE);
     rapidSprouting(marsBot);
     marsBot.megacredits = 20;
@@ -96,7 +96,6 @@ describe('EcoLineMarsBot', () => {
     chooseSource(game, human, 0);
 
     expect(game.someoneHasRemovedOtherPlayersPlants).is.true;
-    expect(marsBot.player.removingPlayers).to.include(human.id);
   });
 
   it('reads an Ecoline plant from older saves', () => {

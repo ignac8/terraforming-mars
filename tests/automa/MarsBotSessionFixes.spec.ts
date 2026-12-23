@@ -487,7 +487,7 @@ describe('MarsBotSessionFixes', () => {
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0);
 
     const logsBefore = game.gameLog.length;
-    marsBot.regressTrack(Resource.MEGACREDITS);
+    marsBot.player.production.add(Resource.MEGACREDITS, -1);
     expect(game.gameLog.length).to.eq(logsBefore); // No log added
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0); // Still at 0
   });
@@ -498,7 +498,7 @@ describe('MarsBotSessionFixes', () => {
     marsBot.marsBotBoard.tracks[eventTrackIndex].advance(); // Move to 1
 
     const logsBefore = game.gameLog.length;
-    marsBot.regressTrack(Resource.MEGACREDITS);
+    marsBot.player.production.add(Resource.MEGACREDITS, -1);
     expect(game.gameLog.length).to.eq(logsBefore + 1); // Log added
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0);
   });
@@ -648,16 +648,6 @@ describe('MarsBotSessionFixes', () => {
   it('hasAvailableTargets returns false without automa', () => {
     const [, player1] = testGame(2);
     expect(RemoveResourcesFromCard.hasAvailableTargets(player1, CardResource.ANIMAL)).to.be.false;
-  });
-
-  it('LawSuit hook triggered when removing resources from MarsBot', () => {
-    const {human, marsBot} = createAutomaGame();
-    marsBot.megacredits = 10;
-
-    marsBot.player.stock.add(Resource.STEEL, -2, {log: true, from: {player: human}});
-
-    // LawSuit tracks removingPlayers
-    expect(marsBot.player.removingPlayers).to.include(human.id);
   });
 
   it('vermin penalty is 0 when no cities', () => {

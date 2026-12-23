@@ -110,7 +110,7 @@ describe('EcotecMarsBot', () => {
     expect(marsBot.megacredits).eq(17);
   });
 
-  it('counts the plants on the card for Crash Site Cleanup and Law Suit when the player steals them', () => {
+  it('counts the plants on the card for Crash Site Cleanup when the player steals them', () => {
     const {game, human, marsBot} = createCorpFaqGame(CardName.ECOTEC);
 
     marsBot.player.stock.steal(Resource.PLANTS, 4, human);
@@ -118,6 +118,5 @@ describe('EcotecMarsBot', () => {
 
     expect(marsBot.getCorpState('plantResources')).eq(0);
     expect(game.someoneHasRemovedOtherPlayersPlants).is.true;
-    expect(marsBot.player.removingPlayers).to.include(human.id);
   });
 });

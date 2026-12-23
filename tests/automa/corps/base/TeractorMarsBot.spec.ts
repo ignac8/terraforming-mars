@@ -49,7 +49,7 @@ describe('TeractorMarsBot', () => {
     marsBot.setCorpAndSetup(getMarsBotCorp(CardName.TERACTOR)!);
     marsBot.marsBotBoard.tracks[5].position = 3;
     marsBot.advanceTrack(5); // Earth 4: 3 TR
-    marsBot.regressTrack(Resource.HEAT);
+    marsBot.player.production.add(Resource.HEAT, -1);
     const mc = marsBot.megacredits;
     const tr = marsBot.player.terraformRating;
 
