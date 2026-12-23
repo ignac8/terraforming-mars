@@ -1761,6 +1761,9 @@ export class Game implements IGame, Logger {
   }
 
   public pickByDiscardedCard<T>(options: ReadonlyArray<T>): T {
+    if (!this.projectDeck.canDraw(1)) {
+      return options[this.rng.nextInt(options.length)];
+    }
     const cost = this.discardForCost(1);
     return options[(cost - 1 + options.length) % options.length];
   }
