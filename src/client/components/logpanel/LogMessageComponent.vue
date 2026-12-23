@@ -153,7 +153,15 @@ export default defineComponent({
       return '<span class="log-card '+ className + '">' + this.$t(suffixFreeCardName) + tagHTML + costHTML +'</span>';
     },
     getPlayerName(color: Color) {
-      return getPlayerName(this.viewModel, color) ?? color;
+      const name = getPlayerName(this.viewModel, color);
+      if (name !== undefined) {
+        return name;
+      }
+      // Automa: MarsBot's color won't be in the players list
+      if (this.viewModel.game.marsBot !== undefined) {
+        return 'MarsBot';
+      }
+      return color;
     },
   },
   computed: {

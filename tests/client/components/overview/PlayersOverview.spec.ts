@@ -5,6 +5,8 @@ import PlayerInfo from '@/client/components/overview/PlayerInfo.vue';
 import PlayersOverview from '@/client/components/overview/PlayersOverview.vue';
 import {fakeGameModel, fakePublicPlayerModel, fakeViewModel} from '../testHelpers';
 import {Phase} from '@/common/Phase';
+import MarsBotRow from '@/client/components/automa/MarsBotRow.vue';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
 
 describe('PlayersOverview', () => {
   it('mounts without errors', () => {
@@ -88,4 +90,19 @@ describe('PlayersOverview', () => {
 
     expect(wrapper.findAllComponents(PlayerInfo).map((info) => info.props('player').color)).deep.eq(['red', 'blue']);
   });
+
+  for (const run of [
+    {marsBot: undefined, expected: false},
+    {marsBot: {}, expected: true},
+  ] as const) {
+    it('shows MarsBot ' + JSON.stringify(run), () => {
+      const wrapper = shallowMount(PlayersOverview, {
+        ...globalConfig,
+        props: {playerView: fakeViewModel({game: fakeGameModel({marsBot: run.marsBot as MarsBotModel | undefined})})},
+      });
+
+      expect(wrapper.findComponent(MarsBotRow).exists()).eq(run.expected);
+      expect(wrapper.classes().includes('players-overview--marsbot')).eq(run.expected);
+    });
+  }
 });
