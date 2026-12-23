@@ -13,6 +13,9 @@
             <span class="resource-icon resource-icon--megacredits tooltip tooltip-bottom" :data-tooltip="$t('MegaCredits (M€)')"></span>
             <div class="resource-item-stock-count">{{ model.megacredits }}</div>
           </div>
+          <div class="resource-item-prod">
+            <span class="resource-item-prod-count tooltip tooltip-bottom" :data-tooltip="$t('M€ per VP')">{{ mcPerVPLabel }}</span>
+          </div>
         </div>
         <div v-for="deck in decks" :key="deck.label" class="resource-item marsbot-deck">
           <div class="resource-item-stock">
@@ -68,6 +71,9 @@ export default defineComponent({
     colorClass(): string {
       return playerColorClass(this.model.color, 'bg_transparent');
     },
+    mcPerVPLabel(): string {
+      return this.model.mcPerVP ? `${this.model.mcPerVP}/VP` : '';
+    },
     decks(): Array<{label: string, tooltip: string, size: number}> {
       return [
         {label: 'Action', tooltip: 'Action Deck', size: this.model.actionDeckSize},
@@ -77,7 +83,7 @@ export default defineComponent({
   },
   methods: {
     trackTooltip(track: MarsBotTrackModel): string {
-      const names = track.tags.map((tag) => this.$t(tag)).join(', ');
+      const names = [...track.tags, ...track.productions].map((name) => this.$t(name)).join(', ');
       return translateTextWithParams('${0} track', [names]);
     },
   },

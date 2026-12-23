@@ -58,6 +58,21 @@
   background-position: center !important;
   box-shadow: 0 0 2px #000;
 }
+.marsbot-prod {
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  background: center / contain no-repeat;
+  outline: 2px solid #8b5a2b;
+  outline-offset: -1px;
+  border-radius: 2px;
+}
+.marsbot-prod--megacredits { background-image: url("assets/resources/megacredit.png"); }
+.marsbot-prod--steel { background-image: url("assets/resources/steel.png"); }
+.marsbot-prod--titanium { background-image: url("assets/resources/titanium.png"); }
+.marsbot-prod--plants { background-image: url("assets/resources/plant.png"); }
+.marsbot-prod--energy { background-image: url("assets/resources/power.png"); }
+.marsbot-prod--heat { background-image: url("assets/resources/heat.png"); }
 .marsbot-track-pos {
   font-family: Prototype, monospace;
   font-size: 14px;
@@ -140,6 +155,9 @@
 }
 
 // MarsBot's row in the player overview (MarsBotRow.vue).
+.marsbot-row .resource-item-prod-count {
+  font-size: 11px;
+}
 // Nothing opens on click, unlike a player's name.
 .marsbot-row .player-info-details .player-info-name {
   cursor: default;

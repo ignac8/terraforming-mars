@@ -207,7 +207,7 @@ describe('ServerModel', () => {
     expect(model.color).eq('bronze');
     const spaceTrack = marsBot.marsBotBoard.tracks[marsBot.marsBotBoard.tagToTrack[Tag.SPACE]!];
     expect(model.tracks).has.length(marsBot.marsBotBoard.tracks.length);
-    expect(model.tracks).deep.includes({tags: spaceTrack.definition.tags, position: 3, layout: spaceTrack.definition.layout});
+    expect(model.tracks).deep.includes({tags: spaceTrack.definition.tags, productions: [Resource.TITANIUM], position: 3, layout: spaceTrack.definition.layout});
     expect(model.terraformRating).eq(23);
     expect(model.globalParameterSteps[GlobalParameter.OCEANS]).eq(2);
     expect(model.megacredits).eq(17);

@@ -505,6 +505,7 @@ export class MarsBot implements IMarsBot {
       difficulty: 'normal',
       tracks: this.marsBotBoard.tracks.map((track) => ({
         tags: track.definition.tags,
+        productions: track.definition.productions,
         position: track.position,
         layout: track.definition.layout,
       })),

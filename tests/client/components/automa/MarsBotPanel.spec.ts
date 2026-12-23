@@ -8,7 +8,7 @@ import {Tag} from '@/common/cards/Tag';
 
 function mount(layout: MarsBotTrackModel['layout'], overrides: Partial<MarsBotModel> = {}) {
   const model = {
-    tracks: [{tags: [Tag.SCIENCE], position: 2, layout}],
+    tracks: [{tags: [Tag.SCIENCE], productions: [], position: 2, layout}],
     vpBreakdown: fakePublicPlayerModel().victoryPointsBreakdown,
     ...overrides,
   } as MarsBotModel;
@@ -49,6 +49,12 @@ describe('MarsBotPanel', () => {
 
     expect(wrapper.findAll('.marsbot-square').map((square) => square.attributes('title')))
       .deep.eq(['Advance space track', 'Raise TR +3', 'Place ocean', 'Position 4']);
+  });
+
+  it('draws the productions of a track next to its tags', () => {
+    const wrapper = mount(undefined, {tracks: [{tags: [Tag.POWER], productions: ['energy'], position: 0}]});
+
+    expect(wrapper.find('.marsbot-prod').classes()).includes('marsbot-prod--energy');
   });
 
   it('lists the sources that score VP', () => {
