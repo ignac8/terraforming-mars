@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {MARSBOT_BOARD_CHOICES} from '@/common/automa/MarsBotLimits';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
@@ -89,7 +90,7 @@ describe('MarsBotGame', () => {
     });
   }
 
-  for (const boardName of [BoardName.THARSIS, BoardName.HELLAS] as const) {
+  for (const boardName of MARSBOT_BOARD_CHOICES) {
     it('plays to the end, the same with a reload on the way, on ' + boardName, () => {
       const game = playToTheEnd(boardName);
       const reloaded = playToTheEnd(boardName, 10);

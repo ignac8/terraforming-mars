@@ -172,6 +172,13 @@ export class Server {
           score: milestone.getScore(player),
           claimable: milestone.canClaim(player),
         }));
+        if (game.automaHooks !== undefined && game.marsBotPlayer !== undefined) {
+          scores.push({
+            color: game.marsBotPlayer.color,
+            score: game.automaHooks.getMarsBotMilestoneScore(milestone),
+            claimable: game.automaHooks.canMarsBotClaimMilestone(milestone),
+          });
+        }
       }
 
       milestoneModels.push({
@@ -198,6 +205,9 @@ export class Server {
           color: player.color,
           score: scorer.get(player),
         }));
+        if (game.marsBotPlayer !== undefined) {
+          scores.push({color: game.marsBotPlayer.color, score: scorer.get(game.marsBotPlayer)});
+        }
       }
 
       awardModels.push({
