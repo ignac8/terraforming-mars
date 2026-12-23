@@ -190,6 +190,18 @@ describe('ServerModel', () => {
     expect(Server.getSpectatorModel(game).players.find((p) => p.color === player.color)?.discordId).is.undefined;
   });
 
+  for (const run of [
+    {venus: true, expected: 3},
+    {venus: false, expected: undefined},
+  ] as const) {
+    it("shows MarsBot's floaters only with Venus Next: " + JSON.stringify(run), () => {
+      [game, player] = testGame(1, {automa: true, expansions: {venus: run.venus}});
+      game.automaHooks!.marsBot.floaters = 3;
+
+      expect(Server.getPlayerModel(player).game.marsBot!.floaters).eq(run.expected);
+    });
+  }
+
   it('Should include MarsBot in a game against it', () => {
     [game, player] = testGame(1, {automa: true});
     const marsBot = game.automaHooks!.marsBot;

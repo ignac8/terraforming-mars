@@ -518,6 +518,7 @@ export class MarsBot implements IMarsBot {
       mcVP: mcPerVP === undefined ? undefined : Math.floor(this.megacredits / mcPerVP),
       globalParameterSteps: this.player.globalParameterSteps,
       vpByGeneration: this.vpByGeneration,
+      floaters: this.game.gameOptions.expansions.venus ? this.floaters : undefined,
     };
   }
 

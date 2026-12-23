@@ -29,4 +29,6 @@ export type MarsBotModel = {
   mcVP?: number;
   globalParameterSteps: Record<GlobalParameter, number>;
   vpByGeneration: ReadonlyArray<number>;
+  /** Floaters in MarsBot's floater pool. Undefined without Venus Next. */
+  floaters?: number;
 };

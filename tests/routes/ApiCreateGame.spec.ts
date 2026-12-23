@@ -384,7 +384,7 @@ describe('ApiCreateGame', () => {
     const config = newGameConfigForTest();
     const unsupported: Partial<NewGameConfig> = {
       boards: [BoardName.HELLAS],
-      expansions: {...config.expansions, venus: true, turmoil: true},
+      expansions: {...config.expansions, turmoil: true},
       solarPhaseOption: true,
       altVenusBoard: true,
       politicalAgendasExtension: 'Chairman',
@@ -405,6 +405,15 @@ describe('ApiCreateGame', () => {
 
     expect(corrected.automaHooks).is.not.undefined;
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+  });
+
+  it('creates a MarsBot game with Venus Next, without World Government or the alternate board', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({...config, automa: true, expansions: {...config.expansions, venus: true}, solarPhaseOption: true, altVenusBoard: true});
+
+    const {expansions, solarPhaseOption, altVenusBoard} = (await createdGame()).gameOptions;
+    const actual = {venus: expansions.venus, solarPhaseOption, altVenusBoard};
+    expect(actual).deep.eq({venus: true, solarPhaseOption: false, altVenusBoard: false});
   });
 
   for (const run of [
