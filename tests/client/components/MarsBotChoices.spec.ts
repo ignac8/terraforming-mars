@@ -16,26 +16,37 @@ describe('MarsBot as a player choice', () => {
 
   for (const run of [
     {
-      name: 'SelectPlayer',
+      name: 'names MarsBot in SelectPlayer',
       component: SelectPlayer,
       props: {playerView, playerinput: {...input, type: 'player'}, onsave: () => {}},
       expected: {text: 'MarsBot', checked: [true]},
     },
     {
-      name: 'SelectDelegate',
+      name: 'names MarsBot in SelectDelegate',
       component: SelectDelegate,
       props: {playerView, playerinput: {...input, type: 'delegate'}, onsave: () => {}},
       expected: {text: 'MarsBot', checked: [true]},
     },
     {
-      name: 'PlayerInputTitle',
+      name: 'names MarsBot in PlayerInputTitle',
       component: PlayerInputTitle,
       props: {playerView, title: {message: '${0}', data: [{type: LogMessageDataType.PLAYER, value: 'bronze'}]}},
       expected: {text: 'MarsBot', checked: []},
     },
+    {
+      name: 'throws on an unknown color',
+      component: PlayerInputTitle,
+      props: {playerView, title: {message: '${0}', data: [{type: LogMessageDataType.PLAYER, value: 'pink'}]}},
+      expected: undefined,
+    },
   ]) {
-    it('names MarsBot in ' + run.name, () => {
-      const wrapper = mount(run.component as Component, {...globalConfig, props: run.props as Record<string, unknown>});
+    it(run.name, () => {
+      const render = () => mount(run.component as Component, {...globalConfig, props: run.props as Record<string, unknown>});
+      if (run.expected === undefined) {
+        expect(render).to.throw('object is undefined');
+        return;
+      }
+      const wrapper = render();
 
       expect(wrapper.text()).eq(run.expected.text);
       expect(wrapper.findAll('input').map((radio) => (radio.element as HTMLInputElement).checked)).deep.eq(run.expected.checked);

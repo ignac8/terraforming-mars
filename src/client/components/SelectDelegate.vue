@@ -5,7 +5,7 @@
       <input type="radio" v-model="selectedPlayer" :value="player">
       <i class="form-icon"></i>
       <span v-if="player === 'NEUTRAL'">Neutral</span>
-      <SelectPlayerRow v-else :player="getPlayer(player)" :fallbackName="playerView.game?.marsBot?.name" />
+      <SelectPlayerRow v-else :player="getPlayer(player)" />
     </label>
     <AppButton v-if="showsave === true" size="big" @click="saveData" :title="$t(playerinput.buttonLabel)" />
   </div>
@@ -19,7 +19,8 @@ import {SelectDelegateModel} from '@/common/models/PlayerInputModel';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
 import SelectPlayerRow from '@/client/components/SelectPlayerRow.vue';
 import {SelectDelegateResponse} from '@/common/inputs/InputResponse';
-import {getPlayer} from '@/client/utils/modelUtils';
+import {getPlayerOrMarsBot} from '@/client/utils/modelUtils';
+import { definedOrThrow } from '@/common/utils/utils';
 
 interface DataModel {
   selectedPlayer: ColorWithNeutral | undefined;
@@ -64,9 +65,8 @@ export default defineComponent({
         this.onsave({type: 'delegate', player: this.selectedPlayer});
       }
     },
-    // Undefined for MarsBot, which is not in the player list.
     getPlayer(color: Color) {
-      return getPlayer(this.playerView, color);
+      return definedOrThrow(getPlayerOrMarsBot(this.playerView, color));
     },
   },
 });
