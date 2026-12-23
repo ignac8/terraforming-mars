@@ -1,7 +1,6 @@
 import {CardResource} from '@/common/CardResource';
 import {Resource} from '@/common/Resource';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
@@ -16,10 +15,7 @@ import {message} from '@/server/logs/MessageBuilder';
  * decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
-  constructor(
-    private readonly game: IGame,
-    public readonly marsBot: MarsBot,
-  ) {}
+  constructor(public readonly marsBot: MarsBot) {}
 
   // ---- Turn flow ----
 
@@ -30,22 +26,6 @@ export class AutomaGameHooks {
     }
     this.marsBot.takeTurn();
     return true;
-  }
-
-  /**
-   * Gets the player who takes the next turn. The two alternate until one passes, and the other goes on alone.
-   *
-   * Returns undefined when both have passed.
-   */
-  public getNextPlayer(): IPlayer | undefined {
-    const {player, humanPlayer} = this.marsBot;
-    const order = this.game.activePlayer === humanPlayer ? [player, humanPlayer] : [humanPlayer, player];
-    return order.find((next) => !this.game.hasPassedThisActionPhase(next));
-  }
-
-  /** True when MarsBot, the human's only opponent, has passed. */
-  public allOtherPlayersHavePassed(): boolean {
-    return this.game.hasPassedThisActionPhase(this.marsBot.player);
   }
 
   /** Gets the player who starts the action phase. */
@@ -91,7 +71,7 @@ export class AutomaGameHooks {
       options.push(new SelectOption(message('${0} ${1} from MarsBot\'s M€ supply', (b) => b.string('Remove').number(count)))
         .andThen(() => {
           const lost = this.marsBot.loseMc(count);
-          this.game.log('${0} lost ${1} ${2} because of ${3}',
+          this.marsBot.game.log('${0} lost ${1} ${2} because of ${3}',
             (b) => b.player(this.marsBot.player).number(lost).resource(Resource.MEGACREDITS).player(player));
           cb();
           return undefined;
@@ -104,7 +84,7 @@ export class AutomaGameHooks {
         .andThen(() => {
           const removed = Math.min(count, this.marsBot.shippingBoard.get(storage));
           this.marsBot.shippingBoard.spend(storage, removed);
-          this.game.log('${0} resources removed from MarsBot\'s ${1} colony storage', (b) => b.number(removed).string(storage));
+          this.marsBot.game.log('${0} resources removed from MarsBot\'s ${1} colony storage', (b) => b.number(removed).string(storage));
           cb();
           return undefined;
         }));

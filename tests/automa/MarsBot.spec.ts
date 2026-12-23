@@ -30,7 +30,7 @@ describe('MarsBot', () => {
   for (const run of [
     {deck: [CardName.MICRO_MILLS], expected: {played: [CardName.MICRO_MILLS], passed: false}},
     {deck: [], expected: {played: [], passed: true}},
-  ]) {
+  ] as const) {
     it('plays one card a turn, or passes without any, ' + JSON.stringify(run), () => {
       const marsBot = newMarsBot();
       marsBot.actionDeck.cards = run.deck.map((name) => definedOrThrow(newProjectCard(name)));
@@ -47,9 +47,9 @@ describe('MarsBot', () => {
 
   // The space after 2 on the Plant track is a greenery, and no track starts next to one.
   for (const run of [
-    {spaceLeft: true, expected: {greeneries: 1, position: 3, failedActions: 0}},
-    {spaceLeft: false, expected: {greeneries: 0, position: 2, failedActions: 1}},
-  ]) {
+    {spaceLeft: true, expected: {greeneries: 1, position: 3, failedActions: 0, megacredits: 2}},
+    {spaceLeft: false, expected: {greeneries: 0, position: 2, failedActions: 1, megacredits: 5}},
+  ] as const) {
     it('places a final greenery for a track about to reach one, ' + JSON.stringify(run), () => {
       const marsBot = newMarsBot();
       setTrack(marsBot, Tag.PLANT, 2);
@@ -64,6 +64,7 @@ describe('MarsBot', () => {
       expect(marsBot.game.board.getGreeneries(marsBot.player)).has.length(run.expected.greeneries);
       expect(marsBot.marsBotBoard.trackPosition(Tag.PLANT)).eq(run.expected.position);
       expect(failedActions).eq(run.expected.failedActions);
+      expect(marsBot.megacredits).eq(run.expected.megacredits);
       expect(marsBot.game.getOxygenLevel()).eq(0);
     });
   }
@@ -73,7 +74,7 @@ describe('MarsBot', () => {
     {generation: 20, prelude: false, expected: true},
     {generation: 17, prelude: true, expected: false},
     {generation: 18, prelude: true, expected: true},
-  ]) {
+  ] as const) {
     it('wins at the generation limit, ' + JSON.stringify(run), () => {
       const marsBot = newMarsBot({expansions: {prelude: run.prelude}});
       marsBot.game.generation = run.generation;
