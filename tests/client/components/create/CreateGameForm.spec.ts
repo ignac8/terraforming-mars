@@ -93,7 +93,7 @@ describe('CreateGameForm', () => {
       expansions: DEFAULT_EXPANSIONS,
       boards: [BoardName.THARSIS],
       solarPhaseOption: false,
-      escapeVelocity: undefined,
+      escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
       soloTR: false,
       fastModeOption: false,
       twoCorpsVariant: false,
@@ -109,9 +109,10 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
-    for (const id of ['allOfficialExpansions', 'corporateEra', 'venusNext', 'ares', 'WGT', 'escapevelocity']) {
+    for (const id of ['allOfficialExpansions', 'corporateEra', 'venusNext', 'ares', 'WGT']) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
     }
+    expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
     const isBoardDisabled = wrapper.findComponent(BoardSelector).props('isBoardDisabled');
     expect(isBoardDisabled?.(BoardName.HELLAS)).is.true;
     expect(isBoardDisabled?.(BoardName.THARSIS)).is.false;

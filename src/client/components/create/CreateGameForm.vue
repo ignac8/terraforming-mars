@@ -230,7 +230,7 @@
               <span v-i18n>Show timers</span>
             </label>
 
-            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox" :disabled="automa">
+            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox">
             <label for="escapevelocity-checkbox">
               <div class="create-game-expansion-icon expansion-icon-escape-velocity"></div>
               <span v-i18n>Escape Velocity</span>&nbsp;<a :href="wikiUrls.escapeVelocity" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -1036,7 +1036,6 @@ export default defineComponent({
         this.expansions[expansion] = MARSBOT_EXPANSIONS.includes(expansion);
       }
       this.solarPhaseOption = false;
-      this.escapeVelocityMode = false;
       this.soloTR = false;
       this.fastModeOption = false;
       this.twoCorpsVariant = false;
