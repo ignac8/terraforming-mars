@@ -595,6 +595,24 @@ describe('AutomaGameHooks', () => {
   });
 
   for (const run of [
+    // Stormcraft's round start adds a floater before MarsBot looks for 5.
+    {floaters: 4, expected: -28},
+    {floaters: 3, expected: -30},
+  ] as const) {
+    it('has Stormcraft raise the temperature when MarsBot spends floaters for a card, ' + JSON.stringify(run), () => {
+      [game] = testGame(1, {automa: true, expansions: {venus: true}});
+      marsBot = game.automaHooks!.marsBot;
+      marsBot.corp = newCorp(CardName.STORMCRAFT_INCORPORATED);
+      game.milestones = [new Builder()];
+      marsBot.addFloaters(run.floaters);
+
+      game.automaHooks!.handleResearchPhase();
+
+      expect(game.getTemperature()).eq(run.expected);
+    });
+  }
+
+  for (const run of [
     {titan: 7, expected: {titan: 2, cards: 5}},
     {titan: 4, expected: {titan: 4, cards: 4}},
   ] as const) {
