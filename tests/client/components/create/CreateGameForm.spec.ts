@@ -81,6 +81,10 @@ describe('CreateGameForm', () => {
     model.solarPhaseOption = true;
     model.escapeVelocityMode = true;
     model.soloTR = true;
+    model.fastModeOption = true;
+    model.twoCorpsVariant = true;
+    model.altVenusBoard = true;
+    model.requiresVenusTrackCompletion = true;
     await wrapper.find('#automa-checkbox').setValue(true);
     expect(wrapper.find('#soloTR-checkbox').exists()).is.false;
     const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
@@ -91,6 +95,10 @@ describe('CreateGameForm', () => {
       solarPhaseOption: false,
       escapeVelocity: undefined,
       soloTR: false,
+      fastModeOption: false,
+      twoCorpsVariant: false,
+      altVenusBoard: false,
+      requiresVenusTrackCompletion: false,
     });
     expect(wrapper.vm.hasBlockingValidationErrors).is.false;
   });

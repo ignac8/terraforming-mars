@@ -1038,6 +1038,10 @@ export default defineComponent({
       this.solarPhaseOption = false;
       this.escapeVelocityMode = false;
       this.soloTR = false;
+      this.fastModeOption = false;
+      this.twoCorpsVariant = false;
+      this.altVenusBoard = false;
+      this.requiresVenusTrackCompletion = false;
     },
     getPlayerCubeColorClass(color: Color): string {
       return playerColorClass(color, 'bg');
