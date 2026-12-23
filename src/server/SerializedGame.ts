@@ -26,6 +26,7 @@ import {Tag} from '../common/cards/Tag';
 export type SerializedGame = {
     activePlayer: PlayerId;
     aresData?: AresData;
+    automaState?: SerializedAutomaState;
     awards: Array<AwardName>;
     beholdTheEmperor?: boolean;
     board: SerializedBoard;
