@@ -27,8 +27,8 @@
     </div>
     <div class="player-tags">
       <div class="player-tags-main">
-        <TagCount tag="vp" :count="model.vpBreakdown.total" :size="'big'" :type="'main'" />
-        <TagCount tag="tr" :count="model.vpBreakdown.terraformRating" :size="'big'" :type="'main'" />
+        <TagCount tag="vp" :count="showVp ? model.vpBreakdown.total : '?'" :size="'big'" :type="'main'" />
+        <TagCount tag="tr" :count="model.terraformRating" :size="'big'" :type="'main'" />
       </div>
       <div class="player-tags-secondary">
         <div v-for="(track, index) in model.tracks" :key="index" class="tag-display marsbot-track-box tooltip tooltip-bottom" :data-tooltip="trackTooltip(track)">
@@ -57,6 +57,10 @@ export default defineComponent({
   props: {
     model: {
       type: Object as () => MarsBotModel,
+      required: true,
+    },
+    showVp: {
+      type: Boolean,
       required: true,
     },
   },
