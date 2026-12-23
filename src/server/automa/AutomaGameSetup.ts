@@ -39,9 +39,13 @@ export class AutomaGameSetup {
 
     if (!restoring) {
       if (game.turmoil !== undefined) {
-        // Turmoil takes 10 off MarsBot's starting TR (rulebook C, p.6).
-        marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - 10);
+        marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - game.gameOptions.automaTurmoilTRReduction);
         game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+        for (let i = 0; i < game.gameOptions.automaTurmoilSetupDelegates; i++) {
+          const party = game.pickByDiscardedCard(game.turmoil.parties);
+          game.turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
+          game.log('${0} added a delegate in ${1}', (b) => b.player(marsBotPlayer).partyName(party.name));
+        }
       }
       marsBot.actionDeck.buildInitial();
     }
