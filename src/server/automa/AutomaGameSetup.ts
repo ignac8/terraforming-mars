@@ -1,8 +1,20 @@
+import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
+import {TrackDefinition} from '@/common/automa/AutomaTypes';
+import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {EXPANSIONS} from '@/common/cards/GameModule';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
+import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
+import {MarsBot} from '@/server/automa/MarsBot';
+import {MarsBotTags} from '@/server/automa/MarsBotTags';
+import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
+import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
+import {GameOptions} from '@/server/game/GameOptions';
 
 export class AutomaGameSetup {
   /**
@@ -15,8 +27,59 @@ export class AutomaGameSetup {
     return new Player('MarsBot', 'bronze', false, 0, playerId);
   }
 
-  /** Gives MarsBot its delegates in a new automa game when Turmoil is on. */
-  public static setup(game: IGame, marsBotPlayer: IPlayer): void {
-    game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+  /**
+   * Builds MarsBot and returns the hooks that let it into `game`.
+   *
+   * `restoring` is true when a save is loaded: then the saved state replaces what a new game deals
+   * MarsBot, its delegates and its first action deck.
+   */
+  public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): AutomaGameHooks {
+    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions), game.rng, restoring);
+    marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
+
+    if (!restoring) {
+      game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+      marsBot.actionDeck.buildInitial();
+    }
+    return new AutomaGameHooks(marsBot);
+  }
+
+  /** Changes every option in `gameOptions` that MarsBot can't play to one it can. */
+  public static sanitizeGameOptions(gameOptions: GameOptions): void {
+    if (!MARSBOT_BOARD_CHOICES.includes(gameOptions.boardName)) {
+      gameOptions.boardName = BoardName.THARSIS;
+    }
+    for (const expansion of EXPANSIONS) {
+      if (!MARSBOT_EXPANSIONS.includes(expansion)) {
+        gameOptions.expansions[expansion] = false;
+      }
+    }
+    gameOptions.solarPhaseOption = false; // The Government Intervention card replaces it.
+    // The alternate Venus board's bonuses and the Chairman's agenda choice would ask MarsBot to choose.
+    gameOptions.altVenusBoard = false;
+    gameOptions.politicalAgendasExtension = 'Standard';
+    gameOptions.draftVariant = false;
+    gameOptions.initialDraftVariant = false;
+    gameOptions.preludeDraftVariant = false;
+    gameOptions.randomMA = RandomMAOptionType.NONE;
+    gameOptions.modularMA = false;
+    gameOptions.customMA = undefined;
+    gameOptions.twoCorpsVariant = false;
+    gameOptions.soloTR = false;
+  }
+
+  /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
+  public static filterCorporationCards(cards: ReadonlyArray<ICorporationCard>): Array<ICorporationCard> {
+    return cards.filter((card) => card.name !== CardName.MONS_INSURANCE);
+  }
+
+  /** Gets the MarsBot board of the game's map, or Tharsis's with the Milestones & Awards expansion (rulebook C, p.13). */
+  private static getBoardData(gameOptions: GameOptions): ReadonlyArray<TrackDefinition> {
+    const boardName = gameOptions.modularMA ? BoardName.THARSIS : gameOptions.boardName;
+    const board = MARSBOT_BOARDS[boardName];
+    if (board === undefined) {
+      throw new Error(`No MarsBot board for ${boardName}`);
+    }
+    return board;
   }
 }
