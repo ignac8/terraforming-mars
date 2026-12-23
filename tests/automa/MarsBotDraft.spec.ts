@@ -188,4 +188,48 @@ describe('MarsBotDraft', () => {
 
     expect(marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard))).has.length(4);
   });
+
+  for (const run of [
+    {difficulty: 'normal', floaters: 0, expected: {projectCards: 3, floaters: 0}},
+    {difficulty: 'normal', floaters: 6, expected: {projectCards: 4, floaters: 1}},
+    {difficulty: 'brutal', floaters: 0, expected: {projectCards: 4, floaters: 0}},
+    {difficulty: 'brutal', floaters: 6, expected: {projectCards: 5, floaters: 1}},
+  ] as const) {
+    it('keeps and buys drafted cards by difficulty and floaters ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, draftVariant: true, automaDifficulty: run.difficulty, expansions: {venus: true}});
+      marsBot = game.automaHooks!.marsBot;
+      // Without Hoverlord to claim, MarsBot spends its floaters on cards.
+      game.milestones = [];
+      marsBot.floaters = run.floaters;
+      human.popWaitingFor();
+      marsBot.player.draftedCards = game.projectDeck.drawN(game, 4);
+      game.automaHooks!.handleResearchPhase();
+
+      const projectCards = marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard)).length;
+      expect({projectCards, floaters: marsBot.floaters}).deep.eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {draftVariant: false, difficulty: 'normal'},
+    {draftVariant: true, difficulty: 'normal'},
+    {draftVariant: true, difficulty: 'brutal'},
+  ] as const) {
+    it('raises the temperature for Stormcraft when floaters are spent on a card ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, draftVariant: run.draftVariant, automaDifficulty: run.difficulty, expansions: {venus: true}});
+      marsBot = game.automaHooks!.marsBot;
+      game.milestones = [];
+      marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.STORMCRAFT_INCORPORATED)!);
+      // Stormcraft's round start adds the 5th floater.
+      marsBot.floaters = 4;
+      human.popWaitingFor();
+      marsBot.player.draftedCards = run.draftVariant ? game.projectDeck.drawN(game, 4) : [];
+      const temperature = game.getTemperature();
+
+      game.automaHooks!.handleResearchPhase();
+
+      expect(marsBot.floaters).eq(0);
+      expect(game.getTemperature()).eq(temperature + 2);
+    });
+  }
 });

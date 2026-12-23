@@ -111,21 +111,35 @@ export class AutomaGameHooks {
   /**
    * Builds MarsBot's action deck from the cards it drafted in the research phase.
    *
-   * It discards 1 of its 4 (rulebook A, p.4), which a corp's draft priority chooses.
+   * It discards 1 of its 4 (rulebook A, p.4), which a corp's draft priority chooses. It keeps all 4 on
+   * Brutal, or when it can spend 5 floaters (rulebook C, p.2). On Brutal the floaters buy a 5th card instead.
    */
   private buildResearchFromDraft(): void {
-    const drafted = copyAndClear(this.marsBot.player.draftedCards);
+    let kept = copyAndClear(this.marsBot.player.draftedCards);
     const priority = this.marsBot.corp?.draftPriority;
-    if (priority === undefined) {
-      this.marsBot.actionDeck.buildResearchFromDraft(drafted);
-      return;
+    const isBrutal = this.marsBot.difficulty === 'brutal';
+    const canSpend = this.canSpendFloatersForExtraCard();
+    if (canSpend && !isBrutal) {
+      this.marsBot.spendFloaters(5);
+      this.game.log('MarsBot spends 5 floaters to keep 4th drafted card');
+      this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
     }
-    const {kept, discarded} = this.draftResolver().discardAfterDraft(drafted, priority);
-    for (const card of discarded) {
-      this.game.projectDeck.discard(card);
-      this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
+    const keepsAll = isBrutal || canSpend;
+    if (priority !== undefined && !keepsAll) {
+      const result = this.draftResolver().discardAfterDraft(kept, priority);
+      kept = result.kept;
+      for (const card of result.discarded) {
+        this.game.projectDeck.discard(card);
+        this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
+      }
     }
-    this.marsBot.actionDeck.buildResearchFromDraft(kept, true);
+    this.marsBot.actionDeck.buildResearchFromDraft(kept, keepsAll || priority !== undefined);
+    if (canSpend && isBrutal) {
+      this.marsBot.spendFloaters(5);
+      this.marsBot.drawProjectCardsToActionDeck(1);
+      this.game.log('MarsBot (Brutal) spends 5 floaters for a 5th card');
+      this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
+    }
   }
 
   private draftResolver(): MarsBotDraftResolver {
@@ -153,6 +167,7 @@ export class AutomaGameHooks {
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
     this.game.log('MarsBot spends 5 floaters for an extra card');
+    this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
   }
 
   // ---- Global parameter bonuses ----

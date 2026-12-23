@@ -45,11 +45,12 @@ function actionDeckProjectCards(game: IGame): Array<CardName> {
 
 describe('MarsBot initial draft', () => {
   for (const run of [
-    {prelude: false, expected: 3},
-    {prelude: true, expected: 6},
+    {prelude: false, difficulty: 'normal', expected: 3},
+    {prelude: true, difficulty: 'normal', expected: 6},
+    {prelude: true, difficulty: 'brutal', expected: 7},
   ] as const) {
     it("builds MarsBot's first action deck from its best drafted cards " + JSON.stringify(run), () => {
-      const game = setup({expansions: {prelude: run.prelude}});
+      const game = setup({expansions: {prelude: run.prelude}, automaDifficulty: run.difficulty});
       const marsBot = game.automaHooks!.marsBot;
       expect(marsBot.actionDeck.cards).is.empty;
 
