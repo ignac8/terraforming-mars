@@ -5,6 +5,10 @@ import {cast, toName} from '@/common/utils/utils';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
+import {ElectroCatapult} from '@/server/cards/base/ElectroCatapult';
+import {Lichen} from '@/server/cards/base/Lichen';
+import {Research} from '@/server/cards/base/Research';
+import {newCorporationCard} from '@/server/createCard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
@@ -90,29 +94,49 @@ describe('MarsBot initial draft', () => {
     });
   }
 
-  it('reveals a corporation the player was not dealt, before the first pick', () => {
+  it('reveals a corporation before the first pick, without setting it up', () => {
     const game = setup({automaCorpOption: true});
     const marsBot = game.automaHooks!.marsBot;
-    const revealed = marsBot.revealedCorp!;
 
-    expect(game.players[0].dealtCorporationCards.map(toName)).does.not.include(revealed.name);
-    expect(marsBot.toModel().corpName).eq(revealed.name);
+    expect(marsBot.toModel().corpName).eq(marsBot.revealedCorp!.name);
     // Its effects wait for the player's corporation.
     expect(marsBot.corp).is.undefined;
     expect(marsBot.marsBotBoard.tracks.every((track) => track.position === 0)).is.true;
   });
 
-  it("drafts by the revealed corporation's priority", () => {
+  it('never reveals a corporation the player was dealt', () => {
     const game = setup({automaCorpOption: true});
     const marsBot = game.automaHooks!.marsBot;
-    marsBot.revealCorp(MarsBotCorps.get(CardName.CREDICOR)!);
-    // The player's hand less one card is MarsBot's next hand.
-    const passed = cast(game.players[0].getWaitingFor(), SelectCard<IProjectCard>).cards.slice(1);
+    // Always the first corporation that can be chosen.
+    game.rng.nextInt = () => 0;
+    game.automaHooks!.revealCorporation();
+    const first = marsBot.revealedCorp!.name;
 
-    pick(game, 1);
+    game.players[0].dealtCorporationCards = [newCorporationCard(first)!];
+    game.automaHooks!.revealCorporation();
 
-    expect(marsBot.player.draftedCards[1].cost).eq(Math.max(...passed.map((card) => card.cost)));
+    expect(marsBot.revealedCorp!.name).not.eq(first);
   });
+
+  for (const run of [
+    {corp: undefined, expected: CardName.RESEARCH},
+    {corp: CardName.CREDICOR, expected: CardName.ELECTRO_CATAPULT},
+  ] as const) {
+    it("drafts by the revealed corporation's priority, then by tags " + JSON.stringify(run), () => {
+      const game = setup();
+      const marsBot = game.automaHooks!.marsBot;
+      if (run.corp !== undefined) {
+        marsBot.revealCorp(MarsBotCorps.get(run.corp)!);
+      }
+      // Research has 2 tags, Electro Catapult 1 and the higher cost. The cheapest comes first in the hand.
+      marsBot.player.draftHand = [new Lichen(), new ElectroCatapult(), new Research()];
+      marsBot.player.draftedCards = [];
+
+      game.automaHooks!.pickInitialDraftCard();
+
+      expect(marsBot.player.draftedCards.map(toName)).deep.eq([run.expected]);
+    });
+  }
 
   it('plays the revealed corporation once the player has played theirs, also after a load', () => {
     const game = Game.deserialize(structuredClone(setup({automaCorpOption: true}).serialize()));
