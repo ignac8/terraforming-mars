@@ -583,6 +583,33 @@ describe('AutomaGameHooks', () => {
     });
   }
 
+  it('puts the Titan colony bonus in the floater pool, not Titan storage, with Venus Next and Colonies', () => {
+    [game, human] = testGame(1, {automa: true, expansions: {venus: true, colonies: true}});
+    marsBot = game.automaHooks!.marsBot;
+    const colony = ColonyDeserializer.deserialize(ColonyName.TITAN)!;
+    colony.colonies = [marsBot.player.id];
+    colony.trackPosition = 3;
+    game.colonies = [colony];
+
+    colony.trade(human, {giveTradeIncome: false});
+    runAllActions(game);
+
+    const actual = {floaters: marsBot.floaters, titan: marsBot.shippingBoard.get(ColonyName.TITAN)};
+    expect(actual).deep.eq({floaters: 1, titan: 0});
+  });
+
+  it('spends 5 floaters from the pool on an extra card with Venus Next and Colonies', () => {
+    [game] = testGame(1, {automa: true, expansions: {venus: true, colonies: true}});
+    marsBot = game.automaHooks!.marsBot;
+    game.milestones = [new Builder()];
+    marsBot.addFloaters(5);
+
+    game.automaHooks!.handleResearchPhase();
+
+    const actual = {floaters: marsBot.floaters, cards: marsBot.actionDeck.cards.length};
+    expect(actual).deep.eq({floaters: 0, cards: 6});
+  });
+
   for (const run of [
     {titan: 7, expected: {titan: 2, cards: 5}},
     {titan: 4, expected: {titan: 4, cards: 4}},

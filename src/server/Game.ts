@@ -1762,6 +1762,9 @@ export class Game implements IGame, Logger {
   }
 
   public pickByDiscardedCard<T>(options: ReadonlyArray<T>): T {
+    if (!this.projectDeck.canDraw(1)) {
+      return options[this.rng.nextInt(options.length)];
+    }
     const cost = this.discardForCost(1);
     return options[(cost - 1 + options.length) % options.length];
   }
@@ -1789,7 +1792,8 @@ export class Game implements IGame, Logger {
     delete legacyOptions.showOtherPlayersVP;
     const players = d.players.map((element) => Player.deserialize(element));
     // MarsBot isn't serialized with the players, so it is recreated from the game id.
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
+    // A save without MarsBot's state has no MarsBot to play.
+    const marsBotPlayer = d.automaState === undefined ? undefined : AutomaGameSetup.createMarsBotPlayer(d.id);
     const board = GameSetup.deserializeBoard(marsBotPlayer === undefined ? players : [...players, marsBotPlayer], gameOptions, d);
 
     let rng: GameRandom;

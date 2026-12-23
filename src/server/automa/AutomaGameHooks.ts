@@ -98,7 +98,10 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.game.log('MarsBot spends 5 floaters for an extra card');
+    const {expansions} = this.game.gameOptions;
+    this.game.log(expansions.colonies && !expansions.venus ?
+      'MarsBot spends 5 Titan floaters for an extra card' :
+      'MarsBot spends 5 floaters for an extra card');
   }
 
   // ---- Colonies ----
@@ -140,6 +143,8 @@ export class AutomaGameHooks {
     if (!this.marsBot.bonusMcBlocked) {
       this.marsBot.gainMc(2);
       this.game.log('MarsBot gains 2 M€ (card bonus)');
+    } else {
+      this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
     }
     return true;
   }
@@ -292,6 +297,7 @@ export class AutomaGameHooks {
   /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
   public handleUnresolvableTerraformingBonus(player: IPlayer): void {
     if (player.isMarsBot) {
+      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
       this.marsBot.turnResolver.failedAction();
     }
   }
