@@ -142,8 +142,8 @@ export class MarsBotTilePlacer {
    * Finds the best space for MarsBot to place a city next to at least two greenery or ocean tiles.
    *
    * This is what the Expedited Construction bonus card (B05) asks for. Among those spaces the usual
-   * city rule picks, so 2 greeneries beat 3 oceans. The card's
-   * wording wins over the rulebook's "most tiles of these types". The card's author (TDaver):
+   * city rule picks, so 2 greeneries beat 3 oceans. The card's wording wins over the rulebook's
+   * "most tiles of these types". The card's author (TDaver):
    * https://boardgamegeek.com/thread/3350125/article/44720677#44720677
    */
   public findExpeditedConstructionCitySpace(): Space | undefined {
@@ -151,29 +151,6 @@ export class MarsBotTilePlacer {
     const adjacentGreeneryOrOcean = (space: Space) => board.getAdjacentSpaces(space)
       .filter((s) => Board.isGreenerySpace(s) || Board.isOceanSpace(s)).length;
     return this.findCitySpace((space) => adjacentGreeneryOrOcean(space) >= 2);
-  }
-
-  /**
-   * Finds the best space for a MarsBot city next to at least one of the human's greeneries.
-   *
-   * This is what the Build, Build, Build bonus card asks for first.
-   */
-  public findCitySpaceNextToHumanGreenery(): Space | undefined {
-    const board = this.marsBot.game.board;
-    return this.findCitySpace((space) =>
-      board.getAdjacentSpaces(space).some((s) => Board.isGreenerySpace(s) && Board.spaceOwnedBy(s, this.marsBot.humanPlayer)));
-  }
-
-  /**
-   * Finds the best land space for a MarsBot special tile next to at least one of the human's cities.
-   *
-   * This is what the Build, Build, Build bonus card asks for second.
-   */
-  public findSpecialTileSpaceNextToHumanCity(): Space | undefined {
-    const board = this.marsBot.game.board;
-    const eligible = board.getAvailableSpacesOnLand(this.marsBot.player).filter((space) =>
-      board.getAdjacentSpaces(space).some((s) => Board.isCitySpace(s) && Board.spaceOwnedBy(s, this.marsBot.humanPlayer)));
-    return this.selectBestSpace(eligible, () => 0);
   }
 
   /**
@@ -224,6 +201,29 @@ export class MarsBotTilePlacer {
     const spaces = board.getAvailableSpacesOnLand(this.marsBot.player).filter((space) => space.player === undefined);
     return this.selectBestSpace(spaces, () => 0,
       (space) => board.getAdjacentSpaces(space).filter((s) => s.spaceType === SpaceType.OCEAN).length);
+  }
+
+  /**
+   * Finds the best space for a MarsBot city next to at least one of the human's greeneries.
+   *
+   * This is what the Build, Build, Build bonus card asks for first.
+   */
+  public findCitySpaceNextToHumanGreenery(): Space | undefined {
+    const board = this.marsBot.game.board;
+    return this.findCitySpace((space) =>
+      board.getAdjacentSpaces(space).some((s) => Board.isGreenerySpace(s) && Board.spaceOwnedBy(s, this.marsBot.humanPlayer)));
+  }
+
+  /**
+   * Finds the best land space for a MarsBot special tile next to at least one of the human's cities.
+   *
+   * This is what the Build, Build, Build bonus card asks for second.
+   */
+  public findSpecialTileSpaceNextToHumanCity(): Space | undefined {
+    const board = this.marsBot.game.board;
+    const eligible = board.getAvailableSpacesOnLand(this.marsBot.player).filter((space) =>
+      board.getAdjacentSpaces(space).some((s) => Board.isCitySpace(s) && Board.spaceOwnedBy(s, this.marsBot.humanPlayer)));
+    return this.selectBestSpace(eligible, () => 0);
   }
 
   /**
@@ -357,7 +357,6 @@ export class MarsBotTilePlacer {
     if (game.isDoneWithFinalProduction()) {
       return false;
     }
-    // The M€ supply only: megaCredits also counts the Luna storage area
     if (marsBot.megacredits < this.specialHexCost(bonus)) {
       return false;
     }

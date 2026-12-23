@@ -17,11 +17,6 @@ export const MARSBOT_BOARD_NAMES: ReadonlyArray<BoardName> = [
   BoardName.AMAZONIS_PLANITIA,
 ];
 
-/** Whether a board can be played against MarsBot. */
-export function isMarsBotBoardChoice(board: BoardName): boolean {
-  return MARSBOT_BOARD_NAMES.includes(board);
-}
-
 /**
  * Whether the Milestones & Awards expansion keeps MarsBot off `board`.
  *

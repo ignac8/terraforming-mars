@@ -10,7 +10,7 @@ import {AwardName, awardNames} from '../../common/ma/AwardName';
 import {synergies} from './MilestoneAwardSynergies';
 import {isCompatible, MAManifest} from './MAManifest';
 import {intersection} from '../../common/utils/utils';
-import {AutomaGameSetup} from '../automa/AutomaGameSetup';
+import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
 import {CustomMA, validateCustomMA} from '../../common/ma/CustomMA';
 import {Expansions, MODULE_NAMES} from '../../common/cards/GameModule';
 
@@ -175,7 +175,6 @@ export function getCandidates(gameOptions: GameOptions): [Array<MilestoneName>, 
     if (manifest.all[name].deprecated) {
       return false;
     }
-    // Against MarsBot, deal only what the automa rules support
     if (gameOptions.automa && !supportedByAutoma(name, gameOptions)) {
       return false;
     }
@@ -223,11 +222,8 @@ export function getCandidates(gameOptions: GameOptions): [Array<MilestoneName>, 
  * Swaps each milestone and award MarsBot can't play in this game for a random one it can, so a
  * map's set keeps its size.
  *
- * A replacement comes from the pool random milestones and awards would draw from in this game
- * (`getCandidates`) and isn't already in the set; it takes the place of the one it replaces. The
- * draw uses `rng`, the game's seeded random, and only when something is replaced. Follows Nick
- * Shaw's advice for milestones and awards that don't fit against MarsBot: "just swap them out for
- * different ones" (BGG thread 3781613, article 48285468).
+ * Nick Shaw's advice for the ones that don't fit against MarsBot is "just swap them out for different
+ * ones" (BGG thread 3781613, article 48285468). `rng` is only drawn from when something is replaced.
  */
 export function replaceUnsupportedAgainstMarsBot(
   drawn: DrawnMilestonesAndAwards, gameOptions: GameOptions, rng: Random): DrawnMilestonesAndAwards {

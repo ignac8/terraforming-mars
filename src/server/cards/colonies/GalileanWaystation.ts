@@ -31,7 +31,6 @@ export class GalileanWaystation extends Card implements IProjectCard {
   }
 
   public override bespokePlay(player: IPlayer) {
-    // Automa: use half MarsBot's Jovian track position instead of full
     player.game.automaHooks?.adjustGalileanWaystation(player);
     return undefined;
   }

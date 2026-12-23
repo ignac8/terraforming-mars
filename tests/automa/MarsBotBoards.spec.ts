@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {Tag} from '../../src/common/cards/Tag';
 import {BoardName} from '../../src/common/boards/BoardName';
-import {MARSBOT_BOARD_NAMES, isMarsBotBoardChoice, modularMABlocksMarsBot} from '../../src/common/automa/MarsBotBoards';
+import {MARSBOT_BOARD_NAMES, modularMABlocksMarsBot} from '../../src/common/automa/MarsBotBoards';
 import {MARSBOT_BOARDS} from '../../src/server/automa/boards/MarsBotBoards';
 import {VENUS_MARSBOT_TRACK} from '../../src/server/automa/boards/VenusMarsBot';
 import {AutomaGameHooks} from '../../src/server/automa/AutomaGameHooks';
@@ -122,17 +122,6 @@ describe('MarsBot boards', () => {
 
     expect(science.position).is.greaterThan(scienceBefore);
     expect(bio.position).eq(bioBefore);
-  });
-
-  for (const boardName of MARSBOT_BOARD_NAMES) {
-    it('accepts a MarsBot map in the create form: ' + boardName, () => {
-      expect(isMarsBotBoardChoice(boardName)).is.true;
-    });
-  }
-
-  it('rejects the other maps in the create form', () => {
-    expect(isMarsBotBoardChoice(BoardName.ARABIA_TERRA)).is.false;
-    expect(isMarsBotBoardChoice(BoardName.VASTITAS_BOREALIS_FAN)).is.false;
   });
 
   it('keeps MarsBot off Amazonis Planitia while the Milestones & Awards expansion is in play', () => {

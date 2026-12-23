@@ -48,7 +48,7 @@ export class MarsBotActionDeck {
   ) {}
 
   /**
-   * Builds the first action deck: 3 project cards (4 on Brutal) and 1 bonus card.
+   * Builds the first action deck: 3 project cards, 4 on Brutal, and 1 bonus card.
    *
    * With Prelude MarsBot gets 3 more project cards, in place of Prelude cards.
    *
@@ -56,7 +56,7 @@ export class MarsBotActionDeck {
    */
   public buildInitial(draftedCards?: ReadonlyArray<IProjectCard>): void {
     const game = this.marsBot.game;
-    const numProjectCards = (this.marsBot.difficulty === 'brutal' ? 4 : 3) + (game.gameOptions.expansions.prelude ? 3 : 0);
+    const numProjectCards = this.projectCardsPerGeneration() + (game.gameOptions.expansions.prelude ? 3 : 0);
     const deck: Array<IProjectCard | MarsBotBonusCard> = draftedCards === undefined ?
       game.projectDeck.drawN(game, numProjectCards) :
       this.keepFirst(draftedCards, numProjectCards);
@@ -78,6 +78,10 @@ export class MarsBotActionDeck {
       game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
     }
     return draftedCards.slice(0, count);
+  }
+
+  private projectCardsPerGeneration(): number {
+    return this.marsBot.difficulty === 'brutal' ? 4 : 3;
   }
 
   /** Adds Government Intervention (B16) to `deck` when Venus Next is in play. */
@@ -119,8 +123,7 @@ export class MarsBotActionDeck {
   /** Builds the action deck for a new generation, without the draft. */
   public buildResearch(): void {
     const game = this.marsBot.game;
-    const numProjectCards = this.marsBot.difficulty === 'brutal' ? 4 : 3;
-    const deck: Array<IProjectCard | MarsBotBonusCard> = game.projectDeck.drawN(game, numProjectCards);
+    const deck: Array<IProjectCard | MarsBotBonusCard> = game.projectDeck.drawN(game, this.projectCardsPerGeneration());
     const bonusCard = this.marsBot.bonusDeck.draw(game);
     if (bonusCard !== undefined) {
       deck.push(bonusCard);

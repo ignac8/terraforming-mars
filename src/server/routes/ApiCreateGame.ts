@@ -20,9 +20,10 @@ import {RouteError} from './RouteError';
 import {CEO_CARDS_DEALT_PER_PLAYER, MAX_PLAYER_NAME_LENGTH} from '../../common/constants';
 import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '../../common/game/escapeVelocity';
 import {CardName} from '@/common/cards/CardName';
-import {MARSBOT_BOARD_NAMES, modularMABlocksMarsBot} from '../../common/automa/MarsBotBoards';
+import {modularMABlocksMarsBot} from '@/common/automa/MarsBotBoards';
+import {MARSBOT_BOARD_CHOICES} from '@/common/automa/MarsBotLimits';
 import {AutomaGameSetup} from '../automa/AutomaGameSetup';
-import {isObject} from '@/common/utils/utils';
+import {intersection, isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 
@@ -106,7 +107,6 @@ function validate(config: NewGameConfig): void {
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
   }
-  // Game setup only adds MarsBot to a one-player game; with more it would sit there and never act.
   if (config.automa === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
@@ -140,6 +140,10 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa === true,
+    automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
+    automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
+    automaCorpOption: config.automaCorpOption ?? false,
+    automaDifficulty: config.automaDifficulty ?? 'normal',
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
@@ -177,14 +181,18 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     twoCorpsVariant: config.twoCorpsVariant,
     keepReplacedCards: config.keepReplacedCards ?? false,
     undoOption: config.undoOption,
-    automaDifficulty: config.automaDifficulty ?? 'normal',
-    automaCorpOption: config.automaCorpOption ?? false,
-    automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
-    automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
     automaNoGenerationLimit: config.automaNoGenerationLimit ?? false,
     automaColonyVP: config.automaColonyVP ?? false,
     automaFinalGreeneryNoCorpEffects: config.automaFinalGreeneryNoCorpEffects ?? false,
   };
+}
+
+/** Picks one of the config's boards at random. A MarsBot game draws from those MarsBot can play, or gets Tharsis. */
+function pickBoard(config: NewGameConfig): BoardName {
+  const boards = config.automa === true ?
+    intersection(config.boards, MARSBOT_BOARD_CHOICES).filter((name) => !modularMABlocksMarsBot(name, config)) :
+    config.boards;
+  return boards[Math.floor(Math.random() * boards.length)] ?? BoardName.THARSIS;
 }
 
 async function createGame(config: NewGameConfig): Promise<IGame> {
@@ -193,14 +201,7 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const players = toPlayers(config);
   const firstPlayerIdx = Math.max(0, config.players.findIndex((p) => p.first));
   const firstPlayerId = players[firstPlayerIdx].id;
-  let boards = config.boards;
-  if (config.automa === true) {
-    boards = boards.filter((name) => MARSBOT_BOARD_NAMES.includes(name) && !modularMABlocksMarsBot(name, config));
-    if (boards.length === 0) {
-      boards = [BoardName.THARSIS];
-    }
-  }
-  const boardName = boards[Math.floor(Math.random() * boards.length)];
+  const boardName = pickBoard(config);
   const gameOptions = toGameOptions(config, boardName);
 
   if (gameOptions.automa && gameOptions.customMA !== undefined) {

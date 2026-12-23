@@ -685,7 +685,7 @@ import {getAward, getMilestone} from '@/client/MilestoneAwardManifest';
 import {RULEBOOK_URLS, WIKI_URLS} from '@/client/utils/WikiLinks';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
-import {isMarsBotBoardChoice} from '@/common/automa/MarsBotBoards';
+import {MARSBOT_BOARD_CHOICES} from '@/common/automa/MarsBotLimits';
 import {MarsBotGoalFilter} from '@/client/components/automa/MarsBotGoalFilter';
 import {MilestoneName} from '@/common/ma/MilestoneName';
 import {AwardName} from '@/common/ma/AwardName';
@@ -846,7 +846,7 @@ export default defineComponent({
           customColonies: [...this.customColonies],
           goalPool: this.goals.random.pool,
         };
-        this.boards = this.boards.filter(isMarsBotBoardChoice);
+        this.boards = this.boards.filter((board) => MARSBOT_BOARD_CHOICES.includes(board));
         if (this.boards.length === 0) {
           this.boards = [BoardName.THARSIS];
         }
@@ -1211,7 +1211,7 @@ export default defineComponent({
       }
     },
     isBoardDisabledForAutoma(boardName: BoardName): boolean {
-      return this.automa && !isMarsBotBoardChoice(boardName);
+      return this.automa && !MARSBOT_BOARD_CHOICES.includes(boardName);
     },
     isGoalDisabledForAutoma(name: MilestoneName | AwardName): boolean {
       return this.automa && !MarsBotGoalFilter.canPlay(name, {venus: this.expansions.venus, turmoil: this.expansions.turmoil, boards: this.boards});

@@ -45,6 +45,14 @@ export type GameOptions = {
   soloTR: boolean;
   /** A 1 player game played against MarsBot */
   automa: boolean;
+  /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7). Older saves lack it. */
+  automaTurmoilTRReduction?: 7 | 10;
+  /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7). Older saves lack it. */
+  automaTurmoilSetupDelegates?: 0 | 1 | 2;
+  /** MarsBot plays a corporation (rulebook B) */
+  automaCorpOption: boolean;
+  /** MarsBot's difficulty level in an automa game. */
+  automaDifficulty: DifficultyLevel;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -68,20 +76,6 @@ export type GameOptions = {
   twoCorpsVariant: boolean;
   /** Keep the original cards that an official module replaces, e.g. base Deimos Down next to the Big Box one. */
   keepReplacedCards: boolean;
-
-  // Automa (MarsBot solo variant)
-  automaDifficulty: DifficultyLevel;
-  automaCorpOption: boolean;
-  /**
-   * How much Turmoil lowers MarsBot's starting TR. The rulebook default
-   * is 10 (MarsBot starts on 10 TR, rulebook C, p.6); 7 is its harder variant (13 TR, rulebook C, p.7).
-   */
-  automaTurmoilTRReduction?: 7 | 10;
-  /**
-   * MarsBot delegates seeded into random parties at setup, the
-   * rulebook's other harder variant (rulebook C, p.7): 0, 1 or 2.
-   */
-  automaTurmoilSetupDelegates?: 0 | 1 | 2;
   /**
    * True when the game has no generation limit: it ends only once Mars is
    * terraformed, MarsBot never wins on the generation count, and its
@@ -139,13 +133,13 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingCorporations: constants.CORPORATION_CARDS_DEALT_PER_PLAYER,
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
   automa: false,
+  automaTurmoilTRReduction: 10,
+  automaTurmoilSetupDelegates: 0,
+  automaCorpOption: false,
+  automaDifficulty: 'normal',
   undoOption: false,
   twoCorpsVariant: false,
   keepReplacedCards: false,
-  automaDifficulty: 'normal',
-  automaCorpOption: false,
-  automaTurmoilTRReduction: 10,
-  automaTurmoilSetupDelegates: 0,
   automaNoGenerationLimit: false,
   automaColonyVP: false,
   automaFinalGreeneryNoCorpEffects: false,

@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import {BoardName} from '../boards/BoardName';
 import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 import {AgendaStyle} from '../turmoil/Types';
@@ -37,7 +38,7 @@ export type GameOptionsModel = {
   twoCorpsVariant: boolean,
   undoOption: boolean,
   automa: boolean,
-  automaDifficulty: 'easy' | 'normal' | 'hard' | 'brutal',
+  automaDifficulty: DifficultyLevel,
   automaCorpOption: boolean,
   automaTurmoilTRReduction: 7 | 10,
   automaTurmoilSetupDelegates: 0 | 1 | 2,
