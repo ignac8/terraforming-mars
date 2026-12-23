@@ -52,6 +52,7 @@ export class AutomaGameHooks {
    */
   public handleResearchPhase(): void {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
+    this.game.log('First player this generation is ${0}', (b) => b.player(this.playersInGenerationOrder[0]));
     if (this.game.gameOptions.draftVariant) {
       this.marsBot.actionDeck.buildResearchFromDraft(copyAndClear(this.marsBot.player.draftedCards));
     } else {

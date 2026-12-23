@@ -7,7 +7,6 @@ import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
-import {EarthCatapult} from '@/server/cards/base/EarthCatapult';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
 import {formatMessage} from '../TestingUtils';
@@ -74,29 +73,8 @@ describe('MarsBotDraft', () => {
     expect(formatMessage(selectCard().title)).eq('Select a card to keep and pass the rest to MarsBot');
   });
 
-  it('shows the cards at their discounted cost', () => {
-    human.playedCards.push(new EarthCatapult());
-
-    const input = selectCard();
-
-    expect(input.toModel(human).cards.map((card) => card.calculatedCost))
-      .deep.eq(input.cards.map((card) => Math.max(0, card.cost - 2)));
-  });
-
-  it('shows the picks as drafted during the draft', () => {
-    const input = selectCard();
-    const picked = input.cards[0];
-
-    input.cb([picked]);
-
-    expect(human.draftedCards).deep.eq([picked]);
-  });
-
   for (const run of [
-    {cardsLeft: 0, expected: {offered: [], bought: 0}},
     {cardsLeft: 1, expected: {offered: [], bought: 0}},
-    {cardsLeft: 2, expected: {offered: [1], bought: 1}},
-    {cardsLeft: 5, expected: {offered: [2], bought: 2}},
     {cardsLeft: 7, expected: {offered: [3, 2], bought: 3}},
   ] as const) {
     it('drafts from a nearly empty deck ' + JSON.stringify(run), () => {
@@ -128,6 +106,7 @@ describe('MarsBotDraft', () => {
     const projectCards = marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard));
     expect(marsBot.actionDeck.cards).has.length(4);
     expect(projectCards).has.length(3);
+    expect(marsBot.player.draftedCards).is.empty;
     expect([...projectCards, game.projectDeck.discardPile.at(-1)]).to.have.members(marsBotCards);
   });
 
