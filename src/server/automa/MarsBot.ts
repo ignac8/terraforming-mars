@@ -89,13 +89,6 @@ export class MarsBot implements IMarsBot {
     this.actionDeck = new MarsBotActionDeck(this, random);
   }
 
-  /** Sets MarsBot's corporation and runs its setup. */
-  public setCorpAndSetup(corp: MarsBotCorp): void {
-    this.corp = corp;
-    MarsBotCorpResolver.setupCorp(corp, this);
-    this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
-  }
-
   public get destroyedBonusCards(): number {
     return this.actionDeck.destroyedBonusCards;
   }
@@ -461,6 +454,13 @@ export class MarsBot implements IMarsBot {
 
   public maybeTrade(bonusCardName: BonusCardName): void {
     this.trader.maybeTrade(bonusCardName);
+  }
+
+  /** Sets MarsBot's corporation and runs its setup. */
+  public setCorpAndSetup(corp: MarsBotCorp): void {
+    this.corp = corp;
+    MarsBotCorpResolver.setupCorp(corp, this);
+    this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
   }
 
   public getCorpState(key: string): number {
