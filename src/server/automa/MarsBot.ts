@@ -556,10 +556,15 @@ export class MarsBot implements IMarsBot {
     }
   }
 
-  public withoutTRorMcGain(action: () => void): void {
+  /**
+   * Runs `action` and takes back any M€ it gave MarsBot (Government Intervention).
+   *
+   * M€ that Lakefront Resorts' advance brings in stays (rulebook B, p.4).
+   */
+  public withoutMcGain(action: () => void): void {
     const mcBefore = this.megacredits;
     this.mcKeptThroughIntervention = 0;
-    this.withoutTRGain(action);
+    action();
     const kept = this.mcKeptThroughIntervention ?? 0;
     this.mcKeptThroughIntervention = undefined;
     const returned = this.megacredits - (mcBefore + kept);
@@ -567,6 +572,10 @@ export class MarsBot implements IMarsBot {
       this.megacredits = mcBefore + kept;
       this.game.log('MarsBot (${0}): returns ${1}:r:mc:', (b) => b.bonusCardName(BonusCardName.GOVERNMENT_INTERVENTION).number(returned));
     }
+  }
+
+  public withoutTRorMcGain(action: () => void): void {
+    this.withoutMcGain(() => this.withoutTRGain(action));
   }
 
   public maybePlaceRandomColony(): boolean {

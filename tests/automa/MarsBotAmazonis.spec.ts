@@ -17,7 +17,9 @@ import {Physicist} from '@/server/awards/Physicist';
 import {Manufacturer} from '@/server/awards/modular/Manufacturer';
 import {Minimalist} from '@/server/milestones/amazonisPlanitia/Minimalist';
 import {testGame, TestGameOptions} from '../TestGame';
-import {fakeCard, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
+import {fakeCard, runAllActions, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
+import {cast} from '@/common/utils/utils';
+import {SelectColony} from '@/server/inputs/SelectColony';
 import {fakeMarsBot, setTrack} from './FakeMarsBot';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
 
@@ -208,14 +210,24 @@ describe('MarsBot on Amazonis Planitia', () => {
 
   it('builds a colony at 16% Venus and is not asked for one', () => {
     const {game, marsBot} = amazonisGame({expansions: {venus: true, colonies: true}});
-    const luna = new Luna();
-    game.colonies = [luna];
+    game.colonies = [new Luna(), new Europa()];
     setVenusScaleLevel(game, 14);
 
     game.increaseVenusScaleLevel(marsBot.player, 1);
+    game.increaseVenusScaleLevel(marsBot.player, 1);
 
-    expect(luna.colonies).deep.eq([marsBot.player.id]);
+    expect(game.colonies.flatMap((colony) => colony.colonies)).deep.eq([marsBot.player.id]);
     expect(game.deferredActions.length).eq(0);
+  });
+
+  it('asks the human for their own colony at 16% Venus', () => {
+    const {game, human} = amazonisGame({expansions: {venus: true, colonies: true}});
+    setVenusScaleLevel(game, 14);
+
+    game.increaseVenusScaleLevel(human, 1);
+    runAllActions(game);
+
+    cast(human.popWaitingFor(), SelectColony);
   });
 
   it('takes back the M€ and TR of the ocean that colony places under Government Intervention', () => {
@@ -230,5 +242,8 @@ describe('MarsBot on Amazonis Planitia', () => {
     expect(game.board.getOceanSpaces()).has.length(1);
     expect(marsBot.megacredits).eq(0);
     expect(marsBot.player.terraformRating).eq(tr);
+    // The raise and the colony's ocean, given back together.
+    const returns = game.gameLog.filter((entry) => entry.message === 'MarsBot (${0}): returns ${1} TR');
+    expect(returns.map((entry) => entry.data[1].value)).deep.eq(['2']);
   });
 });

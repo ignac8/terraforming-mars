@@ -220,7 +220,7 @@ export class AutomaGameHooks {
       const placeColony = () => this.marsBot.turnResolver.placeColony();
       // Government Intervention takes back the M€ of the raise, the colony's included.
       if (this.marsBot.bonusMcBlocked) {
-        this.marsBot.withoutTRorMcGain(placeColony);
+        this.marsBot.withoutMcGain(placeColony);
       } else {
         placeColony();
       }
