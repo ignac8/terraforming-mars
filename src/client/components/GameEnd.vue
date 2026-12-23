@@ -509,12 +509,11 @@ export default defineComponent({
     },
     /** What follows the name of one of MarsBot's VP lines: the M€ rate, or its corporation. */
     marsBotVPNote(name: string): string {
-      const marsBot = this.game.marsBot;
-      switch (name) {
-      case 'M€ to VP': return ` (${marsBot?.mcPerVP ?? '?'} M€/VP)`;
-      case 'Corporation': return ` (${marsBot?.corpName})`;
-      default: return '';
+      const {mcPerVP, corpName} = this.game.marsBot ?? {};
+      if (name === 'M€ to VP' && mcPerVP !== undefined) {
+        return ` (${mcPerVP} M€/VP)`;
       }
+      return name === 'Corporation' && corpName !== undefined ? ` (${corpName})` : '';
     },
     getTimer(p: PublicPlayerModel): string {
       return Timer.toString(p.timer);

@@ -57,7 +57,7 @@
 
     <DynamicTitle title="Game details" :color="thisPlayer.color" />
 
-    <div class="player-home-block" v-if="playerView.players.length > 1 || isAutoma">
+    <div class="player-home-block" v-if="playerView.players.length > 1 || game.marsBot !== undefined">
       <Milestones :showScores="false" :milestones="game.milestones" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
       <Awards :show-scores="false" :awards="game.awards" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
     </div>
