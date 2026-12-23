@@ -28,9 +28,9 @@ export class StealResources extends DeferredAction {
     mandatory: boolean = false): Array<IPlayer> {
     return player.opponents.filter((p) => {
       const minimum = mandatory ? count : 1;
-      // Against MarsBot, one source has to cover the plants a mandatory steal needs.
-      const amt = mandatory && resource === Resource.PLANTS && p.stock instanceof MarsBotStock ?
-        p.stock.mostPlantsInOneSource() :
+      // Against MarsBot, one source has to cover all that a mandatory steal needs.
+      const amt = mandatory && p.stock instanceof MarsBotStock ?
+        p.stock.mostInOneSource(resource) :
         p.stock.get(resource);
       if (amt < minimum) {
         return false;
@@ -80,8 +80,8 @@ export class StealResources extends DeferredAction {
         message('Steal ${0} ${1} from ${2}', (b) => b.number(qtyToSteal).string(this.resource).player(target)),
         'Steal')
         .andThen(() => {
-          if (this.mandatory && this.resource === Resource.PLANTS && target.stock instanceof MarsBotStock) {
-            target.stock.stealPlantsFromOneSource(qtyToSteal, this.player);
+          if (this.mandatory && target.stock instanceof MarsBotStock) {
+            target.stock.stealFromOneSource(this.resource, qtyToSteal, this.player);
           } else {
             target.attack(this.player, this.resource, qtyToSteal, {log: true, stealing: true});
           }
