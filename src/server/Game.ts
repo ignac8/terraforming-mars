@@ -967,9 +967,6 @@ export class Game implements IGame, Logger {
     this.passedPlayers.clear();
     this.someoneHasRemovedOtherPlayersPlants = false;
     this.players.forEach((player) => {
-      if (this.automaHooks?.handleProductionPhase(player)) {
-        return;
-      }
       player.colonies.cardDiscount = 0; // Iapetus reset hook
       player.runProductionPhase();
     });
@@ -1073,8 +1070,7 @@ export class Game implements IGame, Logger {
     this.generation++;
     this.log('Generation ${0}', (b) => b.forNewGeneration().number(this.generation));
 
-    // Automa instant win: MarsBot wins when max generation is reached, game ends immediately.
-    if (this.automaHooks !== undefined && this.automaHooks.marsBot.isInstantWin()) {
+    if (this.automaHooks?.marsBot.isInstantWin()) {
       this.log('MarsBot wins! (Generation limit reached)');
       this.finishing = this.gotoEndGame();
       return;
@@ -1546,13 +1542,8 @@ export class Game implements IGame, Logger {
 
   public getPassedPlayers():Array<Color> {
     const passedPlayersColors: Array<Color> = [];
-    this.passedPlayers.forEach((playerId) => {
-      const automaColor = this.automaHooks?.getPassedPlayerColor(playerId);
-      if (automaColor !== undefined) {
-        passedPlayersColors.push(automaColor);
-      } else {
-        passedPlayersColors.push(this.getPlayerById(playerId).color);
-      }
+    this.passedPlayers.forEach((player) => {
+      passedPlayersColors.push(this.getPlayerById(player).color);
     });
     return passedPlayersColors;
   }
@@ -1595,7 +1586,7 @@ export class Game implements IGame, Logger {
     this.simpleAddTile(player, space, tile);
 
     // Part 5. Collect the bonuses
-    if (this.phase !== Phase.SOLAR && (this.automaHooks?.shouldGrantPlacementBonuses(player) ?? true)) {
+    if (this.phase !== Phase.SOLAR && !player.isMarsBot) {
       this.grantPlacementBonuses(player, space, coveringExistingTile);
       this.grantTilePlacementBonuses(player, space, arcadianCommunityBonus);
 
@@ -1614,16 +1605,13 @@ export class Game implements IGame, Logger {
       AresHandler.ifAres(this, () => {
         AresHandler.earnAdjacencyBonuses(player, space);
       });
-      // World government greeneries during solar phase are unowned
       space.player = undefined;
     }
-    // else: MarsBot tiles skip bonuses but keep ownership for display
 
     // Clear out underworld components.
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
-
     this.automaHooks?.handleTilePlaced(player, tile.tileType, space);
 
     if (initialTileType !== undefined) {

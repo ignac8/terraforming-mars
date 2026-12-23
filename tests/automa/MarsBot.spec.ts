@@ -144,17 +144,6 @@ describe('MarsBot', () => {
     });
   });
 
-  describe('Production Phase', () => {
-    it('MarsBot skips production (no resource changes)', () => {
-      const {marsBot} = createAutomaGame();
-      const mcBefore = marsBot.megacredits;
-
-      marsBot.runProductionPhase();
-
-      expect(marsBot.megacredits).to.eq(mcBefore);
-    });
-  });
-
   describe('Scoring', () => {
     it('calculates TR-only VP', () => {
       const {marsBot} = createAutomaGame();

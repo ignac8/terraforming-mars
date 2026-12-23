@@ -237,11 +237,6 @@ export class MarsBot implements IMarsBot {
     }
   }
 
-  /** Runs MarsBot's production phase. It does not produce, so only its per-generation state resets. */
-  public runProductionPhase(): void {
-    this.player.actionsThisGeneration.clear();
-  }
-
   // ---- Final Greenery ----
 
   /**

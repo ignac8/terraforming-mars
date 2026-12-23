@@ -95,7 +95,7 @@ export class AutomaGameSetup {
       game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(gameOptions.automaDifficulty));
     }
 
-    return new AutomaGameHooks(game, marsBot);
+    return new AutomaGameHooks(marsBot);
   }
 
   /** Turns off the expansions an automa game doesn't support, changing `gameOptions` in place. */

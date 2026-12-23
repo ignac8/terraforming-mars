@@ -1,6 +1,5 @@
 import {IGame} from '../IGame';
 import {IPlayer} from '../IPlayer';
-import {Color} from '../../common/Color';
 import {Phase} from '@/common/Phase';
 import {TileType} from '../../common/TileType';
 import {PlayerId} from '../../common/Types';
@@ -16,7 +15,6 @@ import {MarsBotDraftResolver} from './corps/MarsBotDraftResolver';
 import {IPreludeCard} from '../cards/prelude/IPreludeCard';
 import {MarsBotMilestoneAwardEval} from './MarsBotMilestoneAwardEval';
 import {SerializedAutomaState} from '../SerializedGame';
-import {IAward} from '../awards/IAward';
 import {IMilestone} from '../milestones/IMilestone';
 import {Tag} from '../../common/cards/Tag';
 import {Resource} from '../../common/Resource';
@@ -40,17 +38,13 @@ export class AutomaGameHooks {
    */
   private venusColonyDue: boolean = false;
 
-  constructor(
-    private readonly game: IGame,
-    public readonly marsBot: MarsBot,
-  ) {}
+  constructor(public readonly marsBot: MarsBot) {}
 
-  // ---- Solo mode overrides ----
-
-  /** False, since an automa game is not solo mode: it behaves as a 2-player game. */
-  public isSoloMode(): boolean {
-    return false;
+  private get game(): IGame {
+    return this.marsBot.game;
   }
+
+  // ---- Game end ----
 
   /** The last generation of the game: 20, 18 with Prelude, two more on Amazonis Planitia. */
   public lastSoloGeneration(): number {
@@ -414,15 +408,6 @@ export class AutomaGameHooks {
     corp.beforeActionPhase?.(this.marsBot);
   }
 
-  /** Runs MarsBot's production phase when `player` is MarsBot. Returns true when it did, and the game skips the normal production. */
-  public handleProductionPhase(player: IPlayer): boolean {
-    if (player === this.marsBot.player) {
-      this.marsBot.runProductionPhase();
-      return true;
-    }
-    return false;
-  }
-
   /**
    * Places MarsBot's final greenery tiles when `player` is MarsBot. Returns false when it is the human.
    *
@@ -438,11 +423,6 @@ export class AutomaGameHooks {
   }
 
   // ---- Bonus interception ----
-
-  /** Whether `player` gets placement bonuses: MarsBot never does. */
-  public shouldGrantPlacementBonuses(player: IPlayer): boolean {
-    return player !== this.marsBot.player;
-  }
 
   /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */
   public handleTemperatureHeatBonus(player: IPlayer): boolean {
@@ -526,16 +506,6 @@ export class AutomaGameHooks {
     this.marsBot.turnResolver.failedAction();
   }
 
-  // ---- Utility ----
-
-  /** Resolves the color of a passed player's ID, when it is MarsBot's. */
-  public getPassedPlayerColor(playerId: PlayerId): Color | undefined {
-    if (this.marsBot.player.id === playerId) {
-      return this.marsBot.player.color;
-    }
-    return undefined;
-  }
-
   // ---- Serialization ----
 
   public serialize(): SerializedAutomaState {
@@ -547,16 +517,6 @@ export class AutomaGameHooks {
   }
 
   // ---- Award/Milestone helpers (for base classes) ----
-
-  /** MarsBot's player, for award and milestone comparisons and the client model. */
-  public get marsBotPlayer(): IPlayer {
-    return this.marsBot.player;
-  }
-
-  /** Gets MarsBot's score for `award`. */
-  public getMarsBotAwardScore(award: IAward): number {
-    return this.marsBot.awardValue(award);
-  }
 
   /** Gets MarsBot's score for `milestone`. */
   public getMarsBotMilestoneScore(milestone: IMilestone): number {

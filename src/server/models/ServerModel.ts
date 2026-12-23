@@ -228,11 +228,8 @@ export class Server {
           color: player.color,
           score: scorer.get(player),
         }));
-        if (game.automaHooks !== undefined && game.marsBotPlayer !== undefined) {
-          scores.push({
-            color: game.marsBotPlayer.color,
-            score: game.automaHooks.getMarsBotAwardScore(award),
-          });
+        if (game.marsBotPlayer !== undefined) {
+          scores.push({color: game.marsBotPlayer.color, score: scorer.get(game.marsBotPlayer)});
         }
       }
 
