@@ -715,7 +715,7 @@ type FormModel = {
 
 type BeforeMarsBot = Pick<CreateGameModel,
   'boards' | 'expansions' | 'solarPhaseOption' | 'politicalAgendasExtension' | 'randomFirstPlayer' |
-  'fastModeOption' | 'altVenusBoard' | 'requiresVenusTrackCompletion' | 'showColoniesList' | 'customColonies'> & {
+  'fastModeOption' | 'altVenusBoard' | 'requiresVenusTrackCompletion' | 'showColoniesList' | 'customColonies' | 'soloTR'> & {
   goalPool: Pool;
   /** The boards ticking MarsBot left selected. */
   boardsLeft: ReadonlyArray<BoardName>;
@@ -792,10 +792,10 @@ export default defineComponent({
       this.expansions.venus = value;
       this.expansions.colonies = value;
       this.expansions.turmoil = value;
-      this.solarPhaseOption = this.expansions.venus;
+      this.solarPhaseOption = this.expansions.venus && !this.automa;
     },
     'expansions.venus': function(value: boolean) {
-      this.solarPhaseOption = value;
+      this.solarPhaseOption = value && !this.automa;
     },
     'expansions.turmoil': function(value: boolean) {
       if (value === false) {
@@ -824,8 +824,11 @@ export default defineComponent({
     playersCount(value: number) {
       if (value === 1) {
         this.expansions.corpera = true;
-        this.automa = true;
-        this.draftVariant = true;
+        // Loaded settings say themselves whether MarsBot plays.
+        if (!this.uploading) {
+          this.automa = true;
+          this.draftVariant = true;
+        }
       } else {
         this.automa = false;
       }
@@ -845,30 +848,9 @@ export default defineComponent({
           showColoniesList: this.showColoniesList,
           customColonies: [...this.customColonies],
           goalPool: this.goals.random.pool,
+          soloTR: this.soloTR,
         };
-        this.boards = this.boards.filter(isMarsBotBoardChoice);
-        if (this.boards.length === 0) {
-          this.boards = [BoardName.THARSIS];
-        }
-        this.randomFirstPlayer = false;
-        // Random milestones and awards in a MarsBot game don't draw from the fan maps.
-        if (this.goals.random.pool === 'maps-fan') {
-          this.goals = {...this.goals, random: {...this.goals.random, pool: 'maps'}};
-        }
-        // MarsBot ignores ruling party policy (rulebook C, p.6), force Standard agendas
-        this.politicalAgendasExtension = 'Standard';
-        // Disable unsupported / fan-made expansions (Venus, Colonies, Turmoil are supported and stay as-is)
-        for (const expansion of EXPANSIONS_WITHOUT_MARSBOT) {
-          this.expansions[expansion] = false;
-        }
-        // Options incompatible with automa (also greyed out in the UI).
-        this.altVenusBoard = false;
-        this.requiresVenusTrackCompletion = false;
-        this.fastModeOption = false;
-        this.showColoniesList = false;
-        this.customColonies = [];
-        // Mirrors AutomaGameSetup.sanitizeGameOptions (server forces this off).
-        this.solarPhaseOption = false;
+        this.applyMarsBotLimits();
         if (!this.uploading) {
           this.beforeMarsBot = {...before, boardsLeft: [...this.boards]};
         }
@@ -1097,6 +1079,9 @@ export default defineComponent({
             component.seed = Math.random();
           }
           component.solarPhaseOption = Boolean(processor.solarPhaseOption);
+          if (component.automa) {
+            this.applyMarsBotLimits();
+          }
         } finally {
           this.uploading = false;
         }
@@ -1216,6 +1201,33 @@ export default defineComponent({
     isGoalDisabledForAutoma(name: MilestoneName | AwardName): boolean {
       return this.automa && !marsBotCanPlay(name, {venus: this.expansions.venus, turmoil: this.expansions.turmoil, boards: this.boards});
     },
+    /** Changes every setting MarsBot can't play to one it can. */
+    applyMarsBotLimits() {
+      this.boards = this.boards.filter(isMarsBotBoardChoice);
+      if (this.boards.length === 0) {
+        this.boards = [BoardName.THARSIS];
+      }
+      this.randomFirstPlayer = false;
+      // Random milestones and awards in a MarsBot game don't draw from the fan maps.
+      if (this.goals.random.pool === 'maps-fan') {
+        this.goals = {...this.goals, random: {...this.goals.random, pool: 'maps'}};
+      }
+      // MarsBot ignores ruling party policy (rulebook C, p.6), force Standard agendas
+      this.politicalAgendasExtension = 'Standard';
+      // Disable unsupported / fan-made expansions (Venus, Colonies, Turmoil are supported and stay as-is)
+      for (const expansion of EXPANSIONS_WITHOUT_MARSBOT) {
+        this.expansions[expansion] = false;
+      }
+      // Options incompatible with automa (also greyed out in the UI).
+      this.altVenusBoard = false;
+      this.requiresVenusTrackCompletion = false;
+      this.fastModeOption = false;
+      this.showColoniesList = false;
+      this.customColonies = [];
+      // Mirrors AutomaGameSetup.sanitizeGameOptions (server forces this off).
+      this.solarPhaseOption = false;
+      this.soloTR = false;
+    },
     /**
      * Brings back what ticking MarsBot changed.
      *
@@ -1245,6 +1257,7 @@ export default defineComponent({
       this.altVenusBoard = before.altVenusBoard;
       this.showColoniesList = before.showColoniesList;
       this.customColonies = before.customColonies;
+      this.soloTR = before.soloTR;
     },
     getPlayerCubeColorClass(color: Color): string {
       return playerColorClass(color, 'bg');
