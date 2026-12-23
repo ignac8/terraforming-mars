@@ -269,7 +269,8 @@ export class Game implements IGame, Logger {
   }
 
   private setFirstPlayer(first: IPlayer) {
-    if (!this.isSoloMode()) {
+    // MarsBot's hooks log it themselves, since they switch the turn order later, in the research phase.
+    if (!this.isSoloMode() && this.automaHooks === undefined) {
       this.log('First player this generation is ${0}', (b) => b.player(first));
     }
     this.first = first;
