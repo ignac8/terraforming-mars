@@ -67,7 +67,6 @@ export class AutomaGameSetup {
     gameOptions.modularMA = false;
     gameOptions.customMA = undefined;
     gameOptions.escapeVelocity = undefined;
-    gameOptions.twoCorpsVariant = false;
   }
 
   /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
