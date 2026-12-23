@@ -307,7 +307,8 @@ export class Game implements IGame, Logger {
 
   private setFirstPlayer(first: IPlayer) {
     if (!this.isSoloMode()) {
-      this.log('First player this generation is ${0}', (b) => b.player(first));
+      const opener = this.automaHooks?.nextFirstPlayer() ?? first;
+      this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
     this.first = first;
     const e = [...this.players, ...this.players];
@@ -2134,6 +2135,10 @@ export class Game implements IGame, Logger {
       }
     } else if (game.phase === Phase.END) {
       // There's nowhere that we need to go for end game.
+    } else if (game.activePlayer.isMarsBot) {
+      // MarsBot resolves its card before anything can save during its turn, so the turn is over.
+      // What it still asked of the human is not saved.
+      game.playerIsFinishedTakingActions();
     } else {
       // We should be in ACTION phase, let's prompt the active player for actions
       game.activePlayer.takeAction();

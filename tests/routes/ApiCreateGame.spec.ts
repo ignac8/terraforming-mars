@@ -288,6 +288,30 @@ describe('ApiCreateGame', () => {
     expect(res.content).contains('MarsBot can\'t play these milestones and awards: Networker, Entrepreneur');
   });
 
+  for (const run of [
+    {automa: false, expected: statusCode.ok},
+    {automa: true, expected: statusCode.badRequest},
+  ] as const) {
+    it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
+      await postConfig({
+        ...newGameConfigForTest(),
+        automa: run.automa,
+        customCorporationsList: [CardName.MONS_INSURANCE],
+        startingCorporations: 1,
+      });
+
+      expect(res.statusCode).eq(run.expected);
+    });
+  }
+
+  it('starts no MarsBot game when automa is not true', async () => {
+    await postConfig({...twoPlayerConfig, automa: 'yes'});
+
+    expect(res.statusCode).eq(statusCode.ok);
+    const game = await scaffolding.ctx.gameLoader.getGame(JSON.parse(res.content).id);
+    expect(game!.marsBotPlayer).is.undefined;
+  });
+
   it('rejects MarsBot with more than one player', async () => {
     const config = newGameConfigForTest();
     const players = [config.players[0], {...config.players[0], name: 'Robot 2', color: 'red', first: false}];

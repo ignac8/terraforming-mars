@@ -151,6 +151,11 @@ export class AutomaGameHooks {
     return undefined;
   }
 
+  /** Gets who goes first once the next research phase has switched the turn order. */
+  public nextFirstPlayer(): IPlayer {
+    return this.marsBot.goesFirst ? this.marsBot.humanPlayer : this.marsBot.player;
+  }
+
   /** The human and MarsBot, in the turn order of this generation. */
   public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
     const {player, humanPlayer, goesFirst} = this.marsBot;

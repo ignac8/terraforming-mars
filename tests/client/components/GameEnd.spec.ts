@@ -179,7 +179,7 @@ describe('GameEnd', () => {
     const marsBot = fakeMarsBot(8);
     marsBot.vpBreakdown = fakeVictoryPointsBreakdown({
       victoryPoints: 8,
-      detailsCards: [{cardName: 'Neural Instance', victoryPoint: 5}, {cardName: 'MC to VP', victoryPoint: 3}],
+      detailsCards: [{cardName: 'Neural Instance', victoryPoint: 5}, {cardName: 'M€ to VP', victoryPoint: 3}],
     });
     marsBot.mcPerVP = 8;
     const wrapper = shallowMount(GameEnd, {
@@ -190,7 +190,7 @@ describe('GameEnd', () => {
     });
     const column = wrapper.findAll('.game-end-column').find((c) => c.find('.game-end-player').exists() && c.find('.game-end-player').text() === 'MarsBot');
     const rows = column!.findAll('.game-end-column-row');
-    expect(rows.map((row) => row.text())).to.deep.eq(['5Neural Instance', '3MC to VP (8 MC/VP)', '']);
+    expect(rows.map((row) => row.text())).to.deep.eq(['5Neural Instance', '3M€ to VP (8 M€/VP)', '']);
   });
 
   it('adds the VP without a column of their own to the MarsBot row, so it sums to the total', () => {

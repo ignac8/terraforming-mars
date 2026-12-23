@@ -100,7 +100,7 @@ describe('MarsBotScoring', () => {
       const {game, marsBot} = setup({megacredits: 17});
       game.generation = run.generation;
 
-      expect(vpLine(calculateVictoryPoints(marsBot.player, marsBot), 'MC to VP')).eq(run.expected);
+      expect(vpLine(calculateVictoryPoints(marsBot.player, marsBot), 'M€ to VP')).eq(run.expected);
     });
   }
 
@@ -253,71 +253,71 @@ describe('MarsBotScoring', () => {
     });
   });
 
-  describe('MC to VP conversion', () => {
+  describe('M€ to VP conversion', () => {
     it('gen ≤12: 1 VP per 8 MC', () => {
       game.generation = 12;
       marsBot.megacredits = 24;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(3);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(3);
     });
 
     it('gen 13: 1 VP per 7 MC', () => {
       game.generation = 13;
       marsBot.megacredits = 21;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(3);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(3);
     });
 
     it('gen 14: 1 VP per 6 MC', () => {
       game.generation = 14;
       marsBot.megacredits = 13;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(2);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(2);
     });
 
     it('gen 15: 1 VP per 5 MC', () => {
       game.generation = 15;
       marsBot.megacredits = 23;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(4);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(4);
     });
 
     it('gen 16: 1 VP per 4 MC', () => {
       game.generation = 16;
       marsBot.megacredits = 9;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(2);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(2);
     });
 
     it('gen 17: 1 VP per 3 MC', () => {
       game.generation = 17;
       marsBot.megacredits = 10;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(3);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(3);
     });
 
     it('gen 18: 1 VP per 2 MC', () => {
       game.generation = 18;
       marsBot.megacredits = 7;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(3);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(3);
     });
 
     it('gen 19: 1 VP per 1 MC', () => {
       game.generation = 19;
       marsBot.megacredits = 7;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(7);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(7);
     });
 
     it('gen 20 (instant win): 0 MC VP', () => {
       game.generation = 20;
       marsBot.megacredits = 100;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(0);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(0);
     });
 
     it('fractional points rounded down', () => {
       game.generation = 14; // 1 per 6 M€
       marsBot.megacredits = 17;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(2); // floor(17/6) = 2
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(2); // floor(17/6) = 2
     });
 
     it('0 MC gives 0 VP', () => {
       game.generation = 14;
       marsBot.megacredits = 0;
-      expect(vpLine(calculate(), 'MC to VP')).to.eq(0);
+      expect(vpLine(calculate(), 'M€ to VP')).to.eq(0);
     });
   });
 
@@ -419,7 +419,7 @@ describe('MarsBotScoring', () => {
       const vp = calculate();
       expect(vp.terraformRating).to.eq(25);
       expect(vp.greenery).to.eq(1);
-      expect(vpLine(vp, 'MC to VP')).to.eq(2); // 16/8
+      expect(vpLine(vp, 'M€ to VP')).to.eq(2); // 16/8
       expect(vp.total).to.eq(25 + 1 + 2);
     });
   });
