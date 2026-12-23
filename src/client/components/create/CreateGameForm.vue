@@ -18,7 +18,7 @@
           <div class="create-game-page-column">
             <h4 v-i18n>Expansions</h4>
 
-            <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" :disabled="automa" v-model="allOfficialExpansions">
+            <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" :disabled="automa && marsBotBlocksOfficialExpansion" v-model="allOfficialExpansions">
             <label for="allOfficialExpansions-checkbox">
               <span v-i18n>All</span>
             </label>
@@ -354,103 +354,101 @@
 
           </div>
 
-          <div class="create-game-page-column-stack">
-            <div class="create-game-page-column" v-if="playersCount > 1">
-              <h4 v-i18n>Multiplayer Options</h4>
+          <div class="create-game-page-column" v-if="playersCount > 1">
+            <h4 v-i18n>Multiplayer Options</h4>
 
-              <div class="create-game-page-column-row">
-                <div>
-                  <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox">
-                  <label for="draft-checkbox">
-                    <span v-i18n>Draft variant</span>
-                  </label>
-                </div>
-
-                <div>
-                  <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
-                  <label for="initialDraft-checkbox">
-                    <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-                  </label>
-                </div>
-              </div>
-              <div class="create-game-page-column-row" v-if="initialDraft">
-                <div v-if="expansions.prelude">
-                  <input type="checkbox" name="preludeDraft" v-model="preludeDraftVariant" id="preludeDraft-checkbox">
-                  <label for="preludeDraft-checkbox">
-                    <span v-i18n>Prelude Draft</span>
-                  </label>
-                </div>
-
-                <div v-if="expansions.ceo">
-                  <input type="checkbox" name="ceosDraft" v-model="ceosDraftVariant" id="ceosDraft-checkbox">
-                  <label for="ceosDraft-checkbox">
-                    <span v-i18n>CEO Draft</span>
-                  </label>
-                </div>
-              </div>
-
-              <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox">
-              <label for="randomFirstPlayer-checkbox">
-                <span v-i18n>Random first player</span>
-              </label>
-
-              <GoalButton v-model="goals" />
-
-              <template v-if="expansions.venus">
-                <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox">
-                <label for="requiresVenusTrackCompletion-checkbox">
-                  <span v-i18n>Mandatory Venus Terraforming</span> &nbsp;<a :href="wikiUrls.venusTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+            <div class="create-game-page-column-row">
+              <div>
+                <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox">
+                <label for="draft-checkbox">
+                  <span v-i18n>Draft variant</span>
                 </label>
-              </template>
-
-              <div class="create-game-subsection-label">
-                <span v-i18n>Show real-time VP</span>&nbsp;<a :href="wikiUrls.showRealtimeVP" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-              </div>
-              <div class="create-game-page-column-row create-game-showVP-options">
-                <div>
-                  <input type="radio" name="showVP" v-model="showVP" value="none" id="showVP-none-radio">
-                  <label class="label-showVP" for="showVP-none-radio">
-                    <span v-i18n>None</span>
-                  </label>
-                </div>
-                <div>
-                  <input type="radio" name="showVP" v-model="showVP" value="yours" id="showVP-yours-radio">
-                  <label class="label-showVP" for="showVP-yours-radio">
-                    <span v-i18n>Yours</span>
-                  </label>
-                </div>
-                <div>
-                  <input type="radio" name="showVP" v-model="showVP" value="all" id="showVP-all-radio">
-                  <label class="label-showVP" for="showVP-all-radio">
-                    <span v-i18n>All</span>
-                  </label>
-                </div>
               </div>
 
-              <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox">
-              <label for="fastMode-checkbox">
-                <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-              </label>
+              <div>
+                <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
+                <label for="initialDraft-checkbox">
+                  <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+                </label>
+              </div>
+            </div>
+            <div class="create-game-page-column-row" v-if="initialDraft">
+              <div v-if="expansions.prelude">
+                <input type="checkbox" name="preludeDraft" v-model="preludeDraftVariant" id="preludeDraft-checkbox">
+                <label for="preludeDraft-checkbox">
+                  <span v-i18n>Prelude Draft</span>
+                </label>
+              </div>
+
+              <div v-if="expansions.ceo">
+                <input type="checkbox" name="ceosDraft" v-model="ceosDraftVariant" id="ceosDraft-checkbox">
+                <label for="ceosDraft-checkbox">
+                  <span v-i18n>CEO Draft</span>
+                </label>
+              </div>
             </div>
 
-            <div class="create-game-page-column" v-if="playersCount === 1">
-              <h4 v-i18n>MarsBot Options</h4>
+            <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox">
+            <label for="randomFirstPlayer-checkbox">
+              <span v-i18n>Random first player</span>
+            </label>
 
-              <input type="checkbox" v-model="automa" id="automa-checkbox">
-              <label for="automa-checkbox">
-                <span v-i18n>MarsBot (Automa)</span>
-              </label>
+            <GoalButton v-model="goals" />
 
-              <label for="automa-difficulty" v-if="automa">
-                <span v-i18n>Difficulty:</span>&nbsp;
-                <select v-model="automaDifficulty" id="automa-difficulty">
-                  <option value="easy" v-i18n>Easy</option>
-                  <option value="normal" v-i18n>Normal</option>
-                  <option value="hard" v-i18n>Hard</option>
-                  <option value="brutal" v-i18n>Brutal</option>
-                </select>
+            <template v-if="expansions.venus">
+              <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox">
+              <label for="requiresVenusTrackCompletion-checkbox">
+                <span v-i18n>Mandatory Venus Terraforming</span> &nbsp;<a :href="wikiUrls.venusTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
+            </template>
+
+            <div class="create-game-subsection-label">
+              <span v-i18n>Show real-time VP</span>&nbsp;<a :href="wikiUrls.showRealtimeVP" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </div>
+            <div class="create-game-page-column-row create-game-showVP-options">
+              <div>
+                <input type="radio" name="showVP" v-model="showVP" value="none" id="showVP-none-radio">
+                <label class="label-showVP" for="showVP-none-radio">
+                  <span v-i18n>None</span>
+                </label>
+              </div>
+              <div>
+                <input type="radio" name="showVP" v-model="showVP" value="yours" id="showVP-yours-radio">
+                <label class="label-showVP" for="showVP-yours-radio">
+                  <span v-i18n>Yours</span>
+                </label>
+              </div>
+              <div>
+                <input type="radio" name="showVP" v-model="showVP" value="all" id="showVP-all-radio">
+                <label class="label-showVP" for="showVP-all-radio">
+                  <span v-i18n>All</span>
+                </label>
+              </div>
+            </div>
+
+            <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox">
+            <label for="fastMode-checkbox">
+              <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+            </label>
+          </div>
+
+          <div class="create-game-page-column" v-if="playersCount === 1">
+            <h4 v-i18n>MarsBot Options</h4>
+
+            <input type="checkbox" v-model="automa" id="automa-checkbox">
+            <label for="automa-checkbox">
+              <span v-i18n>MarsBot (Automa)</span>
+            </label>
+
+            <label for="automa-difficulty" v-if="automa">
+              <span v-i18n>Difficulty:</span>&nbsp;
+              <select v-model="automaDifficulty" id="automa-difficulty">
+                <option value="easy" v-i18n>Easy</option>
+                <option value="normal" v-i18n>Normal</option>
+                <option value="hard" v-i18n>Hard</option>
+                <option value="brutal" v-i18n>Brutal</option>
+              </select>
+            </label>
           </div>
 
           <div class="create-game-players-cont">
@@ -701,7 +699,7 @@ export default defineComponent({
       this.expansions.turmoil = value;
       this.expansions.prelude2 = value;
       this.expansions.promo = value;
-      this.solarPhaseOption = value;
+      this.solarPhaseOption = value && !this.automa;
     },
     'expansions.venus': function(value: boolean) {
       this.solarPhaseOption = value && !this.automa;
@@ -801,6 +799,10 @@ export default defineComponent({
     },
     wikiUrls(): typeof RULEBOOK_URLS & typeof WIKI_URLS {
       return {...RULEBOOK_URLS, ...WIKI_URLS};
+    },
+    /** True while MarsBot holds some official expansion off. */
+    marsBotBlocksOfficialExpansion(): boolean {
+      return OFFICIAL_EXPANSIONS.some((expansion) => this.isSetByMarsBot(expansion));
     },
     /**
      * The game settings, as they'd be sent to the server.
