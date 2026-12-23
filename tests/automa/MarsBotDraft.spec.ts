@@ -1,5 +1,7 @@
 import {expect} from 'chai';
 import {Phase} from '@/common/Phase';
+import {cast, toName} from '@/common/utils/utils';
+import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
@@ -8,7 +10,7 @@ import {SelectCard} from '@/server/inputs/SelectCard';
 import {EarthCatapult} from '@/server/cards/base/EarthCatapult';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
-import {cast} from '@/common/utils/utils';
+import {formatMessage} from '../TestingUtils';
 
 describe('MarsBotDraft', () => {
   let game: IGame;
@@ -41,8 +43,15 @@ describe('MarsBotDraft', () => {
     return offered;
   }
 
+  /** Drops the draft in progress and starts another one. */
+  function redraft() {
+    human.popWaitingFor();
+    marsBot.player.draftedCards = [];
+    (game as Game)['gotoDraftPhase']();
+  }
+
   it('passes the piles between the human and MarsBot until each has 4 cards', () => {
-    expect(game.phase).eq(Phase.RESEARCH);
+    expect(game.phase).eq(Phase.DRAFTING);
 
     const offered = draft();
 
@@ -59,6 +68,10 @@ describe('MarsBotDraft', () => {
     const bought = selectCard().cards;
     expect(bought).has.length(4);
     expect(bought).to.include.members(offered.map((cards) => cards[0]));
+  });
+
+  it('names MarsBot as who the cards are passed to', () => {
+    expect(formatMessage(selectCard().title)).eq('Select a card to keep and pass the rest to MarsBot');
   });
 
   it('shows the cards at their discounted cost', () => {
@@ -82,15 +95,14 @@ describe('MarsBotDraft', () => {
   for (const run of [
     {cardsLeft: 0, expected: {offered: [], bought: 0}},
     {cardsLeft: 1, expected: {offered: [], bought: 0}},
-    {cardsLeft: 2, expected: {offered: [], bought: 1}},
+    {cardsLeft: 2, expected: {offered: [1], bought: 1}},
     {cardsLeft: 5, expected: {offered: [2], bought: 2}},
     {cardsLeft: 7, expected: {offered: [3, 2], bought: 3}},
   ] as const) {
     it('drafts from a nearly empty deck ' + JSON.stringify(run), () => {
-      human.popWaitingFor();
       game.projectDeck.drawPile.length = run.cardsLeft;
       game.projectDeck.discardPile.length = 0;
-      game.gotoResearchPhase();
+      redraft();
 
       const offered = [];
       let input = selectCard();
@@ -106,9 +118,8 @@ describe('MarsBotDraft', () => {
 
   it('builds the action deck from 3 of the 4 cards MarsBot drafted and a bonus card', () => {
     // Drafts again, from 8 cards known up front.
-    human.popWaitingFor();
-    const drawn = game.projectDeck.drawPile.slice(-8);
-    game.gotoResearchPhase();
+    const drawn = game.projectDeck.drawPile.slice(0, 8);
+    redraft();
 
     draft();
 
@@ -119,4 +130,43 @@ describe('MarsBotDraft', () => {
     expect(projectCards).has.length(3);
     expect([...projectCards, game.projectDeck.discardPile.at(-1)]).to.have.members(marsBotCards);
   });
+
+  for (const run of [
+    {picks: 1, expected: Phase.DRAFTING},
+    {picks: 3, expected: Phase.RESEARCH},
+  ] as const) {
+    it('continues where it was after a reload ' + JSON.stringify(run), () => {
+      let saved = game.serialize();
+      game.save = () => {
+        saved = game.serialize();
+        return Promise.resolve();
+      };
+      redraft();
+      for (let i = 0; i < run.picks; i++) {
+        const input = selectCard();
+        input.cb([input.cards[0]]);
+      }
+      /* Takes the first card offered until the buy step, and returns what both sides end up with. */
+      function finish(g: IGame) {
+        const player = g.players[0];
+        const offered = [];
+        while (g.phase === Phase.DRAFTING) {
+          const input = cast(player.getWaitingFor(), SelectCard<IProjectCard>);
+          player.clearWaitingFor();
+          offered.push(input.cards.map(toName));
+          input.cb([input.cards[0]]);
+        }
+        return {
+          offered,
+          bought: cast(player.getWaitingFor(), SelectCard<IProjectCard>).cards.map(toName),
+          actionDeck: g.automaHooks!.marsBot.actionDeck.cards.map(toName),
+        };
+      }
+
+      const reloaded = Game.deserialize(JSON.parse(JSON.stringify(saved)));
+
+      expect(reloaded.phase).eq(run.expected);
+      expect(finish(reloaded)).deep.eq(finish(game));
+    });
+  }
 });

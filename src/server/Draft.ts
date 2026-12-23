@@ -34,13 +34,18 @@ export abstract class Draft {
   /** Called when all cards are drafted. */
   protected abstract endRound(): void;
 
+  /** Everybody who drafts, in seat order. */
+  protected get drafters(): ReadonlyArray<IPlayer> {
+    return this.game.players;
+  }
+
   /**
    * Deals each player's hand at the start of the iteration.
    *
    * Returns undefined when there are so few cards, there's not even enough for a bare minimum deal.
    */
   protected dealHands(): Array<Array<IProjectCard>> | undefined {
-    return this.game.players.map((player) => this.draw(player));
+    return this.drafters.map((player) => this.draw(player));
   }
 
   /**
@@ -60,7 +65,7 @@ export abstract class Draft {
       }
       arrays.push(...hands);
     } else {
-      arrays.push(...this.game.players.map((player) => player.draftHand));
+      arrays.push(...this.drafters.map((player) => player.draftHand));
       if (this.passDirection() === 'after') {
         const array = arrays.pop();
         if (array) {
@@ -74,8 +79,13 @@ export abstract class Draft {
       }
     }
 
-    for (const [player, draftHand] of zip(this.game.players, arrays)) {
+    for (const [player, draftHand] of zip(this.drafters, arrays)) {
       player.draftHand = draftHand;
+      if (player === this.game.marsBotPlayer) {
+        // MarsBot picks as soon as it gets a hand.
+        this.game.automaHooks?.pickDraftCard();
+        continue;
+      }
       player.needsToDraft = true;
       this.askPlayerToDraft(player, false);
     }
@@ -116,12 +126,18 @@ export abstract class Draft {
 
   /** The player this player is taking their cards from when everybody passes their draft hands */
   private takingFrom(player: IPlayer): IPlayer {
-    return this.passDirection() === 'after' ? this.game.getPlayerBefore(player) : this.game.getPlayerAfter(player);
+    return this.drafterAt(player, this.passDirection() === 'after' ? -1 : 1);
   }
 
   /** The player this player is giving their cards to when everybody passes their draft hands */
   private givingTo(player: IPlayer): IPlayer {
-    return this.passDirection() === 'after' ? this.game.getPlayerAfter(player) : this.game.getPlayerBefore(player);
+    return this.drafterAt(player, this.passDirection() === 'after' ? 1 : -1);
+  }
+
+  /** The drafter `offset` seats after `player`, going around the table. */
+  private drafterAt(player: IPlayer, offset: 1 | -1): IPlayer {
+    const drafters = this.drafters;
+    return drafters[(drafters.indexOf(player) + offset + drafters.length) % drafters.length];
   }
 
   /**
@@ -151,7 +167,14 @@ export abstract class Draft {
         'Select a card to keep and pass the rest to ${0}' :
         'Select two cards to keep and pass the rest to ${0}');
     const selectCard = new SelectCard(
-      message(messageTitle, (b) => b.player(giveTo)),
+      message(messageTitle, (b) => {
+        // The client knows the colors of the human players only.
+        if (giveTo === this.game.marsBotPlayer) {
+          b.rawString(giveTo.name);
+        } else {
+          b.player(giveTo);
+        }
+      }),
       'Select',
       cardsToConsider,
       {
@@ -209,7 +232,7 @@ export abstract class Draft {
     }
 
     // Push last cards for each player
-    for (const player of this.game.players) {
+    for (const player of this.drafters) {
       player.draftedCards.push(...copyAndEmpty(this.takingFrom(player).draftHand));
       player.needsToDraft = undefined;
     }
@@ -223,6 +246,11 @@ class StandardDraft extends Draft {
     super('standard', game);
   }
 
+  /** MarsBot sits last. It drafts the research phase with the human (rulebook A, p.4). */
+  protected override get drafters(): ReadonlyArray<IPlayer> {
+    return this.game.playersPlusMarsBot;
+  }
+
   /**
    * Deals each player's hand at the start of the iteration.
    *
@@ -231,7 +259,7 @@ class StandardDraft extends Draft {
    * Returns undefined when there are too few cards to deal everyone a hand.
    */
   override dealHands(): Array<Array<IProjectCard>> | undefined {
-    const players = this.game.players;
+    const players = this.drafters;
     const missing = sum(players.map((player) => this.cardsToDraw(player))) - this.game.projectDeck.size();
     const shortBy = Math.max(0, Math.ceil(missing / players.length));
     if (players.some((player) => this.cardsToDraw(player) - shortBy < this.cardsToKeep(player))) {

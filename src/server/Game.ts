@@ -792,12 +792,10 @@ export class Game implements IGame, Logger {
     this.phase = Phase.RESEARCH;
     this.researchedPlayers.clear();
     this.save();
-    const draftHandled = this.automaHooks?.handleResearchPhase() ?? false;
-    if (!draftHandled) {
-      this.players.forEach((player) => {
-        player.runResearchPhase();
-      });
-    }
+    this.automaHooks?.handleResearchPhase();
+    this.players.forEach((player) => {
+      player.runResearchPhase();
+    });
   }
 
   private gotoDraftPhase(): void {
@@ -945,7 +943,7 @@ export class Game implements IGame, Logger {
       player.trThisGeneration = 0;
     });
 
-    if (this.gameOptions.draftVariant && this.automaHooks === undefined) {
+    if (this.gameOptions.draftVariant) {
       this.gotoDraftPhase();
     } else {
       this.gotoResearchPhase();

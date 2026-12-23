@@ -4,10 +4,7 @@ import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
 import {SerializedAutomaState} from '@/server/SerializedGame';
-import {IProjectCard} from '@/server/cards/IProjectCard';
-import {SelectCard} from '@/server/inputs/SelectCard';
-import {message} from '@/server/logs/MessageBuilder';
-import {inplaceRemove} from '@/common/utils/utils';
+import {copyAndClear, inplaceRemove} from '@/common/utils/utils';
 import {MarsBot} from '@/server/automa/MarsBot';
 
 /**
@@ -51,59 +48,23 @@ export class AutomaGameHooks {
    * Runs MarsBot's research phase, from generation 2 on.
    *
    * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
-   * Returns true with the draft variant, which runs the human's research too.
+   * With the draft variant MarsBot builds its action deck from the cards it drafted.
    */
-  public handleResearchPhase(): boolean {
+  public handleResearchPhase(): void {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
-    if (this.marsBot.game.gameOptions.draftVariant) {
-      this.handleDraftResearchPhase();
-      return true;
+    if (this.game.gameOptions.draftVariant) {
+      this.marsBot.actionDeck.buildResearchFromDraft(copyAndClear(this.marsBot.player.draftedCards));
+    } else {
+      this.marsBot.actionDeck.buildResearch();
     }
-    this.marsBot.actionDeck.buildResearch();
-    return false;
   }
 
-  /**
-   * Drafts the research phase between the human and MarsBot (rulebook A, p.4).
-   *
-   * Each takes 1 card from their pile of 4, MarsBot at random, and they swap piles until both have 4.
-   * The last card needs no choice. MarsBot builds its action deck from its cards, and the human buys from theirs.
-   * With fewer than 8 cards left, both piles are equally smaller.
-   */
-  private handleDraftResearchPhase(): void {
-    const {humanPlayer} = this.marsBot;
-    const pileSize = Math.min(4, Math.floor(this.game.projectDeck.size() / 2));
-    let humanPile = this.game.projectDeck.drawN(this.game, pileSize);
-    let marsBotPile = this.game.projectDeck.drawN(this.game, pileSize);
-    const humanKept: Array<IProjectCard> = [];
-    humanPlayer.draftedCards = humanKept;
-    const marsBotKept: Array<IProjectCard> = [];
-
-    const runDraftRound = () => {
-      if (marsBotPile.length > 0) {
-        const picked = marsBotPile[this.game.rng.nextInt(marsBotPile.length)];
-        inplaceRemove(marsBotPile, picked);
-        marsBotKept.push(picked);
-      }
-
-      if (humanPile.length <= 1) {
-        humanKept.push(...humanPile);
-        this.marsBot.actionDeck.buildResearchFromDraft(marsBotKept);
-        humanPlayer.runResearchPhase();
-        return;
-      }
-
-      const title = message('Select a card to keep and pass the rest to ${0}', (b) => b.rawString(this.marsBot.player.name));
-      humanPlayer.setWaitingFor(new SelectCard(title, 'Keep', humanPile, {played: false}).andThen(([selected]) => {
-        humanKept.push(selected);
-        inplaceRemove(humanPile, selected);
-        [humanPile, marsBotPile] = [marsBotPile, humanPile];
-        runDraftRound();
-        return undefined;
-      }));
-    };
-
-    runDraftRound();
+  /** Takes a card from MarsBot's draft hand at random (rulebook A, p.4). */
+  public pickDraftCard(): void {
+    const {draftHand, draftedCards} = this.marsBot.player;
+    const picked = draftHand[this.game.rng.nextInt(draftHand.length)];
+    inplaceRemove(draftHand, picked);
+    draftedCards.push(picked);
   }
 
   /**
