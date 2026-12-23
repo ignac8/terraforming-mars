@@ -52,6 +52,11 @@ export class AutomaGameHooks {
     return this.playersInGenerationOrder[0];
   }
 
+  /** Gets who goes first once the next research phase has switched the turn order. */
+  public nextFirstPlayer(): IPlayer {
+    return this.marsBot.goesFirst ? this.marsBot.humanPlayer : this.marsBot.player;
+  }
+
   /** The human and MarsBot, in the turn order of this generation. */
   public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
     const {player, humanPlayer, goesFirst} = this.marsBot;
@@ -68,21 +73,62 @@ export class AutomaGameHooks {
    */
   public handleResearchPhase(): void {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
-    this.game.log('First player this generation is ${0}', (b) => b.player(this.playersInGenerationOrder[0]));
     this.marsBot.corp?.roundStart?.(this.marsBot);
     if (this.game.gameOptions.draftVariant) {
-      this.marsBot.actionDeck.buildResearchFromDraft(copyAndClear(this.marsBot.player.draftedCards));
+      this.buildResearchFromDraft();
     } else {
       this.marsBot.actionDeck.buildResearch();
     }
   }
 
-  /** Takes a card from MarsBot's draft hand at random, in the research phase draft (rulebook A, p.4). */
+  /**
+   * Moves MarsBot's pick from its draft hand to its drafted cards, in the research phase draft.
+   *
+   * It picks by its corp's draft priority, and at random without one (rulebook A, p.4).
+   */
   public pickResearchDraftCard(): void {
     const {draftHand, draftedCards} = this.marsBot.player;
-    const picked = draftHand[this.game.rng.nextInt(draftHand.length)];
+    const priority = this.marsBot.corp?.draftPriority;
+    const picked = priority === undefined ?
+      draftHand[this.game.rng.nextInt(draftHand.length)] :
+      this.draftResolver().pickCard(draftHand, priority);
     inplaceRemove(draftHand, picked);
     draftedCards.push(picked);
+    this.logResearchDraftPicks([picked]);
+  }
+
+  /** Logs cards MarsBot drafted, which the player sees when a draft priority keeps them (rulebook B, p.2). */
+  public logResearchDraftPicks(cards: ReadonlyArray<IProjectCard>): void {
+    if (this.marsBot.corp?.draftPriority === undefined) {
+      return;
+    }
+    for (const card of cards) {
+      this.game.log('MarsBot drafts ${0}', (b) => b.card(card));
+    }
+  }
+
+  /**
+   * Builds MarsBot's action deck from the cards it drafted in the research phase.
+   *
+   * It discards 1 of its 4 (rulebook A, p.4), which a corp's draft priority chooses.
+   */
+  private buildResearchFromDraft(): void {
+    const drafted = copyAndClear(this.marsBot.player.draftedCards);
+    const priority = this.marsBot.corp?.draftPriority;
+    if (priority === undefined) {
+      this.marsBot.actionDeck.buildResearchFromDraft(drafted);
+      return;
+    }
+    const {kept, discarded} = this.draftResolver().discardAfterDraft(drafted, priority);
+    for (const card of discarded) {
+      this.game.projectDeck.discard(card);
+      this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
+    }
+    this.marsBot.actionDeck.buildResearchFromDraft(kept, true);
+  }
+
+  private draftResolver(): MarsBotDraftResolver {
+    return new MarsBotDraftResolver(this.marsBot.marsBotBoard, (items) => inplaceShuffle(items, this.game.rng));
   }
 
   // ---- Initial draft ----
@@ -121,8 +167,7 @@ export class AutomaGameHooks {
   }
 
   private rankForInitialDraft(cards: ReadonlyArray<IProjectCard>): Array<IProjectCard> {
-    const resolver = new MarsBotDraftResolver(this.marsBot.marsBotBoard, (items) => inplaceShuffle(items, this.game.rng));
-    return resolver.rankForInitialDraft(cards, this.marsBot.revealedCorp?.draftPriority);
+    return this.draftResolver().rankForInitialDraft(cards, this.marsBot.revealedCorp?.draftPriority);
   }
 
   /**

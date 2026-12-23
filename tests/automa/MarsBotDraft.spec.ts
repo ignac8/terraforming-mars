@@ -1,10 +1,15 @@
 import {expect} from 'chai';
+import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
-import {cast, toName} from '@/common/utils/utils';
+import {cast, range, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
+import {Algae} from '@/server/cards/base/Algae';
+import {GanymedeColony} from '@/server/cards/base/GanymedeColony';
+import {Mine} from '@/server/cards/base/Mine';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {TestPlayer} from '../TestPlayer';
@@ -148,4 +153,39 @@ describe('MarsBotDraft', () => {
       expect(finish(reloaded)).deep.eq(finish(game));
     });
   }
+
+  it("has MarsBot take the best card for its corporation's draft priority", () => {
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SATURN_SYSTEMS)!);
+    // The human is dealt the first 4 cards and MarsBot the next 4, with the Jovian card third.
+    const jovian = new GanymedeColony();
+    game.projectDeck.drawPile.splice(0, 8, new Mine(), new Mine(), new Mine(), new Mine(), new Algae(), new Algae(), jovian, new Algae());
+
+    redraft();
+
+    expect(marsBot.player.draftedCards).deep.eq([jovian]);
+  });
+
+  it("shows MarsBot's picks and the card its draft priority discards", () => {
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SATURN_SYSTEMS)!);
+    redraft();
+    game.gameLog.length = 0;
+
+    draft();
+
+    const messages = game.gameLog.map(formatMessage);
+    // The first pick is made as the draft starts, before the log is cleared.
+    expect(messages.filter((message) => message.startsWith('MarsBot drafts '))).has.length(3);
+    expect(messages).to.include(`MarsBot discards ${game.projectDeck.discardPile.at(-1)!.name} after the draft`);
+  });
+
+  it('keeps all 4 cards when the draft priority protects them all', () => {
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.CREDICOR)!);
+    // CrediCor keeps the most expensive cards, and these all cost the same.
+    game.projectDeck.drawPile.splice(0, 8, ...range(8).map(() => new Mine()));
+    redraft();
+
+    draft();
+
+    expect(marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard))).has.length(4);
+  });
 });

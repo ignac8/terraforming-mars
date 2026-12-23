@@ -1,11 +1,5 @@
 <template>
   <div class="player-home-block player-home-block--setup nofloat">
-    <div class="player-home-block" v-if="game.marsBot?.corpName !== undefined">
-      <DynamicTitle title="MarsBot" :color="game.marsBot.color" />
-      <b v-i18n>{{ game.marsBot.corpName }}</b>
-      <div class="marsbot-corp-desc" v-i18n>{{ game.marsBot.corpDescription }}</div>
-    </div>
-
     <template v-if="isInitialDraftingPhase">
       <div v-for="card in playerView.dealtCorporationCards" :key="card.name" class="cardbox">
         <Card :card="card" />

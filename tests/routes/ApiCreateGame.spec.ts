@@ -393,15 +393,16 @@ describe('ApiCreateGame', () => {
       modularMA: true,
       soloTR: true,
     };
+    const escapeVelocity = {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1};
     const drafts = {draftVariant: true, initialDraft: true, preludeDraftVariant: true};
     await postConfig({...config, ...drafts, automa: true});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, ...drafts, automa: true});
+    await postConfig({...config, ...unsupported, ...drafts, escapeVelocity, automa: true});
     const corrected = await createdGame();
 
     expect(corrected.automaHooks).is.not.undefined;
-    expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+    expect(corrected.gameOptions).deep.eq({...plain.gameOptions, escapeVelocity});
     expect(corrected.gameOptions).includes({draftVariant: true, initialDraftVariant: true, preludeDraftVariant: true});
   });
 
