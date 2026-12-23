@@ -5,7 +5,7 @@
       <input type="radio" v-model="selectedPlayer" :value="player">
       <i class="form-icon"></i>
       <span v-if="player === 'NEUTRAL'">Neutral</span>
-      <SelectPlayerRow v-else :player="getPlayer(player)" />
+      <SelectPlayerRow v-else :player="getPlayer(player)" :fallbackName="playerView.game?.marsBot?.name" />
     </label>
     <AppButton v-if="showsave === true" size="big" @click="saveData" :title="$t(playerinput.buttonLabel)" />
   </div>
@@ -20,7 +20,6 @@ import {PlayerViewModel} from '@/common/models/PlayerModel';
 import SelectPlayerRow from '@/client/components/SelectPlayerRow.vue';
 import {SelectDelegateResponse} from '@/common/inputs/InputResponse';
 import {getPlayer} from '@/client/utils/modelUtils';
-import { definedOrThrow } from '@/common/utils/utils';
 
 interface DataModel {
   selectedPlayer: ColorWithNeutral | undefined;
@@ -49,8 +48,10 @@ export default defineComponent({
     },
   },
   data(): DataModel {
+    // Removing a delegate against MarsBot defaults to one of MarsBot's.
+    const marsBotColor = this.playerView.game?.marsBot?.color;
     return {
-      selectedPlayer: undefined,
+      selectedPlayer: marsBotColor !== undefined && this.playerinput.players.includes(marsBotColor) ? marsBotColor : undefined,
     };
   },
   components: {
@@ -63,8 +64,9 @@ export default defineComponent({
         this.onsave({type: 'delegate', player: this.selectedPlayer});
       }
     },
+    // Undefined for MarsBot, which is not in the player list.
     getPlayer(color: Color) {
-      return definedOrThrow(getPlayer(this.playerView, color));
+      return getPlayer(this.playerView, color);
     },
   },
 });
