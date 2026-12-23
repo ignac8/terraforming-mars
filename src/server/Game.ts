@@ -350,7 +350,8 @@ export class Game implements IGame, Logger {
     // Add colonies stuff
     if (gameOptions.expansions.colonies) {
       const colonyDealer = new ColonyDealer(rng, gameOptions);
-      colonyDealer.drawColonies(players.length);
+      // A MarsBot game deals the colony tiles of a two-player game (rulebook C, p.4)
+      colonyDealer.drawColonies(gameOptions.automa ? 2 : players.length);
       game.colonies = colonyDealer.colonies;
       game.discardedColonies = colonyDealer.discardedColonies;
     }
@@ -775,7 +776,7 @@ export class Game implements IGame, Logger {
         player.setWaitingFor(this.selectInitialCards(player));
       }
     }
-    if (this.players.length === 1 && this.gameOptions.expansions.colonies) {
+    if (this.isSoloMode() && this.gameOptions.expansions.colonies) {
       this.players[0].production.add(Resource.MEGACREDITS, -2);
       this.defer(new RemoveColonyFromGame(this.players[0]));
     }

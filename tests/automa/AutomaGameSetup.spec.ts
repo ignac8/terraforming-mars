@@ -1,6 +1,12 @@
 import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {addCity} from '../TestingUtils';
+import {setTrack} from './FakeMarsBot';
+import {Tag} from '@/common/cards/Tag';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
+import {Pioneer} from '@/server/milestones/arabiaTerra/Pioneer';
+import {Constructor} from '@/server/awards/modular/Constructor';
 import {BoardName} from '@/common/boards/BoardName';
 import {Game} from '@/server/Game';
 import {HELLAS_MARSBOT_BOARD} from '@/server/automa/boards/HellasMarsBot';
@@ -50,5 +56,44 @@ describe('AutomaGameSetup', () => {
     expect(turmoil.delegateReserve.get(loadedBot)).eq(DELEGATES_PER_PLAYER - 1);
     expect(loaded.claimedMilestones[0].player).eq(loadedBot);
     expect(loaded.fundedAwards[0].player).eq(loadedBot);
+  });
+
+  it('sets up Colonies as for two players, with every tile active and no solo penalty', () => {
+    const customColoniesList = [ColonyName.TITAN, ColonyName.ENCELADUS, ColonyName.MIRANDA, ColonyName.LUNA, ColonyName.CERES];
+    const [game, human] = testGame(1, {automa: true, expansions: {colonies: true}, customColoniesList});
+
+    expect(game.colonies).has.length(5);
+    expect(game.colonies.every((colony) => colony.isActive)).is.true;
+    expect(human.production.megacredits).eq(0);
+    expect(game.deferredActions).has.length(0);
+  });
+
+  for (const run of [
+    {goal: 'Pioneer', boardName: BoardName.THARSIS, expected: ['1:7', '1:10', '4:8']},
+    {goal: 'Constructor', boardName: BoardName.THARSIS, expected: ['1:7', '1:10', '4:8']},
+    {goal: 'Pioneer', boardName: BoardName.UTOPIA_PLANITIA, expected: []},
+    {goal: undefined, boardName: BoardName.THARSIS, expected: []},
+  ] as const) {
+    it('places the colony cubes of the modular Pioneer and Constructor, ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: run.boardName});
+      game.milestones = run.goal === 'Pioneer' ? [new Pioneer()] : [];
+      game.awards = run.goal === 'Constructor' ? [new Constructor()] : [];
+
+      const marsBot = AutomaGameSetup.setup(game, game.marsBotPlayer!, false).marsBot;
+
+      expect(Array.from(marsBot.colonyCubePositions)).deep.eq(run.expected);
+    });
+  }
+
+  it('keeps the colony cubes not reached yet when the game is loaded', () => {
+    const [game] = testGame(1, {automa: true, expansions: {colonies: true}});
+    const marsBot = game.automaHooks!.marsBot;
+    marsBot.colonyCubePositions = new Set(['1:7', '1:10']);
+    setTrack(marsBot, Tag.SPACE, 6);
+    marsBot.advanceTrack(1);
+
+    const loaded = Game.deserialize(game.serialize());
+
+    expect(Array.from(loaded.automaHooks!.marsBot.colonyCubePositions)).deep.eq(['1:10']);
   });
 });

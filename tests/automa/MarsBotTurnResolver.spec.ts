@@ -10,6 +10,8 @@ import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {Splice} from '@/server/cards/promo/Splice';
+import {Luna} from '@/server/colonies/Luna';
+import {Titan} from '@/server/colonies/Titan';
 import {testGame} from '../TestGame';
 import {fakeCard, maxOutOceans, runAllActions, setTemperature} from '../TestingUtils';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
@@ -38,6 +40,7 @@ function setup(action?: TrackAction, fields: Partial<IMarsBot> = {}) {
     failedActionMc: 5,
     interceptsParameterRaise: () => false,
     triggerTrackCube: () => false,
+    triggerRuleCubes: () => {},
     notifyTagResolved: (tag) => notices.push(`notifyTagResolved(${tag})`),
     notifyProjectCardResolved: (card) => notices.push(`notifyProjectCardResolved(${card.name})`),
     notifyTrackSpaceResolved: (trackIndex, position) => notices.push(`notifyTrackSpaceResolved(${trackIndex}, ${position})`),
@@ -139,6 +142,22 @@ describe('MarsBotTurnResolver', () => {
 
       const actual = {terraformRating: botPlayer.terraformRating, positions: positions()};
       expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {action: 'floater2', titan: true, expected: ['addFloaters(2)']},
+    {action: 'floater', titan: false, expected: []},
+    {action: 'colony', titan: false, expected: ['maybePlaceRandomColony()']},
+  ] as const) {
+    it('gains Titan floaters or builds a colony for the Colonies icons: ' + JSON.stringify(run), () => {
+      const {game, resolver, calls} = setup(run.action);
+      game.gameOptions.expansions = {...game.gameOptions.expansions, colonies: true};
+      game.colonies = run.titan ? [new Titan()] : [new Luna()];
+
+      resolver.advanceTrack(0);
+
+      expect(calls).deep.eq(run.expected);
     });
   }
 

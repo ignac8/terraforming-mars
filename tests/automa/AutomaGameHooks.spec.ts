@@ -1,12 +1,17 @@
 import {expect} from 'chai';
 import {Phase} from '@/common/Phase';
 import {Tag} from '@/common/cards/Tag';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {Europa} from '@/server/colonies/Europa';
+import {Luna} from '@/server/colonies/Luna';
+import {Titan} from '@/server/colonies/Titan';
 import {toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
+import {runAllActions} from '../TestingUtils';
 import {setTrack} from './FakeMarsBot';
 
 describe('AutomaGameHooks', () => {
@@ -95,4 +100,43 @@ describe('AutomaGameHooks', () => {
     expect(loadedHooks.marsBot.playedProjectCards.map(toName)).deep.eq(marsBot.playedProjectCards.map(toName));
     expect(loadedHooks.getFirstPlayerForActionPhase()).eq(loadedHooks.marsBot.player);
   });
+
+  for (const run of [
+    {colony: new Luna(), expected: {stored: 1, megacredits: 0}},
+    {colony: new Europa(), expected: {stored: 0, megacredits: 1}},
+    {colony: new Titan(), expected: {stored: 1, megacredits: 0}},
+  ]) {
+    it('pays MarsBot its own colony bonus when you trade, ' + run.colony.name, () => {
+      [game, human] = testGame(1, {automa: true, expansions: {colonies: true}});
+      marsBot = game.automaHooks!.marsBot;
+      const {colony} = run;
+      colony.colonies = [marsBot.player.id];
+      colony.trackPosition = 3;
+      game.colonies = [colony];
+
+      colony.trade(human, {giveTradeIncome: false});
+      runAllActions(game);
+
+      const actual = {stored: marsBot.shippingBoard.get(colony.name), megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+      expect(marsBot.player.getWaitingFor()).is.undefined;
+      expect(colony.trackPosition).eq(1);
+    });
+  }
+
+  for (const run of [
+    {titan: 7, expected: {titan: 2, cards: 5}},
+    {titan: 4, expected: {titan: 4, cards: 4}},
+  ]) {
+    it('spends 5 Titan floaters on an extra card after research, ' + JSON.stringify(run), () => {
+      [game] = testGame(1, {automa: true, expansions: {colonies: true}});
+      marsBot = game.automaHooks!.marsBot;
+      marsBot.shippingBoard.add(ColonyName.TITAN, run.titan);
+
+      game.automaHooks!.handleResearchPhase();
+
+      const actual = {titan: marsBot.shippingBoard.get(ColonyName.TITAN), cards: marsBot.actionDeck.cards.length};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
 });
