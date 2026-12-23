@@ -80,6 +80,13 @@ describe('Milestone', () => {
     });
   }
 
+  it("shows only the mark for MarsBot's score", () => {
+    const milestone = createMilestone({claimed: false, scores: [{color: 'bronze', score: 2, claimable: true}]});
+    const wrapper = mount(Milestone, {...globalConfig, props: {milestone}});
+
+    expect(wrapper.find('.ma-score').text()).eq('✓');
+  });
+
   it('shows sorted players scores', () => {
     const milestone = createMilestone({
       claimed: false,
