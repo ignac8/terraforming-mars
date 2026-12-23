@@ -16,12 +16,6 @@ import {MarsBotScoring} from '../automa/MarsBotScoring';
 export function calculateVictoryPoints(player: IPlayer, marsBot?: IMarsBot) {
   const builder = new VictoryPointsBreakdownBuilder();
 
-  // Turmoil Victory Points, first so they head the end-game card list
-  const includeTurmoilVP = player.game.gameIsOver() || player.game.phase === Phase.END;
-  if (player.game.turmoil && includeTurmoilVP) {
-    builder.setVictoryPoints('victoryPoints', player.game.turmoil.getVictoryPoints(player), 'Turmoil Points');
-  }
-
   // Victory points from cards
   let playerOwnsVermin = false; // For Vermin
   let negativeVP = 0; // For Underworld.
@@ -78,6 +72,12 @@ export function calculateVictoryPoints(player: IPlayer, marsBot?: IMarsBot) {
       }
     }
   });
+
+  // Turmoil Victory Points
+  const includeTurmoilVP = player.game.gameIsOver() || player.game.phase === Phase.END;
+  if (player.game.turmoil && includeTurmoilVP) {
+    builder.setVictoryPoints('victoryPoints', player.game.turmoil.getVictoryPoints(player), 'Turmoil Points');
+  }
 
   const coloniesVP = player.colonies.getVictoryPoints();
   if (coloniesVP > 0) {
