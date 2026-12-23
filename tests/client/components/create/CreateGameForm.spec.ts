@@ -352,6 +352,25 @@ describe('CreateGameForm', () => {
     expect(wrapper.find('#automa-checkbox').exists()).is.false;
   });
 
+  it('keeps the Agendas box in step with the setting with MarsBot', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.automa = false;
+    model.expansions.turmoil = true;
+    await wrapper.vm.$nextTick();
+    const checkbox = () => wrapper.get<HTMLInputElement>('#politicalAgendas-checkbox').element;
+    await wrapper.find('#politicalAgendas-checkbox').setValue(true);
+
+    model.automa = true;
+    await wrapper.vm.$nextTick();
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(model.politicalAgendasExtension).eq('Random');
+    expect(checkbox().checked).is.true;
+  });
+
   it('sends the selected player as first player', async () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,
