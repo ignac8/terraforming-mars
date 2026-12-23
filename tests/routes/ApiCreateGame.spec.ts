@@ -388,7 +388,6 @@ describe('ApiCreateGame', () => {
       solarPhaseOption: true,
       altVenusBoard: true,
       politicalAgendasExtension: 'Chairman',
-      draftVariant: true,
       initialDraft: true,
       preludeDraftVariant: true,
       randomMA: RandomMAOptionType.MANUAL,
@@ -397,14 +396,15 @@ describe('ApiCreateGame', () => {
       escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
       twoCorpsVariant: true,
     };
-    await postConfig({...config, automa: true});
+    await postConfig({...config, draftVariant: true, automa: true});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, automa: true});
+    await postConfig({...config, ...unsupported, draftVariant: true, automa: true});
     const corrected = await createdGame();
 
     expect(corrected.automaHooks).is.not.undefined;
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+    expect(corrected.gameOptions.draftVariant).is.true;
   });
 
   it('rejects MarsBot with more than one player', async () => {

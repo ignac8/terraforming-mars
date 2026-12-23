@@ -5,6 +5,7 @@ import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
+import {EarthCatapult} from '@/server/cards/base/EarthCatapult';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
 import {cast} from '@/common/utils/utils';
@@ -59,6 +60,49 @@ describe('MarsBotDraft', () => {
     expect(bought).has.length(4);
     expect(bought).to.include.members(offered.map((cards) => cards[0]));
   });
+
+  it('shows the cards at their discounted cost', () => {
+    human.playedCards.push(new EarthCatapult());
+
+    const input = selectCard();
+
+    expect(input.toModel(human).cards.map((card) => card.calculatedCost))
+      .deep.eq(input.cards.map((card) => Math.max(0, card.cost - 2)));
+  });
+
+  it('shows the picks as drafted during the draft', () => {
+    const input = selectCard();
+    const picked = input.cards[0];
+
+    input.cb([picked]);
+
+    expect(human.draftedCards).deep.eq([picked]);
+  });
+
+  for (const run of [
+    {cardsLeft: 0, expected: {offered: [], bought: 0}},
+    {cardsLeft: 1, expected: {offered: [], bought: 0}},
+    {cardsLeft: 2, expected: {offered: [], bought: 1}},
+    {cardsLeft: 5, expected: {offered: [2], bought: 2}},
+    {cardsLeft: 7, expected: {offered: [3, 2], bought: 3}},
+  ] as const) {
+    it('drafts from a nearly empty deck ' + JSON.stringify(run), () => {
+      human.popWaitingFor();
+      game.projectDeck.drawPile.length = run.cardsLeft;
+      game.projectDeck.discardPile.length = 0;
+      game.gotoResearchPhase();
+
+      const offered = [];
+      let input = selectCard();
+      while (offered.length < run.expected.offered.length) {
+        offered.push(input.cards.length);
+        input.cb([input.cards[0]]);
+        input = selectCard();
+      }
+
+      expect({offered, bought: input.cards.length}).deep.eq(run.expected);
+    });
+  }
 
   it('builds the action deck from 3 of the 4 cards MarsBot drafted and a bonus card', () => {
     // Drafts again, from 8 cards known up front.

@@ -68,17 +68,20 @@ export class AutomaGameHooks {
    *
    * Each takes 1 card from their pile of 4, MarsBot at random, and they swap piles until both have 4.
    * The last card needs no choice. MarsBot builds its action deck from its cards, and the human buys from theirs.
+   * With fewer than 8 cards left, both piles are equally smaller.
    */
   private handleDraftResearchPhase(): void {
     const {humanPlayer} = this.marsBot;
-    let humanPile = this.marsBot.game.projectDeck.drawN(this.marsBot.game, 4);
-    let marsBotPile = this.marsBot.game.projectDeck.drawN(this.marsBot.game, 4);
+    const pileSize = Math.min(4, Math.floor(this.game.projectDeck.size() / 2));
+    let humanPile = this.game.projectDeck.drawN(this.game, pileSize);
+    let marsBotPile = this.game.projectDeck.drawN(this.game, pileSize);
     const humanKept: Array<IProjectCard> = [];
+    humanPlayer.draftedCards = humanKept;
     const marsBotKept: Array<IProjectCard> = [];
 
     const runDraftRound = () => {
       if (marsBotPile.length > 0) {
-        const picked = marsBotPile[this.marsBot.game.rng.nextInt(marsBotPile.length)];
+        const picked = marsBotPile[this.game.rng.nextInt(marsBotPile.length)];
         inplaceRemove(marsBotPile, picked);
         marsBotKept.push(picked);
       }
@@ -86,13 +89,12 @@ export class AutomaGameHooks {
       if (humanPile.length <= 1) {
         humanKept.push(...humanPile);
         this.marsBot.actionDeck.buildResearchFromDraft(marsBotKept);
-        humanPlayer.draftedCards = humanKept;
         humanPlayer.runResearchPhase();
         return;
       }
 
       const title = message('Select a card to keep and pass the rest to ${0}', (b) => b.rawString(this.marsBot.player.name));
-      humanPlayer.setWaitingFor(new SelectCard(title, 'Keep', humanPile).andThen(([selected]) => {
+      humanPlayer.setWaitingFor(new SelectCard(title, 'Keep', humanPile, {played: false}).andThen(([selected]) => {
         humanKept.push(selected);
         inplaceRemove(humanPile, selected);
         [humanPile, marsBotPile] = [marsBotPile, humanPile];
