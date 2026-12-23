@@ -121,9 +121,12 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
+    // Shows the Venus Next options.
+    model.expansions.venus = true;
+    await wrapper.vm.$nextTick();
     for (const id of [
       'allOfficialExpansions', 'venusNext', 'ares', 'themoon', 'WGT',
-      'draft', 'initialDraft', 'randomFirstPlayer', 'fastMode',
+      'draft', 'initialDraft', 'randomFirstPlayer', 'fastMode', 'requiresVenusTrackCompletion',
     ]) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
     }

@@ -397,7 +397,7 @@
               <GoalButton v-model="goals" :isGoalDisabled="isGoalDisabledForAutoma" />
 
               <template v-if="expansions.venus">
-                <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox">
+                <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox" :disabled="automa">
                 <label for="requiresVenusTrackCompletion-checkbox">
                   <span v-i18n>Mandatory Venus Terraforming</span> &nbsp;<a :href="wikiUrls.venusTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                 </label>
