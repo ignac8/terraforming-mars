@@ -22,6 +22,8 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotProduction} from '@/server/automa/MarsBotProduction';
+import {MarsBotStock} from '@/server/automa/MarsBotStock';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -44,7 +46,7 @@ export class MarsBot implements IMarsBot {
   public readonly shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
   private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
   private readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
-  private readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
+  public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
 
@@ -64,6 +66,8 @@ export class MarsBot implements IMarsBot {
   public hasSecondTradeFleet: boolean = false;
   /** True when the bot goes first this generation. */
   public goesFirst: boolean = false;
+  /** The bot's VP at the end of each generation. */
+  public vpByGeneration: Array<number> = [];
 
   constructor(
     public readonly game: IGame,
@@ -82,6 +86,9 @@ export class MarsBot implements IMarsBot {
       modularMA: game.gameOptions.modularMA,
     });
     this.actionDeck = new MarsBotActionDeck(this, random);
+    // Cards that remove, steal or decrease then work on MarsBot's M€ and tracks.
+    this.player.setStock(new MarsBotStock(this));
+    this.player.setProduction(new MarsBotProduction(this));
   }
 
   /** Plays the bot's next action deck card, or passes when the deck is empty, and ends its turn. */
@@ -526,6 +533,9 @@ export class MarsBot implements IMarsBot {
     if (this.temperatureRaises > 0) {
       state.temperatureRaises = this.temperatureRaises;
     }
+    if (this.vpByGeneration.length > 0) {
+      state.vpByGeneration = [...this.vpByGeneration];
+    }
     return state;
   }
 
@@ -551,5 +561,6 @@ export class MarsBot implements IMarsBot {
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
     this.temperatureRaises = state.temperatureRaises ?? 0;
+    this.vpByGeneration = [...state.vpByGeneration ?? []];
   }
 }

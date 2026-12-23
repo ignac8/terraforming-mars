@@ -1,8 +1,10 @@
+import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {Resource} from '@/common/Resource';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
+import {Space} from '@/server/boards/Space';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 
@@ -13,10 +15,11 @@ import {MarsBot} from '@/server/automa/MarsBot';
  * decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
-  constructor(
-    private readonly game: IGame,
-    public readonly marsBot: MarsBot,
-  ) {}
+  constructor(public readonly marsBot: MarsBot) {}
+
+  private get game(): IGame {
+    return this.marsBot.game;
+  }
 
   // ---- Turn flow ----
 
@@ -29,25 +32,15 @@ export class AutomaGameHooks {
     return true;
   }
 
-  /**
-   * Gets the player who takes the next turn. The two alternate until one passes, and the other goes on alone.
-   *
-   * Returns undefined when both have passed.
-   */
-  public getNextPlayer(): IPlayer | undefined {
-    const {player, humanPlayer} = this.marsBot;
-    const order = this.game.activePlayer === humanPlayer ? [player, humanPlayer] : [humanPlayer, player];
-    return order.find((next) => !this.game.hasPassedThisActionPhase(next));
-  }
-
-  /** True when MarsBot, the human's only opponent, has passed. */
-  public allOtherPlayersHavePassed(): boolean {
-    return this.game.hasPassedThisActionPhase(this.marsBot.player);
-  }
-
   /** Gets the player who starts the action phase. */
   public getFirstPlayerForActionPhase(): IPlayer {
-    return this.marsBot.goesFirst ? this.marsBot.player : this.marsBot.humanPlayer;
+    return this.playersInGenerationOrder[0];
+  }
+
+  /** The human and MarsBot, in the turn order of this generation. */
+  public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
+    const {player, humanPlayer, goesFirst} = this.marsBot;
+    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phases ----
@@ -60,6 +53,76 @@ export class AutomaGameHooks {
   public handleResearchPhase(): void {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
     this.marsBot.actionDeck.buildResearch();
+  }
+
+  /**
+   * Places MarsBot's final greeneries when `player` is MarsBot. Returns false when it is the human.
+   *
+   * What they give the human, as with Philares, is resolved before the next player is asked.
+   */
+  public handleFinalGreenery(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.placeFinalGreeneries();
+    this.game.drainQueue(() => this.game.playerIsDoneWithGame(player));
+    return true;
+  }
+
+  // ---- Tiles and global parameters ----
+
+  /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
+  public handleTilePlaced(player: IPlayer, space: Space): void {
+    if (player.isMarsBot) {
+      this.marsBot.turnResolver.tilePlacer.resolveSpecialHex(space);
+    }
+  }
+
+  /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */
+  public handleTemperatureHeatBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(2);
+    this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
+    return true;
+  }
+
+  /**
+   * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
+   *
+   * With no ocean left it takes a Failed Action (rulebook A, p.6). Returns true if handled.
+   */
+  public handleTemperatureOceanBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.placeOcean();
+    return true;
+  }
+
+  /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
+  public handleUnresolvableTerraformingBonus(player: IPlayer): void {
+    if (player.isMarsBot) {
+      this.marsBot.turnResolver.failedAction();
+    }
+  }
+
+  // ---- Game end ----
+
+  /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
+  public lastSoloGeneration(): number {
+    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+  }
+
+  /** True once Mars is terraformed or the generation limit is reached. */
+  public isGameOver(): boolean {
+    return this.marsBot.isInstantWin() || this.game.marsIsTerraformed();
+  }
+
+  /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
+  public updateVPForGeneration(): void {
+    this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 
   // ---- Cards ----
@@ -97,12 +160,17 @@ export class AutomaGameHooks {
     return true;
   }
 
-  /** Corrects `player`'s Galilean Waystation production to count half of MarsBot's Jovian track position, rounded down. */
+  /**
+   * Cuts `player`'s Galilean Waystation production to count half of MarsBot's Jovian track position, rounded down.
+   *
+   * The card counts the whole position, as it does every opponent's Jovian tags.
+   */
   public adjustGalileanWaystation(player: IPlayer): void {
     const position = this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN);
-    // The card counted the whole position if MarsBot is among the opponents whose tags it reads.
-    const counted = player.opponents.includes(this.marsBot.player) ? position : 0;
-    player.production.add(Resource.MEGACREDITS, Math.floor(position / 2) - counted, {log: false});
+    const excess = Math.ceil(position / 2);
+    if (excess > 0) {
+      player.production.add(Resource.MEGACREDITS, -excess, {log: true});
+    }
   }
 
   // ---- Save and restore ----
