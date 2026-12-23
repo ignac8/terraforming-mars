@@ -509,8 +509,8 @@ export class MarsBot implements IMarsBot {
   /** Sets MarsBot's corporation and runs its setup. */
   public setCorpAndSetup(corp: MarsBotCorp): void {
     this.corp = corp;
-    MarsBotCorpResolver.setupCorp(corp, this);
     this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
+    MarsBotCorpResolver.setupCorp(corp, this);
   }
 
   public getCorpState(key: string): number {
