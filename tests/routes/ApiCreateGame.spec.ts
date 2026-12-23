@@ -460,6 +460,24 @@ describe('ApiCreateGame', () => {
 
   it('rejects a leftover resources option that is not a boolean', async () => {
     await postConfig({...newGameConfigForTest(), automa: true, automaColonyVP: 'yes'});
+    expect(res.statusCode).eq(statusCode.badRequest);
+  });
+
+  for (const run of [
+    {automa: true, automaNoGenerationLimit: true, expected: true},
+    {automa: true, automaNoGenerationLimit: undefined, expected: false},
+    {automa: false, automaNoGenerationLimit: true, expected: false},
+  ] as const) {
+    it('lifts the generation limit only in a MarsBot game that asks for it, ' + JSON.stringify(run), async () => {
+      const {automa, automaNoGenerationLimit} = run;
+      await postConfig({...newGameConfigForTest(), automa, automaNoGenerationLimit});
+
+      expect((await createdGame()).gameOptions.automaNoGenerationLimit).eq(run.expected);
+    });
+  }
+
+  it('rejects a generation limit option that is not a boolean', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, automaNoGenerationLimit: 'yes'});
 
     expect(res.statusCode).eq(statusCode.badRequest);
   });

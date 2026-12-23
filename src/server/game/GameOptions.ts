@@ -57,6 +57,8 @@ export type GameOptions = {
   automaTurmoilSetupDelegates: 0 | 1 | 2;
   /** MarsBot's difficulty level in an automa game. */
   automaDifficulty: DifficultyLevel;
+  /** True when MarsBot doesn't win at the generation limit, a house rule */
+  automaNoGenerationLimit: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -125,6 +127,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automaTurmoilTRReduction: 10,
   automaTurmoilSetupDelegates: 0,
   automaDifficulty: 'normal',
+  automaNoGenerationLimit: false,
   undoOption: false,
   twoCorpsVariant: false,
 };
