@@ -47,8 +47,8 @@ export class AutomaGameHooks {
 
   // ---- Card resource removal ----
 
-  /** True when `player` can take a card resource from MarsBot's M€ supply or colony storage. */
-  public hasRemoveResourceTarget(player: IPlayer, source: Source, resourceType?: CardResource): boolean {
+  /** True when a card resource can be taken from MarsBot's M€ supply or colony storage. */
+  public hasRemoveResourceTarget(source: Source, resourceType?: CardResource): boolean {
     if (source === 'self') {
       return false;
     }
@@ -64,7 +64,7 @@ export class AutomaGameHooks {
    */
   public getRemoveResourceOptions(player: IPlayer, count: number, source: Source, cb: () => void, resourceType?: CardResource): Array<SelectOption> {
     const options: Array<SelectOption> = [];
-    if (!this.hasRemoveResourceTarget(player, source, resourceType)) {
+    if (!this.hasRemoveResourceTarget(source, resourceType)) {
       return options;
     }
     if (this.marsBot.megacredits > 0) {

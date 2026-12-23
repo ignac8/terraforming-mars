@@ -134,7 +134,7 @@ export class RemoveResourcesFromCard extends DeferredAction<Response> {
 
   /** True when a card, or MarsBot's M€ supply or colony storage, can be removed from. */
   public static hasAvailableTargets(player: IPlayer, resourceType: CardResource | undefined, source: Source = 'all', min: number = 1): boolean {
-    return player.game.automaHooks?.hasRemoveResourceTarget(player, source, resourceType) === true ||
+    return player.game.automaHooks?.hasRemoveResourceTarget(source, resourceType) === true ||
       RemoveResourcesFromCard.getAvailableTargetCards(player, resourceType, source, min).length > 0;
   }
 
