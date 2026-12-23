@@ -72,7 +72,7 @@ describe('GameEnd', () => {
 
     const row = wrapper.findAll('tbody tr').find((r) => r.find('td').text().startsWith('MarsBot'))!;
     expect(row.find('.column-corporation').text()).eq(CardName.THORGATE);
-    expect(wrapper.findAll('.game-end-column-text').map((text) => text.text())).to.include('Corporation (Thorgate)');
+    expect(wrapper.findAll('.game-end-column-text').map((text) => text.text())).to.include('Corporation (ThorGate)');
   });
 
   it('adds a MarsBot column with its VP sources', () => {
