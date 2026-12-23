@@ -134,15 +134,25 @@ describe('MarsBotCorpResolver', () => {
     expect(marsBot.marsBotBoard.tracks.reduce((total, track) => total + track.position, 0)).eq(1);
   });
 
-  it('tells the corp about the M€ it gains', () => {
-    const marsBot = newMarsBot();
-    marsBot.setCorpAndSetup(new MiningGuildMarsBot());
-    const position = marsBot.marsBotBoard.tracks[TRACK.building].position;
+  // Mining Guild advances its building track for each 10 M€ it gains
+  for (const run of [
+    {governmentIntervention: false, expected: 1},
+    {governmentIntervention: true, expected: 0},
+  ] as const) {
+    it('tells the corp about the M€ it gains and keeps, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot();
+      marsBot.setCorpAndSetup(new MiningGuildMarsBot());
+      const position = marsBot.marsBotBoard.tracks[TRACK.building].position;
 
-    marsBot.gainMc(10);
+      if (run.governmentIntervention) {
+        marsBot.withoutTRorMcGain(() => marsBot.gainMc(10));
+      } else {
+        marsBot.gainMc(10);
+      }
 
-    expect(marsBot.marsBotBoard.tracks[TRACK.building].position).eq(position + 1);
-  });
+      expect(marsBot.marsBotBoard.tracks[TRACK.building].position - position).eq(run.expected);
+    });
+  }
 
   it('lets the corp cancel a parameter raise', () => {
     const marsBot = newMarsBot();
