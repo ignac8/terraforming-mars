@@ -1,0 +1,354 @@
+import {expect} from 'chai';
+import {Phase} from '@/common/Phase';
+import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE, MIN_TEMPERATURE} from '@/common/constants';
+import {BoardName} from '@/common/boards/BoardName';
+import {SpaceBonus} from '@/common/boards/SpaceBonus';
+import {Tag} from '@/common/cards/Tag';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {ColonyDeserializer} from '@/server/colonies/ColonyDeserializer';
+import {TileType} from '@/common/TileType';
+import {Units} from '@/common/Units';
+import {cast, toName} from '@/common/utils/utils';
+import {Game} from '@/server/Game';
+import {IGame} from '@/server/IGame';
+import {MarsBot} from '@/server/automa/MarsBot';
+import {Thermalist} from '@/server/awards/Thermalist';
+import {Board} from '@/server/boards/Board';
+import {Space} from '@/server/boards/Space';
+import {Philares} from '@/server/cards/promo/Philares';
+import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectResources} from '@/server/inputs/SelectResources';
+import {SelectSpace} from '@/server/inputs/SelectSpace';
+import {TestPlayer} from '../TestPlayer';
+import {testGame} from '../TestGame';
+import {maxOutOceans, runAllActions, setOxygenLevel, setTemperature} from '../TestingUtils';
+import {setTrack} from './FakeMarsBot';
+
+describe('AutomaGameHooks', () => {
+  let game: IGame;
+  let human: TestPlayer;
+  let marsBot: MarsBot;
+
+  beforeEach(() => {
+    [game, human] = testGame(1, {automa: true});
+    marsBot = game.automaHooks!.marsBot;
+  });
+
+  /** Ends the human's turn, passing for the generation with `pass`. */
+  function endTurn(pass: boolean): void {
+    human.popWaitingFor();
+    if (pass) {
+      human.pass();
+    }
+    game.playerIsFinishedTakingActions();
+  }
+
+  function spaceWithBonus(board: Board, bonus: SpaceBonus): Space {
+    return board.spaces.find((space) => space.bonus.includes(bonus))!;
+  }
+
+  /** Buys no cards in the research phase. */
+  function skipResearch(): void {
+    human.popWaitingFor();
+    game.playerIsFinishedWithResearchPhase(human);
+  }
+
+  it('sets up both sides as in a two player game', () => {
+    expect(human.terraformRating).eq(20);
+    expect(marsBot.player.terraformRating).eq(20);
+    expect(marsBot.actionDeck.cards).has.length(4);
+    setTrack(marsBot, Tag.SPACE, 3);
+    expect(marsBot.player.tags.count(Tag.SPACE, 'raw')).eq(3);
+  });
+
+  it('alternates turns until both pass', () => {
+    skipResearch();
+    expect(game.activePlayer).eq(human);
+
+    endTurn(/* pass= */ false);
+    expect(marsBot.actionDeck.cards).has.length(3);
+    expect(game.activePlayer).eq(human);
+
+    // MarsBot plays its last 3 cards and passes, then production leads into the next generation.
+    endTurn(/* pass= */ true);
+    expect(game.generation).eq(2);
+    expect(game.phase).eq(Phase.RESEARCH);
+    expect(marsBot.actionDeck.cards).has.length(4);
+  });
+
+  it('lets the human take actions one after another once MarsBot has passed', () => {
+    skipResearch();
+    marsBot.actionDeck.cards = [];
+    endTurn(/* pass= */ false);
+    human.popWaitingFor();
+    human.actionsTakenThisRound = 2;
+
+    human.takeAction();
+
+    expect(human.getWaitingFor()).is.not.undefined;
+    expect(human.actionsTakenThisRound).eq(2);
+  });
+
+  it('has MarsBot go first every other generation', () => {
+    const cardsPlayedFirst: Array<number> = [];
+    for (let generation = 1; generation <= 3; generation++) {
+      skipResearch();
+      cardsPlayedFirst.push(4 - marsBot.actionDeck.cards.length);
+      endTurn(/* pass= */ true);
+    }
+
+    expect(cardsPlayedFirst).deep.eq([0, 1, 0]);
+  });
+
+  it('has MarsBot go first in generation 2 after a reload too', () => {
+    let saved = game.serialize();
+    game.save = () => saved = game.serialize();
+    skipResearch();
+    endTurn(/* pass= */ true);
+    // MarsBot took the last turn of generation 1, so it is the active player of the save the research phase starts with.
+    expect(saved.phase).eq(Phase.RESEARCH);
+    expect(saved.activePlayer).eq(marsBot.player.id);
+
+    const loadedHooks = Game.deserialize(saved).automaHooks!;
+
+    expect(loadedHooks.marsBot.playedProjectCards.map(toName)).deep.eq(marsBot.playedProjectCards.map(toName));
+    expect(loadedHooks.getFirstPlayerForActionPhase()).eq(loadedHooks.marsBot.player);
+  });
+
+  // MarsBot counts its Energy track plus 5, and starts on space 0.
+  for (const run of [
+    {heat: 4, expected: {human: 0, marsBot: 5}},
+    {heat: 5, expected: {human: 5, marsBot: 5}},
+    {heat: 6, expected: {human: 5, marsBot: 0}},
+  ] as const) {
+    it('scores an award between the human and MarsBot, ' + JSON.stringify(run), () => {
+      human.heat = run.heat;
+      game.fundAward(human, new Thermalist());
+
+      expect(human.getVictoryPoints().awards).eq(run.expected.human);
+      expect(marsBot.getVictoryPoints().awards).eq(run.expected.marsBot);
+    });
+  }
+
+  for (const run of [
+    {prelude: false, expected: 20},
+    {prelude: true, expected: 18},
+  ] as const) {
+    it('ends when the last generation starts, ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, expansions: {prelude: run.prelude}});
+      game.generation = run.expected - 1;
+      skipResearch();
+
+      endTurn(/* pass= */ true);
+
+      expect(game.lastSoloGeneration()).eq(run.expected);
+      expect(game.generation).eq(run.expected);
+      expect(game.phase).eq(Phase.END);
+      expect(game.gameIsOver()).is.true;
+    });
+  }
+
+  it("records MarsBot's VP for each generation", () => {
+    marsBot.actionDeck.cards = [];
+    skipResearch();
+    endTurn(/* pass= */ true);
+
+    expect(marsBot.vpByGeneration).deep.eq([20]);
+  });
+
+  /** Terraforms Mars, with MarsBot out of cards and about to reach a greenery. */
+  function finishTerraforming(): void {
+    setTemperature(game, MAX_TEMPERATURE);
+    setOxygenLevel(game, MAX_OXYGEN_LEVEL);
+    maxOutOceans(human);
+    marsBot.actionDeck.cards = [];
+    setTrack(marsBot, Tag.PLANT, 4);
+  }
+
+  for (const run of [
+    {goesFirst: false, expected: {whenAsked: 0, atTheEnd: 1}},
+    {goesFirst: true, expected: {whenAsked: 1, atTheEnd: 1}},
+  ] as const) {
+    it('places the final greeneries in turn order, once, ' + JSON.stringify(run), () => {
+      finishTerraforming();
+      marsBot.goesFirst = run.goesFirst;
+      human.plants = human.plantsNeededForGreenery;
+      skipResearch();
+
+      endTurn(/* pass= */ true);
+      const greeneries = () => game.board.getGreeneries(marsBot.player).length;
+      const whenAsked = greeneries();
+      cast(human.popWaitingFor(), OrOptions);
+      game.playerIsDoneWithGame(human);
+
+      expect({whenAsked, atTheEnd: greeneries()}).deep.eq(run.expected);
+      expect(game.phase).eq(Phase.END);
+      expect(game.generation).eq(1);
+    });
+  }
+
+  for (const run of [
+    {goesFirst: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
+    {goesFirst: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+  ] as const) {
+    it("gives the human what MarsBot's final greenery earns them, " + JSON.stringify(run), () => {
+      finishTerraforming();
+      marsBot.goesFirst = run.goesFirst;
+      human.playedCards.push(new Philares());
+      const [space] = game.board.getAvailableSpacesOnLand(human);
+      game.simpleAddTile(human, space, {tileType: TileType.CITY});
+      const [neighbor] = game.board.getAvailableSpacesOnLand(human).filter((s) => game.board.getAdjacentSpaces(s).includes(space));
+      game.board.getAvailableSpacesForGreenery = (player) => player.isMarsBot ? [neighbor] : game.board.getAvailableSpacesOnLand(player);
+      human.plants = human.plantsNeededForGreenery - 1;
+      skipResearch();
+
+      endTurn(/* pass= */ true);
+      cast(human.getWaitingFor(), SelectResources);
+      human.process({type: 'resources', units: {...Units.EMPTY, plants: 1}});
+
+      expect(game.phase).eq(run.expected.phase);
+      expect(human.getWaitingFor() instanceof OrOptions).eq(run.expected.canPlaceGreenery);
+    });
+  }
+
+  for (const run of [
+    {boardName: BoardName.THARSIS, bonus: SpaceBonus.PLANT},
+    {boardName: BoardName.HELLAS, bonus: SpaceBonus.OCEAN}, // Costs 6 M€
+    {boardName: BoardName.VASTITAS_BOREALIS, bonus: SpaceBonus.DELEGATE}, // Asks for a party
+  ] as const) {
+    it("gives MarsBot's player no placement bonus, " + JSON.stringify(run), () => {
+      [game] = testGame(1, {automa: true, boardName: run.boardName, expansions: {turmoil: true}});
+      const botPlayer = game.marsBotPlayer!;
+
+      game.addGreenery(botPlayer, spaceWithBonus(game.board, run.bonus));
+      runAllActions(game);
+
+      expect(botPlayer.getWaitingFor()).is.undefined;
+      expect(botPlayer.stock.asUnits()).deep.eq(Units.EMPTY);
+    });
+  }
+
+  it('lets MarsBot pay for the ocean of the South Pole on Hellas', () => {
+    [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
+    marsBot = game.automaHooks!.marsBot;
+    marsBot.megacredits = 6;
+
+    game.addGreenery(marsBot.player, spaceWithBonus(game.board, SpaceBonus.OCEAN));
+
+    expect(game.board.getOceanSpaces()).has.length(1);
+  });
+
+  for (const run of [
+    {temperature: -26, oceans: 0, expected: {megacredits: 2, oceans: 0}}, // Heat production at -24
+    {temperature: -2, oceans: 0, expected: {megacredits: 0, oceans: 1}}, // An ocean at 0
+    {temperature: -2, oceans: 9, expected: {megacredits: 5, oceans: 9}}, // A Failed Action without an ocean left
+  ] as const) {
+    it('resolves the temperature bonus for MarsBot, ' + JSON.stringify(run), () => {
+      setTemperature(game, run.temperature);
+      maxOutOceans(human, run.oceans);
+      // Oceans pay 1 M€ for each icon they cover, so leave them out.
+      for (const space of game.board.spaces) {
+        space.bonus = [];
+      }
+
+      marsBot.raiseTemperature(1);
+      runAllActions(game);
+
+      expect(marsBot.megacredits).eq(run.expected.megacredits);
+      expect(game.board.getOceanSpaces()).has.length(run.expected.oceans);
+      expect(marsBot.player.production.heat).eq(0);
+      expect(marsBot.player.getWaitingFor()).is.undefined;
+    });
+  }
+
+  for (const run of [
+    {temperature: MIN_TEMPERATURE, expected: {temperature: -28, megacredits: 0}},
+    {temperature: MAX_TEMPERATURE, expected: {temperature: MAX_TEMPERATURE, megacredits: 5}},
+  ] as const) {
+    it('resolves the oxygen bonus for MarsBot, a Failed Action at the maximum temperature, ' + JSON.stringify(run), () => {
+      setTemperature(game, run.temperature);
+      setOxygenLevel(game, 7);
+
+      game.increaseOxygenLevel(marsBot.player, 1);
+
+      expect(game.getTemperature()).eq(run.expected.temperature);
+      expect(marsBot.megacredits).eq(run.expected.megacredits);
+    });
+  }
+
+  for (const run of [
+    {temperature: -26, expected: {heatProduction: 1, asksForOcean: false}},
+    {temperature: -2, expected: {heatProduction: 0, asksForOcean: true}},
+  ] as const) {
+    it('leaves the temperature bonus of the human to them, ' + JSON.stringify(run), () => {
+      setTemperature(game, run.temperature);
+      human.popWaitingFor();
+
+      game.increaseTemperature(human, 1);
+      runAllActions(game);
+
+      expect(human.production.heat).eq(run.expected.heatProduction);
+      expect(human.getWaitingFor() instanceof SelectSpace).eq(run.expected.asksForOcean);
+      expect(marsBot.megacredits).eq(0);
+    });
+  }
+
+  it('takes no Failed Action when it is the human who cannot raise the temperature', () => {
+    setTemperature(game, MAX_TEMPERATURE);
+    setOxygenLevel(game, 7);
+
+    game.increaseOxygenLevel(human, 1);
+
+    expect(marsBot.megacredits).eq(0);
+  });
+
+  it('charges MarsBot nothing when the human covers the South Pole on Hellas', () => {
+    [game, human] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
+    marsBot = game.automaHooks!.marsBot;
+    marsBot.megacredits = 6;
+    human.megaCredits = 6;
+
+    game.addGreenery(human, spaceWithBonus(game.board, SpaceBonus.OCEAN));
+
+    expect(marsBot.megacredits).eq(6);
+  });
+
+  for (const run of [
+    {colonyName: ColonyName.LUNA, expected: {stored: 1, megacredits: 0}},
+    {colonyName: ColonyName.EUROPA, expected: {stored: 0, megacredits: 1}},
+    {colonyName: ColonyName.TITAN, expected: {stored: 1, megacredits: 0}},
+  ] as const) {
+    it('pays MarsBot its own colony bonus when you trade, ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, expansions: {colonies: true}});
+      marsBot = game.automaHooks!.marsBot;
+      const colony = ColonyDeserializer.deserialize(run.colonyName)!;
+      colony.colonies = [marsBot.player.id];
+      colony.trackPosition = 3;
+      game.colonies = [colony];
+
+      colony.trade(human, {giveTradeIncome: false});
+      runAllActions(game);
+
+      const actual = {stored: marsBot.shippingBoard.get(colony.name), megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+      expect(marsBot.player.getWaitingFor()).is.undefined;
+      expect(colony.trackPosition).eq(1);
+    });
+  }
+
+  for (const run of [
+    {titan: 7, expected: {titan: 2, cards: 5}},
+    {titan: 4, expected: {titan: 4, cards: 4}},
+  ] as const) {
+    it('spends 5 Titan floaters on an extra card after research, ' + JSON.stringify(run), () => {
+      [game] = testGame(1, {automa: true, expansions: {colonies: true}});
+      marsBot = game.automaHooks!.marsBot;
+      marsBot.shippingBoard.add(ColonyName.TITAN, run.titan);
+
+      game.automaHooks!.handleResearchPhase();
+
+      const actual = {titan: marsBot.shippingBoard.get(ColonyName.TITAN), cards: marsBot.actionDeck.cards.length};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+});
