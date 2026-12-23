@@ -354,19 +354,19 @@
 
           </div>
 
-          <div class="create-game-page-column" v-if="playersCount > 1">
+          <div class="create-game-page-column" v-if="playersCount > 1 || automa">
             <h4 v-i18n>Multiplayer Options</h4>
 
             <div class="create-game-page-column-row">
               <div>
-                <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox">
+                <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox" :disabled="automa">
                 <label for="draft-checkbox">
                   <span v-i18n>Draft variant</span>
                 </label>
               </div>
 
               <div>
-                <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
+                <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox" :disabled="automa">
                 <label for="initialDraft-checkbox">
                   <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                 </label>
@@ -388,12 +388,12 @@
               </div>
             </div>
 
-            <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox">
+            <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox" :disabled="automa">
             <label for="randomFirstPlayer-checkbox">
               <span v-i18n>Random first player</span>
             </label>
 
-            <GoalButton v-model="goals" />
+            <GoalButton v-model="goals" :isGoalDisabled="isGoalDisabledForAutoma" />
 
             <template v-if="expansions.venus">
               <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox">
@@ -426,7 +426,7 @@
               </div>
             </div>
 
-            <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox">
+            <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox" :disabled="automa">
             <label for="fastMode-checkbox">
               <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
@@ -597,6 +597,9 @@ import {translateText, translateTextWithParams} from '@/client/directives/i18n';
 import ColoniesFilter from '@/client/components/create/ColoniesFilter.vue';
 import GoalButton from '@/client/components/create/goals/GoalButton.vue';
 import {toGameOptions} from '@/client/components/create/goals/conversions';
+import {MarsBotGoalFilter} from '@/client/components/automa/MarsBotGoalFilter';
+import {MilestoneName} from '@/common/ma/MilestoneName';
+import {AwardName} from '@/common/ma/AwardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import CardsFilter from '@/client/components/create/CardsFilter.vue';
 import AppButton from '@/client/components/common/AppButton.vue';
@@ -1026,6 +1029,9 @@ export default defineComponent({
     isBoardDisabledForAutoma(boardName: BoardName): boolean {
       return this.automa && !MARSBOT_BOARD_CHOICES.includes(boardName);
     },
+    isGoalDisabledForAutoma(name: MilestoneName | AwardName): boolean {
+      return this.automa && !MarsBotGoalFilter.canPlay(name, this.expansions);
+    },
     /** Changes every setting MarsBot can't play to one it can. */
     applyMarsBotLimits() {
       this.boards = this.boards.filter((board) => MARSBOT_BOARD_CHOICES.includes(board));
@@ -1042,6 +1048,9 @@ export default defineComponent({
       this.twoCorpsVariant = false;
       this.altVenusBoard = false;
       this.requiresVenusTrackCompletion = false;
+      this.draftVariant = false;
+      this.initialDraft = false;
+      this.preludeDraftVariant = false;
     },
     getPlayerCubeColorClass(color: Color): string {
       return playerColorClass(color, 'bg');
@@ -1130,10 +1139,10 @@ export default defineComponent({
       }
 
       const config = this.newGameConfig;
-      const isSolo = players.length === 1;
+      const isSolo = players.length === 1 && !config.automa;
       return {
         ...config,
-        // Solo games have no milestones and awards, and the form hides their settings.
+        // Solo games without MarsBot have no milestones and awards, and the form hides their settings.
         randomMA: isSolo ? RandomMAOptionType.NONE : config.randomMA,
         customMA: isSolo ? undefined : config.customMA,
         players,

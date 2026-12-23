@@ -16,6 +16,8 @@ import {ValidationErrors} from '@/common/game/validateNewGameConfig';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {PreferencesManager} from '@/client/utils/PreferencesManager';
+import GoalButton from '@/client/components/create/goals/GoalButton.vue';
+import {CustomMA} from '@/common/ma/CustomMA';
 
 // Minimal serialized Create Game payload used by settings restore tests.
 function createNewGameConfig(overrides: JSONObject = {}): NewGameConfig & JSONObject {
@@ -85,6 +87,9 @@ describe('CreateGameForm', () => {
     model.twoCorpsVariant = true;
     model.altVenusBoard = true;
     model.requiresVenusTrackCompletion = true;
+    model.draftVariant = true;
+    model.initialDraft = true;
+    model.preludeDraftVariant = true;
     await wrapper.find('#automa-checkbox').setValue(true);
     expect(wrapper.find('#soloTR-checkbox').exists()).is.false;
     const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
@@ -99,6 +104,9 @@ describe('CreateGameForm', () => {
       twoCorpsVariant: false,
       altVenusBoard: false,
       requiresVenusTrackCompletion: false,
+      draftVariant: false,
+      initialDraft: false,
+      preludeDraftVariant: false,
     });
   });
 
@@ -109,7 +117,10 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
-    for (const id of ['allOfficialExpansions', 'corporateEra', 'venusNext', 'ares', 'WGT', 'escapevelocity']) {
+    for (const id of [
+      'allOfficialExpansions', 'corporateEra', 'venusNext', 'ares', 'WGT', 'escapevelocity',
+      'draft', 'initialDraft', 'randomFirstPlayer', 'fastMode',
+    ]) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
     }
     const isBoardDisabled = wrapper.findComponent(BoardSelector).props('isBoardDisabled');
@@ -143,6 +154,45 @@ describe('CreateGameForm', () => {
       expect(model.expansions).deep.eq(DEFAULT_EXPANSIONS);
       expect(model.boards).deep.eq([BoardName.THARSIS]);
       expect(model.solarPhaseOption).is.false;
+    });
+  }
+
+  it('sends the hand-picked milestones and awards of a MarsBot game', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    const selected: CustomMA = {
+      milestones: ['Terraformer', 'Gardener', 'Builder', 'Legend4', 'Mayor'],
+      awards: ['Banker', 'Scientist', 'Thermalist', 'Founder', 'Miner'],
+    };
+    wrapper.findComponent(GoalButton).vm.$emit('update:modelValue', {type: 'manual', random: {pool: 'maps', randomness: 'limited'}, selected});
+
+    const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
+
+    expect(config).deep.include({randomMA: RandomMAOptionType.MANUAL, customMA: selected});
+  });
+
+  for (const run of [
+    {name: 'Mayor', automa: true, expected: false},
+    {name: 'Lobbyist', automa: true, expected: true},
+    {name: 'Lobbyist', automa: false, expected: false},
+  ] as const) {
+    it('tells the goal settings which names MarsBot cannot play ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = run.automa ? 1 : 2;
+      await wrapper.vm.$nextTick();
+      model.automa = run.automa;
+      await wrapper.vm.$nextTick();
+
+      const isGoalDisabled = wrapper.findComponent(GoalButton).props('isGoalDisabled');
+
+      expect(isGoalDisabled?.(run.name)).eq(run.expected);
     });
   }
 
