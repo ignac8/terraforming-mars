@@ -656,6 +656,7 @@ export class MarsBot implements IMarsBot {
     };
     this.addCorpToModel(model);
     this.addColoniesToModel(model);
+    this.addTrackCubesToModel(model);
     return model;
   }
 
@@ -664,7 +665,28 @@ export class MarsBot implements IMarsBot {
     if (corp !== undefined) {
       model.corpName = corp.name;
       model.corpDescription = corp.description;
-      model.trackCubes = Array.from(this.trackCubePositions.values());
+    }
+  }
+
+  /** Adds the cubes the tracks show to `model`: the corp's cubes, and the colony and Trade Fleet cubes that haven't fired. */
+  private addTrackCubesToModel(model: MarsBotModel): void {
+    const corpKeys = new Set(this.corp === undefined ? [] :
+      MarsBotCorpTrackCubes.onBoard(this.corp, this.marsBotBoard).map((cube) => MarsBotCorpTrackCubes.key(cube.trackIndex, cube.position)));
+    const cubes: Array<MarsBotTrackCube> = [];
+    for (const [key, cube] of this.trackCubePositions) {
+      // A corp's cube stays on its space after it fires
+      if (corpKeys.has(key)) {
+        cubes.push(cube);
+      }
+      if (this.colonyCubePositions.has(key) && !this.triggeredCubePositions.has(key)) {
+        cubes.push({trackIndex: cube.trackIndex, position: cube.position, cubeType: 'black'});
+      }
+      if (key === this.tradeFleetCubeKey && !this.hasSecondTradeFleet) {
+        cubes.push({trackIndex: cube.trackIndex, position: cube.position, cubeType: 'white'});
+      }
+    }
+    if (cubes.length > 0) {
+      model.trackCubes = cubes;
     }
   }
 
