@@ -7,6 +7,7 @@ import {toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {HELLAS_MARSBOT_BOARD} from '@/server/automa/boards/HellasMarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
+import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
@@ -34,6 +35,13 @@ describe('AutomaGameSetup', () => {
       expect(game.automaHooks!.marsBot.marsBotBoard.definitions).eq(run.expected);
     });
   }
+
+  it("adds the Venus track after the map's tracks with Venus Next", () => {
+    const [game] = testGame(1, {automa: true, expansions: {venus: true}});
+
+    const expected = [...THARSIS_MARSBOT_BOARD, VENUS_MARSBOT_TRACK];
+    expect(game.automaHooks!.marsBot.marsBotBoard.definitions).deep.eq(expected);
+  });
 
   it('leaves Mons Insurance out of the corporations, even when picked by hand', () => {
     const [game, human] = testGame(1, {

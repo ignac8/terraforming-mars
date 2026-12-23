@@ -78,6 +78,7 @@ export class AutomaGameHooks {
       this.buildResearchFromDraft();
     } else {
       this.marsBot.actionDeck.buildResearch();
+      this.handleFloaterExtraCard();
     }
   }
 
@@ -129,6 +130,47 @@ export class AutomaGameHooks {
 
   private draftResolver(): MarsBotDraftResolver {
     return new MarsBotDraftResolver(this.marsBot.marsBotBoard, (items) => inplaceShuffle(items, this.game.rng));
+  }
+
+  /**
+   * Whether MarsBot can spend floaters for an extra card.
+   *
+   * It needs 5 floaters, and Hoverlord unavailable: not in the game, or no longer claimable (rulebook C, p.2).
+   */
+  private canSpendFloatersForExtraCard(): boolean {
+    if (this.marsBot.floaters < 5) {
+      return false;
+    }
+    const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
+    return hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord);
+  }
+
+  /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
+  private handleFloaterExtraCard(): void {
+    if (!this.canSpendFloatersForExtraCard()) {
+      return;
+    }
+    this.marsBot.spendFloaters(5);
+    this.marsBot.drawProjectCardsToActionDeck(1);
+    this.game.log('MarsBot spends 5 floaters for an extra card');
+  }
+
+  // ---- Global parameter bonuses ----
+
+  /**
+   * Pays MarsBot 2 M€ instead of the card on the Venus track (BGG 3358342, 3424237, 3733436).
+   *
+   * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
+   */
+  public handleVenusCardBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    if (!this.marsBot.bonusMcBlocked) {
+      this.marsBot.gainMc(2);
+      this.game.log('MarsBot gains 2 M€ (card bonus)');
+    }
+    return true;
   }
 
   // ---- Initial draft ----
