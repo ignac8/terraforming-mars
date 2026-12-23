@@ -10,6 +10,8 @@ type Case = {
   description: string,
   input: JSONObject,
   expected: CreateGameModel,
+  /** What the form held before loading. */
+  initial?: Partial<CreateGameModel>,
   expectedWarnings?: Array<string>,
 }
 
@@ -165,6 +167,34 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
 
 const cases: Array<Case> = [
   {
+    description: 'MarsBot on for one player',
+    input: {...TEMPLATE_INPUT, automa: true},
+    expected: {...TEMPLATE_EXPECTED, automa: true},
+  },
+  {
+    description: 'settings without automa turn MarsBot off',
+    initial: {automa: true},
+    input: {...TEMPLATE_INPUT, automa: undefined},
+    expected: TEMPLATE_EXPECTED,
+  },
+  {
+    description: 'MarsBot stays off for two players',
+    input: {
+      ...TEMPLATE_INPUT,
+      players: [TEMPLATE_INPUT.players[0], {name: 'Bob', color: 'blue', beginner: false, handicap: 0, first: false}],
+      automa: true,
+    },
+    expected: {
+      ...TEMPLATE_EXPECTED,
+      playersCount: 2,
+      players: [
+        TEMPLATE_EXPECTED.players[0],
+        {name: 'Bob', color: 'blue', beginner: false, handicap: 0, first: false},
+        ...TEMPLATE_EXPECTED.players.slice(2),
+      ],
+    },
+  },
+  {
     description: 'sanity',
     input: TEMPLATE_INPUT,
     expected: TEMPLATE_EXPECTED,
@@ -307,7 +337,7 @@ const cases: Array<Case> = [
 describe('JSONProcessor', () => {
   for (const testCase of cases) {
     it(testCase.description, () => {
-      const model = defaultCreateGameModel();
+      const model = {...defaultCreateGameModel(), ...testCase.initial};
       const processor = new JSONProcessor(model);
       processor.applyJSON(testCase.input);
 

@@ -23,44 +23,44 @@
               <span v-i18n>All</span>
             </label>
 
-            <input type="checkbox" name="corporateEra" id="corporateEra-checkbox" :disabled="isLockedByMarsBot('corpera')" v-model="expansions.corpera">
-            <label for="corporateEra-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('corpera')}">
+            <input type="checkbox" name="corporateEra" id="corporateEra-checkbox" :disabled="automa" v-model="expansions.corpera">
+            <label for="corporateEra-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
               <div class="create-game-expansion-icon expansion-icon-CE"></div>
               <span v-i18n>Corporate Era</span>
             </label>
 
-            <input type="checkbox" name="prelude" id="prelude-checkbox" :disabled="isLockedByMarsBot('prelude')" v-model="expansions.prelude">
-            <label for="prelude-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('prelude')}">
+            <input type="checkbox" name="prelude" id="prelude-checkbox" :disabled="automa" v-model="expansions.prelude">
+            <label for="prelude-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
               <div class="create-game-expansion-icon expansion-icon-prelude"></div>
               <span v-i18n>Prelude</span>
             </label>
 
-            <input type="checkbox" name="prelude2" id="prelude2-checkbox" :disabled="isLockedByMarsBot('prelude2')" v-model="expansions.prelude2">
-            <label for="prelude2-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('prelude2')}">
+            <input type="checkbox" name="prelude2" id="prelude2-checkbox" :disabled="automa" v-model="expansions.prelude2">
+            <label for="prelude2-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
               <div class="create-game-expansion-icon expansion-icon-prelude2"></div>
               <span v-i18n>Prelude 2</span>
             </label>
 
-            <input type="checkbox" name="venusNext" id="venusNext-checkbox" :disabled="isLockedByMarsBot('venus')" v-model="expansions.venus">
-            <label for="venusNext-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('venus')}">
+            <input type="checkbox" name="venusNext" id="venusNext-checkbox" :disabled="automa" v-model="expansions.venus">
+            <label for="venusNext-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
               <div class="create-game-expansion-icon expansion-icon-venus"></div>
               <span v-i18n>Venus Next</span>
             </label>
 
-            <input type="checkbox" name="colonies" id="colonies-checkbox" :disabled="isLockedByMarsBot('colonies')" v-model="expansions.colonies">
-            <label for="colonies-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('colonies')}">
+            <input type="checkbox" name="colonies" id="colonies-checkbox" :disabled="automa" v-model="expansions.colonies">
+            <label for="colonies-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
               <div class="create-game-expansion-icon expansion-icon-colony"></div>
               <span v-i18n>Colonies</span>
             </label>
 
-            <input type="checkbox" name="turmoil" id="turmoil-checkbox" :disabled="isLockedByMarsBot('turmoil')" v-model="expansions.turmoil">
-            <label for="turmoil-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('turmoil')}">
+            <input type="checkbox" name="turmoil" id="turmoil-checkbox" :disabled="automa" v-model="expansions.turmoil">
+            <label for="turmoil-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
               <div class="create-game-expansion-icon expansion-icon-turmoil"></div>
               <span v-i18n>Turmoil</span>
             </label>
 
-            <input type="checkbox" name="promo" id="promo-checkbox" :disabled="isLockedByMarsBot('promo')" v-model="expansions.promo">
-            <label for="promo-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('promo')}">
+            <input type="checkbox" name="promo" id="promo-checkbox" :disabled="automa" v-model="expansions.promo">
+            <label for="promo-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
               <div class="create-game-expansion-icon expansion-icon-promo"></div>
               <span v-i18n>Promos</span>&nbsp;<a :href="wikiUrls.promo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
@@ -71,8 +71,8 @@
             </div>
 
             <div class="create-game-fan-expansions" :class="{'create-game-fan-expansions--collapsed': !showFanExpansions}">
-              <input type="checkbox" name="ares" id="ares-checkbox" :disabled="isLockedByMarsBot('ares')" v-model="expansions.ares">
-              <label for="ares-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('ares')}">
+              <input type="checkbox" name="ares" id="ares-checkbox" :disabled="automa" v-model="expansions.ares">
+              <label for="ares-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-ares"></div>
                 <span v-i18n>Ares</span>&nbsp;<a :href="wikiUrls.ares" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -85,14 +85,14 @@
                 </label>
               </template>
 
-              <input type="checkbox" name="community" id="communityCards-checkbox" :disabled="isLockedByMarsBot('community')" v-model="expansions.community">
-              <label for="communityCards-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('community')}">
+              <input type="checkbox" name="community" id="communityCards-checkbox" :disabled="automa" v-model="expansions.community">
+              <label for="communityCards-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-community"></div>
                 <span v-i18n>Community</span>&nbsp;<a :href="wikiUrls.community" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="themoon" id="themoon-checkbox" :disabled="isLockedByMarsBot('moon')" v-model="expansions.moon">
-              <label for="themoon-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('moon')}">
+              <input type="checkbox" name="themoon" id="themoon-checkbox" :disabled="automa" v-model="expansions.moon">
+              <label for="themoon-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-themoon"></div>
                 <span v-i18n>The Moon</span>&nbsp;<a :href="wikiUrls.moon" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -138,8 +138,8 @@
                 </div>
               </template>
 
-              <input type="checkbox" name="pathfinders" id="pathfinders-checkbox" :disabled="isLockedByMarsBot('pathfinders')" v-model="expansions.pathfinders">
-              <label for="pathfinders-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('pathfinders')}">
+              <input type="checkbox" name="pathfinders" id="pathfinders-checkbox" :disabled="automa" v-model="expansions.pathfinders">
+              <label for="pathfinders-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-pathfinders"></div>
                 <span v-i18n>Pathfinders</span>&nbsp;<a :href="wikiUrls.pathfinders" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -151,32 +151,32 @@
                 </label>
               </template>
 
-              <input type="checkbox" name="ceo" id="ceo-checkbox" :disabled="isLockedByMarsBot('ceo')" v-model="expansions.ceo">
-              <label for="ceo-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('ceo')}">
+              <input type="checkbox" name="ceo" id="ceo-checkbox" :disabled="automa" v-model="expansions.ceo">
+              <label for="ceo-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-ceo"></div>
                 <span v-i18n>CEOs</span>&nbsp;<a :href="wikiUrls.ceo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="starwars" id="starwars-checkbox" :disabled="isLockedByMarsBot('starwars')" v-model="expansions.starwars">
-              <label for="starwars-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('starwars')}">
+              <input type="checkbox" name="starwars" id="starwars-checkbox" :disabled="automa" v-model="expansions.starwars">
+              <label for="starwars-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-starwars"></div>
                 <span v-i18n>Star Wars</span><span> </span>&nbsp;<a :href="wikiUrls.starwars" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="ceo" id="underworld-checkbox" :disabled="isLockedByMarsBot('underworld')" v-model="expansions.underworld">
-              <label for="underworld-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('underworld')}">
+              <input type="checkbox" name="ceo" id="underworld-checkbox" :disabled="automa" v-model="expansions.underworld">
+              <label for="underworld-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-underworld"></div>
                 <span v-i18n>Underworld 2</span><span></span>&nbsp;<a :href="wikiUrls.underworld" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="deltaProject" id="deltaProject-checkbox" :disabled="isLockedByMarsBot('deltaProject')" v-model="expansions.deltaProject">
-              <label for="deltaProject-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('deltaProject')}">
+              <input type="checkbox" name="deltaProject" id="deltaProject-checkbox" :disabled="automa" v-model="expansions.deltaProject">
+              <label for="deltaProject-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-deltaproject"></div>
                 <span v-i18n>Delta Project</span>&nbsp;<span title="Alpha — work in progress">(&#945;)</span><span></span>&nbsp;<a :href="wikiUrls.deltaProject" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="extras" id="extras-checkbox" :disabled="isLockedByMarsBot('extras')" v-model="expansions.extras">
-              <label for="extras-checkbox" class="expansion-button" :class="{'automa-disabled': isLockedByMarsBot('extras')}">
+              <input type="checkbox" name="extras" id="extras-checkbox" :disabled="automa" v-model="expansions.extras">
+              <label for="extras-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
                 <div class="create-game-expansion-icon expansion-icon-extras"></div>
                 <span v-i18n>Extras</span>&nbsp;<a :href="wikiUrls.extras" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -208,8 +208,8 @@
               </label>
             </template>
 
-            <input type="checkbox" v-model="solarPhaseOption" id="WGT-checkbox" :disabled="isLockedByMarsBot('solarPhaseOption')">
-            <label for="WGT-checkbox" :class="{'automa-disabled': isLockedByMarsBot('solarPhaseOption')}">
+            <input type="checkbox" v-model="solarPhaseOption" id="WGT-checkbox" :disabled="automa">
+            <label for="WGT-checkbox" :class="{'automa-disabled': automa}">
               <span v-i18n>World Government Terraforming</span>&nbsp;<a :href="wikiUrls.worldGovernmentTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
 
@@ -230,8 +230,8 @@
               <span v-i18n>Show timers</span>
             </label>
 
-            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox" :disabled="isLockedByMarsBot('escapeVelocityMode')">
-            <label for="escapevelocity-checkbox" :class="{'automa-disabled': isLockedByMarsBot('escapeVelocityMode')}">
+            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox" :disabled="automa">
+            <label for="escapevelocity-checkbox" :class="{'automa-disabled': automa}">
               <div class="create-game-expansion-icon expansion-icon-escape-velocity"></div>
               <span v-i18n>Escape Velocity</span>&nbsp;<a :href="wikiUrls.escapeVelocity" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
@@ -716,19 +716,9 @@ export default defineComponent({
       }
     },
     automa(value: boolean) {
-      if (!value) {
-        return;
+      if (value) {
+        this.applyMarsBotLimits();
       }
-      this.boards = this.boards.filter((board) => MARSBOT_BOARD_CHOICES.includes(board));
-      if (this.boards.length === 0) {
-        this.boards = [MARSBOT_BOARD_CHOICES[0]];
-      }
-      for (const expansion of EXPANSIONS) {
-        this.expansions[expansion] = MARSBOT_EXPANSIONS.includes(expansion);
-      }
-      this.solarPhaseOption = false;
-      this.escapeVelocityMode = false;
-      this.soloTR = false;
     },
     'experiment.auth': function(value: boolean) {
       if (this.requireLoginEnabled && value === true && this.loggedInUser === undefined) {
@@ -918,6 +908,9 @@ export default defineComponent({
             component.seed = Math.random();
           }
           component.solarPhaseOption = Boolean(processor.solarPhaseOption);
+          if (component.automa) {
+            this.applyMarsBotLimits();
+          }
         } finally {
           this.uploading = false;
         }
@@ -1033,19 +1026,18 @@ export default defineComponent({
     isBoardDisabledForAutoma(boardName: BoardName): boolean {
       return this.automa && !MARSBOT_BOARD_CHOICES.includes(boardName);
     },
-    /**
-     * True when MarsBot holds `setting` at its current value.
-     *
-     * A value MarsBot can't play stays clickable, so loaded settings can be fixed by hand.
-     */
-    isLockedByMarsBot(setting: Expansion | 'solarPhaseOption' | 'escapeVelocityMode'): boolean {
-      if (!this.automa) {
-        return false;
+    /** Changes every setting MarsBot can't play to one it can. */
+    applyMarsBotLimits() {
+      this.boards = this.boards.filter((board) => MARSBOT_BOARD_CHOICES.includes(board));
+      if (this.boards.length === 0) {
+        this.boards = [MARSBOT_BOARD_CHOICES[0]];
       }
-      if (setting === 'solarPhaseOption' || setting === 'escapeVelocityMode') {
-        return this[setting] === false;
+      for (const expansion of EXPANSIONS) {
+        this.expansions[expansion] = MARSBOT_EXPANSIONS.includes(expansion);
       }
-      return this.expansions[setting] === MARSBOT_EXPANSIONS.includes(setting);
+      this.solarPhaseOption = false;
+      this.escapeVelocityMode = false;
+      this.soloTR = false;
     },
     getPlayerCubeColorClass(color: Color): string {
       return playerColorClass(color, 'bg');

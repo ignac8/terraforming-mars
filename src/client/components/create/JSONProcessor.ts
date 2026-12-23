@@ -109,6 +109,7 @@ export class JSONProcessor {
     this.includedCards = set(json_constants.INCLUDED_CARDS);
 
     this.model.playersCount = players.length;
+    this.model.automa = json.automa === true && players.length === 1;
 
     const oldExpansionFields: Partial<Record<Expansion, string>> = {
       corpera: json_constants.CORPORATEERA,
@@ -178,6 +179,7 @@ export class JSONProcessor {
       ...Object.values(oldExpansionFields),
       'board',
       'escapeVelocity',
+      'automa',
       'players',
       'showOtherPlayersVP',
       'solarPhaseOption',
