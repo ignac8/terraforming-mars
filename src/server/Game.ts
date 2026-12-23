@@ -269,9 +269,9 @@ export class Game implements IGame, Logger {
   }
 
   private setFirstPlayer(first: IPlayer) {
-    // MarsBot's hooks log it themselves, since they switch the turn order later, in the research phase.
-    if (!this.isSoloMode() && this.automaHooks === undefined) {
-      this.log('First player this generation is ${0}', (b) => b.player(first));
+    if (!this.isSoloMode()) {
+      const opener = this.automaHooks?.nextFirstPlayer() ?? first;
+      this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
     this.first = first;
     const e = [...this.players, ...this.players];
@@ -1784,7 +1784,8 @@ export class Game implements IGame, Logger {
     delete legacyOptions.showOtherPlayersVP;
     const players = d.players.map((element) => Player.deserialize(element));
     // MarsBot isn't serialized with the players, so it is recreated from the game id.
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
+    // A save without MarsBot's state has no MarsBot to play.
+    const marsBotPlayer = d.automaState === undefined ? undefined : AutomaGameSetup.createMarsBotPlayer(d.id);
     const board = GameSetup.deserializeBoard(marsBotPlayer === undefined ? players : [...players, marsBotPlayer], gameOptions, d);
 
     let rng: GameRandom;
