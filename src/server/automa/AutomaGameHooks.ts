@@ -146,6 +146,12 @@ export class AutomaGameHooks {
     return undefined;
   }
 
+  /** The human and MarsBot, in the turn order of this generation. */
+  public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
+    const {player, humanPlayer, goesFirst} = this.marsBot;
+    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
+  }
+
   // ---- Phase hooks ----
 
   /**
@@ -428,12 +434,14 @@ export class AutomaGameHooks {
     return false;
   }
 
-  /** Places MarsBot's final greenery tiles, unless `donePlayers` shows it has. */
-  public handleFinalGreenery(donePlayers: Set<PlayerId>): void {
-    if (!donePlayers.has(this.marsBot.player.id)) {
-      this.marsBot.placeFinalGreeneries();
-      donePlayers.add(this.marsBot.player.id);
+  /** Places MarsBot's final greenery tiles when `player` is MarsBot. Returns false when it is the human. */
+  public handleFinalGreenery(player: IPlayer): boolean {
+    if (player !== this.marsBot.player) {
+      return false;
     }
+    this.marsBot.placeFinalGreeneries();
+    this.game.playerIsDoneWithGame(player);
+    return true;
   }
 
   // ---- Bonus interception ----

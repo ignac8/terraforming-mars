@@ -14,6 +14,9 @@ import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry'
 import {MAX_TEMPERATURE} from '../../src/common/constants';
 import {setTemperature} from '../TestingUtils';
 import {Space} from '../../src/server/boards/Space';
+import {Tag} from '@/common/cards/Tag';
+import {OrOptions} from '@/server/inputs/OrOptions';
+import {setTrack} from './FakeMarsBot';
 
 // Once the game is decided, the final greeneries are only worth their VP: the special hexes give
 // nothing, and nothing overflows on the Shipping Board.
@@ -266,4 +269,29 @@ describe('MarsBot final greenery', () => {
 
     expect(marsBot.marsBotBoard.tracks.map((track) => track.position)).deep.eq(tracks);
   });
+
+  // Rulebook A, p.10: "both players may still place any final greenery tiles, in turn order".
+  for (const run of [
+    {goesFirst: false, expected: {whenAsked: 0, atTheEnd: 1}},
+    {goesFirst: true, expected: {whenAsked: 1, atTheEnd: 1}},
+  ] as const) {
+    it('is placed in turn order, once, ' + JSON.stringify(run), () => {
+      const {game, marsBot} = setup(BoardName.THARSIS);
+      const human = marsBot.humanPlayer;
+      endGame(game);
+      marsBot.goesFirst = run.goesFirst;
+      marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
+      setTrack(marsBot, Tag.EARTH, 11);
+      human.plants = human.plantsNeededForGreenery;
+      const greeneries = () => game.board.getGreeneries(marsBot.player).length;
+
+      game.takeNextFinalGreeneryAction();
+      const whenAsked = greeneries();
+      expect(human.getWaitingFor()).is.instanceOf(OrOptions);
+      game.playerIsDoneWithGame(human);
+
+      expect({whenAsked, atTheEnd: greeneries()}).deep.eq(run.expected);
+      expect(game.phase).eq(Phase.END);
+    });
+  }
 });
