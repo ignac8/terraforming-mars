@@ -89,7 +89,10 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.game.log('MarsBot spends 5 floaters for an extra card');
+    const {expansions} = this.game.gameOptions;
+    this.game.log(expansions.colonies && !expansions.venus ?
+      'MarsBot spends 5 Titan floaters for an extra card' :
+      'MarsBot spends 5 floaters for an extra card');
   }
 
   // ---- Colonies ----

@@ -152,7 +152,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     automa: config.automa === true,
     automaCorpOption: config.automaCorpOption === true,
     automaFinalGreeneryNoCorpEffects: config.automaFinalGreeneryNoCorpEffects === true,
-    automaColonyVP: config.automaColonyVP ?? false,
+    automaColonyVP: config.automa === true && config.automaColonyVP === true,
     automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
     automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
     automaDifficulty: config.automaDifficulty ?? 'normal',
