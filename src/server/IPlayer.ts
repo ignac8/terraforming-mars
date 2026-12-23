@@ -220,6 +220,10 @@ export interface IPlayer {
   requestId?: string;
 
   setup(game: IGame): void;
+  /** Replaces this player's `Stock`, which must be built for this player. */
+  setStock(stock: Stock): void;
+  /** Replaces this player's `Production`, which must be built for this player. */
+  setProduction(production: Production): void;
 
   getTitaniumValue(): number;
   increaseTitaniumValue(): void;
