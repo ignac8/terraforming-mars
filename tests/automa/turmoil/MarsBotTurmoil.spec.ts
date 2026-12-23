@@ -3,9 +3,13 @@ import {testGame} from '../../TestGame';
 import {runAllActions} from '../../TestingUtils';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {PartyName} from '@/common/turmoil/PartyName';
-import {sum} from '@/common/utils/utils';
+import {sum, toName} from '@/common/utils/utils';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {getTurmoilModel} from '@/server/models/TurmoilModel';
+import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
+import {GameOptions} from '@/server/game/GameOptions';
+import {MicroMills} from '@/server/cards/base/MicroMills';
+import {Tardigrades} from '@/server/cards/base/Tardigrades';
 import {Election} from '@/server/turmoil/globalEvents/Election';
 import {Revolution} from '@/server/turmoil/globalEvents/Revolution';
 
@@ -33,6 +37,20 @@ describe('MarsBotTurmoil', () => {
 
     expect(model.reserve).deep.include({color: 'bronze', number: 7});
     expect(model.lobby).not.include('bronze');
+  });
+
+  it('seeds MarsBot\'s delegates in the parties the revealed card costs pick', () => {
+    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const botPlayer = game.marsBotPlayer!;
+    const options: GameOptions = game.gameOptions;
+    options.automaTurmoilSetupDelegates = 2;
+    // The last card is revealed first, and a cost of 3 picks the third party, 4 the fourth.
+    game.projectDeck.drawPile.push(new Tardigrades(), new MicroMills());
+
+    AutomaGameSetup.setup(game, botPlayer, false);
+
+    const parties = Turmoil.getTurmoil(game).parties.filter((party) => party.delegates.has(botPlayer));
+    expect(parties.map(toName)).deep.eq([PartyName.UNITY, PartyName.GREENS]);
   });
 
   it('gives MarsBot the chair and 1 TR in the Turmoil phase', () => {
