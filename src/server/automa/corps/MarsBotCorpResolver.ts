@@ -30,7 +30,7 @@ export class MarsBotCorpResolver {
     if (corp.tags.length > 0) {
       // The starting tags stand in for the tags of a project card, so effects that trigger on a
       // card's tags (Arclight, Pharmacy Union, Saturn Systems) fire for them too.
-      const tagsCard = {name: corp.name, type: CardType.CORPORATION, tags: [...corp.tags], cost: 0, requirements: [], metadata: {}} as unknown as IProjectCard;
+      const tagsCard = {name: corp.name, type: CardType.CORPORATION, tags: corp.tags} as Partial<IProjectCard> as IProjectCard;
       corp.onProjectCardResolved?.(marsBot, tagsCard);
       // FAQ: the player's cards see the starting tags too, e.g. Saturn Systems for a Jovian one.
       marsBot.turnResolver.notifyPlayerCards(tagsCard);
