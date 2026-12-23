@@ -269,7 +269,8 @@ export class Game implements IGame, Logger {
   }
 
   private setFirstPlayer(first: IPlayer) {
-    if (!this.isSoloMode()) {
+    // MarsBot's hooks log it themselves, since they switch the turn order later, in the research phase.
+    if (!this.isSoloMode() && this.automaHooks === undefined) {
       this.log('First player this generation is ${0}', (b) => b.player(first));
     }
     this.first = first;
@@ -302,7 +303,11 @@ export class Game implements IGame, Logger {
     const projectDeck = new ProjectDeck(gameCards.getProjectCards(), [], rng);
     projectDeck.shuffle();
 
-    const corporationDeck = new CorporationDeck(gameCards.getCorporationCards(), [], rng);
+    let corporationCards = gameCards.getCorporationCards();
+    if (gameOptions.automa) {
+      corporationCards = AutomaGameSetup.filterCorporationCards(corporationCards);
+    }
+    const corporationDeck = new CorporationDeck(corporationCards, [], rng);
     corporationDeck.shuffle();
 
     const preludeDeck = new PreludeDeck(gameCards.getPreludeCards(), [], rng);

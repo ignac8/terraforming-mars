@@ -7,6 +7,7 @@ import {Game} from '../Game';
 import {GameOptions} from '../game/GameOptions';
 import {Player} from '../Player';
 import {Server} from '../models/ServerModel';
+import {AutomaGameSetup} from '../automa/AutomaGameSetup';
 import {NewGameConfig} from '../../common/game/NewGameConfig';
 import {safeCast, isGameId, isSpectatorId, isPlayerId} from '../../common/Types';
 import {generateRandomId} from '../utils/server-ids';
@@ -22,6 +23,7 @@ import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '..
 import {isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -83,7 +85,9 @@ function validateCustomLists(config: NewGameConfig): void {
       return;
     }
     const required = playerCount * perPlayerCount;
-    if (list.length > 0 && list.length < required) {
+    // Mons Insurance never reaches the deck of a MarsBot game.
+    const dealt = config.automa === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
+    if (list.length > 0 && dealt.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
   }
@@ -100,6 +104,9 @@ function validate(config: NewGameConfig): void {
   }
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
+  }
+  if (config.automa === true && config.players.length > 1) {
+    throw RouteError.badRequest('MarsBot plays against one player only');
   }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
@@ -130,7 +137,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: false, // No create-game UI yet.
+    automa: config.automa === true,
     automaCorpOption: false,
     bannedCards: config.bannedCards,
     boardName: boardName,
@@ -179,6 +186,9 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const firstPlayerId = players[firstPlayerIdx].id;
   const boardName = config.boards[Math.floor(Math.random() * config.boards.length)];
   const gameOptions = toGameOptions(config, boardName);
+  if (gameOptions.automa) {
+    AutomaGameSetup.sanitizeGameOptions(gameOptions);
+  }
 
   if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {
     const serialized = await Database.getInstance().getGameVersion(gameOptions.clonedGamedId, 0);

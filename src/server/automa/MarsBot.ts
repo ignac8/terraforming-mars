@@ -7,6 +7,7 @@ import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {definedOrThrow, inplaceRemove, toName} from '@/common/utils/utils';
 import {Random} from '@/common/utils/Random';
 import {IGame} from '@/server/IGame';
@@ -26,6 +27,7 @@ import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -526,6 +528,30 @@ export class MarsBot implements IMarsBot {
 
   public setCorpState(key: string, value: number): void {
     this.corpSpecificState.set(key, value);
+  }
+
+  public toModel(): MarsBotModel {
+    const mcPerVP = MarsBotScoring.currentMcPerVP(this.game);
+    return {
+      name: this.player.name,
+      color: this.player.color,
+      difficulty: 'normal',
+      tracks: this.marsBotBoard.tracks.map((track) => ({
+        tags: track.definition.tags,
+        position: track.position,
+        layout: track.definition.layout,
+      })),
+      terraformRating: this.player.terraformRating,
+      megacredits: this.megacredits,
+      actionDeckSize: this.actionDeck.cards.length,
+      bonusDeckSize: this.bonusDeck.drawPile.length,
+      vpBreakdown: this.getVictoryPoints(),
+      instantWin: this.isInstantWin(),
+      mcPerVP,
+      mcVP: mcPerVP === undefined ? undefined : Math.floor(this.megacredits / mcPerVP),
+      globalParameterSteps: this.player.globalParameterSteps,
+      vpByGeneration: this.vpByGeneration,
+    };
   }
 
   public serialize(): SerializedAutomaState {
