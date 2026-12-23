@@ -5,6 +5,7 @@ import {SeededRandom} from '@/common/utils/Random';
 import {cast} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {newProjectCard} from '@/server/createCard';
 import {OrOptions} from '@/server/inputs/OrOptions';
@@ -104,6 +105,19 @@ describe('Cards that attack MarsBot', () => {
       expect(player.production.asUnits()).deep.include(run.expected.production);
     });
   }
+
+  it('costs MarsBot no VP when the player sues it', () => {
+    // No M€, so MarsBot scores nothing for it either way.
+    marsBot.megacredits = 0;
+    player.removingPlayers.push(marsBot.player.id);
+    play(CardName.LAW_SUIT);
+
+    cast(player.popWaitingFor(), SelectPlayer).cb(marsBot.player);
+    runAllActions(game);
+
+    expect(marsBot.player.playedCards.has(CardName.LAW_SUIT)).is.true;
+    expect(calculateVictoryPoints(marsBot.player, marsBot).victoryPoints).eq(0);
+  });
 
   for (const run of [
     {position: 0, expected: true},

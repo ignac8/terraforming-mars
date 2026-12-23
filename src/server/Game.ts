@@ -221,6 +221,9 @@ export class Game implements IGame, Logger {
     this.name = name;
     this.gameOptions = {...gameOptions};
     this.players = players;
+    // Set first: `getPlayerById` and `Player.setup` read them.
+    this.marsBotPlayer = marsBotPlayer;
+    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     const playerIds = players.map(toID);
     if (playerIds.includes(first) === false) {
       throw new Error('Cannot find first player ' + first + ' in [' + playerIds + ']');
@@ -247,9 +250,6 @@ export class Game implements IGame, Logger {
     this.ceoDeck = ceoDeck;
     this.board = board;
     this.max = board.max;
-    // `Player.setup` reads these.
-    this.marsBotPlayer = marsBotPlayer;
-    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
 
     this.players.forEach((player) => {
       player.setup(this);
@@ -542,7 +542,7 @@ export class Game implements IGame, Logger {
 
   // Function to retrieve a player by it's id
   public getPlayerById(id: PlayerId): IPlayer {
-    const player = this.players.find((p) => p.id === id);
+    const player = this.playersPlusMarsBot.find((p) => p.id === id);
     if (player === undefined) {
       throw new Error(`player ${id} does not exist on game ${this.id}`);
     }
