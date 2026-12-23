@@ -5,6 +5,7 @@ import {fakePublicPlayerModel} from '../testHelpers';
 import MarsBotPanel from '@/client/components/automa/MarsBotPanel.vue';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {Tag} from '@/common/cards/Tag';
+import {ColonyName} from '@/common/colonies/ColonyName';
 
 function mount(layout: MarsBotTrackModel['layout'], overrides: Partial<MarsBotModel> = {}) {
   const model = {
@@ -58,4 +59,27 @@ describe('MarsBotPanel', () => {
 
     expect(wrapper.findAll('.marsbot-vp-source').map((source) => source.text())).deep.eq(['TR 20', 'Awards 5', 'Neural Instance 3', 'MC to VP 4']);
   });
+
+  it('marks the spaces holding a cube', () => {
+    const trackCubes = [
+      {trackIndex: 0, position: 1, cubeType: 'white'},
+      {trackIndex: 0, position: 3, cubeType: 'black'},
+      {trackIndex: 1, position: 2, cubeType: 'black'},
+    ] as const;
+    const wrapper = mount([undefined, undefined, undefined, undefined], {trackCubes});
+
+    expect(wrapper.findAll('.marsbot-square').map((square) => square.classes().filter((name) => name.startsWith('cube-'))))
+      .deep.eq([['cube-white'], [], ['cube-black']]);
+  });
+
+  for (const run of [
+    {shippingBoard: {[ColonyName.LUNA]: 3, [ColonyName.TITAN]: 0}, expected: ['Luna: 3', 'Titan: 0']},
+    {shippingBoard: undefined, expected: []},
+  ]) {
+    it('lists the shipping board, ' + JSON.stringify(run), () => {
+      const wrapper = mount(undefined, {shippingBoard: run.shippingBoard});
+
+      expect(wrapper.findAll('.marsbot-shipping-area').map((area) => area.text())).deep.eq(run.expected);
+    });
+  }
 });

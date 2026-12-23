@@ -18,6 +18,8 @@
             class="marsbot-square"
             :class="{
               filled: i <= track.position,
+              'cube-white': hasCube(trackIndex, i, 'white'),
+              'cube-black': hasCube(trackIndex, i, 'black'),
               'has-action': getAction(track, i) !== undefined,
             }"
             :title="getActionTooltip(track, i)"
@@ -30,12 +32,18 @@
         </div>
       </div>
     </div>
+    <div v-if="model.shippingBoard" class="marsbot-shipping-board">
+      <div class="marsbot-shipping-board-title" v-i18n>Shipping Board</div>
+      <span v-for="(amount, colony) in model.shippingBoard" :key="colony" class="marsbot-shipping-area">
+        <span v-i18n>{{ colony }}</span>: <b>{{ amount }}</b>
+      </span>
+    </div>
   </div>
 </template>
 
 <script lang="ts">
 import {defineComponent} from 'vue';
-import {TrackAction} from '@/common/automa/AutomaTypes';
+import {CubeType, TrackAction} from '@/common/automa/AutomaTypes';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {translateTextWithParams} from '@/client/directives/i18n';
 
@@ -90,6 +98,9 @@ export default defineComponent({
     },
   },
   methods: {
+    hasCube(trackIndex: number, position: number, cubeType: CubeType): boolean {
+      return this.model.trackCubes?.some((cube) => cube.trackIndex === trackIndex && cube.position === position && cube.cubeType === cubeType) === true;
+    },
     trackLength(track: MarsBotTrackModel): number {
       return track.layout ? track.layout.length - 1 : 18;
     },
