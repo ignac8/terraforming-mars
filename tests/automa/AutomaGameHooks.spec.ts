@@ -2,12 +2,16 @@ import {expect} from 'chai';
 import {Phase} from '@/common/Phase';
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE} from '@/common/constants';
 import {Tag} from '@/common/cards/Tag';
+import {TileType} from '@/common/TileType';
+import {Units} from '@/common/Units';
 import {cast, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {Thermalist} from '@/server/awards/Thermalist';
+import {Philares} from '@/server/cards/promo/Philares';
 import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectResources} from '@/server/inputs/SelectResources';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
 import {maxOutOceans, setOxygenLevel, setTemperature} from '../TestingUtils';
@@ -169,6 +173,30 @@ describe('AutomaGameHooks', () => {
       expect({whenAsked, atTheEnd: greeneries()}).deep.eq(run.expected);
       expect(game.phase).eq(Phase.END);
       expect(game.generation).eq(1);
+    });
+  }
+
+  for (const run of [
+    {goesFirst: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
+    {goesFirst: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+  ] as const) {
+    it("gives the human what MarsBot's final greenery earns them, " + JSON.stringify(run), () => {
+      finishTerraforming();
+      marsBot.goesFirst = run.goesFirst;
+      human.playedCards.push(new Philares());
+      const [space] = game.board.getAvailableSpacesOnLand(human);
+      game.simpleAddTile(human, space, {tileType: TileType.CITY});
+      const [neighbor] = game.board.getAvailableSpacesOnLand(human).filter((s) => game.board.getAdjacentSpaces(s).includes(space));
+      game.board.getAvailableSpacesForGreenery = (player) => player.isMarsBot ? [neighbor] : game.board.getAvailableSpacesOnLand(player);
+      human.plants = human.plantsNeededForGreenery - 1;
+      skipResearch();
+
+      endTurn(/* pass= */ true);
+      cast(human.getWaitingFor(), SelectResources);
+      human.process({type: 'resources', units: {...Units.EMPTY, plants: 1}});
+
+      expect(game.phase).eq(run.expected.phase);
+      expect(human.getWaitingFor() instanceof OrOptions).eq(run.expected.canPlaceGreenery);
     });
   }
 });

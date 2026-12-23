@@ -51,13 +51,17 @@ export class AutomaGameHooks {
     this.marsBot.actionDeck.buildResearch();
   }
 
-  /** Places MarsBot's final greeneries when `player` is MarsBot. Returns false when it is the human. */
+  /**
+   * Places MarsBot's final greeneries when `player` is MarsBot. Returns false when it is the human.
+   *
+   * What they give the human, as with Philares, is resolved before the next player is asked.
+   */
   public handleFinalGreenery(player: IPlayer): boolean {
     if (!player.isMarsBot) {
       return false;
     }
     this.marsBot.placeFinalGreeneries();
-    this.game.playerIsDoneWithGame(player);
+    this.game.drainQueue(() => this.game.playerIsDoneWithGame(player));
     return true;
   }
 
