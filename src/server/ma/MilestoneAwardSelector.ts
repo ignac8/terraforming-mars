@@ -219,26 +219,19 @@ export function getCandidates(gameOptions: GameOptions): [Array<MilestoneName>, 
 }
 
 /**
- * Swaps each milestone and award MarsBot can't play in this game for a random one it can, so a
- * map's set keeps its size.
+ * Swaps each milestone MarsBot can't play in this game for a random one it can, so a map's set keeps its
+ * size.
  *
  * Nick Shaw's advice for the ones that don't fit against MarsBot is "just swap them out for different
  * ones" (BGG thread 3781613, article 48285468). `rng` is only drawn from when something is replaced.
+ * The awards of every map with a MarsBot board can be played, so they are returned as they are.
  */
 export function replaceUnsupportedAgainstMarsBot(
   drawn: DrawnMilestonesAndAwards, gameOptions: GameOptions, rng: Random): DrawnMilestonesAndAwards {
-  const [candidateMilestones, candidateAwards] = getCandidates(gameOptions);
-  return {
-    milestones: replaceUnsupported(drawn.milestones, candidateMilestones, (name) => AutomaGameSetup.supportsMilestone(name, gameOptions), rng),
-    awards: replaceUnsupported(drawn.awards, candidateAwards, (name) => AutomaGameSetup.supportsAward(name, gameOptions), rng),
-  };
-}
-
-function replaceUnsupported<T extends string>(
-  names: ReadonlyArray<T>, candidates: ReadonlyArray<T>, supported: (name: T) => boolean, rng: Random): Array<T> {
-  const pool = candidates.filter((name) => !names.includes(name));
-  return names.map((name) => {
-    if (supported(name)) {
+  const [candidateMilestones] = getCandidates(gameOptions);
+  const pool = candidateMilestones.filter((name) => !drawn.milestones.includes(name));
+  const milestones = drawn.milestones.map((name) => {
+    if (AutomaGameSetup.supportsMilestone(name, gameOptions)) {
       return name;
     }
     const replacement = pool.splice(rng.nextInt(pool.length), 1)[0];
@@ -247,6 +240,7 @@ function replaceUnsupported<T extends string>(
     }
     return replacement;
   });
+  return {milestones, awards: drawn.awards};
 }
 
 // Selects |numberMARequested| milestones and |numberMARequested| awards from all available awards and milestones (optionally including

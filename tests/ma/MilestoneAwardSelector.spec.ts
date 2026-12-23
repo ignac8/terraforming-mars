@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {awardManifest} from '../../src/server/awards/Awards';
 import {milestoneManifest} from '../../src/server/milestones/Milestones';
-import {BOARDS_WITHOUT_VOLCANIC_SPACES, chooseMilestonesAndAwards, getCandidates, LIMITED_SYNERGY, maximumSynergy, validateCustomMAExpansions, verifySynergyRules} from '../../src/server/ma/MilestoneAwardSelector';
+import {BOARDS_WITHOUT_VOLCANIC_SPACES, chooseMilestonesAndAwards, getCandidates, LIMITED_SYNERGY, maximumSynergy, replaceUnsupportedAgainstMarsBot, validateCustomMAExpansions, verifySynergyRules} from '../../src/server/ma/MilestoneAwardSelector';
 import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
 import {intersection} from '../../src/common/utils/utils';
 import {DEFAULT_GAME_OPTIONS, GameOptions} from '../../src/server/game/GameOptions';
@@ -237,6 +237,15 @@ describe('MilestoneAwardSelector', () => {
     const [milestones, awards] = getCandidates({...DEFAULT_GAME_OPTIONS, automa: true, includeFanMA: true});
     expect(milestones).does.not.contain('Minimalist');
     expect(awards).does.not.contain('Tourist');
+  });
+
+  it('Replacing a milestone for MarsBot never repeats one already in the set', () => {
+    const options = {...DEFAULT_GAME_OPTIONS, automa: true};
+    const [candidates] = getCandidates(options);
+
+    const {milestones} = replaceUnsupportedAgainstMarsBot({milestones: [candidates[0], 'Trader'], awards: []}, options, {nextInt: () => 0});
+
+    expect(milestones).deep.eq([candidates[0], candidates[1]]);
   });
 
   function choose(options: Partial<GameOptions>) {
