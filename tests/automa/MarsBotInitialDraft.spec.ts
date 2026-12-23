@@ -147,7 +147,7 @@ describe('MarsBot initial draft', () => {
     const research = new Research();
     const lichens = range(9).map(() => new Lichen());
     game.projectDeck.drawPile.splice(0, 10, ...lichens.slice(0, 7), research, ...lichens.slice(7));
-    game.players[0].popWaitingFor();
+    game.players[0].clearWaitingFor();
     marsBot.player.draftedCards = [];
 
     newInitialDraft(game).startDraft();
