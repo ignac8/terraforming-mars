@@ -100,6 +100,7 @@ export class Server {
       turmoil: getTurmoilModel(game),
       undoCount: game.undoCount,
       venusScaleLevel: game.getVenusScaleLevel(),
+      marsBot: game.automaHooks?.toModel(),
     };
   }
 
@@ -171,6 +172,13 @@ export class Server {
           score: milestone.getScore(player),
           claimable: milestone.canClaim(player),
         }));
+        if (game.automaHooks !== undefined && game.marsBotPlayer !== undefined) {
+          scores.push({
+            color: game.marsBotPlayer.color,
+            score: game.automaHooks.getMarsBotMilestoneScore(milestone),
+            claimable: game.automaHooks.canMarsBotClaimMilestone(milestone),
+          });
+        }
       }
 
       milestoneModels.push({
@@ -197,6 +205,9 @@ export class Server {
           color: player.color,
           score: scorer.get(player),
         }));
+        if (game.marsBotPlayer !== undefined) {
+          scores.push({color: game.marsBotPlayer.color, score: scorer.get(game.marsBotPlayer)});
+        }
       }
 
       awardModels.push({
@@ -485,6 +496,7 @@ export class Server {
       requiresVenusTrackCompletion: options.requiresVenusTrackCompletion,
       twoCorpsVariant: options.twoCorpsVariant,
       undoOption: options.undoOption,
+      automa: options.automa,
 
       // These are only supplied for the JSON, and
       // some of them can be a bit large.

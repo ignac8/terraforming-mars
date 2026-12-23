@@ -232,6 +232,8 @@ describe('MilestoneAwardSelector', () => {
   });
 
   it('Against MarsBot, only the milestones and awards it can play are candidates', () => {
+    expect(getCandidates({...DEFAULT_GAME_OPTIONS, includeFanMA: true})[0]).contains('Minimalist');
+
     const [milestones, awards] = getCandidates({...DEFAULT_GAME_OPTIONS, automa: true, includeFanMA: true});
     expect(milestones).does.not.contain('Minimalist');
     expect(awards).does.not.contain('Tourist');

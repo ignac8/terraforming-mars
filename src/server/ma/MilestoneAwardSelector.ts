@@ -222,10 +222,8 @@ export function getCandidates(gameOptions: GameOptions): [Array<MilestoneName>, 
  * Swaps each milestone and award MarsBot can't play in this game for a random one it can, so a
  * map's set keeps its size.
  *
- * A replacement comes from `getCandidates` and isn't already in the set; it takes the place of the one
- * it replaces. `rng` is only drawn from when something is replaced. Follows Nick Shaw's advice for
- * milestones and awards that don't fit against MarsBot: "just swap them out for different ones"
- * (BGG thread 3781613, article 48285468).
+ * Nick Shaw's advice for the ones that don't fit against MarsBot is "just swap them out for different
+ * ones" (BGG thread 3781613, article 48285468). `rng` is only drawn from when something is replaced.
  */
 export function replaceUnsupportedAgainstMarsBot(
   drawn: DrawnMilestonesAndAwards, gameOptions: GameOptions, rng: Random): DrawnMilestonesAndAwards {
