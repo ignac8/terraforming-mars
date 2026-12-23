@@ -407,6 +407,15 @@ describe('ApiCreateGame', () => {
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
   });
 
+  it('keeps the promo cards in a MarsBot game', async () => {
+    const config = newGameConfigForTest();
+
+    await postConfig({...config, expansions: {...config.expansions, promo: true}, automa: true});
+
+    const game = await createdGame();
+    expect(game.gameOptions.expansions.promo).is.true;
+  });
+
   for (const run of [
     {automa: false, expected: statusCode.ok},
     {automa: true, expected: statusCode.badRequest},
