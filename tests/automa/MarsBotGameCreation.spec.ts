@@ -156,6 +156,15 @@ describe('MarsBotGameCreation', () => {
       expect(game.gameOptions.expansions.underworld).to.be.false;
     });
 
+    it('automa game forces Delta Project off', () => {
+      const [game] = testGame(1, {
+        automa: true,
+        expansions: {deltaProject: true},
+        boardName: BoardName.THARSIS,
+      });
+      expect(game.gameOptions.expansions.deltaProject).to.be.false;
+    });
+
     it('automa game allows Prelude', () => {
       const [game] = testGame(1, {
         automa: true,

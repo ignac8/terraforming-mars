@@ -109,6 +109,7 @@ export class AutomaGameSetup {
       starwars: false,
       underworld: false,
       community: false,
+      deltaProject: false,
     };
     gameOptions.solarPhaseOption = false; // The Government Intervention card replaces Venus Solar Phase Step 2.
     // The alternate Venus board's bonuses and the Chairman's agenda choice would ask MarsBot to choose.
