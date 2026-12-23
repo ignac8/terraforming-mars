@@ -238,7 +238,10 @@ export class MarsBotStock extends Stock {
     const take = (chosen: number) => {
       // An earlier queued removal may have cut either source down
       const fromStorage = Math.min(chosen, this.stored(resource));
-      this.marsBot.shippingBoard.spend(colony, fromStorage);
+      // Spending nothing from an area that holds nothing would show it as empty in the panel
+      if (fromStorage > 0) {
+        this.marsBot.shippingBoard.spend(colony, fromStorage);
+      }
       andThen({fromSupply: this.marsBot.loseMc(total - chosen), fromStorage});
     };
     if (least === most) {
