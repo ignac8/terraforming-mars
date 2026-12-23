@@ -2,6 +2,7 @@ import {mount, shallowMount} from '@vue/test-utils';
 import {globalConfig} from '../getLocalVue';
 import {expect} from 'chai';
 import CreateGameForm from '@/client/components/create/CreateGameForm.vue';
+import BoardSelector from '@/client/components/create/BoardSelector.vue';
 import {createGameSettingsStorage} from '@/client/components/create/createGameSettingsStorage';
 import {useFakeLocalStorage} from '../FakeLocalStorage';
 import {BoardName} from '@/common/boards/BoardName';
@@ -66,6 +67,96 @@ describe('CreateGameForm', () => {
       ...globalConfig,
     });
     expect(wrapper.exists()).to.be.true;
+  });
+
+  it('sends a MarsBot game with what MarsBot cannot play turned off', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    model.expansions.corpera = false;
+    model.expansions.prelude = true;
+    model.boards = [BoardName.HELLAS];
+    model.solarPhaseOption = true;
+    model.escapeVelocityMode = true;
+    model.soloTR = true;
+    model.fastModeOption = true;
+    model.twoCorpsVariant = true;
+    model.altVenusBoard = true;
+    model.requiresVenusTrackCompletion = true;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    expect(wrapper.find('#soloTR-checkbox').exists()).is.false;
+    const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
+    expect(config).deep.include({
+      automa: true,
+      expansions: DEFAULT_EXPANSIONS,
+      boards: [BoardName.THARSIS],
+      solarPhaseOption: false,
+      escapeVelocity: undefined,
+      soloTR: false,
+      fastModeOption: false,
+      twoCorpsVariant: false,
+      altVenusBoard: false,
+      requiresVenusTrackCompletion: false,
+    });
+  });
+
+  it('locks what MarsBot holds', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    for (const id of ['allOfficialExpansions', 'corporateEra', 'venusNext', 'ares', 'WGT', 'escapevelocity']) {
+      expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
+    }
+    const isBoardDisabled = wrapper.findComponent(BoardSelector).props('isBoardDisabled');
+    expect(isBoardDisabled?.(BoardName.HELLAS)).is.true;
+    expect(isBoardDisabled?.(BoardName.THARSIS)).is.false;
+  });
+
+  for (const run of [
+    {title: 'off', automa: false},
+    {title: 'on', automa: true},
+  ] as const) {
+    it(`applies the MarsBot limits to loaded settings with MarsBot ${run.title} before`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      model.automa = run.automa;
+      await wrapper.vm.$nextTick();
+
+      wrapper.vm.applySettings(createNewGameConfig({
+        players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+        expansions: {...DEFAULT_EXPANSIONS, venus: true},
+        solarPhaseOption: true,
+        automa: true,
+      }));
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+
+      expect(model.automa).is.true;
+      expect(model.expansions).deep.eq(DEFAULT_EXPANSIONS);
+      expect(model.boards).deep.eq([BoardName.THARSIS]);
+      expect(model.solarPhaseOption).is.false;
+    });
+  }
+
+  it('turns MarsBot off with more than one player', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    model.playersCount = 2;
+    await wrapper.vm.$nextTick();
+    expect(model.automa).is.false;
+    expect(wrapper.find('#automa-checkbox').exists()).is.false;
   });
 
   it('sends the selected player as first player', async () => {
