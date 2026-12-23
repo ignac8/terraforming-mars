@@ -15,6 +15,7 @@ function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
       {tags: ['power', 'jovian'], productions: ['energy'], position: 7},
       {tags: ['venus'], productions: [], position: 8},
     ],
+    terraformRating: 29,
     megacredits: 31,
     mcPerVP: 8,
     actionDeckSize: 9,
@@ -28,7 +29,7 @@ function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
 }
 
 function mount(model: MarsBotModel) {
-  return shallowMount(MarsBotRow, {...globalConfig, props: {model}});
+  return shallowMount(MarsBotRow, {...globalConfig, props: {model, showVp: true}});
 }
 
 describe('MarsBotRow', () => {
@@ -78,5 +79,12 @@ describe('MarsBotRow', () => {
   it('leaves the production slot empty without M€ per VP', () => {
     const wrapper = mount(fakeMarsBot({mcPerVP: undefined}));
     expect(wrapper.find('.resource-item--megacredits .resource-item-prod-count').text()).eq('');
+  });
+
+  it('shows a question mark for hidden VP, and still the TR', () => {
+    const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {model: fakeMarsBot(), showVp: false}});
+
+    expect(wrapper.find('.tag-vp + .tag-count-display').text()).eq('?');
+    expect(wrapper.find('.tag-tr + .tag-count-display').text()).eq('29');
   });
 });
