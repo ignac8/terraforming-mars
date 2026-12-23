@@ -33,10 +33,10 @@
 
   <DeltaProjectBoard v-if="game.gameOptions.expansions.deltaProject" :players="players" />
 
-  <div v-if="players.length > 1 || game.marsBot !== undefined" class="player-home-block--milestones-and-awards">
+  <div v-if="players.length > 1 || isAutoma" class="player-home-block--milestones-and-awards">
     <a class="hotkey-target"></a>
-    <Milestones :milestones="game.milestones" />
-    <Awards :awards="game.awards" />
+    <Milestones :milestones="game.milestones" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
+    <Awards :awards="game.awards" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
   </div>
 </template>
 
@@ -55,6 +55,8 @@ import MoonBoard from '@/client/components/moon/MoonBoard.vue';
 import PlanetaryTracks from '@/client/components/pathfinders/PlanetaryTracks.vue';
 import {TileView} from './board/TileView';
 import {scrollToSpace} from '@/client/utils/boardScroll';
+import {BoardName} from '@/common/boards/BoardName';
+import {marsBotMapSet} from '@/common/automa/marsBotMapSet';
 
 export default defineComponent({
   name: 'GameBoardView',
@@ -81,6 +83,14 @@ export default defineComponent({
     Turmoil,
     MoonBoard,
     PlanetaryTracks,
+  },
+  computed: {
+    isAutoma(): boolean {
+      return this.game.marsBot !== undefined;
+    },
+    automaMapSet(): BoardName | undefined {
+      return marsBotMapSet(this.game.gameOptions);
+    },
   },
   methods: {
     highlightSpace(spaceId: SpaceId) {

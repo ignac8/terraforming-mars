@@ -4,6 +4,7 @@ import {globalConfig} from './getLocalVue';
 import PlayerSetupView from '@/client/components/PlayerSetupView.vue';
 import Awards from '@/client/components/Awards.vue';
 import Milestones from '@/client/components/Milestones.vue';
+import {BoardName} from '@/common/boards/BoardName';
 import {range} from '@/common/utils/utils';
 import {fakeGameModel, fakePlayerViewModel, fakePublicPlayerModel} from './testHelpers';
 
@@ -38,4 +39,21 @@ describe('PlayerSetupView', () => {
       expect(wrapper.findComponent(Awards).exists()).eq(run.expected);
     });
   }
+
+  it('tells the milestones and awards whose MarsBot rules apply', () => {
+    const game = fakeGameModel({marsBot: {name: 'MarsBot'}});
+    game.gameOptions.boardName = BoardName.HELLAS;
+    const wrapper = shallowMount(PlayerSetupView, {
+      ...globalConfig,
+      props: {
+        playerView: fakePlayerViewModel({game}),
+        tileView: 'show',
+      },
+    });
+
+    for (const component of [Milestones, Awards]) {
+      const passed = wrapper.findComponent(component).props();
+      expect({isAutoma: passed.isAutoma, automaMapSet: passed.automaMapSet}).deep.eq({isAutoma: true, automaMapSet: BoardName.HELLAS});
+    }
+  });
 });

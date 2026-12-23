@@ -4,6 +4,7 @@ import {expect} from 'chai';
 import Milestone from '@/client/components/Milestone.vue';
 import {ClaimedMilestoneModel} from '@/common/models/ClaimedMilestoneModel';
 import {getMilestone} from '@/client/MilestoneAwardManifest';
+import {BoardName} from '@/common/boards/BoardName';
 
 function createMilestone(
   {claimed, scores = []}:
@@ -99,4 +100,21 @@ describe('Milestone', () => {
 
     expect(wrapper.find('.ma-name--builder').exists()).to.be.true;
   });
+
+  for (const run of [
+    {isAutoma: false, automaMapSet: undefined, expected: undefined},
+    {isAutoma: true, automaMapSet: undefined, expected: 'MarsBot: Energy track ≥ 5'},
+    {isAutoma: true, automaMapSet: BoardName.HELLAS, expected: 'MarsBot: Science/Jovian track ≥ 6'},
+  ] as const) {
+    it("shows MarsBot's own rule " + JSON.stringify(run), () => {
+      const milestone: ClaimedMilestoneModel = {name: 'Rim Settler', playerName: undefined, color: undefined, scores: []};
+      const wrapper = mount(Milestone, {
+        ...globalConfig,
+        props: {milestone, showDescription: true, isAutoma: run.isAutoma, automaMapSet: run.automaMapSet},
+      });
+
+      const hint = wrapper.find('.ma-automa-hint');
+      expect(hint.exists() ? hint.text() : undefined).eq(run.expected);
+    });
+  }
 });

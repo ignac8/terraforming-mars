@@ -27,6 +27,7 @@
 
     <div v-if="showDescription" class="ma-description">
       <span v-i18n>{{ description }}</span>
+      <div v-if="isAutoma && automaRule" class="ma-automa-hint">MarsBot: <span v-i18n>{{ automaRule }}</span></div>
     </div>
   </div>
 </template>
@@ -37,6 +38,7 @@ import {FundedAwardModel, AwardScore} from '@/common/models/FundedAwardModel';
 import {getAward} from '@/client/MilestoneAwardManifest';
 import {playerSymbol} from '@/client/utils/playerSymbol';
 import {Color} from '@/common/Color';
+import {BoardName} from '@/common/boards/BoardName';
 import {fitTextWhenReady} from '@/client/utils/textFit';
 import {comparing, reversed} from '@/common/utils/Ordering';
 
@@ -57,6 +59,15 @@ export default defineComponent({
     },
     showDescription: {
       type: Boolean,
+    },
+    isAutoma: {
+      type: Boolean,
+      default: false,
+    },
+    // The map whose own awards are in play, when the game plays a map's set.
+    automaMapSet: {
+      type: String as () => BoardName,
+      default: undefined,
     },
   },
   mounted() {
@@ -89,6 +100,11 @@ export default defineComponent({
     },
     description(): string {
       return getAward(this.award.name).description;
+    },
+    automaRule(): string | undefined {
+      const award = getAward(this.award.name);
+      const mapRule = this.automaMapSet === undefined ? undefined : award.automaMapDescriptions?.[this.automaMapSet];
+      return mapRule ?? award.automaDescription;
     },
   },
 });

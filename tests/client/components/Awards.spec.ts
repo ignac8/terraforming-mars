@@ -8,6 +8,7 @@ import {FundedAwardModel} from '@/common/models/FundedAwardModel';
 import {AWARD_COSTS} from '@/common/constants';
 import {AwardName} from '@/common/ma/AwardName';
 import {getAward} from '@/client/MilestoneAwardManifest';
+import {BoardName} from '@/common/boards/BoardName';
 import {Preferences} from '@/client/utils/PreferencesManager';
 
 const names: Array<AwardName> = ['Banker', 'Celebrity'];
@@ -247,5 +248,15 @@ describe('Awards', () => {
 
     expect(wrapper.text()).to.not.include(award0Description);
     expect(wrapper.text()).to.not.include(award1Description);
+  });
+
+  it('passes what MarsBot needs to each award', () => {
+    const wrapper = shallowMount(Awards, {
+      ...globalConfig,
+      props: {awards: [createAward({})], isAutoma: true, automaMapSet: BoardName.HELLAS},
+    });
+
+    const props = wrapper.findComponent(Award).props();
+    expect({isAutoma: props.isAutoma, automaMapSet: props.automaMapSet}).deep.eq({isAutoma: true, automaMapSet: BoardName.HELLAS});
   });
 });

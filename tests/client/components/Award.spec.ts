@@ -4,6 +4,7 @@ import {expect} from 'chai';
 import Award from '@/client/components/Award.vue';
 import {FundedAwardModel} from '@/common/models/FundedAwardModel';
 import {getAward} from '@/client/MilestoneAwardManifest';
+import {BoardName} from '@/common/boards/BoardName';
 
 function createAward(
   {funded, scores = []}:
@@ -111,4 +112,21 @@ describe('Award', () => {
 
     expect(wrapper.find('.ma-name--cosmic-settler').exists()).to.be.true;
   });
+
+  for (const run of [
+    {isAutoma: false, automaMapSet: undefined, expected: undefined},
+    {isAutoma: true, automaMapSet: undefined, expected: 'MarsBot: Higher of Earth or Jovian track + 5'},
+    {isAutoma: true, automaMapSet: BoardName.VASTITAS_BOREALIS, expected: 'MarsBot: Earth/Jovian track + 5'},
+  ] as const) {
+    it("shows MarsBot's own rule " + JSON.stringify(run), () => {
+      const award: FundedAwardModel = {name: 'Traveller', playerName: undefined, color: undefined, scores: []};
+      const wrapper = mount(Award, {
+        ...globalConfig,
+        props: {award, showDescription: true, isAutoma: run.isAutoma, automaMapSet: run.automaMapSet},
+      });
+
+      const hint = wrapper.find('.ma-automa-hint');
+      expect(hint.exists() ? hint.text() : undefined).eq(run.expected);
+    });
+  }
 });
