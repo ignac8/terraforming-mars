@@ -49,6 +49,10 @@ export type GameOptions = {
   automaDifficulty: DifficultyLevel;
   /** MarsBot plays a corporation (rulebook B) */
   automaCorpOption: boolean;
+  /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7) */
+  automaTurmoilTRReduction: 7 | 10;
+  /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7) */
+  automaTurmoilSetupDelegates: 0 | 1 | 2;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -113,6 +117,8 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automa: false,
   automaDifficulty: 'normal',
   automaCorpOption: false,
+  automaTurmoilTRReduction: 10,
+  automaTurmoilSetupDelegates: 0,
   undoOption: false,
   twoCorpsVariant: false,
 };

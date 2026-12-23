@@ -384,7 +384,7 @@ describe('ApiCreateGame', () => {
     const config = newGameConfigForTest();
     const unsupported: Partial<NewGameConfig> = {
       boards: [BoardName.HELLAS],
-      expansions: {...config.expansions, venus: true, turmoil: true},
+      expansions: {...config.expansions, venus: true},
       solarPhaseOption: true,
       altVenusBoard: true,
       politicalAgendasExtension: 'Chairman',
@@ -447,6 +447,33 @@ describe('ApiCreateGame', () => {
 
     expect((await createdGame()).gameOptions.automaCorpOption).is.true;
   });
+  for (const run of [
+    {options: {}, expected: {terraformRating: 10, delegatesInReserve: 7}},
+    {options: {automaTurmoilTRReduction: 7, automaTurmoilSetupDelegates: 2}, expected: {terraformRating: 13, delegatesInReserve: 5}},
+  ] as const) {
+    it('creates a MarsBot game with Turmoil and its options ' + JSON.stringify(run.options), async () => {
+      const config = newGameConfigForTest();
+
+      await postConfig({...config, expansions: {...config.expansions, turmoil: true}, automa: true, ...run.options});
+
+      const game = await createdGame();
+      const botPlayer = game.marsBotPlayer!;
+      expect(botPlayer.terraformRating).eq(run.expected.terraformRating);
+      expect(game.turmoil!.delegateReserve.get(botPlayer)).eq(run.expected.delegatesInReserve);
+    });
+  }
+
+  for (const run of [
+    {options: {automaTurmoilTRReduction: 0}, expected: 'Turmoil lowers MarsBot\'s TR by 7 or 10'},
+    {options: {automaTurmoilSetupDelegates: 1000}, expected: 'MarsBot can start with at most 2 delegates in parties'},
+  ] as const) {
+    it('rejects the MarsBot options ' + JSON.stringify(run.options), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, ...run.options});
+
+      expect(res.statusCode).eq(statusCode.badRequest);
+      expect(res.content).contains(run.expected);
+    });
+  }
 
   it('ignores an automa that is not a boolean', async () => {
     await postConfig({...twoPlayerConfig, automa: 'yes'});

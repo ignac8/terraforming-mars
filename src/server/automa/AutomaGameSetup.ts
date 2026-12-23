@@ -1,6 +1,6 @@
 import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
-import {TrackDefinition} from '@/common/automa/AutomaTypes';
+import {MARSBOT_STARTING_TR, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {EXPANSIONS} from '@/common/cards/GameModule';
@@ -38,7 +38,15 @@ export class AutomaGameSetup {
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
 
     if (!restoring) {
-      game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+      if (game.turmoil !== undefined) {
+        marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - game.gameOptions.automaTurmoilTRReduction);
+        game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+        for (let i = 0; i < game.gameOptions.automaTurmoilSetupDelegates; i++) {
+          const party = game.pickByDiscardedCard(game.turmoil.parties);
+          game.turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
+          game.log('${0} added a delegate in ${1}', (b) => b.player(marsBotPlayer).partyName(party.name));
+        }
+      }
       marsBot.actionDeck.buildInitial();
       game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(game.gameOptions.automaDifficulty));
     }

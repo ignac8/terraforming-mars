@@ -95,5 +95,7 @@ export type NewGameConfig = {
   automa?: boolean;
   automaDifficulty?: DifficultyLevel;
   automaCorpOption?: boolean;
+  automaTurmoilTRReduction?: 7 | 10;
+  automaTurmoilSetupDelegates?: 0 | 1 | 2;
   experiment?: ExperimentOptions;
 }
