@@ -4,14 +4,13 @@ import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
 import {hasNegativeEscapeVelocityOption} from './escapeVelocity';
 import {NewGameConfig} from './NewGameConfig';
-import {Expansion, EXPANSIONS} from '../cards/GameModule';
+import {Expansion} from '../cards/GameModule';
 import {Message} from '../logs/Message';
 import {LogMessageDataType} from '../logs/LogMessageDataType';
 import {BoardName} from '../boards/BoardName';
 import {validateCustomMA} from '../ma/CustomMA';
 import {MilestoneName} from '../ma/MilestoneName';
 import {AwardName} from '../ma/AwardName';
-import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '../automa/MarsBotLimits';
 
 const REVISED_COUNT_ALGORITHM = false;
 
@@ -29,9 +28,6 @@ export type ValidationErrors = {
   soloWithoutCorporateEra: boolean;
   infiniteEnergyBug: boolean;
   altVenusBoardOnAmazonis: boolean;
-  marsBotUnsupportedBoard: boolean;
-  marsBotUnsupportedExpansions: boolean;
-  marsBotUnsupportedOptions: boolean;
   prelude2WithoutPrelude: boolean;
   notEnoughCorporations: number;
   /** Why customMA is invalid, or empty when it's valid. */
@@ -96,18 +92,6 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
     blocking: false,
     message: 'The Alt. Venus Board does not extend to the end of the Venus track on Amazonis Planitia.',
   },
-  marsBotUnsupportedBoard: {
-    blocking: true,
-    message: 'MarsBot can only play on Tharsis.',
-  },
-  marsBotUnsupportedExpansions: {
-    blocking: true,
-    message: 'MarsBot can only play the base game with Corporate Era.',
-  },
-  marsBotUnsupportedOptions: {
-    blocking: true,
-    message: 'MarsBot can\'t play with World Government Terraforming or Escape Velocity.',
-  },
   prelude2WithoutPrelude: {
     blocking: false,
     message: 'Prelude 2 without Prelude will only include its project cards, not its preludes.',
@@ -156,9 +140,6 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     soloWithoutCorporateEra: false,
     infiniteEnergyBug: false,
     altVenusBoardOnAmazonis: false,
-    marsBotUnsupportedBoard: false,
-    marsBotUnsupportedExpansions: false,
-    marsBotUnsupportedOptions: false,
     prelude2WithoutPrelude: false,
     notEnoughCorporations: 0,
     invalidCustomMA: '',
@@ -199,12 +180,6 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
   if (config.expansions.venus && config.altVenusBoard &&
     config.boards.includes(BoardName.AMAZONIS_PLANITIA)) {
     errors.altVenusBoardOnAmazonis = true;
-  }
-
-  if (config.automa === true) {
-    errors.marsBotUnsupportedBoard = config.boards.some((board) => !MARSBOT_BOARD_CHOICES.includes(board));
-    errors.marsBotUnsupportedExpansions = EXPANSIONS.some((expansion) => config.expansions[expansion] && !MARSBOT_EXPANSIONS.includes(expansion));
-    errors.marsBotUnsupportedOptions = config.solarPhaseOption || config.escapeVelocity !== undefined;
   }
 
   if (config.expansions.prelude2 && !config.expansions.prelude) {

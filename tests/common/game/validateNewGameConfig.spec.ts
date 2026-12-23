@@ -94,9 +94,6 @@ const NO_ERRORS: ValidationErrors = {
   soloWithoutCorporateEra: false,
   infiniteEnergyBug: false,
   altVenusBoardOnAmazonis: false,
-  marsBotUnsupportedBoard: false,
-  marsBotUnsupportedExpansions: false,
-  marsBotUnsupportedOptions: false,
   prelude2WithoutPrelude: false,
   notEnoughCorporations: 0,
   invalidCustomMA: '',
@@ -192,25 +189,6 @@ describe('validateNewGameConfig', () => {
     expect(validate({expansions, altVenusBoard: true, boards: [BoardName.THARSIS]}).altVenusBoardOnAmazonis).is.false;
     expect(validate({expansions, altVenusBoard: false, boards: [BoardName.AMAZONIS_PLANITIA]}).altVenusBoardOnAmazonis).is.false;
     expect(validate({altVenusBoard: true, boards: [BoardName.AMAZONIS_PLANITIA]}).altVenusBoardOnAmazonis).is.false;
-  });
-
-  for (const run of [
-    {title: 'Tharsis with Corporate Era', overrides: {}, expected: []},
-    {title: 'another board', overrides: {boards: [BoardName.THARSIS, BoardName.HELLAS]}, expected: ['marsBotUnsupportedBoard']},
-    {title: 'another expansion', overrides: {expansions: {...newGameConfig().expansions, venus: true}}, expected: ['marsBotUnsupportedExpansions']},
-    {title: 'World Government Terraforming', overrides: {solarPhaseOption: true}, expected: ['marsBotUnsupportedOptions']},
-    {title: 'Escape Velocity', overrides: {escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1}}, expected: ['marsBotUnsupportedOptions']},
-  ]) {
-    it(`MarsBot game: ${run.title}`, () => {
-      const errors = validate({players: players(1), boards: [BoardName.THARSIS], automa: true, ...run.overrides});
-      const found = Object.entries(errors).filter(([key, value]) => key.startsWith('marsBot') && value === true).map(([key]) => key);
-      expect(found).deep.eq(run.expected);
-      expect(found.every((key) => validationDetails[key as keyof ValidationErrors].blocking)).is.true;
-    });
-  }
-
-  it('MarsBot limits do not apply without MarsBot', () => {
-    expect(validate({boards: [BoardName.HELLAS], solarPhaseOption: true, expansions: {...newGameConfig().expansions, venus: true}})).deep.eq(NO_ERRORS);
   });
 
   it('prelude 2 without prelude', () => {
