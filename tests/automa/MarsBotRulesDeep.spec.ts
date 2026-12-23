@@ -48,18 +48,6 @@ describe('MarsBot Deep Rules Tests', () => {
       expect(marsBot.megacredits).to.eq(0); // No 5 MC from failed action
       expect(marsBotBoard.tracks[0].position).to.eq(1); // Track still advanced
     });
-
-    it('venus2 action is ignored when Venus not enabled', () => {
-      const [game] = testGame(1, {automa: true});
-
-      const layout = emptyLayout();
-      layout[1] = 'venus2';
-      const marsBot = standaloneMarsBot(game, makeBoard(layout));
-      const resolver = marsBot.turnResolver;
-
-      resolver.resolveProjectCard(fakeCard({cost: 5, tags: [Tag.BUILDING], type: CardType.AUTOMATED}));
-      expect(marsBot.megacredits).to.eq(0);
-    });
   });
 
   describe('Terraforming bonus chains (page 9)', () => {
@@ -575,7 +563,7 @@ describe('MarsBot Deep Rules Tests', () => {
     it('gains MarsBot 2 M€ instead of a card', () => {
       const {game, marsBot, hand, deck} = venusGame();
 
-      marsBot.turnResolver['raiseVenus'](1);
+      marsBot.turnResolver['raiseVenus']();
 
       expect(game.getVenusScaleLevel()).to.eq(8);
       expect(marsBot.megacredits).to.eq(2);

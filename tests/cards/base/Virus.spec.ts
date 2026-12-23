@@ -71,9 +71,9 @@ describe('Virus', () => {
   });
 
   for (const run of [
-    {animalCard: true, supply: 10, miranda: 0, pick: 'Remove 2 from MarsBot MC supply', expected: {supply: 8, miranda: 0}},
+    {animalCard: true, supply: 10, miranda: 0, pick: 'Remove 2 M€ from bronze', expected: {supply: 8, miranda: 0}},
     {animalCard: true, supply: 0, miranda: 2, pick: 'Remove 2 Animal from MarsBot\'s Miranda colony storage', expected: {supply: 0, miranda: 0}},
-    {animalCard: false, supply: 10, miranda: 2, pick: 'Remove 2 from MarsBot MC supply', expected: {supply: 8, miranda: 2}},
+    {animalCard: false, supply: 10, miranda: 2, pick: 'Remove 2 M€ from bronze', expected: {supply: 8, miranda: 2}},
     {animalCard: false, supply: 10, miranda: 2, pick: 'Remove 2 Animal from MarsBot\'s Miranda colony storage', expected: {supply: 10, miranda: 0}},
   ] as const) {
     it('takes animals from MarsBot ' + JSON.stringify(run), () => {

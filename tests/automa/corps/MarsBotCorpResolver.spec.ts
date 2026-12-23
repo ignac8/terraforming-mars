@@ -6,16 +6,9 @@ import {MarsBot} from '../../../src/server/automa/MarsBot';
 import {MarsBotCorpResolver} from '../../../src/server/automa/corps/MarsBotCorpResolver';
 import {MarsBotCorp} from '../../../src/server/automa/MarsBotCorp';
 import {MarsBotTrackCube} from '../../../src/server/automa/MarsBotCorpTypes';
-import {
-  registerMarsBotCorp,
-  clearMarsBotCorpRegistry, restoreMarsBotCorpRegistry,
-  getAllMarsBotCorps,
-} from '../../../src/server/automa/corps/MarsBotCorpRegistry';
 import {Tag} from '../../../src/common/cards/Tag';
 import {CardName} from '../../../src/common/cards/CardName';
-import {SeededRandom} from '../../../src/common/utils/Random';
 import {BoardName} from '../../../src/common/boards/BoardName';
-import {DEFAULT_GAME_OPTIONS} from '../../../src/server/game/GameOptions';
 
 function createTestCorp(overrides: Partial<MarsBotCorp> & {name: CardName}): MarsBotCorp {
   return {
@@ -36,76 +29,6 @@ function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'n
 }
 
 describe('MarsBotCorpResolver', () => {
-  beforeEach(() => {
-    clearMarsBotCorpRegistry();
-  });
-
-  afterEach(() => {
-    restoreMarsBotCorpRegistry();
-  });
-
-  describe('selectCorp', () => {
-    it('throws with empty registry', () => {
-      const rng = new SeededRandom(42);
-      const selectEcoline = () => MarsBotCorpResolver.selectCorp(CardName.ECOLINE, DEFAULT_GAME_OPTIONS, rng);
-
-      expect(selectEcoline).to.throw('No MarsBot corps registered');
-    });
-
-    it('selects a corp from registry', () => {
-      const corpA = createTestCorp({name: CardName.ECOLINE});
-      registerMarsBotCorp(corpA);
-
-      const rng = new SeededRandom(42);
-      const result = MarsBotCorpResolver.selectCorp(CardName.CREDICOR, DEFAULT_GAME_OPTIONS, rng);
-      expect(result).to.not.be.undefined;
-      expect(result!.name).to.eq(CardName.ECOLINE);
-    });
-
-    it('excludes corp matching human corp name', () => {
-      const corpA = createTestCorp({name: CardName.ECOLINE});
-      const corpB = createTestCorp({name: CardName.HELION});
-      registerMarsBotCorp(corpA);
-      registerMarsBotCorp(corpB);
-
-      const rng = new SeededRandom(42);
-      const result = MarsBotCorpResolver.selectCorp(CardName.ECOLINE, DEFAULT_GAME_OPTIONS, rng);
-      expect(result).to.not.be.undefined;
-      expect(result!.name).to.eq(CardName.HELION);
-    });
-
-    it('skips a corp whose expansion is not in play', () => {
-      registerMarsBotCorp(createTestCorp({name: CardName.ECOLINE}));
-      registerMarsBotCorp(createTestCorp({name: CardName.APHRODITE, requiredExpansions: ['venus']}));
-      const lastCorp = {next: () => 0.99, nextInt: (n: number) => n - 1};
-
-      const corp = MarsBotCorpResolver.selectCorp(CardName.CREDICOR, DEFAULT_GAME_OPTIONS, lastCorp);
-
-      expect(corp.name).to.eq(CardName.ECOLINE);
-    });
-
-    it('draws a corp when any one of its expansions is in play', () => {
-      registerMarsBotCorp(createTestCorp({name: CardName.ECOLINE}));
-      registerMarsBotCorp(createTestCorp({name: CardName.CELESTIC, requiredExpansions: ['venus', 'colonies']}));
-      const lastCorp = {next: () => 0.99, nextInt: (n: number) => n - 1};
-      const withColonies = {...DEFAULT_GAME_OPTIONS, expansions: {...DEFAULT_GAME_OPTIONS.expansions, colonies: true}};
-
-      const corp = MarsBotCorpResolver.selectCorp(CardName.CREDICOR, withColonies, lastCorp);
-
-      expect(corp.name).to.eq(CardName.CELESTIC);
-    });
-
-    it('throws when only corp matches human', () => {
-      const corpA = createTestCorp({name: CardName.ECOLINE});
-      registerMarsBotCorp(corpA);
-
-      const rng = new SeededRandom(42);
-      const selectEcoline = () => MarsBotCorpResolver.selectCorp(CardName.ECOLINE, DEFAULT_GAME_OPTIONS, rng);
-
-      expect(selectEcoline).to.throw('No MarsBot corps registered');
-    });
-  });
-
   describe('setupCorp', () => {
     it('resolves starting tags by advancing tracks', () => {
       const {marsBot} = createAutomaGame();
@@ -139,10 +62,10 @@ describe('MarsBotCorpResolver', () => {
       MarsBotCorpResolver.setupCorp(corp, marsBot);
 
       expect(marsBot.trackCubePositions.size).to.eq(2);
-      expect(marsBot.hasCubeAt(0, 5)).to.not.be.undefined;
-      expect(marsBot.hasCubeAt(0, 5)!.cubeType).to.eq('white');
-      expect(marsBot.hasCubeAt(2, 10)).to.not.be.undefined;
-      expect(marsBot.hasCubeAt(2, 10)!.cubeType).to.eq('black');
+      expect(marsBot.trackCubePositions.get('0:5')).to.not.be.undefined;
+      expect(marsBot.trackCubePositions.get('0:5')!.cubeType).to.eq('white');
+      expect(marsBot.trackCubePositions.get('2:10')).to.not.be.undefined;
+      expect(marsBot.trackCubePositions.get('2:10')!.cubeType).to.eq('black');
     });
 
     it('calls corp setup resolve', () => {
@@ -278,7 +201,6 @@ describe('MarsBotCorpResolver', () => {
         trackCubes: [{trackIndex: 1, position: 7, cubeType: 'credit'}],
       });
 
-      registerMarsBotCorp(corp);
       marsBot.corp = corp;
       marsBot.trackCubePositions.set('1:7', {trackIndex: 1, position: 7, cubeType: 'credit'});
       marsBot.triggeredCubePositions.add('1:7');
@@ -295,7 +217,7 @@ describe('MarsBotCorpResolver', () => {
       expect(marsBot2.corp).to.not.be.undefined;
       expect(marsBot2.corp!.name).to.eq(CardName.ECOLINE);
       expect(marsBot2.trackCubePositions.size).to.eq(1);
-      expect(marsBot2.hasCubeAt(1, 7)).to.not.be.undefined;
+      expect(marsBot2.trackCubePositions.get('1:7')).to.not.be.undefined;
       expect(marsBot2.triggeredCubePositions.has('1:7')).to.be.true;
     });
 
@@ -315,63 +237,6 @@ describe('MarsBotCorpResolver', () => {
       const {marsBot: marsBot2} = createAutomaGame();
       marsBot2.restoreState(state);
       expect(marsBot2.corpSpecificState.get('test')).to.eq(42);
-    });
-  });
-
-  describe('registry', () => {
-    it('registers and retrieves corps', () => {
-      const corpA = createTestCorp({name: CardName.ECOLINE});
-      registerMarsBotCorp(corpA);
-
-      expect(getAllMarsBotCorps()).to.have.length(1);
-      expect(getAllMarsBotCorps()[0].name).to.eq(CardName.ECOLINE);
-    });
-
-    it('duplicate registration overwrites', () => {
-      const corpA = createTestCorp({name: CardName.ECOLINE, description: 'first'});
-      registerMarsBotCorp(corpA);
-      const corpB = createTestCorp({name: CardName.ECOLINE, description: 'second'});
-      registerMarsBotCorp(corpB);
-
-      const ecolines = getAllMarsBotCorps().filter((corp) => corp.name === CardName.ECOLINE);
-
-      expect(ecolines).to.have.length(1);
-      expect(ecolines[0].description).to.eq('second');
-    });
-  });
-
-  // The describes above start from an empty registry. These tests read the real corporations.
-  describe('with every corporation registered', () => {
-    beforeEach(restoreMarsBotCorpRegistry);
-
-    it('selects a corp excluding human corp', () => {
-      const rng = {next: () => 0, nextInt: (_n: number) => 0};
-      const corp = MarsBotCorpResolver.selectCorp(CardName.CREDICOR, DEFAULT_GAME_OPTIONS, rng);
-      expect(corp).to.not.be.undefined;
-      expect(corp!.name).to.not.eq(CardName.CREDICOR);
-    });
-
-    it('can select any of the 12 base corps', () => {
-      const baseCorps = [
-        CardName.CREDICOR, CardName.ECOLINE, CardName.HELION, CardName.INTERPLANETARY_CINEMATICS,
-        CardName.INVENTRIX, CardName.MINING_GUILD, CardName.PHOBOLOG, CardName.SATURN_SYSTEMS,
-        CardName.TERACTOR, CardName.THARSIS_REPUBLIC, CardName.THORGATE, CardName.UNITED_NATIONS_MARS_INITIATIVE,
-      ];
-      // Every index the rng can pick, once the human's corp is out. Credicor and Ecoline take turns as it.
-      const selectable = new Set<CardName>();
-      for (const humanCorp of [CardName.CREDICOR, CardName.ECOLINE]) {
-        let eligible = 0;
-        const countEligible = {next: () => 0, nextInt: (n: number) => {
-          eligible = n;
-          return 0;
-        }};
-        MarsBotCorpResolver.selectCorp(humanCorp, DEFAULT_GAME_OPTIONS, countEligible);
-        for (let index = 0; index < eligible; index++) {
-          selectable.add(MarsBotCorpResolver.selectCorp(humanCorp, DEFAULT_GAME_OPTIONS, {next: () => 0, nextInt: () => index}).name);
-        }
-      }
-
-      expect([...selectable]).to.include.members(baseCorps);
     });
   });
 });

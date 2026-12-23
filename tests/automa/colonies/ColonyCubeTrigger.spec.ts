@@ -6,7 +6,7 @@ import {MarsBotCorpResolver} from '../../../src/server/automa/corps/MarsBotCorpR
 import {Luna} from '../../../src/server/colonies/Luna';
 import {BoardName} from '../../../src/common/boards/BoardName';
 import {CardName} from '../../../src/common/cards/CardName';
-import {getMarsBotCorp} from '../../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../../src/server/automa/corps/MarsBotCorps';
 
 function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
   return (game.automaHooks as AutomaGameHooks).marsBot;
@@ -17,7 +17,6 @@ function registerColonyCube(marsBot: MarsBot, trackIndex: number, position: numb
   const key = `${trackIndex}:${position}`;
   marsBot.trackCubePositions.set(key, {trackIndex, position, cubeType: 'black'});
   marsBot.colonyCubePositions.add(key);
-  marsBot.hasColonyCubes = true;
 }
 
 describe('ColonyCubeTrigger', () => {
@@ -43,7 +42,7 @@ describe('ColonyCubeTrigger', () => {
     const luna = new Luna();
     game.colonies = [luna];
     registerColonyCube(marsBot, 1, 7);
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.POINT_LUNA)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.POINT_LUNA)!);
     marsBot.marsBotBoard.tracks[1].position = 6;
 
     marsBot.advanceTrack(1);

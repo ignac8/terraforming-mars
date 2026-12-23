@@ -10,7 +10,7 @@ import {SpaceBonus} from '../../src/common/boards/SpaceBonus';
 import {Phase} from '../../src/common/Phase';
 import {FAILED_ACTION_MC, getAutomaMaxGeneration} from '../../src/common/automa/AutomaTypes';
 import {CardName} from '../../src/common/cards/CardName';
-import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 import {MAX_TEMPERATURE} from '../../src/common/constants';
 import {setTemperature} from '../TestingUtils';
 import {Space} from '../../src/server/boards/Space';
@@ -144,7 +144,7 @@ describe('MarsBot final greenery', () => {
     function finalGreenery(corp: CardName | undefined, options: Partial<TestGameOptions> = {}) {
       const {game, marsBot} = setup(BoardName.THARSIS, options);
       if (corp !== undefined) {
-        marsBot.setCorpAndSetup(getMarsBotCorp(corp)!);
+        marsBot.setCorpAndSetup(MarsBotCorps.get(corp)!);
       }
       marsBot.marsBotBoard.tracks[EARTH].position = 11;
       endGame(game);
@@ -213,7 +213,7 @@ describe('MarsBot final greenery', () => {
     /** Every tracker at 0, so only `trackIndex` at `position` has a final greenery ahead (Tharsis). */
     function finalGreeneryOn(corp: CardName, trackIndex: number, position: number, options: Partial<TestGameOptions> = {}) {
       const {game, marsBot} = setup(BoardName.THARSIS, options);
-      marsBot.setCorpAndSetup(getMarsBotCorp(corp)!);
+      marsBot.setCorpAndSetup(MarsBotCorps.get(corp)!);
       marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
       marsBot.marsBotBoard.tracks[trackIndex].position = position;
       endGame(game);
@@ -262,7 +262,7 @@ describe('MarsBot final greenery', () => {
   // "probably not after the end of the game" (TDaver, BGG 3513998)
   it('Philares advances no track from an adjacency made after the game has ended', () => {
     const {game, marsBot} = setup(BoardName.THARSIS);
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PHILARES)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PHILARES)!);
     const human = game.players[0];
     const next = game.board.getAvailableSpacesOnLand(human)
       .find((s) => game.board.getAdjacentSpaces(s).some((a) => a.tile !== undefined && a.player === marsBot.player))!;

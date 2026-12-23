@@ -92,9 +92,7 @@ describe('BoardPopup', () => {
       props: {boards: [BoardName.THARSIS], shuffleMap: false, isBoardDisabled: (b: BoardName) => b === BoardName.ARABIA_TERRA},
     });
     expect(checkbox(wrapper, BoardName.ARABIA_TERRA).element.disabled).is.true;
-    expect(wrapper.find(`label[for="${BoardName.ARABIA_TERRA}-checkbox"]`).classes()).contains('automa-disabled');
     expect(checkbox(wrapper, BoardName.HELLAS).element.disabled).is.false;
-    expect(wrapper.find(`label[for="${BoardName.HELLAS}-checkbox"]`).classes()).not.contains('automa-disabled');
   });
 
   it('disables no board without isBoardDisabled', () => {

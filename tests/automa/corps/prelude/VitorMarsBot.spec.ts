@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {VitorMarsBot} from '@/server/automa/corps/prelude/VitorMarsBot';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {AICentral} from '@/server/cards/base/AICentral';
@@ -13,12 +13,12 @@ import {DustSeals} from '@/server/cards/base/DustSeals';
 import {MicroMills} from '@/server/cards/base/MicroMills';
 import {SearchForLife} from '@/server/cards/base/SearchForLife';
 import {Tardigrades} from '@/server/cards/base/Tardigrades';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 function vitorGain(card: IProjectCard): number {
   const {marsBot} = createAutomaGame();
-  const corp = getMarsBotCorp(CardName.VITOR)!;
+  const corp = MarsBotCorps.get(CardName.VITOR)!;
   marsBot.setCorpAndSetup(corp);
   const mcBefore = marsBot.megacredits;
   corp.onProjectCardResolved!(marsBot, card);
@@ -26,8 +26,6 @@ function vitorGain(card: IProjectCard): number {
 }
 
 describe('VitorMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('removes Overachievement at setup, and it is its action deck bonus card', () => {
     const {marsBot, calls} = recordingMarsBot();
 

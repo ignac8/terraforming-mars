@@ -6,14 +6,14 @@ import {Tag} from '@/common/cards/Tag';
 import {Game} from '@/server/Game';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {MarsBotCorpResolver} from '@/server/automa/corps/MarsBotCorpResolver';
 import {AridorMarsBot} from '@/server/automa/corps/colonies/AridorMarsBot';
 import {MarsBotColonyPlacer} from '@/server/automa/colonies/MarsBotColonyPlacer';
 import {Luna} from '@/server/colonies/Luna';
 import {Titan} from '@/server/colonies/Titan';
 import {testGame} from '../../../TestGame';
-import {createAutomaGame, getMarsBot, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame, getMarsBot} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 // The card names the tracks: "Jovian track #6" (white) and "city track #6" (black). Which row
@@ -30,13 +30,11 @@ const boards = [
 function setUpAridor(boardName: BoardName): MarsBot {
   const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName});
   const marsBot = getMarsBot(game);
-  marsBot.setCorpAndSetup(getMarsBotCorp(CardName.ARIDOR)!);
+  marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.ARIDOR)!);
   return marsBot;
 }
 
 describe('AridorMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('advances the event track when a cube of either color is reached', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -88,18 +86,18 @@ describe('AridorMarsBot', () => {
   });
 
   it('has leastAdvancedTrack draft priority', () => {
-    const corp = getMarsBotCorp(CardName.ARIDOR)!;
+    const corp = MarsBotCorps.get(CardName.ARIDOR)!;
     expect(corp.draftPriority).to.deep.eq({type: 'leastAdvancedTrack'});
   });
 
   it('has white+black cubes on multiple tracks', () => {
-    const corp = getMarsBotCorp(CardName.ARIDOR)!;
+    const corp = MarsBotCorps.get(CardName.ARIDOR)!;
     expect(corp.trackCubes!.length).to.eq(9);
   });
 
   it('cube trigger advances event track', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ARIDOR)!;
+    const corp = MarsBotCorps.get(CardName.ARIDOR)!;
     marsBot.setCorpAndSetup(corp);
     const eventBefore = marsBot.marsBotBoard.tracks[2].position;
     corp.onTrackCubeTrigger!(marsBot, 1, 3, 'white');
@@ -112,7 +110,7 @@ describe('AridorMarsBot', () => {
     const inPlay = game.colonies.map((c) => c.name);
     const outOfPlay = game.discardedColonies.length;
 
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.ARIDOR)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.ARIDOR)!);
 
     expect(game.colonies).has.length(inPlay.length + 1);
     const added = game.colonies.find((c) => !inPlay.includes(c.name))!;
@@ -128,7 +126,7 @@ describe('AridorMarsBot', () => {
     const titan = new Titan();
     game.discardedColonies = [titan];
 
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.ARIDOR)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.ARIDOR)!);
 
     expect(game.colonies).includes(titan);
     expect(titan.isActive).is.true;
@@ -140,7 +138,7 @@ describe('AridorMarsBot', () => {
     game.discardedColonies.length = 0;
     const inPlay = game.colonies.length;
 
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.ARIDOR)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.ARIDOR)!);
 
     expect(game.colonies).has.length(inPlay);
     expect(game.colonies.some((c) => c.colonies.includes(marsBot.player.id))).is.false;
@@ -204,7 +202,7 @@ describe('AridorMarsBot', () => {
       it('puts a cube on a Jovian or city track space: ' + JSON.stringify({boardName: run.boardName, ...cube}), () => {
         const marsBot = setUpAridor(run.boardName);
 
-        const cubeType = marsBot.hasCubeAt(cube.trackIndex, cube.position)?.cubeType;
+        const cubeType = marsBot.trackCubePositions.get(`${cube.trackIndex}:${cube.position}`)?.cubeType;
         expect(cubeType, `track ${cube.trackIndex} #${cube.position}`).to.eq(cube.cubeType);
       });
     }
@@ -224,7 +222,7 @@ describe('AridorMarsBot', () => {
     const marsBot = setUpAridor(BoardName.HELLAS);
     const event = marsBot.marsBotBoard.tracks[TRACK.event].position;
 
-    expect(marsBot.hasCubeAt(4, 6)).is.undefined;
+    expect(marsBot.trackCubePositions.get('4:6')).is.undefined;
     MarsBotCorpResolver.onTrackAdvanced(marsBot, 4, 6);
     expect(marsBot.marsBotBoard.tracks[TRACK.event].position).to.eq(event);
   });
@@ -238,8 +236,8 @@ describe('AridorMarsBot', () => {
 
     const restored = getMarsBot(Game.deserialize(serialized));
 
-    expect(restored.hasCubeAt(4, 6)?.cubeType).to.eq('white');
-    expect(restored.hasCubeAt(3, 6)).is.undefined;
+    expect(restored.trackCubePositions.get('4:6')?.cubeType).to.eq('white');
+    expect(restored.trackCubePositions.get('3:6')).is.undefined;
   });
 
   it('corp name is Aridor', () => {

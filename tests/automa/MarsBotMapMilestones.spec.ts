@@ -6,6 +6,7 @@ import {IGame} from '../../src/server/IGame';
 import {GameOptions} from '../../src/server/game/GameOptions';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {AutomaGameSetup} from '../../src/server/automa/AutomaGameSetup';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
@@ -168,7 +169,7 @@ describe('MarsBot map milestones and awards', () => {
       game.simpleAddTile(marsBot.player, botNeighbor, {tileType: TileType.GREENERY});
       game.simpleAddTile(human, humanNeighbor, {tileType: TileType.GREENERY});
 
-      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Founder())).to.eq(1);
+      expect(marsBot.awardValue(new Founder())).to.eq(1);
       expect(new Founder().getScore(human)).to.eq(0);
     });
   });
@@ -318,14 +319,14 @@ describe('MarsBot map milestones and awards', () => {
     it('Traveller scores the Jovian/Earth track plus 5', () => {
       const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS});
       setTrack(marsBot, Tag.EARTH, 3);
-      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Traveller())).to.eq(8);
+      expect(marsBot.awardValue(new Traveller())).to.eq(8);
     });
 
     it('Traveller with the modular awards scores the higher of Earth and Jovian plus 5', () => {
       const {marsBot} = createGame({boardName: BoardName.VASTITAS_BOREALIS, ...MODULAR});
       setTrack(marsBot, Tag.EARTH, 3);
       setTrack(marsBot, Tag.JOVIAN, 6);
-      expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Traveller())).to.eq(11);
+      expect(marsBot.awardValue(new Traveller())).to.eq(11);
     });
   });
 
@@ -500,9 +501,9 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('modular games play the Tharsis board', () => {
-      const options = {boardName: BoardName.HELLAS, ...MODULAR} as GameOptions;
+      const {marsBot} = createGame({boardName: BoardName.HELLAS, ...MODULAR});
 
-      expect(AutomaGameSetup.marsBotBoardName(options)).to.eq(BoardName.THARSIS);
+      expect(marsBot.marsBotBoard.tracks.map((track) => track.definition)).deep.eq(THARSIS_MARSBOT_BOARD);
     });
   });
 
@@ -538,7 +539,6 @@ describe('MarsBot map milestones and awards', () => {
     function dealPioneer(game: IGame, marsBot: MarsBot): void {
       game.milestones = [new Pioneer()];
       game.awards = [];
-      marsBot.hasColonyCubes = false;
       marsBot.colonyCubePositions = new Set();
       AutomaGameSetup['placeColonyCubes'](game, marsBot);
     }
@@ -546,26 +546,25 @@ describe('MarsBot map milestones and awards', () => {
     it("Utopia Planitia's own Pioneer places no colony cubes", () => {
       const {game, marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA, expansions: {colonies: true}});
       expect(game.milestones.map((m) => m.name)).to.include('Pioneer');
-      expect(marsBot.hasColonyCubes).is.false;
+      expect(marsBot.colonyCubePositions).is.empty;
     });
 
     it('the modular Pioneer places colony cubes', () => {
       const {game, marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA, ...MODULAR, expansions: {colonies: true}});
       dealPioneer(game, marsBot);
-      expect(marsBot.hasColonyCubes).is.true;
       expect(marsBot.colonyCubePositions.size).to.eq(3);
     });
 
     it('Pioneer dealt at random on another map places colony cubes', () => {
       const {game, marsBot} = createGame({boardName: BoardName.THARSIS, randomMA: RandomMAOptionType.LIMITED, expansions: {colonies: true}});
       dealPioneer(game, marsBot);
-      expect(marsBot.hasColonyCubes).is.true;
+      expect(marsBot.colonyCubePositions.size).to.eq(3);
     });
 
     it('places no colony cubes without Colonies', () => {
       const {game, marsBot} = createGame({boardName: BoardName.THARSIS});
       dealPioneer(game, marsBot);
-      expect(marsBot.hasColonyCubes).is.false;
+      expect(marsBot.colonyCubePositions).is.empty;
     });
   });
 });

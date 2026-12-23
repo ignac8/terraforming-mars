@@ -1,6 +1,6 @@
-import {Tag} from '../../../common/cards/Tag';
-import {Resource} from '../../../common/Resource';
-import {TrackDefinition} from '../../../common/automa/AutomaTypes';
+import {Tag} from '@/common/cards/Tag';
+import {Resource} from '@/common/Resource';
+import {TrackDefinition} from '@/common/automa/AutomaTypes';
 
 const TRACK_BUILDING: TrackDefinition = {
   tags: [Tag.BUILDING],

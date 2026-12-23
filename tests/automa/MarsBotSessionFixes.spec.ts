@@ -1,16 +1,18 @@
 import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
+import {Player} from '../../src/server/Player';
 import {IGame} from '../../src/server/IGame';
 import {Game} from '../../src/server/Game';
 import {MarsBot} from '../../src/server/automa/MarsBot';
+import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 import {Visionary} from '../../src/server/awards/Visionary';
 import {Phase} from '../../src/common/Phase';
 import {Resource} from '../../src/common/Resource';
-import {MarsBotScoring} from '../../src/server/automa/MarsBotScoring';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
+import {CardName} from '../../src/common/cards/CardName';
 import {cast, inplaceRemove} from '../../src/common/utils/utils';
 import {GlobalParameter} from '../../src/common/GlobalParameter';
 import {Mayor} from '../../src/server/milestones/Mayor';
@@ -28,6 +30,7 @@ import {Random} from '../../src/common/utils/Random';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {setMarsBotRandom} from './MarsBotRandom';
 import {vpLine} from './vpLine';
+import {formatMessage} from '../TestingUtils';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -129,24 +132,6 @@ describe('MarsBotSessionFixes', () => {
     game.addCity(marsBot.player, spaces[0]);
 
     expect(marsBot.awardValue(landlord)).to.be.greaterThan(0);
-  });
-
-  it('getMcPerVP returns correct values', () => {
-    // Base game: max gen = 20, table entries are {maxGeneration: 20 - mcPerVP, mcPerVP}
-    // Entries: (12,8), (13,7), (14,6), (15,5), (16,4), (17,3), (18,2), (19,1)
-    // getMcPerVP finds first entry where generation <= maxGeneration
-
-    // Generation 12: before conversion window closes → first entry (12, 8) matches
-    expect(MarsBotScoring.getMcPerVP(12, false, BoardName.THARSIS)).to.eq(8);
-
-    // Generation 5: still within window (5 <= 12) → returns 8
-    expect(MarsBotScoring.getMcPerVP(5, false, BoardName.THARSIS)).to.eq(8);
-
-    // Generation 19: last entry (19, 1) matches → returns 1
-    expect(MarsBotScoring.getMcPerVP(19, false, BoardName.THARSIS)).to.eq(1);
-
-    // Generation 20: past all entries (20 > 19) → returns undefined
-    expect(MarsBotScoring.getMcPerVP(20, false, BoardName.THARSIS)).to.eq(undefined);
   });
 
   it('vpByGeneration populated', () => {
@@ -361,16 +346,11 @@ describe('MarsBotSessionFixes', () => {
     marsBot.neuralInstanceSpace = landSpace;
 
     marsBot.colonyCubePositions = new Set(['1:7', '1:10', '4:8']);
-    marsBot.hasColonyCubes = true;
 
     // Set corp state (simulate Rulebook B)
-    const {getAllMarsBotCorps} = require('../../src/server/automa/corps/MarsBotCorpRegistry');
-    const allCorps = getAllMarsBotCorps();
-    if (allCorps.length > 0) {
-      marsBot.corp = allCorps[0];
-      marsBot.trackCubePositions.set('0:5', {trackIndex: 0, position: 5, cubeType: 'white'});
-      marsBot.triggeredCubePositions.add('0:5');
-    }
+    marsBot.corp = MarsBotCorps.get(CardName.CREDICOR);
+    marsBot.trackCubePositions.set('0:5', {trackIndex: 0, position: 5, cubeType: 'white'});
+    marsBot.triggeredCubePositions.add('0:5');
 
     game.activePlayer = marsBot.player;
     game.claimedMilestones.push({player: marsBot.player, milestone: game.milestones[0]});
@@ -398,7 +378,6 @@ describe('MarsBotSessionFixes', () => {
     expect(rm.neuralInstanceSpace?.id).to.eq(landSpace.id);
     expect(rm.colonyCubePositions.size).to.eq(3);
     expect(rm.colonyCubePositions.has('1:7')).to.eq(true);
-    expect(rm.hasColonyCubes).to.eq(true);
     if (marsBot.corp) {
       expect(rm.corp?.name).to.eq(marsBot.corp.name);
       expect(rm.trackCubePositions.has('0:5')).to.eq(true);
@@ -410,8 +389,7 @@ describe('MarsBotSessionFixes', () => {
     const {game, marsBot} = createAutomaGame();
     // MarsBot should not have passed yet (has cards in action deck)
     expect(game.hasPassedThisActionPhase(marsBot.player)).to.be.false;
-    // allOtherPlayersHavePassed should return false for human (MarsBot hasn't passed)
-    expect(game.automaHooks!.allOtherPlayersHavePassed()).to.be.false;
+    expect((game.players[0] as Player)['allOtherPlayersHavePassed']()).to.be.false;
   });
 
   it('allOtherPlayersHavePassed returns true when MarsBot has passed', () => {
@@ -419,7 +397,7 @@ describe('MarsBotSessionFixes', () => {
     marsBot.actionDeck.cards = [];
     marsBot.takeTurn(); // This should mark MarsBot as passed
     expect(game.hasPassedThisActionPhase(marsBot.player)).to.be.true;
-    expect(game.automaHooks!.allOtherPlayersHavePassed()).to.be.true;
+    expect((game.players[0] as Player)['allOtherPlayersHavePassed']()).to.be.true;
   });
 
   it('Neural Instance not placed adjacent to ocean-reserved spaces', () => {
@@ -487,7 +465,7 @@ describe('MarsBotSessionFixes', () => {
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0);
 
     const logsBefore = game.gameLog.length;
-    marsBot.regressTrack(Resource.MEGACREDITS);
+    marsBot.player.production.add(Resource.MEGACREDITS, -1, {log: true});
     expect(game.gameLog.length).to.eq(logsBefore); // No log added
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0); // Still at 0
   });
@@ -498,7 +476,7 @@ describe('MarsBotSessionFixes', () => {
     marsBot.marsBotBoard.tracks[eventTrackIndex].advance(); // Move to 1
 
     const logsBefore = game.gameLog.length;
-    marsBot.regressTrack(Resource.MEGACREDITS);
+    marsBot.player.production.add(Resource.MEGACREDITS, -1, {log: true});
     expect(game.gameLog.length).to.eq(logsBefore + 1); // Log added
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0);
   });
@@ -586,8 +564,8 @@ describe('MarsBotSessionFixes', () => {
       const result = new RemoveResourcesFromCard(human, CardResource.MICROBE, 2, {source: 'opponents'}).execute();
 
       const options = cast(result, OrOptions).options;
-      expect(options.map((o) => o.title)).deep.eq([
-        'Remove 2 from MarsBot MC supply',
+      expect(options.map((o) => formatMessage(o.title))).deep.eq([
+        'Remove 2 M€ from bronze',
         'Remove 2 Microbe from MarsBot\'s Enceladus colony storage',
       ]);
       options[1].process({type: 'option'}, human);
@@ -648,16 +626,6 @@ describe('MarsBotSessionFixes', () => {
   it('hasAvailableTargets returns false without automa', () => {
     const [, player1] = testGame(2);
     expect(RemoveResourcesFromCard.hasAvailableTargets(player1, CardResource.ANIMAL)).to.be.false;
-  });
-
-  it('LawSuit hook triggered when removing resources from MarsBot', () => {
-    const {human, marsBot} = createAutomaGame();
-    marsBot.megacredits = 10;
-
-    marsBot.player.stock.add(Resource.STEEL, -2, {log: true, from: {player: human}});
-
-    // LawSuit tracks removingPlayers
-    expect(marsBot.player.removingPlayers).to.include(human.id);
   });
 
   it('vermin penalty is 0 when no cities', () => {
@@ -1024,7 +992,7 @@ describe('MarsBotVenusNext', () => {
       }
     }
 
-    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Visionary())).to.eq(2);
+    expect(marsBot.awardValue(new Visionary())).to.eq(2);
   });
 
   it('Visionary award uses lowest track without Venus', () => {
@@ -1036,7 +1004,7 @@ describe('MarsBotVenusNext', () => {
       }
     }
 
-    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Visionary())).to.eq(2);
+    expect(marsBot.awardValue(new Visionary())).to.eq(2);
   });
 
   it('Visionary Corporate Competition excludes Venus track', () => {

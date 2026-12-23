@@ -10,12 +10,12 @@ import {TileType} from '@/common/TileType';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {CorporateCompetition} from '@/server/automa/bonusCards/CorporateCompetition';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {NirgalEnterprisesMarsBot} from '@/server/automa/corps/prelude2/NirgalEnterprisesMarsBot';
 import {TerralabsResearchMarsBot} from '@/server/automa/corps/turmoil/TerralabsResearchMarsBot';
 import {Mine} from '@/server/cards/base/Mine';
 import {testGame} from '../TestGame';
-import {createAutomaGame, resetCorpRegistry} from './corps/CorpGame';
+import {createAutomaGame} from './corps/CorpGame';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
 
 function recorder(boardName: BoardName, generation: number) {
@@ -33,8 +33,6 @@ function track(marsBot: MarsBot, tag: Tag): number {
 }
 
 describe('MarsBotAmazonisRules', () => {
-  beforeEach(resetCorpRegistry);
-
   describe('Terralabs', () => {
     for (const run of [
       {boardName: BoardName.AMAZONIS_PLANITIA, generation: 9, expected: 1},
@@ -105,7 +103,7 @@ describe('MarsBotAmazonisRules', () => {
 
     it('funds an award rather than claim a milestone in generation 10', () => {
       const {game, marsBot} = amazonisGame();
-      marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
+      marsBot.corp = MarsBotCorps.get(CardName.NIRGAL_ENTERPRISES)!;
       for (const milestone of game.milestones) {
         milestone.marsBotCanClaim = () => true;
       }
@@ -123,7 +121,7 @@ describe('MarsBotAmazonisRules', () => {
 
     it('claims a milestone in generation 6 and funds no award', () => {
       const {game, marsBot} = amazonisGame();
-      marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
+      marsBot.corp = MarsBotCorps.get(CardName.NIRGAL_ENTERPRISES)!;
       for (const milestone of game.milestones) {
         milestone.marsBotCanClaim = () => true;
       }

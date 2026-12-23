@@ -85,14 +85,9 @@ export class MarsBotShippingBoard {
     }
   }
 
-  /**
-   * Removes resources from a storage area without triggering overflow, stopping at zero.
-   *
-   * Floater spending takes from Titan's storage area this way (rulebook C, p.4).
-   */
+  /** Removes resources from a storage area, stopping at zero. */
   public spend(colonyName: ColonyName, amount: number): void {
-    const current = this.storage.get(colonyName) ?? 0;
-    this.storage.set(colonyName, Math.max(0, current - amount));
+    this.storage.set(colonyName, Math.max(0, this.get(colonyName) - amount));
   }
 
   /** The resources in a colony tile's storage area. */
@@ -100,11 +95,11 @@ export class MarsBotShippingBoard {
     return this.storage.get(colonyName) ?? 0;
   }
 
-  public serialize(): Record<string, number> {
+  public serialize(): Partial<Record<ColonyName, number>> {
     return Object.fromEntries(this.storage);
   }
 
-  public restoreState(data: Record<string, number>): void {
-    this.storage = new Map(Object.entries(data).map(([k, v]) => [k as ColonyName, v as number]));
+  public restoreState(data: Partial<Record<ColonyName, number>>): void {
+    this.storage = new Map(Object.entries(data) as Array<[ColonyName, number]>);
   }
 }

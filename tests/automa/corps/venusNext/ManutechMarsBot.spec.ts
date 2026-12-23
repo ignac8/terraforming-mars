@@ -7,10 +7,10 @@ import {Game} from '@/server/Game';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {ManutechMarsBot} from '@/server/automa/corps/venusNext/ManutechMarsBot';
 import {testGame} from '../../../TestGame';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 
@@ -20,8 +20,6 @@ function createVenusGame(): MarsBot {
 }
 
 describe('ManutechMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('advances a track once more after #5 and #12 but not after another space', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -40,13 +38,13 @@ describe('ManutechMarsBot', () => {
   });
 
   it('has 16 black cubes, 2 on each of the 8 tracks, Venus included', () => {
-    const corp = getMarsBotCorp(CardName.MANUTECH)!;
+    const corp = MarsBotCorps.get(CardName.MANUTECH)!;
     expect(corp.trackCubes!.length).to.eq(16); // 8 tracks × 2 positions
   });
 
   for (let t = 0; t < 8; t++) {
     it('has black cubes at #5 and #12 on every track, Venus included: ' + JSON.stringify({trackIndex: t}), () => {
-      const corp = getMarsBotCorp(CardName.MANUTECH)!;
+      const corp = MarsBotCorps.get(CardName.MANUTECH)!;
       expect(corp.trackCubes).to.deep.include({trackIndex: t, position: 5, cubeType: 'black'});
       expect(corp.trackCubes).to.deep.include({trackIndex: t, position: 12, cubeType: 'black'});
     });
@@ -56,7 +54,7 @@ describe('ManutechMarsBot', () => {
     const {marsBot} = createAutomaGame();
     expect(marsBot.marsBotBoard.tracks).to.have.length(7);
 
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
 
     const venusCubes = [...marsBot.trackCubePositions.values()].filter((cube) => cube.trackIndex === 7);
     expect(venusCubes).is.empty;
@@ -65,15 +63,15 @@ describe('ManutechMarsBot', () => {
   it('places its reminder cubes on the Venus track with Venus Next', () => {
     const marsBot = createVenusGame();
 
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
 
-    expect(marsBot.hasCubeAt(7, 5)?.cubeType).to.eq('black');
-    expect(marsBot.hasCubeAt(7, 12)?.cubeType).to.eq('black');
+    expect(marsBot.trackCubePositions.get('7:5')?.cubeType).to.eq('black');
+    expect(marsBot.trackCubePositions.get('7:12')?.cubeType).to.eq('black');
   });
 
   it('advances the Venus track one more space when it reaches #5', () => {
     const marsBot = createVenusGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
     marsBot.marsBotBoard.tracks[7].position = 4;
 
     marsBot.advanceTrack(7);
@@ -84,7 +82,7 @@ describe('ManutechMarsBot', () => {
   // Our reading: the extra advance off the end of the Venus track is a Failed Action
   it('takes a Failed Action for the extra advance when Venus reaches #12, its last space', () => {
     const marsBot = createVenusGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
     marsBot.marsBotBoard.tracks[7].position = 11;
     const mc = marsBot.megacredits;
     const tr = marsBot.player.terraformRating;
@@ -98,13 +96,13 @@ describe('ManutechMarsBot', () => {
 
   it('a save from before the Venus cubes still loads and advances Venus at #5', () => {
     const marsBot = createVenusGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
     const serialized = marsBot.game.serialize();
     const state = serialized.automaState!;
     state.trackCubePositions = state.trackCubePositions!.filter((c) => c.trackIndex !== 7);
 
     const restored = Game.deserialize(serialized).automaHooks!.marsBot;
-    expect(restored.hasCubeAt(7, 5)).is.undefined;
+    expect(restored.trackCubePositions.get('7:5')).is.undefined;
     restored.marsBotBoard.tracks[7].position = 4;
     restored.advanceTrack(7);
 
@@ -113,7 +111,7 @@ describe('ManutechMarsBot', () => {
 
   it('reaching #5 advances the same track one more space', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
     marsBot.marsBotBoard.tracks[0].position = 4;
 
     marsBot.advanceTrack(0);
@@ -123,7 +121,7 @@ describe('ManutechMarsBot', () => {
 
   it('resolves the #5 space before advancing to #6 and resolving that', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
     marsBot.marsBotBoard.tracks[0].position = 4; // Building #5: tr2, #6: temperature
     const resolved: Array<string> = [];
     const resolveTrackAction = marsBot.turnResolver['resolveTrackAction'].bind(marsBot.turnResolver);
@@ -140,11 +138,11 @@ describe('ManutechMarsBot', () => {
 
   it('does not advance again when the track re-reaches #5 after a regression', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MANUTECH)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
     marsBot.marsBotBoard.tracks[0].position = 4;
     marsBot.advanceTrack(0);
-    marsBot.regressTrack(Resource.STEEL);
-    marsBot.regressTrack(Resource.STEEL);
+    marsBot.player.production.add(Resource.STEEL, -1);
+    marsBot.player.production.add(Resource.STEEL, -1);
     expect(marsBot.marsBotBoard.tracks[0].position).to.eq(4);
 
     marsBot.advanceTrack(0);

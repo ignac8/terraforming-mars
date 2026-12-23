@@ -6,7 +6,7 @@ import {ELYSIUM_MARSBOT_BOARD} from './ElysiumMarsBot';
 import {UTOPIA_PLANITIA_MARSBOT_BOARD} from './UtopiaPlanitiaMarsBot';
 import {VASTITAS_BOREALIS_MARSBOT_BOARD} from './VastitasBorealisMarsBot';
 import {TERRA_CIMMERIA_MARSBOT_BOARD} from './TerraCimmeriaMarsBot';
-import {AMAZONIS_PLANITIA_MARSBOT_BOARD} from './AmazonisPlanitiaMarsBot';
+import {AMAZONIS_PLANITIA_MARSBOT_BOARD} from '@/server/automa/boards/AmazonisPlanitiaMarsBot';
 
 /** The MarsBot board for each map, keyed by the map it ships with. */
 export const MARSBOT_BOARDS: Partial<Record<BoardName, ReadonlyArray<TrackDefinition>>> = {

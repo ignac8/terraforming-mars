@@ -1,18 +1,16 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {SagittaFrontierServicesMarsBot} from '@/server/automa/corps/prelude2/SagittaFrontierServicesMarsBot';
 import {ArtificialLake} from '@/server/cards/base/ArtificialLake';
 import {Asteroid} from '@/server/cards/base/Asteroid';
 import {IceCapMelting} from '@/server/cards/base/IceCapMelting';
 import {MicroMills} from '@/server/cards/base/MicroMills';
-import {createAutomaGame, fakeCard, resetCorpRegistry, setupWithAndWithoutEffect} from '../CorpGame';
+import {createAutomaGame, fakeCard, setupWithAndWithoutEffect} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('SagittaFrontierServicesMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('gains 8 M€ at setup', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -34,7 +32,7 @@ describe('SagittaFrontierServicesMarsBot', () => {
 
   it('gains 8 M€ on setup', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SAGITTA_FRONTIER_SERVICES)!;
+    const corp = MarsBotCorps.get(CardName.SAGITTA_FRONTIER_SERVICES)!;
     const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
     expect(marsBot.megacredits).to.eq(mcBefore + 8);
@@ -42,7 +40,7 @@ describe('SagittaFrontierServicesMarsBot', () => {
 
   it('gains extra 5 M€ for tagless cards', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SAGITTA_FRONTIER_SERVICES)!;
+    const corp = MarsBotCorps.get(CardName.SAGITTA_FRONTIER_SERVICES)!;
     marsBot.setCorpAndSetup(corp);
     const mcBefore = marsBot.megacredits;
     corp.onProjectCardResolved!(marsBot, fakeCard('Tagless', {cost: 5}));
@@ -51,7 +49,7 @@ describe('SagittaFrontierServicesMarsBot', () => {
 
   it('pays 10 M€ in all for a tagless card MarsBot plays', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SAGITTA_FRONTIER_SERVICES)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SAGITTA_FRONTIER_SERVICES)!);
     const mcBefore = marsBot.megacredits;
     marsBot.resolveProjectCard(new MicroMills());
     expect(marsBot.megacredits).to.eq(mcBefore + 10);
@@ -60,7 +58,7 @@ describe('SagittaFrontierServicesMarsBot', () => {
   // Our reading: the tagless card pays double whatever the Failed Action pays (3 M€ on Easy)
   it('pays double the Easy Failed Action for a tagless card', () => {
     const {marsBot} = createAutomaGame({automaDifficulty: 'easy'});
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SAGITTA_FRONTIER_SERVICES)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SAGITTA_FRONTIER_SERVICES)!);
     const mcBefore = marsBot.megacredits;
     marsBot.resolveProjectCard(new MicroMills());
     expect(marsBot.megacredits).to.eq(mcBefore + 6);
@@ -68,7 +66,7 @@ describe('SagittaFrontierServicesMarsBot', () => {
 
   it('counts the Event tag, so an event with no printed tags pays 1 M€', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SAGITTA_FRONTIER_SERVICES)!;
+    const corp = MarsBotCorps.get(CardName.SAGITTA_FRONTIER_SERVICES)!;
     marsBot.setCorpAndSetup(corp);
     const mcBefore = marsBot.megacredits;
     corp.onProjectCardResolved!(marsBot, new IceCapMelting());
@@ -77,7 +75,7 @@ describe('SagittaFrontierServicesMarsBot', () => {
 
   it('gains 1 M€ for 1-tag cards', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SAGITTA_FRONTIER_SERVICES)!;
+    const corp = MarsBotCorps.get(CardName.SAGITTA_FRONTIER_SERVICES)!;
     marsBot.setCorpAndSetup(corp);
     const mcBefore = marsBot.megacredits;
     corp.onProjectCardResolved!(marsBot, fakeCard('OneTag', {tags: [Tag.BUILDING], cost: 5}));

@@ -37,6 +37,7 @@
   color: #aaa;
   font-style: italic;
   margin-bottom: 6px;
+  contain: inline-size;
 }
 .marsbot-vp-sources {
   display: flex;
@@ -45,6 +46,8 @@
   font-size: 12px;
   color: #aaa;
   margin-bottom: 8px;
+  // Wraps to the tracks' width instead of widening the overview (and so both rows).
+  contain: inline-size;
 }
 .marsbot-vp-source b {
   color: @text_main;
@@ -123,9 +126,10 @@
   border-color: #fff;
   box-shadow: inset 0 0 0 2px #fff;
 }
+// The light outline keeps a black cube visible on the dark board.
 .marsbot-square.cube-black {
-  border-color: #000;
-  box-shadow: inset 0 0 0 2px #000;
+  border-color: #c8c8c8;
+  box-shadow: inset 0 0 0 3px #000;
 }
 .marsbot-square.cube-credit {
   border-color: #ffcc64;
@@ -137,13 +141,24 @@
 .marsbot-square.filled.cube-black {
   background: #000;
 }
+// A colony cube can share a space with a corp's cube: a white ring around a black one.
+.marsbot-square.cube-white.cube-black {
+  border-color: #fff;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #000;
+}
+.marsbot-square.filled.cube-white.cube-black {
+  background: #7b79e0;
+}
 .marsbot-square.filled.cube-credit {
   background: #d4a017;
 }
 .marsbot-action-icon {
   width: 19px;
   height: 19px;
-  background: center / contain no-repeat;
+  // Longhands, so that the tag classes of cards.less keep their image.
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
   opacity: 0.55;
   display: flex;
   align-items: center;
@@ -187,13 +202,6 @@
 .marsbot-square.filled .marsbot-action-icon--award {
   color: @grey_900;
 }
-@marsbot-tags: building, space, science, power, earth, jovian, venus, plant, microbe, animal, city, event, wild;
-each(@marsbot-tags, {
-  .marsbot-action-icon--tag-@{value} {
-    background-image: url("assets/tags/@{value}.png");
-    border-radius: @radius_circle;
-  }
-});
 .marsbot-shipping-board {
   display: flex;
   flex-wrap: wrap;
@@ -202,17 +210,14 @@ each(@marsbot-tags, {
   margin-top: 10px;
   font-size: 14px;
   color: #ccc;
+  // Wraps to the tracks' width instead of widening the overview (and so both rows).
+  contain: inline-size;
 }
 .marsbot-shipping-board-title {
   font-size: 12px;
   color: #aaa;
   text-transform: uppercase;
   letter-spacing: 1px;
-}
-.marsbot-shipping-areas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
 }
 .marsbot-shipping-area b {
   color: #ffcc64;
@@ -253,8 +258,8 @@ each(@marsbot-tags, {
 }
 
 // With MarsBot in the game, the overview is as wide as its widest row and every row fills it,
-// so the human's row and MarsBot's row line up, also when upstream wraps them below 1740px.
-// The doubled class outranks upstream's `.players-overview .player-info` whatever the import order.
+// so the human's row and MarsBot's row line up, also when players_overview.less wraps them below 1740px.
+// The doubled class outranks `.players-overview .player-info` of players_overview.less whatever the import order.
 .players-overview.players-overview--marsbot {
   width: fit-content;
   max-width: 100%;
@@ -262,12 +267,7 @@ each(@marsbot-tags, {
 .players-overview.players-overview--marsbot > .player-info {
   width: auto;
 }
-// The panel's text lines wrap to the tracks' width instead of widening the overview (and so both rows).
-.marsbot-corp-desc,
-.marsbot-vp-sources,
-.marsbot-shipping-board {
-  contain: inline-size;
-}
+// The other players' box wraps to the rows' width instead of widening the overview.
 .players-overview.players-overview--marsbot > .other-player {
   contain: inline-size;
 }

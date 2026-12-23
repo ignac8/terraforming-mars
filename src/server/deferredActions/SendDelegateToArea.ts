@@ -57,8 +57,7 @@ export class SendDelegateToArea extends DeferredAction {
     if (availableParties.length === 0) {
       return undefined;
     }
-    // Never send, log or count more delegates than the player has in reserve. Replacing also takes
-    // the incoming delegate from the player's reserve.
+    // Never sends, logs or counts more delegates than the reserve holds
     const numDelegateToSend = Math.min(this.options.count ?? 1, this.turmoil.delegateReserve.get(this.player));
     if (numDelegateToSend === 0) {
       return undefined;

@@ -22,7 +22,7 @@ import {Founder} from '../../src/server/awards/modular/Founder';
 import {Suburbian} from '../../src/server/awards/modular/Suburbian';
 import {Highlander} from '../../src/server/awards/modular/Highlander';
 import {CardName} from '../../src/common/cards/CardName';
-import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 
 type Pred = (space: Space) => boolean;
 
@@ -447,7 +447,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('does not charge M€ for an ocean its corporation swallows', () => {
-      s.marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
+      s.marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PRISTAR)!);
       s.marsBot.setCorpState('whiteCubeOnCard', 1);
       s.marsBot.megacredits = 10;
       const tr = s.marsBot.player.terraformRating;
@@ -616,7 +616,7 @@ describe('MarsBot special placement hexes', () => {
     });
 
     it('does not charge M€ for a temperature raise its corporation swallows', () => {
-      s.marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
+      s.marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PRISTAR)!);
       s.marsBot.setCorpState('whiteCubeOnCard', 1);
       s.marsBot.megacredits = 6;
       const temperature = s.game.getTemperature();

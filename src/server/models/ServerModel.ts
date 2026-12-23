@@ -228,11 +228,8 @@ export class Server {
           color: player.color,
           score: scorer.get(player),
         }));
-        if (game.automaHooks !== undefined && game.marsBotPlayer !== undefined) {
-          scores.push({
-            color: game.marsBotPlayer.color,
-            score: game.automaHooks.getMarsBotAwardScore(award),
-          });
+        if (game.marsBotPlayer !== undefined) {
+          scores.push({color: game.marsBotPlayer.color, score: scorer.get(game.marsBotPlayer)});
         }
       }
 
@@ -530,11 +527,11 @@ export class Server {
       twoCorpsVariant: options.twoCorpsVariant,
       undoOption: options.undoOption,
       automa: options.automa,
+      automaNoGenerationLimit: options.automaNoGenerationLimit ?? false,
       automaDifficulty: options.automaDifficulty,
       automaCorpOption: options.automaCorpOption,
       automaTurmoilTRReduction: options.automaTurmoilTRReduction ?? 10,
       automaTurmoilSetupDelegates: options.automaTurmoilSetupDelegates ?? 0,
-      automaNoGenerationLimit: options.automaNoGenerationLimit ?? false,
       automaColonyVP: options.automaColonyVP ?? false,
       automaFinalGreeneryNoCorpEffects: options.automaFinalGreeneryNoCorpEffects ?? false,
 

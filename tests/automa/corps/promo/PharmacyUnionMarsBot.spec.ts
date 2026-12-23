@@ -1,17 +1,15 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {PharmacyUnionMarsBot} from '@/server/automa/corps/promo/PharmacyUnionMarsBot';
 import {ArchaeBacteria} from '@/server/cards/base/ArchaeBacteria';
 import {Asteroid} from '@/server/cards/base/Asteroid';
 import {SearchForLife} from '@/server/cards/base/SearchForLife';
-import {createAutomaGame, fakeCard, resetCorpRegistry, setupWithAndWithoutEffect} from '../CorpGame';
+import {createAutomaGame, fakeCard, setupWithAndWithoutEffect} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('PharmacyUnionMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The Setup box (rulebook B p.1). A microbe card the player plays costs it 4 M€, Preludes included (rulebook B p.4)
   it('swaps Meteor Shower for a science card, raises its TR for science cards, and loses 4 M€ for the microbe cards the player plays', () => {
     const {marsBot, calls} = recordingMarsBot({megacredits: 6});
@@ -34,7 +32,7 @@ describe('PharmacyUnionMarsBot', () => {
 
   it('science card played → TR +1', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.PHARMACY_UNION)!;
+    const corp = MarsBotCorps.get(CardName.PHARMACY_UNION)!;
     marsBot.setCorpAndSetup(corp);
     const trBefore = marsBot.player.terraformRating;
     corp.onProjectCardResolved!(marsBot, fakeCard('SciCard', {tags: [Tag.SCIENCE], cost: 10}));
@@ -43,7 +41,7 @@ describe('PharmacyUnionMarsBot', () => {
 
   it('human microbe card → lose 4 M€', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.PHARMACY_UNION)!;
+    const corp = MarsBotCorps.get(CardName.PHARMACY_UNION)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.megacredits = 10;
     corp.onHumanCardPlayed!(marsBot, fakeCard('MicrobeCard', {tags: [Tag.MICROBE], cost: 5}));

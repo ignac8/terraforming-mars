@@ -27,5 +27,6 @@ describe('PlayerInputTitle', () => {
       },
     });
     expect(wrapper.text()).eq('Steal from MarsBot');
+    expect(wrapper.find('.log-player').classes()).contains('player-bg-color-bronze');
   });
 });

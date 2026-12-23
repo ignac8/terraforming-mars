@@ -4,7 +4,7 @@ import {Phase} from '@/common/Phase';
 import {cast, toName} from '@/common/utils/utils';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
@@ -123,7 +123,7 @@ describe('MarsBot initial draft', () => {
   it("drafts by the revealed corporation's priority", () => {
     const game = setup({automaCorpOption: true});
     const marsBot = game.automaHooks!.marsBot;
-    marsBot.revealCorp(getMarsBotCorp(CardName.CREDICOR)!);
+    marsBot.revealCorp(MarsBotCorps.get(CardName.CREDICOR)!);
     // The player's hand less one card is MarsBot's next hand.
     const passed = cast(game.players[0].getWaitingFor(), SelectCard<IProjectCard>).cards.slice(1);
 

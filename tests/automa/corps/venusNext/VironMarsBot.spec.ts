@@ -1,17 +1,15 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {VironMarsBot} from '@/server/automa/corps/venusNext/VironMarsBot';
 import {Asteroid} from '@/server/cards/base/Asteroid';
 import {Birds} from '@/server/cards/base/Birds';
 import {Decomposers} from '@/server/cards/base/Decomposers';
 import {MarsUniversity} from '@/server/cards/base/MarsUniversity';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('VironMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // A blue card with a red arrow is an active card with an action
   it('adds a floater and scores a VP for each active card with an action', () => {
     const {marsBot, calls} = recordingMarsBot();
@@ -26,7 +24,7 @@ describe('VironMarsBot', () => {
 
   it('gains a floater and counts the card only for active cards with an action', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.VIRON)!;
+    const corp = MarsBotCorps.get(CardName.VIRON)!;
     marsBot.setCorpAndSetup(corp);
     corp.onProjectCardResolved!(marsBot, new Birds());
     expect(marsBot.floaters).to.eq(1);
@@ -41,7 +39,7 @@ describe('VironMarsBot', () => {
 
   it('vpBonus returns action card count', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.VIRON)!;
+    const corp = MarsBotCorps.get(CardName.VIRON)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.corpSpecificState.set('actionCardsPlayed', 5);
     expect(corp.vpBonus!(marsBot)).to.eq(5);

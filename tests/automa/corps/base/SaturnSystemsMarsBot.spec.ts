@@ -1,15 +1,13 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {SaturnSystemsMarsBot} from '@/server/automa/corps/base/SaturnSystemsMarsBot';
 import {newProjectCard} from '@/server/createCard';
-import {createAutomaGame, fakeCard, resetCorpRegistry, setupWithAndWithoutEffect} from '../CorpGame';
+import {createAutomaGame, fakeCard, setupWithAndWithoutEffect} from '../CorpGame';
 import {TRACK, recordingMarsBot} from '../RecordingMarsBot';
 
 describe('SaturnSystemsMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // A Jovian card of either side (rulebook B p.4)
   for (const run of [
     {cardName: CardName.ASTEROID_MINING, expected: [`advanceTrack(${TRACK.event})`]},
@@ -33,18 +31,18 @@ describe('SaturnSystemsMarsBot', () => {
   }
 
   it('has Jovian > Space draft priority', () => {
-    const corp = getMarsBotCorp(CardName.SATURN_SYSTEMS)!;
+    const corp = MarsBotCorps.get(CardName.SATURN_SYSTEMS)!;
     expect(corp.draftPriority).to.deep.eq({type: 'tags', tags: [Tag.JOVIAN, Tag.SPACE]});
   });
 
   it('has 4 starting tags (Jovian + 3 Space)', () => {
-    const corp = getMarsBotCorp(CardName.SATURN_SYSTEMS)!;
+    const corp = MarsBotCorps.get(CardName.SATURN_SYSTEMS)!;
     expect(corp.tags).to.deep.eq([Tag.JOVIAN, Tag.SPACE, Tag.SPACE, Tag.SPACE]);
   });
 
   it('advances event track when Jovian card resolved', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SATURN_SYSTEMS)!;
+    const corp = MarsBotCorps.get(CardName.SATURN_SYSTEMS)!;
     marsBot.setCorpAndSetup(corp);
 
     const eventTrackBefore = marsBot.marsBotBoard.tracks[2].position; // Event = track 3
@@ -55,7 +53,7 @@ describe('SaturnSystemsMarsBot', () => {
 
   it('advances event track when human plays Jovian card', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SATURN_SYSTEMS)!;
+    const corp = MarsBotCorps.get(CardName.SATURN_SYSTEMS)!;
     marsBot.setCorpAndSetup(corp);
 
     const eventTrackBefore = marsBot.marsBotBoard.tracks[2].position;
@@ -65,7 +63,7 @@ describe('SaturnSystemsMarsBot', () => {
 
   it('does NOT advance event track for non-Jovian cards', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SATURN_SYSTEMS)!;
+    const corp = MarsBotCorps.get(CardName.SATURN_SYSTEMS)!;
     marsBot.setCorpAndSetup(corp);
 
     const eventTrackBefore = marsBot.marsBotBoard.tracks[2].position;

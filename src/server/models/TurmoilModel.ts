@@ -23,7 +23,8 @@ export function getTurmoilModel(game: IGame): TurmoilModel | undefined {
   const lobby: Array<Color> = [];
   turmoil.delegateReserve.forEachMultiplicity((count, delegate) => {
     const color = delegateColor(delegate);
-    if (delegate !== 'NEUTRAL') {
+    // MarsBot never has a delegate in the lobby (rulebook C, p.7).
+    if (delegate !== 'NEUTRAL' && !delegate.isMarsBot) {
       if (!turmoil.usedFreeDelegateAction.has(delegate)) {
         count--;
         lobby.push(color);

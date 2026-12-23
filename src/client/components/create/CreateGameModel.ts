@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import {CardName} from '@/common/cards/CardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {GameId} from '@/common/Types';
@@ -65,7 +66,7 @@ export type CreateGameModel = {
   keepReplacedCards: boolean;
   undoOption: boolean;
   automa: boolean;
-  automaDifficulty: 'easy' | 'normal' | 'hard' | 'brutal';
+  automaDifficulty: DifficultyLevel;
   automaCorpOption: boolean;
   automaTurmoilTRReduction: 7 | 10;
   automaTurmoilSetupDelegates: 0 | 1 | 2;

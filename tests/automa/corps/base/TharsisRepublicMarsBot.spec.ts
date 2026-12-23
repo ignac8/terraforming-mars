@@ -1,14 +1,12 @@
 import {expect} from 'chai';
 import {TileType} from '@/common/TileType';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {TharsisRepublicMarsBot} from '@/server/automa/corps/base/TharsisRepublicMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot} from '../RecordingMarsBot';
 
 describe('TharsisRepublicMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The Setup box (rulebook B p.1)
   it('places a city at setup', () => {
     const {marsBot, calls} = recordingMarsBot();
@@ -35,7 +33,7 @@ describe('TharsisRepublicMarsBot', () => {
 
   it('gains 2 M€ when any city placed', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.THARSIS_REPUBLIC)!;
+    const corp = MarsBotCorps.get(CardName.THARSIS_REPUBLIC)!;
     marsBot.setCorpAndSetup(corp);
     const mcBefore = marsBot.megacredits;
     corp.onTilePlaced!(marsBot, false, TileType.CITY, marsBot.game.board.spaces[0]);
@@ -44,7 +42,7 @@ describe('TharsisRepublicMarsBot', () => {
 
   it('advances event track when MarsBot places city, without the 2 M€', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.THARSIS_REPUBLIC)!;
+    const corp = MarsBotCorps.get(CardName.THARSIS_REPUBLIC)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.turnResolver.advanceTrack = (i) => {
       marsBot.marsBotBoard.tracks[i].position++;
@@ -59,7 +57,7 @@ describe('TharsisRepublicMarsBot', () => {
 
   it('does not trigger on greenery placement', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.THARSIS_REPUBLIC)!;
+    const corp = MarsBotCorps.get(CardName.THARSIS_REPUBLIC)!;
     marsBot.setCorpAndSetup(corp);
     const mcBefore = marsBot.megacredits;
     corp.onTilePlaced!(marsBot, false, TileType.GREENERY, marsBot.game.board.spaces[0]);

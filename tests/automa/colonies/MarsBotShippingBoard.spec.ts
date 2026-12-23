@@ -186,7 +186,7 @@ describe('MarsBotShippingBoard', () => {
       expect(state.shippingBoard).to.not.be.undefined;
 
       const marsBot2 = getMarsBot(game); // Fresh ref from same game
-      marsBot2.shippingBoard = new MarsBotShippingBoard(marsBot2);
+      marsBot2.shippingBoard.storage.clear();
       marsBot2.restoreState(state);
 
       expect(marsBot2.shippingBoard.get(ColonyName.CERES)).to.eq(3);

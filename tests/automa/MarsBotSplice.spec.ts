@@ -18,7 +18,7 @@ import {SulphurEatingBacteria} from '../../src/server/cards/venusNext/SulphurEat
 import {OrOptions} from '../../src/server/inputs/OrOptions';
 import {MarsBotCorpResolver} from '../../src/server/automa/corps/MarsBotCorpResolver';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
-import {getAllMarsBotCorps, getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 import {CorporateCompetition} from '../../src/server/automa/bonusCards/CorporateCompetition';
 import {runAllActions} from '../TestingUtils';
 import {cast} from '../../src/common/utils/utils';
@@ -66,7 +66,7 @@ describe("MarsBot and the player's Splice", () => {
   });
 
   it("pays 2 M€ for MarsBot's microbe starting tag", () => {
-    const recyclon = getAllMarsBotCorps().find((corp) => corp.name === CardName.RECYCLON)!;
+    const recyclon = MarsBotCorps.get(CardName.RECYCLON)!;
     MarsBotCorpResolver.setupCorp(recyclon, marsBot);
     runAllActions(game);
 
@@ -193,7 +193,7 @@ describe("MarsBot and the player's Pharmacy Union", () => {
 
   it("does not resolve MarsBot's own corp when a colony storage overflow advances a track (BGG 3535330)", () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.ARKLIGHT)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.ARKLIGHT)!);
     const mc = marsBot.megacredits;
 
     marsBot.shippingBoard.add(ColonyName.GANYMEDE, 5);

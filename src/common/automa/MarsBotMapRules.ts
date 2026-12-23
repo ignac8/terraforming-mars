@@ -1,6 +1,6 @@
-import {BoardName} from '../boards/BoardName';
+import {BoardName} from '@/common/boards/BoardName';
 
-/** MarsBot's rule differences on one map, as offsets from the standard maps. */
+/** The differences in MarsBot's rules on one map, as offsets from the standard maps. */
 export type MarsBotMapRules = {
   /** Generations added to MarsBot's generation limit. */
   readonly extraGenerations: number;

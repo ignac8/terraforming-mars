@@ -6,12 +6,12 @@ import {SpaceType} from '@/common/boards/SpaceType';
 import {CardName} from '@/common/cards/CardName';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {PhilaresMarsBot} from '@/server/automa/corps/promo/PhilaresMarsBot';
 import {Space} from '@/server/boards/Space';
 import {testGame} from '../../../TestGame';
 import {TestPlayer} from '../../../TestPlayer';
-import {AutomaGame, createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {AutomaGame, createAutomaGame} from '../CorpGame';
 import {RecordingMarsBot, recordingMarsBot} from '../RecordingMarsBot';
 
 type Sides = RecordingMarsBot & {botPlayer: TestPlayer, human: TestPlayer};
@@ -54,14 +54,12 @@ function quietSpace(game: IGame, marsBot: MarsBot): Space {
 
 function createPhilaresGame(): AutomaGame {
   const {game, human, marsBot} = createAutomaGame();
-  marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PHILARES)!);
+  marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PHILARES)!);
   marsBot.setCorpState('scienceResources', 0);
   return {game, human, marsBot};
 }
 
 describe('PhilaresMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('places a greenery, resolves Local Neural Instance and starts with one science resource', () => {
     const {marsBot, calls, corpState} = sides();
 
@@ -119,7 +117,7 @@ describe('PhilaresMarsBot', () => {
     const {game, marsBot} = createAutomaGame();
     marsBot.addBonusCardToActionDeck(BonusCardName.LOCAL_NEURAL_INSTANCE);
 
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PHILARES)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PHILARES)!);
 
     expect(game.board.getGreeneries(marsBot.player)).has.length(1);
     expect(marsBot.neuralInstanceSpace?.tile?.tileType).to.eq(TileType.NEURAL_INSTANCE);

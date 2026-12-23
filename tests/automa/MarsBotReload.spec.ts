@@ -22,7 +22,7 @@ import {Greenhouses} from '../../src/server/cards/base/Greenhouses';
 import {Tag} from '../../src/common/cards/Tag';
 import {loadSandboxGame} from '../../src/server/replay/sandbox';
 import {Thermalist} from '../../src/server/awards/Thermalist';
-import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 import {Mine} from '../../src/server/cards/base/Mine';
 import {Tardigrades} from '../../src/server/cards/base/Tardigrades';
 import {InvasiveSpecies} from '../../src/server/automa/bonusCards/InvasiveSpecies';
@@ -101,7 +101,7 @@ describe('MarsBotReload', () => {
   // The bot player is rebuilt on load and saves hold no ocean bonus, so saves from before Lakefront set it load the same way
   it("keeps Lakefront Resorts' 3 M€ per adjacent ocean across a reload", () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.LAKEFRONT_RESORTS)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.LAKEFRONT_RESORTS)!);
     expect(marsBot.player.oceanBonus).to.eq(3);
 
     const restored = Game.deserialize(game.serialize());
@@ -111,7 +111,7 @@ describe('MarsBotReload', () => {
 
   it('keeps the usual 2 M€ per adjacent ocean across a reload without Lakefront Resorts', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PRISTAR)!);
 
     const restored = Game.deserialize(game.serialize());
 
@@ -414,4 +414,14 @@ describe('MarsBotReload', () => {
       expect(cards(marsBot.bonusDeck.discardPile)).deep.eq([ResearchAndDevelopment, ExpeditedConstruction, Tardigrades]);
     });
   }
+
+  it("drops the corporation's action deck card from the bonus deck of an older save", () => {
+    const [game] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
+    const marsBot = game.automaHooks!.marsBot;
+    const bonusDeck = {drawPile: [BonusCardName.METEOR_SHOWER], discardPile: [BonusCardName.DO_IT_RIGHT, BonusCardName.OVERACHIEVEMENT]};
+
+    marsBot.restoreState({...marsBot.serialize(), corpId: CardName.INVENTRIX, bonusDeck});
+
+    expect(marsBot.serialize().bonusDeck).deep.eq({drawPile: [BonusCardName.METEOR_SHOWER], discardPile: [BonusCardName.OVERACHIEVEMENT]});
+  });
 });

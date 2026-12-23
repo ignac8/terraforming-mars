@@ -36,7 +36,8 @@ function emptyLayout(): Array<TrackAction | undefined> {
 }
 
 function makeResolver(game: IGame, boardData: ReadonlyArray<TrackDefinition>, difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal') {
-  const marsBot = new MarsBot(game, boardData, difficulty, new SeededRandom(0));
+  Object.assign(game.gameOptions, {automaDifficulty: difficulty});
+  const marsBot = new MarsBot(game, boardData, new SeededRandom(0));
   return {marsBot, board: marsBot.marsBotBoard, resolver: marsBot.turnResolver};
 }
 
@@ -313,24 +314,6 @@ describe('MarsBot Rules Compliance', () => {
       expect(actual).deep.eq(run.expected);
     });
   }
-
-  describe('Rule 2.9: MarsBot skips production', () => {
-    it('MarsBot MC supply unchanged during production', () => {
-      const {marsBot} = createAutomaGame();
-      marsBot.megacredits = 15;
-      marsBot.runProductionPhase();
-      expect(marsBot.megacredits).to.eq(15);
-    });
-
-    it('MarsBot TR does not add MC during production', () => {
-      const {marsBot} = createAutomaGame();
-      const mcBefore = marsBot.player.megaCredits;
-      marsBot.player.setTerraformRating(30);
-      marsBot.runProductionPhase();
-      // Normal production would add TR to M€, but MarsBot skips
-      expect(marsBot.player.megaCredits).to.eq(mcBefore);
-    });
-  });
 
   describe('Rule 2.4: MarsBot plays one card per turn', () => {
     it('action deck decreases after takeTurn', () => {

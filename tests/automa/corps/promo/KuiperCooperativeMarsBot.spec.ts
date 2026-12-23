@@ -1,13 +1,10 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {KuiperCooperativeMarsBot} from '@/server/automa/corps/promo/KuiperCooperativeMarsBot';
-import {resetCorpRegistry} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('KuiperCooperativeMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {cube: 'white', expected: ['raiseTemperature(1)']},
     {cube: 'black', expected: ['placeOcean()']},
@@ -33,7 +30,7 @@ describe('KuiperCooperativeMarsBot', () => {
   });
 
   it('white cube raises temperature, black cube places ocean', () => {
-    const corp = getMarsBotCorp(CardName.KUIPER_COOPERATIVE)!;
+    const corp = MarsBotCorps.get(CardName.KUIPER_COOPERATIVE)!;
     const whiteCubes = corp.trackCubes!.filter((cube) => cube.cubeType === 'white');
     const blackCubes = corp.trackCubes!.filter((cube) => cube.cubeType === 'black');
     expect(whiteCubes).to.have.length(3);

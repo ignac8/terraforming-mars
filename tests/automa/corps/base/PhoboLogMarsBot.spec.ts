@@ -1,14 +1,11 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {PhoboLogMarsBot} from '@/server/automa/corps/base/PhoboLogMarsBot';
-import {resetCorpRegistry} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('PhoboLogMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The Setup box (rulebook B p.1)
   it('adds 2 space cards to the bonus deck at setup', () => {
     const {marsBot, calls} = recordingMarsBot();
@@ -29,7 +26,7 @@ describe('PhoboLogMarsBot', () => {
   });
 
   it('has 4 white cubes on space track', () => {
-    const corp = getMarsBotCorp(CardName.PHOBOLOG)!;
+    const corp = MarsBotCorps.get(CardName.PHOBOLOG)!;
     expect(corp.trackCubes).to.have.length(4);
     for (const cube of corp.trackCubes!) {
       expect(cube).to.deep.include({trackIndex: 1, cubeType: 'white'});
@@ -37,7 +34,7 @@ describe('PhoboLogMarsBot', () => {
   });
 
   it('has Space starting tag', () => {
-    const corp = getMarsBotCorp(CardName.PHOBOLOG)!;
+    const corp = MarsBotCorps.get(CardName.PHOBOLOG)!;
     expect(corp.tags).to.deep.eq([Tag.SPACE]);
   });
 });

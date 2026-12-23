@@ -34,7 +34,7 @@ export abstract class Draft {
   /** Called when all cards are drafted. */
   protected abstract endRound(): void;
 
-  /** Everybody who drafts, in seat order. MarsBot sits last, and picks as soon as it gets a hand. */
+  /** Everybody who drafts, in seat order. MarsBot sits last. */
   protected get drafters(): ReadonlyArray<IPlayer> {
     return this.game.playersPlusMarsBot;
   }
@@ -81,7 +81,8 @@ export abstract class Draft {
 
     for (const [player, draftHand] of zip(this.drafters, arrays)) {
       player.draftHand = draftHand;
-      if (player === this.game.marsBotPlayer) {
+      if (player.isMarsBot) {
+        // MarsBot picks as soon as it gets a hand.
         if (this.type === 'standard') {
           this.game.automaHooks?.pickResearchDraftCard();
         } else {
@@ -142,18 +143,12 @@ export abstract class Draft {
 
   /** The player this player is taking their cards from when everybody passes their draft hands */
   private takingFrom(player: IPlayer): IPlayer {
-    return this.drafterAt(player, this.passDirection() === 'after' ? -1 : 1);
+    return this.passDirection() === 'after' ? this.game.getPlayerBefore(player) : this.game.getPlayerAfter(player);
   }
 
   /** The player this player is giving their cards to when everybody passes their draft hands */
   private givingTo(player: IPlayer): IPlayer {
-    return this.drafterAt(player, this.passDirection() === 'after' ? 1 : -1);
-  }
-
-  /** The drafter `offset` seats after `player`, going around the table. */
-  private drafterAt(player: IPlayer, offset: 1 | -1): IPlayer {
-    const drafters = this.drafters;
-    return drafters[(drafters.indexOf(player) + offset + drafters.length) % drafters.length];
+    return this.passDirection() === 'after' ? this.game.getPlayerAfter(player) : this.game.getPlayerBefore(player);
   }
 
   /**
@@ -244,7 +239,7 @@ export abstract class Draft {
     for (const player of this.drafters) {
       const lastCards = copyAndEmpty(this.takingFrom(player).draftHand);
       player.draftedCards.push(...lastCards);
-      if (player === this.game.marsBotPlayer && this.type === 'standard') {
+      if (player.isMarsBot && this.type === 'standard') {
         this.game.automaHooks?.logResearchDraftPicks(lastCards);
       }
       player.needsToDraft = undefined;
@@ -373,7 +368,7 @@ class PreludeDraft extends Draft {
   }
 
   override draw(player: IPlayer) {
-    if (player === this.game.marsBotPlayer) {
+    if (player.isMarsBot) {
       // MarsBot plays no preludes, so it is dealt a hand only for the draft.
       return this.game.preludeDeck.drawN(this.game, this.game.players[0].dealtPreludeCards.length);
     }

@@ -13,7 +13,7 @@ import {SearchForLife} from '@/server/cards/base/SearchForLife';
 import {Tardigrades} from '@/server/cards/base/Tardigrades';
 import {cardsFromJSON} from '@/server/createCard';
 import {fakeCard} from '../../TestingUtils';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {TRACK, recordingMarsBot} from '../corps/RecordingMarsBot';
 
 /** A bot with its energy track at `energy` and `topCards` on top of the project deck, the first one on top. */
@@ -39,8 +39,6 @@ function hyperlinkGame(energy: number, topCards: Array<IProjectCard>) {
 }
 
 describe('InterfaceHyperlink', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {
       energy: 4,

@@ -1,17 +1,15 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {ThorgateMarsBot} from '@/server/automa/corps/base/ThorgateMarsBot';
 import {Asteroid} from '@/server/cards/base/Asteroid';
 import {PowerPlant} from '@/server/cards/base/PowerPlant';
 import {SolarWindPower} from '@/server/cards/base/SolarWindPower';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('ThorgateMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The Setup box (rulebook B p.1)
   it('gains 10 M€ at setup', () => {
     const {marsBot, calls} = recordingMarsBot();
@@ -32,7 +30,7 @@ describe('ThorgateMarsBot', () => {
   });
 
   it('has 4 white cubes on energy track', () => {
-    const corp = getMarsBotCorp(CardName.THORGATE)!;
+    const corp = MarsBotCorps.get(CardName.THORGATE)!;
     expect(corp.trackCubes).to.have.length(4);
     expect(corp.trackCubes![0]).to.deep.eq({trackIndex: 4, position: 4, cubeType: 'white'});
     expect(corp.trackCubes![3]).to.deep.eq({trackIndex: 4, position: 10, cubeType: 'white'});
@@ -40,7 +38,7 @@ describe('ThorgateMarsBot', () => {
 
   it('gains 10 M€ on setup', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.THORGATE)!;
+    const corp = MarsBotCorps.get(CardName.THORGATE)!;
 
     const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
@@ -48,13 +46,13 @@ describe('ThorgateMarsBot', () => {
   });
 
   it('has energy draft priority', () => {
-    const corp = getMarsBotCorp(CardName.THORGATE)!;
+    const corp = MarsBotCorps.get(CardName.THORGATE)!;
     expect(corp.draftPriority).to.deep.eq({type: 'tags', tags: [Tag.POWER]});
   });
 
   it('starting energy tag advances energy track', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.THORGATE)!;
+    const corp = MarsBotCorps.get(CardName.THORGATE)!;
     marsBot.setCorpAndSetup(corp);
     // Energy = track 5 (Power/Jovian tag)
     expect(marsBot.marsBotBoard.tracks[4].position).to.be.gte(1);
@@ -62,7 +60,7 @@ describe('ThorgateMarsBot', () => {
 
   it('resolves only the first tag of the card it draws', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.THORGATE)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.THORGATE)!);
     // Science, Space, Power: "ignoring all except its first tag" leaves Science
     game.projectDeck.drawPile.push(new SolarWindPower());
     marsBot.marsBotBoard.tracks[3].position = 1; // Science 2 has no icon
@@ -90,7 +88,7 @@ describe('ThorgateMarsBot', () => {
 
   it('logs the space it reached when the drawn card moves the same track on', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.THORGATE)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.THORGATE)!);
     // Power Plant's first tag is Power, which moves the energy track past the cube. Its Building tag is ignored.
     game.projectDeck.drawPile.push(new PowerPlant());
     marsBot.marsBotBoard.tracks[4].position = 5; // Energy 6: an icon under a white cube

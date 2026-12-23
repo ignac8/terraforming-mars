@@ -4,12 +4,10 @@ import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {DoItRight} from '@/server/automa/bonusCards/DoItRight';
 import {setTemperature} from '../../TestingUtils';
 import {testGame} from '../../TestGame';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 describe('DoItRight', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {temperature: -26, expected: -22},
     {temperature: -30, expected: -30},

@@ -8,7 +8,6 @@ import {Mine} from '@/server/cards/base/Mine';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {GrayEminence} from '@/server/automa/bonusCards/GrayEminence';
 import {testGame} from '../../TestGame';
-import {resetCorpRegistry} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 function turmoilGame() {
@@ -20,8 +19,6 @@ const botDelegates = (turmoil: Turmoil, marsBot: MarsBot) =>
   turmoil.parties.map((party) => party.delegates.get(marsBot.player));
 
 describe('GrayEminence', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {reserve: 7, expected: {placed: 2, calls: []}},
     {reserve: 1, expected: {placed: 1, calls: ['gainMc(2)']}},

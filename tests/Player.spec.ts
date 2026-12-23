@@ -788,15 +788,6 @@ describe('Player', () => {
     }
   });
 
-  it('adds an opponent after the other players of the game', () => {
-    const [/* game */, player, player2] = testGame(2);
-    const outsider = TestPlayer.PINK.newPlayer();
-
-    player.addOpponent(outsider);
-
-    expect(player.opponents).deep.eq([player2, outsider]);
-  });
-
   it('reads its resources from a replaced stock', () => {
     const [/* game */, player] = testGame(1);
     const stock = new Stock(player);

@@ -3,7 +3,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Investors} from '@/server/automa/bonusCards/Investors';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {TRACK, recordingMarsBot} from '../corps/RecordingMarsBot';
 import {maxTracks} from './BonusCardGame';
 
@@ -14,8 +14,6 @@ function setTracks(marsBot: MarsBot, positions: Array<number>) {
 }
 
 describe('Investors', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {generation: 2, tracks: [5, 3, 1, 4, 4, 6, 2], expected: {after: [5, 3, 2, 4, 4, 5, 2], calls: [`maybeAdvanceTrack(${TRACK.event})`]}},
     // Ties go to the upper track: space over event, building over science

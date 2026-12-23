@@ -2,10 +2,9 @@ import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {testGame} from '../TestGame';
 import {maxOutOceans, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
-import {resetCorpRegistry} from './corps/CorpGame';
 
 function amazonisGame(venus: boolean = false) {
   const [game] = testGame(1, {automa: true, expansions: {venus}, boardName: BoardName.AMAZONIS_PLANITIA});
@@ -15,14 +14,12 @@ function amazonisGame(venus: boolean = false) {
 
 function pristarAmazonisGame() {
   const result = amazonisGame();
-  result.marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
+  result.marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PRISTAR)!);
   result.marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
   return result;
 }
 
 describe('MarsBotAmazonisMaxima', () => {
-  beforeEach(resetCorpRegistry);
-
   describe('temperature', () => {
     it('raises the temperature past 8 without a Failed Action', () => {
       const {game, marsBot, resolver} = amazonisGame();
@@ -93,7 +90,7 @@ describe('MarsBotAmazonisMaxima', () => {
       setVenusScaleLevel(game, 30);
       const mc = marsBot.megacredits;
 
-      resolver['raiseVenus'](1);
+      resolver['raiseVenus']();
 
       expect(game.getVenusScaleLevel()).eq(31);
       expect(marsBot.megacredits).eq(mc);
@@ -104,7 +101,7 @@ describe('MarsBotAmazonisMaxima', () => {
       setVenusScaleLevel(game, 33);
       const mc = marsBot.megacredits;
 
-      resolver['raiseVenus'](1);
+      resolver['raiseVenus']();
 
       expect(game.getVenusScaleLevel()).eq(33);
       expect(marsBot.megacredits).eq(mc + marsBot.failedActionMc);

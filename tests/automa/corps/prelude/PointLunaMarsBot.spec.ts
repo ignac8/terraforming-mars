@@ -1,15 +1,13 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {PointLunaMarsBot} from '@/server/automa/corps/prelude/PointLunaMarsBot';
 import {setAllTracks, setTrack} from '../../FakeMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('PointLunaMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {cube: 'white', expected: [`advanceTrack(${TRACK.plant})`]},
     {cube: 'black', expected: [`advanceTrack(${TRACK.space})`]},
@@ -33,7 +31,7 @@ describe('PointLunaMarsBot', () => {
   });
 
   it('has white+black cubes on Earth track', () => {
-    const corp = getMarsBotCorp(CardName.POINT_LUNA)!;
+    const corp = MarsBotCorps.get(CardName.POINT_LUNA)!;
     const whites = corp.trackCubes!.filter((c) => c.cubeType === 'white');
     const blacks = corp.trackCubes!.filter((c) => c.cubeType === 'black');
     expect(whites.length).to.eq(5);
@@ -42,7 +40,7 @@ describe('PointLunaMarsBot', () => {
 
   it('white cube advances least-advanced track', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.POINT_LUNA)!;
+    const corp = MarsBotCorps.get(CardName.POINT_LUNA)!;
     marsBot.setCorpAndSetup(corp);
     // All tracks at some position after starting tags. White cube → least advanced.
     const board = marsBot.marsBotBoard;

@@ -2,14 +2,12 @@ import {expect} from 'chai';
 import {Resource} from '@/common/Resource';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {FactorumMarsBot} from '@/server/automa/corps/promo/FactorumMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('FactorumMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('stores 1 M€ for each advance of the building track and none for another track', () => {
     const {marsBot, corpState} = recordingMarsBot();
     const corp = new FactorumMarsBot();
@@ -31,10 +29,10 @@ describe('FactorumMarsBot', () => {
 
   it('stores 1 M€ on every advance of the building track, re-advances included', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.FACTORUM)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.FACTORUM)!);
     marsBot.marsBotBoard.tracks[0].position = 3;
     marsBot.advanceTrack(0);
-    marsBot.regressTrack(Resource.STEEL);
+    marsBot.player.production.add(Resource.STEEL, -1);
     const mcOnCard = marsBot.getCorpState('mcOnCard');
 
     marsBot.advanceTrack(0);

@@ -1,14 +1,12 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {RecyclonMarsBot} from '@/server/automa/corps/promo/RecyclonMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('RecyclonMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The cubes on the building track (rulebook B p.3)
   it('advances the plant track for the white cubes on spaces 3, 6, 9, 12, 15 and 18 of the building track', () => {
     const {marsBot, calls} = recordingMarsBot();
@@ -21,7 +19,7 @@ describe('RecyclonMarsBot', () => {
   });
 
   it('has 6 white cubes on building track', () => {
-    const corp = getMarsBotCorp(CardName.RECYCLON)!;
+    const corp = MarsBotCorps.get(CardName.RECYCLON)!;
     expect(corp.trackCubes!.length).to.eq(6);
     for (const cube of corp.trackCubes!) {
       expect(cube).to.deep.include({trackIndex: 0, cubeType: 'white'});
@@ -30,7 +28,7 @@ describe('RecyclonMarsBot', () => {
 
   it('white cube on building track advances plant track', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.RECYCLON)!;
+    const corp = MarsBotCorps.get(CardName.RECYCLON)!;
     marsBot.setCorpAndSetup(corp);
     const plantBefore = marsBot.marsBotBoard.tracks[6].position;
     corp.onTrackCubeTrigger!(marsBot, 0, 3, 'white');

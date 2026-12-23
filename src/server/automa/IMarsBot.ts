@@ -1,7 +1,7 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {DifficultyLevel} from '../../common/automa/AutomaTypes';
-import {Tag} from '../../common/cards/Tag';
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '../../common/GlobalParameter';
+import {Tag} from '../../common/cards/Tag';
 import {IGame} from '../IGame';
 import {IPlayer} from '../IPlayer';
 import {IProjectCard} from '../cards/IProjectCard';
@@ -20,32 +20,33 @@ export interface IMarsBot {
   /** The human opponent. */
   readonly humanPlayer: IPlayer;
   readonly marsBotBoard: MarsBotBoard;
-  readonly difficulty: DifficultyLevel;
-  /** The bot's bonus deck: the bonus cards, and the project cards a corp put there. */
-  readonly bonusDeck: MarsBotBonusDeck;
-
-  /** The bot's M€ pool. */
-  megacredits: number;
-  /** The M€ a Failed Action pays at the game's difficulty. */
-  readonly failedActionMc: number;
-  /** M€ that Government Intervention lets the bot keep. Undefined outside Government Intervention. */
-  mcKeptThroughIntervention: number | undefined;
-  /** True while Government Intervention raises Venus: the raise's bonuses and the colony it earns pay the bot no M€. */
-  bonusMcBlocked: boolean;
-  /** Floaters in the bot's floater pool, which it uses with Venus Next. */
-  readonly floaters: number;
-  /** Project cards the bot has drawn and resolved, in the order it played them. */
-  readonly playedProjectCards: ReadonlyArray<IProjectCard>;
-  /** How many times the bot has raised the temperature. */
-  readonly temperatureRaises: number;
-  /** How many bonus cards have been destroyed while the bot resolved them. */
-  readonly destroyedBonusCards: number;
   /** The bonus card the bot's corp returns to its action deck every generation. Undefined without one. */
   readonly actionDeckBonusCard: BonusCardName | undefined;
   /** True when the bot's corp puts its own card in Party Politics' place in the action deck. */
   readonly replacesPartyPolitics: boolean;
   /** True once the bot has unlocked its 2nd Trade Fleet, which adds Extended Shipping Lines to its action deck (rulebook C, p.4). */
   readonly hasSecondTradeFleet: boolean;
+
+  /** The bot's M€ pool. */
+  megacredits: number;
+  /** The game's difficulty level. */
+  readonly difficulty: DifficultyLevel;
+  /** The M€ a Failed Action pays at the game's difficulty. */
+  readonly failedActionMc: number;
+  /** M€ that Government Intervention lets the bot keep. Undefined outside Government Intervention. */
+  mcKeptThroughIntervention: number | undefined;
+  /** Floaters in the bot's floater pool, which it uses with Venus Next. */
+  readonly floaters: number;
+  /** Project cards the bot has drawn and resolved, in the order it played them. */
+  readonly playedProjectCards: ReadonlyArray<IProjectCard>;
+  /** How many times the bot has raised the temperature. */
+  readonly temperatureRaises: number;
+  /** The space holding the bot's Neural Instance tile. Undefined until it places one. */
+  readonly neuralInstanceSpace: Space | undefined;
+  /** The VP the bot's corp adds to its score at the end of the game. */
+  corpVictoryPoints(): number;
+  /** How many bonus cards have been destroyed while the bot resolved them. */
+  readonly destroyedBonusCards: number;
   /** The bot's Shipping Board, where its colonies and trades store their resources (rulebook C, p.5). */
   readonly shippingBoard: MarsBotShippingBoard;
   /** Builds the bot's colonies and adds colony tiles to the game (rulebook C, p.4-5). */
@@ -100,8 +101,10 @@ export interface IMarsBot {
   maybeDrawAndResolveProjectCardFirstTagOnly(): void;
   /** Plays `card` for the bot: it goes to the played pile and its tags advance the bot's tracks. */
   resolveProjectCard(card: IProjectCard): void;
-  /** Takes `card` off the bot's played pile. */
-  removePlayedProjectCard(card: IProjectCard): void;
+  /** Places the bot's Neural Instance tile on `space` and pays the bot its placement M€. */
+  placeNeuralInstance(space: Space): void;
+  /** The bot's score in `award` as it compares itself with the player, its difficulty's handicap and its corp's bonus included. */
+  awardValue(award: IAward): number;
   /**
    * Draws the top bonus card and resolves it. Does nothing when both bonus piles are empty, or
    * once the game has ended.
@@ -158,11 +161,6 @@ export interface IMarsBot {
    * Failed Action, when the bot cannot fund one.
    */
   maybeFundAward(): boolean;
-  /** The bot's score in `award` as it compares itself with the player, its difficulty's handicap and its corp's bonus included. */
-  awardValue(award: IAward): number;
-
-  /** Asks the bot's corp whether it cancels this raise of `parameter` (Pristar). True means the parameter stays put. */
-  interceptsParameterRaise(parameter: GlobalParameter): boolean;
   /** Tells the bot's corp that the bot resolved `tag`, on a project card or as one of the corp's starting tags. */
   notifyTagResolved(tag: Tag): void;
   /** Tells the bot's corp that the bot resolved `card`. */
@@ -183,6 +181,10 @@ export interface IMarsBot {
    * `temperatureRaises`. Unlike a track icon, a maxed temperature does nothing, with no Failed Action.
    */
   raiseTemperature(steps: 1 | 2): void;
+  /** Asks the bot's corp whether it cancels this raise of `parameter` (Pristar). True means the parameter stays put. */
+  interceptsParameterRaise(parameter: GlobalParameter): boolean;
+  /** True while Government Intervention raises Venus: the raise's bonuses and the colony it earns pay the bot no M€. */
+  bonusMcBlocked: boolean;
   /**
    * Raises the global parameter furthest from completion, for the bonus card `bonusCardName`.
    *
@@ -221,16 +223,14 @@ export interface IMarsBot {
   canPlaceColony(): boolean;
   /** Tells the bot's corp that a colony was built, by the bot or by the player (Poseidon). */
   notifyColonyPlaced(): void;
-  /** Puts one of the bot's player markers on `space`, which reserves the space for the bot. */
-  placeMarker(space: Space): void;
   /** Takes the bot's player marker off `space`. True when the space had one. */
   removeMarker(space: Space): boolean;
-  /** Places the bot's Neural Instance tile on `space` and pays the bot its placement M€. */
-  placeNeuralInstance(space: Space): void;
-  /** The space holding the bot's Neural Instance tile. Undefined until it places one. */
-  readonly neuralInstanceSpace: Space | undefined;
-  /** The VP the bot's corp adds to its score at the end of the game. */
-  corpVictoryPoints(): number;
+  /** The bot's bonus deck. */
+  readonly bonusDeck: MarsBotBonusDeck;
+  /** Puts one of the bot's player markers on `space`, which reserves the space for the bot. */
+  placeMarker(space: Space): void;
+  /** Takes `card` off the bot's played pile. */
+  removePlayedProjectCard(card: IProjectCard): void;
   /**
    * Trades with the colony the bot picks, for the bonus card `bonusCardName` (rulebook C, p.5).
    *

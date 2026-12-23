@@ -28,8 +28,8 @@
             }"
             :title="getActionTooltip(track, i)"
           >
-            <template v-for="icon in actionIcon(track, i)" :key="icon.kind">
-              <span class="marsbot-action-icon" :class="'marsbot-action-icon--' + icon.kind">{{ icon.text }}</span>
+            <template v-for="icon in actionIcon(track, i)" :key="icon.className">
+              <span class="marsbot-action-icon" :class="icon.className">{{ icon.text }}</span>
               <span v-if="icon.count" class="marsbot-action-count">{{ icon.count }}</span>
             </template>
           </div>
@@ -38,21 +38,18 @@
     </div>
     <div v-if="model.shippingBoard" class="marsbot-shipping-board">
       <div class="marsbot-shipping-board-title" v-i18n>Shipping Board</div>
-      <div class="marsbot-shipping-areas">
-        <span
-          v-for="(amount, colony) in model.shippingBoard"
-          :key="colony"
-          class="marsbot-shipping-area"
-        >{{ colony }}: <b>{{ amount }}</b></span>
-      </div>
+      <span v-for="(amount, colony) in model.shippingBoard" :key="colony" class="marsbot-shipping-area">
+        <span v-i18n>{{ colony }}</span>: <b>{{ amount }}</b>
+      </span>
     </div>
   </div>
 </template>
 
 <script lang="ts">
 import {defineComponent} from 'vue';
-import {TrackAction} from '@/common/automa/AutomaTypes';
+import {CubeType, TrackAction} from '@/common/automa/AutomaTypes';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
+import {translateTextWithParams} from '@/client/directives/i18n';
 
 const ACTION_LABELS: Partial<Record<TrackAction, string>> = {
   'greenery': 'Place greenery',
@@ -68,29 +65,20 @@ const ACTION_LABELS: Partial<Record<TrackAction, string>> = {
   'floater': 'Gain 1 floater',
   'floater2': 'Gain 2 floaters',
   'colony': 'Place colony',
-  'tr1': 'Raise TR +1', 'tr2': 'Raise TR +2', 'tr3': 'Raise TR +3', 'tr4': 'Raise TR +4',
-  'tr5': 'Raise TR +5', 'tr6': 'Raise TR +6', 'tr7': 'Raise TR +7', 'tr8': 'Raise TR +8',
 };
 
 /** Actions drawn with their one-step icon and a "2". */
 const TWO_STEP_ACTIONS: ReadonlyArray<TrackAction> = ['temperature2', 'venus2', 'floater2'];
 
-/** Text shown in place of an icon, by icon kind. */
-const ACTION_TEXT: Readonly<Record<string, string>> = {
+/** Text shown in place of an icon. */
+const ACTION_TEXT: Partial<Record<TrackAction, string>> = {
   'milestone': 'M',
   'award': 'A',
   'advance': '»',
 };
 
 /** An action square's icon. */
-type ActionIcon = {kind: string, text: string, count: string};
-
-/** Shorter names for MarsBot's VP lines, to fit the panel. */
-const SHORT_VP_NAMES: Readonly<Record<string, string>> = {
-  'Neural Instance': 'NI',
-  'Card VP (hard mode)': 'Cards',
-  'Turmoil Points': 'Turmoil',
-};
+type ActionIcon = {className: string, text: string, count: string};
 
 export default defineComponent({
   name: 'MarsBotPanel',
@@ -113,19 +101,13 @@ export default defineComponent({
         {label: 'Awards', vp: breakdown.awards},
         {label: 'Greenery', vp: breakdown.greenery},
         {label: 'Cities', vp: breakdown.city},
-        ...breakdown.detailsCards.map((line) => ({label: SHORT_VP_NAMES[line.cardName] ?? line.cardName, vp: line.victoryPoint})),
+        ...breakdown.detailsCards.map((line) => ({label: line.cardName, vp: line.victoryPoint})),
       ].filter((source) => source.vp);
     },
   },
   methods: {
-    hasCube(trackIndex: number, position: number, cubeType: string): boolean {
-      if (!this.model.trackCubes) {
-        return false;
-      }
-      return this.model.trackCubes.some(
-        (c: {trackIndex: number, position: number, cubeType: string}) =>
-          c.trackIndex === trackIndex && c.position === position && c.cubeType === cubeType,
-      );
+    hasCube(trackIndex: number, position: number, cubeType: CubeType): boolean {
+      return this.model.trackCubes?.some((cube) => cube.trackIndex === trackIndex && cube.position === position && cube.cubeType === cubeType) === true;
     },
     trackLength(track: MarsBotTrackModel): number {
       return track.layout ? track.layout.length - 1 : 18;
@@ -147,28 +129,24 @@ export default defineComponent({
       if (action === undefined) {
         return [];
       }
-      const kind = this.actionKind(action);
-      return [{kind, text: ACTION_TEXT[kind] ?? '', count: this.actionCount(action)}];
+      return [{className: this.actionClass(action), text: ACTION_TEXT[action] ?? '', count: this.actionCount(action)}];
     },
     /*
-     * Names the CSS modifier that picks the action's icon.
+     * Names the CSS class that picks the action's icon.
      *
-     * 'tr' for TR steps, 'tag-<tag>' for track advances, and 'advance' for an advance of a track MarsBot does not have.
+     * A track advance takes the tag's own class, `tag-<tag>`.
      */
-    actionKind(action: TrackAction): string {
+    actionClass(action: TrackAction): string {
       if (action.startsWith('tag_')) {
-        const target = action.slice(4);
-        const index = Number(target);
-        const tag = Number.isInteger(index) ? this.model.tracks[index]?.tags[0] : target;
-        return tag === undefined ? 'advance' : 'tag-' + tag;
+        return 'tag-' + action.slice(4);
       }
       if (/^tr\d$/.test(action)) {
-        return 'tr';
+        return 'marsbot-action-icon--tr';
       }
       if (TWO_STEP_ACTIONS.includes(action)) {
-        return action.slice(0, -1);
+        return 'marsbot-action-icon--' + action.slice(0, -1);
       }
-      return action;
+      return 'marsbot-action-icon--' + action;
     },
     /* Numbers the corner of the action's square: its TR steps, 2 for a two-step action, or nothing. */
     actionCount(action: TrackAction): string {
@@ -183,10 +161,13 @@ export default defineComponent({
     getActionTooltip(track: MarsBotTrackModel, position: number): string {
       const action = this.getAction(track, position);
       if (!action) {
-        return this.$t('Position') + ' ' + position;
+        return translateTextWithParams('Position ${0}', [String(position)]);
       }
       if (action.startsWith('tag_')) {
-        return this.$t('Advance track') + ' ' + action.slice(4);
+        return translateTextWithParams('Advance ${0} track', [this.$t(action.slice(4))]);
+      }
+      if (/^tr\d$/.test(action)) {
+        return translateTextWithParams('Raise TR +${0}', [action.slice(2)]);
       }
       const label = ACTION_LABELS[action];
       return label ? this.$t(label) : action;

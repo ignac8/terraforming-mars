@@ -417,7 +417,7 @@ export class Game implements IGame, Logger {
 
     if (players.length === 1) {
       if (marsBotPlayer !== undefined) {
-        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, players[0], gameOptions, game.rng, false);
+        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ false);
       } else {
         //  Setup solo player's starting tiles
         GameSetup.setupNeutralPlayer(game);
@@ -967,9 +967,6 @@ export class Game implements IGame, Logger {
     this.passedPlayers.clear();
     this.someoneHasRemovedOtherPlayersPlants = false;
     this.players.forEach((player) => {
-      if (this.automaHooks?.handleProductionPhase(player)) {
-        return;
-      }
       player.colonies.cardDiscount = 0; // Iapetus reset hook
       player.runProductionPhase();
     });
@@ -1073,8 +1070,7 @@ export class Game implements IGame, Logger {
     this.generation++;
     this.log('Generation ${0}', (b) => b.forNewGeneration().number(this.generation));
 
-    // Automa instant win: MarsBot wins when max generation is reached, game ends immediately.
-    if (this.automaHooks !== undefined && this.automaHooks.marsBot.isInstantWin()) {
+    if (this.automaHooks?.marsBot.isInstantWin()) {
       this.log('MarsBot wins! (Generation limit reached)');
       this.finishing = this.gotoEndGame();
       return;
@@ -1219,10 +1215,7 @@ export class Game implements IGame, Logger {
   }
 
   private allPlayersHavePassed(): boolean {
-    if (this.automaHooks?.allPlayersHavePassed() === false) {
-      return false;
-    }
-    for (const player of this.players) {
+    for (const player of this.playersPlusMarsBot) {
       if (!this.hasPassedThisActionPhase(player)) {
         return false;
       }
@@ -1248,48 +1241,35 @@ export class Game implements IGame, Logger {
         this.potentiallyChangeFirstPlayer();
 
         this.automaHooks?.handleBeforeActionPhase();
-
-        const firstPlayer = this.automaHooks?.getFirstPlayerForActionPhase() ?? this.first;
-        this.startActionsForPlayer(firstPlayer);
+        this.startActionsForPlayer(this.automaHooks?.getFirstPlayerForActionPhase() ?? this.first);
       }
     });
   }
 
   public getPlayerBefore(player: IPlayer): IPlayer {
-    const playerIndex = this.players.indexOf(player);
+    const playerIndex = this.playersPlusMarsBot.indexOf(player);
     if (playerIndex === -1) {
       throw new Error(`Player ${player.id} not in game ${this.id}`);
     }
 
     // Go to the end of the array if stand at the start
-    return this.players[(playerIndex === 0) ? this.players.length - 1 : playerIndex - 1];
+    return this.playersPlusMarsBot[(playerIndex === 0) ? this.playersPlusMarsBot.length - 1 : playerIndex - 1];
   }
 
   public getPlayerAfter(player: IPlayer): IPlayer {
-    const playerIndex = this.players.indexOf(player);
+    const playerIndex = this.playersPlusMarsBot.indexOf(player);
 
     if (playerIndex === -1) {
       throw new Error(`Player ${player.id} not in game ${this.id}`);
     }
 
     // Go to the beginning of the array if we reached the end
-    return this.players[(playerIndex + 1 >= this.players.length) ? 0 : playerIndex + 1];
+    return this.playersPlusMarsBot[(playerIndex + 1 >= this.playersPlusMarsBot.length) ? 0 : playerIndex + 1];
   }
 
   public playerIsFinishedTakingActions(): void {
     this.drainQueue(() => {
       this.inputsThisRound = 0;
-
-      // Automa turn alternation
-      if (this.automaHooks !== undefined) {
-        const next = this.automaHooks.getNextPlayer();
-        if (next !== undefined) {
-          this.startActionsForPlayer(next);
-        } else {
-          this.gotoProductionPhase();
-        }
-        return;
-      }
 
       // This next section can be done more simply.
       if (this.allPlayersHavePassed()) {
@@ -1297,7 +1277,8 @@ export class Game implements IGame, Logger {
         return;
       }
 
-      const nextPlayer = this.getPlayerAfter(this.activePlayer);
+      const players = this.playersPlusMarsBot;
+      const nextPlayer = players[(players.indexOf(this.activePlayer) + 1) % players.length];
       if (!this.hasPassedThisActionPhase(nextPlayer)) {
         this.startActionsForPlayer(nextPlayer);
       } else {
@@ -1546,13 +1527,8 @@ export class Game implements IGame, Logger {
 
   public getPassedPlayers():Array<Color> {
     const passedPlayersColors: Array<Color> = [];
-    this.passedPlayers.forEach((playerId) => {
-      const automaColor = this.automaHooks?.getPassedPlayerColor(playerId);
-      if (automaColor !== undefined) {
-        passedPlayersColors.push(automaColor);
-      } else {
-        passedPlayersColors.push(this.getPlayerById(playerId).color);
-      }
+    this.passedPlayers.forEach((player) => {
+      passedPlayersColors.push(this.getPlayerById(player).color);
     });
     return passedPlayersColors;
   }
@@ -1595,7 +1571,7 @@ export class Game implements IGame, Logger {
     this.simpleAddTile(player, space, tile);
 
     // Part 5. Collect the bonuses
-    if (this.phase !== Phase.SOLAR && (this.automaHooks?.shouldGrantPlacementBonuses(player) ?? true)) {
+    if (this.phase !== Phase.SOLAR && !player.isMarsBot) {
       this.grantPlacementBonuses(player, space, coveringExistingTile);
       this.grantTilePlacementBonuses(player, space, arcadianCommunityBonus);
 
@@ -1614,16 +1590,13 @@ export class Game implements IGame, Logger {
       AresHandler.ifAres(this, () => {
         AresHandler.earnAdjacencyBonuses(player, space);
       });
-      // World government greeneries during solar phase are unowned
       space.player = undefined;
     }
-    // else: MarsBot tiles skip bonuses but keep ownership for display
 
     // Clear out underworld components.
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
-
     this.automaHooks?.handleTilePlaced(player, tile.tileType, space);
 
     if (initialTileType !== undefined) {
@@ -1981,7 +1954,8 @@ export class Game implements IGame, Logger {
     delete legacyOptions.showOtherPlayersVP;
     const players = d.players.map((element) => Player.deserialize(element));
     // MarsBot isn't serialized with the players, so it is recreated from the game id.
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
+    // A save with several players can have the option on, but no MarsBot plays there.
+    const marsBotPlayer = d.automaState === undefined ? undefined : AutomaGameSetup.createMarsBotPlayer(d.id);
     const board = GameSetup.deserializeBoard(marsBotPlayer === undefined ? players : [...players, marsBotPlayer], gameOptions, d);
 
     let rng: GameRandom;
@@ -2086,7 +2060,7 @@ export class Game implements IGame, Logger {
 
     // Restore automa with pre-created player, then set real activePlayer
     if (d.automaState !== undefined && marsBotPlayer !== undefined) {
-      game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, players[0], gameOptions, rng, true);
+      game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ true);
       game.automaHooks.restoreState(d.automaState);
     }
 

@@ -6,8 +6,8 @@ import {inplaceRemove} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {Overachievement} from '@/server/automa/bonusCards/Overachievement';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
+import {createAutomaGame} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 import {bonusCardsInActionDeck, bonusCardsInBonusDeck} from './BonusCardGame';
 
@@ -24,8 +24,6 @@ function setUpTie() {
 }
 
 describe('Overachievement', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {generation: 1, claims: true, funds: true, expected: {destroyed: true, calls: ['maybeClaimMilestone']}},
     {generation: 5, claims: false, funds: true, expected: {destroyed: false, calls: ['maybeClaimMilestone', 'gainMc(5)']}},
@@ -119,7 +117,7 @@ describe('Overachievement', () => {
 
   it('stays out of the bonus deck after it resolves for Vitor', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.VITOR)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.VITOR)!);
 
     marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT));
 
@@ -129,7 +127,7 @@ describe('Overachievement', () => {
 
   it('stays out of later generations once it removes itself for Vitor, across a reload', () => {
     const {game, marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.VITOR)!;
+    const corp = MarsBotCorps.get(CardName.VITOR)!;
     marsBot.setCorpAndSetup(corp);
     for (const milestone of game.milestones) {
       milestone.marsBotCanClaim = () => true;

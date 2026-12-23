@@ -19,7 +19,6 @@ import {MarsBotBoard} from '../../src/server/automa/MarsBotBoard';
 import {MarsBotTags} from '../../src/server/automa/MarsBotTags';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {Builder} from '../../src/server/milestones/Builder';
-import {Scientist} from '../../src/server/awards/Scientist';
 import {Magnate} from '../../src/server/awards/Magnate';
 import {IProjectCard} from '../../src/server/cards/IProjectCard';
 import {Asteroid} from '../../src/server/cards/base/Asteroid';
@@ -290,20 +289,12 @@ describe('MarsBotMilestoneAwardEval', () => {
     expect(new MarsBotMilestoneAwardEval(marsBot).canClaimMilestone(new Builder())).is.false;
   });
 
-  it('an award without an override runs the class against the bot player', () => {
-    const {board, marsBot} = createBot();
-    advance(board, 3, 4);
-
-    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Scientist())).to.eq(4);
-  });
-
-  it('an award with an override uses it instead of the class', () => {
+  it('Banker counts the first and third tracks', () => {
     const {board, marsBot} = createBot();
     advance(board, 0, 3);
     advance(board, 2, 2);
 
-    // Banker reads M€ production for a player, and the bot's first and third tracks here.
-    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Banker())).to.eq(5);
+    expect(new Banker().marsBotScore(marsBot)).to.eq(5);
   });
 
   it('Magnate counts only green cards in the played pile (BGG 3534424)', () => {
@@ -311,6 +302,6 @@ describe('MarsBotMilestoneAwardEval', () => {
     const marsBot = {...createBot().marsBot, playedProjectCards} as unknown as IMarsBot;
 
     // Asteroid is an event, Tardigrades an active (blue) card; Algae and Mine are green
-    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Magnate())).to.eq(2);
+    expect(new Magnate().marsBotScore(marsBot)).to.eq(2);
   });
 });

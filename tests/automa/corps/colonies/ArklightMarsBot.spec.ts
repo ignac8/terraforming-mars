@@ -2,15 +2,15 @@ import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {ArklightMarsBot} from '@/server/automa/corps/colonies/ArklightMarsBot';
 import {IProjectCard} from '@/server/cards/IProjectCard';
-import {createAutomaGame, fakeCard, resetCorpRegistry, setupWithAndWithoutEffect, withoutEffect} from '../CorpGame';
+import {createAutomaGame, fakeCard, setupWithAndWithoutEffect, withoutEffect} from '../CorpGame';
 import {recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 /** M€ Arklight's effect adds when MarsBot resolves `card`, against the same game without the effect. */
 function arklightGain(card: IProjectCard): number {
-  const corp = getMarsBotCorp(CardName.ARKLIGHT)!;
+  const corp = MarsBotCorps.get(CardName.ARKLIGHT)!;
   const run = (c: MarsBotCorp) => {
     const {marsBot} = createAutomaGame();
     marsBot.setCorpAndSetup(c);
@@ -22,8 +22,6 @@ function arklightGain(card: IProjectCard): number {
 }
 
 describe('ArklightMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {tag: Tag.PLANT, expected: ['gainMc(2)']},
     {tag: Tag.ANIMAL, expected: ['gainMc(2)']},

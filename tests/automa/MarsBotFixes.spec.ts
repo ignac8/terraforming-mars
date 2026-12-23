@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
+import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {standaloneMarsBot} from './corps/CorpGame';
@@ -128,10 +129,11 @@ describe('MarsBot Fixes', () => {
       expect(game.gameIsOver()).is.true;
     });
 
-    it('still waits for Venus when the game requires the Venus track', () => {
-      const [game, human] = testGame(1, {
-        automa: true, expansions: {venus: true}, requiresVenusTrackCompletion: true, boardName: BoardName.THARSIS,
-      });
+    it('still waits for Venus in a game created when MarsBot games could require the Venus track', () => {
+      const [created] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
+      const saved = created.serialize();
+      const game = Game.deserialize({...saved, gameOptions: {...saved.gameOptions, requiresVenusTrackCompletion: true}});
+      const human = game.players[0] as TestPlayer;
       terraformMars(game, human);
 
       expect(game.marsIsTerraformed()).is.false;
@@ -265,7 +267,7 @@ describe('MarsBot Fixes', () => {
       track.advance(); track.advance(); track.advance();
       expect(track.position).to.eq(3);
 
-      marsBot.regressTrack(Resource.STEEL);
+      marsBot.player.production.add(Resource.STEEL, -1);
       expect(track.position).to.eq(2);
     });
 
@@ -273,7 +275,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[1];
       track.advance();
-      marsBot.regressTrack(Resource.TITANIUM);
+      marsBot.player.production.add(Resource.TITANIUM, -1);
       expect(track.position).to.eq(0);
     });
 
@@ -281,7 +283,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[2];
       track.advance(); track.advance();
-      marsBot.regressTrack(Resource.MEGACREDITS);
+      marsBot.player.production.add(Resource.MEGACREDITS, -1);
       expect(track.position).to.eq(1);
     });
 
@@ -289,7 +291,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[4];
       track.advance();
-      marsBot.regressTrack(Resource.ENERGY);
+      marsBot.player.production.add(Resource.ENERGY, -1);
       expect(track.position).to.eq(0);
     });
 
@@ -297,7 +299,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[5];
       track.advance(); track.advance();
-      marsBot.regressTrack(Resource.HEAT);
+      marsBot.player.production.add(Resource.HEAT, -1);
       expect(track.position).to.eq(1);
     });
 
@@ -305,7 +307,7 @@ describe('MarsBot Fixes', () => {
       const {marsBot} = createAutomaGame();
       const track = marsBot.marsBotBoard.tracks[6];
       track.advance(); track.advance(); track.advance();
-      marsBot.regressTrack(Resource.PLANTS);
+      marsBot.player.production.add(Resource.PLANTS, -1);
       expect(track.position).to.eq(2);
     });
   });

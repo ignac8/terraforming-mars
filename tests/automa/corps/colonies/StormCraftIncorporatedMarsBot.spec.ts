@@ -4,13 +4,13 @@ import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {MAX_TEMPERATURE} from '@/common/constants';
 import {cast} from '@/common/utils/utils';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {StormCraftIncorporatedMarsBot} from '@/server/automa/corps/colonies/StormCraftIncorporatedMarsBot';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {testGame} from '../../../TestGame';
 import {setTemperature} from '../../../TestingUtils';
-import {AutomaGame, resetCorpRegistry} from '../CorpGame';
+import {AutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 function createVenusGame(draftVariant: boolean): AutomaGame {
@@ -22,7 +22,7 @@ function createVenusGame(draftVariant: boolean): AutomaGame {
     boardName: BoardName.THARSIS,
   });
   const marsBot = game.automaHooks!.marsBot;
-  marsBot.corp = getMarsBotCorp(CardName.STORMCRAFT_INCORPORATED)!;
+  marsBot.corp = MarsBotCorps.get(CardName.STORMCRAFT_INCORPORATED)!;
   // Hoverlord gone, so MarsBot may spend its floaters on an extra card.
   game.milestones = game.milestones.filter((milestone) => milestone.name !== 'Hoverlord');
   marsBot.floaters = 5;
@@ -30,8 +30,6 @@ function createVenusGame(draftVariant: boolean): AutomaGame {
 }
 
 describe('StormCraftIncorporatedMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The Setup and Round Start boxes (rulebook B p.1, p.3) and the ongoing effect
   it('adds a floater at setup and at each round start, and raises the temperature when floaters pay for an extra card', () => {
     const {marsBot, calls} = recordingMarsBot();

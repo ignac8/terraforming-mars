@@ -20,7 +20,8 @@ import {
 import {Election} from '../../../src/server/turmoil/globalEvents/Election';
 import {Revolution} from '../../../src/server/turmoil/globalEvents/Revolution';
 import {CardName} from '../../../src/common/cards/CardName';
-import {getMarsBotCorp} from '../../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../../src/server/automa/corps/MarsBotCorps';
+import {getTurmoilModel} from '../../../src/server/models/TurmoilModel';
 import {vpLine} from '../vpLine';
 
 /** The turmoil helper for this game. */
@@ -49,6 +50,15 @@ describe('MarsBot Turmoil — Setup', () => {
     const {game, marsBot} = createTurmoilGame();
     const turmoil = Turmoil.getTurmoil(game);
     expect(turmoil.delegateReserve.get(marsBot.player)).to.equal(DELEGATES_PER_PLAYER);
+  });
+
+  it('keeps every MarsBot delegate in the reserve, none in the lobby', () => {
+    const {game} = createTurmoilGame();
+
+    const model = getTurmoilModel(game)!;
+
+    expect(model.reserve).deep.include({color: 'bronze', number: 7});
+    expect(model.lobby).not.include('bronze');
   });
 
   it('Party Politics (B21) is in the initial action deck (rulebook C, p.6)', () => {
@@ -632,6 +642,17 @@ describe('MarsBot Turmoil — Difficulty options (rulebook C, p.7)', () => {
     expect(Turmoil.getTurmoil(game).delegateReserve.get(marsBotPlayer)).to.equal(DELEGATES_PER_PLAYER - 2);
   });
 
+  it('seeds each delegate in the party the cost of its discarded card points to', () => {
+    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}, automaTurmoilSetupDelegates: 2});
+    const {parties} = Turmoil.getTurmoil(game);
+    const marsBotPlayer = game.automaHooks!.marsBot.player;
+
+    const pointedTo = game.projectDeck.discardPile.map((card) => parties[(card.cost - 1 + parties.length) % parties.length].name);
+    const seeded = parties.flatMap((party) => Array(party.delegates.get(marsBotPlayer)).fill(party.name));
+
+    expect(seeded).to.have.members(pointedTo);
+  });
+
   it('both difficulty options combine: reduction 7 and 2 seeded delegates', () => {
     const [game] = testGame(1, {
       automa: true,
@@ -664,7 +685,7 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
 
   it('C37: B21 (Party Politics) is NOT in the initial action deck when Septem Tribus is active', () => {
     const {marsBot} = createTurmoilGame();
-    const septumTribus = getMarsBotCorp(CardName.SEPTUM_TRIBUS)!;
+    const septumTribus = MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!;
     marsBot.setCorpAndSetup(septumTribus);
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.PARTY_POLITICS)).to.be.false;
@@ -672,7 +693,7 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
 
   it("C37: adds all delegates of an unused colour to MarsBot's reserve", () => {
     const {game, marsBot} = createTurmoilGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SEPTUM_TRIBUS)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!);
 
     expect(Turmoil.getTurmoil(game).delegateReserve.get(marsBot.player)).to.equal(2 * DELEGATES_PER_PLAYER);
   });
@@ -681,14 +702,14 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
     const [game] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
 
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SEPTUM_TRIBUS)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!);
 
     expect(game.turmoil).to.be.undefined;
   });
 
   it('C37: B29 (Gray Eminence) is in the bonusDeck after Septem Tribus setup', () => {
     const {marsBot} = createTurmoilGame();
-    const septumTribus = getMarsBotCorp(CardName.SEPTUM_TRIBUS)!;
+    const septumTribus = MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!;
     marsBot.setCorpAndSetup(septumTribus);
 
     // addBonusCardToBonusDeck shuffled B29 into bonusDeck.drawPile during corp setup
@@ -700,7 +721,7 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
 
   it('C37: B21 (Party Politics) is NOT in the gen-2 action deck when Septem Tribus is active', () => {
     const {marsBot} = createTurmoilGame();
-    const septumTribus = getMarsBotCorp(CardName.SEPTUM_TRIBUS)!;
+    const septumTribus = MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!;
     marsBot.setCorpAndSetup(septumTribus);
     marsBot.actionDeck.buildResearch();
 
@@ -709,7 +730,7 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
 
   it('C37: B29 (Gray Eminence) is in the gen-2 action deck exactly once', () => {
     const {game, marsBot} = createTurmoilGame();
-    const septumTribus = getMarsBotCorp(CardName.SEPTUM_TRIBUS)!;
+    const septumTribus = MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!;
     marsBot.setCorpAndSetup(septumTribus);
     game.generation = 2;
     marsBot.actionDeck.buildResearch();

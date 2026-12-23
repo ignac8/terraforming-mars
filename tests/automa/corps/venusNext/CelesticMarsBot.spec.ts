@@ -1,14 +1,12 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {CelesticMarsBot} from '@/server/automa/corps/venusNext/CelesticMarsBot';
 import {MicroMills} from '@/server/cards/base/MicroMills';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('CelesticMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The Setup and Round Start boxes (rulebook B p.1, p.3) and the ongoing effect
   it('adds a floater at setup, at each round start and for each Failed Action', () => {
     const {marsBot, calls} = recordingMarsBot();
@@ -22,14 +20,14 @@ describe('CelesticMarsBot', () => {
 
   it('gains floater on setup', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.CELESTIC)!;
+    const corp = MarsBotCorps.get(CardName.CELESTIC)!;
     marsBot.setCorpAndSetup(corp);
     expect(marsBot.floaters).to.eq(1);
   });
 
   it('gains floater each round start', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.CELESTIC)!;
+    const corp = MarsBotCorps.get(CardName.CELESTIC)!;
     marsBot.setCorpAndSetup(corp);
     corp.roundStart!(marsBot);
     expect(marsBot.floaters).to.eq(2);
@@ -37,7 +35,7 @@ describe('CelesticMarsBot', () => {
 
   it('gains 1 more floater with each Failed Action', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.corp = getMarsBotCorp(CardName.CELESTIC)!;
+    marsBot.corp = MarsBotCorps.get(CardName.CELESTIC)!;
     const mc = marsBot.megacredits;
 
     marsBot.resolveProjectCard(new MicroMills()); // No tags: a Failed Action

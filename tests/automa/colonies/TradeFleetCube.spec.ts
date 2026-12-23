@@ -6,7 +6,7 @@ import {MarsBotCorpTrackCubes} from '../../../src/server/automa/MarsBotCorpTrack
 import {Tag} from '../../../src/common/cards/Tag';
 import {BoardName} from '../../../src/common/boards/BoardName';
 import {CardName} from '../../../src/common/cards/CardName';
-import {getMarsBotCorp} from '../../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../../src/server/automa/corps/MarsBotCorps';
 
 function getMarsBotFromGame(game: ReturnType<typeof testGame>[0]): MarsBot {
   return (game.automaHooks as AutomaGameHooks).marsBot;
@@ -90,7 +90,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   it("shares Energy 9 with Helion's white cube: the card replaces the temperature and the fleet unlocks", () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     marsBot.marsBotBoard.tracks[4].position = 8;
     const temperature = game.getTemperature();
     const deckSize = game.projectDeck.drawPile.length;
@@ -120,7 +120,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   it("keeps the Event track cube of an old Helion save, where Energy 9 holds Helion's own cube", () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     const state = marsBot.serialize();
     // An old save: the fleet cube on Event 9, Helion's cube on Energy 9, and no recorded fleet key
     state.trackCubePositions = [
@@ -155,7 +155,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   it('keeps a new Helion game working: one shared cube on Energy 9, saved and restored', () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     const state = marsBot.serialize();
     expect(state.tradeFleetCubeKey).to.eq('4:9');
 

@@ -147,6 +147,7 @@ export interface IGame extends Logger {
   pathfindersData: PathfindersData | undefined;
   underworldData: UnderworldData;
 
+  /** The hooks MarsBot plays the game through. Undefined without MarsBot. */
   automaHooks: AutomaGameHooks | undefined;
 
   // Card-specific data

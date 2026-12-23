@@ -8,7 +8,7 @@ import {BoardName} from '../../../src/common/boards/BoardName';
 import {MarsBotBoard} from '../../../src/server/automa/MarsBotBoard';
 import {Tag} from '../../../src/common/cards/Tag';
 import {CardName} from '../../../src/common/cards/CardName';
-import {getMarsBotCorp} from '../../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../../src/server/automa/corps/MarsBotCorps';
 import {SelectCard} from '../../../src/server/inputs/SelectCard';
 import {IProjectCard} from '../../../src/server/cards/IProjectCard';
 import {cast} from '../../../src/common/utils/utils';
@@ -129,7 +129,7 @@ describe('FloaterHandling', () => {
     it('go to Titan storage without Venus Next', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
-      const corp = getMarsBotCorp(CardName.CELESTIC)!;
+      const corp = MarsBotCorps.get(CardName.CELESTIC)!;
 
       corp.setup!(marsBot);
       corp.roundStart!(marsBot);
@@ -141,7 +141,7 @@ describe('FloaterHandling', () => {
     it('go to the floater pool with Venus Next', () => {
       const [game] = testGame(1, {automa: true, expansions: {colonies: true, venus: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
-      const corp = getMarsBotCorp(CardName.CELESTIC)!;
+      const corp = MarsBotCorps.get(CardName.CELESTIC)!;
 
       corp.setup!(marsBot);
       corp.roundStart!(marsBot);

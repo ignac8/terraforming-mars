@@ -1,13 +1,11 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {PalladinShippingMarsBot} from '@/server/automa/corps/prelude2/PalladinShippingMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('PalladinShippingMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('gains 5 M€ at setup', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -39,7 +37,7 @@ describe('PalladinShippingMarsBot', () => {
 
   it('collects cubes and pairs them for temperature raise', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.PALLADIN_SHIPPING)!;
+    const corp = MarsBotCorps.get(CardName.PALLADIN_SHIPPING)!;
     marsBot.setCorpAndSetup(corp);
 
     // Collect 1 white cube
