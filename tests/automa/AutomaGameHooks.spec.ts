@@ -10,6 +10,9 @@ import {cast, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {GalileanWaystation} from '@/server/cards/colonies/GalileanWaystation';
+import {StJosephOfCupertinoMission} from '@/server/cards/promo/StJosephOfCupertinoMission';
+import {SponsoredAcademies} from '@/server/cards/venusNext/SponsoredAcademies';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Board} from '@/server/boards/Board';
 import {Space} from '@/server/boards/Space';
@@ -309,5 +312,46 @@ describe('AutomaGameHooks', () => {
     game.addGreenery(human, spaceWithBonus(game.board, SpaceBonus.OCEAN));
 
     expect(marsBot.megacredits).eq(6);
+  });
+
+  for (const run of [
+    // The space track's first icon advances it once more.
+    {cityOwner: 'marsBot', megacredits: 2, expected: {megacredits: 0, positions: [1, 2, 0, 0, 0, 0, 0], asksHuman: false}},
+    {cityOwner: 'marsBot', megacredits: 1, expected: {megacredits: 1, positions: [1, 0, 0, 0, 0, 0, 0], asksHuman: false}},
+    {cityOwner: 'human', megacredits: 2, expected: {megacredits: 2, positions: [1, 0, 0, 0, 0, 0, 0], asksHuman: true}},
+  ] as const) {
+    it('has only MarsBot pay for a St. Joseph cathedral by itself, ' + JSON.stringify(run), () => {
+      const owner = run.cityOwner === 'marsBot' ? marsBot.player : human;
+      const space = game.board.getAvailableSpacesForCity(owner)[0];
+      game.simpleAddTile(owner, space, {tileType: TileType.CITY});
+      setTrack(marsBot, Tag.BUILDING, 1);
+      marsBot.megacredits = run.megacredits;
+      human.megaCredits = 7;
+      human.popWaitingFor();
+
+      new StJosephOfCupertinoMission().action(human);
+      runAllActions(game);
+      cast(human.popWaitingFor(), SelectSpace).cb(space);
+      runAllActions(game);
+
+      const positions = marsBot.marsBotBoard.tracks.map((track) => track.position);
+      expect({megacredits: marsBot.megacredits, positions, asksHuman: human.getWaitingFor() !== undefined}).deep.eq(run.expected);
+    });
+  }
+
+  it('pays MarsBot 1 M€ instead of a card for Sponsored Academies', () => {
+    new SponsoredAcademies().play(human);
+    runAllActions(game);
+
+    expect(marsBot.megacredits).eq(1);
+    expect(marsBot.player.cardsInHand).is.empty;
+  });
+
+  it("counts half of MarsBot's Jovian track for Galilean Waystation", () => {
+    setTrack(marsBot, Tag.JOVIAN, 5);
+
+    new GalileanWaystation().play(human);
+
+    expect(human.production.megacredits).eq(2);
   });
 });
