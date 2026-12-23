@@ -16,7 +16,9 @@ import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {Ganymede} from '@/server/colonies/Ganymede';
 import {Luna} from '@/server/colonies/Luna';
+import {Briber} from '@/server/milestones/Briber';
 import {Gardener} from '@/server/milestones/Gardener';
+import {Mayor} from '@/server/milestones/Mayor';
 import {newProjectCard} from '@/server/createCard';
 import {TestGameOptions, testGame} from '../TestGame';
 import {fakeCard, setTemperature} from '../TestingUtils';
@@ -495,4 +497,24 @@ describe('MarsBot', () => {
 
     expect(game.claimedMilestones).has.length(2);
   });
+
+  for (const run of [
+    {megacredits: 19, expected: {claimed: 2, megacredits: 19}},
+    {megacredits: 20, expected: {claimed: 3, megacredits: 0}},
+  ]) {
+    it("pays Briber's 12 M€ on top of the Hard mode 8 M€, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: 'hard'});
+      marsBot.game.milestones = [new Briber()];
+      marsBot.game.claimedMilestones.push(
+        {player: marsBot.humanPlayer, milestone: new Gardener()},
+        {player: marsBot.humanPlayer, milestone: new Mayor()});
+      marsBot.megacredits = run.megacredits;
+      marsBot.game.playerIsFinishedTakingActions = () => {};
+
+      marsBot.takeTurn();
+
+      const actual = {claimed: marsBot.game.claimedMilestones.length, megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
 });

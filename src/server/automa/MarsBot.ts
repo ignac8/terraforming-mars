@@ -128,7 +128,7 @@ export class MarsBot implements IMarsBot {
     if (milestone === undefined) {
       return;
     }
-    this.game.claimMilestone(this.player, milestone);
+    this.milestoneAwardEval.claim(milestone);
     this.loseMc(8);
     this.game.log('MarsBot loses 8 M€ (Hard mode)');
   }
