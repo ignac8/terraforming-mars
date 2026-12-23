@@ -591,7 +591,7 @@ export class AutomaGameHooks {
     const position = this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN);
     const excess = Math.ceil(position / 2);
     if (excess > 0) {
-      player.production.add(Resource.MEGACREDITS, -excess);
+      player.production.add(Resource.MEGACREDITS, -excess, {log: true});
     }
   }
 
