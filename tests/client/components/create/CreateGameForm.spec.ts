@@ -100,7 +100,8 @@ describe('CreateGameForm', () => {
       escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
       soloTR: false,
       fastModeOption: false,
-      twoCorpsVariant: false,
+      // Merger is the player's choice, as MarsBot plays with Prelude.
+      twoCorpsVariant: true,
       altVenusBoard: false,
       requiresVenusTrackCompletion: false,
       draftVariant: true,
@@ -329,8 +330,8 @@ describe('CreateGameForm', () => {
           expansions: expected,
           solarPhaseOption: false,
           politicalAgendasExtension: 'Standard',
-          // Merger comes with Prelude.
-          twoCorpsVariant: expected.prelude,
+          // Merger is the player's choice, as MarsBot plays with Prelude.
+          twoCorpsVariant: true,
           altVenusBoard: false,
           customColoniesList: [],
         });
