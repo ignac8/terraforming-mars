@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
-import {cast, toName} from '@/common/utils/utils';
+import {cast, range, toName} from '@/common/utils/utils';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
@@ -10,6 +10,7 @@ import {Lichen} from '@/server/cards/base/Lichen';
 import {Research} from '@/server/cards/base/Research';
 import {newCorporationCard} from '@/server/createCard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
+import {newInitialDraft} from '@/server/Draft';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {SelectCard} from '@/server/inputs/SelectCard';
@@ -137,6 +138,21 @@ describe('MarsBot initial draft', () => {
       expect(marsBot.player.draftedCards.map(toName)).deep.eq([run.expected]);
     });
   }
+
+  it('has MarsBot take its most wanted card as soon as the draft deals its hand', () => {
+    const game = setup();
+    const marsBot = game.automaHooks!.marsBot;
+    // The human is dealt the bottom 5 cards and MarsBot the next 5, with Research, the only 2 tags, third.
+    const research = new Research();
+    const lichens = range(9).map(() => new Lichen());
+    game.projectDeck.drawPile.splice(0, 10, ...lichens.slice(0, 7), research, ...lichens.slice(7));
+    game.players[0].popWaitingFor();
+    marsBot.player.draftedCards = [];
+
+    newInitialDraft(game).startDraft();
+
+    expect(marsBot.player.draftedCards).deep.eq([research]);
+  });
 
   it('plays the revealed corporation once the player has played theirs, also after a load', () => {
     const game = Game.deserialize(structuredClone(setup({automaCorpOption: true}).serialize()));
