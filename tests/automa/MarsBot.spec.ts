@@ -110,6 +110,7 @@ describe('MarsBot', () => {
       neuralInstanceSpaceId: '36',
       shippingBoard: {[ColonyName.LUNA]: 3},
       temperatureRaises: 4,
+      vpByGeneration: [20, 24],
     };
     const [game] = testGame(1, {automa: true});
     const random = new SeededRandom(0);
@@ -421,14 +422,19 @@ describe('MarsBot', () => {
 
   // Energy is track 4 on Tharsis
   for (const run of [
-    {from: 7, expected: {megacredits: 5, colonies: 1, secondTradeFleet: false}},
-    {from: 8, expected: {megacredits: 10, colonies: 0, secondTradeFleet: true}},
-  ]) {
+    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, secondTradeFleet: false}},
+    // With no tile to build on, the Failed Action pays 5 M€ back
+    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, secondTradeFleet: false}},
+    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, secondTradeFleet: true}},
+  ] as const) {
     it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
       const marsBot = newMarsBot({expansions: {colonies: true}});
       marsBot.colonyCubePositions = new Set(['4:8']);
       marsBot.megacredits = 10;
       setTrack(marsBot, Tag.POWER, run.from);
+      if (run.full) {
+        marsBot.game.colonies.forEach((colony) => colony.colonies.push(marsBot.player.id));
+      }
       const before = botColonyCount(marsBot);
 
       marsBot.advanceTrack(4);

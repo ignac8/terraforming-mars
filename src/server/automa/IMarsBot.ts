@@ -174,7 +174,7 @@ export interface IMarsBot {
    *
    * These cubes are not the corp's, and they leave the space's icon in play.
    */
-  triggerRuleCubes(trackIndex: number, position: number): void;
+  triggerColoniesCubes(trackIndex: number, position: number): void;
   /** Tells the bot's corp that space `position` of the track `trackIndex` finished resolving, its icon included. */
   notifyTrackSpaceResolved(trackIndex: number, position: number): void;
   /** Tells the bot's corp that the bot took a Failed Action, after it gained its M€ for it. */

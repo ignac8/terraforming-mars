@@ -10,8 +10,8 @@ import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {Splice} from '@/server/cards/promo/Splice';
-import {Luna} from '@/server/colonies/Luna';
-import {Titan} from '@/server/colonies/Titan';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {ColonyDeserializer} from '@/server/colonies/ColonyDeserializer';
 import {testGame} from '../TestGame';
 import {fakeCard, maxOutOceans, runAllActions, setTemperature} from '../TestingUtils';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
@@ -40,7 +40,7 @@ function setup(action?: TrackAction, fields: Partial<IMarsBot> = {}) {
     failedActionMc: 5,
     interceptsParameterRaise: () => false,
     triggerTrackCube: () => false,
-    triggerRuleCubes: () => {},
+    triggerColoniesCubes: () => {},
     notifyTagResolved: (tag) => notices.push(`notifyTagResolved(${tag})`),
     notifyProjectCardResolved: (card) => notices.push(`notifyProjectCardResolved(${card.name})`),
     notifyTrackSpaceResolved: (trackIndex, position) => notices.push(`notifyTrackSpaceResolved(${trackIndex}, ${position})`),
@@ -146,14 +146,16 @@ describe('MarsBotTurnResolver', () => {
   }
 
   for (const run of [
-    {action: 'floater2', titan: true, expected: ['addFloaters(2)']},
-    {action: 'floater', titan: false, expected: []},
-    {action: 'colony', titan: false, expected: ['maybePlaceRandomColony()']},
+    {action: 'floater2', colonies: true, tile: ColonyName.TITAN, expected: ['addFloaters(2)']},
+    {action: 'floater', colonies: true, tile: ColonyName.TITAN, expected: ['addFloaters(1)']},
+    {action: 'floater', colonies: true, tile: ColonyName.LUNA, expected: []},
+    {action: 'colony', colonies: true, tile: ColonyName.LUNA, expected: ['maybePlaceRandomColony()']},
+    {action: 'colony', colonies: false, tile: ColonyName.LUNA, expected: []},
   ] as const) {
     it('gains Titan floaters or builds a colony for the Colonies icons: ' + JSON.stringify(run), () => {
       const {game, resolver, calls} = setup(run.action);
-      Object.assign(game.gameOptions, {expansions: {...game.gameOptions.expansions, colonies: true}});
-      game.colonies = run.titan ? [new Titan()] : [new Luna()];
+      Object.assign(game.gameOptions, {expansions: {...game.gameOptions.expansions, colonies: run.colonies}});
+      game.colonies = [ColonyDeserializer.deserialize(run.tile)!];
 
       resolver.advanceTrack(0);
 
@@ -203,6 +205,14 @@ describe('MarsBotTurnResolver', () => {
       action: 'ocean',
       fields: {},
       arrange: ({human}: Setup) => maxOutOceans(human),
+    },
+    {
+      name: 'no colony tile with room',
+      action: 'colony',
+      fields: {maybePlaceRandomColony: () => false},
+      arrange: ({game}: Setup) => {
+        Object.assign(game.gameOptions, {expansions: {...game.gameOptions.expansions, colonies: true}});
+      },
     },
   ] as const) {
     it('takes a Failed Action when the space reached cannot resolve: ' + JSON.stringify(run), () => {

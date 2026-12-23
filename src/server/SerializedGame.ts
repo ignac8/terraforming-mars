@@ -111,4 +111,5 @@ export type SerializedAutomaState = {
     neuralInstanceSpaceId?: SpaceId;
     shippingBoard?: Partial<Record<ColonyName, number>>;
     temperatureRaises?: number;
+    vpByGeneration?: Array<number>;
 }

@@ -120,7 +120,7 @@ export class MarsBotTurnResolver {
 
     // A cube fires before the icon on its space resolves (corp, colony and trade fleet cubes)
     const replacedIcon = this.marsBot.triggerTrackCube(trackIndex, position);
-    this.marsBot.triggerRuleCubes(trackIndex, position);
+    this.marsBot.triggerColoniesCubes(trackIndex, position);
     if (!replacedIcon && result.type === 'action') {
       this.resolveTrackAction(result.action, trackIndex);
     }
