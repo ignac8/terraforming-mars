@@ -407,13 +407,20 @@ describe('ApiCreateGame', () => {
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
   });
 
-  it('creates a MarsBot game with Venus Next, without World Government or the alternate board', async () => {
+  it('creates a MarsBot game with Venus Next, without World Government, the alternate board or mandatory Venus', async () => {
     const config = newGameConfigForTest();
-    await postConfig({...config, automa: true, expansions: {...config.expansions, venus: true}, solarPhaseOption: true, altVenusBoard: true});
+    await postConfig({
+      ...config,
+      automa: true,
+      expansions: {...config.expansions, venus: true},
+      solarPhaseOption: true,
+      altVenusBoard: true,
+      requiresVenusTrackCompletion: true,
+    });
 
-    const {expansions, solarPhaseOption, altVenusBoard} = (await createdGame()).gameOptions;
-    const actual = {venus: expansions.venus, solarPhaseOption, altVenusBoard};
-    expect(actual).deep.eq({venus: true, solarPhaseOption: false, altVenusBoard: false});
+    const {expansions, solarPhaseOption, altVenusBoard, requiresVenusTrackCompletion} = (await createdGame()).gameOptions;
+    const actual = {venus: expansions.venus, solarPhaseOption, altVenusBoard, requiresVenusTrackCompletion};
+    expect(actual).deep.eq({venus: true, solarPhaseOption: false, altVenusBoard: false, requiresVenusTrackCompletion: false});
   });
 
   for (const run of [

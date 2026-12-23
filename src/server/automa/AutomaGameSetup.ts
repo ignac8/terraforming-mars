@@ -58,6 +58,7 @@ export class AutomaGameSetup {
     gameOptions.solarPhaseOption = false; // The Government Intervention card replaces it.
     // The alternate Venus board's bonuses and the Chairman's agenda choice would ask MarsBot to choose.
     gameOptions.altVenusBoard = false;
+    gameOptions.requiresVenusTrackCompletion = false;
     gameOptions.politicalAgendasExtension = 'Standard';
     gameOptions.draftVariant = false;
     gameOptions.initialDraftVariant = false;
