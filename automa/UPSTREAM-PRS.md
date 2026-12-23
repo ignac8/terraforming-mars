@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-23, after #8880 and #8882 to #8885 merged.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-24, after #8886 merged.
 
 ## Merged
 
@@ -87,6 +87,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-23, after
 | [#8883](https://github.com/terraforming-mars/terraforming-mars/pull/8883) | `marsbot-goal-texts`: four MarsBot milestone and award texts, among them Architect (City track) and Investor (Earth track) (merged 2026-12-23). No automa divergence |
 | [#8884](https://github.com/terraforming-mars/terraforming-mars/pull/8884) | `delegate-spaces-need-delegates`: a delegate space needs that many delegates in reserve, Kaguya Tech and Frontier Town included (merged 2026-12-23). MarsBot's exemption is a `hasDelegatesFor` override in `MarsBoard.ts` on automa. Automa's and tournament's own tests are in `SendDelegateToAreaReserve.spec.ts` |
 | [#8885](https://github.com/terraforming-mars/terraforming-mars/pull/8885) | `polish-gain-loss-logs`: Polish texts for three gain and loss log lines (merged 2026-12-23). Automa also has the MarsBot and Splice forms |
+| [#8886](https://github.com/terraforming-mars/terraforming-mars/pull/8886) | `vitor-initial-action`: Vitor's first action is skipped in a loaded game once all awards are funded. The test plays the turn with the original player too, on kberg's ask (merged 2026-12-24). No automa or tournament divergence |
 
 ## Open
 
@@ -127,7 +128,6 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | [#8826](https://github.com/terraforming-mars/terraforming-mars/pull/8826) | `marsbot-production` | `MarsBotProduction`: a production loss moves MarsBot's track back | See Remaining phases |
 | [#8827](https://github.com/terraforming-mars/terraforming-mars/pull/8827) | `marsbot-stock` | `MarsBotStock`, M€ only. Colony storage and the corporation card's plants come with fork #116 and #117 | See Remaining phases |
 | [#8829](https://github.com/terraforming-mars/terraforming-mars/pull/8829) | `marsbot-break-tie` | Proposal: break MarsBot's ties on `MarsBot`, not `Game`. No fork PR waits for it | None |
-| [#8886](https://github.com/terraforming-mars/terraforming-mars/pull/8886) | `vitor-initial-action` | Vitor's first action is skipped in a loaded game once all awards are funded | None. Automa and tournament have the same commit, so change both if the PR changes |
 
 ### Held on the fork
 
