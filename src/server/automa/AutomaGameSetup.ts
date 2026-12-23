@@ -54,7 +54,6 @@ export class AutomaGameSetup {
     if (!MARSBOT_BOARD_CHOICES.includes(gameOptions.boardName)) {
       gameOptions.boardName = BoardName.THARSIS;
     }
-    gameOptions.expansions = {...gameOptions.expansions};
     for (const expansion of EXPANSIONS) {
       if (!MARSBOT_EXPANSIONS.includes(expansion)) {
         gameOptions.expansions[expansion] = false;
@@ -70,8 +69,8 @@ export class AutomaGameSetup {
     gameOptions.randomMA = RandomMAOptionType.NONE;
     gameOptions.modularMA = false;
     gameOptions.customMA = undefined;
-    gameOptions.escapeVelocity = undefined;
     gameOptions.twoCorpsVariant = false;
+    gameOptions.soloTR = false;
   }
 
   /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
@@ -103,13 +102,13 @@ export class AutomaGameSetup {
   /**
    * Places the colony cubes of the modular Pioneer milestone and Constructor award on MarsBot's tracks.
    *
-   * Utopia Planitia's own Pioneer has no cubes.
+   * Utopia Planitia's own Pioneer has no cubes, and without Colonies none are placed (rulebook A, p.8).
    */
   private static placeColonyCubes(game: IGame, marsBot: MarsBot): void {
     const hasModularPioneer = game.milestones.some((m) => m.name === 'Pioneer') &&
       marsBotMapSet(game.gameOptions) !== BoardName.UTOPIA_PLANITIA;
     const hasConstructor = game.awards.some((a) => a.name === 'Constructor');
-    if (!hasModularPioneer && !hasConstructor) {
+    if (!game.gameOptions.expansions.colonies || (!hasModularPioneer && !hasConstructor)) {
       return;
     }
 

@@ -51,7 +51,7 @@
 
     <DynamicTitle title="Game details" :color="thisPlayer.color" />
 
-    <div class="player-home-block" v-if="playerView.players.length > 1">
+    <div class="player-home-block" v-if="playerView.players.length > 1 || game.marsBot !== undefined">
       <Milestones :showScores="false" :milestones="game.milestones" />
       <Awards :show-scores="false" :awards="game.awards" />
     </div>

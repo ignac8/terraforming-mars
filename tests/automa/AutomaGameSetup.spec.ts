@@ -81,13 +81,14 @@ describe('AutomaGameSetup', () => {
   });
 
   for (const run of [
-    {goal: 'Pioneer', boardName: BoardName.THARSIS, expected: ['1:7', '1:10', '4:8']},
-    {goal: 'Constructor', boardName: BoardName.THARSIS, expected: ['1:7', '1:10', '4:8']},
-    {goal: 'Pioneer', boardName: BoardName.UTOPIA_PLANITIA, expected: []},
-    {goal: undefined, boardName: BoardName.THARSIS, expected: []},
+    {goal: 'Pioneer', boardName: BoardName.THARSIS, colonies: true, expected: ['1:7', '1:10', '4:8']},
+    {goal: 'Constructor', boardName: BoardName.THARSIS, colonies: true, expected: ['1:7', '1:10', '4:8']},
+    {goal: 'Pioneer', boardName: BoardName.UTOPIA_PLANITIA, colonies: true, expected: []},
+    {goal: undefined, boardName: BoardName.THARSIS, colonies: true, expected: []},
+    {goal: 'Constructor', boardName: BoardName.THARSIS, colonies: false, expected: []},
   ] as const) {
     it('places the colony cubes of the modular Pioneer and Constructor, ' + JSON.stringify(run), () => {
-      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: run.boardName});
+      const [game] = testGame(1, {automa: true, expansions: {colonies: run.colonies}, boardName: run.boardName});
       game.milestones = run.goal === 'Pioneer' ? [new Pioneer()] : [];
       game.awards = run.goal === 'Constructor' ? [new Constructor()] : [];
 
