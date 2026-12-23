@@ -114,7 +114,7 @@
               <td v-if="game.gameOptions.showTimers"><div class="game-end-timer">{{ getTimer(p) }}</div></td>
               <td><div class="game-end-timer">{{ p.actionsTakenThisGame }}</div></td>
             </tr>
-            <tr v-if="isAutomaGame && game.marsBot?.vpBreakdown" :class="getEndGamePlayerRowColorClass(game.marsBot.color)">
+            <tr v-if="showsMarsBotScore && game.marsBot?.vpBreakdown" :class="getEndGamePlayerRowColorClass(game.marsBot.color)">
               <td>{{ game.marsBot.name }} ({{ game.marsBot.difficulty }})
                 <div v-if="game.marsBot.corpName" class="column-corporation"><div v-i18n>{{ game.marsBot.corpName }}</div></div>
               </td>
@@ -179,7 +179,7 @@
               </div>
             </div>
           </div>
-          <div v-if="isAutomaGame && game.marsBot?.vpBreakdown" class="game-end-column">
+          <div v-if="showsMarsBotScore && game.marsBot?.vpBreakdown" class="game-end-column">
             <div class="game-end-winner-scorebreak-player-title">
               <div :class="'game-end-player ' + getEndGamePlayerRowColorClass(game.marsBot.color)">{{ game.marsBot.name }}</div>
             </div>
@@ -373,6 +373,10 @@ export default defineComponent({
     isAutomaGame(): boolean {
       return this.game.marsBot !== undefined;
     },
+    /** True when MarsBot has a score. A win at the generation limit gives none (rulebook A, p.10). */
+    showsMarsBotScore(): boolean {
+      return this.game.marsBot !== undefined && !this.game.marsBot.instantWin;
+    },
     automaHumanWins(): boolean {
       if (!this.game.marsBot?.vpBreakdown) {
         return false;
@@ -392,7 +396,7 @@ export default defineComponent({
         };
       });
       const marsBot = this.game.marsBot;
-      if (marsBot?.vpByGeneration && marsBot.vpByGeneration.length > 0) {
+      if (this.showsMarsBotScore && marsBot?.vpByGeneration && marsBot.vpByGeneration.length > 0) {
         datasets.push({
           label: marsBot.name,
           data: marsBot.vpByGeneration,
