@@ -66,4 +66,10 @@ export type CreateGameModel = {
   undoOption: boolean;
   automa: boolean;
   automaDifficulty: DifficultyLevel;
+  automaCorpOption: boolean;
+  automaTurmoilTRReduction: 7 | 10;
+  automaTurmoilSetupDelegates: 0 | 1 | 2;
+  automaNoGenerationLimit: boolean;
+  automaColonyVP: boolean;
+  automaFinalGreeneryNoCorpEffects: boolean;
 }

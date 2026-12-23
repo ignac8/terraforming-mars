@@ -68,6 +68,12 @@ const TEMPLATE_INPUT = {
   ceosDraftVariant: false,
   automa: false,
   automaDifficulty: 'normal',
+  automaCorpOption: false,
+  automaTurmoilTRReduction: 10,
+  automaTurmoilSetupDelegates: 0,
+  automaNoGenerationLimit: false,
+  automaColonyVP: false,
+  automaFinalGreeneryNoCorpEffects: false,
   randomMA: 'No randomization',
   shuffleMapOption: false,
   randomFirstPlayer: true,
@@ -165,6 +171,12 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   ceosDraftVariant: false,
   automa: false,
   automaDifficulty: 'normal',
+  automaCorpOption: false,
+  automaTurmoilTRReduction: 10,
+  automaTurmoilSetupDelegates: 0,
+  automaNoGenerationLimit: false,
+  automaColonyVP: false,
+  automaFinalGreeneryNoCorpEffects: false,
 };
 
 const cases: Array<Case> = [

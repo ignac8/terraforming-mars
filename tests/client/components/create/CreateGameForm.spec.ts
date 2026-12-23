@@ -379,6 +379,95 @@ describe('CreateGameForm', () => {
     expect(config?.automaDifficulty).eq('hard');
   });
 
+  it('sends the MarsBot options, and loads them back from saved settings', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    Object.assign(model.expansions, {colonies: true, turmoil: true});
+    await wrapper.find('#automa-checkbox').setValue(true);
+    for (const id of ['automa-corp', 'automa-no-generation-limit', 'automa-final-greenery-no-corp', 'automa-colony-vp']) {
+      await wrapper.find(`#${id}-checkbox`).setValue(true);
+    }
+    await wrapper.find('#automa-turmoil-tr').setValue('7');
+    await wrapper.find('#automa-turmoil-delegates').setValue('2');
+    const expected = {
+      automaCorpOption: true,
+      automaNoGenerationLimit: true,
+      automaFinalGreeneryNoCorpEffects: true,
+      automaColonyVP: true,
+      automaTurmoilTRReduction: 7,
+      automaTurmoilSetupDelegates: 2,
+    } as const;
+    const config = await wrapper.vm.serializeSettings();
+    expect(config).deep.include(expected);
+
+    const loaded = shallowMount(CreateGameForm, {...globalConfig});
+    loaded.vm.applySettings(JSON.parse(JSON.stringify(config)));
+    await loaded.vm.$nextTick();
+    await loaded.vm.$nextTick();
+    expect(loaded.vm.newGameConfig).deep.include(expected);
+  });
+
+  for (const run of [
+    {expansion: 'colonies', ids: ['automa-colony-vp-checkbox']},
+    {expansion: 'turmoil', ids: ['automa-turmoil-tr', 'automa-turmoil-delegates']},
+  ] as const) {
+    it(`offers the MarsBot ${run.expansion} options only with that expansion`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      await wrapper.find('#automa-checkbox').setValue(true);
+      const offered = () => run.ids.map((id) => wrapper.find(`#${id}`).exists());
+      expect(offered()).deep.eq(run.ids.map(() => false));
+
+      model.expansions[run.expansion] = true;
+      await wrapper.vm.$nextTick();
+
+      expect(offered()).deep.eq(run.ids.map(() => true));
+    });
+  }
+
+  it('sends the MarsBot leftover resources option only with Colonies', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    model.expansions.colonies = true;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    await wrapper.find('#automa-colony-vp-checkbox').setValue(true);
+
+    model.expansions.colonies = false;
+
+    expect(wrapper.vm.newGameConfig.automaColonyVP).is.false;
+  });
+
+  for (const run of [
+    {preset: 'easiest', plain: 'easy', expected: {
+      automaDifficulty: 'easy', automaCorpOption: false, automaNoGenerationLimit: true, automaFinalGreeneryNoCorpEffects: true,
+      automaColonyVP: false, automaTurmoilTRReduction: 10, automaTurmoilSetupDelegates: 0,
+    }},
+    {preset: 'hardest', plain: 'brutal', expected: {
+      automaDifficulty: 'brutal', automaCorpOption: true, automaNoGenerationLimit: false, automaFinalGreeneryNoCorpEffects: false,
+      automaColonyVP: true, automaTurmoilTRReduction: 7, automaTurmoilSetupDelegates: 2,
+    }},
+  ] as const) {
+    it(`sets every MarsBot option with ${run.preset}`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      model.expansions.colonies = true;
+      await wrapper.find('#automa-checkbox').setValue(true);
+      const difficulty = wrapper.get<HTMLSelectElement>('#automa-difficulty');
+
+      await difficulty.setValue(run.preset);
+
+      expect(wrapper.vm.newGameConfig).deep.include(run.expected);
+      expect(difficulty.element.value).eq(run.preset);
+      // Changing one option leaves the preset.
+      await wrapper.find('#automa-corp-checkbox').setValue(!run.expected.automaCorpOption);
+      expect(difficulty.element.value).eq(run.plain);
+    });
+  }
+
   it('turns MarsBot off with more than one player', async () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,
