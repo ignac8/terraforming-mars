@@ -90,7 +90,7 @@ describe('MarsBotAmazonisMaxima', () => {
       setVenusScaleLevel(game, 30);
       const mc = marsBot.megacredits;
 
-      resolver['raiseVenus'](1);
+      resolver['raiseVenus']();
 
       expect(game.getVenusScaleLevel()).eq(31);
       expect(marsBot.megacredits).eq(mc);
@@ -101,7 +101,7 @@ describe('MarsBotAmazonisMaxima', () => {
       setVenusScaleLevel(game, 33);
       const mc = marsBot.megacredits;
 
-      resolver['raiseVenus'](1);
+      resolver['raiseVenus']();
 
       expect(game.getVenusScaleLevel()).eq(33);
       expect(marsBot.megacredits).eq(mc + marsBot.failedActionMc);

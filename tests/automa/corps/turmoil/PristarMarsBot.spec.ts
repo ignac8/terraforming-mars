@@ -87,13 +87,6 @@ describe('PristarMarsBot', () => {
     expect(marsBot.temperatureRaises).to.eq(1);
   });
 
-  it('on a 2-step raise, venus2 icon raises the second step', () => {
-    const {game, marsBot, tr} = pristarGame(true);
-    marsBot.turnResolver['raiseVenus'](2);
-    expect(game.getVenusScaleLevel()).to.eq(2);
-    expect(marsBot.player.terraformRating).to.eq(tr + 2);
-  });
-
   it('on a 2-step raise, Lobbyists temperature branch raises the second step', () => {
     const {game, marsBot, tr} = pristarGame();
     setTemperature(game, -28);

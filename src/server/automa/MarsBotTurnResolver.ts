@@ -145,11 +145,7 @@ export class MarsBotTurnResolver {
     return true;
   }
 
-  /**
-   * Called when a track advances for `tag`.
-   *
-   * The player's cards in `TAG_ADVANCE_CARDS` see it as if a card with that tag was played.
-   */
+  /** Tells the player's cards in `TAG_ADVANCE_CARDS` about an advance that names `tag`. */
   public notifyTagAdvance(tag: Tag): void {
     const names = TAG_ADVANCE_CARDS[tag] ?? [];
     const effectCards = this.marsBot.humanPlayer.playedCards.filter((card) => names.includes(card.name));
@@ -181,9 +177,10 @@ export class MarsBotTurnResolver {
 
     switch (action) {
     case 'advance':
+      // Easy ignores the Advance icons
       if (this.marsBot.difficulty === 'easy') {
         return;
-      } // Easy mode ignores advance actions
+      }
       this.advanceTrack(currentTrackIndex);
       return;
 
@@ -228,17 +225,9 @@ export class MarsBotTurnResolver {
       return;
 
     case 'venus':
-      if (!this.marsBot.game.gameOptions.expansions.venus) {
-        return;
+      if (this.marsBot.game.gameOptions.expansions.venus) {
+        this.raiseVenus();
       }
-      this.raiseVenus(1);
-      return;
-
-    case 'venus2':
-      if (!this.marsBot.game.gameOptions.expansions.venus) {
-        return;
-      }
-      this.raiseVenus(2);
       return;
 
     case 'colony':
@@ -303,22 +292,17 @@ export class MarsBotTurnResolver {
     this.marsBot.gainMc(this.tilePlacer.getTotalPlacementMC(space));
   }
 
-  /**
-   * Raises Venus by `steps`, or takes a Failed Action when it is already at its maximum.
-   *
-   * The steps resolve one at a time, so Pristar's cube cancels only the first (BGG 3431297, 3432237).
-   */
-  private raiseVenus(steps: 1 | 2): void {
+  /** Raises Venus 1 step, or takes a Failed Action when it is already at its maximum. */
+  private raiseVenus(): void {
     if (this.marsBot.game.getVenusScaleLevel() >= this.marsBot.game.max.venus) {
       this.failedAction();
       return;
     }
-    const taken = this.marsBot.interceptsParameterRaise(GlobalParameter.VENUS) ? steps - 1 : steps;
-    if (taken === 0) {
+    if (this.marsBot.interceptsParameterRaise(GlobalParameter.VENUS)) {
       return;
     }
-    this.marsBot.game.increaseVenusScaleLevel(this.marsBot.player, taken as 1 | 2);
-    this.marsBot.game.log('MarsBot raises Venus ${0} step(s)', (b) => b.number(taken));
+    this.marsBot.game.increaseVenusScaleLevel(this.marsBot.player, 1);
+    this.marsBot.game.log('MarsBot raises Venus ${0} step(s)', (b) => b.number(1));
   }
 
   /**
@@ -327,7 +311,7 @@ export class MarsBotTurnResolver {
    * With Venus they are floaters. Without Venus but with Colonies and Titan dealt, they go to Titan
    * storage, where `addFloaters` puts them then. Otherwise they are ignored (rulebook C, p.4; Nick, BGG 3341542).
    */
-  public gainFloaters(count: number): void {
+  private gainFloaters(count: number): void {
     if (this.marsBot.game.gameOptions.expansions.venus) {
       this.marsBot.addFloaters(count);
       this.marsBot.game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
