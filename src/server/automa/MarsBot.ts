@@ -63,6 +63,8 @@ export class MarsBot implements IMarsBot {
   public corpSpecificState: Map<string, number> = new Map();
   /** True once the bot has unlocked its 2nd Trade Fleet (Colonies, rulebook C, p.6). */
   public hasSecondTradeFleet: boolean = false;
+  /** True when the bot goes first this generation. */
+  public goesFirst: boolean = false;
 
   constructor(
     public readonly game: IGame,
