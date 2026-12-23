@@ -105,12 +105,18 @@ describe('Cards that attack MarsBot', () => {
     });
   }
 
-  it('warns when only the player has titanium production', () => {
-    player.production.override({titanium: 1});
-    const card = newProjectCard(CardName.ASTEROID_MINING_CONSORTIUM)!;
+  for (const run of [
+    {position: 0, expected: true},
+    {position: 3, expected: false},
+  ] as const) {
+    it('warns when only the player has titanium production ' + JSON.stringify(run), () => {
+      setTrack(marsBot, Tag.SPACE, run.position);
+      player.production.override({titanium: 1});
+      const card = newProjectCard(CardName.ASTEROID_MINING_CONSORTIUM)!;
 
-    card.canPlay(player);
+      card.canPlay(player);
 
-    expect(card.warnings).contains('selfTarget');
-  });
+      expect(card.warnings.has('selfTarget')).eq(run.expected);
+    });
+  }
 });
