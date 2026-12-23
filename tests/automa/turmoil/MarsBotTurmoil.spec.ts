@@ -5,6 +5,7 @@ import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {sum} from '@/common/utils/utils';
 import {Turmoil} from '@/server/turmoil/Turmoil';
+import {getTurmoilModel} from '@/server/models/TurmoilModel';
 import {Election} from '@/server/turmoil/globalEvents/Election';
 import {Revolution} from '@/server/turmoil/globalEvents/Revolution';
 
@@ -24,6 +25,15 @@ describe('MarsBotTurmoil', () => {
       expect(turmoil.delegateReserve.get(botPlayer)).eq(DELEGATES_PER_PLAYER - run.expected.delegates);
     });
   }
+
+  it('keeps every MarsBot delegate in the reserve, none in the lobby', () => {
+    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+
+    const model = getTurmoilModel(game)!;
+
+    expect(model.reserve).deep.include({color: 'bronze', number: 7});
+    expect(model.lobby).not.include('bronze');
+  });
 
   it('gives MarsBot the chair and 1 TR in the Turmoil phase', () => {
     const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
