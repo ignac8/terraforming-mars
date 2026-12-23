@@ -74,8 +74,8 @@ export default defineComponent({
       return this.players.length > 0;
     },
     showMarsBotVp(): boolean {
-      // MarsBot is everyone's opponent, so only public VP or the end of the game shows it.
-      return this.playerView.game.gameOptions.showVP === 'all' || this.playerView.game.phase === Phase.END;
+      // Hidden only while the game shows nobody's VP.
+      return this.playerView.game.gameOptions.showVP !== 'none' || this.playerView.game.phase === Phase.END;
     },
     playersInOrder(): Array<PublicPlayerModel> {
       const players = this.players;
