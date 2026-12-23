@@ -231,6 +231,12 @@ describe('MilestoneAwardSelector', () => {
     expect(mas.awards).deep.eq(awardManifest.boards[BoardName.AMAZONIS_PLANITIA]);
   });
 
+  it('Against MarsBot, only the milestones and awards it can play are candidates', () => {
+    const [milestones, awards] = getCandidates({...DEFAULT_GAME_OPTIONS, automa: true, includeFanMA: true});
+    expect(milestones).does.not.contain('Minimalist');
+    expect(awards).does.not.contain('Tourist');
+  });
+
   function choose(options: Partial<GameOptions>) {
     return chooseMilestonesAndAwards({...DEFAULT_GAME_OPTIONS, ...options});
   }
