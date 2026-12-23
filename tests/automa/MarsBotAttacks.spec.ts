@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {Tag} from '@/common/cards/Tag';
 import {SeededRandom} from '@/common/utils/Random';
 import {cast} from '@/common/utils/utils';
@@ -8,6 +9,7 @@ import {MarsBot} from '@/server/automa/MarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {newProjectCard} from '@/server/createCard';
 import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
@@ -102,6 +104,60 @@ describe('Cards that attack MarsBot', () => {
 
       expect(marsBot.marsBotBoard.trackPosition(run.tag)).eq(run.expected.position);
       expect(player.production.asUnits()).deep.include(run.expected.production);
+    });
+  }
+
+  for (const run of [
+    {cardName: CardName.HIRED_RAIDERS, option: 0, colony: ColonyName.CERES, supply: 10, stored: 3, chosen: 2, expected: {supply: 10, stored: 1, steel: 2}},
+    {cardName: CardName.HIRED_RAIDERS, option: 0, colony: ColonyName.CERES, supply: 10, stored: 3, chosen: 0, expected: {supply: 8, stored: 3, steel: 2}},
+    {cardName: CardName.HIRED_RAIDERS, option: 0, colony: ColonyName.CERES, supply: 0, stored: 1, chosen: undefined, expected: {supply: 0, stored: 0, steel: 1}},
+    {cardName: CardName.SABOTAGE, option: 0, colony: ColonyName.TRITON, supply: 1, stored: 4, chosen: 3, expected: {supply: 1, stored: 1, steel: 0}},
+    {cardName: CardName.SABOTAGE, option: 0, colony: ColonyName.LUNA, supply: 0, stored: 4, chosen: undefined, expected: {supply: 0, stored: 0, steel: 0}},
+  ] as const) {
+    it('takes from the colony storage too ' + JSON.stringify(run), () => {
+      marsBot.megacredits = run.supply;
+      marsBot.shippingBoard.add(run.colony, run.stored);
+      play(run.cardName);
+
+      cast(player.popWaitingFor(), OrOptions).options[run.option].cb();
+      runAllActions(game);
+      const amount = player.popWaitingFor();
+      expect(amount !== undefined).eq(run.chosen !== undefined);
+      if (run.chosen !== undefined) {
+        cast(amount, SelectAmount).cb(run.chosen);
+        runAllActions(game);
+      }
+
+      expect(marsBot.megacredits).eq(run.expected.supply);
+      expect(marsBot.shippingBoard.get(run.colony)).eq(run.expected.stored);
+      expect(player.steel).eq(run.expected.steel);
+    });
+  }
+
+  for (const run of [
+    {cardName: CardName.VIRUS, supply: 10, source: 0, expected: {supply: 10, onCard: 0, plants: 0}},
+    {cardName: CardName.VIRUS, supply: 10, source: 1, expected: {supply: 5, onCard: 2, plants: 0}},
+    {cardName: CardName.VIRUS, supply: 0, source: undefined, expected: {supply: 0, onCard: 0, plants: 0}},
+    {cardName: CardName.SPECIAL_PERMIT, supply: 10, source: 0, expected: {supply: 10, onCard: 0, plants: 2}},
+    {cardName: CardName.SPECIAL_PERMIT, supply: 10, source: 1, expected: {supply: 6, onCard: 2, plants: 4}},
+  ] as const) {
+    it("takes the plants on MarsBot's corporation card or its M€ " + JSON.stringify(run), () => {
+      marsBot.megacredits = run.supply;
+      marsBot.setCorpState('plantResources', 2);
+      play(run.cardName);
+
+      cast(player.popWaitingFor(), OrOptions).options[0].cb();
+      runAllActions(game);
+      const source = player.popWaitingFor();
+      expect(source !== undefined).eq(run.source !== undefined);
+      if (run.source !== undefined) {
+        cast(source, OrOptions).options[run.source].cb();
+        runAllActions(game);
+      }
+
+      expect(marsBot.megacredits).eq(run.expected.supply);
+      expect(marsBot.getCorpState('plantResources')).eq(run.expected.onCard);
+      expect(player.plants).eq(run.expected.plants);
     });
   }
 
