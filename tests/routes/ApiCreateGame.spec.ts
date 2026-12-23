@@ -139,12 +139,14 @@ describe('ApiCreateGame', () => {
     }
   });
 
-  it('keeps the generation limit of a solo game without MarsBot', async () => {
-    await postConfig({...newGameConfigForTest(), automa: false, automaNoGenerationLimit: true});
-    const model = JSON.parse(res.content) as SimpleGameModel;
-    const game = await scaffolding.ctx.gameLoader.getGame(model.id);
-    expect(game!.gameOptions.automaNoGenerationLimit).is.false;
-  });
+  for (const option of ['automaNoGenerationLimit', 'automaColonyVP', 'automaFinalGreeneryNoCorpEffects'] as const) {
+    it(`leaves ${option} off in a solo game without MarsBot`, async () => {
+      await postConfig({...newGameConfigForTest(), automa: false, [option]: true});
+      const model = JSON.parse(res.content) as SimpleGameModel;
+      const game = await scaffolding.ctx.gameLoader.getGame(model.id);
+      expect(game!.gameOptions[option]).is.false;
+    });
+  }
 
   it('picks a MarsBot game board only from the selected boards MarsBot supports', async () => {
     await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.HELLAS, BoardName.ARABIA_TERRA]});
