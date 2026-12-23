@@ -379,6 +379,7 @@ export class AutomaGameHooks {
   /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
   public handleUnresolvableTerraformingBonus(player: IPlayer): void {
     if (player.isMarsBot) {
+      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
       this.marsBot.turnResolver.failedAction();
     }
   }
