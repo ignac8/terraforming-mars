@@ -115,8 +115,10 @@ export class MarsBot implements IMarsBot {
       if (track.peek() !== 'greenery') {
         continue;
       }
+      const name = track.definition.tags[0];
       const space = this.tilePlacer.findGreenerySpace();
       if (space === undefined) {
+        this.game.log('MarsBot: no space for a final greenery (${0} track)', (b) => b.string(name));
         this.turnResolver.failedAction();
         continue;
       }
@@ -124,6 +126,7 @@ export class MarsBot implements IMarsBot {
       this.game.addGreenery(this.player, space, false);
       this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
       track.advance();
+      this.game.log('MarsBot places final greenery (${0} track)', (b) => b.string(name));
     }
   }
 
