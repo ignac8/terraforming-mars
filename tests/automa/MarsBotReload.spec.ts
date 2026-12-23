@@ -414,4 +414,14 @@ describe('MarsBotReload', () => {
       expect(cards(marsBot.bonusDeck.discardPile)).deep.eq([ResearchAndDevelopment, ExpeditedConstruction, Tardigrades]);
     });
   }
+
+  it("drops the corporation's action deck card from the bonus deck of an older save", () => {
+    const [game] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
+    const marsBot = game.automaHooks!.marsBot;
+    const bonusDeck = {drawPile: [BonusCardName.METEOR_SHOWER], discardPile: [BonusCardName.DO_IT_RIGHT, BonusCardName.OVERACHIEVEMENT]};
+
+    marsBot.restoreState({...marsBot.serialize(), corpId: CardName.INVENTRIX, bonusDeck});
+
+    expect(marsBot.serialize().bonusDeck).deep.eq({drawPile: [BonusCardName.METEOR_SHOWER], discardPile: [BonusCardName.OVERACHIEVEMENT]});
+  });
 });

@@ -755,6 +755,8 @@ export class MarsBot implements IMarsBot {
       drawPile: (state.bonusDeck?.drawPile ?? state.bonusDeckDrawPile ?? []).map(MarsBot.deckEntryFromSave),
       discardPile: (state.bonusDeck?.discardPile ?? state.bonusDeckDiscardPile ?? []).map(MarsBot.deckEntryFromSave),
     }, this.random);
+    // The corp decides which bonus cards return to the action deck, so it comes before the bonus deck's piles
+    this.corp = state.corpId === undefined ? undefined : MarsBotCorps.get(state.corpId);
     // Older saves put cards that return to the action deck in the bonus deck's piles once they resolved
     this.bonusDeck.drawPile = bonusDeck.drawPile.filter((card) => !this.actionDeck.returnsToActionDeck(card));
     this.bonusDeck.discardPile = bonusDeck.discardPile.filter((card) => !this.actionDeck.returnsToActionDeck(card));
@@ -765,7 +767,6 @@ export class MarsBot implements IMarsBot {
     }
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
     this.beforeActionPhasePending = state.beforeActionPhasePending ?? false;
-    this.corp = state.corpId === undefined ? undefined : MarsBotCorps.get(state.corpId);
     this.revealedCorp = state.revealedCorpId === undefined ? undefined : MarsBotCorps.get(state.revealedCorpId);
     // What the corp's setup put on the bot's player, which the setup doesn't run again to restore
     if (this.corp?.name === CardName.LAKEFRONT_RESORTS) {
