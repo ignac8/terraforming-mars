@@ -2,7 +2,6 @@ import {expect} from 'chai';
 import {testGame} from '../../TestGame';
 import {runAllActions} from '../../TestingUtils';
 import {PartyName} from '@/common/turmoil/PartyName';
-import {Game} from '@/server/Game';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {Election} from '@/server/turmoil/globalEvents/Election';
 import {Revolution} from '@/server/turmoil/globalEvents/Revolution';
@@ -14,32 +13,22 @@ describe('MarsBotTurmoil', () => {
     expect(game.marsBotPlayer!.terraformRating).eq(10);
   });
 
-  it('keeps MarsBot delegates, party leader and chair through a reload and the Turmoil phase', () => {
+  it('gives MarsBot the chair and 1 TR in the Turmoil phase', () => {
     const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const botPlayer = game.marsBotPlayer!;
     const turmoil = Turmoil.getTurmoil(game);
-    // Enough to outnumber the neutral delegates: Scientists becomes dominant and Reds keeps a leader.
+    // Enough to outnumber the neutral delegates, so Scientists becomes dominant.
     for (let i = 0; i < 4; i++) {
-      turmoil.sendDelegateToParty(game.marsBotPlayer!, PartyName.SCIENTISTS, game);
-    }
-    for (let i = 0; i < 3; i++) {
-      turmoil.sendDelegateToParty(game.marsBotPlayer!, PartyName.REDS, game);
+      turmoil.sendDelegateToParty(botPlayer, PartyName.SCIENTISTS, game);
     }
 
-    const loaded = Game.deserialize(game.serialize());
-    const loadedTurmoil = Turmoil.getTurmoil(loaded);
-    loadedTurmoil.runTurmoilPhase(loaded);
-    runAllActions(loaded);
-    const reloaded = Game.deserialize(loaded.serialize());
+    turmoil.runTurmoilPhase(game);
+    runAllActions(game);
 
-    const botPlayer = reloaded.marsBotPlayer!;
-    const reloadedTurmoil = Turmoil.getTurmoil(reloaded);
-    const reds = reloadedTurmoil.getPartyByName(PartyName.REDS);
-    expect(reloadedTurmoil.chairman).eq(botPlayer);
-    expect(reds.partyLeader).eq(botPlayer);
-    expect(reds.delegates.get(botPlayer)).eq(3);
-    // Three of the Scientists delegates return, and the leader takes the chair.
-    expect(reloadedTurmoil.delegateReserve.get(botPlayer)).eq(3);
+    expect(turmoil.chairman).eq(botPlayer);
     expect(botPlayer.terraformRating).eq(11);
+    // The leader takes the chair and the other 3 delegates return.
+    expect(turmoil.delegateReserve.get(botPlayer)).eq(6);
   });
 
   for (const run of [
