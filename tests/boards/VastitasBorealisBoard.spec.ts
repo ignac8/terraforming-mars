@@ -5,13 +5,13 @@ import {BoardName} from '../../src/common/boards/BoardName';
 import {testGame} from '../TestGame';
 import {SpaceBonus} from '../../src/common/boards/SpaceBonus';
 import {SelectParty} from '../../src/server/inputs/SelectParty';
-import {Turmoil} from '../../src/server/turmoil/Turmoil';
 import {DEFAULT_GAME_OPTIONS} from '../../src/server/game/GameOptions';
 import {SeededRandom} from '../../src/common/utils/Random';
 import {TileType} from '../../src/common/TileType';
 import {toID} from '../../src/common/utils/utils';
 import {cast} from '../../src/common/utils/utils';
 import {KaguyaTech} from '../../src/server/cards/promo/KaguyaTech';
+import {Turmoil} from '../../src/server/turmoil/Turmoil';
 
 describe('VastitasBorealisBoard', () => {
   it('sanity test', () => {
