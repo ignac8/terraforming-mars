@@ -237,8 +237,7 @@ export abstract class Board {
         return false;
       }
 
-      // MarsBot never collects placement bonuses.
-      if (!player.isMarsBot && !this.hasDelegatesFor(player, space, canAffordOptions?.bonusMultiplier)) {
+      if (!this.hasDelegatesFor(player, space, canAffordOptions?.bonusMultiplier)) {
         return false;
       }
 

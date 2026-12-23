@@ -106,26 +106,6 @@ describe('VastitasBorealisBoard', () => {
     cast(player.popWaitingFor(), SelectParty);
   });
 
-  it('Delegate spaces are offered only when the player has a delegate in reserve', () => {
-    const [game, player] = testGame(2, {boardName: BoardName.VASTITAS_BOREALIS, expansions: {turmoil: true}});
-    const board = cast(game.board, VastitasBorealisBoard);
-    const turmoil = Turmoil.getTurmoil(game);
-    const delegateSpaces = board.spaces.filter((space) => space.bonus.includes(SpaceBonus.DELEGATE));
-    expect(delegateSpaces).has.length(2);
-
-    while (turmoil.delegateReserve.get(player) > 1) {
-      turmoil.delegateReserve.remove(player);
-    }
-    expect(board.getAvailableSpacesOnLand(player, {cost: 0})).includes.members(delegateSpaces);
-
-    turmoil.delegateReserve.remove(player);
-    expect(turmoil.delegateReserve.get(player)).eq(0);
-    const available = board.getAvailableSpacesOnLand(player, {cost: 0});
-    for (const space of delegateSpaces) {
-      expect(available).does.not.include(space);
-    }
-  });
-
   for (const run of [
     {reserve: 0, bonusMultiplier: 1, expected: {land: false, kaguyaTech: false}},
     {reserve: 1, bonusMultiplier: 1, expected: {land: true, kaguyaTech: true}},
@@ -167,5 +147,25 @@ describe('VastitasBorealisBoard', () => {
 
     expect(player.megaCredits).eq(0);
     expect(game.getTemperature()).eq(-28);
+  });
+
+  it('Delegate spaces are offered only when the player has a delegate in reserve', () => {
+    const [game, player] = testGame(2, {boardName: BoardName.VASTITAS_BOREALIS, expansions: {turmoil: true}});
+    const board = cast(game.board, VastitasBorealisBoard);
+    const turmoil = Turmoil.getTurmoil(game);
+    const delegateSpaces = board.spaces.filter((space) => space.bonus.includes(SpaceBonus.DELEGATE));
+    expect(delegateSpaces).has.length(2);
+
+    while (turmoil.delegateReserve.get(player) > 1) {
+      turmoil.delegateReserve.remove(player);
+    }
+    expect(board.getAvailableSpacesOnLand(player, {cost: 0})).includes.members(delegateSpaces);
+
+    turmoil.delegateReserve.remove(player);
+    expect(turmoil.delegateReserve.get(player)).eq(0);
+    const available = board.getAvailableSpacesOnLand(player, {cost: 0});
+    for (const space of delegateSpaces) {
+      expect(available).does.not.include(space);
+    }
   });
 });
