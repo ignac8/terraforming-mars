@@ -138,6 +138,8 @@ export class AutomaGameHooks {
     if (!this.marsBot.bonusMcBlocked) {
       this.marsBot.gainMc(2);
       this.game.log('MarsBot gains 2 M€ (card bonus)');
+    } else {
+      this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
     }
     return true;
   }
