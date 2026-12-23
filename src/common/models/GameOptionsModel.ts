@@ -38,11 +38,11 @@ export type GameOptionsModel = {
   twoCorpsVariant: boolean,
   undoOption: boolean,
   automa: boolean,
+  automaNoGenerationLimit: boolean,
   automaDifficulty: DifficultyLevel,
   automaCorpOption: boolean,
   automaTurmoilTRReduction: 7 | 10,
   automaTurmoilSetupDelegates: 0 | 1 | 2,
-  automaNoGenerationLimit: boolean,
   automaColonyVP: boolean,
   automaFinalGreeneryNoCorpEffects: boolean,
 

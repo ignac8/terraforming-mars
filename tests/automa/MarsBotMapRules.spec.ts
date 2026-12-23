@@ -36,28 +36,20 @@ describe('MarsBotMapRules', () => {
     });
   });
 
-  describe('M€ per VP', () => {
-    it('counts back from the longer limit on Amazonis Planitia', () => {
-      expect(MarsBotScoring.getMcPerVP(14, false, BoardName.AMAZONIS_PLANITIA)).eq(8);
-      expect(MarsBotScoring.getMcPerVP(15, false, BoardName.AMAZONIS_PLANITIA)).eq(7);
-      expect(MarsBotScoring.getMcPerVP(21, false, BoardName.AMAZONIS_PLANITIA)).eq(1);
-      expect(MarsBotScoring.getMcPerVP(22, false, BoardName.AMAZONIS_PLANITIA)).is.undefined;
+  for (const run of [
+    {boardName: BoardName.AMAZONIS_PLANITIA, prelude: false, expected: {14: 8, 15: 7, 21: 1, 22: undefined}},
+    {boardName: BoardName.AMAZONIS_PLANITIA, prelude: true, expected: {12: 8, 13: 7, 19: 1, 20: undefined}},
+    {boardName: BoardName.THARSIS, prelude: false, expected: {12: 8, 13: 7, 19: 1, 20: undefined}},
+    {boardName: BoardName.THARSIS, prelude: true, expected: {10: 8, 11: 7, 17: 1, 18: undefined}},
+  ]) {
+    it('counts M€ per VP back from the generation limit ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, boardName: run.boardName, expansions: {prelude: run.prelude}});
+      for (const [generation, expected] of Object.entries(run.expected)) {
+        game.generation = Number(generation);
+        expect(MarsBotScoring.currentMcPerVP(game), generation).eq(expected);
+      }
     });
-
-    it('counts back from the longer Prelude limit on Amazonis Planitia', () => {
-      expect(MarsBotScoring.getMcPerVP(12, true, BoardName.AMAZONIS_PLANITIA)).eq(8);
-      expect(MarsBotScoring.getMcPerVP(13, true, BoardName.AMAZONIS_PLANITIA)).eq(7);
-      expect(MarsBotScoring.getMcPerVP(19, true, BoardName.AMAZONIS_PLANITIA)).eq(1);
-      expect(MarsBotScoring.getMcPerVP(20, true, BoardName.AMAZONIS_PLANITIA)).is.undefined;
-    });
-
-    it('is unchanged on Tharsis', () => {
-      expect(MarsBotScoring.getMcPerVP(12, false, BoardName.THARSIS)).eq(8);
-      expect(MarsBotScoring.getMcPerVP(13, false, BoardName.THARSIS)).eq(7);
-      expect(MarsBotScoring.getMcPerVP(10, true, BoardName.THARSIS)).eq(8);
-      expect(MarsBotScoring.getMcPerVP(11, true, BoardName.THARSIS)).eq(7);
-    });
-  });
+  }
 
   describe('game', () => {
     function setup(boardName: BoardName, prelude: boolean) {

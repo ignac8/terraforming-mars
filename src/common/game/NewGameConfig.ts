@@ -94,12 +94,12 @@ export type NewGameConfig = {
   startingPreludes: number;
   customMA?: CustomMA;
   automa?: boolean;
+  automaDifficulty?: DifficultyLevel;
+  automaCorpOption?: boolean;
   automaTurmoilTRReduction?: 7 | 10;
   automaTurmoilSetupDelegates?: 0 | 1 | 2;
-  automaCorpOption?: boolean;
-  automaDifficulty?: DifficultyLevel;
-  automaNoGenerationLimit?: boolean;
-  automaColonyVP?: boolean;
   automaFinalGreeneryNoCorpEffects?: boolean;
+  automaColonyVP?: boolean;
+  automaNoGenerationLimit?: boolean;
   experiment?: ExperimentOptions;
 }

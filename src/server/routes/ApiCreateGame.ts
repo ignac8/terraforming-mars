@@ -140,10 +140,13 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa === true,
+    automaDifficulty: config.automaDifficulty ?? 'normal',
+    automaCorpOption: config.automaCorpOption ?? false,
     automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
     automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
-    automaCorpOption: config.automaCorpOption ?? false,
-    automaDifficulty: config.automaDifficulty ?? 'normal',
+    automaFinalGreeneryNoCorpEffects: config.automaFinalGreeneryNoCorpEffects ?? false,
+    automaColonyVP: config.automaColonyVP ?? false,
+    automaNoGenerationLimit: config.automaNoGenerationLimit ?? false,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
@@ -181,9 +184,6 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     twoCorpsVariant: config.twoCorpsVariant,
     keepReplacedCards: config.keepReplacedCards ?? false,
     undoOption: config.undoOption,
-    automaNoGenerationLimit: config.automaNoGenerationLimit ?? false,
-    automaColonyVP: config.automaColonyVP ?? false,
-    automaFinalGreeneryNoCorpEffects: config.automaFinalGreeneryNoCorpEffects ?? false,
   };
 }
 

@@ -1,10 +1,9 @@
 import {IGame} from '@/server/IGame';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
-import {BoardName} from '@/common/boards/BoardName';
-import {IMarsBot} from '@/server/automa/IMarsBot';
-import {VictoryPointsBreakdownBuilder} from '@/server/game/VictoryPointsBreakdownBuilder';
-import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {sum} from '@/common/utils/utils';
+import {IMarsBot} from '@/server/automa/IMarsBot';
+import {MarsBotTags} from '@/server/automa/MarsBotTags';
+import {VictoryPointsBreakdownBuilder} from '@/server/game/VictoryPointsBreakdownBuilder';
 
 /** The part of MarsBot's score that has its own rules. `calculateVictoryPoints` scores the rest. */
 export class MarsBotScoring {
@@ -66,13 +65,14 @@ export class MarsBotScoring {
   }
 
   /**
-   * With the `automaColonyVP` option, scores 1 VP for each 2 resources MarsBot has left on its Colonies
-   * shipping board and floaters on the Venus board, rounded down.
+   * With the `automaColonyVP` option in a Colonies game, scores 1 VP for each 2 resources MarsBot has left
+   * on its Colonies shipping board and floaters in its floater pool, rounded down.
    *
-   * The rulebook doesn't score them; it is the designer's intent (TDaver, BGG 3408751, 3373832).
+   * No rulebook prints this (TDaver, BGG 3408751 and 3373832).
    */
   private leftoverResourcesVP(): number {
-    if (!this.marsBot.game.gameOptions.automaColonyVP || !this.marsBot.game.gameOptions.expansions.colonies) {
+    const {gameOptions} = this.marsBot.game;
+    if (!gameOptions.automaColonyVP || !gameOptions.expansions.colonies) {
       return 0;
     }
     return Math.floor((sum(Array.from(this.marsBot.shippingBoard.storage.values())) + this.marsBot.floaters) / 2);
@@ -86,27 +86,15 @@ export class MarsBotScoring {
     return table;
   }
 
-  /** M€ per VP in `generation` on `boardName`, or undefined from the generation limit on. */
-  public static getMcPerVP(generation: number, preludeExtension: boolean, boardName: BoardName): number | undefined {
-    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(preludeExtension, boardName));
-    const entry = table.find((e) => generation <= e.maxGeneration);
-    return entry?.mcPerVP;
-  }
-
   /**
    * M€ per VP for the generation the game is in, or undefined once the generation limit is reached.
    *
-   * Without a generation limit the table's last row (1 M€ per VP) applies from then on.
+   * With the `automaNoGenerationLimit` option it stays at 1 from then on.
    */
   public static currentMcPerVP(game: IGame): number | undefined {
-    const opts = game.gameOptions;
-    const maxGeneration = getAutomaMaxGeneration(opts.expansions.prelude, opts.boardName);
-    let generation = game.generation;
-    if (opts.automaNoGenerationLimit) {
-      generation = Math.min(generation, maxGeneration - 1);
-    } else if (generation >= maxGeneration) {
-      return undefined;
-    }
-    return MarsBotScoring.getMcPerVP(generation, opts.expansions.prelude, opts.boardName);
+    const {automaNoGenerationLimit, boardName, expansions} = game.gameOptions;
+    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(expansions.prelude, boardName));
+    const entry = table.find((e) => game.generation <= e.maxGeneration);
+    return entry?.mcPerVP ?? (automaNoGenerationLimit ? 1 : undefined);
   }
 }

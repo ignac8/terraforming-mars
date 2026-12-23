@@ -13,12 +13,7 @@ export class Innovator implements IAward {
     return player.playedCards.projects().length;
   }
 
-  /**
-   * Scores the cards in MarsBot's played pile minus the current generation.
-   *
-   * MarsBot plays more cards a generation than a human does, so subtracting the generation keeps
-   * its pace of play from deciding the award on its own.
-   */
+  /** Scores the cards in MarsBot's played pile minus the generation, since it plays more cards a generation than a human does. */
   public marsBotScore(marsBot: IMarsBot): number {
     return marsBot.playedProjectCards.length - marsBot.game.generation;
   }

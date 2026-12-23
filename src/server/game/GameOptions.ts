@@ -45,14 +45,20 @@ export type GameOptions = {
   soloTR: boolean;
   /** A 1 player game played against MarsBot */
   automa: boolean;
+  /** MarsBot's difficulty level in an automa game. */
+  automaDifficulty: DifficultyLevel;
+  /** MarsBot plays a corporation (rulebook B) */
+  automaCorpOption: boolean;
   /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7). Older saves lack it. */
   automaTurmoilTRReduction?: 7 | 10;
   /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7). Older saves lack it. */
   automaTurmoilSetupDelegates?: 0 | 1 | 2;
-  /** MarsBot plays a corporation (rulebook B) */
-  automaCorpOption: boolean;
-  /** MarsBot's difficulty level in an automa game. */
-  automaDifficulty: DifficultyLevel;
+  /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. Older saves lack it. */
+  automaFinalGreeneryNoCorpEffects?: boolean;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule. Older saves lack it. */
+  automaColonyVP?: boolean;
+  /** True when MarsBot doesn't win at the generation limit, a house rule. Older saves lack it. */
+  automaNoGenerationLimit?: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -76,22 +82,6 @@ export type GameOptions = {
   twoCorpsVariant: boolean;
   /** Keep the original cards that an official module replaces, e.g. base Deimos Down next to the Big Box one. */
   keepReplacedCards: boolean;
-  /**
-   * True when the game has no generation limit: it ends only once Mars is
-   * terraformed, MarsBot never wins on the generation count, and its
-   * megacredits convert at the table's last row (1 MC per VP) from then on.
-   */
-  automaNoGenerationLimit?: boolean;
-  /**
-   * With Colonies, MarsBot scores 1 VP for every 2 resources left on its shipping board and floaters on the
-   * Venus board at game end (designer intent, BGG threads 3408751, 3373832).
-   */
-  automaColonyVP?: boolean;
-  /**
-   * Moving a tracker onto a final greenery triggers none of MarsBot's corp effects. The designers leave
-   * this to the players as a difficulty modifier (Nick, our question thread Q&A 1).
-   */
-  automaFinalGreeneryNoCorpEffects?: boolean;
   experiment?: ExperimentOptions;
 }
 
@@ -133,14 +123,14 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingCorporations: constants.CORPORATION_CARDS_DEALT_PER_PLAYER,
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
   automa: false,
+  automaDifficulty: 'normal',
+  automaCorpOption: false,
   automaTurmoilTRReduction: 10,
   automaTurmoilSetupDelegates: 0,
-  automaCorpOption: false,
-  automaDifficulty: 'normal',
+  automaFinalGreeneryNoCorpEffects: false,
+  automaColonyVP: false,
+  automaNoGenerationLimit: false,
   undoOption: false,
   twoCorpsVariant: false,
   keepReplacedCards: false,
-  automaNoGenerationLimit: false,
-  automaColonyVP: false,
-  automaFinalGreeneryNoCorpEffects: false,
 };

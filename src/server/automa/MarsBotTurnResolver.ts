@@ -306,18 +306,18 @@ export class MarsBotTurnResolver {
   }
 
   /**
-   * Gains `count` floaters (rulebook C, p.4).
+   * Gains `count` floaters with Venus Next, or in Titan storage with Colonies alone.
    *
-   * With Venus they are floaters. Without Venus but with Colonies and Titan dealt, they go to Titan
-   * storage, where `addFloaters` puts them then. Otherwise they are ignored (rulebook C, p.4; Nick, BGG 3341542).
+   * Without Venus Next and without the Titan tile the icon is ignored (rulebook C, p.4; BGG 3341542, 3509922).
    */
   private gainFloaters(count: number): void {
-    if (this.marsBot.game.gameOptions.expansions.venus) {
+    const {game} = this.marsBot;
+    if (game.gameOptions.expansions.venus) {
       this.marsBot.addFloaters(count);
-      this.marsBot.game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
-    } else if (this.marsBot.game.gameOptions.expansions.colonies && this.marsBot.game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
+      game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
+    } else if (game.gameOptions.expansions.colonies && game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
       this.marsBot.addFloaters(count);
-      this.marsBot.game.log('MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
+      game.log('MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
     }
   }
 
