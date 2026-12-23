@@ -238,6 +238,16 @@ export class AutomaGameHooks {
     return true;
   }
 
+  /** Pays MarsBot 2 M€ instead of the plant production of Amazonis Planitia's temperature bonus. Returns true if handled. */
+  public handleTemperaturePlantBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(2);
+    this.game.log('MarsBot gains 2:r:mc: (temperature plant bonus)');
+    return true;
+  }
+
   /**
    * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
    *
@@ -266,7 +276,7 @@ export class AutomaGameHooks {
    * The game goes past it with the `automaNoGenerationLimit` option.
    */
   public lastSoloGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude, this.game.gameOptions.boardName);
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */

@@ -24,6 +24,7 @@ import {intersection, isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {MARSBOT_BOARD_CHOICES} from '@/common/automa/MarsBotLimits';
+import {modularMABlocksMarsBot} from '@/common/automa/MarsBotBoards';
 import {CardName} from '@/common/cards/CardName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {isCompatible} from '@/server/ma/MAManifest';
@@ -203,7 +204,9 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
 
 /** Picks one of the config's boards at random. A MarsBot game draws from those MarsBot can play, or gets Tharsis. */
 function pickBoard(config: NewGameConfig): BoardName {
-  const boards = config.automa === true ? intersection(config.boards, MARSBOT_BOARD_CHOICES) : config.boards;
+  const boards = config.automa === true ?
+    intersection(config.boards, MARSBOT_BOARD_CHOICES).filter((board) => !modularMABlocksMarsBot(board, config)) :
+    config.boards;
   return boards[Math.floor(Math.random() * boards.length)] ?? BoardName.THARSIS;
 }
 

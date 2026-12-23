@@ -186,7 +186,7 @@ export class AutomaGameSetup {
     if (!gameOptions.expansions.turmoil) {
       unsupported.push('Lobbyist');
     }
-    return AutomaGameSetup.coveredByAutomaRules(name, milestoneManifest, AutomaGameSetup.MODULAR_MILESTONES) &&
+    return AutomaGameSetup.coveredByAutomaRules(name, milestoneManifest, AutomaGameSetup.MODULAR_MILESTONES, gameOptions) &&
       !unsupported.includes(name);
   }
 
@@ -195,17 +195,21 @@ export class AutomaGameSetup {
     if (name === 'Venuphile' && !gameOptions.expansions.venus) {
       return false;
     }
-    return AutomaGameSetup.coveredByAutomaRules(name, awardManifest, AutomaGameSetup.MODULAR_AWARDS);
+    return AutomaGameSetup.coveredByAutomaRules(name, awardManifest, AutomaGameSetup.MODULAR_AWARDS, gameOptions);
   }
 
   /**
    * Whether MarsBot has a rule for a milestone or award.
    *
    * It does for one that belongs to a map with a MarsBot board, to the Milestones & Awards expansion or
-   * to Venus Next.
+   * to Venus Next. Merchant3, Innovator and Physicist have a rule written only for Amazonis Planitia, so they
+   * count only in a game on it without the Milestones & Awards expansion.
    */
-  private static coveredByAutomaRules<T extends string>(name: T, manifest: MAManifest<T, unknown>, modular: ReadonlyArray<T>): boolean {
-    return MARSBOT_BOARD_NAMES.some((board) => manifest.boards[board].includes(name)) ||
+  private static coveredByAutomaRules<T extends string>(
+    name: T, manifest: MAManifest<T, unknown>, modular: ReadonlyArray<T>, gameOptions: GameOptions): boolean {
+    const mapSet = marsBotMapSet(gameOptions);
+    return MARSBOT_BOARD_NAMES.some((board) => manifest.boards[board].includes(name) &&
+        (board !== BoardName.AMAZONIS_PLANITIA || mapSet === board)) ||
       modular.includes(name) ||
       manifest.expansions.venus.includes(name);
   }
