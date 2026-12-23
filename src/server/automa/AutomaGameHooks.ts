@@ -1,4 +1,3 @@
-import {BonusCardName} from '@/common/automa/BonusCardName';
 import {IPlayer} from '@/server/IPlayer';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
@@ -50,8 +49,9 @@ export class AutomaGameHooks {
     if (this.marsBot.floaters < 5) {
       return false;
     }
-    const hoverlord = this.marsBot.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
-    return hoverlord === undefined || this.marsBot.game.allMilestonesClaimed() || this.marsBot.game.milestoneClaimed(hoverlord);
+    const game = this.marsBot.game;
+    const hoverlord = game.milestones.find((milestone) => milestone.name === 'Hoverlord');
+    return hoverlord === undefined || game.allMilestonesClaimed() || game.milestoneClaimed(hoverlord);
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -62,11 +62,7 @@ export class AutomaGameHooks {
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
     this.marsBot.game.log('MarsBot spends 5 floaters for an extra card');
-    this.onFloatersSpentForExtraCard();
   }
-
-  /** Tells MarsBot's corp it spent floaters for an extra card. Does nothing: MarsBot has no corp yet. */
-  private onFloatersSpentForExtraCard(): void {}
 
   // ---- Global parameter bonuses ----
 
@@ -79,12 +75,10 @@ export class AutomaGameHooks {
     if (!player.isMarsBot) {
       return false;
     }
-    if (this.marsBot.bonusMcBlocked) {
-      this.marsBot.game.log('MarsBot (${0}): gains no M€ for the card bonus', (b) => b.bonusCardName(BonusCardName.GOVERNMENT_INTERVENTION));
-      return true;
+    if (!this.marsBot.bonusMcBlocked) {
+      this.marsBot.gainMc(2);
+      this.marsBot.game.log('MarsBot gains 2 M€ (card bonus)');
     }
-    this.marsBot.gainMc(2);
-    this.marsBot.game.log('MarsBot gains 2 M€ (card bonus)');
     return true;
   }
 

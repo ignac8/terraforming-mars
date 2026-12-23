@@ -129,14 +129,19 @@ describe('AutomaGameHooks', () => {
     });
   }
 
-  it('ends with the three parameters of Mars complete, whatever the Venus scale', () => {
-    [game, human] = testGame(1, {automa: true, expansions: {venus: true}});
-    setTemperature(game, 8);
-    setOxygenLevel(game, 14);
-    maxOutOceans(human);
+  for (const run of [
+    {automa: true, expected: true},
+    {automa: false, expected: false},
+  ] as const) {
+    it('needs no Venus to terraform Mars with MarsBot, unlike solo: ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: run.automa, expansions: {venus: true}});
+      setTemperature(game, 8);
+      setOxygenLevel(game, 14);
+      maxOutOceans(human);
 
-    expect(game.marsIsTerraformed()).is.true;
-  });
+      expect(game.marsIsTerraformed()).eq(run.expected);
+    });
+  }
 
   it('has MarsBot go first in generation 2 after a reload too', () => {
     let saved = game.serialize();
