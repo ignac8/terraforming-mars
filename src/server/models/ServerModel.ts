@@ -106,10 +106,10 @@ export class Server {
     };
   }
 
-  /* MarsBot is every viewer's opponent, so its VP is sent only when an opponent's is. */
+  /* Every viewer gets MarsBot's VP when players get their own, so it is withheld only while nobody's is shown. */
   private static getMarsBotModel(game: IGame): MarsBotModel | undefined {
     const model = game.automaHooks?.toModel();
-    if (model === undefined || Server.isVictoryPointsVisible(game, 'opponent')) {
+    if (model === undefined || Server.isVictoryPointsVisible(game, 'self')) {
       return model;
     }
     return {...model, vpBreakdown: new VictoryPointsBreakdownBuilder().build(), vpByGeneration: [], mcVP: undefined};

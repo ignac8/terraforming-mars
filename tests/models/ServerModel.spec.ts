@@ -215,9 +215,8 @@ describe('ServerModel', () => {
 
   for (const run of [
     {showVP: 'all', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20], mcVP: 2}},
-    {showVP: 'yours', phase: Phase.ACTION, expected: {total: 0, vpByGeneration: [], mcVP: undefined}},
+    {showVP: 'yours', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20], mcVP: 2}},
     {showVP: 'none', phase: Phase.ACTION, expected: {total: 0, vpByGeneration: [], mcVP: undefined}},
-    {showVP: 'yours', phase: Phase.END, expected: {total: 22, vpByGeneration: [20], mcVP: 2}},
     {showVP: 'none', phase: Phase.END, expected: {total: 22, vpByGeneration: [20], mcVP: 2}},
   ] as const) {
     it('sends MarsBot\'s VP ' + JSON.stringify(run), () => {
