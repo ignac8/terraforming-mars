@@ -461,6 +461,36 @@ describe('ApiCreateGame', () => {
     });
   }
 
+  for (const run of [
+    {milestone: 'Hoverlord', award: 'Banker', expected: 'Hoverlord'},
+    {milestone: 'Pioneer', award: 'Banker', expected: 'Pioneer'},
+    {milestone: 'Terraformer', award: 'Politician', expected: 'Politician'},
+    {milestone: 'Terraformer', award: 'Constructor', expected: 'Constructor'},
+  ] as const) {
+    it('rejects a hand-picked MarsBot goal whose expansion is off ' + JSON.stringify(run), async () => {
+      await postConfig({
+        ...newGameConfigForTest(),
+        automa: true,
+        randomMA: RandomMAOptionType.MANUAL,
+        customMA: {milestones: [run.milestone, 'Gardener', 'Builder'], awards: [run.award, 'Scientist', 'Thermalist']},
+      });
+
+      expect(res.statusCode).eq(statusCode.badRequest);
+      expect(res.content).contains('MarsBot can\'t play these milestones and awards: ' + run.expected);
+    });
+  }
+
+  for (const run of [
+    {customMA: null},
+    {customMA: {milestones: ['Minimalist', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']}},
+  ] as const) {
+    it('ignores customMA in a MarsBot game without hand-picked goals ' + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, customMA: run.customMA});
+
+      expect(res.statusCode).eq(statusCode.ok);
+    });
+  }
+
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 
