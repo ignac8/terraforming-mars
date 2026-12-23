@@ -6,6 +6,7 @@ import {IGame} from '../../src/server/IGame';
 import {GameOptions} from '../../src/server/game/GameOptions';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
+import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {AutomaGameSetup} from '../../src/server/automa/AutomaGameSetup';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
@@ -500,9 +501,9 @@ describe('MarsBot map milestones and awards', () => {
     });
 
     it('modular games play the Tharsis board', () => {
-      const options = {boardName: BoardName.HELLAS, ...MODULAR} as GameOptions;
+      const {marsBot} = createGame({boardName: BoardName.HELLAS, ...MODULAR});
 
-      expect(AutomaGameSetup.marsBotBoardName(options)).to.eq(BoardName.THARSIS);
+      expect(marsBot.marsBotBoard.tracks.map((track) => track.definition)).deep.eq(THARSIS_MARSBOT_BOARD);
     });
   });
 

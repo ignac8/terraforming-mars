@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import * as constants from '../../common/constants';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
@@ -69,7 +70,7 @@ export type GameOptions = {
   keepReplacedCards: boolean;
 
   // Automa (MarsBot solo variant)
-  automaDifficulty: 'easy' | 'normal' | 'hard' | 'brutal';
+  automaDifficulty: DifficultyLevel;
   automaCorpOption: boolean;
   /**
    * How much Turmoil lowers MarsBot's starting TR. The rulebook default

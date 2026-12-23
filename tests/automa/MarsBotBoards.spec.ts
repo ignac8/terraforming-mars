@@ -7,7 +7,6 @@ import {MARSBOT_BOARDS} from '../../src/server/automa/boards/MarsBotBoards';
 import {VENUS_MARSBOT_TRACK} from '../../src/server/automa/boards/VenusMarsBot';
 import {AutomaGameHooks} from '../../src/server/automa/AutomaGameHooks';
 import {MarsBot} from '../../src/server/automa/MarsBot';
-import {AutomaGameSetup} from '../../src/server/automa/AutomaGameSetup';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
 
@@ -65,15 +64,10 @@ describe('MarsBot boards', () => {
         }
       });
 
-      it('adds the Venus track with Venus Next', () => {
-        const withVenus = AutomaGameSetup.getBoardData(boardName, true);
-        expect(withVenus).deep.eq([...tracksOf(boardName), VENUS_MARSBOT_TRACK]);
-      });
-
-      it('sets up a game', () => {
+      it('plays its board, with the Venus track last', () => {
         const [game] = testGame(1, {automa: true, boardName, expansions: {venus: true, colonies: true}});
         const marsBot = getMarsBot(game);
-        expect(marsBot.marsBotBoard.tracks).has.length(8);
+        expect(marsBot.marsBotBoard.tracks.map((track) => track.definition)).deep.eq([...tracksOf(boardName), VENUS_MARSBOT_TRACK]);
       });
     });
   }
