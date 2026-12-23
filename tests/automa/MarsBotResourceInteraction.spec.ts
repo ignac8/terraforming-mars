@@ -410,5 +410,15 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
 
       expect(marsBot.megacredits).eq(17);
     });
+
+    it('Law Suit costs MarsBot no VP', () => {
+      const {human, marsBot} = createAutomaGame();
+      human.removingPlayers.push(marsBot.player.id);
+
+      takeDefault(new LawSuit().play(human)!, human, marsBot);
+
+      expect(marsBot.player.playedCards.has(CardName.LAW_SUIT)).is.true;
+      expect(marsBot.getVictoryPoints().victoryPoints).eq(0);
+    });
   });
 });
