@@ -14,8 +14,13 @@ import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry'
 import {MAX_TEMPERATURE} from '../../src/common/constants';
 import {setTemperature} from '../TestingUtils';
 import {Space} from '../../src/server/boards/Space';
+import {TileType} from '@/common/TileType';
+import {Units} from '@/common/Units';
 import {Tag} from '@/common/cards/Tag';
+import {cast} from '@/common/utils/utils';
+import {Philares} from '@/server/cards/promo/Philares';
 import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectResources} from '@/server/inputs/SelectResources';
 import {setTrack} from './FakeMarsBot';
 
 // Once the game is decided, the final greeneries are only worth their VP: the special hexes give
@@ -292,6 +297,34 @@ describe('MarsBot final greenery', () => {
 
       expect({whenAsked, atTheEnd: greeneries()}).deep.eq(run.expected);
       expect(game.phase).eq(Phase.END);
+    });
+  }
+
+  for (const run of [
+    {goesFirst: false, noCorpEffects: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
+    {goesFirst: true, noCorpEffects: false, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+    {goesFirst: true, noCorpEffects: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+  ] as const) {
+    it('gives the human what it earns them before the game ends, ' + JSON.stringify(run), () => {
+      const {game, marsBot} = setup(BoardName.THARSIS, {automaFinalGreeneryNoCorpEffects: run.noCorpEffects});
+      const human = marsBot.humanPlayer;
+      endGame(game);
+      marsBot.goesFirst = run.goesFirst;
+      marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
+      setTrack(marsBot, Tag.EARTH, 11);
+      human.playedCards.push(new Philares());
+      const [space] = game.board.getAvailableSpacesOnLand(human);
+      game.simpleAddTile(human, space, {tileType: TileType.CITY});
+      const neighbor = game.board.getAvailableSpacesOnLand(human).find((s) => game.board.getAdjacentSpaces(s).includes(space));
+      marsBot.turnResolver.tilePlacer.findGreenerySpace = () => neighbor;
+      human.plants = human.plantsNeededForGreenery - 1;
+
+      game.takeNextFinalGreeneryAction();
+      cast(human.getWaitingFor(), SelectResources);
+      human.process({type: 'resources', units: {...Units.EMPTY, plants: 1}});
+
+      expect(game.phase).eq(run.expected.phase);
+      expect(human.getWaitingFor() instanceof OrOptions).eq(run.expected.canPlaceGreenery);
     });
   }
 });
