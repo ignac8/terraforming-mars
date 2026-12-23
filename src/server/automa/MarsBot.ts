@@ -87,7 +87,6 @@ export class MarsBot implements IMarsBot {
     // Cards that remove, steal or decrease then work on MarsBot's M€ and tracks.
     this.player.setStock(new MarsBotStock(this));
     this.player.setProduction(new MarsBotProduction(this));
-    this.humanPlayer.addOpponent(this.player);
   }
 
   /** Plays the bot's next action deck card, or passes when the deck is empty, and ends its turn. */

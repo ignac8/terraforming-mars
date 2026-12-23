@@ -10,6 +10,7 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {Ants} from '@/server/cards/base/Ants';
 import {Predators} from '@/server/cards/base/Predators';
 import {Tardigrades} from '@/server/cards/base/Tardigrades';
+import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {newProjectCard} from '@/server/createCard';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
@@ -212,12 +213,31 @@ describe('Cards that attack MarsBot', () => {
     expect(options.toModel(player).initialIdx).eq(1);
   });
 
-  it('warns when only the player has titanium production', () => {
-    player.production.override({titanium: 1});
-    const card = newProjectCard(CardName.ASTEROID_MINING_CONSORTIUM)!;
+  it('costs MarsBot no VP when the player sues it', () => {
+    // No M€, so MarsBot scores nothing for it either way.
+    marsBot.megacredits = 0;
+    player.removingPlayers.push(marsBot.player.id);
+    play(CardName.LAW_SUIT);
 
-    card.canPlay(player);
+    cast(player.popWaitingFor(), SelectPlayer).cb(marsBot.player);
+    runAllActions(game);
 
-    expect(card.warnings).contains('selfTarget');
+    expect(marsBot.player.playedCards.has(CardName.LAW_SUIT)).is.true;
+    expect(calculateVictoryPoints(marsBot.player, marsBot).victoryPoints).eq(0);
   });
+
+  for (const run of [
+    {position: 0, expected: true},
+    {position: 3, expected: false},
+  ] as const) {
+    it('warns when only the player has titanium production ' + JSON.stringify(run), () => {
+      setTrack(marsBot, Tag.SPACE, run.position);
+      player.production.override({titanium: 1});
+      const card = newProjectCard(CardName.ASTEROID_MINING_CONSORTIUM)!;
+
+      card.canPlay(player);
+
+      expect(card.warnings.has('selfTarget')).eq(run.expected);
+    });
+  }
 });

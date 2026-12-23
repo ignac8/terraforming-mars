@@ -280,11 +280,7 @@ export class Player implements IPlayer {
 
   public setup(game: IGame) {
     this.game = game;
-    (this.opponents as Array<IPlayer>).push(...game.players.filter((p) => p !== this));
-  }
-
-  public addOpponent(opponent: IPlayer): void {
-    (this.opponents as Array<IPlayer>).push(opponent);
+    (this.opponents as Array<IPlayer>).push(...game.playersPlusMarsBot.filter((p) => p !== this));
   }
 
   public setStock(stock: Stock): void {

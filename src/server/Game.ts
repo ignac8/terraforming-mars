@@ -224,7 +224,7 @@ export class Game implements IGame, Logger {
     this.name = name;
     this.gameOptions = {...gameOptions};
     this.players = players;
-    // Set before the active player is looked up, since MarsBot can be the active player.
+    // Set first: `getPlayerById` and `Player.setup` read them.
     this.marsBotPlayer = marsBotPlayer;
     this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     const playerIds = players.map(toID);
