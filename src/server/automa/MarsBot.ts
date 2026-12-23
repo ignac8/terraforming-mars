@@ -544,6 +544,9 @@ export class MarsBot implements IMarsBot {
     if (this.corpSpecificState.size > 0) {
       state.corpSpecificState = Object.fromEntries(this.corpSpecificState);
     }
+    if (this.firstTurnCheckedGeneration > 0) {
+      state.firstTurnCheckedGeneration = this.firstTurnCheckedGeneration;
+    }
     if (this.floaters > 0) {
       state.floaters = this.floaters;
     }
@@ -581,6 +584,7 @@ export class MarsBot implements IMarsBot {
     this.player.setTerraformRating(state.terraformRating);
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
     this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
+    this.firstTurnCheckedGeneration = state.firstTurnCheckedGeneration ?? 0;
     this.floaters = state.floaters ?? 0;
     this.hasSecondTradeFleet = state.hasSecondTradeFleet ?? false;
     this.markerSpaceIds = [...state.markerSpaceIds ?? []];

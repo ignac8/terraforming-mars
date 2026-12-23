@@ -470,4 +470,24 @@ describe('MarsBot', () => {
       expect(actual).deep.eq(run.expected);
     });
   }
+
+  it('claims no second milestone on the first turn when reloaded in the middle of a generation', () => {
+    const marsBot = newMarsBot({automaDifficulty: 'hard'});
+    const game = marsBot.game;
+    game.claimedMilestones.push({player: marsBot.humanPlayer, milestone: new Gardener()});
+    // MarsBot meets Terraformer and Mayor
+    marsBot.raiseTR(35 - marsBot.player.terraformRating);
+    marsBot.placeCity();
+    marsBot.placeCity();
+    marsBot.placeCity();
+    marsBot.megacredits = 16;
+    game.playerIsFinishedTakingActions = () => {};
+    marsBot.takeTurn();
+    const reloaded = new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0), /* restoring= */ true);
+    reloaded.restoreState(marsBot.serialize());
+
+    reloaded.takeTurn();
+
+    expect(game.claimedMilestones).has.length(2);
+  });
 });
