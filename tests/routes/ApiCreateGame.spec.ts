@@ -407,6 +407,22 @@ describe('ApiCreateGame', () => {
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
   });
 
+  for (const run of [
+    {automa: false, expected: statusCode.ok},
+    {automa: true, expected: statusCode.badRequest},
+  ] as const) {
+    it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
+      await postConfig({
+        ...newGameConfigForTest(),
+        automa: run.automa,
+        customCorporationsList: [CardName.MONS_INSURANCE],
+        startingCorporations: 1,
+      });
+
+      expect(res.statusCode).eq(run.expected);
+    });
+  }
+
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 
