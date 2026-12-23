@@ -442,6 +442,12 @@ describe('ApiCreateGame', () => {
     expect(res.content).contains('MarsBot plays against one player only');
   });
 
+  it('gives MarsBot a corporation when asked to', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, automaCorpOption: true});
+
+    expect((await createdGame()).gameOptions.automaCorpOption).is.true;
+  });
+
   it('ignores an automa that is not a boolean', async () => {
     await postConfig({...twoPlayerConfig, automa: 'yes'});
 

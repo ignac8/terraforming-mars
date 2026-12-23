@@ -94,5 +94,6 @@ export type NewGameConfig = {
   customMA?: CustomMA;
   automa?: boolean;
   automaDifficulty?: DifficultyLevel;
+  automaCorpOption?: boolean;
   experiment?: ExperimentOptions;
 }

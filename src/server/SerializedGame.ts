@@ -3,6 +3,7 @@ import {CardName} from '../common/cards/CardName';
 import {ColonyName} from '../common/colonies/ColonyName';
 import {Phase} from '../common/Phase';
 import {SerializedRandom} from '../common/utils/Random';
+import {MarsBotTrackCube} from './automa/MarsBotCorpTypes';
 import {SerializedClaimedMilestone} from './milestones/ClaimedMilestone';
 import {SerializedFundedAward} from './awards/FundedAward';
 import {DeferredAction} from './deferredActions/DeferredAction';
@@ -101,7 +102,13 @@ export type SerializedAutomaState = {
     terraformRating: number;
     /** The global parameter steps of MarsBot's player. */
     globalParameterSteps: Record<GlobalParameter, number>;
+    corpId?: CardName;
+    beforeActionPhasePending?: boolean;
     corpSpecificState?: Record<string, number>;
+    /** The corp's cubes on the tracks. */
+    trackCubePositions?: Array<MarsBotTrackCube>;
+    /** The cubes the tracks have reached, by `MarsBotCorpTrackCubes.key`. */
+    triggeredCubePositions?: Array<string>;
     destroyedBonusCards?: number;
     firstTurnCheckedGeneration?: number;
     floaters?: number;
