@@ -450,6 +450,13 @@ describe('ApiCreateGame', () => {
     expect(res.content).contains('MarsBot plays against one player only');
   });
 
+  it('rejects an unknown MarsBot difficulty', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, automaDifficulty: 'bogus'});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot\'s difficulty is easy, normal, hard or brutal');
+  });
+
   it('ignores an automa that is not a boolean', async () => {
     await postConfig({...twoPlayerConfig, automa: 'yes'});
 
