@@ -16,6 +16,9 @@ import {Phase} from '../../src/common/Phase';
 import {SpaceType} from '../../src/common/boards/SpaceType';
 import {fakeCard} from '../TestingUtils';
 import {vpLine} from './vpLine';
+import {Briber} from '../../src/server/milestones/Briber';
+import {Gardener} from '../../src/server/milestones/Gardener';
+import {Mayor} from '../../src/server/milestones/Mayor';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
@@ -293,6 +296,23 @@ describe('MarsBot Rules Compliance', () => {
       expect(game.claimedMilestones.length).to.eq(2); // No change
     });
   });
+
+  for (const run of [
+    {megacredits: 19, expected: {claimed: 2, megacredits: 19}},
+    {megacredits: 20, expected: {claimed: 3, megacredits: 0}},
+  ]) {
+    it("pays Briber's 12 M€ on top of the Hard mode 8 M€, " + JSON.stringify(run), () => {
+      const {game, human, marsBot} = createAutomaGame('hard');
+      game.milestones = [new Briber()];
+      game.claimedMilestones.push({player: human, milestone: new Gardener()}, {player: human, milestone: new Mayor()});
+      marsBot.megacredits = run.megacredits;
+
+      marsBot['hardModeFirstTurnMilestone']();
+
+      const actual = {claimed: game.claimedMilestones.length, megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
 
   describe('Rule 2.9: MarsBot skips production', () => {
     it('MarsBot MC supply unchanged during production', () => {
