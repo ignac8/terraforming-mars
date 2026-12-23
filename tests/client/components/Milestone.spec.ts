@@ -68,6 +68,18 @@ describe('Milestone', () => {
     expect(scoreWrapper.classes()).to.includes(`player-bg-color-${milestone.scores[0].color}`);
   });
 
+  for (const run of [
+    {claimable: true, expected: '2 ✓'},
+    {claimable: false, expected: '2'},
+  ] as const) {
+    it('marks whether the milestone can be claimed ' + JSON.stringify(run), () => {
+      const milestone = createMilestone({claimed: false, scores: [{color: 'red', score: 2, claimable: run.claimable}]});
+      const wrapper = mount(Milestone, {...globalConfig, props: {milestone}});
+
+      expect(wrapper.find('.ma-score').text()).eq(run.expected);
+    });
+  }
+
   it('shows sorted players scores', () => {
     const milestone = createMilestone({
       claimed: false,
@@ -112,6 +124,18 @@ describe('Milestone', () => {
       expect(hint(undefined)).to.include(rimSettler.automaDescription!);
     });
   });
+
+  for (const run of [
+    {claimable: true, expected: '✓'},
+    {claimable: false, expected: '✗'},
+  ] as const) {
+    it("shows only a mark for MarsBot's score " + JSON.stringify(run), () => {
+      const milestone = createMilestone({claimed: false, scores: [{color: 'bronze', score: 2, claimable: run.claimable}]});
+      const wrapper = mount(Milestone, {...globalConfig, props: {milestone}});
+
+      expect(wrapper.find('.ma-score').text()).eq(run.expected);
+    });
+  }
 
   it('creates correct css class from milestone name', () => {
     const milestone = createMilestone({claimed: true});

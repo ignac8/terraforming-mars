@@ -15,9 +15,15 @@
             data-test="player-score"
           ></p>
           <p
+            v-if="score.color !== 'bronze'"
             :class="getClass(score)"
             data-test="player-score"
-          >{{ score.color === 'bronze' ? '' : score.score }}{{ score.claimable ? '✓' : '✗' }}</p>
+          >{{ score.score }}<span v-if="score.claimable" class="claimable-mark"> ✓</span></p>
+          <p
+            v-else
+            :class="getClass(score)"
+            data-test="player-score"
+          >{{ score.claimable ? '✓' : '✗' }}</p>
         </template>
       </div>
     </div>
