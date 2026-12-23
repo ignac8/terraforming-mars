@@ -146,6 +146,22 @@ describe('AutomaGameHooks', () => {
     });
   }
 
+  for (const run of [
+    {prelude: false, expected: 20},
+    {prelude: true, expected: 18},
+  ] as const) {
+    it('goes on past the last generation without a generation limit, ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, automaNoGenerationLimit: true, expansions: {prelude: run.prelude}});
+      game.generation = run.expected - 1;
+      skipResearch();
+
+      endTurn(/* pass= */ true);
+
+      expect(game.generation).eq(run.expected);
+      expect(game.phase).eq(Phase.RESEARCH);
+    });
+  }
+
   it("records MarsBot's VP for each generation", () => {
     marsBot.actionDeck.cards = [];
     skipResearch();

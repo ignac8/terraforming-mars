@@ -56,10 +56,15 @@ export class MarsBotScoring {
     return table;
   }
 
-  /** M€ per VP for the generation the game is in, or undefined once the generation limit is reached. */
+  /**
+   * M€ per VP for the generation the game is in, or undefined once the generation limit is reached.
+   *
+   * With the `automaNoGenerationLimit` option it stays at 1 from then on.
+   */
   public static currentMcPerVP(game: IGame): number | undefined {
-    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(game.gameOptions.expansions.prelude));
+    const {automaNoGenerationLimit, expansions} = game.gameOptions;
+    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(expansions.prelude));
     const entry = table.find((e) => game.generation <= e.maxGeneration);
-    return entry?.mcPerVP;
+    return entry?.mcPerVP ?? (automaNoGenerationLimit ? 1 : undefined);
   }
 }

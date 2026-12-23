@@ -487,6 +487,7 @@ export class Server {
       twoCorpsVariant: options.twoCorpsVariant,
       undoOption: options.undoOption,
       automa: options.automa,
+      automaNoGenerationLimit: options.automaNoGenerationLimit,
 
       // These are only supplied for the JSON, and
       // some of them can be a bit large.

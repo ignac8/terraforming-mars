@@ -118,6 +118,21 @@ describe('MarsBotScoring', () => {
     });
   }
 
+  for (const run of [
+    {generation: 12, expected: 2},
+    {generation: 20, expected: 17},
+    {generation: 25, expected: 17},
+  ] as const) {
+    it('keeps turning M€ into VP without a generation limit: ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, automaNoGenerationLimit: true});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.megacredits = 17;
+      game.generation = run.generation;
+
+      expect(lineVP(marsBot, 'MC to VP')).eq(run.expected);
+    });
+  }
+
   it('adds its own VP to what every player scores', () => {
     const {game, human, botPlayer, marsBot} = setup({megacredits: 16, corpVictoryPoints: () => 4});
     game.claimedMilestones.push({player: botPlayer, milestone: new Terraformer()});
