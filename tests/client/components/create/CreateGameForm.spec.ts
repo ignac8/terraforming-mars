@@ -89,6 +89,22 @@ describe('CreateGameForm', () => {
     expect(isGoalDisabled('Networker')).is.false;
   });
 
+  it('offers the initial draft in a MarsBot game', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const vm = wrapper.vm as unknown as CreateGameModel & {newGameConfig: NewGameConfig};
+    vm.automa = false;
+    vm.initialDraft = true;
+    await wrapper.vm.$nextTick();
+
+    vm.automa = true;
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('#initialDraft-checkbox').attributes('disabled')).is.undefined;
+    expect(vm.newGameConfig.initialDraft).is.true;
+  });
+
   it('mounts without errors', () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,
@@ -659,10 +675,10 @@ describe('CreateGameForm', () => {
       await wrapper.vm.$nextTick();
       expect(createGameButton()?.props('disabled')).is.true;
 
-      profile = {success: true, requireLoginEnabled: true, _user: {userid: 'alice'}};
+      profile = {success: true, requireLoginEnabled: true, user: {name: 'alice'}};
       await wrapper.vm.testLogin();
       await wrapper.vm.$nextTick();
-      expect(wrapper.vm.loggedInUser).eq('alice');
+      expect(wrapper.vm.loggedInUser).deep.eq({name: 'alice'});
       expect(createGameButton()?.props('disabled')).is.false;
     } finally {
       global.fetch = originalFetch;

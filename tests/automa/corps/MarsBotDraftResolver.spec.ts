@@ -4,6 +4,7 @@ import {MarsBotDraftPriority} from '../../../src/server/automa/MarsBotCorpTypes'
 import {Tag} from '../../../src/common/cards/Tag';
 import {MarsBotBoard} from '../../../src/server/automa/MarsBotBoard';
 import {THARSIS_MARSBOT_BOARD} from '../../../src/server/automa/boards/TharsisMarsBot';
+import {IProjectCard} from '../../../src/server/cards/IProjectCard';
 import {fakeCard} from '../../TestingUtils';
 import {CarbonateProcessing} from '../../../src/server/cards/base/CarbonateProcessing';
 import {Asteroid} from '../../../src/server/cards/base/Asteroid';
@@ -85,7 +86,7 @@ describe('MarsBotDraftResolver', () => {
       expect(picked).to.eq(buildingCard);
     });
 
-    // Asteroid is an event with a Space tag, so it shows two tags and Carbonate Processing shows one.
+    // Asteroid is an event with a space tag, so it shows two tags and Carbonate Processing shows one.
     const eventPriority: MarsBotDraftPriority = {type: 'tags', tags: [Tag.EVENT]};
     for (const run of [
       {priority: eventPriority, hand: [earthCard, spaceCard], expected: spaceCard},
@@ -340,4 +341,30 @@ describe('MarsBotDraftResolver', () => {
       expect(kept).to.deep.eq([buildingAndSpaceCard, earthCard]);
     });
   });
+
+  // Asteroid counts its Event tag. Algae and Acquired Company tie on tags and cost, so they keep their order.
+  const rankings: ReadonlyArray<{name: string, priority: MarsBotDraftPriority | undefined, expected: Array<IProjectCard>}> = [
+    {
+      name: 'without a priority',
+      priority: undefined,
+      expected: [scienceAndBuildingCard, buildingAndSpaceCard, spaceCard, plantCard, earthCard],
+    },
+    {
+      name: 'tags priority',
+      priority: {type: 'tags', tags: [Tag.EARTH]},
+      expected: [scienceAndBuildingCard, earthCard, buildingAndSpaceCard, spaceCard, plantCard],
+    },
+    {
+      name: 'mostExpensive priority',
+      priority: {type: 'mostExpensive'},
+      expected: [buildingAndSpaceCard, spaceCard, scienceAndBuildingCard, plantCard, earthCard],
+    },
+  ];
+  for (const run of rankings) {
+    it('ranks cards for the initial draft by the priority, then by tags, then by cost, ' + run.name, () => {
+      const cards = [plantCard, spaceCard, earthCard, buildingAndSpaceCard, scienceAndBuildingCard];
+
+      expect(resolver(reverseOrder).rankForInitialDraft(cards, run.priority)).deep.eq(run.expected);
+    });
+  }
 });

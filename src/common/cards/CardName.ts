@@ -591,6 +591,7 @@ export enum CardName {
   AEROTECH = 'Aerotech',
   AGRICOLA_INC = 'Agricola Inc',
   CURIOSITY_II = 'Curiosity II',
+  HOTSPRINGS = 'Hotsprings',
   INCITE = 'Incite',
   MIDAS = 'Midas',
   PLAYWRIGHTS = 'Playwrights',
@@ -599,6 +600,11 @@ export enum CardName {
   JUNK_VENTURES = 'Junk Ventures',
   ERIS = 'Eris',
   ATHENA = 'Athena',
+  SPACEWAYS = 'Spaceways',
+  PROJECT_TEN = 'Project 10',
+  MARABOUT_SHIRITORI = 'Marabout Shiritori',
+  SECRET_SANTA_SOCIETY = 'Secret Santa Society',
+  COLONIAL_ONE = 'Colonial One',
 
   // Community preludes
   VALUABLE_GASES = 'Valuable Gases',
@@ -608,6 +614,20 @@ export enum CardName {
   POLITICAL_UPRISING = 'Political Uprising',
   BY_ELECTION = 'By-Election',
   EXECUTIVE_ORDER = 'Executive Order',
+  TRADE_INFRASTRUCTURE = 'Trade Infrastructure',
+  MARTIAN_LUMBER_YARD = 'Martian Lumber Yard',
+  LASER_FACTORY = 'Laser Factory',
+  SOLAR_BATTERIES = 'Solar Batteries',
+  MINING_IMPROVEMENTS = 'Mining Improvements',
+  STAKEHOLDERS = 'Stakeholders',
+  ENERGY_BEAM = 'Energy Beam',
+  CYANOBACTERIA_PODS = 'Cyanobacteria Pods',
+  ACCUMULATED_KNOWLEDGE = 'Accumulated Knowledge',
+  GAMBLING_HOUSE = 'Gambling House',
+  ABANDONED_STEEL_FORGE = 'Abandoned Steel Forge',
+  WILDLIFE_SPONSORS = 'Wildlife Sponsors',
+  NEW_MARS_RESEARCH_FACILITY = 'New Mars Research Facility',
+  ALLIED_RESEARCH = 'Allied Research',
 
   // Community colonies
   SCIENCE_TAG_BLANK_CARD = '',
@@ -1066,6 +1086,8 @@ export enum CardName {
 
   // Delta Project
   DELTA_PROJECT = 'Delta Project',
+  STORM_SURGE_BARRIER = 'Storm Surge Barrier',
+  DYNAMIC_OCEAN_BARRIER = 'Dynamic Ocean Barrier',
 
   // Underworld Standard Projects
   EXCAVATE_STANDARD_PROJECT = 'Excavate:SP',

@@ -84,7 +84,7 @@ export class PlayerInput extends Handler {
     } catch (err) {
       console.error(err);
     }
-    responses.writeJson(res, ctx, Server.getPlayerModel(player));
+    responses.writeJson(res, Server.getPlayerModel(player));
   }
 
   private async processInput(req: Request, res: Response, ctx: Context, player: IPlayer): Promise<void> {
@@ -109,7 +109,7 @@ export class PlayerInput extends Handler {
         await withTableLock(player.game.id, () => this.performUndo(req, res, ctx, player));
       } else {
         player.process(entity);
-        responses.writeJson(res, ctx, Server.getPlayerModel(player));
+        responses.writeJson(res, Server.getPlayerModel(player));
       }
     } catch (e) {
       if (!(e instanceof AppError || e instanceof InputError)) {

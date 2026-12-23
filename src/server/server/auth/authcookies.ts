@@ -16,8 +16,9 @@ function localPath(url: string | undefined): string | undefined {
   if (url === undefined || !url.startsWith('/')) {
     return undefined;
   }
-  const resolved = new URL(url, LOCAL_ORIGIN);
-  if (resolved.origin !== LOCAL_ORIGIN) {
+  const resolved = URL.parse(url, LOCAL_ORIGIN);
+  // A path like `/.//evil.com` resolves to `//evil.com`, which a browser takes to another site.
+  if (resolved === null || resolved.origin !== LOCAL_ORIGIN || resolved.pathname.startsWith('//')) {
     return undefined;
   }
   return resolved.pathname + resolved.search + resolved.hash;
@@ -33,7 +34,7 @@ function setLoginRedirect(res: Response, url: string | undefined, maxAge: number
   if (path === undefined) {
     responses.clearCookie(res, CookieName.loginRedirect);
   } else {
-    // Lax, not Strict: the browser only sends it back on the redirect from Discord, which comes from another site.
+    // Lax, not Strict: the browser only sends it back on the redirect from the login provider, which comes from another site.
     responses.setCookie(res, CookieName.loginRedirect, encodeURIComponent(path), {maxAge, sameSite: 'Lax'});
   }
 }

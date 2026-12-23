@@ -70,7 +70,7 @@ export class Reset extends Handler {
       }
       const reloadedPlayer = reloadedGame.getPlayerById(playerId);
       reloadedGame.inputsThisRound = 0;
-      responses.writeJson(res, ctx, Server.getPlayerModel(reloadedPlayer));
+      responses.writeJson(res, Server.getPlayerModel(reloadedPlayer));
     });
   }
 }

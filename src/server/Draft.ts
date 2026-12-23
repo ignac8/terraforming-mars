@@ -34,13 +34,18 @@ export abstract class Draft {
   /** Called when all cards are drafted. */
   protected abstract endRound(): void;
 
+  /** Everybody who drafts, in seat order. MarsBot sits last, and picks as soon as it gets a hand. */
+  private get drafters(): ReadonlyArray<IPlayer> {
+    return this.game.playersPlusMarsBot;
+  }
+
   /**
    * Deals each player's hand at the start of the iteration.
    *
    * Returns undefined when there are so few cards, there's not even enough for a bare minimum deal.
    */
   protected dealHands(): Array<Array<IProjectCard>> | undefined {
-    return this.game.players.map((player) => this.draw(player));
+    return this.drafters.map((player) => this.draw(player));
   }
 
   /**
@@ -60,7 +65,7 @@ export abstract class Draft {
       }
       arrays.push(...hands);
     } else {
-      arrays.push(...this.game.players.map((player) => player.draftHand));
+      arrays.push(...this.drafters.map((player) => player.draftHand));
       if (this.passDirection() === 'after') {
         const array = arrays.pop();
         if (array) {
@@ -74,8 +79,12 @@ export abstract class Draft {
       }
     }
 
-    for (const [player, draftHand] of zip(this.game.players, arrays)) {
+    for (const [player, draftHand] of zip(this.drafters, arrays)) {
       player.draftHand = draftHand;
+      if (player === this.game.marsBotPlayer) {
+        this.game.automaHooks?.pickInitialDraftCard();
+        continue;
+      }
       player.needsToDraft = true;
       this.askPlayerToDraft(player, false);
     }
@@ -129,12 +138,18 @@ export abstract class Draft {
 
   /** The player this player is taking their cards from when everybody passes their draft hands */
   private takingFrom(player: IPlayer): IPlayer {
-    return this.passDirection() === 'after' ? this.game.getPlayerBefore(player) : this.game.getPlayerAfter(player);
+    return this.drafterAt(player, this.passDirection() === 'after' ? -1 : 1);
   }
 
   /** The player this player is giving their cards to when everybody passes their draft hands */
   private givingTo(player: IPlayer): IPlayer {
-    return this.passDirection() === 'after' ? this.game.getPlayerAfter(player) : this.game.getPlayerBefore(player);
+    return this.drafterAt(player, this.passDirection() === 'after' ? 1 : -1);
+  }
+
+  /** The drafter `offset` seats after `player`, going around the table. */
+  private drafterAt(player: IPlayer, offset: 1 | -1): IPlayer {
+    const drafters = this.drafters;
+    return drafters[(drafters.indexOf(player) + offset + drafters.length) % drafters.length];
   }
 
   /**
@@ -222,7 +237,7 @@ export abstract class Draft {
     }
 
     // Push last cards for each player
-    for (const player of this.game.players) {
+    for (const player of this.drafters) {
       player.draftedCards.push(...copyAndEmpty(this.takingFrom(player).draftHand));
       player.needsToDraft = undefined;
     }
@@ -325,7 +340,8 @@ class InitialDraft extends Draft {
         player.dealtProjectCards = player.draftedCards;
         player.draftedCards = [];
       }
-      if (this.game.gameOptions.expansions.prelude && this.game.gameOptions.preludeDraftVariant) {
+      this.game.automaHooks?.finishInitialDraft();
+      if (this.game.gameOptions.expansions.prelude && this.game.gameOptions.preludeDraftVariant && this.canDealPreludesToMarsBot()) {
         newPreludeDraft(this.game).startDraft();
       } else if (this.game.gameOptions.expansions.ceo && this.game.gameOptions.ceosDraftVariant) {
         this.game.initialDraftIteration++;
@@ -336,6 +352,11 @@ class InitialDraft extends Draft {
       break;
     }
   }
+
+  /** False when a short custom prelude list leaves MarsBot fewer preludes than the player holds. True without MarsBot. */
+  private canDealPreludesToMarsBot(): boolean {
+    return this.game.marsBotPlayer === undefined || this.game.preludeDeck.canDraw(this.game.players[0].dealtPreludeCards.length);
+  }
 }
 
 class PreludeDraft extends Draft {
@@ -344,6 +365,10 @@ class PreludeDraft extends Draft {
   }
 
   override draw(player: IPlayer) {
+    if (player === this.game.marsBotPlayer) {
+      // MarsBot plays no preludes, so it is dealt a hand only for the draft.
+      return this.game.preludeDeck.drawN(this.game, this.game.players[0].dealtPreludeCards.length);
+    }
     // Return a copy. Otherwise inplaceRemove on draftHand later mutates
     // dealtPreludeCards, leaking other players' picks.
     return [...player.dealtPreludeCards];
@@ -364,6 +389,7 @@ class PreludeDraft extends Draft {
       player.dealtPreludeCards = player.draftedCards as Array<IPreludeCard>;
       player.draftedCards = [];
     }
+    this.game.automaHooks?.finishPreludeDraft();
     if (this.game.gameOptions.expansions.ceo && this.game.gameOptions.ceosDraftVariant) {
       this.game.draftRound = 1;
       newCEOsDraft(this.game).startDraft();

@@ -51,6 +51,6 @@ export class ApiRewind extends Handler {
     }
     const {saveId, cards} = parse(await readBody(req));
     const restored = await rewindGame(game, player, saveId, cards);
-    responses.writeJson(res, ctx, Server.getPlayerModel(restored.getPlayerById(playerId)));
+    responses.writeJson(res, Server.getPlayerModel(restored.getPlayerById(playerId)));
   }
 }

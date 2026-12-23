@@ -50,7 +50,7 @@ export class ApiRewindVote extends Handler {
 
   public override async get(_req: Request, res: Response, ctx: Context): Promise<void> {
     const player = await this.seat(ctx);
-    responses.writeJson(res, ctx, voteService.poll(player.game, player));
+    responses.writeJson(res, voteService.poll(player.game, player));
   }
 
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
@@ -73,7 +73,7 @@ export class ApiRewindVote extends Handler {
       poll = await voteService.cancel(player.game, player, vote.voteId);
       break;
     }
-    responses.writeJson(res, ctx, poll);
+    responses.writeJson(res, poll);
   }
 
   // The player in the `id` parameter.

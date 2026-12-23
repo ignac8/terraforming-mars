@@ -26,7 +26,7 @@ import {Diversifier} from '../../src/server/milestones/Diversifier';
 import {RimSettler} from '../../src/server/milestones/RimSettler';
 import {Metallurgist} from '../../src/server/milestones/Metallurgist';
 import {Smith} from '../../src/server/milestones/Smith';
-import {Tradesman} from '../../src/server/milestones/Tradesman';
+import {Trader} from '@/server/milestones/modular/Trader';
 import {Coastguard} from '../../src/server/milestones/Irrigator';
 import {LandSpecialist} from '../../src/server/milestones/arabiaTerra/LandSpecialist';
 import {Engineer} from '../../src/server/milestones/modular/Engineer';
@@ -231,22 +231,22 @@ describe('MarsBot map milestones and awards', () => {
       expect(Game.deserialize(game.serialize()).automaHooks!.marsBot.destroyedBonusCards).to.eq(0);
     });
 
-    it('Trader (Tradesman) needs space 2 on the Energy, Earth and Venus tracks', () => {
+    it('Trader needs space 2 on the Energy, Earth and Venus tracks', () => {
       const {marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA, expansions: {venus: true}});
       setTrack(marsBot, Tag.POWER, 2);
       setTrack(marsBot, Tag.EARTH, 2);
       setTrack(marsBot, Tag.VENUS, 1);
-      expect(claims(new Tradesman(), marsBot)).is.false;
+      expect(claims(new Trader(), marsBot)).is.false;
       setTrack(marsBot, Tag.VENUS, 2);
-      expect(claims(new Tradesman(), marsBot)).is.true;
+      expect(claims(new Trader(), marsBot)).is.true;
     });
 
-    it('Trader (Tradesman) is swapped for a milestone MarsBot can play without Venus Next', () => {
+    it('Trader is swapped for a milestone MarsBot can play without Venus Next', () => {
       const {game} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
       const names = game.milestones.map((milestone) => milestone.name);
 
       expect(names).has.length(5);
-      expect(names).does.not.include('Tradesman');
+      expect(names).does.not.include('Trader');
       const kept = [names[0], names[1], names[3], names[4]];
       expect(kept).to.deep.eq(['Land Specialist', 'Pioneer', 'Smith', 'Researcher']);
       for (const name of names) {
@@ -331,11 +331,11 @@ describe('MarsBot map milestones and awards', () => {
 
   describe('modular milestone filtering', () => {
     it('keeps Merchant without Venus Next, it needs no Venus track', () => {
-      const names = (venus: boolean) => [new Merchant(), new Planetologist(), new Tradesman()]
+      const names = (venus: boolean) => [new Merchant(), new Planetologist(), new Trader()]
         .map((m) => m.name)
         .filter((name) => AutomaGameSetup.supportsMilestone(name, {expansions: {venus}} as GameOptions));
       expect(names(false)).to.deep.eq(['Merchant']);
-      expect(names(true)).to.deep.eq(['Merchant', 'Planetologist', 'Tradesman']);
+      expect(names(true)).to.deep.eq(['Merchant', 'Planetologist', 'Trader']);
     });
   });
 
@@ -440,7 +440,7 @@ describe('MarsBot map milestones and awards', () => {
         'Hoverlord', 'Hydrologist', 'Land Specialist', 'Landshaper', 'Legend', 'Legend4', 'Lobbyist', 'Mayor',
         'Merchant', 'Metallurgist', 'Philantropist', 'Pioneer', 'Planetologist', 'Planner',
         'Polar Explorer', 'Producer', 'Researcher', 'Rim Settler', 'Smith', 'Spacefarer', 'Specialist', 'Sponsor',
-        'Tactician', 'Tactician4', 'Terraformer', 'Terran', 'Terran5', 'Thawer', 'Trader', 'Tradesman', 'Tycoon', 'Tycoon10',
+        'Tactician', 'Tactician4', 'Terraformer', 'Terran', 'Thawer', 'Trader', 'Tycoon', 'Tycoon10',
         'V. Spacefarer',
       ]);
       expect(awards).to.have.members([
