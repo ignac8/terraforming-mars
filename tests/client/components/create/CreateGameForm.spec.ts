@@ -147,6 +147,102 @@ describe('CreateGameForm', () => {
     });
   }
 
+  for (const run of [
+    {title: 'unticking MarsBot', leave: (model: CreateGameModel) => model.automa = false},
+    {title: 'switching to two players', leave: (model: CreateGameModel) => model.playersCount = 2},
+  ] as const) {
+    it(`${run.title} brings back what ticking it cleared`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      Object.assign(model.expansions, {venus: true, turmoil: true, prelude2: true});
+      await wrapper.vm.$nextTick();
+      model.expansions.prelude = false;
+      model.boards = [BoardName.HELLAS, BoardName.ELYSIUM];
+      model.solarPhaseOption = false;
+      model.politicalAgendasExtension = 'Random';
+      model.soloTR = true;
+      model.fastModeOption = true;
+      model.twoCorpsVariant = true;
+      model.altVenusBoard = true;
+      model.requiresVenusTrackCompletion = true;
+      await wrapper.vm.$nextTick();
+      const before = JSON.parse(JSON.stringify(wrapper.vm.newGameConfig));
+
+      model.automa = true;
+      await wrapper.vm.$nextTick();
+      model.startingCorporations = 4;
+      run.leave(model);
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+
+      expect(JSON.parse(JSON.stringify(wrapper.vm.newGameConfig))).deep.include({
+        ...before,
+        startingCorporations: 4,
+        players: wrapper.vm.newGameConfig.players,
+      });
+    });
+  }
+
+  for (const run of [
+    {title: 'loading settings into a ticked form', ticked: true, reset: false},
+    {title: 'loading settings into an unticked form', ticked: false, reset: false},
+    {title: 'resetting the form', ticked: true, reset: true},
+  ] as const) {
+    it(`has nothing to bring back after ${run.title}`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      model.expansions.venus = true;
+      await wrapper.vm.$nextTick();
+      model.automa = run.ticked;
+      await wrapper.vm.$nextTick();
+
+      if (run.reset) {
+        wrapper.vm.resetSettings();
+      } else {
+        wrapper.vm.applySettings(createNewGameConfig({
+          players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+          expansions: {...DEFAULT_EXPANSIONS, venus: true},
+          solarPhaseOption: false,
+          automa: true,
+        }));
+      }
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+      model.automa = false;
+      await wrapper.vm.$nextTick();
+
+      expect(model.expansions.venus).is.false;
+    });
+  }
+
+  it('brings back loaded expansions as they were', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    wrapper.vm.applySettings(createNewGameConfig({
+      players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+      expansions: {...DEFAULT_EXPANSIONS, prelude2: true},
+    }));
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    model.automa = true;
+    await wrapper.vm.$nextTick();
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(model.expansions.prelude2).is.true;
+    expect(model.expansions.prelude).is.false;
+  });
+
   it('turns MarsBot off with more than one player', async () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,
