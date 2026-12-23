@@ -6,14 +6,16 @@ import {TileType} from '@/common/TileType';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
-import {definedOrThrow, inplaceRemove} from '@/common/utils/utils';
+import {definedOrThrow, inplaceRemove, toName} from '@/common/utils/utils';
 import {Random} from '@/common/utils/Random';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {LogHelper} from '@/server/LogHelper';
+import {SerializedAutomaState} from '@/server/SerializedGame';
 import {IAward} from '@/server/awards/IAward';
 import {Space} from '@/server/boards/Space';
 import {IProjectCard} from '@/server/cards/IProjectCard';
+import {cardsFromJSON} from '@/server/createCard';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
@@ -31,7 +33,7 @@ import {MarsBotTrader} from '@/server/automa/colonies/MarsBotTrader';
  * The MarsBot opponent: its board, its M€ and floaters, and its bonus and action decks.
  *
  * It is not a `Player`. It drives the `Player` that owns its tiles and holds its TR from outside.
- * Nothing creates it yet: the game's hooks into it, save and restore, and the client model come later.
+ * Nothing creates it yet: the game's hooks into it and the client model come later.
  */
 export class MarsBot implements IMarsBot {
   public readonly player: IPlayer;
@@ -67,12 +69,14 @@ export class MarsBot implements IMarsBot {
   constructor(
     public readonly game: IGame,
     boardData: ReadonlyArray<TrackDefinition>,
-    random: Random,
+    private readonly random: Random,
+    /** True when a save is loaded: `restoreState` fills the bonus deck, so it starts empty. */
+    restoring: boolean = false,
   ) {
     this.player = definedOrThrow(game.marsBotPlayer);
     this.humanPlayer = game.players[0];
     this.marsBotBoard = new MarsBotBoard(boardData);
-    this.bonusDeck = MarsBotBonusDeck.create(random, {
+    this.bonusDeck = restoring ? new MarsBotBonusDeck([], [], random) : MarsBotBonusDeck.create(random, {
       venus: game.gameOptions.expansions.venus,
       colonies: game.gameOptions.expansions.colonies,
       boardName: game.gameOptions.boardName,
@@ -488,5 +492,65 @@ export class MarsBot implements IMarsBot {
 
   public setCorpState(key: string, value: number): void {
     this.corpSpecificState.set(key, value);
+  }
+
+  public serialize(): SerializedAutomaState {
+    const state: SerializedAutomaState = {
+      trackPositions: this.marsBotBoard.tracks.map((track) => track.position),
+      trackRegressedPositions: this.marsBotBoard.tracks.map((track) => Array.from(track.regressedPositions)),
+      megacredits: this.megacredits,
+      goesFirst: this.goesFirst,
+      ...this.actionDeck.serialize(),
+      bonusDeck: this.bonusDeck.serialize(),
+      playedProjectCardNames: this.playedProjectCards.map(toName),
+      terraformRating: this.player.terraformRating,
+      globalParameterSteps: {...this.player.globalParameterSteps},
+    };
+    if (this.corpSpecificState.size > 0) {
+      state.corpSpecificState = Object.fromEntries(this.corpSpecificState);
+    }
+    if (this.floaters > 0) {
+      state.floaters = this.floaters;
+    }
+    if (this.hasSecondTradeFleet) {
+      state.hasSecondTradeFleet = true;
+    }
+    if (this.markerSpaceIds.length > 0) {
+      state.markerSpaceIds = [...this.markerSpaceIds];
+    }
+    if (this.neuralInstanceSpace !== undefined) {
+      state.neuralInstanceSpaceId = this.neuralInstanceSpace.id;
+    }
+    if (this.shippingBoard.storage.size > 0) {
+      state.shippingBoard = this.shippingBoard.serialize();
+    }
+    if (this.temperatureRaises > 0) {
+      state.temperatureRaises = this.temperatureRaises;
+    }
+    return state;
+  }
+
+  /** Restores the bot, and what its player holds: a load recreates that player instead of deserializing it. */
+  public restoreState(state: SerializedAutomaState): void {
+    this.marsBotBoard.tracks.forEach((track, index) => {
+      track.position = state.trackPositions[index];
+      track.regressedPositions = new Set(state.trackRegressedPositions[index]);
+    });
+    this.megacredits = state.megacredits;
+    this.goesFirst = state.goesFirst;
+    this.actionDeck.restore(state);
+    const bonusDeck = MarsBotBonusDeck.deserialize(state.bonusDeck, this.random);
+    this.bonusDeck.drawPile = bonusDeck.drawPile;
+    this.bonusDeck.discardPile = bonusDeck.discardPile;
+    this.playedProjectCards = cardsFromJSON(state.playedProjectCardNames);
+    this.player.setTerraformRating(state.terraformRating);
+    Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
+    this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
+    this.floaters = state.floaters ?? 0;
+    this.hasSecondTradeFleet = state.hasSecondTradeFleet ?? false;
+    this.markerSpaceIds = [...state.markerSpaceIds ?? []];
+    this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
+    this.shippingBoard.restoreState(state.shippingBoard ?? {});
+    this.temperatureRaises = state.temperatureRaises ?? 0;
   }
 }
