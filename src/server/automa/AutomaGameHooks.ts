@@ -1,3 +1,6 @@
+import {CardName} from '@/common/cards/CardName';
+import {Tag} from '@/common/cards/Tag';
+import {Resource} from '@/common/Resource';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {SerializedAutomaState} from '@/server/SerializedGame';
@@ -57,6 +60,49 @@ export class AutomaGameHooks {
   public handleResearchPhase(): void {
     this.marsBot.goesFirst = !this.marsBot.goesFirst;
     this.marsBot.actionDeck.buildResearch();
+  }
+
+  // ---- Cards ----
+
+  /**
+   * Has MarsBot pay 2 M€ for a St. Joseph cathedral on its city, and advance its least advanced track.
+   *
+   * Returns false when `cityOwner` is the human.
+   */
+  public handleStJosephCathedral(cityOwner: IPlayer): boolean {
+    if (!cityOwner.isMarsBot) {
+      return false;
+    }
+    if (this.marsBot.megacredits >= 2) {
+      this.marsBot.loseMc(2);
+      this.marsBot.advanceTrack(this.marsBot.marsBotBoard.getLeastAdvancedTrackIndex());
+      this.game.log('MarsBot pays 2 M€ and advances its least advanced track (${0})', (b) => b.cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
+    } else {
+      this.game.log('MarsBot cannot afford 2 M€ (${0})', (b) => b.cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
+    }
+    return true;
+  }
+
+  /**
+   * Pays MarsBot 1 M€ instead of the card Sponsored Academies deals an opponent.
+   *
+   * Returns false when `opponent` is the human.
+   */
+  public handleOpponentCardDraw(opponent: IPlayer): boolean {
+    if (!opponent.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(1);
+    this.game.log('MarsBot gains 1 M€ (${0})', (b) => b.cardName(CardName.SPONSORED_ACADEMIES));
+    return true;
+  }
+
+  /** Corrects `player`'s Galilean Waystation production to count half of MarsBot's Jovian track position, rounded down. */
+  public adjustGalileanWaystation(player: IPlayer): void {
+    const position = this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN);
+    // The card counted the whole position if MarsBot is among the opponents whose tags it reads.
+    const counted = player.opponents.includes(this.marsBot.player) ? position : 0;
+    player.production.add(Resource.MEGACREDITS, Math.floor(position / 2) - counted, {log: false});
   }
 
   // ---- Save and restore ----

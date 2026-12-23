@@ -1,12 +1,18 @@
 import {expect} from 'chai';
 import {Phase} from '@/common/Phase';
 import {Tag} from '@/common/cards/Tag';
-import {toName} from '@/common/utils/utils';
+import {TileType} from '@/common/TileType';
+import {cast, sum, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {GalileanWaystation} from '@/server/cards/colonies/GalileanWaystation';
+import {StJosephOfCupertinoMission} from '@/server/cards/promo/StJosephOfCupertinoMission';
+import {SponsoredAcademies} from '@/server/cards/venusNext/SponsoredAcademies';
+import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
+import {runAllActions} from '../TestingUtils';
 import {setTrack} from './FakeMarsBot';
 
 describe('AutomaGameHooks', () => {
@@ -95,4 +101,49 @@ describe('AutomaGameHooks', () => {
     expect(loadedHooks.marsBot.playedProjectCards.map(toName)).deep.eq(marsBot.playedProjectCards.map(toName));
     expect(loadedHooks.getFirstPlayerForActionPhase()).eq(loadedHooks.marsBot.player);
   });
+
+  for (const run of [
+    {megacredits: 2, expected: {megacredits: 0, advances: 1}},
+    {megacredits: 1, expected: {megacredits: 1, advances: 0}},
+  ] as const) {
+    it('has MarsBot pay for a St. Joseph cathedral on its city, ' + JSON.stringify(run), () => {
+      const space = game.board.getAvailableSpacesForCity(marsBot.player)[0];
+      game.simpleAddTile(marsBot.player, space, {tileType: TileType.CITY});
+      marsBot.megacredits = run.megacredits;
+      human.megaCredits = 5;
+      human.popWaitingFor();
+
+      new StJosephOfCupertinoMission().action(human);
+      runAllActions(game);
+      cast(human.popWaitingFor(), SelectSpace).cb(space);
+      runAllActions(game);
+
+      const advances = sum(marsBot.marsBotBoard.tracks.map((track) => track.position));
+      expect({megacredits: marsBot.megacredits, advances}).deep.eq(run.expected);
+    });
+  }
+
+  it('pays MarsBot 1 M€ instead of a card for Sponsored Academies', () => {
+    Object.assign(human, {opponents: [marsBot.player]});
+
+    new SponsoredAcademies().play(human);
+    runAllActions(game);
+
+    expect(marsBot.megacredits).eq(1);
+    expect(marsBot.player.cardsInHand).is.empty;
+  });
+
+  for (const run of [
+    {marsBotIsOpponent: false, expected: 2},
+    {marsBotIsOpponent: true, expected: 2},
+  ] as const) {
+    it('counts half of the Jovian track for Galilean Waystation, ' + JSON.stringify(run), () => {
+      Object.assign(human, {opponents: run.marsBotIsOpponent ? [marsBot.player] : []});
+      setTrack(marsBot, Tag.JOVIAN, 5);
+
+      new GalileanWaystation().play(human);
+
+      expect(human.production.megacredits).eq(run.expected);
+    });
+  }
 });
