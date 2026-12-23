@@ -544,22 +544,28 @@ describe('MarsBot map milestones and awards', () => {
     }
 
     it("Utopia Planitia's own Pioneer places no colony cubes", () => {
-      const {game, marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
+      const {game, marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA, expansions: {colonies: true}});
       expect(game.milestones.map((m) => m.name)).to.include('Pioneer');
       expect(marsBot.hasColonyCubes).is.false;
     });
 
     it('the modular Pioneer places colony cubes', () => {
-      const {game, marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA, ...MODULAR});
+      const {game, marsBot} = createGame({boardName: BoardName.UTOPIA_PLANITIA, ...MODULAR, expansions: {colonies: true}});
       dealPioneer(game, marsBot);
       expect(marsBot.hasColonyCubes).is.true;
       expect(marsBot.colonyCubePositions.size).to.eq(3);
     });
 
     it('Pioneer dealt at random on another map places colony cubes', () => {
-      const {game, marsBot} = createGame({boardName: BoardName.THARSIS, randomMA: RandomMAOptionType.LIMITED});
+      const {game, marsBot} = createGame({boardName: BoardName.THARSIS, randomMA: RandomMAOptionType.LIMITED, expansions: {colonies: true}});
       dealPioneer(game, marsBot);
       expect(marsBot.hasColonyCubes).is.true;
+    });
+
+    it('places no colony cubes without Colonies', () => {
+      const {game, marsBot} = createGame({boardName: BoardName.THARSIS});
+      dealPioneer(game, marsBot);
+      expect(marsBot.hasColonyCubes).is.false;
     });
   });
 });
