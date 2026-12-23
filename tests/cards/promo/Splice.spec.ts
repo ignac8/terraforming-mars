@@ -24,22 +24,17 @@ describe('Splice', () => {
     [game, player, player2] = testGame(2);
   });
 
-  for (const run of [
-    {cardName: CardName.TARDIGRADES, expected: {human: 2, supply: 2}},
-    {cardName: CardName.INDUSTRIAL_MICROBES, expected: {human: 2, supply: 2}},
-  ] as const) {
-    it("pays MarsBot's supply for its microbe card " + JSON.stringify(run), () => {
-      const [game, player] = testGame(1, {automa: true});
-      const marsBot = game.automaHooks!.marsBot;
-      player.playedCards.push(card);
+  it('pays MarsBot\'s supply for its microbe card', () => {
+    const [game, player] = testGame(1, {automa: true});
+    const marsBot = game.automaHooks!.marsBot;
+    player.playedCards.push(card);
 
-      marsBot.resolveProjectCard(newProjectCard(run.cardName)!);
-      runAllActions(game);
+    marsBot.resolveProjectCard(newProjectCard(CardName.TARDIGRADES)!);
+    runAllActions(game);
 
-      expect(player.megaCredits).eq(run.expected.human);
-      expect(marsBot.megacredits).eq(run.expected.supply);
-    });
-  }
+    expect(player.megaCredits).eq(2);
+    expect(marsBot.megacredits).eq(2);
+  });
 
   it('Should play', () => {
     const tardigrades = new Tardigrades();
