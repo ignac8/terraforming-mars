@@ -394,7 +394,6 @@ describe('ApiCreateGame', () => {
       randomMA: RandomMAOptionType.MANUAL,
       customMA: {milestones: ['Terraformer', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']},
       modularMA: true,
-      escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
       twoCorpsVariant: true,
       soloTR: true,
     };

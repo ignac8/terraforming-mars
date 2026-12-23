@@ -64,7 +64,6 @@ export class AutomaGameSetup {
     gameOptions.randomMA = RandomMAOptionType.NONE;
     gameOptions.modularMA = false;
     gameOptions.customMA = undefined;
-    gameOptions.escapeVelocity = undefined;
     gameOptions.twoCorpsVariant = false;
     gameOptions.soloTR = false;
   }
