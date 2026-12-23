@@ -18,8 +18,8 @@ export class MarsBotScoring {
     const others: ReadonlyArray<[name: string, vp: number]> = [
       ['Neural Instance', this.neuralInstanceVP()],
       ['M€ to VP', this.megacreditsVP()],
-      ['Leftover resources', this.leftoverResourcesVP()],
       ['Card VP (hard mode)', this.cardVP()],
+      ['Leftover resources', this.leftoverResourcesVP()],
       ['Corporation', this.marsBot.corpVictoryPoints()],
     ];
     for (const [name, vp] of others) {

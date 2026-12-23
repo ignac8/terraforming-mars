@@ -148,7 +148,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     automa: config.automa === true,
     automaCorpOption: config.automaCorpOption === true,
     automaDifficulty: 'normal',
-    automaColonyVP: config.automaColonyVP ?? false,
+    automaColonyVP: config.automa === true && config.automaColonyVP === true,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,

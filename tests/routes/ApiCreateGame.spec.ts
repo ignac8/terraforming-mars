@@ -512,11 +512,12 @@ describe('ApiCreateGame', () => {
   }
 
   for (const run of [
-    {automaColonyVP: true, expected: true},
-    {automaColonyVP: undefined, expected: false},
+    {automa: true, automaColonyVP: true, expected: true},
+    {automa: true, automaColonyVP: undefined, expected: false},
+    {automa: false, automaColonyVP: true, expected: false},
   ] as const) {
     it("scores MarsBot's leftover resources only when asked to, " + JSON.stringify(run), async () => {
-      await postConfig({...newGameConfigForTest(), automa: true, automaColonyVP: run.automaColonyVP});
+      await postConfig({...newGameConfigForTest(), automa: run.automa, automaColonyVP: run.automaColonyVP});
 
       expect((await createdGame()).gameOptions.automaColonyVP).eq(run.expected);
     });
