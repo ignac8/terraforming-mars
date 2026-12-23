@@ -7,13 +7,13 @@ import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE} from '@/common/constants';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {LakefrontResortsMarsBot} from '@/server/automa/corps/turmoil/LakefrontResortsMarsBot';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {Space} from '@/server/boards/Space';
 import {testGame} from '../../../TestGame';
 import {setOxygenLevel, setTemperature} from '../../../TestingUtils';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, RecordingMarsBot, recordingMarsBot} from '../RecordingMarsBot';
 
 
@@ -27,7 +27,7 @@ function lakefrontBot(fields: Partial<IMarsBot> = {}): RecordingMarsBot {
 // Lakefront cube advances the building track.
 function interventionWithBuildingAt(position: number) {
   const {game, marsBot} = createAutomaGame();
-  marsBot.setCorpAndSetup(getMarsBotCorp(CardName.LAKEFRONT_RESORTS)!);
+  marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.LAKEFRONT_RESORTS)!);
   setTemperature(game, MAX_TEMPERATURE);
   setOxygenLevel(game, MAX_OXYGEN_LEVEL);
   game.generation = 2;
@@ -40,8 +40,6 @@ function resolveIntervention(marsBot: MarsBot) {
 }
 
 describe('LakefrontResortsMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   const lakefront = new LakefrontResortsMarsBot();
 
   it('setup puts a white cube on the card and pays 3 M€ per adjacent ocean', () => {
@@ -86,7 +84,7 @@ describe('LakefrontResortsMarsBot', () => {
 
   it('ocean placed with white cube → remove cube, advance building track', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.LAKEFRONT_RESORTS)!;
+    const corp = MarsBotCorps.get(CardName.LAKEFRONT_RESORTS)!;
     marsBot.setCorpAndSetup(corp);
     expect(marsBot.corpSpecificState.get('whiteCubeOnCard')).to.eq(1);
     const buildingBefore = marsBot.marsBotBoard.tracks[0].position;
@@ -102,7 +100,7 @@ describe('LakefrontResortsMarsBot', () => {
     game.simpleAddTile(marsBot.player, ocean, {tileType: TileType.OCEAN});
     const tilePlacer = new MarsBotTilePlacer(marsBot);
     expect(tilePlacer.getOceanAdjacencyMC(land)).to.eq(2);
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.LAKEFRONT_RESORTS)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.LAKEFRONT_RESORTS)!);
     expect(tilePlacer.getOceanAdjacencyMC(land)).to.eq(3);
   });
 
@@ -138,7 +136,7 @@ describe('LakefrontResortsMarsBot', () => {
 
   it('ocean placed without white cube → place white cube', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.LAKEFRONT_RESORTS)!;
+    const corp = MarsBotCorps.get(CardName.LAKEFRONT_RESORTS)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 0);
     corp.onTilePlaced!(marsBot, false, TileType.OCEAN, marsBot.game.board.spaces[0]);

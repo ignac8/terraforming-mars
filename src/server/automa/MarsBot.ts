@@ -30,7 +30,7 @@ import {MarsBotTrackCube} from './MarsBotCorpTypes';
 import {MarsBotShippingBoard} from './colonies/MarsBotShippingBoard';
 import {MarsBotColonyPlacer} from './colonies/MarsBotColonyPlacer';
 import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
-import {getMarsBotCorp} from './corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from './corps/MarsBotCorps';
 import {SerializedAutomaState} from '../SerializedGame';
 import {SpaceId} from '../../common/Types';
 import {definedOrThrow, inplaceRemove, toName} from '../../common/utils/utils';
@@ -904,13 +904,13 @@ export class MarsBot implements IMarsBot {
     }
 
     if (state.corpId !== undefined) {
-      const corp = getMarsBotCorp(state.corpId as CardName);
+      const corp = MarsBotCorps.get(state.corpId as CardName);
       if (corp !== undefined) {
         this.corp = corp;
       }
     }
     if (state.revealedCorpId !== undefined) {
-      this.revealedCorp = getMarsBotCorp(state.revealedCorpId);
+      this.revealedCorp = MarsBotCorps.get(state.revealedCorpId);
     }
     // The bot player is rebuilt from scratch on load, so what a corporation's setup put on it comes back here
     if (this.corp?.name === CardName.LAKEFRONT_RESORTS) {

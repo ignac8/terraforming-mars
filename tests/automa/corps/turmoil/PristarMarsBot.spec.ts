@@ -4,25 +4,23 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {PristarMarsBot} from '@/server/automa/corps/turmoil/PristarMarsBot';
 import {testGame} from '../../../TestGame';
 import {setTemperature, setVenusScaleLevel} from '../../../TestingUtils';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 /** Creates a game where MarsBot has run the setup of Pristar and has its white cube on the card. */
 function pristarGame(venus: boolean = false) {
   const [game] = testGame(1, {automa: true, expansions: {venus}, boardName: BoardName.THARSIS});
   const marsBot = game.automaHooks!.marsBot;
-  marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
+  marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PRISTAR)!);
   marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
   return {game, marsBot, tr: marsBot.player.terraformRating, mc: marsBot.megacredits};
 }
 
 describe('PristarMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('skips the first raise of a global parameter for 1 TR and 6 M€, and lets the next one through', () => {
     const {marsBot, calls, corpState} = recordingMarsBot();
     const corp = new PristarMarsBot();
@@ -47,7 +45,7 @@ describe('PristarMarsBot', () => {
 
   it('intercepts parameter raise when white cube on card', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.PRISTAR)!;
+    const corp = MarsBotCorps.get(CardName.PRISTAR)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
     const trBefore = marsBot.player.terraformRating;
@@ -61,7 +59,7 @@ describe('PristarMarsBot', () => {
 
   it('does not intercept without white cube', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.PRISTAR)!;
+    const corp = MarsBotCorps.get(CardName.PRISTAR)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 0);
     const skip = corp.interceptGlobalParameterRaise!(marsBot, GlobalParameter.TEMPERATURE);
@@ -70,7 +68,7 @@ describe('PristarMarsBot', () => {
 
   it('per-gen adds white cube when missing', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.PRISTAR)!;
+    const corp = MarsBotCorps.get(CardName.PRISTAR)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 0);
     corp.beforeActionPhase!(marsBot);
@@ -115,7 +113,7 @@ describe('PristarMarsBot', () => {
   // Corp hook wiring
   it('cube intercepts the bot ocean placement', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PRISTAR)!);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
     const oceansBefore = game.board.getOceanSpaces().length;
     const trBefore = marsBot.player.terraformRating;
@@ -129,7 +127,7 @@ describe('PristarMarsBot', () => {
 
   it('without a cube lets the bot ocean placement through', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PRISTAR)!);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 0);
     const oceansBefore = game.board.getOceanSpaces().length;
     marsBot.turnResolver.placeOcean();
@@ -138,7 +136,7 @@ describe('PristarMarsBot', () => {
 
   it('is not triggered by Government Intervention (FAQ)', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.PRISTAR)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.PRISTAR)!);
     marsBot.corpSpecificState.set('whiteCubeOnCard', 1);
     game.generation = 2; // even generation → furthest-parameter branch
     MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION).resolve(marsBot);

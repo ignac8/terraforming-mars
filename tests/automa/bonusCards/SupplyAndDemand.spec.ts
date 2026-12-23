@@ -2,13 +2,11 @@ import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {SupplyAndDemand} from '@/server/automa/bonusCards/SupplyAndDemand';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {TRACK, recordingMarsBot} from '../corps/RecordingMarsBot';
 import {maxTracks} from './BonusCardGame';
 
 describe('SupplyAndDemand', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {mcOnCard: 5, expected: {calls: ['gainMc(3)'], mcOnCardLeft: 2}},
     {mcOnCard: 2, expected: {calls: ['gainMc(2)'], mcOnCardLeft: 0}},

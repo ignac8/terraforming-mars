@@ -5,12 +5,10 @@ import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Settlers} from '@/server/automa/bonusCards/Settlers';
 import {Mine} from '@/server/cards/base/Mine';
 import {testGame} from '../../TestGame';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 describe('Settlers', () => {
-  beforeEach(resetCorpRegistry);
-
   // Of the empty Tharsis spaces with two bonus icons, only 35 and 36 touch three ocean-reserved spaces
   for (const run of [
     {marked: [], expected: '36'},

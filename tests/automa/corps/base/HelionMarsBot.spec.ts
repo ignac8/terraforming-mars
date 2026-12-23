@@ -3,15 +3,13 @@ import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {MAX_TEMPERATURE} from '@/common/constants';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {HelionMarsBot} from '@/server/automa/corps/base/HelionMarsBot';
 import {setTemperature} from '../../../TestingUtils';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('HelionMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {track: TRACK.building, cube: 'white', expected: ['maybeDrawAndResolveProjectCard()']},
     {track: TRACK.earth, cube: 'black', expected: ['raiseTemperature(1)']},
@@ -48,7 +46,7 @@ describe('HelionMarsBot', () => {
   });
 
   it('has 6 white + 6 black cubes', () => {
-    const corp = getMarsBotCorp(CardName.HELION)!;
+    const corp = MarsBotCorps.get(CardName.HELION)!;
     const whiteCubes = corp.trackCubes!.filter((c) => c.cubeType === 'white');
     const blackCubes = corp.trackCubes!.filter((c) => c.cubeType === 'black');
     expect(whiteCubes).to.have.length(6);
@@ -57,7 +55,7 @@ describe('HelionMarsBot', () => {
 
   it('places cubes on setup', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.HELION)!;
+    const corp = MarsBotCorps.get(CardName.HELION)!;
     marsBot.setCorpAndSetup(corp);
     expect(marsBot.trackCubePositions.size).to.eq(12);
     expect(marsBot.hasCubeAt(0, 6)).to.not.be.undefined;
@@ -66,7 +64,7 @@ describe('HelionMarsBot', () => {
 
   it('reports its cubes to the client on the same track indexes as the tracks', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
 
     const model = marsBot.toModel();
 
@@ -78,7 +76,7 @@ describe('HelionMarsBot', () => {
 
   it('white cube draws a card instead of the temperature step under it', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     // No card to draw, so only the temperature icon under the cube could move the temperature.
     game.projectDeck.drawPile.length = 0;
     game.projectDeck.discardPile.length = 0;
@@ -95,7 +93,7 @@ describe('HelionMarsBot', () => {
   // Terra Cimmeria Nova board still resolves
   it('white cube on a non-temperature icon draws a card and resolves the icon too', () => {
     const {game, marsBot} = createAutomaGame({boardName: BoardName.TERRA_CIMMERIA});
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     let drawn = 0;
     marsBot.maybeDrawAndResolveProjectCard = () => drawn++;
     marsBot.marsBotBoard.tracks[3].position = 9; // Science 10: a city icon under a white cube
@@ -109,7 +107,7 @@ describe('HelionMarsBot', () => {
 
   it('black cube raises the temperature on top of the space it sits on', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     marsBot.marsBotBoard.tracks[5].position = 2; // Earth 3: no icon, a black cube
     const temperature = game.getTemperature();
 
@@ -121,7 +119,7 @@ describe('HelionMarsBot', () => {
   // A corp effect is a reaction, not an action, so no Failed Action (Nick)
   it('black cube with the temperature maxed does nothing', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.HELION)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     setTemperature(game, MAX_TEMPERATURE);
     marsBot.marsBotBoard.tracks[5].position = 2; // Earth 3: no icon, a black cube
     const mc = marsBot.megacredits;

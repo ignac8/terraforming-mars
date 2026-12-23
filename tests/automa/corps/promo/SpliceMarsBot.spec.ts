@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {cast} from '@/common/utils/utils';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {SpliceMarsBot} from '@/server/automa/corps/promo/SpliceMarsBot';
 import {ArchaeBacteria} from '@/server/cards/base/ArchaeBacteria';
 import {Asteroid} from '@/server/cards/base/Asteroid';
@@ -10,12 +10,10 @@ import {Decomposers} from '@/server/cards/base/Decomposers';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {testGame} from '../../../TestGame';
 import {runAllActions} from '../../../TestingUtils';
-import {createAutomaGame, fakeCard, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame, fakeCard} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('SpliceMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The Setup box (rulebook B p.1). Any microbe card the player plays counts, Preludes included (rulebook B p.4)
   it('gains 8 M€ at setup, 4 M€ for its own microbe cards, and 2 M€ plus 2 M€ for the player for a microbe card that holds no microbes', () => {
     const [game, human] = testGame(1);
@@ -57,7 +55,7 @@ describe('SpliceMarsBot', () => {
 
   it('gains 8 M€ on setup and removes R&D', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SPLICE)!;
+    const corp = MarsBotCorps.get(CardName.SPLICE)!;
     const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
     expect(marsBot.megacredits).to.eq(mcBefore + 8);
@@ -65,7 +63,7 @@ describe('SpliceMarsBot', () => {
 
   it('marsbot microbe card → +4 M€', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.SPLICE)!;
+    const corp = MarsBotCorps.get(CardName.SPLICE)!;
     marsBot.setCorpAndSetup(corp);
     const mcBefore = marsBot.megacredits;
     corp.onProjectCardResolved!(marsBot, fakeCard('Microbe', {tags: [Tag.MICROBE], cost: 5}));

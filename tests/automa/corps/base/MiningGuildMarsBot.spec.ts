@@ -3,23 +3,21 @@ import {Phase} from '@/common/Phase';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {MiningGuildMarsBot} from '@/server/automa/corps/base/MiningGuildMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot} from '../RecordingMarsBot';
 
 /** Creates a MarsBot with Mining Guild, `mcOnCard` M€ on its card and the building track at `building`. */
 function miningGuild(mcOnCard: number, building: number) {
   const {marsBot} = createAutomaGame();
-  marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MINING_GUILD)!);
+  marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MINING_GUILD)!);
   marsBot.corpSpecificState.set('mcOnCard', mcOnCard);
   marsBot.marsBotBoard.tracks[0].position = building;
   return marsBot;
 }
 
 describe('MiningGuildMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   const corp = new MiningGuildMarsBot();
 
   // Our reading: the card ticks for every 10 M€ MarsBot gains (njshaw2, BGG 3553988), so what
@@ -68,13 +66,13 @@ describe('MiningGuildMarsBot', () => {
   });
 
   it('has 2 Building starting tags', () => {
-    const corp = getMarsBotCorp(CardName.MINING_GUILD)!;
+    const corp = MarsBotCorps.get(CardName.MINING_GUILD)!;
     expect(corp.tags).to.deep.eq([Tag.BUILDING, Tag.BUILDING]);
   });
 
   it('card starts at 10, and the M€ its starting tags earn count down from it', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.MINING_GUILD)!;
+    const corp = MarsBotCorps.get(CardName.MINING_GUILD)!;
     const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
     const earned = marsBot.megacredits - mcBefore;
@@ -84,7 +82,7 @@ describe('MiningGuildMarsBot', () => {
 
   it('earning M€ counts down the card, bot keeps the earnings', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.MINING_GUILD)!;
+    const corp = MarsBotCorps.get(CardName.MINING_GUILD)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.corpSpecificState.set('mcOnCard', 10);
     // 5 MC earned: card counts down 10 → 5
@@ -153,7 +151,7 @@ describe('MiningGuildMarsBot', () => {
   // Corp hook wiring
   it('counts down through gainMc', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.MINING_GUILD)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MINING_GUILD)!);
     marsBot.corpSpecificState.set('mcOnCard', 10);
     const mcBefore = marsBot.megacredits;
     marsBot.gainMc(4);

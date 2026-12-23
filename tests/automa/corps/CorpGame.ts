@@ -7,10 +7,7 @@ import {IGame} from '@/server/IGame';
 import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
-import {
-  clearMarsBotCorpRegistry, restoreMarsBotCorpRegistry,
-  getMarsBotCorp,
-} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {DifficultyLevel, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {SeededRandom} from '@/common/utils/Random';
@@ -51,7 +48,7 @@ export function standaloneMarsBot(game: IGame, tracks: ReadonlyArray<TrackDefini
 export function createCorpFaqGame(corpName: CardName): AutomaGame {
   const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
   const marsBot = game.automaHooks!.marsBot;
-  marsBot.setCorpAndSetup(getMarsBotCorp(corpName)!);
+  marsBot.setCorpAndSetup(MarsBotCorps.get(corpName)!);
   return {game, human, marsBot};
 }
 
@@ -84,7 +81,7 @@ export function withoutEffect(corp: MarsBotCorp): MarsBotCorp {
  * (rulebook B, setup step 4).
  */
 export function setupWithAndWithoutEffect(name: CardName) {
-  const corp = getMarsBotCorp(name)!;
+  const corp = MarsBotCorps.get(name)!;
   const run = (c: MarsBotCorp) => {
     const {marsBot} = createAutomaGame();
     marsBot.setCorpAndSetup(c);
@@ -118,15 +115,4 @@ export function fakeCard(name: string, opts: {tags?: Array<Tag>, cost?: number, 
     requirements: opts.requirements ? [{oceans: 1}] : [],
     getVictoryPoints: () => opts.victoryPoints ?? 0,
   } as unknown as IProjectCard;
-}
-
-/**
- * Puts every MarsBot corporation back in the registry, however an earlier test left it.
- *
- * A spec whose tests read the registry (`getMarsBotCorp`, loading a saved game) calls it from `beforeEach`.
- * One whose tests replace the registry's contents calls it from `afterEach` too.
- */
-export function resetCorpRegistry(): void {
-  clearMarsBotCorpRegistry();
-  restoreMarsBotCorpRegistry();
 }

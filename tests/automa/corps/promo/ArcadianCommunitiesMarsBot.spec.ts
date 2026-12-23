@@ -4,7 +4,7 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {cast} from '@/common/utils/utils';
-import {clearMarsBotCorpRegistry, getMarsBotCorp, registerMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {ArcadianCommunitiesMarsBot} from '@/server/automa/corps/promo/ArcadianCommunitiesMarsBot';
 import {EcoLine} from '@/server/cards/corporation/EcoLine';
 import {Biofuels} from '@/server/cards/prelude/Biofuels';
@@ -14,13 +14,10 @@ import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {testGame} from '../../../TestGame';
 import {runAllActions} from '../../../TestingUtils';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('ArcadianCommunitiesMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-  afterEach(resetCorpRegistry);
-
   it('resolves Settlers at setup, and it is its action deck bonus card', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -47,9 +44,8 @@ describe('ArcadianCommunitiesMarsBot', () => {
   it('resolves Settlers at setup and puts one Settlers in the first action deck', () => {
     const [game, human] = testGame(1, {automa: true, automaCorpOption: true, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
-    const corp = getMarsBotCorp(CardName.ARCADIAN_COMMUNITIES)!;
-    clearMarsBotCorpRegistry();
-    registerMarsBotCorp(corp);
+    const corp = MarsBotCorps.get(CardName.ARCADIAN_COMMUNITIES)!;
+    marsBot.revealCorp(corp);
     human.pickedCorporationCard = new EcoLine();
 
     game.automaHooks!.handlePostCorporationSetup();
@@ -66,9 +62,8 @@ describe('ArcadianCommunitiesMarsBot', () => {
   it('holds the before-action-phase box until the player has played their preludes', () => {
     const [game, human] = testGame(1, {automa: true, automaCorpOption: true, expansions: {prelude: true}, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
-    const corp = getMarsBotCorp(CardName.ARCADIAN_COMMUNITIES)!;
-    clearMarsBotCorpRegistry();
-    registerMarsBotCorp(corp);
+    const corp = MarsBotCorps.get(CardName.ARCADIAN_COMMUNITIES)!;
+    marsBot.revealCorp(corp);
     human.pickedCorporationCard = new EcoLine();
     const biofuels = new Biofuels();
     human.preludeCardsInHand = [biofuels];
@@ -92,9 +87,8 @@ describe('ArcadianCommunitiesMarsBot', () => {
   it('resolves the before-action-phase box before the actions Head Start grants', () => {
     const [game, human] = testGame(1, {automa: true, automaCorpOption: true, expansions: {prelude: true}, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
-    const corp = getMarsBotCorp(CardName.ARCADIAN_COMMUNITIES)!;
-    clearMarsBotCorpRegistry();
-    registerMarsBotCorp(corp);
+    const corp = MarsBotCorps.get(CardName.ARCADIAN_COMMUNITIES)!;
+    marsBot.revealCorp(corp);
     human.pickedCorporationCard = new EcoLine();
     const headStart = new HeadStart();
     const biofuels = new Biofuels();
@@ -119,7 +113,7 @@ describe('ArcadianCommunitiesMarsBot', () => {
 
   it('gains 3 M€ when it places a tile on a space holding its marker', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.ARCADIAN_COMMUNITIES)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.ARCADIAN_COMMUNITIES)!);
     const marked = game.board.getSpaceOrThrow(marsBot.markerSpaceIds[0]);
     const mc = marsBot.megacredits;
 
@@ -131,7 +125,7 @@ describe('ArcadianCommunitiesMarsBot', () => {
 
   it('gains nothing for a tile on an unmarked space', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.ARCADIAN_COMMUNITIES)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.ARCADIAN_COMMUNITIES)!);
     const unmarked = game.board.getAvailableSpacesForCity(marsBot.player)
       .find((space) => space.player === undefined)!;
     const mc = marsBot.megacredits;

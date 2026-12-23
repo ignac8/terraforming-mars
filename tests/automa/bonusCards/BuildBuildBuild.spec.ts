@@ -15,7 +15,7 @@ import {NuclearZone} from '@/server/cards/base/NuclearZone';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {newProjectCard} from '@/server/createCard';
 import {testGame} from '../../TestGame';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 /** An empty land space with no tile within two spaces of it. */
@@ -48,8 +48,6 @@ function setup(playedProjectCards: Array<IProjectCard> = []) {
 }
 
 describe('BuildBuildBuild', () => {
-  beforeEach(resetCorpRegistry);
-
   it('places a city next to the greenery of the player and loses 5 M€', () => {
     const {game, human, marsBot, calls} = setup();
     const greenery = quietSpace(game, human);

@@ -4,16 +4,14 @@ import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {MAX_VENUS_SCALE} from '@/common/constants';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {AphroditeMarsBot} from '@/server/automa/corps/venusNext/AphroditeMarsBot';
 import {testGame} from '../../../TestGame';
 import {setVenusScaleLevel} from '../../../TestingUtils';
-import {createCorpFaqGame, resetCorpRegistry} from '../CorpGame';
+import {createCorpFaqGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('AphroditeMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('gains 2 M€ for each step Venus is raised', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -25,7 +23,7 @@ describe('AphroditeMarsBot', () => {
   it('gains 2 M€ for every step Venus is raised', () => {
     const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.APHRODITE)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.APHRODITE)!);
     const mc = marsBot.megacredits;
 
     game.increaseVenusScaleLevel(human, 2);
@@ -38,7 +36,7 @@ describe('AphroditeMarsBot', () => {
   it('gains nothing once Venus is maxed', () => {
     const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
     const marsBot = game.automaHooks!.marsBot;
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.APHRODITE)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.APHRODITE)!);
     setVenusScaleLevel(game, MAX_VENUS_SCALE);
     const mc = marsBot.megacredits;
 

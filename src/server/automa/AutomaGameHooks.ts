@@ -9,7 +9,7 @@ import {getAutomaMaxGeneration} from '../../common/automa/AutomaTypes';
 import {IProjectCard} from '../cards/IProjectCard';
 import {copyAndClear, inplaceRemove, toName} from '../../common/utils/utils';
 import {inplaceShuffle} from '../utils/shuffle';
-import {MarsBotCorpResolver} from './corps/MarsBotCorpResolver';
+import {MarsBotCorps} from './corps/MarsBotCorps';
 import {MarsBotDraftResolver} from './corps/MarsBotDraftResolver';
 import {IPreludeCard} from '../cards/prelude/IPreludeCard';
 import {MarsBotMilestoneAwardEval} from './MarsBotMilestoneAwardEval';
@@ -269,7 +269,7 @@ export class AutomaGameHooks {
       return;
     }
     const dealt = this.game.players[0].dealtCorporationCards.map(toName);
-    this.marsBot.revealCorp(MarsBotCorpResolver.selectCorp(dealt, this.game.gameOptions, this.game.rng));
+    this.marsBot.revealCorp(MarsBotCorps.choose(dealt, this.game.gameOptions.expansions, this.game.rng));
   }
 
   private rankForInitialDraft(cards: ReadonlyArray<IProjectCard>): Array<IProjectCard> {
@@ -311,7 +311,7 @@ export class AutomaGameHooks {
       return;
     }
 
-    const corp = this.marsBot.revealedCorp ?? MarsBotCorpResolver.selectCorp(humanCorpName, this.game.gameOptions, this.game.rng);
+    const corp = this.marsBot.revealedCorp ?? MarsBotCorps.choose(humanCorpName, this.game.gameOptions.expansions, this.game.rng);
     if (corp === undefined) {
       this.game.log('No MarsBot corporations available');
       return;

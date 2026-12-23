@@ -9,13 +9,10 @@ import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
 import {VenusianLobby} from '@/server/automa/bonusCards/VenusianLobby';
 import {testGame} from '../../TestGame';
-import {resetCorpRegistry} from '../corps/CorpGame';
 import {TRACK, recordingMarsBot} from '../corps/RecordingMarsBot';
 import {maxTracks} from './BonusCardGame';
 
 describe('VenusianLobby', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {intercepted: false, expected: 2},
     {intercepted: true, expected: 0},

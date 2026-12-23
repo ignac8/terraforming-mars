@@ -5,6 +5,7 @@ import {Player} from '../../src/server/Player';
 import {IGame} from '../../src/server/IGame';
 import {Game} from '../../src/server/Game';
 import {MarsBot} from '../../src/server/automa/MarsBot';
+import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 import {Visionary} from '../../src/server/awards/Visionary';
@@ -12,6 +13,7 @@ import {Phase} from '../../src/common/Phase';
 import {Resource} from '../../src/common/Resource';
 import {MarsBotScoring} from '../../src/server/automa/MarsBotScoring';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
+import {CardName} from '../../src/common/cards/CardName';
 import {cast, inplaceRemove} from '../../src/common/utils/utils';
 import {GlobalParameter} from '../../src/common/GlobalParameter';
 import {Mayor} from '../../src/server/milestones/Mayor';
@@ -365,13 +367,9 @@ describe('MarsBotSessionFixes', () => {
     marsBot.hasColonyCubes = true;
 
     // Set corp state (simulate Rulebook B)
-    const {getAllMarsBotCorps} = require('../../src/server/automa/corps/MarsBotCorpRegistry');
-    const allCorps = getAllMarsBotCorps();
-    if (allCorps.length > 0) {
-      marsBot.corp = allCorps[0];
-      marsBot.trackCubePositions.set('0:5', {trackIndex: 0, position: 5, cubeType: 'white'});
-      marsBot.triggeredCubePositions.add('0:5');
-    }
+    marsBot.corp = MarsBotCorps.get(CardName.CREDICOR);
+    marsBot.trackCubePositions.set('0:5', {trackIndex: 0, position: 5, cubeType: 'white'});
+    marsBot.triggeredCubePositions.add('0:5');
 
     game.activePlayer = marsBot.player;
     game.claimedMilestones.push({player: marsBot.player, milestone: game.milestones[0]});

@@ -8,7 +8,7 @@ import {MarsBot} from '../../src/server/automa/MarsBot';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {SelectCard} from '../../src/server/inputs/SelectCard';
 import {IProjectCard} from '../../src/server/cards/IProjectCard';
-import {getMarsBotCorp} from '../../src/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 import {CardName} from '../../src/common/cards/CardName';
 import {formatMessage} from '../TestingUtils';
 import {EarthCatapult} from '../../src/server/cards/base/EarthCatapult';
@@ -143,7 +143,7 @@ describe('MarsBot Draft Variant', () => {
     // With a draft priority the player sees every card MarsBot keeps and the one it discards (rulebook B p.2, Nick BGG 3542834).
     it("logs MarsBot's picks and discard when it has a draft priority", () => {
       const {game, human, marsBot} = createAutomaGameWithDraft();
-      marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SATURN_SYSTEMS)!);
+      marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SATURN_SYSTEMS)!);
       game.gameLog.length = 0;
       startDraft(game, human);
 
@@ -229,7 +229,7 @@ describe('MarsBot Draft Variant', () => {
 
     it('has MarsBot take the best card for its draft priority', () => {
       const {game, human, marsBot} = createAutomaGameWithDraft();
-      marsBot.setCorpAndSetup(getMarsBotCorp(CardName.SATURN_SYSTEMS)!);
+      marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SATURN_SYSTEMS)!);
       // The human is dealt the first 4 cards and MarsBot the next 4, with the Jovian card third.
       const ganymede = new GanymedeColony();
       game.projectDeck.drawPile.splice(0, 8, new Mine(), new Mine(), new Mine(), new Mine(), new Algae(), new Algae(), ganymede, new Algae());

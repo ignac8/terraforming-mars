@@ -5,10 +5,10 @@ import {CardName} from '@/common/cards/CardName';
 import {Game} from '@/server/Game';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {EcoLineMarsBot} from '@/server/automa/corps/base/EcoLineMarsBot';
 import {runAllActions} from '../../../TestingUtils';
-import {chooseSource, createCorpFaqGame, resetCorpRegistry} from '../CorpGame';
+import {chooseSource, createCorpFaqGame} from '../CorpGame';
 import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
@@ -17,8 +17,6 @@ function rapidSprouting(marsBot: MarsBot): void {
 }
 
 describe('EcoLineMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   // The start of a generation (rulebook B p.3)
   it('adds Rapid Sprouting to the action deck before the action phase', () => {
     const {marsBot, calls} = recordingMarsBot();
@@ -111,7 +109,7 @@ describe('EcoLineMarsBot', () => {
 
   it('adds Rapid Sprouting to the action deck each generation', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ECOLINE)!;
+    const corp = MarsBotCorps.get(CardName.ECOLINE)!;
     marsBot.setCorpAndSetup(corp);
 
     const deckBefore = marsBot.actionDeck.cards.length;

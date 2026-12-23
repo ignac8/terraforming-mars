@@ -3,12 +3,10 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {GovernmentSubsidy} from '@/server/automa/bonusCards/GovernmentSubsidy';
 import {testGame} from '../../TestGame';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 describe('GovernmentSubsidy', () => {
-  beforeEach(resetCorpRegistry);
-
   it('raises TR 1 step', () => {
     const [game, human, botPlayer] = testGame(2);
     const {marsBot} = recordingMarsBot({game, player: botPlayer, humanPlayer: human});

@@ -1,14 +1,12 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {RobinsonIndustriesMarsBot} from '@/server/automa/corps/prelude/RobinsonIndustriesMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('RobinsonIndustriesMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('gains 10 M€ at setup, and Diversification is its action deck bonus card', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -20,7 +18,7 @@ describe('RobinsonIndustriesMarsBot', () => {
 
   it('gains 10 M€ on setup', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ROBINSON_INDUSTRIES)!;
+    const corp = MarsBotCorps.get(CardName.ROBINSON_INDUSTRIES)!;
     const mcBefore = marsBot.megacredits;
     marsBot.setCorpAndSetup(corp);
     expect(marsBot.megacredits).to.eq(mcBefore + 10);

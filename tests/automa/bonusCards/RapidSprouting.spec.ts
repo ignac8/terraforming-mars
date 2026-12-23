@@ -3,15 +3,13 @@ import {TileType} from '@/common/TileType';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {RapidSprouting} from '@/server/automa/bonusCards/RapidSprouting';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 import {bonusCardsInBonusDeck} from './BonusCardGame';
 
 describe('RapidSprouting', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {plants: 0, expected: {plants: 1, calls: []}},
     {plants: 1, expected: {plants: 0, calls: ['maybePlaceGreenery()']}},
@@ -68,7 +66,7 @@ describe('RapidSprouting', () => {
 
   it('stays out of the bonus deck after it resolves, as the generation card of a corporation', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.ECOLINE)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.ECOLINE)!);
 
     marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.RAPID_SPROUTING));
 

@@ -2,14 +2,12 @@ import {expect} from 'chai';
 import {Resource} from '@/common/Resource';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {InterplanetaryCinematicsMarsBot} from '@/server/automa/corps/base/InterplanetaryCinematicsMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('InterplanetaryCinematicsMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   for (const run of [
     {track: TRACK.building, tag: 'building'},
     {track: TRACK.event, tag: 'event'},
@@ -32,13 +30,13 @@ describe('InterplanetaryCinematicsMarsBot', () => {
   });
 
   it('has 2 Event starting tags', () => {
-    const corp = getMarsBotCorp(CardName.INTERPLANETARY_CINEMATICS)!;
+    const corp = MarsBotCorps.get(CardName.INTERPLANETARY_CINEMATICS)!;
     expect(corp.tags).to.deep.eq([Tag.EVENT, Tag.EVENT]);
   });
 
   it('pays on every advance of the building and event tracks, re-advances included', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.INTERPLANETARY_CINEMATICS)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.INTERPLANETARY_CINEMATICS)!);
     marsBot.marsBotBoard.tracks[0].position = 3;
     marsBot.marsBotBoard.tracks[2].position = 10;
     marsBot.advanceTrack(0);
@@ -54,7 +52,7 @@ describe('InterplanetaryCinematicsMarsBot', () => {
   });
 
   it('replaces the transparent cubes with 36 white cubes (18 on track 1 + 18 on track 3)', () => {
-    const corp = getMarsBotCorp(CardName.INTERPLANETARY_CINEMATICS)!;
+    const corp = MarsBotCorps.get(CardName.INTERPLANETARY_CINEMATICS)!;
     expect(corp.trackCubes!.length).to.eq(36);
     const track1 = corp.trackCubes!.filter((c) => 'trackIndex' in c && c.trackIndex === 0);
     const track3 = corp.trackCubes!.filter((c) => 'trackIndex' in c && c.trackIndex === 2);
@@ -64,7 +62,7 @@ describe('InterplanetaryCinematicsMarsBot', () => {
 
   it('gains 2 M€ per building/event track advance', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.INTERPLANETARY_CINEMATICS)!;
+    const corp = MarsBotCorps.get(CardName.INTERPLANETARY_CINEMATICS)!;
     marsBot.setCorpAndSetup(corp);
     const mcBefore = marsBot.megacredits;
     corp.onTrackCubeTrigger!(marsBot, 0, 1, 'white');

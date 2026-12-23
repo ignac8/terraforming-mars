@@ -1,14 +1,12 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {CheungShingMARSMarsBot} from '@/server/automa/corps/prelude/CheungShingMARSMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('CheungShingMARSMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('gains 5 M€ for the silver resource cubes on spaces 4 to 18 of the building track', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -20,13 +18,13 @@ describe('CheungShingMARSMarsBot', () => {
   });
 
   it('has building tag and building draft priority', () => {
-    const corp = getMarsBotCorp(CardName.CHEUNG_SHING_MARS)!;
+    const corp = MarsBotCorps.get(CardName.CHEUNG_SHING_MARS)!;
     expect(corp.tags).to.deep.eq([Tag.BUILDING]);
     expect(corp.draftPriority).to.deep.eq({type: 'tags', tags: [Tag.BUILDING]});
   });
 
   it('has credit cubes on building track positions 4-18', () => {
-    const corp = getMarsBotCorp(CardName.CHEUNG_SHING_MARS)!;
+    const corp = MarsBotCorps.get(CardName.CHEUNG_SHING_MARS)!;
     expect(corp.trackCubes!.length).to.eq(15);
     expect(corp.trackCubes![0]).to.deep.include({trackIndex: 0, position: 4, cubeType: 'credit'});
     expect(corp.trackCubes![14]).to.deep.include({trackIndex: 0, position: 18, cubeType: 'credit'});
@@ -34,7 +32,7 @@ describe('CheungShingMARSMarsBot', () => {
 
   it('gains 5 M€, a silver resource cube, when the building track reaches a credit cube', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.setCorpAndSetup(getMarsBotCorp(CardName.CHEUNG_SHING_MARS)!);
+    marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.CHEUNG_SHING_MARS)!);
     marsBot.marsBotBoard.tracks[0].position = 3;
     const mc = marsBot.megacredits;
 

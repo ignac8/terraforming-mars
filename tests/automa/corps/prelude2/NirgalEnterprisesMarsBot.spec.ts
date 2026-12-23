@@ -1,13 +1,11 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {NirgalEnterprisesMarsBot} from '@/server/automa/corps/prelude2/NirgalEnterprisesMarsBot';
-import {createAutomaGame, resetCorpRegistry} from '../CorpGame';
+import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 describe('NirgalEnterprisesMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('removes Overachievement at setup', () => {
     const {marsBot, calls} = recordingMarsBot();
 
@@ -45,14 +43,14 @@ describe('NirgalEnterprisesMarsBot', () => {
     const scores = () => game.awards.map((award) => marsBot.awardValue(award));
     const before = scores();
 
-    marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
+    marsBot.corp = MarsBotCorps.get(CardName.NIRGAL_ENTERPRISES)!;
 
     expect(scores()).to.deep.eq(before.map((score) => score + 2));
   });
 
   it('wins a funded award at final scoring with its +2', () => {
     const {game, human, marsBot} = createAutomaGame();
-    marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
+    marsBot.corp = MarsBotCorps.get(CardName.NIRGAL_ENTERPRISES)!;
     game.fundAward(human, game.awards.find((award) => award.name === 'Scientist')!);
     human.tagsForTest = {science: 2};
 
@@ -62,7 +60,7 @@ describe('NirgalEnterprisesMarsBot', () => {
   for (const generation of [2, 5, 10, 14]) {
     it('claims a milestone before the action phase in generations 2-5 and 10+: ' + JSON.stringify({generation}), () => {
       const {game, marsBot} = createAutomaGame();
-      marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
+      marsBot.corp = MarsBotCorps.get(CardName.NIRGAL_ENTERPRISES)!;
       marsBot.marsBotBoard.tracks[0].position = 8; // 8 building tags: Builder
       game.generation = generation;
       const builder = game.milestones.find((milestone) => milestone.name === 'Builder')!;
@@ -77,7 +75,7 @@ describe('NirgalEnterprisesMarsBot', () => {
   for (const generation of [6, 9]) {
     it('funds an award before the action phase in generations 6-9: ' + JSON.stringify({generation}), () => {
       const {game, marsBot} = createAutomaGame();
-      marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
+      marsBot.corp = MarsBotCorps.get(CardName.NIRGAL_ENTERPRISES)!;
       marsBot.marsBotBoard.tracks[0].position = 8;
       game.generation = generation;
 
@@ -91,7 +89,7 @@ describe('NirgalEnterprisesMarsBot', () => {
 
   it('takes no Failed Action when it cannot claim or fund', () => {
     const {game, human, marsBot} = createAutomaGame();
-    marsBot.corp = getMarsBotCorp(CardName.NIRGAL_ENTERPRISES)!;
+    marsBot.corp = MarsBotCorps.get(CardName.NIRGAL_ENTERPRISES)!;
     for (const award of game.awards.slice(0, 3)) {
       game.fundAward(human, award);
     }

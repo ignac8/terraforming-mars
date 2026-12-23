@@ -2,14 +2,12 @@ import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Diversification} from '@/server/automa/bonusCards/Diversification';
-import {createAutomaGame, resetCorpRegistry} from '../corps/CorpGame';
+import {createAutomaGame} from '../corps/CorpGame';
 import {setAllTracks} from '../FakeMarsBot';
 import {TRACK, recordingMarsBot} from '../corps/RecordingMarsBot';
 import {maxTracks} from './BonusCardGame';
 
 describe('Diversification', () => {
-  beforeEach(resetCorpRegistry);
-
   it('advances the least-advanced track, then loses up to 4 M€', () => {
     const {marsBot, calls} = recordingMarsBot();
     setAllTracks(marsBot, 4);

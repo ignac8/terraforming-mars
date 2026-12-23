@@ -2,15 +2,13 @@ import {expect} from 'chai';
 import {Resource} from '@/common/Resource';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {getMarsBotCorp} from '@/server/automa/corps/MarsBotCorpRegistry';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {EcotecMarsBot} from '@/server/automa/corps/prelude2/EcotecMarsBot';
 import {runAllActions} from '../../../TestingUtils';
-import {chooseSource, createAutomaGame, createCorpFaqGame, fakeCard, resetCorpRegistry} from '../CorpGame';
+import {chooseSource, createAutomaGame, createCorpFaqGame, fakeCard} from '../CorpGame';
 import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 describe('EcotecMarsBot', () => {
-  beforeEach(resetCorpRegistry);
-
   it('collects plant resources, 2 from setup and 1 for each Plant, Microbe and Animal tag, and spends 5', () => {
     const {marsBot, calls, corpState} = recordingMarsBot();
 
@@ -32,14 +30,14 @@ describe('EcotecMarsBot', () => {
 
   it('starts with 2 plants from the Setup box and 1 from its starting plant tag', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ECOTEC)!;
+    const corp = MarsBotCorps.get(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
     expect(marsBot.corpSpecificState.get('plantResources')).to.eq(3);
   });
 
   it('gains a plant resource per plant, microbe or animal tag', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ECOTEC)!;
+    const corp = MarsBotCorps.get(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.resolveProjectCard(fakeCard('PlantCard', {tags: [Tag.PLANT, Tag.MICROBE, Tag.SPACE], cost: 5}));
     expect(marsBot.corpSpecificState.get('plantResources')).to.eq(5);
@@ -47,7 +45,7 @@ describe('EcotecMarsBot', () => {
 
   it('ignores other tags', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ECOTEC)!;
+    const corp = MarsBotCorps.get(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.resolveProjectCard(fakeCard('SpaceCard', {tags: [Tag.SPACE, Tag.BUILDING], cost: 5}));
     expect(marsBot.corpSpecificState.get('plantResources')).to.eq(3);
@@ -55,7 +53,7 @@ describe('EcotecMarsBot', () => {
 
   it('spends 5 plant resources to advance plant track', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ECOTEC)!;
+    const corp = MarsBotCorps.get(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.corpSpecificState.set('plantResources', 6);
     const plantTrackBefore = marsBot.marsBotBoard.tracks[6].position;
@@ -66,7 +64,7 @@ describe('EcotecMarsBot', () => {
 
   it('plant removal targets plantResources on corp card when present', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ECOTEC)!;
+    const corp = MarsBotCorps.get(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
     // Ecotec starts with 2 plant resources and 1 more from its starting plant tag
     expect(marsBot.corpSpecificState.get('plantResources')).to.eq(3);
@@ -79,7 +77,7 @@ describe('EcotecMarsBot', () => {
 
   it('non-plant removal still deducts from MC supply', () => {
     const {marsBot} = createAutomaGame();
-    const corp = getMarsBotCorp(CardName.ECOTEC)!;
+    const corp = MarsBotCorps.get(CardName.ECOTEC)!;
     marsBot.setCorpAndSetup(corp);
     marsBot.megacredits = 10;
     marsBot.player.stock.add(Resource.STEEL, -3);
