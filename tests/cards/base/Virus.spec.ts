@@ -98,6 +98,29 @@ describe('Virus', () => {
     });
   }
 
+  for (const run of [
+    {animalCard: true, miranda: 0},
+    {animalCard: false, miranda: 2},
+    {animalCard: true, miranda: 2},
+  ] as const) {
+    it("preselects MarsBot's plants " + JSON.stringify(run), () => {
+      const [game, player] = testGame(1, {automa: true});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.megacredits = 10;
+      marsBot.shippingBoard.add(ColonyName.MIRANDA, run.miranda);
+      if (run.animalCard) {
+        const birds = new Birds();
+        player.playedCards.push(birds);
+        player.addResourceTo(birds);
+      }
+
+      const orOptions = cast(card.play(player), OrOptions);
+      const preselected = orOptions.options[orOptions.toModel(player).initialIdx!];
+
+      expect(formatMessage(preselected.title)).eq('Remove 5 plants from bronze');
+    });
+  }
+
   it('Can remove own plants', () => {
     player.plants = 5;
     player2.plants = 5;
