@@ -126,6 +126,9 @@ function validate(config: NewGameConfig): void {
   if (![undefined, true, false].includes(config.automaNoGenerationLimit)) {
     throw RouteError.badRequest('The MarsBot generation limit option is on or off');
   }
+  if (![undefined, 'easy', 'normal', 'hard', 'brutal'].includes(config.automaDifficulty)) {
+    throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
+  }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
