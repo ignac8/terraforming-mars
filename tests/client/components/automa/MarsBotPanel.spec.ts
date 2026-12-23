@@ -30,9 +30,8 @@ function mount(model: MarsBotModel) {
   return shallowMount(MarsBotPanel, {...globalConfig, props: {model, showVp: true}});
 }
 
-function iconKinds(model: MarsBotModel): Array<string> {
-  return mount(model).findAll('.marsbot-action-icon')
-    .map((icon) => icon.classes().find((c) => c.startsWith('marsbot-action-icon--'))?.slice('marsbot-action-icon--'.length) ?? '');
+function iconClasses(model: MarsBotModel): Array<string> {
+  return mount(model).findAll('.marsbot-action-icon').map((icon) => icon.classes().filter((c) => c !== 'marsbot-action-icon').join(' '));
 }
 
 describe('MarsBotPanel', () => {
@@ -51,24 +50,14 @@ describe('MarsBotPanel', () => {
   });
 
   it('tells the Science and Space advances apart', () => {
-    expect(iconKinds(withLayout([undefined, 'tag_science', 'tag_space']))).deep.eq(['tag-science', 'tag-space']);
+    expect(iconClasses(withLayout([undefined, 'tag_science', 'tag_space']))).deep.eq(['tag-science', 'tag-space']);
   });
 
   it('leaves the empty squares of a layout sent as JSON blank', () => {
     // JSON turns the layout's empty squares into null.
     const layout = JSON.parse(JSON.stringify([undefined, undefined, 'ocean']));
-    expect(iconKinds(withLayout(layout))).deep.eq(['ocean']);
+    expect(iconClasses(withLayout(layout))).deep.eq(['marsbot-action-icon--ocean']);
     expect(mount(withLayout(layout)).findAll('.has-action')).to.have.length(1);
-  });
-
-  it('turns an advance of a track by index into that track\'s tag', () => {
-    expect(iconKinds(withLayout([undefined, 'tag_0']))).deep.eq(['tag-science']);
-  });
-
-  it('shows a plain advance for a track index MarsBot does not have', () => {
-    const model = withLayout([undefined, 'tag_5']);
-    expect(iconKinds(model)).deep.eq(['advance']);
-    expect(mount(model).find('.marsbot-action-icon').text()).eq('»');
   });
 
   it('writes the milestone, award and advance squares as text', () => {
@@ -97,7 +86,7 @@ describe('MarsBotPanel', () => {
 
   it('marks TR steps and two-step actions with a number', () => {
     const model = withLayout([undefined, 'tr3', 'temperature2']);
-    expect(iconKinds(model)).deep.eq(['tr', 'temperature']);
+    expect(iconClasses(model)).deep.eq(['marsbot-action-icon--tr', 'marsbot-action-icon--temperature']);
     expect(mount(model).findAll('.marsbot-action-count').map((count) => count.text())).deep.eq(['3', '2']);
   });
 

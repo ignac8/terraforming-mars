@@ -40,14 +40,8 @@
     </div>
     <div class="player-tags">
       <div class="player-tags-main">
-        <div class="tag-display">
-          <div class="tag-count tag-vp tag-size-big tag-type-main tooltip tooltip-bottom" :data-tooltip="$t('vp')"></div>
-          <span class="tag-count-display">{{ showVp ? model.vpBreakdown.total : '?' }}</span>
-        </div>
-        <div class="tag-display">
-          <div class="tag-count tag-tr tag-size-big tag-type-main tooltip tooltip-bottom" :data-tooltip="$t('tr')"></div>
-          <span class="tag-count-display">{{ model.terraformRating }}</span>
-        </div>
+        <TagCount tag="vp" :count="showVp ? model.vpBreakdown.total : '?'" :size="'big'" :type="'main'" />
+        <TagCount tag="tr" :count="model.terraformRating" :size="'big'" :type="'main'" />
       </div>
       <div class="player-tags-secondary">
         <div v-for="(track, index) in model.tracks" :key="index" class="tag-display marsbot-track-box tooltip tooltip-bottom" :data-tooltip="trackTooltip(track)">
@@ -66,9 +60,13 @@ import {defineComponent} from 'vue';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {playerColorClass} from '@/common/utils/utils';
 import {translateTextWithParams} from '@/client/directives/i18n';
+import TagCount from '@/client/components/TagCount.vue';
 
 export default defineComponent({
   name: 'MarsBotRow',
+  components: {
+    TagCount,
+  },
   props: {
     model: {
       type: Object as () => MarsBotModel,

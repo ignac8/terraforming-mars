@@ -5,6 +5,7 @@ import {fakeVictoryPointsBreakdown} from '../testHelpers';
 import MarsBotRow from '@/client/components/automa/MarsBotRow.vue';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {CardName} from '@/common/cards/CardName';
+import TagCount from '@/client/components/TagCount.vue';
 
 function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
   return {
@@ -57,8 +58,7 @@ describe('MarsBotRow', () => {
     expect(mc.find('.resource-item-stock-count').text()).eq('31');
     expect(mc.find('.resource-item-prod-count').text()).eq('8/VP');
     expect(wrapper.findAll('.marsbot-deck .resource-item-stock-count').map((d) => d.text())).deep.eq(['9', '7']);
-    expect(wrapper.find('.tag-vp + .tag-count-display').text()).eq('32');
-    expect(wrapper.find('.tag-tr + .tag-count-display').text()).eq('29');
+    expect(wrapper.findAllComponents(TagCount).map((count) => [count.props('tag'), count.props('count')])).deep.eq([['vp', 32], ['tr', 29]]);
   });
 
   it('has no corporation line before MarsBot picks one', () => {
@@ -84,7 +84,6 @@ describe('MarsBotRow', () => {
   it('shows a question mark for hidden VP, and still the TR', () => {
     const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {model: fakeMarsBot(), showVp: false}});
 
-    expect(wrapper.find('.tag-vp + .tag-count-display').text()).eq('?');
-    expect(wrapper.find('.tag-tr + .tag-count-display').text()).eq('29');
+    expect(wrapper.findAllComponents(TagCount).map((count) => [count.props('tag'), count.props('count')])).deep.eq([['vp', '?'], ['tr', 29]]);
   });
 });
