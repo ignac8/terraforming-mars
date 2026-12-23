@@ -2,16 +2,16 @@
   <div id="game-end" class="game_end_cont">
     <h1><HomeLink>{{ constants.APP_NAME }} - Game finished!</HomeLink></h1>
     <div class="game_end">
-      <div v-if="isAutomaGame && game.marsBot">
+      <div v-if="game.marsBot">
         <div v-if="game.marsBot.instantWin" class="game-end-fail">
           <h2><span v-i18n>MarsBot wins!</span> (<span v-i18n>Generation</span> {{ game.generation }} <span v-i18n>reached</span>)</h2>
         </div>
         <div v-else-if="automaHumanWins" class="game-end-success">
-          <h2><span v-i18n>You beat MarsBot!</span> ({{ participant.players[0].victoryPointsBreakdown.total }} vs {{ game.marsBot.vpBreakdown?.total || 0 }})</h2>
+          <h2><span v-i18n>You beat MarsBot!</span> ({{ participant.players[0].victoryPointsBreakdown.total }} vs {{ game.marsBot.vpBreakdown.total }})</h2>
         </div>
         <div v-else class="game-end-fail">
-          <h2><span v-i18n>MarsBot wins!</span> ({{ game.marsBot.vpBreakdown?.total || 0 }} vs {{ participant.players[0].victoryPointsBreakdown.total }})</h2>
-          <div class="game-end-notice" v-if="game.marsBot.vpBreakdown?.total === participant.players[0].victoryPointsBreakdown.total">
+          <h2><span v-i18n>MarsBot wins!</span> ({{ game.marsBot.vpBreakdown.total }} vs {{ participant.players[0].victoryPointsBreakdown.total }})</h2>
+          <div class="game-end-notice" v-if="game.marsBot.vpBreakdown.total === participant.players[0].victoryPointsBreakdown.total">
             <span v-i18n>Tie goes to MarsBot!</span>
           </div>
         </div>
@@ -114,7 +114,7 @@
               <td v-if="game.gameOptions.showTimers"><div class="game-end-timer">{{ getTimer(p) }}</div></td>
               <td><div class="game-end-timer">{{ p.actionsTakenThisGame }}</div></td>
             </tr>
-            <tr v-if="isAutomaGame && game.marsBot?.vpBreakdown" :class="getEndGamePlayerRowColorClass(game.marsBot.color)">
+            <tr v-if="game.marsBot" :class="getEndGamePlayerRowColorClass(game.marsBot.color)">
               <td>{{ game.marsBot.name }} ({{ game.marsBot.difficulty }})
                 <div v-if="game.marsBot.corpName" class="column-corporation"><div v-i18n>{{ game.marsBot.corpName }}</div></div>
               </td>
@@ -136,7 +136,6 @@
             </tr>
           </tbody>
         </table>
-        <!-- MarsBot VP detail shown in the column section below -->
         <br>
         <h2 v-i18n>Victory points details</h2>
         <VictoryPointChart
@@ -179,7 +178,7 @@
               </div>
             </div>
           </div>
-          <div v-if="isAutomaGame && game.marsBot?.vpBreakdown" class="game-end-column">
+          <div v-if="game.marsBot" class="game-end-column">
             <div class="game-end-winner-scorebreak-player-title">
               <div :class="'game-end-player ' + getEndGamePlayerRowColorClass(game.marsBot.color)">{{ game.marsBot.name }}</div>
             </div>
@@ -365,23 +364,16 @@ export default defineComponent({
       return winners;
     },
     isSoloGame(): boolean {
-      if (this.isAutomaGame) {
-        return false;
-      }
       return this.participant.players.length === 1;
     },
     isAutomaGame(): boolean {
       return this.game.marsBot !== undefined;
     },
+    /** True when the human outscores MarsBot. MarsBot wins ties. */
     automaHumanWins(): boolean {
-      if (!this.game.marsBot?.vpBreakdown) {
-        return false;
-      }
-      if (this.game.marsBot.instantWin) {
-        return false;
-      }
-      // Tie = MarsBot wins
-      return this.participant.players[0].victoryPointsBreakdown.total > this.game.marsBot.vpBreakdown.total;
+      const marsBot = this.game.marsBot;
+      return marsBot !== undefined &&
+        this.participant.players[0].victoryPointsBreakdown.total > marsBot.vpBreakdown.total;
     },
     vpDataset(): ReadonlyArray<DataSet> {
       const datasets = this.participant.players.map((player) => {
@@ -392,7 +384,7 @@ export default defineComponent({
         };
       });
       const marsBot = this.game.marsBot;
-      if (marsBot?.vpByGeneration && marsBot.vpByGeneration.length > 0) {
+      if (marsBot !== undefined && marsBot.vpByGeneration.length > 0) {
         datasets.push({
           label: marsBot.name,
           data: marsBot.vpByGeneration,
@@ -427,7 +419,10 @@ export default defineComponent({
       return dataset;
     },
     playerContributionsData(): Array<{player: string, color: Color, temp: number, oxygen: number, oceans: number, venus?: number, moonHabitat?: number, moonMining?: number, moonLogistic?: number, total: number}> {
-      const extract = (name: string, color: Color, steps: Partial<Record<GlobalParameter, number>>) => {
+      const marsBot = this.game.marsBot;
+      const contributors = marsBot === undefined ? this.participant.players : [...this.participant.players, marsBot];
+      return contributors.map((player) => {
+        const steps = player.globalParameterSteps || {};
         const temp = steps[GlobalParameter.TEMPERATURE] || 0;
         const oxygen = steps[GlobalParameter.OXYGEN] || 0;
         const oceans = steps[GlobalParameter.OCEANS] || 0;
@@ -435,14 +430,20 @@ export default defineComponent({
         const moonHabitat = steps[GlobalParameter.MOON_HABITAT_RATE] || 0;
         const moonMining = steps[GlobalParameter.MOON_MINING_RATE] || 0;
         const moonLogistic = steps[GlobalParameter.MOON_LOGISTIC_RATE] || 0;
-        return {player: name, color, temp, oxygen, oceans, venus, moonHabitat, moonMining, moonLogistic,
-          total: temp + oxygen + oceans + venus + moonHabitat + moonMining + moonLogistic};
-      };
-      const data = this.participant.players.map((p) => extract(p.name, p.color, p.globalParameterSteps || {}));
-      if (this.game.marsBot?.globalParameterSteps) {
-        data.push(extract(this.game.marsBot.name, this.game.marsBot.color, this.game.marsBot.globalParameterSteps));
-      }
-      return data;
+
+        return {
+          player: player.name,
+          color: player.color,
+          temp,
+          oxygen,
+          oceans,
+          venus,
+          moonHabitat,
+          moonMining,
+          moonLogistic: moonLogistic,
+          total: temp + oxygen + oceans + venus + moonHabitat + moonMining + moonLogistic,
+        };
+      });
     },
     constants(): typeof constants {
       return constants;
@@ -477,15 +478,6 @@ export default defineComponent({
     clearTimeout(this.rewindPollTimer);
   },
   methods: {
-    /** What follows the name of one of MarsBot's VP lines: the M€ rate, or its corporation. */
-    marsBotVPNote(name: string): string {
-      const marsBot = this.game.marsBot;
-      switch (name) {
-      case 'M€ to VP': return ` (${marsBot?.mcPerVP ?? '?'} M€/VP)`;
-      case 'Corporation': return ` (${marsBot?.corpName})`;
-      default: return '';
-      }
-    },
     scheduleRewindPoll(): void {
       this.rewindPollTimer = setTimeout(() => this.pollForRewind(), FINISHED_GAME_VOTE_POLL_MS);
     },
@@ -510,6 +502,15 @@ export default defineComponent({
     },
     getEndGamePlayerRowColorClass(color: Color): string {
       return playerColorClass(color, 'bg_transparent');
+    },
+    /** What follows the name of one of MarsBot's VP lines: the M€ rate, or its corporation. */
+    marsBotVPNote(name: string): string {
+      const marsBot = this.game.marsBot;
+      switch (name) {
+      case 'M€ to VP': return ` (${marsBot?.mcPerVP ?? '?'} M€/VP)`;
+      case 'Corporation': return ` (${marsBot?.corpName})`;
+      default: return '';
+      }
     },
     getTimer(p: PublicPlayerModel): string {
       return Timer.toString(p.timer);

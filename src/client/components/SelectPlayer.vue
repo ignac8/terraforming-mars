@@ -49,7 +49,7 @@ export default defineComponent({
     },
   },
   data(): DataModel {
-    // Against MarsBot every player choice is an attack, so it defaults to MarsBot.
+    // Defaults to MarsBot, the only opponent
     const marsBotColor = this.playerView.game?.marsBot?.color;
     return {
       selectedPlayer: marsBotColor !== undefined && this.playerinput.players.includes(marsBotColor) ? marsBotColor : undefined,
