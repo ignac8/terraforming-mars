@@ -206,8 +206,10 @@ export class PostgreSQL implements IDatabase {
 
     const gameLog: Array<LogMessage> = parseInterned(log);
     // If this is part of an undo operation, delete the end
-    // of the array so the log matches the length.
-    gameLog.length = logLength;
+    // of the array so the log matches the length. Never lengthen it: that fills the log with holes.
+    if (gameLog.length > logLength) {
+      gameLog.length = logLength;
+    }
     const gameOptions: GameOptions = parseInterned(options);
     return {...remainder, gameOptions, gameLog};
   }
@@ -473,7 +475,7 @@ export class PostgreSQL implements IDatabase {
     }
   }
 
-  // Not part of IDatabase, so invisible to MetricsDelegate. write counts its errors.
+  // Not part of IDatabase, so invisible to MetricsDelegate. `write` counts its errors.
   private async trim(game: IGame) {
     if (this.trimCount <= 0) {
       return;
