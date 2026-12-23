@@ -157,9 +157,10 @@ export default defineComponent({
       if (name !== undefined) {
         return name;
       }
-      // Automa: MarsBot's color won't be in the players list
-      if (this.viewModel.game.marsBot !== undefined) {
-        return 'MarsBot';
+      // MarsBot is not in the players list.
+      const marsBot = this.viewModel.game.marsBot;
+      if (color === marsBot?.color) {
+        return marsBot.name;
       }
       return color;
     },
