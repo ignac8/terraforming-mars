@@ -1,6 +1,6 @@
+import {IMarsBot} from '@/server/automa/IMarsBot';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {marsBotMapRules} from '@/common/automa/MarsBotMapRules';
-import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 
 export class Overachievement extends MarsBotBonusCard {
@@ -9,18 +9,13 @@ export class Overachievement extends MarsBotBonusCard {
   }
 
   public override resolve(marsBot: IMarsBot): boolean {
-    // Claim a milestone; failing that, fund an award once the map's generation threshold for it is reached
+    // a. Claim a milestone; b. from generation 6 on, one later on Amazonis Planitia, fund an award; c. otherwise gain 5 M€.
     const {generationShift} = marsBotMapRules(marsBot.game.gameOptions.boardName);
-    let done = marsBot.maybeClaimMilestone();
-    if (!done && marsBot.game.generation >= 6 + generationShift) {
-      done = marsBot.maybeFundAward();
-    }
-    if (done) {
-      marsBot.game.log('Overachievement is destroyed');
-      return true;
+    if (marsBot.maybeClaimMilestone() || (marsBot.game.generation >= 6 + generationShift && marsBot.maybeFundAward())) {
+      return this.logDestroyed(marsBot);
     }
     marsBot.gainMc(5);
-    marsBot.game.log('MarsBot gains 5 MC (Overachievement failed)');
+    marsBot.game.log('MarsBot (${0}): +${1}:r:mc:', (b) => b.bonusCardName(this.name).number(5));
     return false;
   }
 }
