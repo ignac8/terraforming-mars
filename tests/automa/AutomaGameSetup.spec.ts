@@ -10,8 +10,6 @@ import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
-import {CardName} from '@/common/cards/CardName';
-import {toName} from '@/common/utils/utils';
 
 describe('AutomaGameSetup', () => {
   it('plays a one player automa game against MarsBot instead of the solo rules', () => {
