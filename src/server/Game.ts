@@ -417,7 +417,7 @@ export class Game implements IGame, Logger {
 
     if (players.length === 1) {
       if (marsBotPlayer !== undefined) {
-        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, players[0], gameOptions, game.rng, false);
+        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, gameOptions, game.rng, false);
       } else {
         //  Setup solo player's starting tiles
         GameSetup.setupNeutralPlayer(game);
@@ -1215,10 +1215,7 @@ export class Game implements IGame, Logger {
   }
 
   private allPlayersHavePassed(): boolean {
-    if (this.automaHooks?.allPlayersHavePassed() === false) {
-      return false;
-    }
-    for (const player of this.players) {
+    for (const player of this.playersPlusMarsBot) {
       if (!this.hasPassedThisActionPhase(player)) {
         return false;
       }
@@ -1244,9 +1241,7 @@ export class Game implements IGame, Logger {
         this.potentiallyChangeFirstPlayer();
 
         this.automaHooks?.handleBeforeActionPhase();
-
-        const firstPlayer = this.automaHooks?.getFirstPlayerForActionPhase() ?? this.first;
-        this.startActionsForPlayer(firstPlayer);
+        this.startActionsForPlayer(this.automaHooks?.getFirstPlayerForActionPhase() ?? this.first);
       }
     });
   }
@@ -1276,24 +1271,14 @@ export class Game implements IGame, Logger {
     this.drainQueue(() => {
       this.inputsThisRound = 0;
 
-      // Automa turn alternation
-      if (this.automaHooks !== undefined) {
-        const next = this.automaHooks.getNextPlayer();
-        if (next !== undefined) {
-          this.startActionsForPlayer(next);
-        } else {
-          this.gotoProductionPhase();
-        }
-        return;
-      }
-
       // This next section can be done more simply.
       if (this.allPlayersHavePassed()) {
         this.gotoProductionPhase();
         return;
       }
 
-      const nextPlayer = this.getPlayerAfter(this.activePlayer);
+      const players = this.playersPlusMarsBot;
+      const nextPlayer = players[(players.indexOf(this.activePlayer) + 1) % players.length];
       if (!this.hasPassedThisActionPhase(nextPlayer)) {
         this.startActionsForPlayer(nextPlayer);
       } else {
@@ -2072,7 +2057,7 @@ export class Game implements IGame, Logger {
 
     // Restore automa with pre-created player, then set real activePlayer
     if (d.automaState !== undefined && marsBotPlayer !== undefined) {
-      game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, players[0], gameOptions, rng, true);
+      game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, gameOptions, rng, true);
       game.automaHooks.restoreState(d.automaState);
     }
 

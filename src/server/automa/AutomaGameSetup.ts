@@ -49,7 +49,7 @@ export class AutomaGameSetup {
    * `restoring` is true when a saved game is loaded: then the saved state replaces what a new
    * game would set up, like the delegates and the action deck.
    */
-  public static setup(game: IGame, marsBotPlayer: IPlayer, humanPlayer: IPlayer, gameOptions: GameOptions, rng: Random, restoring: boolean): AutomaGameHooks {
+  public static setup(game: IGame, marsBotPlayer: IPlayer, gameOptions: GameOptions, rng: Random, restoring: boolean): AutomaGameHooks {
     const boardData = AutomaGameSetup.getBoardData(AutomaGameSetup.marsBotBoardName(gameOptions), gameOptions.expansions.venus);
     // Turmoil reduces MarsBot's starting TR by 10 (rulebook C, p.6) or by 7, the harder variant (rulebook C, p.7),
     // and by one more on Amazonis Planitia.
@@ -70,9 +70,6 @@ export class AutomaGameSetup {
 
     // MarsBot counts tags from its track positions, not from played cards.
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
-
-    // Cards that target opponents can then see MarsBot.
-    humanPlayer.addOpponent(marsBotPlayer);
 
     if (!restoring) {
       // MarsBot's 7 delegates go in the reserve (rulebook C, p.6).

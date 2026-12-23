@@ -220,8 +220,6 @@ export interface IPlayer {
   requestId?: string;
 
   setup(game: IGame): void;
-  /** Adds `opponent` to the players this player's cards can target. */
-  addOpponent(opponent: IPlayer): void;
   /** Replaces this player's `Stock`, which must be built for this player. */
   setStock(stock: Stock): void;
   /** Replaces this player's `Production`, which must be built for this player. */

@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
+import {Player} from '../../src/server/Player';
 import {IGame} from '../../src/server/IGame';
 import {Game} from '../../src/server/Game';
 import {MarsBot} from '../../src/server/automa/MarsBot';
@@ -410,8 +411,7 @@ describe('MarsBotSessionFixes', () => {
     const {game, marsBot} = createAutomaGame();
     // MarsBot should not have passed yet (has cards in action deck)
     expect(game.hasPassedThisActionPhase(marsBot.player)).to.be.false;
-    // allOtherPlayersHavePassed should return false for human (MarsBot hasn't passed)
-    expect(game.automaHooks!.allOtherPlayersHavePassed()).to.be.false;
+    expect((game.players[0] as Player)['allOtherPlayersHavePassed']()).to.be.false;
   });
 
   it('allOtherPlayersHavePassed returns true when MarsBot has passed', () => {
@@ -419,7 +419,7 @@ describe('MarsBotSessionFixes', () => {
     marsBot.actionDeck.cards = [];
     marsBot.takeTurn(); // This should mark MarsBot as passed
     expect(game.hasPassedThisActionPhase(marsBot.player)).to.be.true;
-    expect(game.automaHooks!.allOtherPlayersHavePassed()).to.be.true;
+    expect((game.players[0] as Player)['allOtherPlayersHavePassed']()).to.be.true;
   });
 
   it('Neural Instance not placed adjacent to ocean-reserved spaces', () => {

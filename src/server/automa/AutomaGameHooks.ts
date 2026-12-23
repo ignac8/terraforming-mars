@@ -73,76 +73,26 @@ export class AutomaGameHooks {
   // ---- Turn flow ----
 
   /**
-   * Takes MarsBot's turn when `player` is MarsBot.
+   * Takes MarsBot's turn when `player` is MarsBot. Returns false when it is the human.
    *
-   * Returns false when `player` is the human.
+   * MarsBot plays no preludes, so its turn of the prelude round is empty.
    */
   public handleStartActions(player: IPlayer): boolean {
-    if (player === this.marsBot.player) {
-      this.handleActionPhaseStart();
-      this.marsBot.takeTurn();
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * Gets the player who goes next, alternating between the two.
-   *
-   * Returns undefined when both have passed, and the game proceeds to production.
-   */
-  public getNextPlayer(): IPlayer | undefined {
-    const humanPlayer = this.game.players[0];
-    const marsBotPlayer = this.marsBot.player;
-    const humanPassed = this.game.hasPassedThisActionPhase(humanPlayer);
-    const marsBotPassed = this.game.hasPassedThisActionPhase(marsBotPlayer);
-
-    // MarsBot plays no preludes, so its turn of the prelude round is empty.
-    if (this.game.phase === Phase.PRELUDES) {
-      return humanPlayer;
-    }
-
-    if (humanPassed && marsBotPassed) {
-      return undefined;
-    }
-
-    if (this.game.activePlayer === humanPlayer && !marsBotPassed) {
-      return marsBotPlayer;
-    }
-    if (this.game.activePlayer === marsBotPlayer && !humanPassed) {
-      return humanPlayer;
-    }
-
-    // One has passed, so the other keeps the turn.
-    if (!humanPassed) {
-      return humanPlayer;
-    }
-    if (!marsBotPassed) {
-      return marsBotPlayer;
-    }
-
-    return undefined;
-  }
-
-  /** Whether MarsBot has passed, for `Player.allOtherPlayersHavePassed`. */
-  public allOtherPlayersHavePassed(): boolean {
-    return this.game.hasPassedThisActionPhase(this.marsBot.player);
-  }
-
-  /** Returns false when MarsBot has not passed. Otherwise undefined, to let the normal check of the human players go on. */
-  public allPlayersHavePassed(): boolean | undefined {
-    if (!this.game.hasPassedThisActionPhase(this.marsBot.player)) {
+    if (!player.isMarsBot) {
       return false;
     }
-    return undefined;
+    if (this.game.phase === Phase.PRELUDES) {
+      this.game.playerIsFinishedTakingActions();
+    } else {
+      this.handleActionPhaseStart();
+      this.marsBot.takeTurn();
+    }
+    return true;
   }
 
-  /** Gets MarsBot's player when it goes first in the action phase, otherwise undefined to use the normal first player. */
-  public getFirstPlayerForActionPhase(): IPlayer | undefined {
-    if (this.marsBot.goesFirst) {
-      return this.marsBot.player;
-    }
-    return undefined;
+  /** Gets the player who starts the action phase. */
+  public getFirstPlayerForActionPhase(): IPlayer {
+    return this.playersInGenerationOrder[0];
   }
 
   /** Gets who goes first once the next research phase has switched the turn order. */

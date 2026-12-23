@@ -279,11 +279,7 @@ export class Player implements IPlayer {
 
   public setup(game: IGame) {
     this.game = game;
-    (this.opponents as Array<IPlayer>).push(...game.players.filter((p) => p !== this));
-  }
-
-  public addOpponent(opponent: IPlayer): void {
-    (this.opponents as Array<IPlayer>).push(opponent);
+    (this.opponents as Array<IPlayer>).push(...game.playersPlusMarsBot.filter((p) => p !== this));
   }
 
   public setStock(stock: Stock): void {
@@ -1733,10 +1729,7 @@ export class Player implements IPlayer {
     if (game.isSoloMode()) {
       return true;
     }
-    if (game.automaHooks !== undefined) {
-      return game.automaHooks.allOtherPlayersHavePassed();
-    }
-    const players = game.players;
+    const players = game.playersPlusMarsBot;
     const passedPlayers = game.getPassedPlayers();
     return passedPlayers.length === players.length - 1 && passedPlayers.includes(this.color) === false;
   }
