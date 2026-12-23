@@ -9,7 +9,7 @@ import {BoardName} from '../../src/common/boards/BoardName';
 import {AwardName} from '../../src/common/ma/AwardName';
 import {MilestoneName} from '../../src/common/ma/MilestoneName';
 import {GameSetup} from '../../src/server/GameSetup';
-import {SeededRandom} from '../../src/common/utils/Random';
+import {ConstRandom, SeededRandom} from '../../src/common/utils/Random';
 
 describe('MilestoneAwardSelector', () => {
   const maximumSynergyRuns = [
@@ -243,7 +243,7 @@ describe('MilestoneAwardSelector', () => {
     const options = {...DEFAULT_GAME_OPTIONS, automa: true};
     const [candidates] = getCandidates(options);
 
-    const {milestones} = replaceUnsupportedAgainstMarsBot({milestones: [candidates[0], 'Trader'], awards: []}, options, {nextInt: () => 0});
+    const {milestones} = replaceUnsupportedAgainstMarsBot({milestones: [candidates[0], 'Trader'], awards: []}, options, new ConstRandom(0));
 
     expect(milestones).deep.eq([candidates[0], candidates[1]]);
   });
