@@ -181,7 +181,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     automaCorpOption: config.automaCorpOption ?? false,
     automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
     automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
-    automaNoGenerationLimit: config.automaNoGenerationLimit ?? false,
+    automaNoGenerationLimit: config.automa === true && config.automaNoGenerationLimit === true,
     automaColonyVP: config.automaColonyVP ?? false,
     automaFinalGreeneryNoCorpEffects: config.automaFinalGreeneryNoCorpEffects ?? false,
   };
