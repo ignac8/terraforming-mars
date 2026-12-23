@@ -13,10 +13,11 @@ import {MarsBot} from '@/server/automa/MarsBot';
  * decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
-  constructor(
-    private readonly game: IGame,
-    public readonly marsBot: MarsBot,
-  ) {}
+  constructor(public readonly marsBot: MarsBot) {}
+
+  private get game(): IGame {
+    return this.marsBot.game;
+  }
 
   // ---- Turn flow ----
 
@@ -27,22 +28,6 @@ export class AutomaGameHooks {
     }
     this.marsBot.takeTurn();
     return true;
-  }
-
-  /**
-   * Gets the player who takes the next turn. The two alternate until one passes, and the other goes on alone.
-   *
-   * Returns undefined when both have passed.
-   */
-  public getNextPlayer(): IPlayer | undefined {
-    const {player, humanPlayer} = this.marsBot;
-    const order = this.game.activePlayer === humanPlayer ? [player, humanPlayer] : [humanPlayer, player];
-    return order.find((next) => !this.game.hasPassedThisActionPhase(next));
-  }
-
-  /** True when MarsBot, the human's only opponent, has passed. */
-  public allOtherPlayersHavePassed(): boolean {
-    return this.game.hasPassedThisActionPhase(this.marsBot.player);
   }
 
   /** Gets the player who starts the action phase. */
