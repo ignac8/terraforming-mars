@@ -3,6 +3,7 @@ import {FAILED_ACTION_MC, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
+import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {definedOrThrow, inplaceRemove} from '@/common/utils/utils';
@@ -17,6 +18,8 @@ import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
+import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
+import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
@@ -24,6 +27,7 @@ import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {MarsBotColonyPlacer} from '@/server/automa/colonies/MarsBotColonyPlacer';
 import {MarsBotShippingBoard} from '@/server/automa/colonies/MarsBotShippingBoard';
 import {MarsBotTrader} from '@/server/automa/colonies/MarsBotTrader';
+import {MarsBotCorpResolver} from '@/server/automa/corps/MarsBotCorpResolver';
 
 /**
  * The MarsBot opponent: its board, its M€ and floaters, and its bonus and action decks.
@@ -42,7 +46,7 @@ export class MarsBot implements IMarsBot {
   public readonly shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
   private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
   private readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
-  private readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
+  public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
 
@@ -61,6 +65,13 @@ export class MarsBot implements IMarsBot {
   /** True once the bot has unlocked its 2nd Trade Fleet (Colonies, rulebook C, p.6). */
   public hasSecondTradeFleet: boolean = false;
 
+  /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
+  public corp: MarsBotCorp | undefined = undefined;
+  /** The corp's cubes on the bot's tracks, by `MarsBotCorpTrackCubes.key`. */
+  public trackCubePositions: Map<string, MarsBotTrackCube> = new Map();
+  /** Keys of the cubes the bot's tracks have reached, which stay reached when a track regresses. */
+  public triggeredCubePositions: Set<string> = new Set();
+
   constructor(
     public readonly game: IGame,
     boardData: ReadonlyArray<TrackDefinition>,
@@ -78,24 +89,32 @@ export class MarsBot implements IMarsBot {
     this.actionDeck = new MarsBotActionDeck(this, random);
   }
 
+  /** Sets MarsBot's corporation and runs its setup. */
+  public setCorpAndSetup(corp: MarsBotCorp): void {
+    this.corp = corp;
+    MarsBotCorpResolver.setupCorp(corp, this);
+    this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
+  }
+
   public get destroyedBonusCards(): number {
     return this.actionDeck.destroyedBonusCards;
   }
 
-  /** Returns undefined: the bot has no corp yet. */
   public get actionDeckBonusCard(): BonusCardName | undefined {
-    return undefined;
+    return this.corp?.actionDeckBonusCard;
   }
 
-  /** Returns false: the bot has no corp yet. */
+  /** Septem Tribus uses Gray Eminence (B29) instead of Party Politics (B21), rulebook C, p.6. */
   public get replacesPartyPolitics(): boolean {
-    return false;
+    return this.corp?.name === CardName.SEPTUM_TRIBUS;
   }
 
   public gainMc(amount: number): void {
-    if (amount > 0) {
-      this.megacredits += amount;
+    if (amount <= 0) {
+      return;
     }
+    this.megacredits += amount;
+    this.corp?.onMcGained?.(this, amount);
   }
 
   public loseMc(amount: number): number {
@@ -268,7 +287,13 @@ export class MarsBot implements IMarsBot {
 
   public addBonusCardToActionDeck(bonusCardName: BonusCardName): void {
     const card = this.actionDeck.addBonusCard(bonusCardName);
-    if (card !== undefined) {
+    if (card === undefined) {
+      return;
+    }
+    const corp = this.corp;
+    if (corp !== undefined) {
+      this.game.log('MarsBot (${0}): ${1} added to action deck', (b) => b.cardName(corp.name).bonusCardName(card.name));
+    } else {
       this.game.log('MarsBot: ${0} added to action deck', (b) => b.bonusCardName(card.name));
     }
   }
@@ -290,7 +315,8 @@ export class MarsBot implements IMarsBot {
   }
 
   public awardValue(award: IAward): number {
-    return award.marsBotScore?.(this) ?? award.getScore(this.player);
+    const score = award.marsBotScore?.(this) ?? award.getScore(this.player);
+    return score + (this.corp?.awardScoreBonus?.(this) ?? 0);
   }
 
   /** Raises the temperature `steps` times. Pristar's cube cancels only the first, as the steps resolve one at a time (BGG 3431297, 3432237). */
@@ -309,32 +335,33 @@ export class MarsBot implements IMarsBot {
     this.game.log('MarsBot raises temperature ${0} step(s)', (b) => b.number(raised));
   }
 
-  /** Returns false: the bot has no corp yet. */
-  public interceptsParameterRaise(_parameter: GlobalParameter): boolean {
-    return false;
+  public interceptsParameterRaise(parameter: GlobalParameter): boolean {
+    return this.corp?.interceptGlobalParameterRaise?.(this, parameter) ?? false;
   }
 
-  /** Returns 0: the bot has no corp yet. */
   public corpVictoryPoints(): number {
-    return 0;
+    return this.corp?.vpBonus?.(this) ?? 0;
   }
 
-  /** Does nothing: the bot has no corp yet. */
-  public notifyTagResolved(_tag: Tag): void {}
-
-  /** Does nothing: the bot has no corp yet. */
-  public notifyProjectCardResolved(_card: IProjectCard): void {}
-
-  /** Returns false: no cubes sit on the bot's tracks yet. */
-  public triggerTrackCube(_trackIndex: number, _position: number): boolean {
-    return false;
+  public notifyTagResolved(tag: Tag): void {
+    this.corp?.onTagResolved?.(this, tag);
   }
 
-  /** Does nothing: the bot has no corp yet. */
-  public notifyTrackSpaceResolved(_trackIndex: number, _position: number): void {}
+  public notifyProjectCardResolved(card: IProjectCard): void {
+    this.corp?.onProjectCardResolved?.(this, card);
+  }
 
-  /** Does nothing: the bot has no corp yet. */
-  public notifyFailedAction(): void {}
+  public triggerTrackCube(trackIndex: number, position: number): boolean {
+    return MarsBotCorpResolver.onTrackAdvanced(this, trackIndex, position);
+  }
+
+  public notifyTrackSpaceResolved(trackIndex: number, position: number): void {
+    this.corp?.afterTrackSpaceResolved?.(this, trackIndex, position);
+  }
+
+  public notifyFailedAction(): void {
+    this.corp?.onFailedAction?.(this);
+  }
 
   public advanceFurthestParameter(bonusCardName: BonusCardName, allowCorpIntercept: boolean = true): boolean {
     const game = this.game;
@@ -428,8 +455,8 @@ export class MarsBot implements IMarsBot {
     return this.player.colonies.getPlayableColonies().length > 0;
   }
 
-  /** Does nothing: the bot has no corp yet. */
   public notifyColonyPlaced(): void {
+    this.corp?.onColonyPlaced?.(this);
   }
 
   public maybeTrade(bonusCardName: BonusCardName): void {
