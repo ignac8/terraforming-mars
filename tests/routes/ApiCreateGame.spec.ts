@@ -384,7 +384,7 @@ describe('ApiCreateGame', () => {
     const config = newGameConfigForTest();
     const unsupported: Partial<NewGameConfig> = {
       boards: [BoardName.HELLAS],
-      expansions: {...config.expansions, venus: true},
+      expansions: {...config.expansions, ares: true},
       solarPhaseOption: true,
       altVenusBoard: true,
       politicalAgendasExtension: 'Chairman',
@@ -406,6 +406,29 @@ describe('ApiCreateGame', () => {
 
     expect(corrected.automaHooks).is.not.undefined;
     expect(corrected.gameOptions).deep.eq({...plain.gameOptions, escapeVelocity});
+  });
+
+  it('keeps Colonies in a MarsBot game', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({...config, automa: true, expansions: {...config.expansions, colonies: true}});
+
+    expect((await createdGame()).colonies).has.length(5);
+  });
+
+  it('creates a MarsBot game with Venus Next, without World Government, the alternate board or mandatory Venus', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({
+      ...config,
+      automa: true,
+      expansions: {...config.expansions, venus: true},
+      solarPhaseOption: true,
+      altVenusBoard: true,
+      requiresVenusTrackCompletion: true,
+    });
+
+    const {expansions, solarPhaseOption, altVenusBoard, requiresVenusTrackCompletion} = (await createdGame()).gameOptions;
+    const actual = {venus: expansions.venus, solarPhaseOption, altVenusBoard, requiresVenusTrackCompletion};
+    expect(actual).deep.eq({venus: true, solarPhaseOption: false, altVenusBoard: false, requiresVenusTrackCompletion: false});
   });
 
   for (const run of [
@@ -434,6 +457,23 @@ describe('ApiCreateGame', () => {
       expect((await createdGame()).gameOptions.automaDifficulty).eq(run.expected);
     });
   }
+
+  for (const run of [
+    {automaColonyVP: true, expected: true},
+    {automaColonyVP: undefined, expected: false},
+  ] as const) {
+    it("scores MarsBot's leftover resources only when asked to, " + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, automaColonyVP: run.automaColonyVP});
+
+      expect((await createdGame()).gameOptions.automaColonyVP).eq(run.expected);
+    });
+  }
+
+  it('rejects a leftover resources option that is not a boolean', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, automaColonyVP: 'yes'});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+  });
 
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});

@@ -98,5 +98,6 @@ export type NewGameConfig = {
   automaTurmoilTRReduction?: 7 | 10;
   automaTurmoilSetupDelegates?: 0 | 1 | 2;
   automaFinalGreeneryNoCorpEffects?: boolean;
+  automaColonyVP?: boolean;
   experiment?: ExperimentOptions;
 }

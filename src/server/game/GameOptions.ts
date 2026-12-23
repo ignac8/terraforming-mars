@@ -55,6 +55,8 @@ export type GameOptions = {
   automaTurmoilSetupDelegates: 0 | 1 | 2;
   /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. */
   automaFinalGreeneryNoCorpEffects: boolean;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
+  automaColonyVP: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -122,6 +124,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automaTurmoilTRReduction: 10,
   automaTurmoilSetupDelegates: 0,
   automaFinalGreeneryNoCorpEffects: false,
+  automaColonyVP: false,
   undoOption: false,
   twoCorpsVariant: false,
 };

@@ -13,12 +13,17 @@ import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE, MIN_TEMPERATURE} from '@/common/const
 import {BoardName} from '@/common/boards/BoardName';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {Tag} from '@/common/cards/Tag';
+import {ColonyDeserializer} from '@/server/colonies/ColonyDeserializer';
 import {TileType} from '@/common/TileType';
 import {Units} from '@/common/Units';
 import {cast, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {Hoverlord} from '@/server/milestones/Hoverlord';
+import {Builder} from '@/server/milestones/Builder';
+import {Gardener} from '@/server/milestones/Gardener';
+import {Mayor} from '@/server/milestones/Mayor';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Board} from '@/server/boards/Board';
 import {Space} from '@/server/boards/Space';
@@ -28,7 +33,7 @@ import {SelectResources} from '@/server/inputs/SelectResources';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {TestPlayer} from '../TestPlayer';
 import {TestGameOptions, testGame} from '../TestGame';
-import {maxOutOceans, runAllActions, setOxygenLevel, setTemperature} from '../TestingUtils';
+import {maxOutOceans, runAllActions, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {setTrack} from './FakeMarsBot';
 
 describe('AutomaGameHooks', () => {
@@ -135,6 +140,63 @@ describe('AutomaGameHooks', () => {
 
     expect(cardsPlayedFirst).deep.eq([0, 1, 0]);
   });
+
+  for (const run of [
+    {floaters: 5, milestones: ['Builder'], claimed: [], expected: {floaters: 0, cards: 6}},
+    {floaters: 4, milestones: ['Builder'], claimed: [], expected: {floaters: 4, cards: 5}},
+    {floaters: 5, milestones: ['Hoverlord'], claimed: [], expected: {floaters: 5, cards: 5}},
+    {floaters: 5, milestones: ['Hoverlord'], claimed: ['Hoverlord'], expected: {floaters: 0, cards: 6}},
+    {floaters: 5, milestones: ['Hoverlord'], claimed: ['Builder', 'Gardener', 'Mayor'], expected: {floaters: 0, cards: 6}},
+  ] as const) {
+    it('spends 5 floaters on an extra card once Hoverlord is out of reach: ' + JSON.stringify(run), () => {
+      [game] = testGame(1, {automa: true, expansions: {venus: true}});
+      marsBot = game.automaHooks!.marsBot;
+      const all = [new Hoverlord(), new Builder(), new Gardener(), new Mayor()];
+      game.milestones = all.filter((milestone) => run.milestones.some((name) => name === milestone.name));
+      for (const name of run.claimed) {
+        game.claimedMilestones.push({milestone: all.find((milestone) => milestone.name === name)!, player: game.players[0]});
+      }
+      marsBot.addFloaters(run.floaters);
+
+      game.automaHooks!.handleResearchPhase();
+
+      const actual = {floaters: marsBot.floaters, cards: marsBot.actionDeck.cards.length};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {raiser: 'marsBot', intervention: false, expected: {mc: 2, marsBotCards: 0, humanCards: 0}},
+    {raiser: 'marsBot', intervention: true, expected: {mc: 0, marsBotCards: 0, humanCards: 0}},
+    {raiser: 'human', intervention: false, expected: {mc: 0, marsBotCards: 0, humanCards: 1}},
+  ] as const) {
+    it('pays MarsBot M€ instead of the card on the Venus track: ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, expansions: {venus: true}});
+      marsBot = game.automaHooks!.marsBot;
+      marsBot.bonusMcBlocked = run.intervention;
+      setVenusScaleLevel(game, 6);
+
+      game.increaseVenusScaleLevel(run.raiser === 'human' ? human : marsBot.player, 1);
+      runAllActions(game);
+
+      const actual = {mc: marsBot.megacredits, marsBotCards: marsBot.player.cardsInHand.length, humanCards: human.cardsInHand.length};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {automa: true, expected: true},
+    {automa: false, expected: false},
+  ] as const) {
+    it('needs no Venus to terraform Mars with MarsBot, unlike solo: ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: run.automa, expansions: {venus: true}});
+      setTemperature(game, 8);
+      setOxygenLevel(game, 14);
+      maxOutOceans(human);
+
+      expect(game.marsIsTerraformed()).eq(run.expected);
+    });
+  }
 
   it('has MarsBot go first in generation 2 after a reload too', () => {
     let saved = game.serialize();
@@ -481,4 +543,43 @@ describe('AutomaGameHooks', () => {
 
     expect(marsBot.getCorpState('scienceResources')).eq(1);
   });
+
+  for (const run of [
+    {colonyName: ColonyName.LUNA, expected: {stored: 1, megacredits: 0}},
+    {colonyName: ColonyName.EUROPA, expected: {stored: 0, megacredits: 1}},
+    {colonyName: ColonyName.TITAN, expected: {stored: 1, megacredits: 0}},
+  ] as const) {
+    it('pays MarsBot its own colony bonus when you trade, ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, expansions: {colonies: true}});
+      marsBot = game.automaHooks!.marsBot;
+      const colony = ColonyDeserializer.deserialize(run.colonyName)!;
+      colony.colonies = [marsBot.player.id];
+      colony.trackPosition = 3;
+      game.colonies = [colony];
+
+      colony.trade(human, {giveTradeIncome: false});
+      runAllActions(game);
+
+      const actual = {stored: marsBot.shippingBoard.get(colony.name), megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+      expect(marsBot.player.getWaitingFor()).is.undefined;
+      expect(colony.trackPosition).eq(1);
+    });
+  }
+
+  for (const run of [
+    {titan: 7, expected: {titan: 2, cards: 5}},
+    {titan: 4, expected: {titan: 4, cards: 4}},
+  ] as const) {
+    it('spends 5 Titan floaters on an extra card after research, ' + JSON.stringify(run), () => {
+      [game] = testGame(1, {automa: true, expansions: {colonies: true}});
+      marsBot = game.automaHooks!.marsBot;
+      marsBot.shippingBoard.add(ColonyName.TITAN, run.titan);
+
+      game.automaHooks!.handleResearchPhase();
+
+      const actual = {titan: marsBot.shippingBoard.get(ColonyName.TITAN), cards: marsBot.actionDeck.cards.length};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
 });
