@@ -1,10 +1,10 @@
 import {expect} from 'chai';
-import {marsBotCanPlay} from '@/client/components/automa/marsBotGoalFilter';
+import {MarsBotGoalFilter} from '@/client/components/automa/MarsBotGoalFilter';
 import {BoardName} from '@/common/boards/BoardName';
 
 const THARSIS_GAME = {venus: false, turmoil: false, boards: [BoardName.THARSIS]};
 
-describe('marsBotGoalFilter', () => {
+describe('MarsBotGoalFilter', () => {
   for (const run of [
     {name: 'Mayor', game: THARSIS_GAME, expected: true},
     {name: 'Banker', game: THARSIS_GAME, expected: true},
@@ -17,8 +17,8 @@ describe('marsBotGoalFilter', () => {
     {name: 'Merchant3', game: THARSIS_GAME, expected: false},
     {name: 'Merchant3', game: {...THARSIS_GAME, boards: [BoardName.AMAZONIS_PLANITIA]}, expected: true},
   ] as const) {
-    it('tells whether MarsBot can play it: ' + JSON.stringify(run), () => {
-      expect(marsBotCanPlay(run.name, run.game)).eq(run.expected);
+    it('canPlay ' + JSON.stringify(run), () => {
+      expect(MarsBotGoalFilter.canPlay(run.name, run.game)).eq(run.expected);
     });
   }
 });

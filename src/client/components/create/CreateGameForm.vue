@@ -686,7 +686,7 @@ import {RULEBOOK_URLS, WIKI_URLS} from '@/client/utils/WikiLinks';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
 import {isMarsBotBoardChoice} from '@/common/automa/MarsBotBoards';
-import {marsBotCanPlay} from '@/client/components/automa/marsBotGoalFilter';
+import {MarsBotGoalFilter} from '@/client/components/automa/MarsBotGoalFilter';
 import {MilestoneName} from '@/common/ma/MilestoneName';
 import {AwardName} from '@/common/ma/AwardName';
 import {validateNewGameConfig, validationDetails, ValidationErrors} from '@/common/game/validateNewGameConfig';
@@ -1214,7 +1214,7 @@ export default defineComponent({
       return this.automa && !isMarsBotBoardChoice(boardName);
     },
     isGoalDisabledForAutoma(name: MilestoneName | AwardName): boolean {
-      return this.automa && !marsBotCanPlay(name, {venus: this.expansions.venus, turmoil: this.expansions.turmoil, boards: this.boards});
+      return this.automa && !MarsBotGoalFilter.canPlay(name, {venus: this.expansions.venus, turmoil: this.expansions.turmoil, boards: this.boards});
     },
     /**
      * Brings back what ticking MarsBot changed.
