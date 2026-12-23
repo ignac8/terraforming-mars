@@ -100,6 +100,15 @@ describe('MiningGuildMarsBot', () => {
     expect(marsBot.marsBotBoard.tracks[0].position).to.eq(3);
   });
 
+  it('takes nothing off the card for M€ that Government Intervention takes back', () => {
+    const marsBot = miningGuild(2, 2);
+
+    marsBot.withoutMcGain(() => marsBot.gainMc(5));
+
+    expect(marsBot.corpSpecificState.get('mcOnCard')).to.eq(2);
+    expect(marsBot.marsBotBoard.tracks[0].position).to.eq(2);
+  });
+
   it('a gain that empties the card several times advances once per emptying', () => {
     // Tharsis building #3 and #4 have no icon, #5 gives TR
     const marsBot = miningGuild(2, 2);
