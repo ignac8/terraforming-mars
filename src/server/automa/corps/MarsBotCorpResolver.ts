@@ -67,9 +67,8 @@ export class MarsBotCorpResolver {
     // Colony cubes (modular Pioneer and Constructor), set by `AutomaGameSetup`, cost 5 M€ and build a colony
     // on a random eligible tile (rulebook C, p.14)
     if (marsBot.colonyCubePositions.has(key)) {
-      const cost = 5;
-      marsBot.loseMc(cost);
-      marsBot.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(cost));
+      const lost = marsBot.loseMc(5);
+      marsBot.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(lost));
       if (!marsBot.maybePlaceRandomColony()) {
         marsBot.game.log('MarsBot: no colony tile to build on, Failed Action');
         marsBot.turnResolver.failedAction();

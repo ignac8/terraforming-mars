@@ -71,7 +71,7 @@ export class RemoveResourcesFromCard extends DeferredAction<Response> {
     const cards = RemoveResourcesFromCard.getAvailableTargetCards(this.player, this.cardResource, this.source, this.min);
 
     const marsBotOptions = this.player.game.automaHooks?.getRemoveResourceOptions(
-      this.count, this.source, () => this.cb({card: undefined, owner: undefined, proceed: true}), this.cardResource) ?? [];
+      this.player, this.count, this.source, () => this.cb({card: undefined, owner: undefined, proceed: true}), this.cardResource) ?? [];
 
     if (cards.length === 0 && marsBotOptions.length === 0) {
       this.cb({card: undefined, owner: undefined, proceed: false});

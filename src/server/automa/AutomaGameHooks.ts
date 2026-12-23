@@ -4,6 +4,7 @@ import {Resource} from '@/common/Resource';
 import {TileType} from '@/common/TileType';
 import {PlayerId} from '@/common/Types';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
@@ -21,6 +22,7 @@ import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {IColony} from '@/server/colonies/IColony';
 import {Source} from '@/server/deferredActions/RemoveResourcesFromCard';
 import {SelectOption} from '@/server/inputs/SelectOption';
+import {message} from '@/server/logs/MessageBuilder';
 import {IMilestone} from '@/server/milestones/IMilestone';
 import {inplaceShuffle} from '@/server/utils/shuffle';
 
@@ -345,10 +347,10 @@ export class AutomaGameHooks {
     }
     if (colony.name === ColonyName.EUROPA) {
       this.marsBot.gainMc(1);
-      this.game.log('MarsBot gains 1 M€ as Europa colony bonus');
-    } else if (colony.name === ColonyName.TITAN && this.game.gameOptions.expansions.venus) {
+      this.game.log('MarsBot gains 1 M€ as ${0} colony bonus', (b) => b.colony(colony));
+    } else if (colony.name === ColonyName.TITAN) {
       this.marsBot.addFloaters(1);
-      this.game.log('MarsBot gains 1 floater as Titan colony bonus');
+      this.game.log('MarsBot gains 1 floater as ${0} colony bonus', (b) => b.colony(colony));
     } else {
       this.marsBot.shippingBoard.add(colony.name, 1);
       this.game.log('MarsBot gains 1 resource to ${0} storage', (b) => b.colony(colony));
@@ -376,7 +378,7 @@ export class AutomaGameHooks {
       return false;
     }
     this.marsBot.gainMc(2);
-    this.game.log('MarsBot gains 2 MC (temperature heat bonus)');
+    this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
     return true;
   }
 
@@ -389,7 +391,7 @@ export class AutomaGameHooks {
       return false;
     }
     this.marsBot.gainMc(2);
-    this.game.log('MarsBot gains 2 MC (temperature plant bonus)');
+    this.game.log('MarsBot gains 2:r:mc: (temperature plant bonus)');
     return true;
   }
 
@@ -425,10 +427,10 @@ export class AutomaGameHooks {
       return false;
     }
     if (this.marsBot.bonusMcBlocked) {
-      this.game.log('MarsBot gains no MC for the card bonus (Government Intervention)');
+      this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
     } else {
       this.marsBot.gainMc(2);
-      this.game.log('MarsBot gains 2 MC (card bonus)');
+      this.game.log('MarsBot gains 2 M€ (card bonus)');
     }
     return true;
   }
@@ -461,28 +463,32 @@ export class AutomaGameHooks {
   }
 
   /**
-   * The ways to remove `count` card resources from MarsBot, calling `cb` after the one picked.
+   * The ways for `player` to remove `count` card resources from MarsBot, calling `cb` after the one picked.
    *
    * One takes from its M€ supply and one from the colony storage area holding `resourceType`, never both; removing
    * again may mix them (BGG 3599965). Empty when `hasRemoveResourceTarget` is false.
    */
-  public getRemoveResourceOptions(count: number, source: Source, cb: () => void, resourceType?: CardResource): Array<SelectOption> {
+  public getRemoveResourceOptions(player: IPlayer, count: number, source: Source, cb: () => void, resourceType?: CardResource): Array<SelectOption> {
     const options: Array<SelectOption> = [];
     if (!this.hasRemoveResourceTarget(source, resourceType)) {
       return options;
     }
     if (this.marsBot.megacredits > 0) {
-      options.push(new SelectOption(`Remove ${count} from MarsBot MC supply`)
+      const amount = Math.min(count, this.marsBot.megacredits);
+      options.push(new SelectOption(message('Remove ${0} ${1} from ${2}', (b) => b.number(amount).string('M€').player(this.marsBot.player)))
         .andThen(() => {
           const lost = this.marsBot.loseMc(count);
-          this.game.log('MarsBot loses ${0} MC (${1} removed)', (b) => b.number(lost).resource(Resource.MEGACREDITS));
+          this.game.log('${0} lost ${1} ${2} because of ${3}',
+            (b) => b.player(this.marsBot.player).number(lost).resource(Resource.MEGACREDITS).player(player));
           cb();
           return undefined;
         }));
     }
     const storage = this.storageHolding(resourceType);
-    if (storage !== undefined && this.marsBot.shippingBoard.get(storage) > 0) {
-      options.push(new SelectOption(`Remove ${count} ${resourceType} from MarsBot's ${storage} colony storage`)
+    if (resourceType !== undefined && storage !== undefined && this.marsBot.shippingBoard.get(storage) > 0) {
+      const amount = Math.min(count, this.marsBot.shippingBoard.get(storage));
+      options.push(new SelectOption(message('Remove ${0} ${1} from MarsBot\'s ${2} colony storage',
+        (b) => b.number(amount).string(resourceType).string(storage)))
         .andThen(() => {
           const removed = Math.min(count, this.marsBot.shippingBoard.get(storage));
           this.marsBot.shippingBoard.spend(storage, removed);
@@ -554,9 +560,9 @@ export class AutomaGameHooks {
     if (this.marsBot.megacredits >= 2) {
       this.marsBot.loseMc(2);
       this.marsBot.advanceTrack(this.marsBot.marsBotBoard.getLeastAdvancedTrackIndex());
-      this.game.log('MarsBot pays 2 MC and advances least-advanced track (St. Joseph)');
+      this.game.log('MarsBot pays 2 M€ and advances its least advanced track (${0})', (b) => b.cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
     } else {
-      this.game.log('MarsBot cannot afford 2 MC for St. Joseph cathedral');
+      this.game.log('MarsBot cannot afford 2 M€ (${0})', (b) => b.cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
     }
     return true;
   }
@@ -571,7 +577,7 @@ export class AutomaGameHooks {
       return false;
     }
     this.marsBot.gainMc(1);
-    this.game.log('MarsBot gains 1 MC (Sponsored Academies)');
+    this.game.log('MarsBot gains 1 M€ (${0})', (b) => b.cardName(CardName.SPONSORED_ACADEMIES));
     return true;
   }
 

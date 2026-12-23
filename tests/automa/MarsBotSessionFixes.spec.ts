@@ -30,6 +30,7 @@ import {Random} from '../../src/common/utils/Random';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {setMarsBotRandom} from './MarsBotRandom';
 import {vpLine} from './vpLine';
+import {formatMessage} from '../TestingUtils';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -464,7 +465,7 @@ describe('MarsBotSessionFixes', () => {
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0);
 
     const logsBefore = game.gameLog.length;
-    marsBot.player.production.add(Resource.MEGACREDITS, -1);
+    marsBot.player.production.add(Resource.MEGACREDITS, -1, {log: true});
     expect(game.gameLog.length).to.eq(logsBefore); // No log added
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0); // Still at 0
   });
@@ -475,7 +476,7 @@ describe('MarsBotSessionFixes', () => {
     marsBot.marsBotBoard.tracks[eventTrackIndex].advance(); // Move to 1
 
     const logsBefore = game.gameLog.length;
-    marsBot.player.production.add(Resource.MEGACREDITS, -1);
+    marsBot.player.production.add(Resource.MEGACREDITS, -1, {log: true});
     expect(game.gameLog.length).to.eq(logsBefore + 1); // Log added
     expect(marsBot.marsBotBoard.tracks[eventTrackIndex].position).to.eq(0);
   });
@@ -563,8 +564,8 @@ describe('MarsBotSessionFixes', () => {
       const result = new RemoveResourcesFromCard(human, CardResource.MICROBE, 2, {source: 'opponents'}).execute();
 
       const options = cast(result, OrOptions).options;
-      expect(options.map((o) => o.title)).deep.eq([
-        'Remove 2 from MarsBot MC supply',
+      expect(options.map((o) => formatMessage(o.title))).deep.eq([
+        'Remove 2 M€ from bronze',
         'Remove 2 Microbe from MarsBot\'s Enceladus colony storage',
       ]);
       options[1].process({type: 'option'}, human);

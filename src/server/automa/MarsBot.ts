@@ -150,7 +150,7 @@ export class MarsBot implements IMarsBot {
     }
     if (this.actionDeck.cards.length === 0) {
       this.game.playerHasPassed(this.player);
-      this.game.log('MarsBot passed');
+      this.game.log('${0} passed', (b) => b.player(this.player));
     } else {
       this.actionDeck.playTopCard();
     }

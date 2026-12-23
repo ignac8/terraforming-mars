@@ -1,6 +1,7 @@
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotTrack} from '@/server/automa/MarsBotBoard';
+import {From} from '@/server/logs/From';
 import {Production} from '@/server/player/Production';
 
 /**
@@ -25,14 +26,17 @@ export class MarsBotProduction extends Production {
    *
    * The rulebook says one space, but a decrease of several steps moves it that many (BGG 3355768).
    */
-  public override add(resource: Resource, amount: number): void {
+  public override add(resource: Resource, amount: number, options?: {log: boolean, from?: From, stealing?: boolean}): void {
     const track = this.trackOf(resource);
     if (track === undefined) {
       return;
     }
-    for (let steps = 0; steps < -amount && track.regress(); steps++) {
-      this.player.game.log('MarsBot\'s ${0} track regressed (${1} production decreased)',
-        (b) => b.string(track.definition.tags[0]).resource(resource));
+    let steps = 0;
+    while (steps < -amount && track.regress()) {
+      steps++;
+    }
+    if (options?.log === true) {
+      this.logUnitDelta(resource, -steps, /* production*/ true, options.from, options.stealing);
     }
   }
 
