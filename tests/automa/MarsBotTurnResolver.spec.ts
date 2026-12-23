@@ -152,7 +152,7 @@ describe('MarsBotTurnResolver', () => {
   ] as const) {
     it('gains Titan floaters or builds a colony for the Colonies icons: ' + JSON.stringify(run), () => {
       const {game, resolver, calls} = setup(run.action);
-      game.gameOptions.expansions = {...game.gameOptions.expansions, colonies: true};
+      Object.assign(game.gameOptions, {expansions: {...game.gameOptions.expansions, colonies: true}});
       game.colonies = run.titan ? [new Titan()] : [new Luna()];
 
       resolver.advanceTrack(0);
