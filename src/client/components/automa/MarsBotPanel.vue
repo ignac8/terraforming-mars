@@ -38,13 +38,9 @@
     </div>
     <div v-if="model.shippingBoard" class="marsbot-shipping-board">
       <div class="marsbot-shipping-board-title" v-i18n>Shipping Board</div>
-      <div class="marsbot-shipping-areas">
-        <span
-          v-for="(amount, colony) in model.shippingBoard"
-          :key="colony"
-          class="marsbot-shipping-area"
-        >{{ colony }}: <b>{{ amount }}</b></span>
-      </div>
+      <span v-for="(amount, colony) in model.shippingBoard" :key="colony" class="marsbot-shipping-area">
+        <span v-i18n>{{ colony }}</span>: <b>{{ amount }}</b>
+      </span>
     </div>
   </div>
 </template>
@@ -84,13 +80,6 @@ const ACTION_TEXT: Partial<Record<TrackAction, string>> = {
 /** An action square's icon. */
 type ActionIcon = {className: string, text: string, count: string};
 
-/** Shorter names for MarsBot's VP lines, to fit the panel. */
-const SHORT_VP_NAMES: Readonly<Record<string, string>> = {
-  'Neural Instance': 'NI',
-  'Card VP (hard mode)': 'Cards',
-  'Turmoil Points': 'Turmoil',
-};
-
 export default defineComponent({
   name: 'MarsBotPanel',
   props: {
@@ -112,7 +101,7 @@ export default defineComponent({
         {label: 'Awards', vp: breakdown.awards},
         {label: 'Greenery', vp: breakdown.greenery},
         {label: 'Cities', vp: breakdown.city},
-        ...breakdown.detailsCards.map((line) => ({label: SHORT_VP_NAMES[line.cardName] ?? line.cardName, vp: line.victoryPoint})),
+        ...breakdown.detailsCards.map((line) => ({label: line.cardName, vp: line.victoryPoint})),
       ].filter((source) => source.vp);
     },
   },
@@ -175,7 +164,7 @@ export default defineComponent({
         return translateTextWithParams('Position ${0}', [String(position)]);
       }
       if (action.startsWith('tag_')) {
-        return this.$t('Advance track') + ' ' + action.slice(4);
+        return translateTextWithParams('Advance ${0} track', [this.$t(action.slice(4))]);
       }
       if (/^tr\d$/.test(action)) {
         return translateTextWithParams('Raise TR +${0}', [action.slice(2)]);

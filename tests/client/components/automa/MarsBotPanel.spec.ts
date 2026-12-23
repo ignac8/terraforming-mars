@@ -41,7 +41,7 @@ describe('MarsBotPanel', () => {
       vpBreakdown: fakeVictoryPointsBreakdown({terraformRating: 20, victoryPoints: 9, total: 29, detailsCards}),
     });
     const sources = mount(model).findAll('.marsbot-vp-source').map((source) => source.text());
-    expect(sources).to.deep.eq(['TR 20', 'Turmoil 3', 'Corporation 6']);
+    expect(sources).to.deep.eq(['TR 20', 'Turmoil Points 3', 'Corporation 6']);
   });
 
   it('shows no corporation VP when it adds none', () => {
@@ -104,5 +104,10 @@ describe('MarsBotPanel', () => {
     const wrapper = shallowMount(MarsBotPanel, {...globalConfig, props: {model: fakeMarsBot(), showVp: false}});
 
     expect(wrapper.find('.marsbot-vp-sources').exists()).is.false;
+  });
+
+  it('names the tag an advance square moves', () => {
+    const square = mount(withLayout([undefined, 'tag_science'])).find('.has-action');
+    expect(square.attributes('title')).eq('Advance science track');
   });
 });
