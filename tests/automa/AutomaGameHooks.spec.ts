@@ -14,7 +14,6 @@ import {BoardName} from '@/common/boards/BoardName';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {Tag} from '@/common/cards/Tag';
 import {TileType} from '@/common/TileType';
-import {CardName} from '@/common/cards/CardName';
 import {Payment} from '@/common/inputs/Payment';
 import {Units} from '@/common/Units';
 import {cast, toName} from '@/common/utils/utils';
