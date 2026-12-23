@@ -13,7 +13,7 @@ function mount(layout: MarsBotTrackModel['layout'], overrides: Partial<MarsBotMo
     vpBreakdown: fakePublicPlayerModel().victoryPointsBreakdown,
     ...overrides,
   } as MarsBotModel;
-  return shallowMount(MarsBotPanel, {...globalConfig, props: {model}});
+  return shallowMount(MarsBotPanel, {...globalConfig, props: {model, showVp: true}});
 }
 
 describe('MarsBotPanel', () => {
@@ -83,4 +83,11 @@ describe('MarsBotPanel', () => {
       expect({board: wrapper.find('.marsbot-shipping-board').exists(), areas}).deep.eq(run.expected);
     });
   }
+
+  it('leaves out the VP sources when VP is hidden', () => {
+    const model = {tracks: [], vpBreakdown: fakePublicPlayerModel().victoryPointsBreakdown} as Partial<MarsBotModel> as MarsBotModel;
+    const wrapper = shallowMount(MarsBotPanel, {...globalConfig, props: {model, showVp: false}});
+
+    expect(wrapper.find('.marsbot-vp-sources').exists()).is.false;
+  });
 });
