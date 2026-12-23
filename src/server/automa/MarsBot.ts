@@ -282,10 +282,10 @@ export class MarsBot implements IMarsBot {
   /** Sets MarsBot's corporation and runs its setup. */
   public setCorpAndSetup(corp: MarsBotCorp): void {
     this.corp = corp;
-    MarsBotCorpResolver.setupCorp(corp, this);
     if (this.revealedCorp === undefined) {
       this.logCorp(corp);
     }
+    MarsBotCorpResolver.setupCorp(corp, this);
     this.revealedCorp = undefined;
   }
 
