@@ -2,6 +2,7 @@ import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from './getLocalVue';
 import GameEnd from '@/client/components/GameEnd.vue';
+import VictoryPointChart from '@/client/components/gameend/VictoryPointChart.vue';
 import {fakeGameModel, fakePlayerViewModel, fakeVictoryPointsBreakdown} from './testHelpers';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
@@ -63,6 +64,21 @@ describe('GameEnd', () => {
     const row = wrapper.findAll('tbody tr').find((r) => r.find('td').text() === 'MarsBot (hard)')!;
     expect(row.findAll('td').map((td) => td.text())).to.deep.eq(['MarsBot (hard)', '30', '5', '10', '4', '3', '6', '58', '17', '-']);
   });
+
+  for (const run of [
+    {instantWin: false, expected: {row: true, column: true, chartLine: true}},
+    {instantWin: true, expected: {row: false, column: false, chartLine: false}},
+  ] as const) {
+    it('shows no MarsBot score after its win at the generation limit, ' + JSON.stringify(run), () => {
+      const wrapper = mountAutomaGame({total: 30}, {instantWin: run.instantWin, vpByGeneration: [21, 25]});
+
+      expect({
+        row: wrapper.find('tbody').findAll('tr').some((row) => row.find('td').text() === 'MarsBot'), // the score table comes first
+        column: wrapper.findAll('.game-end-player').some((title) => title.text() === 'MarsBot'),
+        chartLine: wrapper.findComponent(VictoryPointChart).props('datasets').some((dataset) => dataset.label === 'MarsBot'),
+      }).deep.eq(run.expected);
+    });
+  }
 
   it('adds a MarsBot column with its VP sources', () => {
     const wrapper = mountAutomaGame({
