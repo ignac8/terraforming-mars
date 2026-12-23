@@ -50,6 +50,10 @@ export type GameOptions = {
   automaFinalGreeneryNoCorpEffects: boolean;
   /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
   automaColonyVP: boolean;
+  /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7) */
+  automaTurmoilTRReduction: 7 | 10;
+  /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7) */
+  automaTurmoilSetupDelegates: 0 | 1 | 2;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -115,6 +119,8 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automaCorpOption: false,
   automaFinalGreeneryNoCorpEffects: false,
   automaColonyVP: false,
+  automaTurmoilTRReduction: 10,
+  automaTurmoilSetupDelegates: 0,
   undoOption: false,
   twoCorpsVariant: false,
 };

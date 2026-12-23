@@ -111,6 +111,12 @@ function validate(config: NewGameConfig): void {
   if (![undefined, true, false].includes(config.automaColonyVP)) {
     throw RouteError.badRequest('The MarsBot leftover resources option is on or off');
   }
+  if (![undefined, 7, 10].includes(config.automaTurmoilTRReduction)) {
+    throw RouteError.badRequest('Turmoil lowers MarsBot\'s TR by 7 or 10');
+  }
+  if (![undefined, 0, 1, 2].includes(config.automaTurmoilSetupDelegates)) {
+    throw RouteError.badRequest('MarsBot can start with at most 2 delegates in parties');
+  }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
@@ -144,6 +150,8 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     automaCorpOption: config.automaCorpOption === true,
     automaFinalGreeneryNoCorpEffects: config.automaFinalGreeneryNoCorpEffects === true,
     automaColonyVP: config.automaColonyVP ?? false,
+    automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
+    automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,

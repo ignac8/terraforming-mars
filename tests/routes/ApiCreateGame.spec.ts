@@ -476,6 +476,31 @@ describe('ApiCreateGame', () => {
     expect((await createdGame()).gameOptions.automaCorpOption).is.true;
   });
 
+  for (const run of [
+    {options: {}, expected: {reduction: 10, delegates: 0}},
+    {options: {automaTurmoilTRReduction: 7, automaTurmoilSetupDelegates: 2}, expected: {reduction: 7, delegates: 2}},
+  ] as const) {
+    it('creates a MarsBot game with the Turmoil options ' + JSON.stringify(run.options), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, ...run.options});
+
+      const {gameOptions} = await createdGame();
+      expect(gameOptions.automaTurmoilTRReduction).eq(run.expected.reduction);
+      expect(gameOptions.automaTurmoilSetupDelegates).eq(run.expected.delegates);
+    });
+  }
+
+  for (const run of [
+    {options: {automaTurmoilTRReduction: 0}, expected: 'Turmoil lowers MarsBot\'s TR by 7 or 10'},
+    {options: {automaTurmoilSetupDelegates: 1000}, expected: 'MarsBot can start with at most 2 delegates in parties'},
+  ] as const) {
+    it('rejects the MarsBot options ' + JSON.stringify(run.options), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, ...run.options});
+
+      expect(res.statusCode).eq(statusCode.badRequest);
+      expect(res.content).contains(run.expected);
+    });
+  }
+
   it('ignores an automa that is not a boolean', async () => {
     await postConfig({...twoPlayerConfig, automa: 'yes'});
 
