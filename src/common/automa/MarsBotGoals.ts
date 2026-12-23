@@ -3,10 +3,7 @@ export const MARSBOT_GOAL_NEEDS = ['venus', 'turmoil'] as const;
 export type MarsBotGoalNeed = typeof MARSBOT_GOAL_NEEDS[number];
 
 /** The parts of a game that decide which hand-picked milestones and awards MarsBot can play. */
-export type MarsBotGoalGame = {
-  readonly venus: boolean;
-  readonly turmoil: boolean;
-};
+export type MarsBotGoalGame = Readonly<Record<MarsBotGoalNeed, boolean>>;
 
 export class MarsBotGoals {
   private constructor() {}
