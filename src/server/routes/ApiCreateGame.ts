@@ -137,7 +137,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: config.automa ?? false,
+    automa: config.automa === true,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,

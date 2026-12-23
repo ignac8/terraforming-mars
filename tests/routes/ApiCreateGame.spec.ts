@@ -430,6 +430,14 @@ describe('ApiCreateGame', () => {
     expect(res.content).contains('MarsBot plays against one player only');
   });
 
+  it('ignores an automa that is not a boolean', async () => {
+    await postConfig({...twoPlayerConfig, automa: 'yes'});
+
+    const game = await createdGame();
+    expect(game.gameOptions.automa).is.false;
+    expect(game.marsBotPlayer).is.undefined;
+  });
+
   it('rejects an empty board list', async () => {
     await postConfig({...newGameConfigForTest(), boards: []});
     expect(res.statusCode).eq(statusCode.badRequest);
