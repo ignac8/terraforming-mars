@@ -16,6 +16,7 @@ import {Space} from '@/server/boards/Space';
 import {Philares} from '@/server/cards/promo/Philares';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectResources} from '@/server/inputs/SelectResources';
+import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestGame';
 import {maxOutOceans, runAllActions, setOxygenLevel, setTemperature} from '../TestingUtils';
@@ -272,4 +273,41 @@ describe('AutomaGameHooks', () => {
       expect(marsBot.megacredits).eq(run.expected.megacredits);
     });
   }
+
+  for (const run of [
+    {temperature: -26, expected: {heatProduction: 1, asksForOcean: false}},
+    {temperature: -2, expected: {heatProduction: 0, asksForOcean: true}},
+  ] as const) {
+    it('leaves the temperature bonus of the human to them, ' + JSON.stringify(run), () => {
+      setTemperature(game, run.temperature);
+      human.popWaitingFor();
+
+      game.increaseTemperature(human, 1);
+      runAllActions(game);
+
+      expect(human.production.heat).eq(run.expected.heatProduction);
+      expect(human.getWaitingFor() instanceof SelectSpace).eq(run.expected.asksForOcean);
+      expect(marsBot.megacredits).eq(0);
+    });
+  }
+
+  it('takes no Failed Action when it is the human who cannot raise the temperature', () => {
+    setTemperature(game, MAX_TEMPERATURE);
+    setOxygenLevel(game, 7);
+
+    game.increaseOxygenLevel(human, 1);
+
+    expect(marsBot.megacredits).eq(0);
+  });
+
+  it('charges MarsBot nothing when the human covers the South Pole on Hellas', () => {
+    [game, human] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
+    marsBot = game.automaHooks!.marsBot;
+    marsBot.megacredits = 6;
+    human.megaCredits = 6;
+
+    game.addGreenery(human, spaceWithBonus(game.board, SpaceBonus.OCEAN));
+
+    expect(marsBot.megacredits).eq(6);
+  });
 });
