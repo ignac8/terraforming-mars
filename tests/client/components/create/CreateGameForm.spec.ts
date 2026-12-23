@@ -201,13 +201,12 @@ describe('CreateGameForm', () => {
     expect(vm.newGameConfig.automaColonyVP).to.be.false;
   });
 
-  it('gives the MarsBot options their own column, solo only', async () => {
+  it('groups the MarsBot options under Multiplayer Options, solo only', async () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     const vm = wrapper.vm;
-    const headings = () => wrapper.findAll('.create-game-page-container > .create-game-page-column > h4')
-      .map((h) => h.text()).filter((text) => ['Multiplayer Options', 'MarsBot Options'].includes(text));
+    const stackHeadings = () => wrapper.findAll('.create-game-page-column-stack > .create-game-page-column > h4').map((h) => h.text());
 
-    expect(headings()).to.deep.eq(['Multiplayer Options', 'MarsBot Options']);
+    expect(stackHeadings()).to.deep.eq(['Multiplayer Options', 'MarsBot Options']);
     const column = wrapper.findAll('.create-game-page-column').find((c) => c.find('h4').text() === 'MarsBot Options');
     for (const id of ['automa-checkbox', 'automa-difficulty', 'automa-corp-checkbox', 'automa-no-generation-limit-checkbox',
       'automa-final-greenery-no-corp-checkbox', 'automa-colony-vp-checkbox', 'automa-turmoil-tr', 'automa-turmoil-delegates']) {
@@ -217,11 +216,11 @@ describe('CreateGameForm', () => {
     // Solo without MarsBot hides Multiplayer Options, but the MarsBot switch stays.
     vm.automa = false;
     await vm.$nextTick();
-    expect(headings()).to.deep.eq(['MarsBot Options']);
+    expect(stackHeadings()).to.deep.eq(['MarsBot Options']);
 
     vm.playersCount = 2;
     await vm.$nextTick();
-    expect(headings()).to.deep.eq(['Multiplayer Options']);
+    expect(stackHeadings()).to.deep.eq(['Multiplayer Options']);
   });
 
   it('Easiest sets every MarsBot option to its easiest value', () => {
