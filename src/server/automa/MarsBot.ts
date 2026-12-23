@@ -410,6 +410,7 @@ export class MarsBot implements IMarsBot {
       const lost = this.loseMc(5);
       this.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(lost));
       if (!this.maybePlaceRandomColony()) {
+        this.game.log('MarsBot: no colony tile to build on, Failed Action');
         this.turnResolver.failedAction();
       }
     }
