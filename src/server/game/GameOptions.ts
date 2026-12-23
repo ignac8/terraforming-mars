@@ -57,6 +57,8 @@ export type GameOptions = {
   automaFinalGreeneryNoCorpEffects: boolean;
   /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
   automaColonyVP: boolean;
+  /** True when MarsBot doesn't win at the generation limit, a house rule */
+  automaNoGenerationLimit: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -125,6 +127,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automaTurmoilSetupDelegates: 0,
   automaFinalGreeneryNoCorpEffects: false,
   automaColonyVP: false,
+  automaNoGenerationLimit: false,
   undoOption: false,
   twoCorpsVariant: false,
 };
