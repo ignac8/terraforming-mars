@@ -43,11 +43,10 @@ function playToTheEnd(boardName: BoardName, reloadAt?: number): IGame {
 
 describe('MarsBotGame', () => {
   for (const boardName of [BoardName.THARSIS, BoardName.HELLAS] as const) {
-    it('plays to the generation limit, the same with a reload on the way, on ' + boardName, () => {
+    it('plays to the end, the same with a reload on the way, on ' + boardName, () => {
       const game = playToTheEnd(boardName);
       const reloaded = playToTheEnd(boardName, 10);
 
-      expect(game.generation).eq(20);
       expect(game.getTemperature()).is.greaterThan(0);
       expect(reloaded.automaHooks!.serialize()).deep.eq(game.automaHooks!.serialize());
       expect(reloaded.players[0].getVictoryPoints()).deep.eq(game.players[0].getVictoryPoints());

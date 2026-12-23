@@ -1405,7 +1405,7 @@ export class Game implements IGame, Logger {
     this.simpleAddTile(player, space, tile);
 
     // Part 5. Collect the bonuses
-    if (this.phase !== Phase.SOLAR && (this.automaHooks?.shouldGrantPlacementBonuses(player) ?? true)) {
+    if (this.phase !== Phase.SOLAR && !player.isMarsBot) {
       this.grantPlacementBonuses(player, space, coveringExistingTile);
       this.grantTilePlacementBonuses(player, space, arcadianCommunityBonus);
 

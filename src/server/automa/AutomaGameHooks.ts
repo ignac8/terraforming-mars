@@ -68,11 +68,6 @@ export class AutomaGameHooks {
 
   // ---- Tiles and global parameters ----
 
-  /** True when `player` gets the bonuses of the tiles it places. MarsBot gains M€ for them instead (rulebook A, p.9). */
-  public shouldGrantPlacementBonuses(player: IPlayer): boolean {
-    return !player.isMarsBot;
-  }
-
   /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
   public handleTilePlaced(player: IPlayer, space: Space): void {
     if (player.isMarsBot) {
