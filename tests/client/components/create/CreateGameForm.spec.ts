@@ -109,7 +109,7 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
-    for (const id of ['allOfficialExpansions', 'ares', 'themoon', 'WGT']) {
+    for (const id of ['ares', 'themoon', 'WGT']) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
     }
     expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
@@ -340,6 +340,35 @@ describe('CreateGameForm', () => {
         expect(model.expansions[run.expansion]).is.false;
         if (run.expansion === 'prelude') {
           expect(model.twoCorpsVariant).is.false;
+        }
+      } finally {
+        playable.splice(0, playable.length, ...original);
+      }
+    });
+  }
+
+  for (const run of [
+    {title: 'locks All while MarsBot holds an official expansion off', blocked: true},
+    {title: 'leaves All to the player once MarsBot plays with every official expansion', blocked: false},
+  ] as const) {
+    it(run.title, async () => {
+      const playable = MARSBOT_EXPANSIONS as Array<Expansion>;
+      const original = [...playable];
+      const official: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
+      playable.push(...official.filter((expansion) => expansion !== 'turmoil' || !run.blocked));
+      try {
+        const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+        const model = wrapper.vm as unknown as CreateGameModel;
+        model.playersCount = 1;
+        model.expansions.venus = true;
+        await wrapper.vm.$nextTick();
+        await wrapper.find('#automa-checkbox').setValue(true);
+        const all = wrapper.get<HTMLInputElement>('#allOfficialExpansions-checkbox');
+        expect(all.element.disabled).eq(run.blocked);
+        if (!run.blocked) {
+          await all.setValue(true);
+          expect(official.filter((expansion) => !model.expansions[expansion])).deep.eq([]);
+          expect(wrapper.vm.newGameConfig.solarPhaseOption).is.false;
         }
       } finally {
         playable.splice(0, playable.length, ...original);
