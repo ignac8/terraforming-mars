@@ -45,6 +45,7 @@ export class AutomaGameSetup {
       if (game.turmoil !== undefined) {
         marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - game.gameOptions.automaTurmoilTRReduction);
         game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+        game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
         for (let i = 0; i < game.gameOptions.automaTurmoilSetupDelegates; i++) {
           const party = game.pickByDiscardedCard(game.turmoil.parties);
           game.turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
