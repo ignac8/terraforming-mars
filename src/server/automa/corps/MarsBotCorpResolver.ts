@@ -48,12 +48,12 @@ export class MarsBotCorpResolver {
    * untouched, for the final greenery move after the game has ended.
    */
   public static onTrackAdvanced(marsBot: MarsBot, trackIndex: number, position: number, corpCubesOnly: boolean = false): boolean {
-    const cube = marsBot.hasCubeAt(trackIndex, position);
-    if (cube === undefined) {
+    const key = MarsBotCorpTrackCubes.key(trackIndex, position);
+    if (!marsBot.trackCubePositions.has(key)) {
       return false;
     }
-    const firstVisit = !marsBot.isCubeTriggered(trackIndex, position);
-    marsBot.markCubeTriggered(trackIndex, position);
+    const firstVisit = !marsBot.triggeredCubePositions.has(key);
+    marsBot.triggeredCubePositions.add(key);
 
     // Only the corp's own cubes reach its handler. The colony and trade fleet cubes below are
     // rule cubes that sit on the same tracks.
@@ -69,7 +69,7 @@ export class MarsBotCorpResolver {
 
     // Colony cubes (modular Pioneer and Constructor), set by `AutomaGameSetup`, cost 5 M€ and build a colony
     // on a random eligible tile (rulebook C, p.14)
-    if (marsBot.hasColonyCubes && marsBot.colonyCubePositions.has(MarsBotCorpTrackCubes.key(trackIndex, position))) {
+    if (marsBot.colonyCubePositions.has(key)) {
       const cost = 5;
       marsBot.megacredits = Math.max(0, marsBot.megacredits - cost);
       marsBot.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(cost));
@@ -80,9 +80,7 @@ export class MarsBotCorpResolver {
     }
 
     // 2nd Trade Fleet cube (Colonies, rulebook C, p.4 and p.6): unlock when the Energy track reaches the cube
-    if (marsBot.tradeFleetCubeKey !== undefined &&
-        marsBot.tradeFleetCubeKey === MarsBotCorpTrackCubes.key(trackIndex, position) &&
-        !marsBot.hasSecondTradeFleet) {
+    if (marsBot.tradeFleetCubeKey === key && !marsBot.hasSecondTradeFleet) {
       marsBot.hasSecondTradeFleet = true;
       marsBot.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
     }

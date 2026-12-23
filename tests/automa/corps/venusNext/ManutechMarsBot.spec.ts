@@ -65,8 +65,8 @@ describe('ManutechMarsBot', () => {
 
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MANUTECH)!);
 
-    expect(marsBot.hasCubeAt(7, 5)?.cubeType).to.eq('black');
-    expect(marsBot.hasCubeAt(7, 12)?.cubeType).to.eq('black');
+    expect(marsBot.trackCubePositions.get('7:5')?.cubeType).to.eq('black');
+    expect(marsBot.trackCubePositions.get('7:12')?.cubeType).to.eq('black');
   });
 
   it('advances the Venus track one more space when it reaches #5', () => {
@@ -102,7 +102,7 @@ describe('ManutechMarsBot', () => {
     state.trackCubePositions = state.trackCubePositions!.filter((c) => c.trackIndex !== 7);
 
     const restored = Game.deserialize(serialized).automaHooks!.marsBot;
-    expect(restored.hasCubeAt(7, 5)).is.undefined;
+    expect(restored.trackCubePositions.get('7:5')).is.undefined;
     restored.marsBotBoard.tracks[7].position = 4;
     restored.advanceTrack(7);
 

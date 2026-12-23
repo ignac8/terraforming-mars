@@ -58,8 +58,8 @@ describe('HelionMarsBot', () => {
     const corp = MarsBotCorps.get(CardName.HELION)!;
     marsBot.setCorpAndSetup(corp);
     expect(marsBot.trackCubePositions.size).to.eq(12);
-    expect(marsBot.hasCubeAt(0, 6)).to.not.be.undefined;
-    expect(marsBot.hasCubeAt(5, 3)).to.not.be.undefined;
+    expect(marsBot.trackCubePositions.get('0:6')).to.not.be.undefined;
+    expect(marsBot.trackCubePositions.get('5:3')).to.not.be.undefined;
   });
 
   it('reports its cubes to the client on the same track indexes as the tracks', () => {

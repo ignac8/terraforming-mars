@@ -202,7 +202,7 @@ describe('AridorMarsBot', () => {
       it('puts a cube on a Jovian or city track space: ' + JSON.stringify({boardName: run.boardName, ...cube}), () => {
         const marsBot = setUpAridor(run.boardName);
 
-        const cubeType = marsBot.hasCubeAt(cube.trackIndex, cube.position)?.cubeType;
+        const cubeType = marsBot.trackCubePositions.get(`${cube.trackIndex}:${cube.position}`)?.cubeType;
         expect(cubeType, `track ${cube.trackIndex} #${cube.position}`).to.eq(cube.cubeType);
       });
     }
@@ -222,7 +222,7 @@ describe('AridorMarsBot', () => {
     const marsBot = setUpAridor(BoardName.HELLAS);
     const event = marsBot.marsBotBoard.tracks[TRACK.event].position;
 
-    expect(marsBot.hasCubeAt(4, 6)).is.undefined;
+    expect(marsBot.trackCubePositions.get('4:6')).is.undefined;
     MarsBotCorpResolver.onTrackAdvanced(marsBot, 4, 6);
     expect(marsBot.marsBotBoard.tracks[TRACK.event].position).to.eq(event);
   });
@@ -236,8 +236,8 @@ describe('AridorMarsBot', () => {
 
     const restored = getMarsBot(Game.deserialize(serialized));
 
-    expect(restored.hasCubeAt(4, 6)?.cubeType).to.eq('white');
-    expect(restored.hasCubeAt(3, 6)).is.undefined;
+    expect(restored.trackCubePositions.get('4:6')?.cubeType).to.eq('white');
+    expect(restored.trackCubePositions.get('3:6')).is.undefined;
   });
 
   it('corp name is Aridor', () => {

@@ -1,12 +1,14 @@
+import {DifficultyLevel} from '../common/automa/AutomaTypes';
+import {BonusCardName} from '../common/automa/BonusCardName';
+import {CardName} from '../common/cards/CardName';
+import {ColonyName} from '../common/colonies/ColonyName';
 import {Phase} from '../common/Phase';
 import {SerializedRandom} from '../common/utils/Random';
+import {MarsBotTrackCube} from './automa/MarsBotCorpTypes';
 import {SerializedClaimedMilestone} from './milestones/ClaimedMilestone';
 import {SerializedFundedAward} from './awards/FundedAward';
 import {DeferredAction} from './deferredActions/DeferredAction';
 import {SerializedColony} from './SerializedColony';
-import {CubeType} from '../common/automa/AutomaTypes';
-import {BonusCardName} from '../common/automa/BonusCardName';
-import {CardName} from '../common/cards/CardName';
 import {SerializedPlayer} from './SerializedPlayer';
 import {SerializedTurmoil} from './turmoil/SerializedTurmoil';
 import {PlayerId, GameId, SpectatorId, SpaceId} from '../common/Types';
@@ -29,6 +31,7 @@ import {RewindRequestLimits, SerializedRewindVote} from './rewind/tableState';
 export type SerializedGame = {
     activePlayer: PlayerId;
     aresData?: AresData;
+    automaState?: SerializedAutomaState;
     awards: Array<AwardName>;
     beholdTheEmperor?: boolean;
     board: SerializedBoard;
@@ -95,59 +98,58 @@ export type SerializedGame = {
     underworldData: UnderworldData;
     venusScaleLevel: number;
     verminInEffect: boolean;
-
-    // Automa
-    automaState?: SerializedAutomaState;
 }
 
+/** MarsBot's part of a save. The optional fields are left out while they are empty, or missing in older saves. */
 export type SerializedAutomaState = {
+    /** How far each track has advanced, in board order. */
     trackPositions: Array<number>;
+    /** The spaces each track regressed from and has not advanced back onto, in board order. */
     trackRegressedPositions: Array<Array<number>>;
     megacredits: number;
     goesFirst: boolean;
-    difficulty: 'easy' | 'normal' | 'hard' | 'brutal';
+    difficulty: DifficultyLevel;
     /** Saves made before BonusCardName hold bonus cards here by legacy id. */
     actionDeckCardNames: Array<string>;
     /** Saves made before BonusCardName hold bonus cards here by name with an ':automa' suffix. */
     bonusDeck: SerializedDeck<BonusCardName | CardName>;
-    neuralInstanceSpaceId: string | undefined;
-    playedProjectCardNames: Array<string>;
-    /** The last generation whose Hard mode first-turn milestone check has run; older saves lack it. */
-    firstTurnCheckedGeneration?: number;
-    /** Whether the corp's before-action-phase box waits for the player's preludes; older saves lack it. */
-    beforeActionPhasePending?: boolean;
+    playedProjectCardNames: Array<CardName>;
     marsBotPlayerId: string;
-    // Corporation framework
-    corpId?: string;
-    /** The corporation the bot will play, during the initial draft and until the player has played theirs. */
-    revealedCorpId?: CardName;
-    trackCubePositions?: Array<{trackIndex: number, position: number, cubeType: CubeType}>;
-    triggeredCubePositions?: Array<string>;
-    corpSpecificState?: Record<string, unknown>;
-    floaters?: number;
-    vpByGeneration?: Array<number>;
-    /** The bot player's terraform rating; older saves lack it and keep the starting value. */
+    /** The terraform rating of MarsBot's player, which isn't serialized with the other players. */
     terraformRating?: number;
-    /** The bot player's global parameter steps; older saves lack them and keep zeros. */
+    /** The global parameter steps of MarsBot's player. */
     globalParameterSteps?: Partial<Record<GlobalParameter, number>>;
-    temperatureRaises?: number;
-    destroyedBonusCards?: number;
+    corpId?: CardName;
+    /** The corporation MarsBot will play, during the initial draft and until the player has played theirs. */
+    revealedCorpId?: CardName;
+    beforeActionPhasePending?: boolean;
+    corpSpecificState?: Record<string, number>;
+    /** The cubes on the tracks. */
+    trackCubePositions?: Array<MarsBotTrackCube>;
+    /** The cubes the tracks have reached, by `MarsBotCorpTrackCubes.key`. */
+    triggeredCubePositions?: Array<string>;
+    /** The cubes that cost M€ and build a colony, by `MarsBotCorpTrackCubes.key`. */
     colonyCubePositions?: Array<string>;
-    hasSecondTradeFleet?: boolean;
-    /** The "trackIndex:position" of the 2nd Trade Fleet cube; older saves lack it and have it on Event 9 or Energy 9. */
+    /** The `MarsBotCorpTrackCubes.key` of the 2nd Trade Fleet cube. Older saves lack it and have it on Event 9 or Energy 9. */
     tradeFleetCubeKey?: string;
-    shippingBoard?: Record<string, number>;
-    /** Spaces holding one of the bot's player markers (Settlers) and no tile yet. */
-    markerSpaceIds?: Array<SpaceId>;
-    /** The hand the bot passes on next in the initial or the prelude draft. Absent outside of them. */
+    destroyedBonusCards?: number;
+    firstTurnCheckedGeneration?: number;
+    /** The hand MarsBot passes on next in a draft. Absent outside of one. */
     draftHand?: Array<CardName>;
-    /** The cards the bot has picked so far in the initial or the prelude draft. Absent outside of them. */
+    /** The cards MarsBot has drafted so far. Absent once its action deck is built from them. */
     draftedCards?: Array<CardName>;
+    floaters?: number;
+    hasSecondTradeFleet?: boolean;
+    markerSpaceIds?: Array<SpaceId>;
+    neuralInstanceSpaceId?: SpaceId;
+    shippingBoard?: Partial<Record<ColonyName, number>>;
+    temperatureRaises?: number;
+    vpByGeneration?: Array<number>;
 
-    // Older saved games hold megacredits and floaters under these names.
+    // Older saves hold megacredits and floaters under these names.
     mcSupply?: number;
     floaterCount?: number;
-    // Older saved games hold the bonus deck as these two piles, bonus cards by id and project cards by name.
+    // Older saves hold the bonus deck as these two piles, bonus cards by id and project cards by name.
     bonusDeckDrawPile?: Array<string>;
     bonusDeckDiscardPile?: Array<string>;
 }

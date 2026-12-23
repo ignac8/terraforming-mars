@@ -46,16 +46,6 @@ export class MarsBotMilestoneAwardEval {
   }
 
   /**
-   * MarsBot's score in `award`.
-   *
-   * The award's own MarsBot rule decides when it has one (`marsBotScore`). Otherwise the award runs
-   * against MarsBot's player, whose tag counts and production come from its tracks.
-   */
-  public awardScore(award: IAward): number {
-    return award.marsBotScore?.(this.marsBot) ?? award.getScore(this.marsBot.player);
-  }
-
-  /**
    * The player's score in `award` as MarsBot compares it with its own.
    *
    * For Thermalist and Miner MarsBot considers the player's resources plus their production (rulebook A, p.8).

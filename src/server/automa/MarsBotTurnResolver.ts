@@ -140,7 +140,7 @@ export class MarsBotTurnResolver {
       return false;
     }
     if (this.advanceTrack(trackIndex)) {
-      this.onTagAdvance(tag);
+      this.notifyTagAdvance(tag);
     }
     return true;
   }
@@ -150,7 +150,7 @@ export class MarsBotTurnResolver {
    *
    * The player's cards in `TAG_ADVANCE_CARDS` see it as if a card with that tag was played.
    */
-  public onTagAdvance(tag: Tag): void {
+  public notifyTagAdvance(tag: Tag): void {
     const names = TAG_ADVANCE_CARDS[tag] ?? [];
     const effectCards = this.marsBot.humanPlayer.playedCards.filter((card) => names.includes(card.name));
     if (effectCards.length > 0) {

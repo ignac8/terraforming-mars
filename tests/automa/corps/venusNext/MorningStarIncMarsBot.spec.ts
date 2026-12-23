@@ -44,14 +44,14 @@ describe('MorningStarIncMarsBot', () => {
     it('places credit cubes on the Venus track: ' + JSON.stringify({position}), () => {
       const {marsBot} = createVenusAutomaGame();
       marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MORNING_STAR_INC)!);
-      expect(marsBot.hasCubeAt(7, position)?.cubeType, `Venus ${position}`).to.eq('credit');
+      expect(marsBot.trackCubePositions.get(`7:${position}`)?.cubeType, `Venus ${position}`).to.eq('credit');
     });
   }
 
   it('places no credit cube on Venus #10', () => {
     const {marsBot} = createVenusAutomaGame();
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.MORNING_STAR_INC)!);
-    expect(marsBot.hasCubeAt(7, 10)).to.be.undefined;
+    expect(marsBot.trackCubePositions.get('7:10')).to.be.undefined;
   });
 
   it('pays 5 M€, a silver resource cube, when the Venus track reaches a credit cube', () => {

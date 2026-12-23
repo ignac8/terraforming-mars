@@ -69,7 +69,7 @@ describe('MarsBot serialization roundtrip', () => {
     mb2.corp = mb.corp;
     mb2.restoreState(state);
 
-    const restored = mb2.hasCubeAt(1, 5);
+    const restored = mb2.trackCubePositions.get('1:5');
     expect(restored).to.not.be.undefined;
     expect(restored!.cubeType).to.eq('black');
   });

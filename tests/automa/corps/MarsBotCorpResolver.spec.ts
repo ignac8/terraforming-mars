@@ -62,10 +62,10 @@ describe('MarsBotCorpResolver', () => {
       MarsBotCorpResolver.setupCorp(corp, marsBot);
 
       expect(marsBot.trackCubePositions.size).to.eq(2);
-      expect(marsBot.hasCubeAt(0, 5)).to.not.be.undefined;
-      expect(marsBot.hasCubeAt(0, 5)!.cubeType).to.eq('white');
-      expect(marsBot.hasCubeAt(2, 10)).to.not.be.undefined;
-      expect(marsBot.hasCubeAt(2, 10)!.cubeType).to.eq('black');
+      expect(marsBot.trackCubePositions.get('0:5')).to.not.be.undefined;
+      expect(marsBot.trackCubePositions.get('0:5')!.cubeType).to.eq('white');
+      expect(marsBot.trackCubePositions.get('2:10')).to.not.be.undefined;
+      expect(marsBot.trackCubePositions.get('2:10')!.cubeType).to.eq('black');
     });
 
     it('calls corp setup resolve', () => {
@@ -217,7 +217,7 @@ describe('MarsBotCorpResolver', () => {
       expect(marsBot2.corp).to.not.be.undefined;
       expect(marsBot2.corp!.name).to.eq(CardName.ECOLINE);
       expect(marsBot2.trackCubePositions.size).to.eq(1);
-      expect(marsBot2.hasCubeAt(1, 7)).to.not.be.undefined;
+      expect(marsBot2.trackCubePositions.get('1:7')).to.not.be.undefined;
       expect(marsBot2.triggeredCubePositions.has('1:7')).to.be.true;
     });
 

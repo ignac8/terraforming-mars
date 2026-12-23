@@ -17,7 +17,6 @@ function registerColonyCube(marsBot: MarsBot, trackIndex: number, position: numb
   const key = `${trackIndex}:${position}`;
   marsBot.trackCubePositions.set(key, {trackIndex, position, cubeType: 'black'});
   marsBot.colonyCubePositions.add(key);
-  marsBot.hasColonyCubes = true;
 }
 
 describe('ColonyCubeTrigger', () => {

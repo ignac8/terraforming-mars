@@ -173,7 +173,6 @@ export class AutomaGameSetup {
       }
     }
 
-    marsBot.hasColonyCubes = true;
     marsBot.colonyCubePositions = new Set(cubePositions.map((c) => MarsBotCorpTrackCubes.key(c.trackIndex, c.position)));
     game.log('MarsBot: colony cubes placed on tracks');
   }

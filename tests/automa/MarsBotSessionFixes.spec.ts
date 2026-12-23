@@ -364,7 +364,6 @@ describe('MarsBotSessionFixes', () => {
     marsBot.neuralInstanceSpace = landSpace;
 
     marsBot.colonyCubePositions = new Set(['1:7', '1:10', '4:8']);
-    marsBot.hasColonyCubes = true;
 
     // Set corp state (simulate Rulebook B)
     marsBot.corp = MarsBotCorps.get(CardName.CREDICOR);
@@ -397,7 +396,6 @@ describe('MarsBotSessionFixes', () => {
     expect(rm.neuralInstanceSpace?.id).to.eq(landSpace.id);
     expect(rm.colonyCubePositions.size).to.eq(3);
     expect(rm.colonyCubePositions.has('1:7')).to.eq(true);
-    expect(rm.hasColonyCubes).to.eq(true);
     if (marsBot.corp) {
       expect(rm.corp?.name).to.eq(marsBot.corp.name);
       expect(rm.trackCubePositions.has('0:5')).to.eq(true);
@@ -1012,7 +1010,7 @@ describe('MarsBotVenusNext', () => {
       }
     }
 
-    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Visionary())).to.eq(2);
+    expect(marsBot.awardValue(new Visionary())).to.eq(2);
   });
 
   it('Visionary award uses lowest track without Venus', () => {
@@ -1024,7 +1022,7 @@ describe('MarsBotVenusNext', () => {
       }
     }
 
-    expect(new MarsBotMilestoneAwardEval(marsBot).awardScore(new Visionary())).to.eq(2);
+    expect(marsBot.awardValue(new Visionary())).to.eq(2);
   });
 
   it('Visionary Corporate Competition excludes Venus track', () => {

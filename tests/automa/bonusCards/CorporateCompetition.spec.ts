@@ -318,7 +318,6 @@ describe('CorporateCompetition', () => {
     game.fundAward(human, game.awards.find((a) => a.name === 'Miner')!);
     // A colony cube on space track #7, where Miner's helper takes the tracker
     const key = MarsBotCorpTrackCubes.key(1, 7);
-    marsBot.hasColonyCubes = true;
     marsBot.colonyCubePositions = new Set([key]);
     marsBot.trackCubePositions.set(key, {trackIndex: 1, position: 7, cubeType: 'black'});
     marsBot.marsBotBoard.tracks[1].position = 6;
