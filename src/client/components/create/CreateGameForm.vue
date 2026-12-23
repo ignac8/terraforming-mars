@@ -230,7 +230,7 @@
               <span v-i18n>Show timers</span>
             </label>
 
-            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox" :disabled="automa">
+            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox">
             <label for="escapevelocity-checkbox">
               <div class="create-game-expansion-icon expansion-icon-escape-velocity"></div>
               <span v-i18n>Escape Velocity</span>&nbsp;<a :href="wikiUrls.escapeVelocity" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -650,7 +650,13 @@ type FormModel = {
   loggedInUser: ProfileUser | undefined;
   /** True when this server has Require Login turned on. */
   requireLoginEnabled: boolean;
+  /** What ticking MarsBot changed, as it was before. Undefined when there is nothing to bring back. */
+  beforeMarsBot: BeforeMarsBot | undefined;
 };
+
+type BeforeMarsBot = Pick<CreateGameModel,
+  'boards' | 'expansions' | 'solarPhaseOption' | 'politicalAgendasExtension' | 'soloTR' |
+  'fastModeOption' | 'twoCorpsVariant' | 'altVenusBoard' | 'requiresVenusTrackCompletion'>;
 
 const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
 
@@ -666,6 +672,7 @@ export default defineComponent({
       showFanExpansions: true,
       loggedInUser: undefined,
       requireLoginEnabled: false,
+      beforeMarsBot: undefined,
     };
   },
   components: {
@@ -726,8 +733,24 @@ export default defineComponent({
       }
     },
     automa(value: boolean) {
+      // Loaded settings stand on their own: nothing is remembered or brought back while loading.
       if (value) {
+        if (!this.uploading) {
+          this.beforeMarsBot = {
+            boards: [...this.boards],
+            expansions: {...this.expansions},
+            solarPhaseOption: this.solarPhaseOption,
+            politicalAgendasExtension: this.politicalAgendasExtension,
+            soloTR: this.soloTR,
+            fastModeOption: this.fastModeOption,
+            twoCorpsVariant: this.twoCorpsVariant,
+            altVenusBoard: this.altVenusBoard,
+            requiresVenusTrackCompletion: this.requiresVenusTrackCompletion,
+          };
+        }
         this.applyMarsBotLimits();
+      } else {
+        this.restoreBeforeMarsBot();
       }
     },
     'experiment.auth': function(value: boolean) {
@@ -910,6 +933,7 @@ export default defineComponent({
         this.uploading = false;
         throw e;
       }
+      this.beforeMarsBot = undefined;
       if (this.hasFanSettings) {
         this.showFanExpansions = true;
       }
@@ -942,6 +966,7 @@ export default defineComponent({
         preludeToggled: false,
         uploading: false,
         showFanExpansions: true,
+        beforeMarsBot: undefined,
       });
     },
     async downloadSettings() {
@@ -1047,12 +1072,26 @@ export default defineComponent({
         this.expansions[expansion] = MARSBOT_EXPANSIONS.includes(expansion);
       }
       this.solarPhaseOption = false;
-      this.escapeVelocityMode = false;
       this.soloTR = false;
       this.fastModeOption = false;
       this.twoCorpsVariant = false;
       this.altVenusBoard = false;
       this.requiresVenusTrackCompletion = false;
+    },
+    /** Brings back what ticking MarsBot changed. */
+    restoreBeforeMarsBot() {
+      if (this.beforeMarsBot === undefined) {
+        return;
+      }
+      const {solarPhaseOption, ...before} = this.beforeMarsBot;
+      this.beforeMarsBot = undefined;
+      // As in `applySettings`, keeps the expansion watchers from changing other settings.
+      this.uploading = true;
+      Object.assign(this, before);
+      nextTick(() => {
+        this.solarPhaseOption = solarPhaseOption;
+        this.uploading = false;
+      });
     },
     getPlayerCubeColorClass(color: Color): string {
       return playerColorClass(color, 'bg');
