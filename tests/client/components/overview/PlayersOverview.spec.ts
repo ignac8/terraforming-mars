@@ -109,10 +109,11 @@ describe('PlayersOverview', () => {
   for (const run of [
     {showVP: 'all', phase: Phase.ACTION, spectator: false, expected: true},
     {showVP: 'all', phase: Phase.ACTION, spectator: true, expected: true},
-    {showVP: 'yours', phase: Phase.ACTION, spectator: false, expected: false},
-    {showVP: 'yours', phase: Phase.ACTION, spectator: true, expected: false},
+    {showVP: 'yours', phase: Phase.ACTION, spectator: false, expected: true},
+    {showVP: 'yours', phase: Phase.ACTION, spectator: true, expected: true},
     {showVP: 'none', phase: Phase.ACTION, spectator: false, expected: false},
-    {showVP: 'yours', phase: Phase.END, spectator: false, expected: true},
+    {showVP: 'none', phase: Phase.ACTION, spectator: true, expected: false},
+    {showVP: 'none', phase: Phase.END, spectator: false, expected: true},
     {showVP: 'none', phase: Phase.END, spectator: true, expected: true},
   ] as const) {
     it('shows MarsBot\'s VP ' + JSON.stringify(run), () => {
