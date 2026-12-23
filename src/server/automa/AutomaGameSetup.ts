@@ -37,6 +37,7 @@ export class AutomaGameSetup {
         // Turmoil takes 10 off MarsBot's starting TR (rulebook C, p.6).
         marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - 10);
         game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+        game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
       }
       marsBot.actionDeck.buildInitial();
     }
