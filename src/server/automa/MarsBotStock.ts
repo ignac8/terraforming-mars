@@ -57,6 +57,54 @@ export class MarsBotStock extends Stock {
     this.lose(resource, qty, theft, (stolen) => thief.stock.add(resource, stolen));
   }
 
+  /** Gets the most plants one source holds: the M€ supply, the corporation card or the colony storage area. */
+  public mostPlantsInOneSource(): number {
+    return Math.max(this.marsBot.megacredits, this.plantsOnCard(Resource.PLANTS), this.stored(Resource.PLANTS));
+  }
+
+  /**
+   * `thief` steals `qty` plants from a source that holds them all, never from several (Special Permit).
+   *
+   * The human picks when more than one source does.
+   */
+  public stealPlantsFromOneSource(qty: number, thief: IPlayer): void {
+    const storage = COLONY_STORAGE_FOR_RESOURCE[Resource.PLANTS];
+    const sources = [
+      {
+        held: this.plantsOnCard(Resource.PLANTS),
+        title: message('Steal ${0} plants from MarsBot\'s corporation card', (b) => b.number(qty)),
+        take: () => this.takePlantsFromCard(qty),
+      },
+      {
+        held: this.marsBot.megacredits,
+        title: message('Steal ${0} plants from MarsBot\'s M€ supply', (b) => b.number(qty)),
+        take: () => this.marsBot.loseMc(qty),
+      },
+      {
+        held: this.stored(Resource.PLANTS),
+        title: message('Steal ${0} plants from MarsBot\'s ${1} colony storage', (b) => b.number(qty).string(storage)),
+        take: () => this.marsBot.shippingBoard.spend(storage, qty),
+      },
+    ].filter((source) => source.held >= qty);
+    const steal = (take: () => void) => {
+      take();
+      this.report(Resource.PLANTS, qty, {log: true, from: {player: thief}, stealing: true});
+      thief.stock.add(Resource.PLANTS, qty);
+    };
+
+    if (sources.length === 1) {
+      steal(sources[0].take);
+      return;
+    }
+    this.marsBot.humanPlayer.defer(new OrOptions(
+      ...sources.map((source) => new SelectOption(source.title).andThen(() => {
+        steal(source.take);
+        return undefined;
+      })),
+    ).setTitle(message('Steal ${0} ${1} from ${2}', (b) => b.number(qty).string(Resource.PLANTS).player(this.player))),
+    Priority.BEFORE_OPPONENT_TRIGGER);
+  }
+
   private stored(resource: Resource): number {
     return this.marsBot.shippingBoard.get(COLONY_STORAGE_FOR_RESOURCE[resource]);
   }
@@ -76,14 +124,8 @@ export class MarsBotStock extends Stock {
     options: {log?: boolean, from?: From, stealing?: boolean} | undefined,
     andThen?: (lost: number) => void,
   ): void {
-    const from = options?.from;
     const report = (lost: number) => {
-      if (options?.log === true) {
-        this.logUnitDelta(resource, -lost, /* production*/ false, from, options.stealing);
-      }
-      if (isFromPlayer(from)) {
-        CrashSiteCleanup.resourceHook(this.player, resource, -lost, from.player);
-      }
+      this.report(resource, lost, options);
       andThen?.(lost);
     };
     const fromSupplyAndStorage = () => this.takeFromSupplyAndStorage(resource, wanted, report);
@@ -95,6 +137,17 @@ export class MarsBotStock extends Stock {
       this.choosePlantSource(options?.stealing === true, wanted, fromCard, fromSupplyAndStorage);
     } else {
       fromCard();
+    }
+  }
+
+  /** Logs a loss and tells Crash Site Cleanup who caused it. */
+  private report(resource: Resource, lost: number, options: {log?: boolean, from?: From, stealing?: boolean} | undefined): void {
+    const from = options?.from;
+    if (options?.log === true) {
+      this.logUnitDelta(resource, -lost, /* production*/ false, from, options.stealing);
+    }
+    if (isFromPlayer(from)) {
+      CrashSiteCleanup.resourceHook(this.player, resource, -lost, from.player);
     }
   }
 

@@ -10,6 +10,7 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {Ants} from '@/server/cards/base/Ants';
 import {FloatingRefinery} from '@/server/cards/prelude2/FloatingRefinery';
 import {Predators} from '@/server/cards/base/Predators';
+import {SpecialPermit} from '@/server/cards/prelude2/SpecialPermit';
 import {Tardigrades} from '@/server/cards/base/Tardigrades';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {newProjectCard} from '@/server/createCard';
@@ -143,8 +144,6 @@ describe('Cards that attack MarsBot', () => {
     {cardName: CardName.VIRUS, option: 1, supply: 10, source: 0, expected: {supply: 10, onCard: 0, plants: 0}},
     {cardName: CardName.VIRUS, option: 1, supply: 10, source: 1, expected: {supply: 5, onCard: 2, plants: 0}},
     {cardName: CardName.VIRUS, option: 0, supply: 0, source: undefined, expected: {supply: 0, onCard: 0, plants: 0}},
-    {cardName: CardName.SPECIAL_PERMIT, option: 0, supply: 10, source: 0, expected: {supply: 10, onCard: 0, plants: 2}},
-    {cardName: CardName.SPECIAL_PERMIT, option: 0, supply: 10, source: 1, expected: {supply: 6, onCard: 2, plants: 4}},
   ] as const) {
     it("takes the plants on MarsBot's corporation card or its M€ " + JSON.stringify(run), () => {
       marsBot.megacredits = run.supply;
@@ -162,6 +161,40 @@ describe('Cards that attack MarsBot', () => {
 
       expect(marsBot.megacredits).eq(run.expected.supply);
       expect(marsBot.getCorpState('plantResources')).eq(run.expected.onCard);
+      expect(player.plants).eq(run.expected.plants);
+    });
+  }
+
+  for (const run of [
+    {supply: 2, onCard: 2, stored: 0, source: undefined, expected: {playable: false, supply: 2, onCard: 2, stored: 0, plants: 0}},
+    {supply: 2, onCard: 0, stored: 2, source: undefined, expected: {playable: false, supply: 2, onCard: 0, stored: 2, plants: 0}},
+    {supply: 10, onCard: 2, stored: 0, source: undefined, expected: {playable: true, supply: 6, onCard: 2, stored: 0, plants: 4}},
+    {supply: 1, onCard: 5, stored: 0, source: undefined, expected: {playable: true, supply: 1, onCard: 1, stored: 0, plants: 4}},
+    {supply: 1, onCard: 0, stored: 4, source: undefined, expected: {playable: true, supply: 1, onCard: 0, stored: 0, plants: 4}},
+    {supply: 10, onCard: 4, stored: 0, source: 0, expected: {playable: true, supply: 10, onCard: 0, stored: 0, plants: 4}},
+    {supply: 10, onCard: 4, stored: 0, source: 1, expected: {playable: true, supply: 6, onCard: 4, stored: 0, plants: 4}},
+  ] as const) {
+    it('steals all of Special Permit from one of MarsBot\'s sources ' + JSON.stringify(run), () => {
+      marsBot.megacredits = run.supply;
+      marsBot.setCorpState('plantResources', run.onCard);
+      marsBot.shippingBoard.add(ColonyName.GANYMEDE, run.stored);
+
+      expect(new SpecialPermit().bespokeCanPlay(player)).eq(run.expected.playable);
+      if (run.expected.playable) {
+        play(CardName.SPECIAL_PERMIT);
+        cast(player.popWaitingFor(), OrOptions).options[0].cb();
+        runAllActions(game);
+        const source = player.popWaitingFor();
+        expect(source !== undefined).eq(run.source !== undefined);
+        if (run.source !== undefined) {
+          cast(source, OrOptions).options[run.source].cb();
+          runAllActions(game);
+        }
+      }
+
+      expect(marsBot.megacredits).eq(run.expected.supply);
+      expect(marsBot.getCorpState('plantResources')).eq(run.expected.onCard);
+      expect(marsBot.shippingBoard.get(ColonyName.GANYMEDE)).eq(run.expected.stored);
       expect(player.plants).eq(run.expected.plants);
     });
   }
