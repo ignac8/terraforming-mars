@@ -1,11 +1,24 @@
 import {expect} from 'chai';
+import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {Tag} from '@/common/cards/Tag';
 import {Phase} from '@/common/Phase';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
+import {IPlayer} from '@/server/IPlayer';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {testGame} from '../TestGame';
 import {setTemperature} from '../TestingUtils';
+import {cast, definedOrThrow} from '@/common/utils/utils';
+import {setTrack} from './FakeMarsBot';
+
+function pass(player: IPlayer): void {
+  const options = cast(player.getWaitingFor(), OrOptions).options;
+  const index = options.findIndex((option) => option.title === 'Pass for this generation');
+  player.process({type: 'or', index, response: {type: 'option'}});
+}
 
 /**
  * Plays a game to its end with a human who buys no cards and always passes.
@@ -32,8 +45,7 @@ function playToTheEnd(boardName: BoardName, reloadAt?: number): IGame {
     const player = game.players[0];
     const input = player.getWaitingFor();
     if (input instanceof OrOptions) {
-      const index = input.options.findIndex((option) => option.title === 'Pass for this generation');
-      player.process({type: 'or', index, response: {type: 'option'}});
+      pass(player);
     } else {
       player.process({type: 'card', cards: []});
     }
@@ -42,6 +54,41 @@ function playToTheEnd(boardName: BoardName, reloadAt?: number): IGame {
 }
 
 describe('MarsBotGame', () => {
+  for (const run of [
+    {automaFinalGreeneryNoCorpEffects: false, expected: {greeneries: 1, position: 12, megacredits: 4}},
+    {automaFinalGreeneryNoCorpEffects: true, expected: {greeneries: 1, position: 12, megacredits: 2}},
+  ] as const) {
+    it('ends with a final greenery, ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {
+        automa: true,
+        automaFinalGreeneryNoCorpEffects: run.automaFinalGreeneryNoCorpEffects,
+        skipInitialCardSelection: false,
+      });
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.setCorpAndSetup(definedOrThrow(MarsBotCorps.get(CardName.TERACTOR)));
+      const [human] = game.players;
+      human.process({type: 'initialCards', responses: [
+        {type: 'card', cards: [human.dealtCorporationCards[0].name]},
+        {type: 'card', cards: []},
+      ]});
+
+      // The last generation, with MarsBot out of cards and only the Earth track about to reach a greenery.
+      game.generation = getAutomaMaxGeneration(game.gameOptions.expansions.prelude);
+      marsBot.actionDeck.cards = [];
+      marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
+      setTrack(marsBot, Tag.EARTH, 11);
+      const mc = marsBot.megacredits;
+      pass(human);
+
+      expect(game.phase).eq(Phase.END);
+      expect({
+        greeneries: game.board.getGreeneries(marsBot.player).length,
+        position: marsBot.marsBotBoard.trackPosition(Tag.EARTH),
+        megacredits: marsBot.megacredits - mc,
+      }).deep.eq(run.expected);
+    });
+  }
+
   for (const boardName of [BoardName.THARSIS, BoardName.HELLAS] as const) {
     it('plays to the end, the same with a reload on the way, on ' + boardName, () => {
       const game = playToTheEnd(boardName);

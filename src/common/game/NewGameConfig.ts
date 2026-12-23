@@ -93,5 +93,6 @@ export type NewGameConfig = {
   customMA?: CustomMA;
   automa?: boolean;
   automaCorpOption?: boolean;
+  automaFinalGreeneryNoCorpEffects?: boolean;
   experiment?: ExperimentOptions;
 }
