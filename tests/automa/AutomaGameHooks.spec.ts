@@ -104,7 +104,7 @@ describe('AutomaGameHooks', () => {
     {heat: 4, expected: {human: 0, marsBot: 5}},
     {heat: 5, expected: {human: 5, marsBot: 5}},
     {heat: 6, expected: {human: 5, marsBot: 0}},
-  ]) {
+  ] as const) {
     it('scores an award between the human and MarsBot, ' + JSON.stringify(run), () => {
       human.heat = run.heat;
       game.fundAward(human, new Thermalist());
@@ -117,7 +117,7 @@ describe('AutomaGameHooks', () => {
   for (const run of [
     {prelude: false, expected: 20},
     {prelude: true, expected: 18},
-  ]) {
+  ] as const) {
     it('ends when the last generation starts, ' + JSON.stringify(run), () => {
       [game, human] = testGame(1, {automa: true, expansions: {prelude: run.prelude}});
       game.generation = run.expected - 1;
