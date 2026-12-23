@@ -394,8 +394,8 @@ describe('ApiCreateGame', () => {
       randomMA: RandomMAOptionType.MANUAL,
       customMA: {milestones: ['Terraformer', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']},
       modularMA: true,
-      escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
       twoCorpsVariant: true,
+      soloTR: true,
     };
     await postConfig({...config, automa: true});
     const plain = await createdGame();
@@ -407,11 +407,35 @@ describe('ApiCreateGame', () => {
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
   });
 
+  for (const run of [
+    {automa: false, expected: statusCode.ok},
+    {automa: true, expected: statusCode.badRequest},
+  ] as const) {
+    it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
+      await postConfig({
+        ...newGameConfigForTest(),
+        automa: run.automa,
+        customCorporationsList: [CardName.MONS_INSURANCE],
+        startingCorporations: 1,
+      });
+
+      expect(res.statusCode).eq(run.expected);
+    });
+  }
+
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('MarsBot plays against one player only');
+  });
+
+  it('ignores an automa that is not a boolean', async () => {
+    await postConfig({...twoPlayerConfig, automa: 'yes'});
+
+    const game = await createdGame();
+    expect(game.gameOptions.automa).is.false;
+    expect(game.marsBotPlayer).is.undefined;
   });
 
   it('rejects an empty board list', async () => {

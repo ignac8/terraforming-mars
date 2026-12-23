@@ -49,7 +49,6 @@ export class AutomaGameSetup {
     if (!MARSBOT_BOARD_CHOICES.includes(gameOptions.boardName)) {
       gameOptions.boardName = BoardName.THARSIS;
     }
-    gameOptions.expansions = {...gameOptions.expansions};
     for (const expansion of EXPANSIONS) {
       if (!MARSBOT_EXPANSIONS.includes(expansion)) {
         gameOptions.expansions[expansion] = false;
@@ -65,8 +64,8 @@ export class AutomaGameSetup {
     gameOptions.randomMA = RandomMAOptionType.NONE;
     gameOptions.modularMA = false;
     gameOptions.customMA = undefined;
-    gameOptions.escapeVelocity = undefined;
     gameOptions.twoCorpsVariant = false;
+    gameOptions.soloTR = false;
   }
 
   /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
