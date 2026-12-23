@@ -129,7 +129,7 @@ export class AutomaGameHooks {
   // ---- Global parameter bonuses ----
 
   /**
-   * Pays MarsBot 2 M€ instead of the card on the Venus track (BGG 3358342, 3424237, 3733436).
+   * Pays MarsBot 2 M€ instead of the card on a global parameter track (BGG 3358342, 3424237, 3733436).
    *
    * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
    */
