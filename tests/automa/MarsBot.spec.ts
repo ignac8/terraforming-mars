@@ -519,4 +519,10 @@ describe('MarsBot', () => {
       expect(actual).deep.eq(run.expected);
     });
   }
+
+  it('sends its difficulty to the client', () => {
+    const marsBot = newMarsBot({automaDifficulty: 'hard'});
+
+    expect(marsBot.toModel().difficulty).eq('hard');
+  });
 });

@@ -540,7 +540,7 @@ export class MarsBot implements IMarsBot {
     return {
       name: this.player.name,
       color: this.player.color,
-      difficulty: 'normal',
+      difficulty: this.difficulty,
       tracks: this.marsBotBoard.tracks.map((track) => ({
         tags: track.definition.tags,
         position: track.position,

@@ -135,7 +135,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa ?? false,
-    automaDifficulty: 'normal',
+    automaDifficulty: config.automaDifficulty ?? 'normal',
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,

@@ -40,6 +40,7 @@ export class AutomaGameSetup {
     if (!restoring) {
       game.turmoil?.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
       marsBot.actionDeck.buildInitial();
+      game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(game.gameOptions.automaDifficulty));
     }
     return new AutomaGameHooks(marsBot);
   }
