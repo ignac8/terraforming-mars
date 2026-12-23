@@ -447,23 +447,28 @@ describe('MarsBot', () => {
   }
 
   for (const run of [
-    {difficulty: 'easy', expected: {claimed: 1, megacredits: 16}},
-    {difficulty: 'normal', expected: {claimed: 1, megacredits: 16}},
-    {difficulty: 'hard', expected: {claimed: 2, megacredits: 8}},
-    {difficulty: 'brutal', expected: {claimed: 2, megacredits: 8}},
+    {difficulty: 'easy', claimed: 1, megacredits: 16, expected: {claimed: 1, megacredits: 16}},
+    {difficulty: 'normal', claimed: 1, megacredits: 16, expected: {claimed: 1, megacredits: 16}},
+    {difficulty: 'hard', claimed: 1, megacredits: 16, expected: {claimed: 3, megacredits: 0}},
+    {difficulty: 'brutal', claimed: 1, megacredits: 16, expected: {claimed: 3, megacredits: 0}},
+    {difficulty: 'hard', claimed: 1, megacredits: 7, expected: {claimed: 1, megacredits: 7}},
+    {difficulty: 'hard', claimed: 0, megacredits: 16, expected: {claimed: 0, megacredits: 16}},
   ] as const) {
-    it("claims a milestone on a generation's first turn on Hard and Brutal, " + JSON.stringify(run), () => {
+    it("claims a milestone on each generation's first turn on Hard and Brutal, " + JSON.stringify(run), () => {
       const marsBot = newMarsBot({automaDifficulty: run.difficulty});
-      marsBot.game.claimedMilestones.push({player: marsBot.humanPlayer, milestone: new Gardener()});
+      if (run.claimed === 1) {
+        marsBot.game.claimedMilestones.push({player: marsBot.humanPlayer, milestone: new Gardener()});
+      }
       // MarsBot meets Terraformer and Mayor
       marsBot.raiseTR(35 - marsBot.player.terraformRating);
       marsBot.placeCity();
       marsBot.placeCity();
       marsBot.placeCity();
-      marsBot.megacredits = 16;
+      marsBot.megacredits = run.megacredits;
       marsBot.game.playerIsFinishedTakingActions = () => {};
 
       marsBot.takeTurn();
+      marsBot.game.generation++;
       marsBot.takeTurn();
 
       const actual = {claimed: marsBot.game.claimedMilestones.length, megacredits: marsBot.megacredits};

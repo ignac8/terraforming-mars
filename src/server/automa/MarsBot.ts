@@ -94,7 +94,10 @@ export class MarsBot implements IMarsBot {
     return this.difficulty === 'easy' ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
   }
 
-  /** Plays the bot's next action deck card, or passes when the deck is empty, and ends its turn. */
+  /**
+   * Claims a Hard mode milestone on the generation's first turn, then plays the bot's next action deck
+   * card, or passes when the deck is empty, and ends its turn.
+   */
   public takeTurn(): void {
     if (this.firstTurnCheckedGeneration !== this.game.generation) {
       this.firstTurnCheckedGeneration = this.game.generation;
