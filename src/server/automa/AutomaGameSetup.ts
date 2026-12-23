@@ -1,10 +1,11 @@
-import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
+import {MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
 import {TrackDefinition} from '@/common/automa/AutomaTypes';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {EXPANSIONS} from '@/common/cards/GameModule';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
@@ -51,9 +52,6 @@ export class AutomaGameSetup {
 
   /** Changes every option in `gameOptions` that MarsBot can't play to one it can. */
   public static sanitizeGameOptions(gameOptions: GameOptions): void {
-    if (!MARSBOT_BOARD_CHOICES.includes(gameOptions.boardName)) {
-      gameOptions.boardName = BoardName.THARSIS;
-    }
     for (const expansion of EXPANSIONS) {
       if (!MARSBOT_EXPANSIONS.includes(expansion)) {
         gameOptions.expansions[expansion] = false;
@@ -68,6 +66,10 @@ export class AutomaGameSetup {
     gameOptions.preludeDraftVariant = false;
     gameOptions.twoCorpsVariant = false;
     gameOptions.soloTR = false;
+    // MarsBot would follow the Milestones & Awards expansion's rules with the map's own milestones and awards.
+    if (gameOptions.randomMA === RandomMAOptionType.NONE) {
+      gameOptions.modularMA = false;
+    }
   }
 
   /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
