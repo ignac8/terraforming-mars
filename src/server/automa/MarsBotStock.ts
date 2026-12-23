@@ -57,39 +57,39 @@ export class MarsBotStock extends Stock {
     this.lose(resource, qty, theft, (stolen) => thief.stock.add(resource, stolen));
   }
 
-  /** Gets the most plants one source holds: the M€ supply, the corporation card or the colony storage area. */
-  public mostPlantsInOneSource(): number {
-    return Math.max(this.marsBot.megacredits, this.plantsOnCard(Resource.PLANTS), this.stored(Resource.PLANTS));
+  /** Gets the most of `resource` one source holds: the M€ supply, the corporation card or the colony storage area. */
+  public mostInOneSource(resource: Resource): number {
+    return Math.max(this.marsBot.megacredits, this.plantsOnCard(resource), this.stored(resource));
   }
 
   /**
-   * `thief` steals `qty` plants from a source that holds them all, never from several (Special Permit).
+   * `thief` steals `qty` of `resource` from a source that holds it all, never from several (Special Permit, Air Raid).
    *
    * The human picks when more than one source does.
    */
-  public stealPlantsFromOneSource(qty: number, thief: IPlayer): void {
-    const storage = COLONY_STORAGE_FOR_RESOURCE[Resource.PLANTS];
+  public stealFromOneSource(resource: Resource, qty: number, thief: IPlayer): void {
+    const storage = COLONY_STORAGE_FOR_RESOURCE[resource];
     const sources = [
       {
-        held: this.plantsOnCard(Resource.PLANTS),
+        held: this.plantsOnCard(resource),
         title: message('Steal ${0} plants from MarsBot\'s corporation card', (b) => b.number(qty)),
         take: () => this.takePlantsFromCard(qty),
       },
       {
         held: this.marsBot.megacredits,
-        title: message('Steal ${0} plants from MarsBot\'s M€ supply', (b) => b.number(qty)),
+        title: message('Steal ${0} ${1} from MarsBot\'s M€ supply', (b) => b.number(qty).string(resource)),
         take: () => this.marsBot.loseMc(qty),
       },
       {
-        held: this.stored(Resource.PLANTS),
-        title: message('Steal ${0} plants from MarsBot\'s ${1} colony storage', (b) => b.number(qty).string(storage)),
+        held: this.stored(resource),
+        title: message('Steal ${0} ${1} from MarsBot\'s ${2} colony storage', (b) => b.number(qty).string(resource).string(storage)),
         take: () => this.marsBot.shippingBoard.spend(storage, qty),
       },
     ].filter((source) => source.held >= qty);
     const steal = (take: () => void) => {
       take();
-      this.report(Resource.PLANTS, qty, {log: true, from: {player: thief}, stealing: true});
-      thief.stock.add(Resource.PLANTS, qty);
+      this.report(resource, qty, {log: true, from: {player: thief}, stealing: true});
+      thief.stock.add(resource, qty);
     };
 
     if (sources.length === 1) {
@@ -101,7 +101,7 @@ export class MarsBotStock extends Stock {
         steal(source.take);
         return undefined;
       })),
-    ).setTitle(message('Steal ${0} ${1} from ${2}', (b) => b.number(qty).string(Resource.PLANTS).player(this.player))),
+    ).setTitle(message('Steal ${0} ${1} from ${2}', (b) => b.number(qty).string(resource).player(this.player))),
     Priority.BEFORE_OPPONENT_TRIGGER);
   }
 
