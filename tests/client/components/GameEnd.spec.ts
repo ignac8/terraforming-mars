@@ -66,7 +66,7 @@ describe('GameEnd', () => {
 
   it('adds a MarsBot column with its VP sources', () => {
     const wrapper = mountAutomaGame({
-      detailsCards: [{cardName: 'Neural Instance', victoryPoint: 2}, {cardName: 'MC to VP', victoryPoint: 3}],
+      detailsCards: [{cardName: 'Neural Instance', victoryPoint: 2}, {cardName: 'M€ to VP', victoryPoint: 3}],
       detailsMilestones: [{victoryPoint: 5, message: 'Claimed ${0} milestone', messageArgs: ['Mayor']}],
       detailsAwards: [{victoryPoint: 5, message: '${0} place for ${1} award (funded by ${2})', messageArgs: ['1st', 'Banker', 'blue']}],
     }, {mcPerVP: 8});
@@ -75,7 +75,7 @@ describe('GameEnd', () => {
     const rows = column.findAll('.game-end-column-row').map((row) => row.findAll('div').map((div) => div.text()).join(' '));
     expect(rows).to.deep.eq([
       '2 Neural Instance',
-      '3 MC to VP (8 M€/VP)',
+      '3 M€ to VP (8 M€/VP)',
       ' ',
       '5 Claimed Mayor milestone',
       '5 1st place for Banker award (funded by blue)',

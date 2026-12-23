@@ -464,7 +464,7 @@ export default defineComponent({
     /** What follows the name of one of MarsBot's VP lines: the M€ rate. */
     marsBotVPNote(name: string): string {
       const mcPerVP = this.game.marsBot?.mcPerVP;
-      return name === 'MC to VP' && mcPerVP !== undefined ? ` (${mcPerVP} M€/VP)` : '';
+      return name === 'M€ to VP' && mcPerVP !== undefined ? ` (${mcPerVP} M€/VP)` : '';
     },
     getTimer(p: PublicPlayerModel): string {
       return Timer.toString(p.timer);
