@@ -17,7 +17,7 @@
         <div class="create-game-board-list">
           <div v-for="boardName in group.boards" :key="boardName">
             <input type="checkbox" :value="boardName" :checked="selectedBoards.includes(boardName)" @change="select(boardName, $event)" :id="boardName+'-checkbox'" :disabled="isBoardDisabled?.(boardName)">
-            <label :for="boardName+'-checkbox'" class="expansion-button" :class="{'automa-disabled': isBoardDisabled?.(boardName)}">
+            <label :for="boardName+'-checkbox'" class="expansion-button">
               <span class="create-game-board-hexagon" :class="boardColorClass(boardName)">&#x2B22;</span>
               <span v-i18n>{{ boardNameToString(boardName) }}</span>
               &nbsp;<a :href="boardHref(boardName)" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -186,7 +186,10 @@ function close() {
 .create-game-board-mode {
   display: flex;
   margin-bottom: 12px;
+}
 
+.create-game-board-mode,
+.create-game-board-list {
   // Dimmed, and without the hover highlight, so it reads as unclickable.
   input:disabled + label,
   input:disabled + label:hover {

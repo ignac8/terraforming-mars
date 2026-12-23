@@ -19,48 +19,48 @@
             <h4 v-i18n>Expansions</h4>
 
             <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" :disabled="automa" v-model="allOfficialExpansions">
-            <label for="allOfficialExpansions-checkbox" :class="{'automa-disabled': automa}">
+            <label for="allOfficialExpansions-checkbox">
               <span v-i18n>All</span>
             </label>
 
             <input type="checkbox" name="corporateEra" id="corporateEra-checkbox" :disabled="automa" v-model="expansions.corpera">
-            <label for="corporateEra-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+            <label for="corporateEra-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-CE"></div>
               <span v-i18n>Corporate Era</span>
             </label>
 
             <input type="checkbox" name="prelude" id="prelude-checkbox" :disabled="automa" v-model="expansions.prelude">
-            <label for="prelude-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+            <label for="prelude-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-prelude"></div>
               <span v-i18n>Prelude</span>
             </label>
 
             <input type="checkbox" name="prelude2" id="prelude2-checkbox" :disabled="automa" v-model="expansions.prelude2">
-            <label for="prelude2-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+            <label for="prelude2-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-prelude2"></div>
               <span v-i18n>Prelude 2</span>
             </label>
 
             <input type="checkbox" name="venusNext" id="venusNext-checkbox" :disabled="automa" v-model="expansions.venus">
-            <label for="venusNext-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+            <label for="venusNext-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-venus"></div>
               <span v-i18n>Venus Next</span>
             </label>
 
             <input type="checkbox" name="colonies" id="colonies-checkbox" :disabled="automa" v-model="expansions.colonies">
-            <label for="colonies-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+            <label for="colonies-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-colony"></div>
               <span v-i18n>Colonies</span>
             </label>
 
             <input type="checkbox" name="turmoil" id="turmoil-checkbox" :disabled="automa" v-model="expansions.turmoil">
-            <label for="turmoil-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+            <label for="turmoil-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-turmoil"></div>
               <span v-i18n>Turmoil</span>
             </label>
 
             <input type="checkbox" name="promo" id="promo-checkbox" :disabled="automa" v-model="expansions.promo">
-            <label for="promo-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+            <label for="promo-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-promo"></div>
               <span v-i18n>Promos</span>&nbsp;<a :href="wikiUrls.promo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
@@ -72,7 +72,7 @@
 
             <div class="create-game-fan-expansions" :class="{'create-game-fan-expansions--collapsed': !showFanExpansions}">
               <input type="checkbox" name="ares" id="ares-checkbox" :disabled="automa" v-model="expansions.ares">
-              <label for="ares-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="ares-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-ares"></div>
                 <span v-i18n>Ares</span>&nbsp;<a :href="wikiUrls.ares" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -86,13 +86,13 @@
               </template>
 
               <input type="checkbox" name="community" id="communityCards-checkbox" :disabled="automa" v-model="expansions.community">
-              <label for="communityCards-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="communityCards-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-community"></div>
                 <span v-i18n>Community</span>&nbsp;<a :href="wikiUrls.community" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="themoon" id="themoon-checkbox" :disabled="automa" v-model="expansions.moon">
-              <label for="themoon-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="themoon-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-themoon"></div>
                 <span v-i18n>The Moon</span>&nbsp;<a :href="wikiUrls.moon" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -139,7 +139,7 @@
               </template>
 
               <input type="checkbox" name="pathfinders" id="pathfinders-checkbox" :disabled="automa" v-model="expansions.pathfinders">
-              <label for="pathfinders-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="pathfinders-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-pathfinders"></div>
                 <span v-i18n>Pathfinders</span>&nbsp;<a :href="wikiUrls.pathfinders" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -152,31 +152,31 @@
               </template>
 
               <input type="checkbox" name="ceo" id="ceo-checkbox" :disabled="automa" v-model="expansions.ceo">
-              <label for="ceo-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="ceo-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-ceo"></div>
                 <span v-i18n>CEOs</span>&nbsp;<a :href="wikiUrls.ceo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="starwars" id="starwars-checkbox" :disabled="automa" v-model="expansions.starwars">
-              <label for="starwars-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="starwars-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-starwars"></div>
                 <span v-i18n>Star Wars</span><span> </span>&nbsp;<a :href="wikiUrls.starwars" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="ceo" id="underworld-checkbox" :disabled="automa" v-model="expansions.underworld">
-              <label for="underworld-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="underworld-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-underworld"></div>
                 <span v-i18n>Underworld 2</span><span></span>&nbsp;<a :href="wikiUrls.underworld" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="deltaProject" id="deltaProject-checkbox" :disabled="automa" v-model="expansions.deltaProject">
-              <label for="deltaProject-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="deltaProject-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-deltaproject"></div>
                 <span v-i18n>Delta Project</span>&nbsp;<span title="Alpha — work in progress">(&#945;)</span><span></span>&nbsp;<a :href="wikiUrls.deltaProject" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <input type="checkbox" name="extras" id="extras-checkbox" :disabled="automa" v-model="expansions.extras">
-              <label for="extras-checkbox" class="expansion-button" :class="{'automa-disabled': automa}">
+              <label for="extras-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-extras"></div>
                 <span v-i18n>Extras</span>&nbsp;<a :href="wikiUrls.extras" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -209,7 +209,7 @@
             </template>
 
             <input type="checkbox" v-model="solarPhaseOption" id="WGT-checkbox" :disabled="automa">
-            <label for="WGT-checkbox" :class="{'automa-disabled': automa}">
+            <label for="WGT-checkbox">
               <span v-i18n>World Government Terraforming</span>&nbsp;<a :href="wikiUrls.worldGovernmentTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
 
@@ -231,7 +231,7 @@
             </label>
 
             <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox" :disabled="automa">
-            <label for="escapevelocity-checkbox" :class="{'automa-disabled': automa}">
+            <label for="escapevelocity-checkbox">
               <div class="create-game-expansion-icon expansion-icon-escape-velocity"></div>
               <span v-i18n>Escape Velocity</span>&nbsp;<a :href="wikiUrls.escapeVelocity" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
