@@ -65,7 +65,6 @@ export class MarsBotMilestoneAwardEval {
 
   /** Claims the best milestone MarsBot meets. False when it meets none. */
   public maybeClaimMilestone(): boolean {
-    const marsBot = this.marsBot;
     const best = this.selectMilestone(this.getClaimableMilestones());
     if (best === undefined) {
       return false;
