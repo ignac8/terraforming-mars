@@ -69,8 +69,8 @@ describe('Milestone', () => {
   });
 
   for (const run of [
-    {claimable: true, expected: '2✓'},
-    {claimable: false, expected: '2✗'},
+    {claimable: true, expected: '2 ✓'},
+    {claimable: false, expected: '2'},
   ] as const) {
     it('marks whether the milestone can be claimed ' + JSON.stringify(run), () => {
       const milestone = createMilestone({claimed: false, scores: [{color: 'red', score: 2, claimable: run.claimable}]});
@@ -80,12 +80,17 @@ describe('Milestone', () => {
     });
   }
 
-  it("shows only the mark for MarsBot's score", () => {
-    const milestone = createMilestone({claimed: false, scores: [{color: 'bronze', score: 2, claimable: true}]});
-    const wrapper = mount(Milestone, {...globalConfig, props: {milestone}});
+  for (const run of [
+    {claimable: true, expected: '✓'},
+    {claimable: false, expected: '✗'},
+  ] as const) {
+    it("shows only a mark for MarsBot's score " + JSON.stringify(run), () => {
+      const milestone = createMilestone({claimed: false, scores: [{color: 'bronze', score: 2, claimable: run.claimable}]});
+      const wrapper = mount(Milestone, {...globalConfig, props: {milestone}});
 
-    expect(wrapper.find('.ma-score').text()).eq('✓');
-  });
+      expect(wrapper.find('.ma-score').text()).eq(run.expected);
+    });
+  }
 
   it('shows sorted players scores', () => {
     const milestone = createMilestone({
