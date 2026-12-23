@@ -1,12 +1,10 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
-import {SeededRandom} from '@/common/utils/Random';
 import {cast} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
-import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {newProjectCard} from '@/server/createCard';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
@@ -22,7 +20,7 @@ describe('Cards that attack MarsBot', () => {
 
   beforeEach(() => {
     [game, player] = testGame(1, {automa: true});
-    marsBot = new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
+    marsBot = game.automaHooks!.marsBot;
     marsBot.megacredits = 10;
   });
 
