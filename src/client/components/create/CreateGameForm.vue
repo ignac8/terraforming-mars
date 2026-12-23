@@ -257,7 +257,7 @@
             </label>
 
             <template v-if="expansions.prelude">
-              <input type="checkbox" v-model="twoCorpsVariant" id="twoCorps-checkbox" :disabled="automa">
+              <input type="checkbox" v-model="twoCorpsVariant" id="twoCorps-checkbox" :disabled="automa && isSetByMarsBot('prelude')">
               <label for="twoCorps-checkbox" title="Always gain the Merger Prelude card (will be given post-draft)">
                 <div class="create-game-expansion-icon expansion-icon-prelude"></div>
                 <span v-i18n>Merger</span>&nbsp;<a :href="wikiUrls.merger" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -1065,13 +1065,15 @@ export default defineComponent({
       }
       for (const expansion of EXPANSIONS) {
         if (this.isSetByMarsBot(expansion)) {
-          this.expansions[expansion] = expansion === 'corpera';
+          this.expansions[expansion] = false;
         }
       }
       this.solarPhaseOption = false;
       this.soloTR = false;
       this.fastModeOption = false;
-      this.twoCorpsVariant = false;
+      if (this.isSetByMarsBot('prelude')) {
+        this.twoCorpsVariant = false;
+      }
       this.altVenusBoard = false;
       this.requiresVenusTrackCompletion = false;
       this.politicalAgendasExtension = 'Standard';
@@ -1081,10 +1083,10 @@ export default defineComponent({
     /**
      * True when MarsBot decides whether `expansion` is in the game.
      *
-     * Corporate Era is then on, and an expansion MarsBot can't play with is off.
+     * An expansion MarsBot can't play with is then off.
      */
     isSetByMarsBot(expansion: Expansion): boolean {
-      return expansion === 'corpera' || !MARSBOT_EXPANSIONS.includes(expansion);
+      return !MARSBOT_EXPANSIONS.includes(expansion);
     },
     /**
      * Brings back what ticking MarsBot changed.
@@ -1095,11 +1097,15 @@ export default defineComponent({
       if (this.beforeMarsBot === undefined) {
         return;
       }
-      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, ...before} = this.beforeMarsBot;
+      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, twoCorpsVariant, ...before} = this.beforeMarsBot;
       this.beforeMarsBot = undefined;
       // As in `applySettings`, keeps the expansion watchers from changing other settings.
       this.uploading = true;
       Object.assign(this, before);
+      // Merger comes with Prelude: it was cleared only if MarsBot held Prelude off.
+      if (this.isSetByMarsBot('prelude')) {
+        this.twoCorpsVariant = twoCorpsVariant;
+      }
       if (this.boards.join() === boardsLeft.join()) {
         this.boards = boards;
       }

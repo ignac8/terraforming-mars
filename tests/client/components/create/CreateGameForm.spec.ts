@@ -76,7 +76,6 @@ describe('CreateGameForm', () => {
     });
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
-    model.expansions.corpera = false;
     model.expansions.ares = true;
     model.boards = [BoardName.HELLAS];
     model.solarPhaseOption = true;
@@ -110,13 +109,33 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
-    for (const id of ['allOfficialExpansions', 'corporateEra', 'ares', 'themoon', 'WGT']) {
+    for (const id of ['allOfficialExpansions', 'ares', 'themoon', 'WGT']) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
     }
     expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
     const isBoardDisabled = wrapper.findComponent(BoardSelector).props('isBoardDisabled');
     expect(isBoardDisabled?.(BoardName.HELLAS)).is.true;
     expect(isBoardDisabled?.(BoardName.THARSIS)).is.false;
+  });
+
+  it('leaves Corporate Era to the player', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    await wrapper.find('#corporateEra-checkbox').setValue(false);
+    const expected = {...DEFAULT_EXPANSIONS, corpera: false};
+    expect(wrapper.vm.newGameConfig.expansions).deep.eq(expected);
+
+    wrapper.vm.applySettings(createNewGameConfig({
+      players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+      expansions: expected,
+      solarPhaseOption: false,
+      automa: true,
+    }));
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.newGameConfig.expansions).deep.eq(expected);
   });
 
   for (const run of [
@@ -248,7 +267,7 @@ describe('CreateGameForm', () => {
     {expansion: 'venus', id: 'venusNext', expected: ['WGT', 'altVenusBoard']},
     {expansion: 'colonies', id: 'colonies', expected: ['customColonies']},
     {expansion: 'turmoil', id: 'turmoil', expected: ['politicalAgendas']},
-    {expansion: 'prelude', id: 'prelude', expected: ['twoCorps']},
+    {expansion: 'prelude', id: 'prelude', expected: []},
     {expansion: 'prelude2', id: 'prelude2', expected: []},
   ] as const) {
     it(`leaves ${run.expansion} to the player once MarsBot plays with it`, async () => {
@@ -297,7 +316,8 @@ describe('CreateGameForm', () => {
           expansions: expected,
           solarPhaseOption: false,
           politicalAgendasExtension: 'Standard',
-          twoCorpsVariant: false,
+          // Merger comes with Prelude.
+          twoCorpsVariant: expected.prelude,
           altVenusBoard: false,
           customColoniesList: [],
         });
@@ -308,11 +328,17 @@ describe('CreateGameForm', () => {
         model.automa = true;
         await wrapper.vm.$nextTick();
         expect(model.expansions[run.expansion]).is.true;
+        if (run.expansion === 'prelude') {
+          await wrapper.find('#twoCorps-checkbox').setValue(false);
+        }
         await checkbox.setValue(false);
         model.automa = false;
         await wrapper.vm.$nextTick();
         await wrapper.vm.$nextTick();
         expect(model.expansions[run.expansion]).is.false;
+        if (run.expansion === 'prelude') {
+          expect(model.twoCorpsVariant).is.false;
+        }
       } finally {
         playable.splice(0, playable.length, ...original);
       }
