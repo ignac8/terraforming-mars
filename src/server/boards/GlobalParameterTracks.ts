@@ -113,7 +113,7 @@ export function grantGlobalParameterTrackBonuses(
       }
       break;
     case 'colony':
-      if (!solar) {
+      if (!solar && !player.isMarsBot) {
         player.game.defer(new BuildColony(player));
       }
       break;

@@ -15,7 +15,7 @@ import {Physicist} from '@/server/awards/Physicist';
 import {Manufacturer} from '@/server/awards/modular/Manufacturer';
 import {Minimalist} from '@/server/milestones/amazonisPlanitia/Minimalist';
 import {testGame, TestGameOptions} from '../TestGame';
-import {fakeCard, setOxygenLevel, setTemperature} from '../TestingUtils';
+import {fakeCard, runAllActions, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {fakeMarsBot, setTrack} from './FakeMarsBot';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
 
@@ -171,4 +171,14 @@ describe('MarsBot on Amazonis Planitia', () => {
       expect(awards.map((name) => AutomaGameSetup.supportsAward(name, options))).deep.eq([run.expected, run.expected]);
     });
   }
+
+  it('asks MarsBot for no colony at 16% Venus', () => {
+    const {game, marsBot} = amazonisGame({expansions: {venus: true, colonies: true}});
+    setVenusScaleLevel(game, 14);
+
+    game.increaseVenusScaleLevel(marsBot.player, 1);
+    runAllActions(game);
+
+    expect(marsBot.player.getWaitingFor()).is.undefined;
+  });
 });
