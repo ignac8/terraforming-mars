@@ -64,6 +64,7 @@ const TEMPLATE_INPUT = {
   initialDraft: false,
   preludeDraftVariant: false,
   ceosDraftVariant: false,
+  automa: false,
   randomMA: 'No randomization',
   shuffleMapOption: false,
   randomFirstPlayer: true,
@@ -159,6 +160,7 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   startingPreludes: 4,
   preludeDraftVariant: false,
   ceosDraftVariant: false,
+  automa: false,
 };
 
 const cases: Array<Case> = [

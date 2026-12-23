@@ -16,8 +16,8 @@
         <h3 v-i18n>{{ group.label }}</h3>
         <div class="create-game-board-list">
           <div v-for="boardName in group.boards" :key="boardName">
-            <input type="checkbox" :value="boardName" :checked="selectedBoards.includes(boardName)" @change="select(boardName, $event)" :id="boardName+'-checkbox'">
-            <label :for="boardName+'-checkbox'" class="expansion-button">
+            <input type="checkbox" :value="boardName" :checked="selectedBoards.includes(boardName)" @change="select(boardName, $event)" :id="boardName+'-checkbox'" :disabled="isBoardDisabled?.(boardName)">
+            <label :for="boardName+'-checkbox'" class="expansion-button" :class="{'automa-disabled': isBoardDisabled?.(boardName)}">
               <span class="create-game-board-hexagon" :class="boardColorClass(boardName)">&#x2B22;</span>
               <span v-i18n>{{ boardNameToString(boardName) }}</span>
               &nbsp;<a :href="boardHref(boardName)" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -75,6 +75,8 @@ const props = defineProps<{
   boards: Array<BoardName>;
   /** True when the board's tiles are randomized. */
   shuffleMap: boolean;
+  /** Boards for which this returns true are shown but can't be picked. */
+  isBoardDisabled?: (boardName: BoardName) => boolean;
 }>();
 
 /** Boards currently checked in the popup. */
@@ -146,9 +148,9 @@ function select(boardName: BoardName, event: Event) {
   emit('update:boards', [...selectedBoards.value]);
 }
 
-/** Selects every board in a section, so one of them is picked at random. */
+/** Selects every board in a section that isn't disabled, so one of them is picked at random. */
 function randomSelection(boards: ReadonlyArray<BoardName>) {
-  selectedBoards.value = [...boards];
+  selectedBoards.value = boards.filter((boardName) => props.isBoardDisabled?.(boardName) !== true);
   multiple.value = true;
   emit('update:boards', [...selectedBoards.value]);
 }
