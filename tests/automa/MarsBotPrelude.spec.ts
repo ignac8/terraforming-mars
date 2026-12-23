@@ -9,6 +9,12 @@ import {MarsBotBoard} from '../../src/server/automa/MarsBotBoard';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {MARSBOT_MAX_GENERATION, MARSBOT_MAX_GENERATION_PRELUDE} from '../../src/common/automa/AutomaTypes';
 import {vpLine} from './vpLine';
+import {Phase} from '@/common/Phase';
+import {Payment} from '@/common/inputs/Payment';
+import {cast} from '@/common/utils/utils';
+import {newPrelude} from '@/server/createCard';
+import {SelectCard} from '@/server/inputs/SelectCard';
+import {runAllActions} from '../TestingUtils';
 
 function createAutomaGame(opts: {prelude?: boolean, prelude2?: boolean, difficulty?: 'easy' | 'normal' | 'hard' | 'brutal'} = {}): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -54,6 +60,38 @@ describe('MarsBot Prelude Support', () => {
       expect(marsBot.actionDeck.cards.length).to.eq(7);
     });
   });
+
+  for (const run of [
+    {preludes: [CardName.ALLIED_BANK, CardName.SUPPLIER], headStartActions: 0},
+    {preludes: [CardName.ALLIED_BANK, CardName.HEAD_START], headStartActions: 2},
+  ] as const) {
+    it('gives the human the first action after the preludes, ' + JSON.stringify(run), () => {
+      const {game, human, marsBot} = createAutomaGame();
+      human.popWaitingFor();
+      human.preludeCardsInHand.push(...run.preludes.map((name) => newPrelude(name)!));
+      human.megaCredits = 30;
+      // As with a corporation whose box waits for the preludes
+      marsBot.beforeActionPhasePending = true;
+      game.playerIsFinishedWithResearchPhase(human);
+      for (const name of run.preludes) {
+        cast(human.getWaitingFor(), SelectCard);
+        human.process({type: 'card', cards: [name]});
+        runAllActions(game);
+      }
+      for (let i = 0; i < run.headStartActions; i++) {
+        // The second option is the standard projects.
+        human.process({type: 'or', index: 1, response: {
+          type: 'projectCard', card: CardName.POWER_PLANT_STANDARD_PROJECT, payment: Payment.of({megacredits: 11}),
+        }});
+        runAllActions(game);
+      }
+
+      expect(game.phase).to.eq(Phase.ACTION);
+      expect(game.activePlayer).to.eq(human);
+      expect(marsBot.actionDeck.cards).to.have.length(4);
+      expect(marsBot.beforeActionPhasePending).is.false;
+    });
+  }
 
   describe('Recession removal', () => {
     it('Recession is removed from Prelude deck when automa + Prelude 2', () => {
@@ -155,21 +193,21 @@ describe('MarsBot Prelude Support', () => {
     });
   });
 
-  describe('MC to VP with Prelude', () => {
-    it('MC to VP at gen 15 with Prelude: 1 VP per 3 MC', () => {
+  describe('M€ to VP with Prelude', () => {
+    it('M€ to VP at gen 15 with Prelude: 1 VP per 3 MC', () => {
       const {game, marsBot} = createAutomaGame({prelude: true});
       game.generation = 15;
       marsBot.megacredits = 9;
       const scoring = marsBot.getVictoryPoints();
-      expect(vpLine(scoring, 'MC to VP')).to.eq(3); // 9 / 3 = 3
+      expect(vpLine(scoring, 'M€ to VP')).to.eq(3); // 9 / 3 = 3
     });
 
-    it('MC to VP at gen 17 with Prelude: 1 VP per 1 MC', () => {
+    it('M€ to VP at gen 17 with Prelude: 1 VP per 1 MC', () => {
       const {game, marsBot} = createAutomaGame({prelude: true});
       game.generation = 17;
       marsBot.megacredits = 12;
       const scoring = marsBot.getVictoryPoints();
-      expect(vpLine(scoring, 'MC to VP')).to.eq(12); // 12 / 1 = 12
+      expect(vpLine(scoring, 'M€ to VP')).to.eq(12); // 12 / 1 = 12
     });
 
     it('instant win at gen 18 with Prelude: mcToVP is 0', () => {
@@ -177,7 +215,7 @@ describe('MarsBot Prelude Support', () => {
       game.generation = 18;
       marsBot.megacredits = 100;
       const scoring = marsBot.getVictoryPoints();
-      expect(vpLine(scoring, 'MC to VP')).to.eq(0); // Instant win, no VP calculation
+      expect(vpLine(scoring, 'M€ to VP')).to.eq(0); // Instant win, no VP calculation
     });
 
     it('gen 18 is NOT instant win without Prelude', () => {
@@ -185,7 +223,7 @@ describe('MarsBot Prelude Support', () => {
       game.generation = 18;
       marsBot.megacredits = 8;
       const scoring = marsBot.getVictoryPoints();
-      expect(vpLine(scoring, 'MC to VP')).to.eq(4); // 8 / 2 = 4 (gen 18 = 1 VP per 2 MC)
+      expect(vpLine(scoring, 'M€ to VP')).to.eq(4); // 8 / 2 = 4 (gen 18 = 1 VP per 2 MC)
     });
   });
 });

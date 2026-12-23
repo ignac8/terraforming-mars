@@ -307,7 +307,8 @@ export class Game implements IGame, Logger {
 
   private setFirstPlayer(first: IPlayer) {
     if (!this.isSoloMode()) {
-      this.log('First player this generation is ${0}', (b) => b.player(first));
+      const opener = this.automaHooks?.nextFirstPlayer() ?? first;
+      this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
     this.first = first;
     const e = [...this.players, ...this.players];
@@ -934,12 +935,10 @@ export class Game implements IGame, Logger {
     this.phase = Phase.RESEARCH;
     this.researchedPlayers.clear();
     this.save();
-    const automaDraftHandled = this.automaHooks?.handleResearchPhase() ?? false;
-    if (!automaDraftHandled) {
-      this.players.forEach((player) => {
-        player.runResearchPhase();
-      });
-    }
+    this.automaHooks?.handleResearchPhase();
+    this.players.forEach((player) => {
+      player.runResearchPhase();
+    });
   }
 
   private gotoDraftPhase(): void {
@@ -1091,7 +1090,7 @@ export class Game implements IGame, Logger {
       player.trThisGeneration = 0;
     });
 
-    if (this.gameOptions.draftVariant && this.automaHooks === undefined) {
+    if (this.gameOptions.draftVariant) {
       this.gotoDraftPhase();
     } else {
       this.gotoResearchPhase();
@@ -1369,10 +1368,13 @@ export class Game implements IGame, Logger {
    * If nobody can add a greenery, end the game.
    */
   public /* for testing */ takeNextFinalGreeneryAction(): void {
-    this.automaHooks?.handleFinalGreenery(this.donePlayers);
-    for (const player of this.playersInGenerationOrder) {
+    for (const player of this.automaHooks?.playersInGenerationOrder ?? this.playersInGenerationOrder) {
       if (this.donePlayers.has(player.id)) {
         continue;
+      }
+
+      if (this.automaHooks?.handleFinalGreenery(player)) {
+        return;
       }
 
       // You many not place greeneries in solo mode unless you have already won the game
@@ -1943,6 +1945,9 @@ export class Game implements IGame, Logger {
   }
 
   public pickByDiscardedCard<T>(options: ReadonlyArray<T>): T {
+    if (!this.projectDeck.canDraw(1)) {
+      return options[this.rng.nextInt(options.length)];
+    }
     const cost = this.discardForCost(1);
     return options[(cost - 1 + options.length) % options.length];
   }
@@ -2121,13 +2126,22 @@ export class Game implements IGame, Logger {
     } else if (game.phase === Phase.DRAFTING) {
       newStandardDraft(game).restoreDraft();
     } else if (game.phase === Phase.RESEARCH) {
-      game.gotoResearchPhase();
+      // TODO: Remove after 2027-03-01. A MarsBot draft used to be saved as a research phase with nothing drafted.
+      if (game.automaHooks?.isResearchDraftMissing() === true) {
+        game.gotoDraftPhase();
+      } else {
+        game.gotoResearchPhase();
+      }
     } else if (game.phase === Phase.PRODUCTION) {
       if (game.gameIsOver() && game.isDoneWithFinalProduction()) {
         game.takeNextFinalGreeneryAction();
       }
     } else if (game.phase === Phase.END) {
       // There's nowhere that we need to go for end game.
+    } else if (game.activePlayer.isMarsBot) {
+      // MarsBot resolves its card before anything can save during its turn, so the turn is over.
+      // What it still asked of the human is not saved.
+      game.playerIsFinishedTakingActions();
     } else {
       // We should be in ACTION phase, let's prompt the active player for actions
       game.activePlayer.takeAction();

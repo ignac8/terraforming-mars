@@ -1,3 +1,4 @@
+import {Game} from '../../../../src/server/Game';
 import {expect} from 'chai';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
@@ -55,11 +56,12 @@ describe('StormCraftIncorporatedMarsBot', () => {
 
   it('raises the temperature when it spends floaters to keep a 4th drafted card', () => {
     const {game, human, marsBot} = createVenusGame(true);
+    human.popWaitingFor();
     const temperature = game.getTemperature();
 
-    game.gotoResearchPhase();
-    for (let round = 0; round < 4; round++) {
-      const selectCard = cast(human.getWaitingFor(), SelectCard<IProjectCard>);
+    (game as Game)['gotoDraftPhase']();
+    for (let round = 0; round < 3; round++) {
+      const selectCard = cast(human.popWaitingFor(), SelectCard<IProjectCard>);
       selectCard.cb([selectCard.cards[0]]);
     }
 

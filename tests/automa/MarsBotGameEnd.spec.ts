@@ -87,24 +87,24 @@ describe('MarsBot Game End Model', () => {
       expect(vp.greenery).to.eq(2);
     });
 
-    it('MC to VP at gen 14 (1 per 6 MC)', () => {
+    it('M€ to VP at gen 14 (1 per 6 MC)', () => {
       const {game, marsBot} = createAutomaGame();
       marsBot.megacredits = 18;
       game.generation = 14;
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(18/6) = 3
+      expect(vpLine(vp, 'M€ to VP')).to.eq(3); // floor(18/6) = 3
     });
 
-    it('MC to VP at gen 17 (1 per 3 MC)', () => {
+    it('M€ to VP at gen 17 (1 per 3 MC)', () => {
       const {game, marsBot} = createAutomaGame();
       marsBot.megacredits = 10;
       game.generation = 17;
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(10/3) = 3
+      expect(vpLine(vp, 'M€ to VP')).to.eq(3); // floor(10/3) = 3
     });
 
     it('no MC VP at gen 20', () => {
@@ -114,7 +114,7 @@ describe('MarsBot Game End Model', () => {
       game.phase = Phase.END;
 
       const vp = marsBot.toModel().vpBreakdown!;
-      expect(vpLine(vp, 'MC to VP')).to.eq(0);
+      expect(vpLine(vp, 'M€ to VP')).to.eq(0);
     });
 
     it('total includes all VP sources', () => {
@@ -129,7 +129,7 @@ describe('MarsBot Game End Model', () => {
       const vp = marsBot.toModel().vpBreakdown!;
       expect(vp.terraformRating).to.eq(25);
       expect(vp.greenery).to.eq(1);
-      expect(vpLine(vp, 'MC to VP')).to.eq(3); // floor(16/5) = 3
+      expect(vpLine(vp, 'M€ to VP')).to.eq(3); // floor(16/5) = 3
       expect(vp.total).to.eq(25 + 1 + 3);
     });
   });

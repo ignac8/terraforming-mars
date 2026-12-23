@@ -27,7 +27,7 @@ function withLayout(layout: MarsBotTrackModel['layout']): MarsBotModel {
 }
 
 function mount(model: MarsBotModel) {
-  return shallowMount(MarsBotPanel, {...globalConfig, props: {model}});
+  return shallowMount(MarsBotPanel, {...globalConfig, props: {model, showVp: true}});
 }
 
 function iconKinds(model: MarsBotModel): Array<string> {
@@ -109,5 +109,11 @@ describe('MarsBotPanel', () => {
 
   it('falls back to 18 squares without a layout', () => {
     expect(mount(withLayout(undefined)).findAll('.marsbot-square')).to.have.length(18);
+  });
+
+  it('leaves out the VP sources when VP is hidden', () => {
+    const wrapper = shallowMount(MarsBotPanel, {...globalConfig, props: {model: fakeMarsBot(), showVp: false}});
+
+    expect(wrapper.find('.marsbot-vp-sources').exists()).is.false;
   });
 });

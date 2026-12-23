@@ -34,8 +34,8 @@ describe('Rewinding a MarsBot game', () => {
   let db: SnapshotDatabase;
   let game: IGame;
   let player: TestPlayer;
-  // The second generation's research save, which comes before MarsBot's draft deals.
-  let research: number;
+  // The save of the second generation's first draft round.
+  let deal: number;
   // The cards the first draft round of that generation offered.
   let firstPile: Array<CardName>;
   // Where the random generator stood when that pile was offered.
@@ -54,12 +54,12 @@ describe('Rewinding a MarsBot game', () => {
     player.heat = 40;
     player.takeAction();
     choose(player, 'Pass for this generation');
-    expect(game.phase).eq(Phase.RESEARCH);
-    research = game.lastSaveId - 1;
+    expect(game.phase).eq(Phase.DRAFTING);
+    deal = game.lastSaveId - 1;
     firstPile = offered(player);
     firstSeed = game.rng.serialize();
     // Every draft pick, against MarsBot's random ones, then the buy.
-    while (cast(player.getWaitingFor(), SelectCard).title.toString().startsWith('Draft round')) {
+    while (game.phase === Phase.DRAFTING) {
       player.process({type: 'card', cards: [offered(player)[0]]});
     }
     player.process({type: 'card', cards: []});
@@ -74,10 +74,38 @@ describe('Rewinding a MarsBot game', () => {
   });
 
   it('offers the same first draft pile again with the same cards', async () => {
-    const restored = await rewindGame(game, player, research, 'same');
+    const restored = await rewindGame(game, player, deal, 'same');
 
     expect(offered(restored.getPlayerById(player.id))).deep.eq(firstPile);
     expect(restored.rng.serialize()).deep.eq(firstSeed);
+  });
+
+  /** The cards a save's draft can deal or has dealt, in order of name. */
+  function draftCards(save: SerializedGame) {
+    const state = save.automaState!;
+    return [...save.projectDeck.drawPile, ...save.players[0].draftHand, ...state.draftHand ?? [], ...state.draftedCards ?? []].sort();
+  }
+
+  it('deals the first draft round again after a shuffle, from the same cards', async () => {
+    const saved = structuredClone(rows()[deal]);
+
+    const restored = await rewindGame(game, player, deal, 'shuffle');
+
+    const dealt = rows()[rows().length - 1];
+    expect(offered(restored.getPlayerById(player.id))).not.deep.eq(firstPile);
+    expect(dealt.automaState!.draftedCards).not.deep.eq(saved.automaState!.draftedCards);
+    expect(dealt.players[0].draftHand).has.length(4);
+    expect(dealt.automaState!.draftHand).has.length(3);
+    expect(dealt.automaState!.draftedCards).has.length(1);
+    expect(draftCards(dealt)).deep.eq(draftCards(saved));
+  });
+
+  it('keeps the hands on a shuffle to a round after a pick', async () => {
+    const saved = structuredClone(rows()[deal + 1]);
+
+    const restored = await rewindGame(game, player, deal + 1, 'shuffle');
+
+    expect(offered(restored.getPlayerById(player.id))).deep.eq(saved.players[0].draftHand);
   });
 
   it("replays MarsBot's draft picks to a later move without a mismatch", async () => {
@@ -95,7 +123,7 @@ describe('Rewinding a MarsBot game', () => {
 
   it("brings back the moves an earlier rewind undid, MarsBot's draft picks with them", async () => {
     // The first rewind undid the draft and both conversions.
-    const first = await rewindGame(game, player, research, 'same');
+    const first = await rewindGame(game, player, deal, 'same');
     const mismatches = await rebuilds('mismatch');
     const saved = structuredClone(rows()[convert]);
 

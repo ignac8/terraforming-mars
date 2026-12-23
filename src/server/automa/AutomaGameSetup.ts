@@ -92,7 +92,7 @@ export class AutomaGameSetup {
       AutomaGameSetup.activateColonyTiles(game);
       AutomaGameSetup.placeColonyCubes(game, marsBot);
       AutomaGameSetup.place2ndTradeFleetCube(game, marsBot);
-      game.log('MarsBot is ready with ${0} difficulty', (b) => b.rawString(gameOptions.automaDifficulty));
+      game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(gameOptions.automaDifficulty));
     }
 
     return new AutomaGameHooks(game, marsBot);
@@ -213,13 +213,14 @@ export class AutomaGameSetup {
   /**
    * Places the colony cubes of the modular Pioneer milestone and Constructor award on MarsBot's tracks.
    *
-   * When MarsBot reaches one, it loses 5 M€ and builds a colony. Utopia Planitia's own Pioneer has no cubes.
+   * When MarsBot reaches one, it loses 5 M€ and builds a colony. Utopia Planitia's own Pioneer has no cubes, and without
+   * Colonies none are placed (rulebook A, p.8).
    */
   private static placeColonyCubes(game: IGame, marsBot: MarsBot): void {
     const hasModularPioneer = game.milestones.some((m) => m.name === 'Pioneer') &&
       marsBotMapSet(game.gameOptions) !== BoardName.UTOPIA_PLANITIA;
     const hasConstructor = game.awards.some((a) => a.name === 'Constructor');
-    if (!hasModularPioneer && !hasConstructor) {
+    if (!game.gameOptions.expansions.colonies || (!hasModularPioneer && !hasConstructor)) {
       return;
     }
 

@@ -42,11 +42,11 @@
       <div class="player-tags-main">
         <div class="tag-display">
           <div class="tag-count tag-vp tag-size-big tag-type-main tooltip tooltip-bottom" :data-tooltip="$t('vp')"></div>
-          <span class="tag-count-display">{{ model.vpBreakdown.total }}</span>
+          <span class="tag-count-display">{{ showVp ? model.vpBreakdown.total : '?' }}</span>
         </div>
         <div class="tag-display">
           <div class="tag-count tag-tr tag-size-big tag-type-main tooltip tooltip-bottom" :data-tooltip="$t('tr')"></div>
-          <span class="tag-count-display">{{ model.vpBreakdown.terraformRating }}</span>
+          <span class="tag-count-display">{{ model.terraformRating }}</span>
         </div>
       </div>
       <div class="player-tags-secondary">
@@ -72,6 +72,10 @@ export default defineComponent({
   props: {
     model: {
       type: Object as () => MarsBotModel,
+      required: true,
+    },
+    showVp: {
+      type: Boolean,
       required: true,
     },
   },

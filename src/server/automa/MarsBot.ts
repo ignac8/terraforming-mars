@@ -230,7 +230,7 @@ export class MarsBot implements IMarsBot {
     if (shouldClaim) {
       const toClaim = this.milestoneAwardEval.selectMilestone(this.milestoneAwardEval.getClaimableMilestones());
       if (toClaim) {
-        this.game.claimMilestone(this.player, toClaim);
+        this.milestoneAwardEval.claim(toClaim);
         this.megacredits -= 8;
         this.game.log('MarsBot loses 8 M€ (Hard mode)');
       }
@@ -262,7 +262,7 @@ export class MarsBot implements IMarsBot {
       const name = track.definition.tags[0];
       const space = this.tilePlacer.findGreenerySpace();
       if (space === undefined) {
-        this.game.log('MarsBot: no space for a final greenery (${0} track)', (b) => b.rawString(name));
+        this.game.log('MarsBot: no space for a final greenery (${0} track)', (b) => b.string(name));
         this.turnResolver.failedAction();
         return;
       }
@@ -270,7 +270,7 @@ export class MarsBot implements IMarsBot {
       this.game.addGreenery(this.player, space, false);
       this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
       track.advance();
-      this.game.log('MarsBot places final greenery (${0} track)', (b) => b.rawString(name));
+      this.game.log('MarsBot places final greenery (${0} track)', (b) => b.string(name));
       if (!this.game.gameOptions.automaFinalGreeneryNoCorpEffects) {
         MarsBotCorpResolver.onTrackAdvanced(this, trackIndex, track.position, true);
       }
@@ -282,10 +282,10 @@ export class MarsBot implements IMarsBot {
   /** Sets MarsBot's corporation and runs its setup. */
   public setCorpAndSetup(corp: MarsBotCorp): void {
     this.corp = corp;
-    MarsBotCorpResolver.setupCorp(corp, this);
     if (this.revealedCorp === undefined) {
       this.logCorp(corp);
     }
+    MarsBotCorpResolver.setupCorp(corp, this);
     this.revealedCorp = undefined;
   }
 
@@ -296,7 +296,7 @@ export class MarsBot implements IMarsBot {
   }
 
   private logCorp(corp: MarsBotCorp): void {
-    this.game.log('MarsBot selects corporation: ${0}', (b) => b.rawString(corp.name));
+    this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
   }
 
   // ---- IMarsBot: the view corp handlers get ----
@@ -653,13 +653,15 @@ export class MarsBot implements IMarsBot {
     return opts.expansions.colonies && !opts.expansions.venus;
   }
 
-  /** Adds M€ to MarsBot's supply and tells the corp about it (Mining Guild). */
+  /** Adds M€ to MarsBot's supply and tells the corp about it (Mining Guild), unless Government Intervention takes it back. */
   public gainMc(amount: number): void {
     if (amount <= 0) {
       return;
     }
     this.megacredits += amount;
-    this.corp?.onMcGained?.(this, amount);
+    if (this.mcKeptThroughIntervention === undefined) {
+      this.corp?.onMcGained?.(this, amount);
+    }
   }
 
   /** Asks the corp to cancel a raise of `parameter` (Pristar). True means the raise is skipped. */
@@ -767,7 +769,7 @@ export class MarsBot implements IMarsBot {
       if (trackDef.productions.includes(productionType)) {
         if (this.marsBotBoard.tracks[i].regress()) {
           this.game.log('MarsBot\'s ${0} track regressed (${1} production decreased)',
-            (b) => b.rawString(trackDef.tags[0]).rawString(productionType));
+            (b) => b.string(trackDef.tags[0]).resource(productionType));
         }
         return;
       }

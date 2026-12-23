@@ -35,7 +35,7 @@ export abstract class Draft {
   protected abstract endRound(): void;
 
   /** Everybody who drafts, in seat order. MarsBot sits last, and picks as soon as it gets a hand. */
-  private get drafters(): ReadonlyArray<IPlayer> {
+  protected get drafters(): ReadonlyArray<IPlayer> {
     return this.game.playersPlusMarsBot;
   }
 
@@ -82,7 +82,11 @@ export abstract class Draft {
     for (const [player, draftHand] of zip(this.drafters, arrays)) {
       player.draftHand = draftHand;
       if (player === this.game.marsBotPlayer) {
-        this.game.automaHooks?.pickInitialDraftCard();
+        if (this.type === 'standard') {
+          this.game.automaHooks?.pickResearchDraftCard();
+        } else {
+          this.game.automaHooks?.pickInitialDraftCard();
+        }
         continue;
       }
       player.needsToDraft = true;
@@ -238,7 +242,11 @@ export abstract class Draft {
 
     // Push last cards for each player
     for (const player of this.drafters) {
-      player.draftedCards.push(...copyAndEmpty(this.takingFrom(player).draftHand));
+      const lastCards = copyAndEmpty(this.takingFrom(player).draftHand);
+      player.draftedCards.push(...lastCards);
+      if (player === this.game.marsBotPlayer && this.type === 'standard') {
+        this.game.automaHooks?.logResearchDraftPicks(lastCards);
+      }
       player.needsToDraft = undefined;
     }
 
@@ -259,7 +267,7 @@ class StandardDraft extends Draft {
    * Returns undefined when there are too few cards to deal everyone a hand.
    */
   override dealHands(): Array<Array<IProjectCard>> | undefined {
-    const players = this.game.players;
+    const players = this.drafters;
     const missing = sum(players.map((player) => this.cardsToDraw(player))) - this.game.projectDeck.size();
     const shortBy = Math.max(0, Math.ceil(missing / players.length));
     if (players.some((player) => this.cardsToDraw(player) - shortBy < this.cardsToKeep(player))) {
