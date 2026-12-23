@@ -199,8 +199,10 @@ describe('ServerModel', () => {
     marsBot.player.setTerraformRating(23);
     marsBot.player.globalParameterSteps[GlobalParameter.OCEANS] = 2;
 
-    const model = Server.getPlayerModel(player).game.marsBot!;
+    const gameModel = Server.getPlayerModel(player).game;
+    const model = gameModel.marsBot!;
 
+    expect(gameModel.gameOptions.automa).is.true;
     expect(model.name).eq('MarsBot');
     expect(model.color).eq('bronze');
     const spaceTrack = marsBot.marsBotBoard.tracks[marsBot.marsBotBoard.tagToTrack[Tag.SPACE]!];
@@ -210,6 +212,7 @@ describe('ServerModel', () => {
     expect(model.globalParameterSteps[GlobalParameter.OCEANS]).eq(2);
     expect(model.megacredits).eq(17);
     expect(model.actionDeckSize).eq(4);
+    expect(model.bonusDeckSize).eq(marsBot.bonusDeck.drawPile.length);
     // In generation 1 of 20, 8 M€ are worth 1 VP.
     expect(model.mcPerVP).eq(8);
     expect(model.mcVP).eq(2);
