@@ -18,7 +18,7 @@
           <div class="create-game-page-column">
             <h4 v-i18n>Expansions</h4>
 
-            <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" :disabled="automa" v-model="allOfficialExpansions">
+            <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" :disabled="automa && marsBotBlocksOfficialExpansion" v-model="allOfficialExpansions">
             <label for="allOfficialExpansions-checkbox">
               <span v-i18n>All</span>
             </label>
@@ -394,7 +394,7 @@
                 <span v-i18n>Random first player</span>
               </label>
 
-              <GoalButton v-model="goals" v-if="!automa" />
+              <GoalButton v-model="goals" :isGoalDisabled="isGoalDisabledForAutoma" />
 
               <template v-if="expansions.venus">
                 <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox" :disabled="automa">
@@ -599,6 +599,10 @@ import {translateText, translateTextWithParams} from '@/client/directives/i18n';
 import ColoniesFilter from '@/client/components/create/ColoniesFilter.vue';
 import GoalButton from '@/client/components/create/goals/GoalButton.vue';
 import {toGameOptions} from '@/client/components/create/goals/conversions';
+import {Pool} from '@/client/components/create/goals/types';
+import {MarsBotGoalFilter} from '@/client/components/automa/MarsBotGoalFilter';
+import {MilestoneName} from '@/common/ma/MilestoneName';
+import {AwardName} from '@/common/ma/AwardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import CardsFilter from '@/client/components/create/CardsFilter.vue';
 import AppButton from '@/client/components/common/AppButton.vue';
@@ -652,6 +656,7 @@ type BeforeMarsBot = Pick<CreateGameModel,
   'randomFirstPlayer'> & {
   /** The boards ticking MarsBot left selected. */
   boardsLeft: ReadonlyArray<BoardName>;
+  goalPool: Pool;
 };
 
 const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
@@ -692,7 +697,7 @@ export default defineComponent({
       this.expansions.turmoil = value;
       this.expansions.prelude2 = value;
       this.expansions.promo = value;
-      this.solarPhaseOption = value;
+      this.solarPhaseOption = value && !this.automa;
     },
     'expansions.venus': function(value: boolean) {
       this.solarPhaseOption = value && !this.automa;
@@ -744,6 +749,7 @@ export default defineComponent({
           showColoniesList: this.showColoniesList,
           customColonies: [...this.customColonies],
           randomFirstPlayer: this.randomFirstPlayer,
+          goalPool: this.goals.random.pool,
         };
         this.applyMarsBotLimits();
         if (!this.uploading) {
@@ -793,6 +799,10 @@ export default defineComponent({
     },
     wikiUrls(): typeof RULEBOOK_URLS & typeof WIKI_URLS {
       return {...RULEBOOK_URLS, ...WIKI_URLS};
+    },
+    /** True while MarsBot holds some official expansion off. */
+    marsBotBlocksOfficialExpansion(): boolean {
+      return OFFICIAL_EXPANSIONS.some((expansion) => this.isSetByMarsBot(expansion));
     },
     /**
      * The game settings, as they'd be sent to the server.
@@ -1061,6 +1071,9 @@ export default defineComponent({
     isBoardDisabledForAutoma(boardName: BoardName): boolean {
       return this.automa && !MARSBOT_BOARD_CHOICES.includes(boardName);
     },
+    isGoalDisabledForAutoma(name: MilestoneName | AwardName): boolean {
+      return this.automa && !MarsBotGoalFilter.canPlay(name, this.expansions);
+    },
     /** Changes every setting MarsBot can't play to one it can. */
     applyMarsBotLimits() {
       this.boards = this.boards.filter((board) => MARSBOT_BOARD_CHOICES.includes(board));
@@ -1084,6 +1097,10 @@ export default defineComponent({
       this.politicalAgendasExtension = 'Standard';
       this.showColoniesList = false;
       this.customColonies = [];
+      // Random milestones and awards in a MarsBot game don't draw from the fan maps.
+      if (this.goals.random.pool === 'maps-fan') {
+        this.goals = {...this.goals, random: {...this.goals.random, pool: 'maps'}};
+      }
     },
     /**
      * True when MarsBot decides whether `expansion` is in the game.
@@ -1102,7 +1119,7 @@ export default defineComponent({
       if (this.beforeMarsBot === undefined) {
         return;
       }
-      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, twoCorpsVariant, ...before} = this.beforeMarsBot;
+      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, twoCorpsVariant, goalPool, ...before} = this.beforeMarsBot;
       this.beforeMarsBot = undefined;
       // As in `applySettings`, keeps the expansion watchers from changing other settings.
       this.uploading = true;
@@ -1121,6 +1138,9 @@ export default defineComponent({
       }
       this.politicalAgendasExtension = this.expansions.turmoil ? politicalAgendasExtension : 'Standard';
       this.requiresVenusTrackCompletion = this.expansions.venus && requiresVenusTrackCompletion;
+      if (goalPool === 'maps-fan' && this.goals.random.pool === 'maps') {
+        this.goals = {...this.goals, random: {...this.goals.random, pool: goalPool}};
+      }
       nextTick(() => {
         // World Government follows Venus Next when that changed since.
         this.solarPhaseOption = this.expansions.venus === expansions.venus ? solarPhaseOption : this.expansions.venus;
@@ -1214,10 +1234,10 @@ export default defineComponent({
       }
 
       const config = this.newGameConfig;
-      const isSolo = players.length === 1;
+      const isSolo = players.length === 1 && !config.automa;
       return {
         ...config,
-        // Solo games have no milestones and awards, and the form hides their settings.
+        // Solo games without MarsBot have no milestones and awards, and the form hides their settings.
         randomMA: isSolo ? RandomMAOptionType.NONE : config.randomMA,
         customMA: isSolo ? undefined : config.customMA,
         players,

@@ -16,6 +16,8 @@ import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
 import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {inplaceShuffle} from '@/server/utils/shuffle';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {IMilestone} from '@/server/milestones/IMilestone';
+import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
@@ -396,6 +398,18 @@ export class AutomaGameHooks {
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
     this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
+  }
+
+  // ---- Milestones and awards ----
+
+  /** Gets MarsBot's score for `milestone`. */
+  public getMarsBotMilestoneScore(milestone: IMilestone): number {
+    return milestone.getScore(this.marsBot.player);
+  }
+
+  /** Checks whether MarsBot can claim `milestone`. */
+  public canMarsBotClaimMilestone(milestone: IMilestone): boolean {
+    return new MarsBotMilestoneAwardEval(this.marsBot).canClaimMilestone(milestone);
   }
 
   // ---- Client model ----

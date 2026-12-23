@@ -1,4 +1,4 @@
-import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
+import {MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
 import {TrackDefinition} from '@/common/automa/AutomaTypes';
 import {Tag} from '@/common/cards/Tag';
@@ -20,6 +20,12 @@ import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
 import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
 import {GameOptions} from '@/server/game/GameOptions';
+import {MARSBOT_BOARD_NAMES} from '@/common/automa/MarsBotBoards';
+import {MilestoneName} from '@/common/ma/MilestoneName';
+import {AwardName} from '@/common/ma/AwardName';
+import {milestoneManifest} from '@/server/milestones/Milestones';
+import {awardManifest} from '@/server/awards/Awards';
+import {MAManifest} from '@/server/ma/MAManifest';
 
 export class AutomaGameSetup {
   /**
@@ -59,9 +65,6 @@ export class AutomaGameSetup {
 
   /** Changes every option in `gameOptions` that MarsBot can't play to one it can. */
   public static sanitizeGameOptions(gameOptions: GameOptions): void {
-    if (!MARSBOT_BOARD_CHOICES.includes(gameOptions.boardName)) {
-      gameOptions.boardName = BoardName.THARSIS;
-    }
     for (const expansion of EXPANSIONS) {
       if (!MARSBOT_EXPANSIONS.includes(expansion)) {
         gameOptions.expansions[expansion] = false;
@@ -72,10 +75,11 @@ export class AutomaGameSetup {
     gameOptions.altVenusBoard = false;
     gameOptions.requiresVenusTrackCompletion = false;
     gameOptions.politicalAgendasExtension = 'Standard';
-    gameOptions.randomMA = RandomMAOptionType.NONE;
-    gameOptions.modularMA = false;
-    gameOptions.customMA = undefined;
     gameOptions.soloTR = false;
+    // MarsBot would follow the Milestones & Awards expansion's rules with the map's own milestones and awards.
+    if (gameOptions.randomMA === RandomMAOptionType.NONE) {
+      gameOptions.modularMA = false;
+    }
   }
 
   /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
@@ -138,5 +142,69 @@ export class AutomaGameSetup {
       MarsBotCorpTrackCubes.key(energyTrack, 8),
     ]);
     game.log('MarsBot: colony cubes placed on tracks');
+  }
+
+  /**
+   * The Milestones & Awards expansion's milestones that rulebook C (p.13-14) gives MarsBot a rule for.
+   *
+   * Listed by name, so a new milestone is not dealt against MarsBot until it is added here.
+   */
+  private static readonly MODULAR_MILESTONES: ReadonlyArray<MilestoneName> = [
+    'Briber', 'Builder7', 'Coastguard', 'Diversifier', 'Ecologist', 'Energizer', 'Engineer', 'Farmer',
+    'Fundraiser', 'Gardener', 'Generalist', 'Geologist', 'Hydrologist', 'Landshaper', 'Legend4', 'Lobbyist',
+    'Mayor', 'Merchant', 'Metallurgist', 'Philantropist', 'Pioneer', 'Planetologist', 'Planner', 'Producer',
+    'Researcher', 'Rim Settler', 'Spacefarer', 'Sponsor', 'Tactician4', 'Terran', 'Thawer', 'Trader',
+    'Tycoon10',
+  ];
+
+  /** The Milestones & Awards expansion's awards that rulebook C (p.14-16) gives MarsBot a rule for. */
+  private static readonly MODULAR_AWARDS: ReadonlyArray<AwardName> = [
+    'Administrator', 'Banker', 'Benefactor', 'Biologist', 'Botanist', 'Celebrity', 'Collector', 'Constructor',
+    'Contractor', 'Cultivator', 'Electrician', 'Estate Dealer', 'Excentric', 'Forecaster', 'Founder',
+    'Highlander', 'Incorporator', 'Industrialist', 'Investor', 'Landlord', 'Landscaper', 'Magnate',
+    'Manufacturer', 'Metropolist', 'Miner', 'Mogul', 'Politician', 'Promoter', 'Scientist', 'Space Baron',
+    'Suburbian', 'Thermalist', 'Traveller', 'Visionary',
+  ];
+
+  /**
+   * Whether MarsBot can play against a milestone in this game.
+   *
+   * On top of what the automa rules cover:
+   *
+   * - Trader needs Venus Next, because MarsBot needs space 2 on its Venus track (rulebook C, p.14).
+   * - Planetologist needs Venus Next, because without Venus tags only MarsBot can practically claim it
+   *   (our reading).
+   * - Lobbyist needs Turmoil.
+   */
+  public static supportsMilestone(name: MilestoneName, gameOptions: GameOptions): boolean {
+    const unsupported: Array<MilestoneName> = [];
+    if (!gameOptions.expansions.venus) {
+      unsupported.push('Planetologist', 'Trader');
+    }
+    if (!gameOptions.expansions.turmoil) {
+      unsupported.push('Lobbyist');
+    }
+    return AutomaGameSetup.coveredByAutomaRules(name, milestoneManifest, AutomaGameSetup.MODULAR_MILESTONES) &&
+      !unsupported.includes(name);
+  }
+
+  /** Whether MarsBot can play against an award in this game: one the automa rules cover, and Venuphile only with Venus Next. */
+  public static supportsAward(name: AwardName, gameOptions: GameOptions): boolean {
+    if (name === 'Venuphile' && !gameOptions.expansions.venus) {
+      return false;
+    }
+    return AutomaGameSetup.coveredByAutomaRules(name, awardManifest, AutomaGameSetup.MODULAR_AWARDS);
+  }
+
+  /**
+   * Whether MarsBot has a rule for a milestone or award.
+   *
+   * It does for one that belongs to a map with a MarsBot board, to the Milestones & Awards expansion or
+   * to Venus Next.
+   */
+  private static coveredByAutomaRules<T extends string>(name: T, manifest: MAManifest<T, unknown>, modular: ReadonlyArray<T>): boolean {
+    return MARSBOT_BOARD_NAMES.some((board) => manifest.boards[board].includes(name)) ||
+      modular.includes(name) ||
+      manifest.expansions.venus.includes(name);
   }
 }
