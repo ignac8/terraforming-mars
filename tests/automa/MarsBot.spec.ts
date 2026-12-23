@@ -432,4 +432,72 @@ describe('MarsBot', () => {
       expect(botColonyCount(marsBot)).eq(before + run.expected.coloniesAdded);
     });
   }
+
+  // Energy is track 4 on Tharsis
+  for (const run of [
+    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, secondTradeFleet: false}},
+    // With no tile to build on, the Failed Action pays 5 M€ back
+    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, secondTradeFleet: false}},
+    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, secondTradeFleet: true}},
+  ] as const) {
+    it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: {colonies: true}});
+      marsBot.colonyCubePositions = new Set(['4:8']);
+      marsBot.megacredits = 10;
+      setTrack(marsBot, Tag.POWER, run.from);
+      if (run.full) {
+        marsBot.game.colonies.forEach((colony) => colony.colonies.push(marsBot.player.id));
+      }
+      const before = botColonyCount(marsBot);
+
+      marsBot.advanceTrack(4);
+
+      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, secondTradeFleet: marsBot.hasSecondTradeFleet};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  it('builds for a colony cube only the first time the track reaches it', () => {
+    const marsBot = newMarsBot({expansions: {colonies: true}});
+    marsBot.colonyCubePositions = new Set(['4:8']);
+    setTrack(marsBot, Tag.POWER, 7);
+    marsBot.advanceTrack(4);
+    const before = botColonyCount(marsBot);
+    marsBot.marsBotBoard.tracks[4].regress();
+
+    marsBot.advanceTrack(4);
+
+    expect(botColonyCount(marsBot)).eq(before);
+  });
+
+  // Energy is track 4 on Tharsis
+  for (const run of [
+    {
+      colonies: true,
+      secondTradeFleet: false,
+      expected: {
+        shippingBoard: {[ColonyName.LUNA]: 2},
+        trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}, {trackIndex: 4, position: 9, cubeType: 'white'}],
+      },
+    },
+    {
+      colonies: true,
+      secondTradeFleet: true,
+      expected: {shippingBoard: {[ColonyName.LUNA]: 2}, trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}]},
+    },
+    {colonies: false, secondTradeFleet: false, expected: {shippingBoard: undefined, trackCubes: undefined}},
+  ] as const) {
+    it("sends the client MarsBot's Colonies pieces, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: {colonies: run.colonies}});
+      marsBot.hasSecondTradeFleet = run.secondTradeFleet;
+      if (run.colonies) {
+        marsBot.shippingBoard.add(ColonyName.LUNA, 2);
+        marsBot.colonyCubePositions = new Set(['4:8']);
+      }
+
+      const model = marsBot.toModel();
+
+      expect({shippingBoard: model.shippingBoard, trackCubes: model.trackCubes}).deep.eq(run.expected);
+    });
+  }
 });

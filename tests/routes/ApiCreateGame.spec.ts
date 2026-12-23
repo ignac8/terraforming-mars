@@ -407,6 +407,13 @@ describe('ApiCreateGame', () => {
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
   });
 
+  it('keeps Colonies in a MarsBot game', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({...config, automa: true, expansions: {...config.expansions, colonies: true}});
+
+    expect((await createdGame()).colonies).has.length(5);
+  });
+
   for (const run of [
     {automa: false, expected: statusCode.ok},
     {automa: true, expected: statusCode.badRequest},
