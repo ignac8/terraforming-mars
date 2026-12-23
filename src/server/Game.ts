@@ -1367,10 +1367,13 @@ export class Game implements IGame, Logger {
    * If nobody can add a greenery, end the game.
    */
   public /* for testing */ takeNextFinalGreeneryAction(): void {
-    this.automaHooks?.handleFinalGreenery(this.donePlayers);
-    for (const player of this.playersInGenerationOrder) {
+    for (const player of this.automaHooks?.playersInGenerationOrder ?? this.playersInGenerationOrder) {
       if (this.donePlayers.has(player.id)) {
         continue;
+      }
+
+      if (this.automaHooks?.handleFinalGreenery(player)) {
+        return;
       }
 
       // You many not place greeneries in solo mode unless you have already won the game

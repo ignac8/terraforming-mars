@@ -1,6 +1,7 @@
 import {IGame} from '../IGame';
 import {IPlayer} from '../IPlayer';
 import {Color} from '../../common/Color';
+import {Phase} from '@/common/Phase';
 import {TileType} from '../../common/TileType';
 import {PlayerId} from '../../common/Types';
 import {MarsBot} from './MarsBot';
@@ -102,6 +103,11 @@ export class AutomaGameHooks {
     const humanPassed = this.game.hasPassedThisActionPhase(humanPlayer);
     const marsBotPassed = this.game.hasPassedThisActionPhase(marsBotPlayer);
 
+    // MarsBot plays no preludes, so its turn of the prelude round is empty.
+    if (this.game.phase === Phase.PRELUDES) {
+      return humanPlayer;
+    }
+
     if (humanPassed && marsBotPassed) {
       return undefined;
     }
@@ -143,6 +149,12 @@ export class AutomaGameHooks {
       return this.marsBot.player;
     }
     return undefined;
+  }
+
+  /** The human and MarsBot, in the turn order of this generation. */
+  public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
+    const {player, humanPlayer, goesFirst} = this.marsBot;
+    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phase hooks ----
@@ -406,12 +418,18 @@ export class AutomaGameHooks {
     return false;
   }
 
-  /** Places MarsBot's final greenery tiles, unless `donePlayers` shows it has. */
-  public handleFinalGreenery(donePlayers: Set<PlayerId>): void {
-    if (!donePlayers.has(this.marsBot.player.id)) {
-      this.marsBot.placeFinalGreeneries();
-      donePlayers.add(this.marsBot.player.id);
+  /**
+   * Places MarsBot's final greenery tiles when `player` is MarsBot. Returns false when it is the human.
+   *
+   * What they give the human, as with Philares, is resolved before the next player is asked.
+   */
+  public handleFinalGreenery(player: IPlayer): boolean {
+    if (player !== this.marsBot.player) {
+      return false;
     }
+    this.marsBot.placeFinalGreeneries();
+    this.game.drainQueue(() => this.game.playerIsDoneWithGame(player));
+    return true;
   }
 
   // ---- Bonus interception ----

@@ -653,13 +653,15 @@ export class MarsBot implements IMarsBot {
     return opts.expansions.colonies && !opts.expansions.venus;
   }
 
-  /** Adds M€ to MarsBot's supply and tells the corp about it (Mining Guild). */
+  /** Adds M€ to MarsBot's supply and tells the corp about it (Mining Guild), unless Government Intervention takes it back. */
   public gainMc(amount: number): void {
     if (amount <= 0) {
       return;
     }
     this.megacredits += amount;
-    this.corp?.onMcGained?.(this, amount);
+    if (this.mcKeptThroughIntervention === undefined) {
+      this.corp?.onMcGained?.(this, amount);
+    }
   }
 
   /** Asks the corp to cancel a raise of `parameter` (Pristar). True means the raise is skipped. */
