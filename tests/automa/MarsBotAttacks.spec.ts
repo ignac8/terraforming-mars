@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {CardName} from '@/common/cards/CardName';
+import {Resource} from '@/common/Resource';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {Tag} from '@/common/cards/Tag';
 import {cast} from '@/common/utils/utils';
@@ -14,6 +15,7 @@ import {SpecialPermit} from '@/server/cards/prelude2/SpecialPermit';
 import {Tardigrades} from '@/server/cards/base/Tardigrades';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {newProjectCard} from '@/server/createCard';
+import {StealResources} from '@/server/deferredActions/StealResources';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
@@ -198,6 +200,22 @@ describe('Cards that attack MarsBot', () => {
       expect(player.plants).eq(run.expected.plants);
     });
   }
+
+  it('splits a steal that is not mandatory between the M€ supply and colony storage', () => {
+    marsBot.megacredits = 2;
+    marsBot.shippingBoard.add(ColonyName.LUNA, 2);
+    game.defer(new StealResources(player, Resource.MEGACREDITS, 3));
+    runAllActions(game);
+
+    cast(player.popWaitingFor(), OrOptions).options[0].cb();
+    runAllActions(game);
+    cast(player.popWaitingFor(), SelectAmount).cb(2);
+    runAllActions(game);
+
+    expect(marsBot.megacredits).eq(1);
+    expect(marsBot.shippingBoard.get(ColonyName.LUNA)).eq(0);
+    expect(player.megaCredits).eq(3);
+  });
 
   function act(card: IActionCard & IProjectCard) {
     player.playedCards.push(card);
