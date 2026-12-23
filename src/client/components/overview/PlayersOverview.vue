@@ -74,8 +74,9 @@ export default defineComponent({
       return this.players.length > 0;
     },
     showMarsBotVp(): boolean {
-      // Hidden only while the game shows nobody's VP.
-      return this.playerView.game.gameOptions.showVP !== 'none' || this.playerView.game.phase === Phase.END;
+      // Hidden while the game shows nobody's VP, and after a win at the generation limit, which gives MarsBot no score.
+      const {marsBot, gameOptions, phase} = this.playerView.game;
+      return marsBot?.instantWin !== true && (gameOptions.showVP !== 'none' || phase === Phase.END);
     },
     playersInOrder(): Array<PublicPlayerModel> {
       const players = this.players;
