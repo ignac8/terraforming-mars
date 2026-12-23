@@ -4,6 +4,7 @@ import {afterEach, beforeEach, vi} from 'vitest';
 import {globalConfig} from './getLocalVue';
 import {stubFetch} from '../stubFetch';
 import GameEnd from '@/client/components/GameEnd.vue';
+import VictoryPointChart from '@/client/components/gameend/VictoryPointChart.vue';
 import RewindVoteBanner from '@/client/components/replay/RewindVoteBanner.vue';
 import {fakeGameModel, fakeGameOptionsModel, fakePlayerViewModel, fakePublicPlayerModel, fakeSpectatorModel, fakeVictoryPointsBreakdown} from './testHelpers';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
@@ -174,6 +175,25 @@ describe('GameEnd', () => {
     expect(text).to.include('(20 vs 20)');
     expect(text).to.include('Tie goes to MarsBot!');
   });
+
+  for (const run of [
+    {instantWin: false, expected: {row: true, column: true, chartLine: true}},
+    {instantWin: true, expected: {row: false, column: false, chartLine: false}},
+  ] as const) {
+    it('shows no MarsBot score after its win at the generation limit, ' + JSON.stringify(run), () => {
+      const marsBot = {...fakeMarsBot(30), instantWin: run.instantWin, vpByGeneration: [21, 25]};
+      const wrapper = shallowMount(GameEnd, {
+        ...globalConfig,
+        props: {participant: fakePlayerViewModel({game: fakeGameModel({marsBot})})},
+      });
+
+      expect({
+        row: wrapper.find('tbody').findAll('tr').some((row) => row.find('td').text().startsWith('MarsBot')), // the score table comes first
+        column: wrapper.findAll('.game-end-player').some((title) => title.text() === 'MarsBot'),
+        chartLine: wrapper.findComponent(VictoryPointChart).props('datasets').some((dataset) => dataset.label === 'MarsBot'),
+      }).deep.eq(run.expected);
+    });
+  }
 
   it('starts the MarsBot detail column with its own VP sources, not a spacer', () => {
     const marsBot = fakeMarsBot(8);

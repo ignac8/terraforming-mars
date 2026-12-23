@@ -21,6 +21,7 @@ import {Election} from '../../../src/server/turmoil/globalEvents/Election';
 import {Revolution} from '../../../src/server/turmoil/globalEvents/Revolution';
 import {CardName} from '../../../src/common/cards/CardName';
 import {MarsBotCorps} from '../../../src/server/automa/corps/MarsBotCorps';
+import {getTurmoilModel} from '../../../src/server/models/TurmoilModel';
 import {vpLine} from '../vpLine';
 
 /** The turmoil helper for this game. */
@@ -49,6 +50,15 @@ describe('MarsBot Turmoil — Setup', () => {
     const {game, marsBot} = createTurmoilGame();
     const turmoil = Turmoil.getTurmoil(game);
     expect(turmoil.delegateReserve.get(marsBot.player)).to.equal(DELEGATES_PER_PLAYER);
+  });
+
+  it('keeps every MarsBot delegate in the reserve, none in the lobby', () => {
+    const {game} = createTurmoilGame();
+
+    const model = getTurmoilModel(game)!;
+
+    expect(model.reserve).deep.include({color: 'bronze', number: 7});
+    expect(model.lobby).not.include('bronze');
   });
 
   it('Party Politics (B21) is in the initial action deck (rulebook C, p.6)', () => {

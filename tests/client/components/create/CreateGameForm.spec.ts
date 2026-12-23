@@ -476,6 +476,130 @@ describe('CreateGameForm', () => {
     });
   }
 
+  it('keeps the Agendas box in step with the setting after MarsBot', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.automa = false;
+    model.expansions.turmoil = true;
+    await wrapper.vm.$nextTick();
+    await wrapper.find('#politicalAgendas-checkbox').setValue(true);
+
+    model.automa = true;
+    await wrapper.vm.$nextTick();
+    model.expansions.turmoil = false;
+    await wrapper.vm.$nextTick();
+    model.expansions.turmoil = true;
+    await wrapper.vm.$nextTick();
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.get<HTMLInputElement>('#politicalAgendas-checkbox').element.checked).eq(model.politicalAgendasExtension !== 'Standard');
+    expect(model.politicalAgendasExtension).eq('Random');
+  });
+
+  it('leaves MarsBot unticked when loading a solo game without it over two players', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 2;
+    await wrapper.vm.$nextTick();
+
+    wrapper.vm.applySettings(createNewGameConfig({
+      players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+      expansions: {...DEFAULT_EXPANSIONS, ares: true},
+      fastModeOption: true,
+      automa: false,
+    }));
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(model.automa).is.false;
+    expect(model.expansions.ares).is.true;
+    expect(model.fastModeOption).is.true;
+    expect(model.boards).deep.eq([BoardName.HELLAS]);
+  });
+
+  it('corrects loaded settings MarsBot cannot play while it stays ticked', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+
+    wrapper.vm.applySettings(createNewGameConfig({
+      players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
+      expansions: {...DEFAULT_EXPANSIONS, turmoil: true, ares: true},
+      boards: [BoardName.ARABIA_TERRA],
+      politicalAgendasExtension: 'Random',
+      fastModeOption: true,
+      automa: true,
+    }));
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect({
+      ares: model.expansions.ares,
+      boards: model.boards,
+      solarPhaseOption: model.solarPhaseOption,
+      politicalAgendasExtension: model.politicalAgendasExtension,
+      fastModeOption: model.fastModeOption,
+    }).deep.eq({
+      ares: false,
+      boards: [BoardName.THARSIS],
+      solarPhaseOption: false,
+      politicalAgendasExtension: 'Standard',
+      fastModeOption: false,
+    });
+  });
+
+  for (const run of [
+    {title: 'turning Venus back on', change: async (vm: {expansions: CreateGameModel['expansions'], $nextTick: () => Promise<void>}) => {
+      vm.expansions.venus = true;
+      await vm.$nextTick();
+    }},
+    {title: 'resetting', change: async (vm: {resetSettings: () => void, $nextTick: () => Promise<void>}) => {
+      vm.resetSettings();
+      await vm.$nextTick();
+    }},
+  ] as const) {
+    it(`keeps World Government off in a MarsBot game after ${run.title}`, async () => {
+      const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+      wrapper.vm.expansions.venus = false;
+      await wrapper.vm.$nextTick();
+
+      await run.change(wrapper.vm);
+
+      expect(wrapper.vm.automa).is.true;
+      expect(wrapper.vm.solarPhaseOption).is.false;
+    });
+  }
+
+  it('keeps World Government off in a MarsBot game when all official expansions are ticked', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    wrapper.vm.allOfficialExpansions = false;
+    await wrapper.vm.$nextTick();
+    wrapper.vm.expansions.venus = true;
+    await wrapper.vm.$nextTick();
+
+    wrapper.vm.allOfficialExpansions = true;
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.solarPhaseOption).is.false;
+  });
+
+  it('sends no 63 TR solo mode in a MarsBot game, and brings it back after', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    model.soloTR = true;
+
+    model.automa = true;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.newGameConfig.soloTR).is.false;
+
+    model.automa = false;
+    await wrapper.vm.$nextTick();
+    expect(model.soloTR).is.true;
+  });
+
   it('sends the selected player as first player', async () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,
