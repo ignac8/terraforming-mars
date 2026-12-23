@@ -341,10 +341,10 @@ Other integration:
 
 ```
 MarsBot.takeTurn():
+  on the generation's first turn, if hard/brutal → hardModeFirstTurnMilestone()
   if actionDeck is empty → pass, signal game
-  actionDeck.playTopCard(): a project card → resolveProjectCard(card),
+  otherwise actionDeck.playTopCard(): a project card → resolveProjectCard(card),
     a bonus card → actionDeck.playBonusCard(card)
-  if hard/brutal → hardModeFirstTurnMilestone()
   game.playerIsFinishedTakingActions()
 
 MarsBotTurnResolver.resolveProjectCard(card):
@@ -621,7 +621,7 @@ Corps may add associated bonus cards to the bonus deck or action deck:
 ### 8.1 Prelude / Prelude 2
 
 - Max generation reduced from 20 to 18 (20 on Amazonis Planitia)
-- Human draws 5 prelude cards (not 4), keeps 2
+- Human draws 4 prelude cards, keeps 2
 - MarsBot gets 3 extra project cards at start (shuffled into first action deck)
 - Wild tags on cards advance the least-advanced track
 - Recession prelude card is filtered out
@@ -630,10 +630,10 @@ Corps may add associated bonus cards to the bonus deck or action deck:
 ### 8.2 Expansion Gating (sanitizeGameOptions)
 
 Unsupported expansions are force-disabled on the server:
-- Venus Next, Colonies, Turmoil, Ares, Moon, Pathfinders, CEOs, Star Wars, Underworld, Community Cards
+- Ares, Moon, Pathfinders, CEOs, Star Wars, Underworld, Community Cards (`MARSBOT_EXPANSIONS` lists the ones MarsBot supports)
 - Maps without a MarsBot board fall back to Tharsis (`MARSBOT_BOARD_NAMES` in `src/common/automa/MarsBotBoards.ts`); random boards only draw from MarsBot maps. Amazonis Planitia with the Milestones & Awards expansion also falls back to Tharsis for now (`modularMABlocksMarsBot`)
 - With the Milestones & Awards expansion (`modularMA`) MarsBot uses the Tharsis board on any map (rulebook C, p.13). `modularMA` only applies to random milestones and awards, so it is ignored in a MarsBot game when those are off
-- "All" button in game creation enables only compatible expansions (Corporate Era, Prelude, Prelude 2, Promos)
+- "All" button in game creation enables only compatible expansions
 
 ### 8.3 Venus Track Actions
 
