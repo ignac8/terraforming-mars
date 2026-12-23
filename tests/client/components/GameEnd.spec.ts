@@ -73,7 +73,7 @@ describe('GameEnd', () => {
       const wrapper = mountAutomaGame({total: 30}, {instantWin: run.instantWin, vpByGeneration: [21, 25]});
 
       expect({
-        row: wrapper.find('tbody').findAll('tr').some((row) => row.find('td').text() === 'MarsBot'), // the score table comes first
+        row: wrapper.find('tbody').findAll('tr').some((row) => row.find('td').text() === 'MarsBot (normal)'), // the score table comes first
         column: wrapper.findAll('.game-end-player').some((title) => title.text() === 'MarsBot'),
         chartLine: wrapper.findComponent(VictoryPointChart).props('datasets').some((dataset) => dataset.label === 'MarsBot'),
       }).deep.eq(run.expected);
