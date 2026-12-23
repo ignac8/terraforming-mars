@@ -19,6 +19,8 @@ const NO_ERRORS: ValidationErrors = {
   soloWithoutCorporateEra: false,
   infiniteEnergyBug: false,
   altVenusBoardOnAmazonis: false,
+  marsBotModularMAOnAmazonis: false,
+  marsBotManualModularMAOnAmazonis: false,
   prelude2WithoutPrelude: false,
   notEnoughCorporations: 0,
   invalidCustomMA: '',

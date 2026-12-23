@@ -6,6 +6,8 @@ import {Tag} from '@/common/cards/Tag';
 import {AwardName} from '@/common/ma/AwardName';
 import {MilestoneName} from '@/common/ma/MilestoneName';
 import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
+import {Europa} from '@/server/colonies/Europa';
+import {Luna} from '@/server/colonies/Luna';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {NirgalEnterprisesMarsBot} from '@/server/automa/corps/prelude2/NirgalEnterprisesMarsBot';
@@ -15,7 +17,7 @@ import {Physicist} from '@/server/awards/Physicist';
 import {Manufacturer} from '@/server/awards/modular/Manufacturer';
 import {Minimalist} from '@/server/milestones/amazonisPlanitia/Minimalist';
 import {testGame, TestGameOptions} from '../TestGame';
-import {fakeCard, setOxygenLevel, setTemperature} from '../TestingUtils';
+import {fakeCard, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {fakeMarsBot, setTrack} from './FakeMarsBot';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
 
@@ -171,4 +173,62 @@ describe('MarsBot on Amazonis Planitia', () => {
       expect(awards.map((name) => AutomaGameSetup.supportsAward(name, options))).deep.eq([run.expected, run.expected]);
     });
   }
+
+  for (const run of [
+    {boardName: BoardName.AMAZONIS_PLANITIA, reduction: 10, expected: 9},
+    {boardName: BoardName.AMAZONIS_PLANITIA, reduction: 7, expected: 12},
+    {boardName: BoardName.THARSIS, reduction: 10, expected: 10},
+  ] as const) {
+    it('starts one TR lower with Turmoil ' + JSON.stringify(run), () => {
+      const {marsBot} = amazonisGame({boardName: run.boardName, expansions: {turmoil: true}, automaTurmoilTRReduction: run.reduction});
+
+      expect(marsBot.player.terraformRating).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {boardName: BoardName.AMAZONIS_PLANITIA, expected: 10},
+    {boardName: BoardName.THARSIS, expected: 9},
+  ] as const) {
+    it('unlocks the 2nd Trade Fleet on its Energy track space ' + JSON.stringify(run), () => {
+      const {marsBot} = amazonisGame({boardName: run.boardName, expansions: {colonies: true}});
+      const energyTrack = marsBot.marsBotBoard.tagToTrack[Tag.POWER]!;
+      const track = marsBot.marsBotBoard.tracks[energyTrack];
+      expect(marsBot.toModel().trackCubes).deep.include({trackIndex: energyTrack, position: run.expected, cubeType: 'white'});
+
+      while (track.position < run.expected - 1) {
+        marsBot.turnResolver.advanceTrack(energyTrack);
+      }
+      expect(marsBot.hasSecondTradeFleet).is.false;
+      marsBot.turnResolver.advanceTrack(energyTrack);
+
+      expect(marsBot.hasSecondTradeFleet).is.true;
+    });
+  }
+
+  it('builds a colony at 16% Venus and is not asked for one', () => {
+    const {game, marsBot} = amazonisGame({expansions: {venus: true, colonies: true}});
+    const luna = new Luna();
+    game.colonies = [luna];
+    setVenusScaleLevel(game, 14);
+
+    game.increaseVenusScaleLevel(marsBot.player, 1);
+
+    expect(luna.colonies).deep.eq([marsBot.player.id]);
+    expect(game.deferredActions.length).eq(0);
+  });
+
+  it('takes back the M€ and TR of the ocean that colony places under Government Intervention', () => {
+    const {game, marsBot} = amazonisGame({expansions: {venus: true, colonies: true}});
+    game.colonies = [new Europa()];
+    game.generation = 3;
+    setVenusScaleLevel(game, 14);
+    const tr = marsBot.player.terraformRating;
+
+    marsBot.resolveBonusCard(BonusCardName.GOVERNMENT_INTERVENTION);
+
+    expect(game.board.getOceanSpaces()).has.length(1);
+    expect(marsBot.megacredits).eq(0);
+    expect(marsBot.player.terraformRating).eq(tr);
+  });
 });

@@ -1,3 +1,4 @@
+import {marsBotMapRules} from '@/common/automa/MarsBotMapRules';
 import {MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
 import {MARSBOT_STARTING_TR, TrackDefinition} from '@/common/automa/AutomaTypes';
@@ -49,7 +50,8 @@ export class AutomaGameSetup {
 
     if (!restoring) {
       if (game.turmoil !== undefined) {
-        marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - game.gameOptions.automaTurmoilTRReduction);
+        const {turmoilTRExtra} = marsBotMapRules(game.gameOptions.boardName);
+        marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - game.gameOptions.automaTurmoilTRReduction - turmoilTRExtra);
         game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
         game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
         for (let i = 0; i < game.gameOptions.automaTurmoilSetupDelegates; i++) {

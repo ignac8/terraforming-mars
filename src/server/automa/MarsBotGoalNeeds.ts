@@ -1,5 +1,6 @@
 import {MARSBOT_GOAL_NEEDS, MarsBotGoalNeed} from '@/common/automa/MarsBotGoals';
 import {AwardName} from '@/common/ma/AwardName';
+import {BoardName} from '@/common/boards/BoardName';
 import {MilestoneName} from '@/common/ma/MilestoneName';
 import {DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
 import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
@@ -39,6 +40,8 @@ export class MarsBotGoalNeeds {
         venus: present.includes('venus'),
         turmoil: present.includes('turmoil'),
       },
+      boardName: present.includes('amazonisPlanitia') ? BoardName.AMAZONIS_PLANITIA : BoardName.THARSIS,
+      modularMA: false,
     };
   }
 }

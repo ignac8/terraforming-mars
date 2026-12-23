@@ -21,6 +21,9 @@ import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEv
  * decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
+  /** True when MarsBot has earned a colony from the Venus track that isn't built yet. */
+  private venusColonyDue: boolean = false;
+
   constructor(public readonly marsBot: MarsBot) {}
 
   private get game(): IGame {
@@ -212,6 +215,16 @@ export class AutomaGameHooks {
   /** Called after either player raises Venus, with the number of steps it moved. */
   public handleVenusRaised(steps: number): void {
     this.marsBot.corp?.onVenusRaised?.(this.marsBot, steps);
+    if (this.venusColonyDue) {
+      this.venusColonyDue = false;
+      const placeColony = () => this.marsBot.turnResolver.placeColony();
+      // Government Intervention takes back the M€ of the raise, the colony's included.
+      if (this.marsBot.bonusMcBlocked) {
+        this.marsBot.withoutTRorMcGain(placeColony);
+      } else {
+        placeColony();
+      }
+    }
   }
 
   // ---- Tiles and global parameters ----
@@ -245,6 +258,21 @@ export class AutomaGameHooks {
     }
     this.marsBot.gainMc(2);
     this.game.log('MarsBot gains 2:r:mc: (temperature plant bonus)');
+    return true;
+  }
+
+  /**
+   * Takes MarsBot's colony for the colony bonus on Amazonis Planitia's Venus track, so no colony choice is
+   * left for MarsBot to answer. Returns false when `player` is the human.
+   *
+   * The colony is built once the raise has finished (`handleVenusRaised`), because a corporation's
+   * reaction to it can raise Venus again.
+   */
+  public handleVenusColonyBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.venusColonyDue = true;
     return true;
   }
 

@@ -484,6 +484,9 @@
                       <option :value="7" v-i18n>13 (harder)</option>
                     </select>
                   </label>
+                  <div class="create-game-option-note">
+                    <span v-i18n>One less on Amazonis Planitia</span>
+                  </div>
 
                   <label for="automa-turmoil-delegates">
                     <span v-i18n>MarsBot delegates seeded at setup:</span>&nbsp;
@@ -1188,7 +1191,11 @@ export default defineComponent({
       return this.automa && !MARSBOT_BOARD_CHOICES.includes(boardName);
     },
     isGoalDisabledForAutoma(name: MilestoneName | AwardName): boolean {
-      return this.automa && !MarsBotGoalFilter.canPlay(name, this.expansions);
+      return this.automa && !MarsBotGoalFilter.canPlay(name, {
+        venus: this.expansions.venus,
+        turmoil: this.expansions.turmoil,
+        amazonisPlanitia: this.boards.includes(BoardName.AMAZONIS_PLANITIA),
+      });
     },
     /** Changes every setting MarsBot can't play to one it can. */
     applyMarsBotLimits() {

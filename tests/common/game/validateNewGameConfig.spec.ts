@@ -94,6 +94,8 @@ const NO_ERRORS: ValidationErrors = {
   soloWithoutCorporateEra: false,
   infiniteEnergyBug: false,
   altVenusBoardOnAmazonis: false,
+  marsBotModularMAOnAmazonis: false,
+  marsBotManualModularMAOnAmazonis: false,
   prelude2WithoutPrelude: false,
   notEnoughCorporations: 0,
   invalidCustomMA: '',
@@ -312,6 +314,18 @@ describe('validateNewGameConfig', () => {
         invalidCustomMA: errors.invalidCustomMA,
         milestonesMissingExpansions: errors.milestonesMissingExpansions,
       }).deep.eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {randomMA: RandomMAOptionType.LIMITED, expected: {random: true, manual: false}},
+    {randomMA: RandomMAOptionType.MANUAL, expected: {random: false, manual: true}},
+    {randomMA: RandomMAOptionType.NONE, expected: {random: false, manual: false}},
+  ] as const) {
+    it('keeps MarsBot off Amazonis Planitia with the Milestones & Awards expansion ' + JSON.stringify(run), () => {
+      const errors = validate({automa: true, modularMA: true, randomMA: run.randomMA, boards: [BoardName.AMAZONIS_PLANITIA]});
+
+      expect({random: errors.marsBotModularMAOnAmazonis, manual: errors.marsBotManualModularMAOnAmazonis}).deep.eq(run.expected);
     });
   }
 

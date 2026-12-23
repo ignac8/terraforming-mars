@@ -1,5 +1,5 @@
 /** What a game must have before MarsBot can play some milestone or award. */
-export const MARSBOT_GOAL_NEEDS = ['venus', 'turmoil'] as const;
+export const MARSBOT_GOAL_NEEDS = ['venus', 'turmoil', 'amazonisPlanitia'] as const;
 export type MarsBotGoalNeed = typeof MARSBOT_GOAL_NEEDS[number];
 
 /** The parts of a game that decide which hand-picked milestones and awards MarsBot can play. */

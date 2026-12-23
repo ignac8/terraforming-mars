@@ -1,3 +1,4 @@
+import {marsBotMapRules} from '@/common/automa/MarsBotMapRules';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CubeType, DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
@@ -465,9 +466,9 @@ export class MarsBot implements IMarsBot {
       }
     }
 
-    // The 2nd Trade Fleet sits on space 9 of the Energy track (rulebook C, p.4 and p.6)
+    // The 2nd Trade Fleet sits on space 9 of the Energy track, one later on Amazonis Planitia (rulebook C, p.4 and p.6)
     if (this.game.gameOptions.expansions.colonies && !this.hasSecondTradeFleet &&
-        trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === 9) {
+        trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === this.tradeFleetCubePosition) {
       this.hasSecondTradeFleet = true;
       this.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
     }
@@ -631,6 +632,11 @@ export class MarsBot implements IMarsBot {
     return model;
   }
 
+  /** The Energy track space of the 2nd Trade Fleet cube. */
+  private get tradeFleetCubePosition(): number {
+    return 9 + marsBotMapRules(this.game.gameOptions.boardName).tradeFleetCubeShift;
+  }
+
   /** Adds the Colonies pieces to `model`: the Shipping Board, and the colony and Trade Fleet cubes still on the tracks. */
   private addColoniesToModel(model: MarsBotModel): void {
     if (this.shippingBoard.storage.size > 0) {
@@ -642,7 +648,7 @@ export class MarsBot implements IMarsBot {
     });
     const energyTrack = this.marsBotBoard.tagToTrack[Tag.POWER];
     if (this.game.gameOptions.expansions.colonies && !this.hasSecondTradeFleet && energyTrack !== undefined) {
-      cubes.push({trackIndex: energyTrack, position: 9, cubeType: 'white'});
+      cubes.push({trackIndex: energyTrack, position: this.tradeFleetCubePosition, cubeType: 'white'});
     }
     if (cubes.length > 0) {
       model.trackCubes = cubes;

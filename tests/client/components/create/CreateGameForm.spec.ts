@@ -228,6 +228,27 @@ describe('CreateGameForm', () => {
   }
 
   for (const run of [
+    {boards: [BoardName.THARSIS], expected: true},
+    {boards: [BoardName.AMAZONIS_PLANITIA], expected: false},
+  ] as const) {
+    it('offers MarsBot Merchant3 only with Amazonis Planitia picked ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = 1;
+      await wrapper.vm.$nextTick();
+      model.automa = true;
+      model.boards = [...run.boards];
+      await wrapper.vm.$nextTick();
+
+      const isGoalDisabled = wrapper.findComponent(GoalButton).props('isGoalDisabled');
+
+      expect(isGoalDisabled?.('Merchant3')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
     {title: 'unticking MarsBot', leave: (model: CreateGameModel) => model.automa = false},
     {title: 'switching to two players', leave: (model: CreateGameModel) => model.playersCount = 2},
   ] as const) {
