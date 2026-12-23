@@ -1,6 +1,7 @@
 import {IGame} from '../IGame';
 import {IPlayer} from '../IPlayer';
 import {Color} from '../../common/Color';
+import {Phase} from '@/common/Phase';
 import {TileType} from '../../common/TileType';
 import {PlayerId} from '../../common/Types';
 import {MarsBot} from './MarsBot';
@@ -102,6 +103,11 @@ export class AutomaGameHooks {
     const marsBotPlayer = this.marsBot.player;
     const humanPassed = this.game.hasPassedThisActionPhase(humanPlayer);
     const marsBotPassed = this.game.hasPassedThisActionPhase(marsBotPlayer);
+
+    // MarsBot plays no preludes, so its turn of the prelude round is empty.
+    if (this.game.phase === Phase.PRELUDES) {
+      return humanPlayer;
+    }
 
     if (humanPassed && marsBotPassed) {
       return undefined;
