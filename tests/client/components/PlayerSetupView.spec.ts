@@ -45,7 +45,7 @@ describe('PlayerSetupView', () => {
     {corpName: CardName.CREDICOR, expected: true},
   ] as const) {
     it("shows MarsBot's corporation once it is known, " + JSON.stringify(run), () => {
-      const game = fakeGameModel({marsBot: {name: 'MarsBot', corpName: run.corpName}});
+      const game = fakeGameModel({marsBot: {name: 'MarsBot', color: 'bronze', corpName: run.corpName}});
       const wrapper = shallowMount(PlayerSetupView, {
         ...globalConfig,
         props: {
