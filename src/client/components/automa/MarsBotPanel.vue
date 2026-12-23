@@ -2,7 +2,7 @@
 <template>
   <div class="marsbot-panel">
     <h2 class="marsbot-title" v-i18n>MarsBot tracks</h2>
-    <div class="marsbot-vp-sources">
+    <div v-if="showVp" class="marsbot-vp-sources">
       <span v-for="source in vpSources" :key="source.label" class="marsbot-vp-source"><span v-i18n>{{ source.label }}</span> <b>{{ source.vp }}</b></span>
     </div>
     <div class="marsbot-tracks">
@@ -73,6 +73,10 @@ export default defineComponent({
   props: {
     model: {
       type: Object as () => MarsBotModel,
+      required: true,
+    },
+    showVp: {
+      type: Boolean,
       required: true,
     },
   },

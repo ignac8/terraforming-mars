@@ -107,4 +107,25 @@ describe('PlayersOverview', () => {
       expect(wrapper.classes().includes('players-overview--marsbot')).eq(run.expected);
     });
   }
+
+  for (const run of [
+    {showVP: 'all', phase: Phase.ACTION, spectator: false, expected: true},
+    {showVP: 'all', phase: Phase.ACTION, spectator: true, expected: true},
+    {showVP: 'yours', phase: Phase.ACTION, spectator: false, expected: false},
+    {showVP: 'yours', phase: Phase.ACTION, spectator: true, expected: false},
+    {showVP: 'none', phase: Phase.ACTION, spectator: false, expected: false},
+    {showVP: 'yours', phase: Phase.END, spectator: false, expected: true},
+    {showVP: 'none', phase: Phase.END, spectator: true, expected: true},
+  ] as const) {
+    it('shows MarsBot\'s VP ' + JSON.stringify(run), () => {
+      const blue = fakePublicPlayerModel({color: 'blue'});
+      const game = fakeGameModel({marsBot: {} as MarsBotModel, phase: run.phase, gameOptions: {showVP: run.showVP}});
+      const wrapper = shallowMount(PlayersOverview, {
+        ...globalConfig,
+        props: {playerView: fakeViewModel({game, players: [blue], thisPlayer: run.spectator ? undefined : blue})},
+      });
+
+      expect(wrapper.findComponent(MarsBotRow).props('showVp')).eq(run.expected);
+    });
+  }
 });

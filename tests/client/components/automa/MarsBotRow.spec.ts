@@ -8,17 +8,19 @@ import {Tag} from '@/common/cards/Tag';
 import TagCount from '@/client/components/TagCount.vue';
 
 describe('MarsBotRow', () => {
+  const model = {
+    name: 'MarsBot',
+    color: 'bronze',
+    tracks: [{tags: [Tag.POWER, Tag.JOVIAN], position: 7}],
+    terraformRating: 29,
+    megacredits: 31,
+    actionDeckSize: 9,
+    bonusDeckSize: 6,
+    vpBreakdown: {...fakePublicPlayerModel().victoryPointsBreakdown, total: 32},
+  } as Partial<MarsBotModel> as MarsBotModel;
+
   it('shows the name, colour, M€, deck sizes, VP, TR and the track positions', () => {
-    const model = {
-      name: 'MarsBot',
-      color: 'bronze',
-      tracks: [{tags: [Tag.POWER, Tag.JOVIAN], position: 7}],
-      megacredits: 31,
-      actionDeckSize: 9,
-      bonusDeckSize: 6,
-      vpBreakdown: {...fakePublicPlayerModel().victoryPointsBreakdown, terraformRating: 29, total: 32},
-    } as Partial<MarsBotModel> as MarsBotModel;
-    const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {model}});
+    const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {model, showVp: true}});
 
     expect(wrapper.classes()).includes('player-translucent-bg-color-bronze');
     expect(wrapper.find('.player-info-name').text()).eq('MarsBot');
@@ -29,5 +31,11 @@ describe('MarsBotRow', () => {
     expect(track.findAll('.tag-count')).has.length(2);
     expect(track.text()).eq('7');
     expect(track.attributes('data-tooltip')).eq('power, jovian track');
+  });
+
+  it('shows a question mark for hidden VP, and still the TR', () => {
+    const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {model, showVp: false}});
+
+    expect(wrapper.findAllComponents(TagCount).map((count) => count.props('count'))).deep.eq(['?', 29]);
   });
 });

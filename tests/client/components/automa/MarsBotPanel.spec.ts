@@ -12,7 +12,7 @@ function mount(layout: MarsBotTrackModel['layout'], overrides: Partial<MarsBotMo
     vpBreakdown: fakePublicPlayerModel().victoryPointsBreakdown,
     ...overrides,
   } as MarsBotModel;
-  return shallowMount(MarsBotPanel, {...globalConfig, props: {model}});
+  return shallowMount(MarsBotPanel, {...globalConfig, props: {model, showVp: true}});
 }
 
 describe('MarsBotPanel', () => {
@@ -57,5 +57,12 @@ describe('MarsBotPanel', () => {
     const wrapper = mount(undefined, {vpBreakdown});
 
     expect(wrapper.findAll('.marsbot-vp-source').map((source) => source.text())).deep.eq(['TR 20', 'Awards 5', 'Neural Instance 3', 'MC to VP 4']);
+  });
+
+  it('leaves out the VP sources when VP is hidden', () => {
+    const model = {tracks: [], vpBreakdown: fakePublicPlayerModel().victoryPointsBreakdown} as Partial<MarsBotModel> as MarsBotModel;
+    const wrapper = shallowMount(MarsBotPanel, {...globalConfig, props: {model, showVp: false}});
+
+    expect(wrapper.find('.marsbot-vp-sources').exists()).is.false;
   });
 });
