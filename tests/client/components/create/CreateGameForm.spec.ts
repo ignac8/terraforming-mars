@@ -118,13 +118,15 @@ describe('CreateGameForm', () => {
     expect(isBoardDisabled?.(BoardName.THARSIS)).is.false;
   });
 
-  it('leaves Corporate Era to the player', async () => {
+  it('leaves Corporate Era and Extras to the player', async () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
+    expect(wrapper.get<HTMLInputElement>('#extras-checkbox').element.disabled).is.false;
     await wrapper.find('#corporateEra-checkbox').setValue(false);
-    const expected = {...DEFAULT_EXPANSIONS, corpera: false};
+    await wrapper.find('#extras-checkbox').setValue(true);
+    const expected = {...DEFAULT_EXPANSIONS, corpera: false, extras: true};
     expect(wrapper.vm.newGameConfig.expansions).deep.eq(expected);
 
     wrapper.vm.applySettings(createNewGameConfig({
