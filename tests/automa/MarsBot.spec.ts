@@ -12,6 +12,8 @@ import {MarsBot} from '@/server/automa/MarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {NirgalEnterprisesMarsBot} from '@/server/automa/corps/prelude2/NirgalEnterprisesMarsBot';
+import {SagittaFrontierServicesMarsBot} from '@/server/automa/corps/prelude2/SagittaFrontierServicesMarsBot';
 import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {Ganymede} from '@/server/colonies/Ganymede';
@@ -517,6 +519,37 @@ describe('MarsBot', () => {
 
       const actual = {claimed: marsBot.game.claimedMilestones.length, megacredits: marsBot.megacredits};
       expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', expected: 0},
+    {difficulty: 'normal', expected: 5},
+    {difficulty: 'hard', expected: 5},
+    {difficulty: 'brutal', expected: 5},
+  ] as const) {
+    it("adds Nirgal's award bonus to the Easy handicap, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+      marsBot.corp = new NirgalEnterprisesMarsBot();
+      marsBot.marsBotBoard.tracks[0].position = 3;
+
+      expect(marsBot.awardValue(new Banker())).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', expected: 6},
+    {difficulty: 'normal', expected: 10},
+    {difficulty: 'hard', expected: 10},
+    {difficulty: 'brutal', expected: 10},
+  ] as const) {
+    it('pays Sagitta twice the Failed Action of its difficulty, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+      marsBot.corp = new SagittaFrontierServicesMarsBot();
+
+      marsBot.resolveProjectCard(fakeCard({tags: []}));
+
+      expect(marsBot.megacredits).eq(run.expected);
     });
   }
 });
