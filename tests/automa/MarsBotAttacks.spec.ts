@@ -18,7 +18,7 @@ import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
-import {runAllActions} from '../TestingUtils';
+import {formatMessage, runAllActions} from '../TestingUtils';
 import {setTrack} from './FakeMarsBot';
 
 describe('Cards that attack MarsBot', () => {
@@ -212,6 +212,19 @@ describe('Cards that attack MarsBot', () => {
     marsBot.megacredits = 0;
 
     expect(new Ants().canAct(player)).is.false;
+  });
+
+  it('offers no more animals than MarsBot has in either place', () => {
+    marsBot.megacredits = 1;
+    marsBot.shippingBoard.add(ColonyName.MIRANDA, 1);
+
+    play(CardName.VIRUS);
+
+    const titles = cast(player.popWaitingFor(), OrOptions).options.map((option) => formatMessage(option.title));
+    expect(titles).includes.members([
+      "Remove 1 from MarsBot's M€ supply",
+      "Remove 1 Animal from MarsBot's Miranda colony storage",
+    ]);
   });
 
   it('preselects MarsBot over a card', () => {

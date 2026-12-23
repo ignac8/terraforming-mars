@@ -68,7 +68,8 @@ export class AutomaGameHooks {
       return options;
     }
     if (this.marsBot.megacredits > 0) {
-      options.push(new SelectOption(message('${0} ${1} from MarsBot\'s M€ supply', (b) => b.string('Remove').number(count)))
+      const amount = Math.min(count, this.marsBot.megacredits);
+      options.push(new SelectOption(message('${0} ${1} from MarsBot\'s M€ supply', (b) => b.string('Remove').number(amount)))
         .andThen(() => {
           const lost = this.marsBot.loseMc(count);
           this.marsBot.game.log('${0} lost ${1} ${2} because of ${3}',
@@ -79,8 +80,9 @@ export class AutomaGameHooks {
     }
     const storage = this.storageHolding(resourceType);
     if (resourceType !== undefined && storage !== undefined && this.marsBot.shippingBoard.get(storage) > 0) {
+      const amount = Math.min(count, this.marsBot.shippingBoard.get(storage));
       options.push(new SelectOption(message('Remove ${0} ${1} from MarsBot\'s ${2} colony storage',
-        (b) => b.number(count).string(resourceType).string(storage)))
+        (b) => b.number(amount).string(resourceType).string(storage)))
         .andThen(() => {
           const removed = Math.min(count, this.marsBot.shippingBoard.get(storage));
           this.marsBot.shippingBoard.spend(storage, removed);
