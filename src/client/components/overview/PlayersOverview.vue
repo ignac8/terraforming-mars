@@ -22,7 +22,7 @@
       :firstForGen="getIsFirstForGen(thisPlayer)"
       :actionLabel="getActionLabel(thisPlayer)"
       :playerIndex="-1" />
-    <MarsBotRow v-if="playerView.game.marsBot" :model="playerView.game.marsBot" />
+    <MarsBotRow v-if="playerView.game.marsBot" :model="playerView.game.marsBot" :showVp="showMarsBotVp" />
   </div>
 </template>
 
@@ -68,6 +68,10 @@ export default defineComponent({
     },
     hasPlayers(): boolean {
       return this.players.length > 0;
+    },
+    showMarsBotVp(): boolean {
+      // MarsBot is everyone's opponent, so only public VP or the end of the game shows it.
+      return this.playerView.game.gameOptions.showVP === 'all' || this.playerView.game.phase === Phase.END;
     },
     playersInOrder(): Array<PublicPlayerModel> {
       const players = this.players;
