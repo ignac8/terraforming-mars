@@ -354,7 +354,7 @@
 
           </div>
 
-          <div class="create-game-page-column" v-if="playersCount > 1">
+          <div class="create-game-page-column" v-if="playersCount > 1 || automa">
             <h4 v-i18n>Multiplayer Options</h4>
 
             <div class="create-game-page-column-row">
@@ -366,7 +366,7 @@
               </div>
 
               <div>
-                <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
+                <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox" :disabled="automa">
                 <label for="initialDraft-checkbox">
                   <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                 </label>
@@ -388,15 +388,15 @@
               </div>
             </div>
 
-            <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox">
+            <input type="checkbox" v-model="randomFirstPlayer" id="randomFirstPlayer-checkbox" :disabled="automa">
             <label for="randomFirstPlayer-checkbox">
               <span v-i18n>Random first player</span>
             </label>
 
-            <GoalButton v-model="goals" />
+            <GoalButton v-model="goals" v-if="!automa" />
 
             <template v-if="expansions.venus">
-              <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox">
+              <input type="checkbox" v-model="requiresVenusTrackCompletion" id="requiresVenusTrackCompletion-checkbox" :disabled="automa">
               <label for="requiresVenusTrackCompletion-checkbox">
                 <span v-i18n>Mandatory Venus Terraforming</span> &nbsp;<a :href="wikiUrls.venusTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
@@ -426,7 +426,7 @@
               </div>
             </div>
 
-            <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox">
+            <input type="checkbox" v-model="fastModeOption" id="fastMode-checkbox" :disabled="automa">
             <label for="fastMode-checkbox">
               <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
@@ -646,7 +646,8 @@ type FormModel = {
 
 type BeforeMarsBot = Pick<CreateGameModel,
   'boards' | 'expansions' | 'solarPhaseOption' | 'politicalAgendasExtension' | 'soloTR' |
-  'fastModeOption' | 'twoCorpsVariant' | 'altVenusBoard' | 'requiresVenusTrackCompletion' | 'showColoniesList' | 'customColonies'> & {
+  'fastModeOption' | 'twoCorpsVariant' | 'altVenusBoard' | 'requiresVenusTrackCompletion' | 'showColoniesList' | 'customColonies' |
+  'initialDraft' | 'preludeDraftVariant' | 'randomFirstPlayer'> & {
   /** The boards ticking MarsBot left selected. */
   boardsLeft: ReadonlyArray<BoardName>;
 };
@@ -740,6 +741,9 @@ export default defineComponent({
           requiresVenusTrackCompletion: this.requiresVenusTrackCompletion,
           showColoniesList: this.showColoniesList,
           customColonies: [...this.customColonies],
+          initialDraft: this.initialDraft,
+          preludeDraftVariant: this.preludeDraftVariant,
+          randomFirstPlayer: this.randomFirstPlayer,
         };
         this.applyMarsBotLimits();
         if (!this.uploading) {
@@ -1074,6 +1078,9 @@ export default defineComponent({
       this.twoCorpsVariant = false;
       this.altVenusBoard = false;
       this.requiresVenusTrackCompletion = false;
+      this.initialDraft = false;
+      this.preludeDraftVariant = false;
+      this.randomFirstPlayer = false;
       this.politicalAgendasExtension = 'Standard';
       this.showColoniesList = false;
       this.customColonies = [];
