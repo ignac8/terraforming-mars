@@ -30,7 +30,7 @@ export class Autopass extends Handler {
     }
     ctx.ipTracker.addParticipant(playerId, ctx.ip);
 
-    // This doesn't get saved.
+    // The game's next save holds this. It is not an input, so a replay doesn't reproduce it.
     player.autopass = autopass;
   }
 }
