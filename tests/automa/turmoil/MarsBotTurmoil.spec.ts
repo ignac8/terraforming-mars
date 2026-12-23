@@ -642,6 +642,17 @@ describe('MarsBot Turmoil — Difficulty options (rulebook C, p.7)', () => {
     expect(Turmoil.getTurmoil(game).delegateReserve.get(marsBotPlayer)).to.equal(DELEGATES_PER_PLAYER - 2);
   });
 
+  it('seeds each delegate in the party the cost of its discarded card points to', () => {
+    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}, automaTurmoilSetupDelegates: 2});
+    const {parties} = Turmoil.getTurmoil(game);
+    const marsBotPlayer = game.automaHooks!.marsBot.player;
+
+    const pointedTo = game.projectDeck.discardPile.map((card) => parties[(card.cost - 1 + parties.length) % parties.length].name);
+    const seeded = parties.flatMap((party) => Array(party.delegates.get(marsBotPlayer)).fill(party.name));
+
+    expect(seeded).to.have.members(pointedTo);
+  });
+
   it('both difficulty options combine: reduction 7 and 2 seeded delegates', () => {
     const [game] = testGame(1, {
       automa: true,

@@ -56,7 +56,9 @@ export class AutomaGameSetup {
         game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
         game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
         for (let i = 0; i < (gameOptions.automaTurmoilSetupDelegates ?? 0); i++) {
-          AutomaGameSetup.placeExtraSetupDelegate(game, marsBotPlayer);
+          const party = game.pickByDiscardedCard(game.turmoil.parties);
+          game.turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
+          game.log('${0} added a delegate in ${1}', (b) => b.player(marsBotPlayer).partyName(party.name));
         }
       }
       // The initial draft builds the first action deck when it ends.
@@ -195,31 +197,6 @@ export class AutomaGameSetup {
     const position = parseInt(posStr);
     marsBot.trackCubePositions.set(key, {trackIndex, position, cubeType: 'white'});
     game.log('MarsBot: 2nd Trade Fleet cube placed on Energy track position ${0}', (b) => b.number(position));
-  }
-
-  /**
-   * Reveals a project card, discarding it, and places 1 MarsBot delegate in a random party (rulebook C, p.7).
-   *
-   * Setup calls it once per delegate in `automaTurmoilSetupDelegates` (0 to 2).
-   */
-  private static placeExtraSetupDelegate(game: IGame, marsBotPlayer: IPlayer): void {
-    const turmoil = game.turmoil;
-    if (turmoil === undefined) {
-      return;
-    }
-    // The rulebook says to "flip a card from the project deck" for the randomness.
-    const card = game.projectDeck.draw(game);
-    if (card !== undefined) {
-      game.projectDeck.discard(card);
-      game.log('MarsBot reveals ${0} to place a delegate', (b) => b.card(card, {cost: true}));
-    }
-    // Without a delegate left in the reserve there is nothing to place.
-    if (!turmoil.delegateReserve.has(marsBotPlayer)) {
-      return;
-    }
-    const party = turmoil.parties[game.rng.nextInt(turmoil.parties.length)];
-    turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
-    game.log('MarsBot: extra setup delegate placed in ${0}', (b) => b.partyName(party.name));
   }
 
   /**
