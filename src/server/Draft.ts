@@ -84,7 +84,7 @@ export abstract class Draft {
       if (player.isMarsBot) {
         // MarsBot picks as soon as it gets a hand.
         if (this.type === 'standard') {
-          this.game.automaHooks?.pickDraftCard();
+          this.game.automaHooks?.pickResearchDraftCard();
         } else {
           this.game.automaHooks?.pickInitialDraftCard();
         }
