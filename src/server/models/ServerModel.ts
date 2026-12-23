@@ -29,6 +29,8 @@ import {toName} from '../../common/utils/utils';
 import {MAX_AWARDS, MAX_MILESTONES} from '../../common/constants';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
+import {VictoryPointsBreakdownBuilder} from '@/server/game/VictoryPointsBreakdownBuilder';
 
 /* Who a player model is for: the player themselves, another player in the game, or a spectator. */
 type Viewer = 'self' | 'opponent' | 'spectator';
@@ -100,8 +102,17 @@ export class Server {
       turmoil: getTurmoilModel(game),
       undoCount: game.undoCount,
       venusScaleLevel: game.getVenusScaleLevel(),
-      marsBot: game.automaHooks?.toModel(),
+      marsBot: Server.getMarsBotModel(game),
     };
+  }
+
+  /* MarsBot is every viewer's opponent, so its VP is sent only when an opponent's is. */
+  private static getMarsBotModel(game: IGame): MarsBotModel | undefined {
+    const model = game.automaHooks?.toModel();
+    if (model === undefined || Server.isVictoryPointsVisible(game, 'opponent')) {
+      return model;
+    }
+    return {...model, vpBreakdown: new VictoryPointsBreakdownBuilder().build(), vpByGeneration: [], mcVP: undefined};
   }
 
   public static getPlayerModel(player: IPlayer): PlayerViewModel {
