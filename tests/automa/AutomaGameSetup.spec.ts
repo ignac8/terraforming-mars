@@ -73,4 +73,13 @@ describe('AutomaGameSetup', () => {
     expect(loaded.claimedMilestones[0].player).eq(loadedBot);
     expect(loaded.fundedAwards[0].player).eq(loadedBot);
   });
+
+  it('loads a save without the state of MarsBot without a MarsBot', () => {
+    const [game] = testGame(2, {automa: true});
+
+    const loaded = Game.deserialize(game.serialize());
+
+    expect(loaded.marsBotPlayer).is.undefined;
+    expect(loaded.playersPlusMarsBot).deep.eq(loaded.players);
+  });
 });
