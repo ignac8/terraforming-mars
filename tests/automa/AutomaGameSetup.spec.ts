@@ -10,6 +10,10 @@ import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
+import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
+import {Energizer} from '@/server/milestones/Energizer';
+import {Tag} from '@/common/cards/Tag';
+import {setTrack} from './FakeMarsBot';
 
 describe('AutomaGameSetup', () => {
   it('plays a one player automa game against MarsBot instead of the solo rules', () => {
@@ -73,4 +77,53 @@ describe('AutomaGameSetup', () => {
     expect(loaded.claimedMilestones[0].player).eq(loadedBot);
     expect(loaded.fundedAwards[0].player).eq(loadedBot);
   });
+
+  for (const run of [
+    {name: 'Mayor', expansions: {}, expected: true},
+    {name: 'Trader', expansions: {}, expected: false},
+    {name: 'Trader', expansions: {venus: true}, expected: true},
+    {name: 'Planetologist', expansions: {}, expected: false},
+    {name: 'Lobbyist', expansions: {}, expected: false},
+    {name: 'Lobbyist', expansions: {turmoil: true}, expected: true},
+    {name: 'Minimalist', expansions: {}, expected: false},
+    {name: 'Hoverlord', expansions: {venus: true}, expected: true},
+  ] as const) {
+    it('supportsMilestone ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {expansions: run.expansions});
+      expect(AutomaGameSetup.supportsMilestone(run.name, game.gameOptions)).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {name: 'Banker', expansions: {}, expected: true},
+    {name: 'Venuphile', expansions: {}, expected: false},
+    {name: 'Venuphile', expansions: {venus: true}, expected: true},
+    {name: 'Entrepreneur', expansions: {}, expected: false},
+  ] as const) {
+    it('supportsAward ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {expansions: run.expansions});
+      expect(AutomaGameSetup.supportsAward(run.name, game.gameOptions)).eq(run.expected);
+    });
+  }
+
+  it("swaps a milestone MarsBot can't play, in its place in the map's set", () => {
+    const [game] = testGame(1, {automa: true, boardName: BoardName.UTOPIA_PLANITIA});
+
+    const names = game.milestones.map((milestone) => milestone.name);
+    expect(names).deep.eq(['Land Specialist', 'Pioneer', names[2], 'Smith', 'Researcher']);
+    expect(names[2]).not.eq('Trader');
+    expect(AutomaGameSetup.supportsMilestone(names[2], game.gameOptions)).is.true;
+  });
+
+  for (const run of [
+    {position: 5, expected: false},
+    {position: 6, expected: true},
+  ] as const) {
+    it('lets MarsBot claim Energizer from space 6 of its energy track ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
+      setTrack(game.automaHooks!.marsBot, Tag.POWER, run.position);
+
+      expect(game.automaHooks!.canMarsBotClaimMilestone(new Energizer())).eq(run.expected);
+    });
+  }
 });

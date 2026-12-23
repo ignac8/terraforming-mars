@@ -17,6 +17,8 @@ import {ValidationErrors} from '@/common/game/validateNewGameConfig';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {PreferencesManager} from '@/client/utils/PreferencesManager';
+import GoalButton from '@/client/components/create/goals/GoalButton.vue';
+import {CustomMA} from '@/common/ma/CustomMA';
 
 // Minimal serialized Create Game payload used by settings restore tests.
 function createNewGameConfig(overrides: JSONObject = {}): NewGameConfig & JSONObject {
@@ -77,7 +79,7 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     model.expansions.ares = true;
-    model.boards = [BoardName.HELLAS];
+    model.boards = [BoardName.ARABIA_TERRA];
     model.solarPhaseOption = true;
     model.escapeVelocityMode = true;
     model.soloTR = true;
@@ -89,6 +91,7 @@ describe('CreateGameForm', () => {
     model.initialDraft = true;
     model.preludeDraftVariant = true;
     model.randomFirstPlayer = true;
+    model.goals = {type: 'random', random: {pool: 'maps-fan', randomness: 'limited'}, selected: {milestones: [], awards: []}};
     await wrapper.find('#automa-checkbox').setValue(true);
     expect(wrapper.find('#soloTR-checkbox').exists()).is.false;
     const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
@@ -108,6 +111,7 @@ describe('CreateGameForm', () => {
       initialDraft: true,
       preludeDraftVariant: true,
       randomFirstPlayer: false,
+      includeFanMA: false,
     });
   });
 
@@ -118,14 +122,20 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
-    for (const id of ['ares', 'themoon', 'WGT', 'randomFirstPlayer', 'fastMode']) {
+    // Shows the Venus Next options.
+    model.expansions.venus = true;
+    await wrapper.vm.$nextTick();
+    for (const id of [
+      'venusNext', 'ares', 'themoon', 'WGT',
+      'randomFirstPlayer', 'fastMode', 'requiresVenusTrackCompletion',
+    ]) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
     }
     expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
     expect(wrapper.get<HTMLInputElement>('#draft-checkbox').element.disabled).is.false;
     expect(wrapper.get<HTMLInputElement>('#initialDraft-checkbox').element.disabled).is.false;
     const isBoardDisabled = wrapper.findComponent(BoardSelector).props('isBoardDisabled');
-    expect(isBoardDisabled?.(BoardName.HELLAS)).is.true;
+    expect(isBoardDisabled?.(BoardName.ARABIA_TERRA)).is.true;
     expect(isBoardDisabled?.(BoardName.THARSIS)).is.false;
   });
 
@@ -167,6 +177,7 @@ describe('CreateGameForm', () => {
       wrapper.vm.applySettings(createNewGameConfig({
         players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
         expansions: {...DEFAULT_EXPANSIONS, ares: true},
+        boards: [BoardName.ARABIA_TERRA],
         solarPhaseOption: true,
         automa: true,
       }));
@@ -177,6 +188,45 @@ describe('CreateGameForm', () => {
       expect(model.expansions).deep.eq(DEFAULT_EXPANSIONS);
       expect(model.boards).deep.eq([BoardName.THARSIS]);
       expect(model.solarPhaseOption).is.false;
+    });
+  }
+
+  it('sends the hand-picked milestones and awards of a MarsBot game', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    const selected: CustomMA = {
+      milestones: ['Terraformer', 'Gardener', 'Builder', 'Legend4', 'Mayor'],
+      awards: ['Banker', 'Scientist', 'Thermalist', 'Founder', 'Miner'],
+    };
+    wrapper.findComponent(GoalButton).vm.$emit('update:modelValue', {type: 'manual', random: {pool: 'maps', randomness: 'limited'}, selected});
+
+    const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
+
+    expect(config).deep.include({randomMA: RandomMAOptionType.MANUAL, customMA: selected});
+  });
+
+  for (const run of [
+    {name: 'Mayor', automa: true, expected: false},
+    {name: 'Lobbyist', automa: true, expected: true},
+    {name: 'Lobbyist', automa: false, expected: false},
+  ] as const) {
+    it('tells the goal settings which names MarsBot cannot play ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      const model = wrapper.vm as unknown as CreateGameModel;
+      model.playersCount = run.automa ? 1 : 2;
+      await wrapper.vm.$nextTick();
+      model.automa = run.automa;
+      await wrapper.vm.$nextTick();
+
+      const isGoalDisabled = wrapper.findComponent(GoalButton).props('isGoalDisabled');
+
+      expect(isGoalDisabled?.(run.name)).eq(run.expected);
     });
   }
 
@@ -193,7 +243,7 @@ describe('CreateGameForm', () => {
       Object.assign(model.expansions, {venus: true, turmoil: true, prelude2: true});
       await wrapper.vm.$nextTick();
       model.expansions.prelude = false;
-      model.boards = [BoardName.HELLAS, BoardName.ELYSIUM];
+      model.boards = [BoardName.ARABIA_TERRA, BoardName.ELYSIUM];
       model.solarPhaseOption = false;
       model.politicalAgendasExtension = 'Random';
       model.soloTR = true;
@@ -201,7 +251,11 @@ describe('CreateGameForm', () => {
       model.twoCorpsVariant = true;
       model.altVenusBoard = true;
       model.requiresVenusTrackCompletion = true;
-      model.randomFirstPlayer = false;
+      model.draftVariant = true;
+      model.initialDraft = true;
+      model.preludeDraftVariant = true;
+      model.randomFirstPlayer = true;
+      model.goals = {type: 'random', random: {pool: 'maps-fan', randomness: 'limited'}, selected: {milestones: [], awards: []}};
       await wrapper.vm.$nextTick();
       const before = JSON.parse(JSON.stringify(wrapper.vm.newGameConfig));
 
