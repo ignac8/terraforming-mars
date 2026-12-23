@@ -49,6 +49,8 @@ export type GameOptions = {
   automaCorpOption: boolean;
   /** MarsBot's difficulty level in an automa game. */
   automaDifficulty: DifficultyLevel;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
+  automaColonyVP: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -113,6 +115,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automa: false,
   automaCorpOption: false,
   automaDifficulty: 'normal',
+  automaColonyVP: false,
   undoOption: false,
   twoCorpsVariant: false,
 };

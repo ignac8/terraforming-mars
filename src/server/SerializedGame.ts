@@ -119,6 +119,8 @@ export type SerializedAutomaState = {
     draftedCards?: Array<CardName>;
     floaters?: number;
     hasSecondTradeFleet?: boolean;
+    /** The colony cubes the tracks haven't reached, by `MarsBotCorpTrackCubes.key`. */
+    colonyCubePositions?: Array<string>;
     markerSpaceIds?: Array<SpaceId>;
     neuralInstanceSpaceId?: SpaceId;
     shippingBoard?: Partial<Record<ColonyName, number>>;
