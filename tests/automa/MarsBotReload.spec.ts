@@ -1,5 +1,11 @@
 import {expect} from 'chai';
 import {testGame} from '../TestGame';
+import {setTrack} from './FakeMarsBot';
+import {cast, toName} from '@/common/utils/utils';
+import {NeptunianPowerConsultants} from '@/server/cards/promo/NeptunianPowerConsultants';
+import {CrediCor} from '@/server/cards/corporation/CrediCor';
+import {Sponsors} from '@/server/cards/base/Sponsors';
+import {OrOptions} from '@/server/inputs/OrOptions';
 import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {SerializedAutomaState, SerializedGame} from '../../src/server/SerializedGame';
@@ -25,6 +31,26 @@ import {MeteorShower} from '../../src/server/automa/bonusCards/MeteorShower';
 import {ResearchAndDevelopment} from '../../src/server/automa/bonusCards/ResearchAndDevelopment';
 import {ExpeditedConstruction} from '../../src/server/automa/bonusCards/ExpeditedConstruction';
 
+/** Saves the game while the human answers what MarsBot's Mine asked of them, then loads it. */
+function reloadDuringMarsBotTurn(humanPassed: boolean): Game {
+  const [game, human] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
+  const marsBot = game.automaHooks!.marsBot;
+  // Without a corporation a load goes back to the research phase of generation 1.
+  human.playedCards.push(new CrediCor(), new NeptunianPowerConsultants());
+  human.megaCredits = 10;
+  // The Mine's building tag reaches the track's ocean.
+  setTrack(marsBot, Tag.BUILDING, 1);
+  marsBot.actionDeck.cards = [new Mine(), new Sponsors()];
+  game.phase = Phase.ACTION;
+  if (humanPassed) {
+    game.playerHasPassed(human);
+  }
+  human.popWaitingFor();
+  game.playerIsFinishedTakingActions();
+  cast(human.getWaitingFor(), OrOptions);
+  return Game.deserialize(game.serialize());
+}
+
 function createAutomaGame(): {game: IGame, marsBot: MarsBot} {
   const [game] = testGame(1, {
     automa: true,
@@ -35,6 +61,21 @@ function createAutomaGame(): {game: IGame, marsBot: MarsBot} {
 }
 
 describe('MarsBotReload', () => {
+  for (const run of [
+    {humanPassed: false, expected: {generation: 1, phase: Phase.ACTION, played: [CardName.MINE]}},
+    // MarsBot goes on alone: it plays the rest of its deck, passes, and the next generation starts.
+    {humanPassed: true, expected: {generation: 2, phase: Phase.RESEARCH, played: [CardName.MINE, CardName.SPONSORS]}},
+  ] as const) {
+    it("goes on after a load during MarsBot's turn, " + JSON.stringify(run), () => {
+      const loaded = reloadDuringMarsBotTurn(run.humanPassed);
+      const marsBot = loaded.automaHooks!.marsBot;
+
+      const played = marsBot.playedProjectCards.map(toName);
+      expect({generation: loaded.generation, phase: loaded.phase, played}).to.deep.eq(run.expected);
+      expect(loaded.players[0].getWaitingFor()).is.not.undefined;
+    });
+  }
+
   it('keeps the terraform rating across a reload', () => {
     const {game, marsBot} = createAutomaGame();
     marsBot.player.setTerraformRating(30);

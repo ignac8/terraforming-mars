@@ -230,7 +230,7 @@ export class MarsBot implements IMarsBot {
     if (shouldClaim) {
       const toClaim = this.milestoneAwardEval.selectMilestone(this.milestoneAwardEval.getClaimableMilestones());
       if (toClaim) {
-        this.game.claimMilestone(this.player, toClaim);
+        this.milestoneAwardEval.claim(toClaim);
         this.megacredits -= 8;
         this.game.log('MarsBot loses 8 M€ (Hard mode)');
       }
