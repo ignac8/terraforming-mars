@@ -191,30 +191,30 @@ describe('AutomaGameHooks', () => {
     expect(loadedMarsBot.actionDeck.cards).has.length(4);
   });
 
-  for (const run of [
-    {before: 'MarsBot\'s turn', expected: true},
-    {before: 'Head Start\'s actions', expected: true},
-  ] as const) {
-    it('resolves a box that is still waiting before ' + run.before, () => {
-      marsBot.corp = newCorp(CardName.ECOLINE);
-      marsBot.beforeActionPhasePending = true;
-      human.popWaitingFor();
+  it('resolves a box that is still waiting before MarsBot\'s turn', () => {
+    marsBot.corp = newCorp(CardName.ECOLINE);
+    marsBot.beforeActionPhasePending = true;
+    marsBot.takeTurn = () => {};
 
-      if (run.before === 'MarsBot\'s turn') {
-        marsBot.takeTurn = () => {};
-        game.automaHooks!.handleStartActions(marsBot.player);
-      } else {
-        const headStart = new HeadStart();
-        headStart.data.actionsRemaining = 2;
-        human.playedCards.push(headStart);
-        human.megaCredits = 30; // enough for a standard project, so there is an action to offer
-        human.takeAction();
-        runAllActions(game);
-      }
+    game.automaHooks!.handleStartActions(marsBot.player);
 
-      expect(actionDeckNames().includes(BonusCardName.RAPID_SPROUTING)).eq(run.expected);
-    });
-  }
+    expect(actionDeckNames()).includes(BonusCardName.RAPID_SPROUTING);
+  });
+
+  it('resolves a box that is still waiting before Head Start\'s actions', () => {
+    marsBot.corp = newCorp(CardName.ECOLINE);
+    marsBot.beforeActionPhasePending = true;
+    human.popWaitingFor();
+    const headStart = new HeadStart();
+    headStart.data.actionsRemaining = 2;
+    human.playedCards.push(headStart);
+    human.megaCredits = 30; // enough for a standard project, so there is an action to offer
+
+    human.takeAction();
+    runAllActions(game);
+
+    expect(actionDeckNames()).includes(BonusCardName.RAPID_SPROUTING);
+  });
 
   it('tells the corp at the start of a generation', () => {
     marsBot.corp = newCorp(CardName.CELESTIC);
