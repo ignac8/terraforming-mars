@@ -233,7 +233,7 @@ export abstract class Draft {
     for (const player of this.drafters) {
       const lastCards = copyAndEmpty(this.takingFrom(player).draftHand);
       player.draftedCards.push(...lastCards);
-      if (player.isMarsBot && this.type === 'standard') {
+      if (player.isMarsBot) {
         this.game.automaHooks?.logResearchDraftPicks(lastCards);
       }
       player.needsToDraft = undefined;

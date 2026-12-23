@@ -178,6 +178,14 @@ describe('MarsBotDraft', () => {
     expect(messages).to.include(`MarsBot discards ${game.projectDeck.discardPile.at(-1)!.name} after the draft`);
   });
 
+  it("keeps MarsBot's picks hidden without a draft priority", () => {
+    redraft();
+
+    draft();
+
+    expect(game.gameLog.map(formatMessage).filter((message) => message.startsWith('MarsBot drafts '))).is.empty;
+  });
+
   it('keeps all 4 cards when the draft priority protects them all', () => {
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.CREDICOR)!);
     // CrediCor keeps the most expensive cards, and these all cost the same.
