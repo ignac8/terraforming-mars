@@ -59,19 +59,12 @@ export class AutomaGameHooks {
    * Whether MarsBot can spend floaters for an extra card.
    *
    * It needs 5 floaters, and Hoverlord unavailable: not in the game, or no longer claimable (rulebook C, p.2).
-   * With Colonies and without Venus Next the floaters are in Titan storage, and Hoverlord counts as
-   * unavailable because it is not in the game (rulebook C, p.4).
+   * Without Venus Next Hoverlord is never in the game (rulebook C, p.4).
    */
   private canSpendFloatersForExtraCard(): boolean {
-    const {expansions} = this.game.gameOptions;
-    if (expansions.colonies && !expansions.venus) {
-      return this.marsBot.shippingBoard.get(ColonyName.TITAN) >= 5;
-    }
-    if (this.marsBot.floaters < 5) {
-      return false;
-    }
     const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
-    return hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord);
+    return this.marsBot.storedFloaters >= 5 &&
+      (hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord));
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -81,10 +74,9 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    const {expansions} = this.game.gameOptions;
-    this.game.log(expansions.colonies && !expansions.venus ?
-      'MarsBot spends 5 Titan floaters for an extra card' :
-      'MarsBot spends 5 floaters for an extra card');
+    this.game.log(this.game.gameOptions.expansions.venus ?
+      'MarsBot spends 5 floaters for an extra card' :
+      'MarsBot spends 5 Titan floaters for an extra card');
   }
 
   // ---- Colonies ----
