@@ -174,7 +174,7 @@ describe('AutomaGameSetup', () => {
       const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
       setTrack(game.automaHooks!.marsBot, Tag.POWER, run.position);
 
-      expect(game.automaHooks!.canMarsBotClaimMilestone(new Energizer())).eq(run.expected);
+      expect(game.automaHooks!.marsBot.canClaimMilestone(new Energizer())).eq(run.expected);
     });
   }
 
