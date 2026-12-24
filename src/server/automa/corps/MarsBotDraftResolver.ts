@@ -1,19 +1,14 @@
 import {IProjectCard} from '../../cards/IProjectCard';
 import {MarsBotDraftPriority} from '../MarsBotCorpTypes';
 import {Tag} from '../../../common/cards/Tag';
-import {MarsBotBoard} from '../MarsBotBoard';
+import {IMarsBot} from '../IMarsBot';
 import {hasIntersection, intersection} from '@/common/utils/utils';
 import {MarsBotTags} from '../MarsBotTags';
-
-/** Shuffles an array in place. */
-export type Shuffler = <T>(items: Array<T>) => void;
+import {inplaceShuffle} from '../../utils/shuffle';
 
 /** Chooses MarsBot's draft card and its post-draft discard from the corp's draft priority. */
 export class MarsBotDraftResolver {
-  constructor(
-    private readonly marsBotBoard: MarsBotBoard,
-    private readonly shuffler: Shuffler,
-  ) {}
+  constructor(private readonly marsBot: IMarsBot) {}
 
   /** Returns the card MarsBot takes from `hand`. */
   public pickCard(hand: Array<IProjectCard>, priority: MarsBotDraftPriority): IProjectCard {
@@ -46,7 +41,7 @@ export class MarsBotDraftResolver {
     priority: MarsBotDraftPriority,
   ): {kept: Array<IProjectCard>, discarded: Array<IProjectCard>} {
     const cards = [...drafted];
-    this.shuffler(cards);
+    inplaceShuffle(cards, this.marsBot.game.rng);
 
     const saved = this.savedFromDiscard(cards, priority);
     let discardable = cards.findIndex((card) => !saved.has(card));
@@ -135,7 +130,7 @@ export class MarsBotDraftResolver {
         tied.push(item);
       }
     }
-    this.shuffler(tied);
+    inplaceShuffle(tied, this.marsBot.game.rng);
     return tied[0];
   }
 
@@ -158,7 +153,8 @@ export class MarsBotDraftResolver {
   }
 
   private leastAdvancedTrackTags(): ReadonlyArray<Tag> {
-    return this.marsBotBoard.definitions[this.marsBotBoard.getLeastAdvancedTrackIndex()].tags;
+    const {marsBotBoard} = this.marsBot;
+    return marsBotBoard.definitions[marsBotBoard.getLeastAdvancedTrackIndex()].tags;
   }
 
   /**

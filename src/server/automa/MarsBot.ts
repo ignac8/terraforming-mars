@@ -39,6 +39,7 @@ import {MarsBotShippingBoard} from '@/server/automa/colonies/MarsBotShippingBoar
 import {MarsBotTrader} from '@/server/automa/colonies/MarsBotTrader';
 import {MarsBotCorpResolver} from '@/server/automa/corps/MarsBotCorpResolver';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
+import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
 import {bonusCardNameFromSave} from '@/server/automa/legacyBonusCards';
 
 /**
@@ -59,6 +60,7 @@ export class MarsBot implements IMarsBot {
   public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
+  public readonly draftResolver: MarsBotDraftResolver = new MarsBotDraftResolver(this);
 
   public megacredits: number = 0;
   public mcKeptThroughIntervention: number | undefined = undefined;

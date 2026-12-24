@@ -13,7 +13,6 @@ import {IPlayer} from '@/server/IPlayer';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
-import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
 import {Space} from '@/server/boards/Space';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
@@ -21,7 +20,6 @@ import {IColony} from '@/server/colonies/IColony';
 import {Source} from '@/server/deferredActions/RemoveResourcesFromCard';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {message} from '@/server/logs/MessageBuilder';
-import {inplaceShuffle} from '@/server/utils/shuffle';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
@@ -105,7 +103,7 @@ export class AutomaGameHooks {
     const priority = this.marsBot.corp?.draftPriority;
     const picked = priority === undefined ?
       draftHand[this.game.rng.nextInt(draftHand.length)] :
-      this.draftResolver().pickCard(draftHand, priority);
+      this.marsBot.draftResolver.pickCard(draftHand, priority);
     inplaceRemove(draftHand, picked);
     draftedCards.push(picked);
     this.logResearchDraftPicks([picked]);
@@ -139,7 +137,7 @@ export class AutomaGameHooks {
     }
     const keepsAll = isBrutal || canSpend;
     if (priority !== undefined && !keepsAll) {
-      const result = this.draftResolver().discardAfterDraft(kept, priority);
+      const result = this.marsBot.draftResolver.discardAfterDraft(kept, priority);
       kept = result.kept;
       for (const card of result.discarded) {
         this.game.projectDeck.discard(card);
@@ -153,10 +151,6 @@ export class AutomaGameHooks {
       this.game.log('MarsBot (Brutal) spends 5 floaters for a 5th card');
       this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
     }
-  }
-
-  private draftResolver(): MarsBotDraftResolver {
-    return new MarsBotDraftResolver(this.marsBot.marsBotBoard, (items) => inplaceShuffle(items, this.game.rng));
   }
 
   /** True when the game is due a research draft that nobody has taken a card in. */
@@ -226,7 +220,7 @@ export class AutomaGameHooks {
   }
 
   private rankForInitialDraft(cards: ReadonlyArray<IProjectCard>): Array<IProjectCard> {
-    return this.draftResolver().rankForInitialDraft(cards, this.marsBot.revealedCorp?.draftPriority);
+    return this.marsBot.draftResolver.rankForInitialDraft(cards, this.marsBot.revealedCorp?.draftPriority);
   }
 
   /**

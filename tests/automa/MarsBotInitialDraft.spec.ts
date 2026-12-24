@@ -3,7 +3,6 @@ import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
 import {cast, toName} from '@/common/utils/utils';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {Game} from '@/server/Game';
@@ -33,7 +32,7 @@ function pick(game: IGame, count: number): Array<Array<CardName>> {
 /** The names of `cards` in the order MarsBot wants them. */
 function ranked(game: IGame, cards: ReadonlyArray<IProjectCard>): Array<CardName> {
   const marsBot = game.automaHooks!.marsBot;
-  return new MarsBotDraftResolver(marsBot.marsBotBoard, () => {}).rankForInitialDraft(cards, marsBot.revealedCorp?.draftPriority).map(toName);
+  return marsBot.draftResolver.rankForInitialDraft(cards, marsBot.revealedCorp?.draftPriority).map(toName);
 }
 
 function actionDeckProjectCards(game: IGame): Array<CardName> {
