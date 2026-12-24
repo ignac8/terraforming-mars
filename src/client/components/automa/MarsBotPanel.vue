@@ -136,7 +136,7 @@ export default defineComponent({
       if (action.startsWith('tag_')) {
         return 'tag-' + action.slice(4);
       }
-      if (/^tr\d$/.test(action)) {
+      if (this.trSteps(action) !== undefined) {
         return 'marsbot-action-icon--tr';
       }
       if (TWO_STEP_ACTIONS.includes(action)) {
@@ -146,13 +146,11 @@ export default defineComponent({
     },
     /* Numbers the corner of the action's square: its TR steps, 2 for a two-step action, or nothing. */
     actionCount(action: TrackAction): string {
-      if (/^tr\d$/.test(action)) {
-        return action.slice(2);
-      }
-      if (TWO_STEP_ACTIONS.includes(action)) {
-        return '2';
-      }
-      return '';
+      return this.trSteps(action) ?? (TWO_STEP_ACTIONS.includes(action) ? '2' : '');
+    },
+    /* Gets the TR steps of a `tr<n>` action. Undefined for any other action. */
+    trSteps(action: TrackAction): string | undefined {
+      return /^tr(\d)$/.exec(action)?.[1];
     },
     getActionTooltip(track: MarsBotTrackModel, position: number): string {
       const action = this.getAction(track, position);
@@ -162,8 +160,9 @@ export default defineComponent({
       if (action.startsWith('tag_')) {
         return translateTextWithParams('Advance ${0} track', [this.$t(action.slice(4))]);
       }
-      if (/^tr\d$/.test(action)) {
-        return translateTextWithParams('Raise TR +${0}', [action.slice(2)]);
+      const steps = this.trSteps(action);
+      if (steps !== undefined) {
+        return translateTextWithParams('Raise TR +${0}', [steps]);
       }
       const label = ACTION_LABELS[action];
       return label ? this.$t(label) : action;
