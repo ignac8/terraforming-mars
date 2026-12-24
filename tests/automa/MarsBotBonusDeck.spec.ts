@@ -3,13 +3,13 @@ import {BASE_BONUS_CARDS, MarsBotBonusDeck} from '../../src/server/automa/MarsBo
 import {ConstRandom, SeededRandom} from '../../src/common/utils/Random';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {BoardName} from '@/common/boards/BoardName';
-import {Asteroid} from '@/server/cards/base/Asteroid';
-import {Tardigrades} from '@/server/cards/base/Tardigrades';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MeteorShower} from '@/server/automa/bonusCards/MeteorShower';
 import {testGame} from '../TestGame';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
+import {BoardName} from '@/common/boards/BoardName';
+import {Asteroid} from '@/server/cards/base/Asteroid';
+import {Tardigrades} from '@/server/cards/base/Tardigrades';
 
 describe('MarsBotBonusDeck', () => {
   const logger = {log: () => {}};
@@ -132,6 +132,42 @@ describe('MarsBotBonusDeck', () => {
     });
   }
 
+  for (const name of Object.values(BonusCardName)) {
+    it('MarsBotBonusCards.create creates the card of its name: ' + name, () => {
+      expect(MarsBotBonusCards.create(name).name).to.eq(name);
+    });
+  }
+
+  it('draws a card', () => {
+    const card = deck.draw(logger);
+    expect(card).to.not.be.undefined;
+    expect(deck.drawPile.length).to.eq(7);
+  });
+
+  it('discards a card', () => {
+    const card = deck.draw(logger)!;
+    deck.discard(card);
+    expect(deck.discardPile.length).to.eq(1);
+  });
+
+  it('reshuffles discard when draw pile empty', () => {
+    // Draw all 8 cards
+    const cards = [];
+    for (let i = 0; i < 8; i++) {
+      cards.push(deck.draw(logger)!);
+    }
+    expect(deck.drawPile.length).to.eq(0);
+
+    for (const c of cards) {
+      deck.discard(c);
+    }
+    expect(deck.discardPile.length).to.eq(8);
+
+    const card = deck.draw(logger);
+    expect(card).to.not.be.undefined;
+    expect(deck.discardPile.length).to.eq(0);
+  });
+
   it('a drawn card resolves through its own class', () => {
     const [game, human, botPlayer] = testGame(2);
     const {marsBot} = recordingMarsBot({game, player: botPlayer, humanPlayer: human});
@@ -199,42 +235,6 @@ describe('MarsBotBonusDeck', () => {
 
     expect(restored.drawPile).to.deep.eq(expansionDeck.drawPile);
     expect(restored.discardPile).to.deep.eq(expansionDeck.discardPile);
-  });
-
-  for (const name of Object.values(BonusCardName)) {
-    it('MarsBotBonusCards.create creates the card of its name: ' + name, () => {
-      expect(MarsBotBonusCards.create(name).name).to.eq(name);
-    });
-  }
-
-  it('draws a card', () => {
-    const card = deck.draw(logger);
-    expect(card).to.not.be.undefined;
-    expect(deck.drawPile.length).to.eq(7);
-  });
-
-  it('discards a card', () => {
-    const card = deck.draw(logger)!;
-    deck.discard(card);
-    expect(deck.discardPile.length).to.eq(1);
-  });
-
-  it('reshuffles discard when draw pile empty', () => {
-    // Draw all 8 cards
-    const cards = [];
-    for (let i = 0; i < 8; i++) {
-      cards.push(deck.draw(logger)!);
-    }
-    expect(deck.drawPile.length).to.eq(0);
-
-    for (const c of cards) {
-      deck.discard(c);
-    }
-    expect(deck.discardPile.length).to.eq(8);
-
-    const card = deck.draw(logger);
-    expect(card).to.not.be.undefined;
-    expect(deck.discardPile.length).to.eq(0);
   });
 
   it('addAndShuffle shuffles the draw pile and leaves the discard pile alone', () => {
