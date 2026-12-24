@@ -81,9 +81,9 @@ describe('MarsBotActionDeck', () => {
     it('draws one more project card on Brutal: ' + JSON.stringify(run), () => {
       const {deck} = setup({}, {difficulty: run.difficulty});
 
-      deck.buildInitial();
+      deck.buildInitialDeck();
       const first = projectCardCount(deck.cards);
-      deck.buildResearch();
+      deck.buildResearchDeck();
 
       const actual = {first, research: projectCardCount(deck.cards)};
       expect(actual).deep.eq(run.expected);
