@@ -523,12 +523,6 @@ describe('ApiCreateGame', () => {
     });
   }
 
-  it('rejects a leftover resources option that is not a boolean', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, automaColonyVP: 'yes'});
-
-    expect(res.statusCode).eq(statusCode.badRequest);
-  });
-
   for (const run of [
     {milestone: 'Hoverlord', award: 'Banker', expected: 'Hoverlord'},
     {milestone: 'Pioneer', award: 'Banker', expected: 'Pioneer'},

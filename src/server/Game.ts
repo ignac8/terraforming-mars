@@ -270,7 +270,7 @@ export class Game implements IGame, Logger {
 
   private setFirstPlayer(first: IPlayer) {
     if (!this.isSoloMode()) {
-      const opener = this.automaHooks?.nextFirstPlayer() ?? first;
+      const opener = this.automaHooks?.getFirstPlayerForActionPhase() ?? first;
       this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
     this.first = first;
@@ -361,7 +361,7 @@ export class Game implements IGame, Logger {
     if (gameOptions.expansions.colonies) {
       const colonyDealer = new ColonyDealer(rng, gameOptions);
       // A MarsBot game deals the colony tiles of a two-player game (rulebook C, p.4)
-      colonyDealer.drawColonies(gameOptions.automa ? 2 : players.length);
+      colonyDealer.drawColonies(game.playersPlusMarsBot.length);
       game.colonies = colonyDealer.colonies;
       game.discardedColonies = colonyDealer.discardedColonies;
     }
@@ -1142,8 +1142,7 @@ export class Game implements IGame, Logger {
         return;
       }
 
-      const players = this.playersPlusMarsBot;
-      const nextPlayer = players[(players.indexOf(this.activePlayer) + 1) % players.length];
+      const nextPlayer = this.getPlayerAfter(this.activePlayer);
       if (!this.hasPassedThisActionPhase(nextPlayer)) {
         this.startActionsForPlayer(nextPlayer);
       } else {
@@ -1764,11 +1763,6 @@ export class Game implements IGame, Logger {
       this.log('Drew and discarded ${0}', (b) => b.cards(cards, {cost: true}));
     }
     return cost;
-  }
-
-  public pickByDiscardedCard<T>(options: ReadonlyArray<T>): T {
-    const cost = this.discardForCost(1);
-    return options[(cost - 1 + options.length) % options.length];
   }
 
   public expectedPurgeTimeMs(): number {
