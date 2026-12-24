@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {testGame} from '../../TestGame';
 import {CrediCorTournament} from '../../../src/server/cards/tournament/CrediCorTournament';
-import {GiantIceAsteroid} from '../../../src/server/cards/base/GiantIceAsteroid';
+import {EcologyResearch} from '../../../src/server/cards/colonies/EcologyResearch';
 import {Bushes} from '../../../src/server/cards/base/Bushes';
 import {runAllActions} from '../../TestingUtils';
 
@@ -25,9 +25,11 @@ describe('CrediCorTournament', () => {
     runAllActions(game);
 
     player.megaCredits = 0;
-    player.playCard(new GiantIceAsteroid());
+    player.playCard(new EcologyResearch());
+    runAllActions(game);
     expect(player.megaCredits).to.eq(4);
     player.playCard(new Bushes());
+    runAllActions(game);
     expect(player.megaCredits).to.eq(4);
   });
 });

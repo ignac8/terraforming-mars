@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {testGame} from '../../TestGame';
 import {InterplanetaryCinematicsTournament} from '../../../src/server/cards/tournament/InterplanetaryCinematicsTournament';
-import {InventionContest} from '../../../src/server/cards/base/InventionContest';
+import {Virus} from '../../../src/server/cards/base/Virus';
 import {runAllActions} from '../../TestingUtils';
 
 describe('InterplanetaryCinematicsTournament', () => {
@@ -25,7 +25,7 @@ describe('InterplanetaryCinematicsTournament', () => {
     runAllActions(game);
 
     player.megaCredits = 0;
-    player.playCard(new InventionContest());
+    player.playCard(new Virus());
     runAllActions(game);
     expect(player.megaCredits).to.eq(2);
   });
