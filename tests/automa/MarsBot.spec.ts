@@ -3,7 +3,6 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {Phase} from '@/common/Phase';
-import {SeededRandom} from '@/common/utils/Random';
 import {definedOrThrow} from '@/common/utils/utils';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
@@ -19,7 +18,7 @@ import {fakeCard, setTemperature} from '../TestingUtils';
 describe('MarsBot', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
     const [game] = testGame(1, {automa: true, ...options});
-    return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
+    return new MarsBot(game, THARSIS_MARSBOT_BOARD);
   }
 
   it('gains M€, and loses no more than it has', () => {
@@ -206,7 +205,7 @@ describe('MarsBot', () => {
       marsBot.game.generation = 2;
       marsBot.bonusDeck.drawPile = [];
 
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
 
       const bonusCards = marsBot.actionDeck.cards.filter((card) => card instanceof MarsBotBonusCard);
       expect(bonusCards).deep.eq([MarsBotBonusCards.create(run.expected)]);
@@ -318,4 +317,28 @@ describe('MarsBot', () => {
       expect(botColonyCount(marsBot)).eq(before + run.expected.coloniesAdded);
     });
   }
+
+  // The count starts at 1 on the first option and wraps around. A cost of 0 picks the last one.
+  for (const run of [
+    {cost: 1, expected: 'a'},
+    {cost: 3, expected: 'c'},
+    {cost: 4, expected: 'a'},
+    {cost: 26, expected: 'b'},
+    {cost: 0, expected: 'c'},
+  ] as const) {
+    it('breakTie ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot();
+      marsBot.game.projectDeck.drawPile.push(fakeCard({cost: run.cost}));
+
+      expect(marsBot.breakTie(['a', 'b', 'c'])).eq(run.expected);
+    });
+  }
+
+  it('breakTie picks an option when no project card is left', () => {
+    const marsBot = newMarsBot();
+    marsBot.game.projectDeck.drawPile = [];
+    marsBot.game.projectDeck.discardPile = [];
+
+    expect(marsBot.breakTie(['a', 'b', 'c'])).is.oneOf(['a', 'b', 'c']);
+  });
 });
