@@ -23,8 +23,6 @@ export interface IMarsBot {
   readonly actionDeckBonusCard: BonusCardName | undefined;
   /** True when the bot's corp puts its own card in Party Politics' place in the action deck. */
   readonly replacesPartyPolitics: boolean;
-  /** True once the bot has unlocked its 2nd Trade Fleet, which adds Extended Shipping Lines to its action deck (rulebook C, p.4). */
-  readonly hasSecondTradeFleet: boolean;
 
   /** The bot's M€ pool. */
   megacredits: number;
@@ -214,6 +212,14 @@ export interface IMarsBot {
   placeOcean(): void;
   placeCity(): void;
   placeGreenery(): void;
+  /**
+   * Discards the top project card and returns the option its cost counts to (rulebook A, p.9; rulebook C, p.4).
+   *
+   * The count starts at 1 on the first option and wraps around, so a card that costs 0 picks the last one.
+   * With no project card left anywhere, it picks at random.
+   * `options` must not be empty.
+   */
+  breakTie<T>(options: ReadonlyArray<T>): T;
   /** Places a colony on a randomly selected eligible tile (rulebook C, p.4). Returns true if placed. */
   maybePlaceRandomColony(): boolean;
   /** True when a colony tile has room for MarsBot. */

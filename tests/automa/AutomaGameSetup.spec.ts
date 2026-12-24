@@ -104,6 +104,7 @@ describe('AutomaGameSetup', () => {
     marsBot.colonyCubePositions = new Set(['1:7', '1:10']);
     setTrack(marsBot, Tag.SPACE, 6);
     marsBot.advanceTrack(1);
+    expect(Array.from(marsBot.colonyCubePositions)).deep.eq(['1:10']);
 
     const loaded = Game.deserialize(game.serialize());
 
