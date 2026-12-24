@@ -175,9 +175,7 @@ export class AutomaGameHooks {
   public adjustGalileanWaystation(player: IPlayer): void {
     const position = this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN);
     const excess = Math.ceil(position / 2);
-    if (excess > 0) {
-      player.production.add(Resource.MEGACREDITS, -excess, {log: true});
-    }
+    player.production.add(Resource.MEGACREDITS, -excess, {log: true});
   }
 
   // ---- Client model ----
