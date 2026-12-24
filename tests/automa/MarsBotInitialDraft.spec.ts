@@ -97,8 +97,14 @@ describe('MarsBot initial draft', () => {
   it('reveals a corporation before the first pick, without setting it up', () => {
     const game = setup({automaCorpOption: true});
     const marsBot = game.automaHooks!.marsBot;
+    expect(marsBot.revealedCorp).is.not.undefined;
 
-    expect(marsBot.toModel().corpName).eq(marsBot.revealedCorp!.name);
+    // Helion puts cubes on the tracks once it is set up.
+    marsBot.revealCorp(MarsBotCorps.get(CardName.HELION)!);
+
+    const model = marsBot.toModel();
+    expect(model.corpName).eq(CardName.HELION);
+    expect(model.trackCubes).is.undefined;
     // Its effects wait for the player's corporation.
     expect(marsBot.corp).is.undefined;
     expect(marsBot.marsBotBoard.tracks.every((track) => track.position === 0)).is.true;
@@ -154,8 +160,10 @@ describe('MarsBot initial draft', () => {
   });
 
   it('plays the revealed corporation once the player has played theirs, also after a load', () => {
-    const game = Game.deserialize(structuredClone(setup({automaCorpOption: true}).serialize()));
-    const revealed = game.automaHooks!.marsBot.revealedCorp!;
+    const original = setup({automaCorpOption: true});
+    const revealed = original.automaHooks!.marsBot.revealedCorp!;
+    const game = Game.deserialize(structuredClone(original.serialize()));
+    expect(game.automaHooks!.marsBot.revealedCorp?.name).eq(revealed.name);
     pick(game, 8);
     const human = game.players[0];
     human.process({type: 'initialCards', responses: [
