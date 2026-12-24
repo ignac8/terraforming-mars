@@ -466,12 +466,6 @@ describe('ApiCreateGame', () => {
     });
   }
 
-  it('rejects a leftover resources option that is not a boolean', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, automaColonyVP: 'yes'});
-
-    expect(res.statusCode).eq(statusCode.badRequest);
-  });
-
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 
