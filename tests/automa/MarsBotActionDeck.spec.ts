@@ -1,9 +1,9 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {Tag} from '@/common/cards/Tag';
-import {ConstRandom} from '@/common/utils/Random';
+import {ConstRandom, SeededRandom} from '@/common/utils/Random';
 import {IMarsBot} from '@/server/automa/IMarsBot';
-import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
+import {ActionDeckCard, MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
@@ -11,8 +11,7 @@ import {ACTION_DECK_BONUS_CARD_REMOVED} from '@/server/automa/MarsBotCorp';
 import {Algae} from '@/server/cards/base/Algae';
 import {Asteroid} from '@/server/cards/base/Asteroid';
 import {Mine} from '@/server/cards/base/Mine';
-import {IProjectCard} from '@/server/cards/IProjectCard';
-import {testGame, TestGameOptions} from '../TestGame';
+import {TestGameOptions, testGame} from '../TestGame';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
 
 /** A bonus card that runs `effect` when it resolves, and returns `destroyed`. */
@@ -39,27 +38,26 @@ class TestBonusCard extends MarsBotBonusCard {
 function setup(options: Partial<TestGameOptions> = {}, fields: Partial<IMarsBot> = {}) {
   const [game, human, botPlayer] = testGame(2, options);
   const played: Array<string> = [];
-  const random = new ConstRandom(0);
   const {marsBot, corpState} = recordingMarsBot({
     game,
     player: botPlayer,
     humanPlayer: human,
-    bonusDeck: new MarsBotBonusDeck([], [], random),
+    bonusDeck: new MarsBotBonusDeck([], [], new SeededRandom(0)),
     actionDeckBonusCard: undefined,
     replacesPartyPolitics: false,
     hasSecondTradeFleet: false,
     resolveProjectCard: (card) => played.push(card.name),
     ...fields,
   });
-  const deck = new MarsBotActionDeck(marsBot, random);
+  const deck = new MarsBotActionDeck(marsBot, new ConstRandom(0));
   return {game, marsBot, corpState, played, deck};
 }
 
-function bonusIds(cards: ReadonlyArray<IProjectCard | MarsBotBonusCard>): Array<BonusCardName> {
+function bonusIds(cards: ReadonlyArray<ActionDeckCard>): Array<BonusCardName> {
   return cards.flatMap((card) => card instanceof MarsBotBonusCard ? [card.name] : []);
 }
 
-function projectCardCount(cards: ReadonlyArray<IProjectCard | MarsBotBonusCard>): number {
+function projectCardCount(cards: ReadonlyArray<ActionDeckCard>): number {
   return cards.filter((card) => !(card instanceof MarsBotBonusCard)).length;
 }
 
@@ -397,11 +395,12 @@ describe('MarsBotActionDeck', () => {
     deck.addBonusCardToBottomOfBonusDeck(BonusCardName.INVASIVE_SPECIES);
 
     // The top of the bonus deck is the end of the draw pile
-    const names = bonusIds(marsBot.bonusDeck.drawPile);
-    expect(names).has.length(4);
-    expect(names[0]).eq(BonusCardName.INVASIVE_SPECIES);
-    expect(names.slice(1, 3)).to.have.members([BonusCardName.METEOR_SHOWER, BonusCardName.RESEARCH_AND_DEVELOPMENT]);
-    expect(names[3]).eq(BonusCardName.LOCAL_NEURAL_INSTANCE);
+    expect(bonusIds(marsBot.bonusDeck.drawPile)).deep.eq([
+      BonusCardName.INVASIVE_SPECIES,
+      BonusCardName.METEOR_SHOWER,
+      BonusCardName.RESEARCH_AND_DEVELOPMENT,
+      BonusCardName.LOCAL_NEURAL_INSTANCE,
+    ]);
   });
 
   it('discards the first project card with the fewest tags from the action deck', () => {
