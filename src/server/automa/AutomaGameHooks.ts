@@ -1,4 +1,3 @@
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {IGame} from '@/server/IGame';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
@@ -42,15 +41,14 @@ export class AutomaGameHooks {
     return this.playersInGenerationOrder[0];
   }
 
-  /** Gets who goes first once the next research phase has switched the turn order. */
-  public nextFirstPlayer(): IPlayer {
-    return this.marsBot.goesFirst ? this.marsBot.humanPlayer : this.marsBot.player;
-  }
-
-  /** The human and MarsBot, in the turn order of this generation. */
+  /**
+   * The human and MarsBot, in the turn order of this generation.
+   *
+   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
+   */
   public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
-    const {player, humanPlayer, goesFirst} = this.marsBot;
-    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
+    const {player, humanPlayer} = this.marsBot;
+    return this.game.generation % 2 === 0 ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phases ----
@@ -58,16 +56,14 @@ export class AutomaGameHooks {
   /**
    * Runs MarsBot's research phase, from generation 2 on.
    *
-   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
    * With the draft variant MarsBot builds its action deck from the cards it drafted.
    */
   public handleResearchPhase(): void {
-    this.marsBot.goesFirst = !this.marsBot.goesFirst;
     this.marsBot.corp?.roundStart?.(this.marsBot);
     if (this.game.gameOptions.draftVariant) {
       this.buildResearchFromDraft();
     } else {
-      this.marsBot.actionDeck.buildResearch();
+      this.marsBot.actionDeck.buildResearchDeck();
     }
   }
 
@@ -106,7 +102,7 @@ export class AutomaGameHooks {
     const drafted = copyAndClear(this.marsBot.player.draftedCards);
     const priority = this.marsBot.corp?.draftPriority;
     if (priority === undefined) {
-      this.marsBot.actionDeck.buildResearchFromDraft(drafted);
+      this.marsBot.actionDeck.buildResearchDeckFromDraft(drafted);
       return;
     }
     const {kept, discarded} = this.draftResolver().discardAfterDraft(drafted, priority);
@@ -114,7 +110,7 @@ export class AutomaGameHooks {
       this.game.projectDeck.discard(card);
       this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
     }
-    this.marsBot.actionDeck.buildResearchFromDraft(kept, true);
+    this.marsBot.actionDeck.buildResearchDeckFromDraft(kept, true);
   }
 
   private draftResolver(): MarsBotDraftResolver {
@@ -203,7 +199,7 @@ export class AutomaGameHooks {
    */
   public handleTilePlaced(player: IPlayer, tileType: TileType, space: Space): void {
     if (player.isMarsBot) {
-      this.marsBot.turnResolver.tilePlacer.resolveSpecialHex(space);
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
     }
     this.marsBot.corp?.onTilePlaced?.(this.marsBot, player.isMarsBot, tileType, space);
   }
@@ -243,7 +239,7 @@ export class AutomaGameHooks {
 
   /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
   public lastSoloGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return this.marsBot.maxGeneration;
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */
@@ -253,7 +249,7 @@ export class AutomaGameHooks {
 
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
-    this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
+    this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 
   // ---- Client model ----
