@@ -134,7 +134,7 @@ describe('MarsBotScoring', () => {
   });
 
   for (const run of [
-    {automa: true, expected: {human: ['Turmoil Points', 'Beam From A Thorium Asteroid'], other: ['Turmoil Points', 'MC to VP']}},
+    {automa: true, expected: {human: ['Turmoil Points', 'Beam From A Thorium Asteroid'], other: ['Turmoil Points', 'M€ to VP']}},
     {automa: false, expected: {human: ['Beam From A Thorium Asteroid', 'Turmoil Points'], other: ['Turmoil Points']}},
   ] as const) {
     it('lists Turmoil points first only in a MarsBot game ' + JSON.stringify(run), () => {
