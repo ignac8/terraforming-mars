@@ -29,7 +29,7 @@ export class Election extends GlobalEvent implements IGlobalEvent {
     const turmoil = Turmoil.getTurmoil(game);
 
     // Solo, or against MarsBot, which takes no part in the ranking (rulebook C, p.7).
-    if (game.isSoloMode() || game.marsBotPlayer !== undefined) {
+    if (game.players.length === 1) {
       const player = game.players[0];
       const score = this.getScore(player, turmoil, game);
       if (score >= 10) {
