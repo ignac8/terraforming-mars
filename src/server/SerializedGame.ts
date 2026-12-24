@@ -92,7 +92,6 @@ export type SerializedAutomaState = {
     /** The spaces each track regressed from and has not advanced back onto, in board order. */
     trackRegressedPositions: Array<Array<number>>;
     megacredits: number;
-    goesFirst: boolean;
     actionDeckCardNames: Array<BonusCardName | CardName>;
     bonusDeck: SerializedDeck<BonusCardName | CardName>;
     playedProjectCardNames: Array<CardName>;

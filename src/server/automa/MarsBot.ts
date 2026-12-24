@@ -60,8 +60,6 @@ export class MarsBot implements IMarsBot {
   /** Spaces holding one of the bot's player markers and no tile yet. */
   public markerSpaceIds: Array<SpaceId> = [];
   public corpSpecificState: Map<string, number> = new Map();
-  /** True when the bot goes first this generation. */
-  public goesFirst: boolean = false;
 
   constructor(
     public readonly game: IGame,
@@ -505,7 +503,6 @@ export class MarsBot implements IMarsBot {
       trackPositions: this.marsBotBoard.tracks.map((track) => track.position),
       trackRegressedPositions: this.marsBotBoard.tracks.map((track) => Array.from(track.regressedPositions)),
       megacredits: this.megacredits,
-      goesFirst: this.goesFirst,
       ...this.actionDeck.serialize(),
       bonusDeck: this.bonusDeck.serialize(),
       playedProjectCardNames: this.playedProjectCards.map(toName),
@@ -543,7 +540,6 @@ export class MarsBot implements IMarsBot {
       track.regressedPositions = new Set(state.trackRegressedPositions[index]);
     });
     this.megacredits = state.megacredits;
-    this.goesFirst = state.goesFirst;
     this.actionDeck.restore(state);
     this.bonusDeck = MarsBotBonusDeck.deserialize(state.bonusDeck, this.game.rng);
     this.playedProjectCards = cardsFromJSON(state.playedProjectCardNames);

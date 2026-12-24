@@ -95,7 +95,6 @@ describe('MarsBot', () => {
       trackPositions: [1, 2, 3, 4, 5, 6, 7],
       trackRegressedPositions: [[2], [], [], [], [], [], [8, 9]],
       megacredits: 12,
-      goesFirst: true,
       actionDeckCardNames: [CardName.MICRO_MILLS, BonusCardName.LOBBYISTS],
       bonusDeck: {drawPile: [BonusCardName.METEOR_SHOWER, CardName.BIRDS], discardPile: [BonusCardName.INVASIVE_SPECIES]},
       playedProjectCardNames: [CardName.FISH],
