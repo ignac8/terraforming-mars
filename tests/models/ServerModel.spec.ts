@@ -213,7 +213,7 @@ describe('ServerModel', () => {
       [game, player] = testGame(1, {automa: true, showVP: run.showVP});
       const marsBot = game.automaHooks!.marsBot;
       marsBot.megacredits = 17;
-      marsBot.vpByGeneration = [20];
+      marsBot.player.victoryPointsByGeneration = [20];
       game.phase = run.phase;
 
       for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {

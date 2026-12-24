@@ -74,8 +74,6 @@ export class MarsBot implements IMarsBot {
   public firstTurnCheckedGeneration: number = 0;
   /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
   public beforeActionPhasePending: boolean = false;
-  /** The bot's VP at the end of each generation. */
-  public vpByGeneration: Array<number> = [];
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
@@ -653,7 +651,7 @@ export class MarsBot implements IMarsBot {
       mcPerVP,
       mcVP: mcPerVP === undefined ? undefined : Math.floor(this.megacredits / mcPerVP),
       globalParameterSteps: this.player.globalParameterSteps,
-      vpByGeneration: this.vpByGeneration,
+      vpByGeneration: this.player.victoryPointsByGeneration,
     };
     this.addCorpToModel(model);
     this.addColoniesToModel(model);
@@ -757,8 +755,8 @@ export class MarsBot implements IMarsBot {
     if (this.temperatureRaises > 0) {
       state.temperatureRaises = this.temperatureRaises;
     }
-    if (this.vpByGeneration.length > 0) {
-      state.vpByGeneration = [...this.vpByGeneration];
+    if (this.player.victoryPointsByGeneration.length > 0) {
+      state.vpByGeneration = [...this.player.victoryPointsByGeneration];
     }
     return state;
   }
@@ -818,7 +816,7 @@ export class MarsBot implements IMarsBot {
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
     this.temperatureRaises = state.temperatureRaises ?? 0;
-    this.vpByGeneration = [...state.vpByGeneration ?? []];
+    this.player.victoryPointsByGeneration = [...state.vpByGeneration ?? []];
   }
 
   /** Reads a saved action deck or bonus deck entry, which holds a bonus card in any form a save has held it, or a project card. */

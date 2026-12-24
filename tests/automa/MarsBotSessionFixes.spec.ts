@@ -136,11 +136,11 @@ describe('MarsBotSessionFixes', () => {
 
   it('vpByGeneration populated', () => {
     const {game, marsBot} = createAutomaGame();
-    expect(marsBot.vpByGeneration.length).to.eq(0);
+    expect(marsBot.player.victoryPointsByGeneration.length).to.eq(0);
 
     game.automaHooks!.updateVPForGeneration();
 
-    expect(marsBot.vpByGeneration.length).to.eq(1);
+    expect(marsBot.player.victoryPointsByGeneration.length).to.eq(1);
   });
 
   it('toModel includes vpBreakdown during game', () => {
@@ -165,13 +165,13 @@ describe('MarsBotSessionFixes', () => {
 
   it('serialization roundtrip for vpByGeneration', () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.vpByGeneration = [20, 25, 30];
+    marsBot.player.victoryPointsByGeneration = [20, 25, 30];
 
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
 
     expect(restored.automaHooks?.marsBot).to.not.be.undefined;
-    expect(restored.automaHooks!.marsBot.vpByGeneration).to.deep.eq([20, 25, 30]);
+    expect(restored.automaHooks!.marsBot.player.victoryPointsByGeneration).to.deep.eq([20, 25, 30]);
   });
 
   it('serialization roundtrip preserves both game name and MarsBot (upstream merge regression)', () => {
@@ -338,7 +338,7 @@ describe('MarsBotSessionFixes', () => {
     marsBot.megacredits = 42;
     marsBot.floaters = 3;
     marsBot.temperatureRaises = 5;
-    marsBot.vpByGeneration = [10, 20, 30];
+    marsBot.player.victoryPointsByGeneration = [10, 20, 30];
     marsBot.corpSpecificState.set('testKey', 99);
 
     const landSpace = game.board.getAvailableSpacesOnLand(marsBot.player)[0];
@@ -368,7 +368,7 @@ describe('MarsBotSessionFixes', () => {
     expect(rm.megacredits).to.eq(42);
     expect(rm.floaters).to.eq(3);
     expect(rm.temperatureRaises).to.eq(5);
-    expect(rm.vpByGeneration).to.deep.eq([10, 20, 30]);
+    expect(rm.player.victoryPointsByGeneration).to.deep.eq([10, 20, 30]);
     expect(rm.corpSpecificState.get('testKey')).to.eq(99);
     expect(rm.actionDeck.cards.length).to.eq(marsBot.actionDeck.cards.length);
     expect(rm.bonusDeck.drawPile.length).to.eq(marsBot.bonusDeck.drawPile.length);
