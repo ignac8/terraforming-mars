@@ -561,8 +561,8 @@ export class MarsBot implements IMarsBot {
       const [trackIndex, position] = key.split(':').map(Number);
       return {trackIndex, position, cubeType: 'black'};
     });
-    const energyTrack = this.marsBotBoard.tagToTrack[Tag.POWER];
-    if (this.game.gameOptions.expansions.colonies && !this.hasSecondTradeFleet && energyTrack !== undefined) {
+    if (this.game.gameOptions.expansions.colonies && this.player.colonies.getFleetSize() === 1) {
+      const energyTrack = definedOrThrow(this.marsBotBoard.tagToTrack[Tag.POWER]);
       cubes.push({trackIndex: energyTrack, position: 9, cubeType: 'white'});
     }
     if (cubes.length > 0) {
