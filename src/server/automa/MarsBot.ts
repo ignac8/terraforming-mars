@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {CubeType, FAILED_ACTION_MC, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {FAILED_ACTION_MC, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
@@ -22,6 +22,7 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
+import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
@@ -556,7 +557,7 @@ export class MarsBot implements IMarsBot {
     if (this.shippingBoard.storage.size > 0) {
       model.shippingBoard = this.shippingBoard.serialize();
     }
-    const cubes: Array<{trackIndex: number, position: number, cubeType: CubeType}> = Array.from(this.colonyCubePositions, (key) => {
+    const cubes: Array<MarsBotTrackCube> = Array.from(this.colonyCubePositions, (key) => {
       const [trackIndex, position] = key.split(':').map(Number);
       return {trackIndex, position, cubeType: 'black'};
     });
