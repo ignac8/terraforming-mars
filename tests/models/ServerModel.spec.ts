@@ -194,7 +194,7 @@ describe('ServerModel', () => {
     [game, player] = testGame(1, {automa: true});
     const marsBot = game.automaHooks!.marsBot;
     marsBot.megacredits = 17;
-    marsBot.vpByGeneration = [20];
+    marsBot.player.victoryPointsByGeneration = [20];
     setTrack(marsBot, Tag.SPACE, 3);
     marsBot.player.setTerraformRating(23);
     marsBot.player.globalParameterSteps[GlobalParameter.OCEANS] = 2;
