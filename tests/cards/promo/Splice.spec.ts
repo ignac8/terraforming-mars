@@ -24,7 +24,7 @@ describe('Splice', () => {
     [game, player, player2] = testGame(2);
   });
 
-  it('pays MarsBot\'s supply for its microbe card', () => {
+  it("pays MarsBot's supply for its microbe card", () => {
     const [game, player] = testGame(1, {automa: true});
     const marsBot = game.automaHooks!.marsBot;
     player.playedCards.push(card);
