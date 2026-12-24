@@ -60,7 +60,7 @@ describe('MarsBotCorpResolver', () => {
     expect(marsBot.marsBotBoard.tracks[TRACK.event].position).eq(2);
   });
 
-  it('shows the starting tags to the player\'s cards', () => {
+  it("shows the starting tags to the player's cards", () => {
     const marsBot = newMarsBot({expansions: {venus: true}});
     marsBot.humanPlayer.playedCards.push(new Splice());
     const megaCredits = marsBot.humanPlayer.megaCredits;
@@ -153,7 +153,7 @@ describe('MarsBotCorpResolver', () => {
     expect(marsBot.game.getTemperature()).eq(-30);
   });
 
-  it('adds the corp\'s bonus to its award score', () => {
+  it("adds the corp's bonus to its award score", () => {
     const marsBot = newMarsBot();
     marsBot.setCorpAndSetup(new NirgalEnterprisesMarsBot());
 
@@ -164,7 +164,7 @@ describe('MarsBotCorpResolver', () => {
     {corp: CardName.ECOLINE, bonusCard: BonusCardName.RAPID_SPROUTING, expected: {discarded: [], partyPolitics: true}},
     {corp: CardName.SEPTUM_TRIBUS, bonusCard: BonusCardName.GRAY_EMINENCE, expected: {discarded: [], partyPolitics: false}},
   ] as const) {
-    it('treats the corp\'s bonus card as an action deck card, ' + JSON.stringify(run), () => {
+    it("treats the corp's bonus card as an action deck card, " + JSON.stringify(run), () => {
       const marsBot = newMarsBot({expansions: {turmoil: true}});
       marsBot.setCorpAndSetup(newCorp(run.corp));
 
@@ -192,7 +192,7 @@ describe('MarsBotCorpResolver', () => {
     expect(marsBot.game.getTemperature()).eq(-28);
   });
 
-  it('restores Lakefront Resorts\' ocean bonus', () => {
+  it("restores Lakefront Resorts' ocean bonus", () => {
     const saved = newMarsBot();
     saved.setCorpAndSetup(new LakefrontResortsMarsBot());
     expect(saved.player.oceanBonus).eq(3);
