@@ -120,12 +120,6 @@ function validate(config: NewGameConfig): void {
   if (![undefined, 0, 1, 2].includes(config.automaTurmoilSetupDelegates)) {
     throw RouteError.badRequest('MarsBot can start with at most 2 delegates in parties');
   }
-  if (![undefined, true, false].includes(config.automaColonyVP)) {
-    throw RouteError.badRequest('The MarsBot leftover resources option is on or off');
-  }
-  if (![undefined, true, false].includes(config.automaNoGenerationLimit)) {
-    throw RouteError.badRequest('The MarsBot generation limit option is on or off');
-  }
   if (![undefined, 'easy', 'normal', 'hard', 'brutal'].includes(config.automaDifficulty)) {
     throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
   }

@@ -27,7 +27,6 @@ export type MarsBotModel = {
   corpDescription?: string;
   trackCubes?: ReadonlyArray<{trackIndex: number, position: number, cubeType: CubeType}>;
   mcPerVP?: number;
-  mcVP?: number;
   globalParameterSteps: Record<GlobalParameter, number>;
   vpByGeneration: ReadonlyArray<number>;
   /** The resources in the Colonies Shipping Board's storage areas (rulebook C, p.5). Undefined without any. */

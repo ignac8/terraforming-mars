@@ -71,6 +71,9 @@ describe('AutomaGameSetup', () => {
     Turmoil.getTurmoil(game).chairman = botPlayer;
     game.claimedMilestones.push({milestone: game.milestones[0], player: botPlayer});
     game.fundedAwards.push({award: game.awards[0], player: botPlayer});
+    const greens = Turmoil.getTurmoil(game).getPartyByName(PartyName.GREENS);
+    expect(greens.delegates.get(botPlayer)).eq(3);
+    expect(greens.partyLeader).eq(botPlayer);
 
     const loaded = Game.deserialize(game.serialize());
 
@@ -119,6 +122,7 @@ describe('AutomaGameSetup', () => {
     marsBot.colonyCubePositions = new Set(['1:7', '1:10']);
     setTrack(marsBot, Tag.SPACE, 6);
     marsBot.advanceTrack(1);
+    expect(Array.from(marsBot.colonyCubePositions)).deep.eq(['1:10']);
 
     const loaded = Game.deserialize(game.serialize());
 

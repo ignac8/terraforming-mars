@@ -10,7 +10,6 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {definedOrThrow, inplaceRemove, toName} from '@/common/utils/utils';
-import {Random} from '@/common/utils/Random';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {LogHelper} from '@/server/LogHelper';
@@ -26,7 +25,6 @@ import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
-import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotProduction} from '@/server/automa/MarsBotProduction';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
@@ -49,12 +47,12 @@ export class MarsBot implements IMarsBot {
   public readonly player: IPlayer;
   public readonly humanPlayer: IPlayer;
   public readonly marsBotBoard: MarsBotBoard;
-  public readonly bonusDeck: MarsBotBonusDeck;
+  public bonusDeck: MarsBotBonusDeck;
   public readonly actionDeck: MarsBotActionDeck;
   /** Where the bot's colonies and trades store their resources, and its floaters without Venus Next (rulebook C, p.5). */
   public readonly shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
   private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
-  private readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
+  public readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
   public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
@@ -70,43 +68,34 @@ export class MarsBot implements IMarsBot {
   /** Spaces holding one of the bot's player markers and no tile yet. */
   public markerSpaceIds: Array<SpaceId> = [];
   public corpSpecificState: Map<string, number> = new Map();
-  /** True once the bot has unlocked its 2nd Trade Fleet (Colonies, rulebook C, p.6). */
-  public hasSecondTradeFleet: boolean = false;
-  /** The last generation whose first turn the bot has started. 0 before its first. */
-  public firstTurnCheckedGeneration: number = 0;
   /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
   public colonyCubePositions: Set<string> = new Set();
-  /** True when the bot goes first this generation. */
-  public goesFirst: boolean = false;
+  /** The last generation whose first turn the bot has started. 0 before its first. */
+  public firstTurnCheckedGeneration: number = 0;
   /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
   public beforeActionPhasePending: boolean = false;
-  /** The bot's VP at the end of each generation. */
-  public vpByGeneration: Array<number> = [];
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
-  /** The corp's cubes on the bot's tracks, by `MarsBotCorpTrackCubes.key`. */
-  public trackCubePositions: Map<string, MarsBotTrackCube> = new Map();
-  /** Keys of the cubes the bot's tracks have reached, which stay reached when a track regresses. */
+  /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
   public triggeredCubePositions: Set<string> = new Set();
 
   constructor(
     public readonly game: IGame,
     boardData: ReadonlyArray<TrackDefinition>,
-    private readonly random: Random,
     /** True when a save is loaded: `restoreState` fills the bonus deck, so it starts empty. */
     restoring: boolean = false,
   ) {
     this.player = definedOrThrow(game.marsBotPlayer);
     this.humanPlayer = game.players[0];
     this.marsBotBoard = new MarsBotBoard(boardData);
-    this.bonusDeck = restoring ? new MarsBotBonusDeck([], [], random) : MarsBotBonusDeck.create(random, {
+    this.bonusDeck = restoring ? new MarsBotBonusDeck([], [], game.rng) : MarsBotBonusDeck.create(game.rng, {
       venus: game.gameOptions.expansions.venus,
       colonies: game.gameOptions.expansions.colonies,
       boardName: game.gameOptions.boardName,
       modularMA: game.gameOptions.modularMA,
     });
-    this.actionDeck = new MarsBotActionDeck(this, random);
+    this.actionDeck = new MarsBotActionDeck(this);
     // Cards that remove, steal or decrease then work on MarsBot's M€ and tracks.
     this.player.setStock(new MarsBotStock(this));
     this.player.setProduction(new MarsBotProduction(this));
@@ -196,13 +185,22 @@ export class MarsBot implements IMarsBot {
   }
 
   /**
+   * The generation the bot wins at when it starts (rulebook A, p.10).
+   *
+   * The game goes past it with the `automaNoGenerationLimit` option.
+   */
+  public get maxGeneration(): number {
+    const {expansions, boardName} = this.game.gameOptions;
+    return getAutomaMaxGeneration(expansions.prelude, boardName);
+  }
+
+  /**
    * True once the game reaches its generation limit, 20 or 18 with Prelude and two more on Amazonis Planitia, which wins it for the bot.
    *
    * Never true with the `automaNoGenerationLimit` option.
    */
   public isInstantWin(): boolean {
-    const {automaNoGenerationLimit, expansions, boardName} = this.game.gameOptions;
-    return !automaNoGenerationLimit && this.game.generation >= getAutomaMaxGeneration(expansions.prelude, boardName);
+    return !this.game.gameOptions.automaNoGenerationLimit && this.game.generation >= this.maxGeneration;
   }
 
   public get destroyedBonusCards(): number {
@@ -243,6 +241,11 @@ export class MarsBot implements IMarsBot {
     }
   }
 
+  /** The floaters the bot can spend, in its floater pool or in Titan storage. */
+  public get storedFloaters(): number {
+    return this.usesTitanStorageForFloaters() ? this.shippingBoard.get(ColonyName.TITAN) : this.floaters;
+  }
+
   public addFloaters(count: number): void {
     if (this.usesTitanStorageForFloaters()) {
       this.shippingBoard.add(ColonyName.TITAN, count);
@@ -252,13 +255,11 @@ export class MarsBot implements IMarsBot {
   }
 
   public spendFloaters(count: number): void {
-    const titan = this.usesTitanStorageForFloaters();
-    const stored = titan ? this.shippingBoard.get(ColonyName.TITAN) : this.floaters;
-    if (count > stored) {
-      throw new Error(`MarsBot spends ${count} floaters but has ${stored}`);
+    if (count > this.storedFloaters) {
+      throw new Error(`MarsBot spends ${count} floaters but has ${this.storedFloaters}`);
     }
-    if (titan) {
-      this.shippingBoard.storage.set(ColonyName.TITAN, stored - count);
+    if (this.usesTitanStorageForFloaters()) {
+      this.shippingBoard.storage.set(ColonyName.TITAN, this.storedFloaters - count);
     } else {
       this.floaters -= count;
     }
@@ -399,10 +400,9 @@ export class MarsBot implements IMarsBot {
   }
 
   public addBonusCardToActionDeck(bonusCardName: BonusCardName): void {
-    const card = this.actionDeck.addBonusCard(bonusCardName);
     const corp = this.corp;
-    if (card !== undefined && corp !== undefined) {
-      this.game.log('MarsBot (${0}): ${1} added to action deck', (b) => b.cardName(corp.name).bonusCardName(card.name));
+    if (this.actionDeck.addBonusCard(bonusCardName) && corp !== undefined) {
+      this.game.log('MarsBot (${0}): ${1} added to action deck', (b) => b.cardName(corp.name).bonusCardName(bonusCardName));
     }
   }
 
@@ -468,9 +468,10 @@ export class MarsBot implements IMarsBot {
     }
 
     // The 2nd Trade Fleet sits on space 9 of the Energy track, one later on Amazonis Planitia (rulebook C, p.4 and p.6)
-    if (this.game.gameOptions.expansions.colonies && !this.hasSecondTradeFleet &&
+    const {colonies} = this.player;
+    if (this.game.gameOptions.expansions.colonies && colonies.getFleetSize() === 1 &&
         trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === this.tradeFleetCubePosition) {
-      this.hasSecondTradeFleet = true;
+      colonies.increaseFleetSize();
       this.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
     }
   }
@@ -579,6 +580,14 @@ export class MarsBot implements IMarsBot {
     this.withoutMcGain(() => this.withoutTRGain(action));
   }
 
+  public breakTie<T>(options: ReadonlyArray<T>): T {
+    if (!this.game.projectDeck.canDraw(1)) {
+      return options[this.game.rng.nextInt(options.length)];
+    }
+    const cost = this.game.discardForCost(1);
+    return options[(cost - 1 + options.length) % options.length];
+  }
+
   public maybePlaceRandomColony(): boolean {
     const colony = this.colonyPlacer.selectColony();
     if (colony === undefined) {
@@ -616,7 +625,6 @@ export class MarsBot implements IMarsBot {
   }
 
   public toModel(): MarsBotModel {
-    const mcPerVP = MarsBotScoring.currentMcPerVP(this.game);
     const model: MarsBotModel = {
       name: this.player.name,
       color: this.player.color,
@@ -632,10 +640,9 @@ export class MarsBot implements IMarsBot {
       bonusDeckSize: this.bonusDeck.drawPile.length,
       vpBreakdown: this.getVictoryPoints(),
       instantWin: this.isInstantWin(),
-      mcPerVP,
-      mcVP: mcPerVP === undefined ? undefined : Math.floor(this.megacredits / mcPerVP),
+      mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
       globalParameterSteps: this.player.globalParameterSteps,
-      vpByGeneration: this.vpByGeneration,
+      vpByGeneration: this.player.victoryPointsByGeneration,
     };
     this.addColoniesToModel(model);
     this.addCorpToModel(model);
@@ -657,7 +664,7 @@ export class MarsBot implements IMarsBot {
       return {trackIndex, position, cubeType: 'black'};
     });
     const energyTrack = this.marsBotBoard.tagToTrack[Tag.POWER];
-    if (this.game.gameOptions.expansions.colonies && !this.hasSecondTradeFleet && energyTrack !== undefined) {
+    if (this.game.gameOptions.expansions.colonies && this.player.colonies.getFleetSize() === 1 && energyTrack !== undefined) {
       cubes.push({trackIndex: energyTrack, position: this.tradeFleetCubePosition, cubeType: 'white'});
     }
     if (cubes.length > 0) {
@@ -672,7 +679,7 @@ export class MarsBot implements IMarsBot {
     }
     model.corpName = this.corp.name;
     model.corpDescription = this.corp.description;
-    model.trackCubes = [...(model.trackCubes ?? []), ...this.trackCubePositions.values()];
+    model.trackCubes = [...(model.trackCubes ?? []), ...MarsBotCorpTrackCubes.onBoard(this.corp, this.marsBotBoard)];
   }
 
   public serialize(): SerializedAutomaState {
@@ -680,7 +687,6 @@ export class MarsBot implements IMarsBot {
       trackPositions: this.marsBotBoard.tracks.map((track) => track.position),
       trackRegressedPositions: this.marsBotBoard.tracks.map((track) => Array.from(track.regressedPositions)),
       megacredits: this.megacredits,
-      goesFirst: this.goesFirst,
       ...this.actionDeck.serialize(),
       bonusDeck: this.bonusDeck.serialize(),
       playedProjectCardNames: this.playedProjectCards.map(toName),
@@ -692,9 +698,6 @@ export class MarsBot implements IMarsBot {
     }
     if (this.corp !== undefined) {
       state.corpId = this.corp.name;
-    }
-    if (this.trackCubePositions.size > 0) {
-      state.trackCubePositions = Array.from(this.trackCubePositions.values());
     }
     if (this.triggeredCubePositions.size > 0) {
       state.triggeredCubePositions = Array.from(this.triggeredCubePositions);
@@ -708,7 +711,7 @@ export class MarsBot implements IMarsBot {
     if (this.floaters > 0) {
       state.floaters = this.floaters;
     }
-    if (this.hasSecondTradeFleet) {
+    if (this.player.colonies.getFleetSize() > 1) {
       state.hasSecondTradeFleet = true;
     }
     if (this.colonyCubePositions.size > 0) {
@@ -726,8 +729,8 @@ export class MarsBot implements IMarsBot {
     if (this.temperatureRaises > 0) {
       state.temperatureRaises = this.temperatureRaises;
     }
-    if (this.vpByGeneration.length > 0) {
-      state.vpByGeneration = [...this.vpByGeneration];
+    if (this.player.victoryPointsByGeneration.length > 0) {
+      state.vpByGeneration = [...this.player.victoryPointsByGeneration];
     }
     return state;
   }
@@ -739,11 +742,8 @@ export class MarsBot implements IMarsBot {
       track.regressedPositions = new Set(state.trackRegressedPositions[index]);
     });
     this.megacredits = state.megacredits;
-    this.goesFirst = state.goesFirst;
     this.actionDeck.restore(state);
-    const bonusDeck = MarsBotBonusDeck.deserialize(state.bonusDeck, this.random);
-    this.bonusDeck.drawPile = bonusDeck.drawPile;
-    this.bonusDeck.discardPile = bonusDeck.discardPile;
+    this.bonusDeck = MarsBotBonusDeck.deserialize(state.bonusDeck, this.game.rng);
     this.playedProjectCards = cardsFromJSON(state.playedProjectCardNames);
     this.player.setTerraformRating(state.terraformRating);
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
@@ -753,17 +753,16 @@ export class MarsBot implements IMarsBot {
     if (this.corp?.name === CardName.LAKEFRONT_RESORTS) {
       this.player.oceanBonus = LAKEFRONT_OCEAN_BONUS;
     }
-    this.trackCubePositions = new Map((state.trackCubePositions ?? []).map((cube) => [MarsBotCorpTrackCubes.key(cube.trackIndex, cube.position), cube]));
     this.triggeredCubePositions = new Set(state.triggeredCubePositions);
     this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
     this.firstTurnCheckedGeneration = state.firstTurnCheckedGeneration ?? 0;
     this.floaters = state.floaters ?? 0;
-    this.hasSecondTradeFleet = state.hasSecondTradeFleet ?? false;
+    this.player.colonies.setFleetSize(state.hasSecondTradeFleet === true ? 2 : 1);
     this.colonyCubePositions = new Set(state.colonyCubePositions);
     this.markerSpaceIds = [...state.markerSpaceIds ?? []];
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
     this.temperatureRaises = state.temperatureRaises ?? 0;
-    this.vpByGeneration = [...state.vpByGeneration ?? []];
+    this.player.victoryPointsByGeneration = [...state.vpByGeneration ?? []];
   }
 }

@@ -1,5 +1,4 @@
 import {PlayerId} from '@/common/Types';
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {IGame} from '@/server/IGame';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
@@ -47,28 +46,22 @@ export class AutomaGameHooks {
     return this.playersInGenerationOrder[0];
   }
 
-  /** Gets who goes first once the next research phase has switched the turn order. */
-  public nextFirstPlayer(): IPlayer {
-    return this.marsBot.goesFirst ? this.marsBot.humanPlayer : this.marsBot.player;
-  }
-
-  /** The human and MarsBot, in the turn order of this generation. */
+  /**
+   * The human and MarsBot, in the turn order of this generation.
+   *
+   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
+   */
   public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
-    const {player, humanPlayer, goesFirst} = this.marsBot;
-    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
+    const {player, humanPlayer} = this.marsBot;
+    return this.game.generation % 2 === 0 ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phases ----
 
-  /**
-   * Runs MarsBot's research phase, from generation 2 on.
-   *
-   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
-   */
+  /** Runs MarsBot's research phase, from generation 2 on. */
   public handleResearchPhase(): void {
-    this.marsBot.goesFirst = !this.marsBot.goesFirst;
     this.marsBot.corp?.roundStart?.(this.marsBot);
-    this.marsBot.actionDeck.buildResearch();
+    this.marsBot.actionDeck.buildResearchDeck();
     this.handleFloaterExtraCard();
   }
 
@@ -76,19 +69,12 @@ export class AutomaGameHooks {
    * Whether MarsBot can spend floaters for an extra card.
    *
    * It needs 5 floaters, and Hoverlord unavailable: not in the game, or no longer claimable (rulebook C, p.2).
-   * With Colonies and without Venus Next the floaters are in Titan storage, and Hoverlord counts as
-   * unavailable because it is not in the game (rulebook C, p.4).
+   * Without Venus Next Hoverlord is never in the game (rulebook C, p.4).
    */
   private canSpendFloatersForExtraCard(): boolean {
-    const {expansions} = this.game.gameOptions;
-    if (expansions.colonies && !expansions.venus) {
-      return this.marsBot.shippingBoard.get(ColonyName.TITAN) >= 5;
-    }
-    if (this.marsBot.floaters < 5) {
-      return false;
-    }
     const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
-    return hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord);
+    return this.marsBot.storedFloaters >= 5 &&
+      (hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord));
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -98,10 +84,9 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    const {expansions} = this.game.gameOptions;
-    this.game.log(expansions.colonies && !expansions.venus ?
-      'MarsBot spends 5 Titan floaters for an extra card' :
-      'MarsBot spends 5 floaters for an extra card');
+    this.game.log(this.game.gameOptions.expansions.venus ?
+      'MarsBot spends 5 floaters for an extra card' :
+      'MarsBot spends 5 Titan floaters for an extra card');
   }
 
   // ---- Colonies ----
@@ -241,7 +226,7 @@ export class AutomaGameHooks {
    */
   public handleTilePlaced(player: IPlayer, tileType: TileType, space: Space): void {
     if (player.isMarsBot) {
-      this.marsBot.turnResolver.tilePlacer.resolveSpecialHex(space);
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
     }
     this.marsBot.corp?.onTilePlaced?.(this.marsBot, player.isMarsBot, tileType, space);
   }
@@ -310,7 +295,7 @@ export class AutomaGameHooks {
    * The game goes past it with the `automaNoGenerationLimit` option.
    */
   public lastSoloGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude, this.game.gameOptions.boardName);
+    return this.marsBot.maxGeneration;
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */
@@ -320,7 +305,7 @@ export class AutomaGameHooks {
 
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
-    this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
+    this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 
   // ---- Milestones and awards ----

@@ -201,10 +201,10 @@ describe('MarsBot on Amazonis Planitia', () => {
       while (track.position < run.expected - 1) {
         marsBot.turnResolver.advanceTrack(energyTrack);
       }
-      expect(marsBot.hasSecondTradeFleet).is.false;
+      expect(marsBot.player.colonies.getFleetSize()).eq(1);
       marsBot.turnResolver.advanceTrack(energyTrack);
 
-      expect(marsBot.hasSecondTradeFleet).is.true;
+      expect(marsBot.player.colonies.getFleetSize()).eq(2);
     });
   }
 
