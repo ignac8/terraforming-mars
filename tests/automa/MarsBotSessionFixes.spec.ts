@@ -400,7 +400,7 @@ describe('MarsBotSessionFixes', () => {
 
   it('Neural Instance not placed adjacent to ocean-reserved spaces', () => {
     const {game, marsBot} = createAutomaGame();
-    const space = marsBot.turnResolver.tilePlacer.findNeuralInstanceSpace();
+    const space = marsBot.tilePlacer.findNeuralInstanceSpace();
     if (space !== undefined) {
       const adj = game.board.getAdjacentSpaces(space);
       // No adjacent space should be ocean-reserved

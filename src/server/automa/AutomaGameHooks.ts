@@ -363,7 +363,7 @@ export class AutomaGameHooks {
    */
   public handleTilePlaced(player: IPlayer, tileType: TileType, space: Space): void {
     if (player.isMarsBot) {
-      this.marsBot.turnResolver.tilePlacer.resolveSpecialHex(space);
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
     }
     this.marsBot.corp?.onTilePlaced?.(this.marsBot, player.isMarsBot, tileType, space);
   }

@@ -37,7 +37,7 @@ const COSTLY_BONUSES = [SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE, SpaceBonus.COL
 function setup(boardName: BoardName, options: Partial<TestGameOptions> = {}): Setup {
   const [game] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName, ...options});
   const marsBot = (game.automaHooks as AutomaGameHooks).marsBot;
-  return {game, marsBot, placer: marsBot.turnResolver.tilePlacer};
+  return {game, marsBot, placer: marsBot.tilePlacer};
 }
 
 /** Puts an ocean on every other ocean space, so spaces differ in how many oceans they touch. */

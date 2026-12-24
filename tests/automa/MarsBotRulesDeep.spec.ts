@@ -489,7 +489,7 @@ describe('MarsBot Deep Rules Tests', () => {
 
       const greenery = game.board.spaces.find((s) => s.tile?.tileType === TileType.GREENERY)!;
       expect(greenery).is.not.undefined;
-      const placementMC = marsBot['tilePlacer'].getTotalPlacementMC(greenery);
+      const placementMC = marsBot.tilePlacer.getTotalPlacementMC(greenery);
       expect(marsBot.megacredits).to.eq(placementMC);
     });
 

@@ -118,7 +118,7 @@ describe('BuildBuildBuild', () => {
     const cities = game.board.getCities(marsBot.player);
     expect(cities).has.length(1);
     expect(game.board.getAdjacentSpaces(cities[0])).includes(greenery);
-    const placementMc = marsBot['tilePlacer'].getTotalPlacementMC(cities[0]);
+    const placementMc = marsBot.tilePlacer.getTotalPlacementMC(cities[0]);
     expect(marsBot.megacredits).to.eq(20 + placementMc - 5);
     expect(marsBot.bonusDeck.discardPile).includes(card);
   });
@@ -138,7 +138,7 @@ describe('BuildBuildBuild', () => {
     expect(space.player).to.eq(marsBot.player);
     expect(game.board.getAdjacentSpaces(space)).includes(city);
     expect(marsBot.playedProjectCards).does.not.include(nuclearZone);
-    const placementMc = marsBot['tilePlacer'].getTotalPlacementMC(space);
+    const placementMc = marsBot.tilePlacer.getTotalPlacementMC(space);
     expect(marsBot.megacredits).to.eq(10 + placementMc - 3);
   });
 

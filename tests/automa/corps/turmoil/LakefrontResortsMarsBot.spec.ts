@@ -108,7 +108,7 @@ describe('LakefrontResortsMarsBot', () => {
   it('keeps the M€ from its building-track advance during Government Intervention', () => {
     // Tharsis building #8 is a greenery; oxygen is maxed, so it pays M€ and no TR
     const {game, marsBot, mcBefore} = interventionWithBuildingAt(7);
-    const placer = marsBot.turnResolver.tilePlacer;
+    const placer = marsBot.tilePlacer;
     let greenery: Space | undefined;
     const find = placer.findGreenerySpace.bind(placer);
     placer.findGreenerySpace = (filter) => greenery = find(filter);

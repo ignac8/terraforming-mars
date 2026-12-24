@@ -127,7 +127,7 @@ describe('MarsBot final greenery', () => {
     const {game, marsBot} = setup(BoardName.HELLAS);
     const southPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.OCEAN))!;
     marsBot.megacredits = 10;
-    const placer = marsBot.turnResolver.tilePlacer;
+    const placer = marsBot.tilePlacer;
     const icons = (): number => placer['iconCount'](southPole);
     game.phase = Phase.ACTION;
     expect(icons()).to.eq(2.5);
@@ -150,7 +150,7 @@ describe('MarsBot final greenery', () => {
       endGame(game);
       const mc = marsBot.megacredits;
       let placed: Space | undefined;
-      const placer = marsBot.turnResolver.tilePlacer;
+      const placer = marsBot.tilePlacer;
       const find = placer.findGreenerySpace.bind(placer);
       placer.findGreenerySpace = (filter) => placed = find(filter);
       return {game, marsBot, mc, placementMc: () => placer.getTotalPlacementMC(placed!)};
@@ -193,7 +193,7 @@ describe('MarsBot final greenery', () => {
 
     it('with no legal space takes a Failed Action and leaves the tracker (BGG 3404826)', () => {
       const {game, marsBot, mc} = finalGreenery(CardName.TERACTOR);
-      marsBot.turnResolver.tilePlacer.findGreenerySpace = () => undefined;
+      marsBot.tilePlacer.findGreenerySpace = () => undefined;
 
       marsBot.placeFinalGreeneries();
 
@@ -317,7 +317,7 @@ describe('MarsBot final greenery', () => {
       const [space] = game.board.getAvailableSpacesOnLand(human);
       game.simpleAddTile(human, space, {tileType: TileType.CITY});
       const neighbor = game.board.getAvailableSpacesOnLand(human).find((s) => game.board.getAdjacentSpaces(s).includes(space));
-      marsBot.turnResolver.tilePlacer.findGreenerySpace = () => neighbor;
+      marsBot.tilePlacer.findGreenerySpace = () => neighbor;
       human.plants = human.plantsNeededForGreenery - 1;
 
       game.takeNextFinalGreeneryAction();

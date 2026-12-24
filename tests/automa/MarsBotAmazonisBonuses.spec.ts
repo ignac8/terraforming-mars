@@ -152,7 +152,7 @@ describe('MarsBotAmazonisBonuses', () => {
       expect(game.getVenusScaleLevel()).eq(16);
       expect(oceans).has.length(1);
       // An ocean on a hex that pays nothing would prove nothing
-      expect(marsBot.turnResolver.tilePlacer.getTotalPlacementMC(oceans[0])).greaterThan(0);
+      expect(marsBot.tilePlacer.getTotalPlacementMC(oceans[0])).greaterThan(0);
       expect(marsBot.player.terraformRating).eq(tr);
       expect(marsBot.megacredits).eq(mc + 2);
     });
