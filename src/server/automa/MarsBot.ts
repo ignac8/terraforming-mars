@@ -60,8 +60,6 @@ export class MarsBot implements IMarsBot {
   /** Spaces holding one of the bot's player markers and no tile yet. */
   public markerSpaceIds: Array<SpaceId> = [];
   public corpSpecificState: Map<string, number> = new Map();
-  /** True once the bot has unlocked its 2nd Trade Fleet (Colonies, rulebook C, p.6). */
-  public hasSecondTradeFleet: boolean = false;
   /** True when the bot goes first this generation. */
   public goesFirst: boolean = false;
 
@@ -520,7 +518,7 @@ export class MarsBot implements IMarsBot {
     if (this.floaters > 0) {
       state.floaters = this.floaters;
     }
-    if (this.hasSecondTradeFleet) {
+    if (this.player.colonies.getFleetSize() > 1) {
       state.hasSecondTradeFleet = true;
     }
     if (this.markerSpaceIds.length > 0) {
@@ -553,7 +551,7 @@ export class MarsBot implements IMarsBot {
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
     this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
     this.floaters = state.floaters ?? 0;
-    this.hasSecondTradeFleet = state.hasSecondTradeFleet ?? false;
+    this.player.colonies.setFleetSize(state.hasSecondTradeFleet === true ? 2 : 1);
     this.markerSpaceIds = [...state.markerSpaceIds ?? []];
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
