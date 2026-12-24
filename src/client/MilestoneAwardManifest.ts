@@ -1,3 +1,4 @@
+import {BoardName} from '@/common/boards/BoardName';
 import {AwardName} from '@/common/ma/AwardName';
 import {ClientAward, ClientMilestone} from '@/common/ma/ClientMilestoneAward';
 import {MilestoneName} from '@/common/ma/MilestoneName';
@@ -21,4 +22,10 @@ export function getMilestone(name: MilestoneName): ClientMilestone {
 
 export function getAward(name: AwardName): ClientAward {
   return awards[name];
+}
+
+/** Gets MarsBot's rule for a milestone or award: the one for `mapSet` when it has its own. */
+export function getAutomaRule(ma: ClientMilestone | ClientAward, mapSet: BoardName | undefined): string | undefined {
+  const mapRule = mapSet === undefined ? undefined : ma.automaMapDescriptions?.[mapSet];
+  return mapRule ?? ma.automaDescription;
 }

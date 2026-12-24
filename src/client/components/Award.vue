@@ -35,7 +35,7 @@
 <script lang="ts">
 import {defineComponent} from 'vue';
 import {FundedAwardModel, AwardScore} from '@/common/models/FundedAwardModel';
-import {getAward} from '@/client/MilestoneAwardManifest';
+import {getAutomaRule, getAward} from '@/client/MilestoneAwardManifest';
 import {playerSymbol} from '@/client/utils/playerSymbol';
 import {Color} from '@/common/Color';
 import {BoardName} from '@/common/boards/BoardName';
@@ -102,9 +102,7 @@ export default defineComponent({
       return getAward(this.award.name).description;
     },
     automaRule(): string | undefined {
-      const award = getAward(this.award.name);
-      const mapRule = this.automaMapSet === undefined ? undefined : award.automaMapDescriptions?.[this.automaMapSet];
-      return mapRule ?? award.automaDescription;
+      return getAutomaRule(getAward(this.award.name), this.automaMapSet);
     },
   },
 });
