@@ -120,7 +120,7 @@ export class MarsBot implements IMarsBot {
       boardName: game.gameOptions.boardName,
       modularMA: game.gameOptions.modularMA,
     });
-    this.actionDeck = new MarsBotActionDeck(this, random);
+    this.actionDeck = new MarsBotActionDeck(this);
     // The 2nd Trade Fleet starts on space 9 of the Energy track (rulebook C, p.4), moved up by the map's shift
     const energyTrack = this.marsBotBoard.tagToTrack[Tag.POWER];
     if (game.gameOptions.expansions.colonies && energyTrack !== undefined) {
