@@ -419,15 +419,13 @@ export class MarsBot implements IMarsBot {
   }
 
   public addBonusCardToActionDeck(bonusCardName: BonusCardName): void {
-    const card = this.actionDeck.addBonusCard(bonusCardName);
-    if (card === undefined) {
-      return;
-    }
-    const corp = this.corp;
-    if (corp !== undefined) {
-      this.game.log('MarsBot (${0}): ${1} added to action deck', (b) => b.cardName(corp.name).bonusCardName(card.name));
-    } else {
-      this.game.log('MarsBot: ${0} added to action deck', (b) => b.bonusCardName(card.name));
+    if (this.actionDeck.addBonusCard(bonusCardName)) {
+      const corp = this.corp;
+      if (corp !== undefined) {
+        this.game.log('MarsBot (${0}): ${1} added to action deck', (b) => b.cardName(corp.name).bonusCardName(bonusCardName));
+        return;
+      }
+      this.game.log('MarsBot: ${0} added to action deck', (b) => b.bonusCardName(bonusCardName));
     }
   }
 
