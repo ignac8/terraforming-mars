@@ -109,15 +109,15 @@ export class AutomaGameHooks {
   private buildResearchDeckFromDraft(): void {
     const drafted = copyAndClear(this.marsBot.player.draftedCards);
     const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, this.marsBot.corp?.draftPriority);
-    this.discardAfterDraft(discarded);
+    this.maybeDiscardAfterDraft(discarded);
     this.marsBot.actionDeck.buildResearchDeckFromDraft(kept);
   }
 
-  /** Discards the drafted cards MarsBot doesn't keep. */
-  private discardAfterDraft(cards: ReadonlyArray<IProjectCard>): void {
-    for (const card of cards) {
-      this.game.projectDeck.discard(card);
-      this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
+  /** Discards the drafted cards MarsBot doesn't keep, if there are any. */
+  private maybeDiscardAfterDraft(cards: ReadonlyArray<IProjectCard>): void {
+    if (cards.length > 0) {
+      this.game.projectDeck.discard(...cards);
+      this.game.log('MarsBot discards ${0} after the draft', (b) => b.cards(cards));
     }
   }
 
@@ -150,7 +150,7 @@ export class AutomaGameHooks {
   public finishInitialDraft(): void {
     const {actionDeck, player} = this.marsBot;
     const ranked = this.rankForInitialDraft(copyAndClear(player.draftedCards));
-    this.discardAfterDraft(ranked.slice(actionDeck.numInitialProjectCards));
+    this.maybeDiscardAfterDraft(ranked.slice(actionDeck.numInitialProjectCards));
     actionDeck.buildInitialDeckFromDraft(ranked.slice(0, actionDeck.numInitialProjectCards));
   }
 
