@@ -378,13 +378,6 @@ describe('MarsBot Fixes', () => {
     });
   });
 
-  describe('First player alternation', () => {
-    it('MarsBot does not go first in generation 1', () => {
-      const {marsBot} = createAutomaGame();
-      expect(marsBot.goesFirst).to.be.false;
-    });
-  });
-
   describe('Brutal mode', () => {
     it('builds action deck with 5 cards', () => {
       const {marsBot} = createAutomaGame('brutal');

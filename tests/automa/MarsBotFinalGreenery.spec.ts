@@ -276,15 +276,16 @@ describe('MarsBot final greenery', () => {
   });
 
   // Rulebook A, p.10: "both players may still place any final greenery tiles, in turn order".
+  // The human goes first in odd generations.
   for (const run of [
-    {goesFirst: false, expected: {whenAsked: 0, atTheEnd: 1}},
-    {goesFirst: true, expected: {whenAsked: 1, atTheEnd: 1}},
+    {generation: 21, expected: {whenAsked: 0, atTheEnd: 1}},
+    {generation: 20, expected: {whenAsked: 1, atTheEnd: 1}},
   ] as const) {
     it('is placed in turn order, once, ' + JSON.stringify(run), () => {
       const {game, marsBot} = setup(BoardName.THARSIS);
       const human = marsBot.humanPlayer;
       endGame(game);
-      marsBot.goesFirst = run.goesFirst;
+      game.generation = run.generation;
       marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
       setTrack(marsBot, Tag.EARTH, 11);
       human.plants = human.plantsNeededForGreenery;
@@ -301,15 +302,15 @@ describe('MarsBot final greenery', () => {
   }
 
   for (const run of [
-    {goesFirst: false, noCorpEffects: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
-    {goesFirst: true, noCorpEffects: false, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
-    {goesFirst: true, noCorpEffects: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+    {generation: 21, noCorpEffects: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
+    {generation: 20, noCorpEffects: false, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+    {generation: 20, noCorpEffects: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
   ] as const) {
     it('gives the human what it earns them before the game ends, ' + JSON.stringify(run), () => {
       const {game, marsBot} = setup(BoardName.THARSIS, {automaFinalGreeneryNoCorpEffects: run.noCorpEffects});
       const human = marsBot.humanPlayer;
       endGame(game);
-      marsBot.goesFirst = run.goesFirst;
+      game.generation = run.generation;
       marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
       setTrack(marsBot, Tag.EARTH, 11);
       human.playedCards.push(new Philares());

@@ -71,15 +71,14 @@ export class AutomaGameHooks {
     return this.playersInGenerationOrder[0];
   }
 
-  /** The human and MarsBot, in the turn order of this generation. */
+  /**
+   * The human and MarsBot, in the turn order of this generation.
+   *
+   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
+   */
   public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
-    const {player, humanPlayer, goesFirst} = this.marsBot;
-    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
-  }
-
-  /** Gets who goes first once the next research phase has switched the turn order. */
-  public nextFirstPlayer(): IPlayer {
-    return this.marsBot.goesFirst ? this.marsBot.humanPlayer : this.marsBot.player;
+    const {player, humanPlayer} = this.marsBot;
+    return this.game.generation % 2 === 0 ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phases ----
@@ -87,11 +86,9 @@ export class AutomaGameHooks {
   /**
    * Runs MarsBot's research phase, from generation 2 on.
    *
-   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
    * With the draft variant MarsBot builds its action deck from the cards it drafted.
    */
   public handleResearchPhase(): void {
-    this.marsBot.goesFirst = !this.marsBot.goesFirst;
     this.marsBot.corp?.roundStart?.(this.marsBot);
     if (this.game.gameOptions.draftVariant) {
       this.buildResearchFromDraft();

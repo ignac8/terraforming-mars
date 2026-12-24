@@ -307,7 +307,7 @@ export class Game implements IGame, Logger {
 
   private setFirstPlayer(first: IPlayer) {
     if (!this.isSoloMode()) {
-      const opener = this.automaHooks?.nextFirstPlayer() ?? first;
+      const opener = this.automaHooks?.playersInGenerationOrder[0] ?? first;
       this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
     this.first = first;

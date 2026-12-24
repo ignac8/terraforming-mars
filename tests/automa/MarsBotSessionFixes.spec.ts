@@ -336,7 +336,6 @@ describe('MarsBotSessionFixes', () => {
     // Regress track 0 from position 2 to 1
     marsBot.marsBotBoard.tracks[0].regress();
     marsBot.megacredits = 42;
-    marsBot.goesFirst = true;
     marsBot.floaters = 3;
     marsBot.temperatureRaises = 5;
     marsBot.vpByGeneration = [10, 20, 30];
@@ -367,7 +366,6 @@ describe('MarsBotSessionFixes', () => {
     expect(rm.marsBotBoard.tracks[0].regressedPositions.has(2)).to.eq(true);
     expect(rm.marsBotBoard.tracks[1].position).to.eq(1);
     expect(rm.megacredits).to.eq(42);
-    expect(rm.goesFirst).to.eq(true);
     expect(rm.floaters).to.eq(3);
     expect(rm.temperatureRaises).to.eq(5);
     expect(rm.vpByGeneration).to.deep.eq([10, 20, 30]);

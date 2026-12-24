@@ -136,14 +136,12 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.marsBotBoard.tracks[2].advance();
       marsBot.megacredits = 15;
-      marsBot.goesFirst = true;
 
       const state = marsBot.serialize();
       expect(state.trackPositions).to.have.length(7);
       expect(state.trackPositions[0]).to.eq(2);
       expect(state.trackPositions[2]).to.eq(1);
       expect(state.megacredits).to.eq(15);
-      expect(state.goesFirst).to.be.true;
       expect(state.difficulty).to.eq('normal');
       expect(state.marsBotPlayerId).to.be.a('string');
     });
@@ -199,7 +197,6 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.megacredits = 20;
-      marsBot.goesFirst = true;
 
       const state = marsBot.serialize();
 
@@ -209,7 +206,6 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot2.restoreState(state);
       expect(marsBot2.marsBotBoard.tracks[0].position).to.eq(3);
       expect(marsBot2.megacredits).to.eq(20);
-      expect(marsBot2.goesFirst).to.be.true;
     });
 
     it('restores regressed positions', () => {

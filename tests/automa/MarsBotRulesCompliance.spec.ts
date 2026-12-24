@@ -234,26 +234,18 @@ describe('MarsBot Rules Compliance', () => {
   });
 
   describe('Rule 2.2: First player alternates each generation', () => {
-    it('gen 1: human goes first', () => {
-      const {marsBot} = createAutomaGame();
-      expect(marsBot.goesFirst).to.be.false;
-    });
+    for (const run of [
+      {generation: 1, marsBotFirst: false},
+      {generation: 2, marsBotFirst: true},
+      {generation: 3, marsBotFirst: false},
+    ] as const) {
+      it('goes by the generation ' + JSON.stringify(run), () => {
+        const {game} = createAutomaGame();
+        game.generation = run.generation;
 
-    it('gen 2: MarsBot goes first', () => {
-      const {game, marsBot} = createAutomaGame();
-      // Simulate research phase toggle (which alternates goesFirst)
-      marsBot.actionDeck.buildResearchDeck();
-      game.generation = 2;
-      marsBot.goesFirst = !marsBot.goesFirst; // Simulating what gotoResearchPhase does
-      expect(marsBot.goesFirst).to.be.true;
-    });
-
-    it('gen 3: human goes first again', () => {
-      const {marsBot} = createAutomaGame();
-      marsBot.goesFirst = true; // gen 2
-      marsBot.goesFirst = !marsBot.goesFirst; // gen 3 toggle
-      expect(marsBot.goesFirst).to.be.false;
-    });
+        expect(game.automaHooks!.getFirstPlayerForActionPhase().isMarsBot).eq(run.marsBotFirst);
+      });
+    }
   });
 
   describe('Rule 2.12: Hard mode milestone conditions', () => {

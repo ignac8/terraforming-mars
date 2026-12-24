@@ -107,7 +107,6 @@ export type SerializedAutomaState = {
     /** The spaces each track regressed from and has not advanced back onto, in board order. */
     trackRegressedPositions: Array<Array<number>>;
     megacredits: number;
-    goesFirst: boolean;
     difficulty: DifficultyLevel;
     /** Saves made before BonusCardName hold bonus cards here by legacy id. */
     actionDeckCardNames: Array<string>;

@@ -72,8 +72,6 @@ export class MarsBot implements IMarsBot {
   public corpSpecificState: Map<string, number> = new Map();
   /** The last generation whose first turn the bot has started. 0 before its first. */
   public firstTurnCheckedGeneration: number = 0;
-  /** True when the bot goes first this generation. */
-  public goesFirst: boolean = false;
   /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
   public beforeActionPhasePending: boolean = false;
   /** The bot's VP at the end of each generation. */
@@ -704,7 +702,6 @@ export class MarsBot implements IMarsBot {
       trackPositions: this.marsBotBoard.tracks.map((track) => track.position),
       trackRegressedPositions: this.marsBotBoard.tracks.map((track) => Array.from(track.regressedPositions)),
       megacredits: this.megacredits,
-      goesFirst: this.goesFirst,
       difficulty: this.difficulty,
       ...this.actionDeck.serialize(),
       bonusDeck: this.bonusDeck.serialize(),
@@ -773,7 +770,6 @@ export class MarsBot implements IMarsBot {
       track.regressedPositions = new Set(state.trackRegressedPositions[index]);
     });
     this.megacredits = state.megacredits ?? state.mcSupply ?? 0;
-    this.goesFirst = state.goesFirst;
     this.actionDeck.restore({...state, actionDeckCardNames: state.actionDeckCardNames?.map(MarsBot.deckEntryFromSave)});
     // Older saves hold the piles under their own keys
     this.bonusDeck = MarsBotBonusDeck.deserialize({

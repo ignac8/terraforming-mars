@@ -6,6 +6,7 @@ import {NeptunianPowerConsultants} from '@/server/cards/promo/NeptunianPowerCons
 import {CrediCor} from '@/server/cards/corporation/CrediCor';
 import {Sponsors} from '@/server/cards/base/Sponsors';
 import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectCard} from '@/server/inputs/SelectCard';
 import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {SerializedAutomaState, SerializedGame} from '../../src/server/SerializedGame';
@@ -354,8 +355,38 @@ describe('MarsBotReload', () => {
     });
   }
 
+  // Older saves hold who goes first, which a save during the research phase or the draft still has as of the last generation.
+  for (const draftVariant of [false, true]) {
+    it('has MarsBot go first in generation 2 of an older save, ' + JSON.stringify({draftVariant}), () => {
+      const [game, human] = testGame(1, {automa: true, draftVariant});
+      human.popWaitingFor();
+      human.playedCards.push(new CrediCor());
+      game.playerIsFinishedWithResearchPhase(human);
+      human.popWaitingFor();
+      let saved = game.serialize();
+      game.save = () => {
+        saved = game.serialize();
+        return Promise.resolve();
+      };
+      human.pass();
+      game.playerIsFinishedTakingActions();
+      expect(saved.phase).eq(draftVariant ? Phase.DRAFTING : Phase.RESEARCH);
+      Object.assign(saved.automaState!, {goesFirst: false});
+
+      const loaded = Game.deserialize(saved);
+      const loadedHuman = loaded.players[0];
+      while (loaded.phase !== Phase.ACTION) {
+        const cards = cast(loadedHuman.getWaitingFor(), SelectCard).cards;
+        loadedHuman.process({type: 'card', cards: loaded.phase === Phase.DRAFTING ? [cards[0].name] : []});
+      }
+
+      expect(loaded.generation).eq(2);
+      expect(loaded.automaHooks!.marsBot.actionDeck.cards).has.length(3);
+    });
+  }
+
   // MarsBot's part of a generation 6 save of a Hard game, written while the turn resolver held MarsBot's M€
-  const savedState: SerializedAutomaState = JSON.parse('{"trackPositions":[4,4,4,4,3,4,4],"trackRegressedPositions":[[],[],[],[],[],[],[]],"megacredits":25,"goesFirst":true,"difficulty":"hard","actionDeckCardNames":["Black Polar Dust","Wave Power","Nuclear Zone","B02"],"bonusDeck":{"drawPile":["Meteor Shower:automa"],"discardPile":["Research and Development:automa","Expedited Construction:automa","Overachievement:automa","Corporate Competition:automa"]},"neuralInstanceSpaceId":"55","playedProjectCardNames":["Adaptation Technology","Martian Rails","Herbivores","Geothermal Power","Tundra Farming","Special Design","Earth Office","Release of Inert Gases","Vesta Shipyard","Cloud Seeding","Imported GHG","Birds","Business Network","Phobos Space Haven","Industrial Microbes","Mohole Area"],"firstTurnCheckedGeneration":5,"beforeActionPhasePending":false,"marsBotPlayerId":"p-game-id-marsbot","terraformRating":33,"globalParameterSteps":{"oceans":2,"oxygen":2,"temperature":3,"venus":0,"moon-habitat":0,"moon-mining":0,"moon-logistic":0},"vpByGeneration":[23,31,36,46,53],"temperatureRaises":1,"destroyedBonusCards":2}');
+  const savedState: SerializedAutomaState = JSON.parse('{"trackPositions":[4,4,4,4,3,4,4],"trackRegressedPositions":[[],[],[],[],[],[],[]],"megacredits":25,"difficulty":"hard","actionDeckCardNames":["Black Polar Dust","Wave Power","Nuclear Zone","B02"],"bonusDeck":{"drawPile":["Meteor Shower:automa"],"discardPile":["Research and Development:automa","Expedited Construction:automa","Overachievement:automa","Corporate Competition:automa"]},"neuralInstanceSpaceId":"55","playedProjectCardNames":["Adaptation Technology","Martian Rails","Herbivores","Geothermal Power","Tundra Farming","Special Design","Earth Office","Release of Inert Gases","Vesta Shipyard","Cloud Seeding","Imported GHG","Birds","Business Network","Phobos Space Haven","Industrial Microbes","Mohole Area"],"firstTurnCheckedGeneration":5,"beforeActionPhasePending":false,"marsBotPlayerId":"p-game-id-marsbot","terraformRating":33,"globalParameterSteps":{"oceans":2,"oxygen":2,"temperature":3,"venus":0,"moon-habitat":0,"moon-mining":0,"moon-logistic":0},"vpByGeneration":[23,31,36,46,53],"temperatureRaises":1,"destroyedBonusCards":2}');
   for (const run of [
     {megacreditsKey: 'megacredits'},
     {megacreditsKey: 'mcSupply'},
