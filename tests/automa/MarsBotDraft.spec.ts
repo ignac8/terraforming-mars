@@ -302,6 +302,25 @@ describe('MarsBot Draft Variant', () => {
       expect(marsBot.shippingBoard.get(ColonyName.TITAN)).eq(0);
     });
 
+    for (const difficulty of ['normal', 'brutal'] as const) {
+      it('raises the temperature for Stormcraft when floaters are spent on a card, ' + difficulty, () => {
+        const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, draftVariant: true, expansions: {venus: true}});
+        const marsBot = game.automaHooks!.marsBot;
+        game.milestones = [];
+        marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.STORMCRAFT_INCORPORATED)!);
+        // Stormcraft's round start adds the 5th floater.
+        marsBot.floaters = 4;
+        human.popWaitingFor();
+        marsBot.player.draftedCards = game.projectDeck.drawN(game, 4);
+        const temperature = game.getTemperature();
+
+        game.automaHooks!.handleResearchPhase();
+
+        expect(marsBot.floaters).eq(0);
+        expect(game.getTemperature()).eq(temperature + 2);
+      });
+    }
+
     it('shows the cards at their discounted cost', () => {
       const {game, human} = createAutomaGameWithDraft();
       human.playedCards.push(new EarthCatapult());
