@@ -106,15 +106,6 @@ describe('VastitasBorealisBoard', () => {
     cast(player.popWaitingFor(), SelectParty);
   });
 
-  it('MarsBot can use delegate spaces with no delegate in its reserve', () => {
-    const [game] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS, expansions: {turmoil: true}});
-    const botPlayer = game.marsBotPlayer!;
-    game.turmoil!.delegateReserve.clear();
-    const delegateSpace = game.board.spaces.filter((space) => space.bonus.includes(SpaceBonus.DELEGATE))[0];
-
-    expect(game.board.getAvailableSpacesOnLand(botPlayer)).includes(delegateSpace);
-  });
-
   for (const run of [
     {reserve: 0, bonusMultiplier: 1, expected: {land: false, kaguyaTech: false}},
     {reserve: 1, bonusMultiplier: 1, expected: {land: true, kaguyaTech: true}},
@@ -138,6 +129,15 @@ describe('VastitasBorealisBoard', () => {
       expect(new KaguyaTech().canPlay(player) !== false).eq(run.expected.kaguyaTech);
     });
   }
+
+  it('MarsBot can use delegate spaces with no delegate in its reserve', () => {
+    const [game] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS, expansions: {turmoil: true}});
+    const botPlayer = game.marsBotPlayer!;
+    game.turmoil!.delegateReserve.clear();
+    const delegateSpace = game.board.spaces.filter((space) => space.bonus.includes(SpaceBonus.DELEGATE))[0];
+
+    expect(game.board.getAvailableSpacesOnLand(botPlayer)).includes(delegateSpace);
+  });
 
   it('Grants temperature bonus', () => {
     const [game, player] = testGame(2, {boardName: BoardName.VASTITAS_BOREALIS});
