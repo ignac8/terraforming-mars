@@ -75,7 +75,7 @@ describe('ActionDeckColonies', () => {
 
     game.generation = 2;
     const cards = game.projectDeck.drawN(game, 4);
-    marsBot.actionDeck.buildResearchDeckFromDraft(cards, true);
+    marsBot.actionDeck.buildResearchDeckFromDraft(cards);
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.SHIPPING_LINES)).to.be.true;
   });

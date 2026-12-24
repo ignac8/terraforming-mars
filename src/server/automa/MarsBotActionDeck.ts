@@ -113,24 +113,10 @@ export class MarsBotActionDeck {
     game.log('MarsBot builds action deck with ${0} cards', (b) => b.number(this.cards.length));
   }
 
-  /**
-   * Builds the action deck for a new generation from the cards MarsBot drafted.
-   *
-   * One drafted card goes to the project discard pile, unless `skipDiscard`.
-   */
-  public buildResearchDeckFromDraft(draftedCards: Array<IProjectCard>, skipDiscard: boolean = false): void {
-    const game = this.marsBot.game;
-    inplaceShuffle(draftedCards, game.rng);
-    if (!skipDiscard) {
-      const discarded = draftedCards.pop();
-      if (discarded) {
-        game.projectDeck.discard(discarded);
-        game.log('MarsBot discards ${0} after the draft', (b) => b.card(discarded));
-      }
-    }
-
-    this.build(draftedCards);
-    game.log('MarsBot builds action deck from draft with ${0} cards', (b) => b.number(this.cards.length));
+  /** Builds the action deck for a new generation from the cards MarsBot drafted and kept. */
+  public buildResearchDeckFromDraft(keptCards: ReadonlyArray<IProjectCard>): void {
+    this.build(keptCards);
+    this.marsBot.game.log('MarsBot builds action deck from draft with ${0} cards', (b) => b.number(this.cards.length));
   }
 
   /**

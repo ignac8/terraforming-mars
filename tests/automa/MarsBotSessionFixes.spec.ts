@@ -798,20 +798,6 @@ describe('MarsBotVenusNext', () => {
     expect(restoredMarsBot.floaters).to.eq(4);
   });
 
-  it('draft skipDiscard keeps all 4 cards when floaters spent', () => {
-    const {marsBot} = createVenusAutomaGame();
-    const cards = marsBot.game.projectDeck.drawN(marsBot.game, 4);
-
-    // Without skipDiscard: 4 cards -> discard 1 -> 3 project + 1 bonus + B16 = 5
-    marsBot.actionDeck.buildResearchDeckFromDraft([...cards], false);
-    const normalSize = marsBot.actionDeck.cards.length;
-
-    // With skipDiscard: 4 cards -> keep all -> 4 project + 1 bonus + B16 = 6
-    const cards2 = marsBot.game.projectDeck.drawN(marsBot.game, 4);
-    marsBot.actionDeck.buildResearchDeckFromDraft([...cards2], true);
-    expect(marsBot.actionDeck.cards.length).to.eq(normalSize + 1);
-  });
-
   it('floater extra card not triggered when Hoverlord still available', () => {
     const {marsBot} = createVenusAutomaGame();
     marsBot.floaters = 10;
@@ -894,26 +880,6 @@ describe('MarsBotVenusNext', () => {
     game.automaHooks!.handleResearchPhase();
     // Brutal: 4 project cards normally + spend 5 floaters for 1 extra = 5 spent
     expect(marsBot.floaters).to.eq(10);
-  });
-
-  it('floater spending: Brutal draft keeps 4th free via skipDiscard', () => {
-    const [game] = testGame(1, {
-      automa: true,
-      automaDifficulty: 'brutal',
-      boardName: BoardName.THARSIS,
-      expansions: {venus: true},
-    });
-    const marsBot = game.automaHooks!.marsBot;
-    // Brutal uses skipDiscard=true, keeps all 4 cards
-    const cards = game.projectDeck.drawN(game, 4);
-    marsBot.actionDeck.buildResearchDeckFromDraft([...cards], true);
-    // All 4 project cards + 1 bonus + B16 = 6 cards, no discard
-    const withSkip = marsBot.actionDeck.cards.length;
-
-    const cards2 = game.projectDeck.drawN(game, 4);
-    marsBot.actionDeck.buildResearchDeckFromDraft([...cards2], false);
-    // 3 project cards + 1 bonus + B16 = 5 cards (1 discarded)
-    expect(marsBot.actionDeck.cards.length).to.eq(withSkip - 1);
   });
 
   it('floater spending: Normal draft spends 5 to keep 4th card', () => {

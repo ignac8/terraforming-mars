@@ -34,14 +34,18 @@ export class MarsBotDraftResolver {
    * The corp's draft priority protects its best cards, and the first card it does not protect,
    * in shuffled order, is the one discarded. At most one card leaves. When a tag priority
    * protects every card, the one with the fewest matches goes anyway (Nick, BGG 3398289, over
-   * rulebook B p.2); Credicor and Spire then discard nothing, as their cards print.
+   * rulebook B p.2); Credicor and Spire then discard nothing, as their cards print. Without a
+   * priority the discard is random (rulebook A, p.4).
    */
   public discardAfterDraft(
-    drafted: Array<IProjectCard>,
-    priority: MarsBotDraftPriority,
+    drafted: ReadonlyArray<IProjectCard>,
+    priority: MarsBotDraftPriority | undefined,
   ): {kept: Array<IProjectCard>, discarded: Array<IProjectCard>} {
     const cards = [...drafted];
     inplaceShuffle(cards, this.marsBot.game.rng);
+    if (priority === undefined) {
+      return {kept: cards.slice(0, -1), discarded: cards.slice(-1)};
+    }
 
     const saved = this.savedFromDiscard(cards, priority);
     let discardable = cards.findIndex((card) => !saved.has(card));

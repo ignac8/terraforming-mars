@@ -86,7 +86,7 @@ export class AutomaGameHooks {
   public handleResearchPhase(): void {
     this.marsBot.corp?.roundStart?.(this.marsBot);
     if (this.game.gameOptions.draftVariant) {
-      this.buildResearchFromDraft();
+      this.buildResearchDeckFromDraft();
     } else {
       this.marsBot.actionDeck.buildResearchDeck();
       this.handleFloaterExtraCard();
@@ -122,34 +122,34 @@ export class AutomaGameHooks {
   /**
    * Builds MarsBot's action deck from the cards it drafted in the research phase.
    *
-   * It discards 1 of its 4 (rulebook A, p.4), which a corp's draft priority chooses. It keeps all 4 on
-   * Brutal, or when it can spend 5 floaters (rulebook C, p.2). On Brutal the floaters buy a 5th card instead.
+   * It discards 1 of its 4 at random (rulebook A, p.4), or the one its corp's draft priority chooses. It keeps
+   * all 4 on Brutal, or when it can spend 5 floaters (rulebook C, p.2). On Brutal the floaters buy a 5th card instead.
    */
-  private buildResearchFromDraft(): void {
-    let kept = copyAndClear(this.marsBot.player.draftedCards);
-    const priority = this.marsBot.corp?.draftPriority;
+  private buildResearchDeckFromDraft(): void {
+    const {actionDeck, corp, player} = this.marsBot;
+    const drafted = copyAndClear(player.draftedCards);
     const isBrutal = this.marsBot.difficulty === 'brutal';
     const canSpend = this.canSpendFloatersForExtraCard();
     if (canSpend && !isBrutal) {
       this.marsBot.spendFloaters(5);
       this.game.log('MarsBot spends 5 floaters to keep 4th drafted card');
-      this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
+      corp?.onFloatersSpentForExtraCard?.(this.marsBot);
     }
-    const keepsAll = isBrutal || canSpend;
-    if (priority !== undefined && !keepsAll) {
-      const result = this.marsBot.draftResolver.discardAfterDraft(kept, priority);
-      kept = result.kept;
-      for (const card of result.discarded) {
+    if (isBrutal || canSpend) {
+      actionDeck.buildResearchDeckFromDraft(drafted);
+    } else {
+      const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, corp?.draftPriority);
+      for (const card of discarded) {
         this.game.projectDeck.discard(card);
         this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
       }
+      actionDeck.buildResearchDeckFromDraft(kept);
     }
-    this.marsBot.actionDeck.buildResearchDeckFromDraft(kept, keepsAll || priority !== undefined);
     if (canSpend && isBrutal) {
       this.marsBot.spendFloaters(5);
       this.marsBot.drawProjectCardsToActionDeck(1);
       this.game.log('MarsBot (Brutal) spends 5 floaters for a 5th card');
-      this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
+      corp?.onFloatersSpentForExtraCard?.(this.marsBot);
     }
   }
 
