@@ -8,8 +8,6 @@ import {Space} from '@/server/boards/Space';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {copyAndClear, inplaceRemove} from '@/common/utils/utils';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
-import {inplaceShuffle} from '@/server/utils/shuffle';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
@@ -77,7 +75,7 @@ export class AutomaGameHooks {
     const priority = this.marsBot.corp?.draftPriority;
     const picked = priority === undefined ?
       draftHand[this.game.rng.nextInt(draftHand.length)] :
-      this.draftResolver().pickCard(draftHand, priority);
+      this.marsBot.draftResolver.pickCard(draftHand, priority);
     inplaceRemove(draftHand, picked);
     draftedCards.push(picked);
     this.logResearchDraftPicks([picked]);
@@ -105,16 +103,12 @@ export class AutomaGameHooks {
       this.marsBot.actionDeck.buildResearchDeckFromDraft(drafted);
       return;
     }
-    const {kept, discarded} = this.draftResolver().discardAfterDraft(drafted, priority);
+    const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, priority);
     for (const card of discarded) {
       this.game.projectDeck.discard(card);
       this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
     }
     this.marsBot.actionDeck.buildResearchDeckFromDraft(kept, true);
-  }
-
-  private draftResolver(): MarsBotDraftResolver {
-    return new MarsBotDraftResolver(this.marsBot.marsBotBoard, (items) => inplaceShuffle(items, this.game.rng));
   }
 
   /**
