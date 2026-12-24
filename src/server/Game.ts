@@ -1277,8 +1277,7 @@ export class Game implements IGame, Logger {
         return;
       }
 
-      const players = this.playersPlusMarsBot;
-      const nextPlayer = players[(players.indexOf(this.activePlayer) + 1) % players.length];
+      const nextPlayer = this.getPlayerAfter(this.activePlayer);
       if (!this.hasPassedThisActionPhase(nextPlayer)) {
         this.startActionsForPlayer(nextPlayer);
       } else {
