@@ -69,7 +69,7 @@ export class AutomaGameHooks {
   /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
   public handleTilePlaced(player: IPlayer, space: Space): void {
     if (player.isMarsBot) {
-      this.marsBot.turnResolver.tilePlacer.resolveSpecialHex(space);
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
     }
   }
 
