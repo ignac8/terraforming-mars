@@ -156,7 +156,7 @@ describe('AutomaGameHooks', () => {
     {automaCorpOption: false, expected: {corp: undefined, excluded: []}},
     {automaCorpOption: true, expected: {corp: CardName.ECOLINE, excluded: [CardName.CREDICOR]}},
   ]) {
-    it('gives MarsBot a corporation other than the human\'s, only with the option, ' + JSON.stringify(run), () => {
+    it("gives MarsBot a corporation other than the human's, only with the option, " + JSON.stringify(run), () => {
       const excluded = newCorpGame(CardName.ECOLINE, {automaCorpOption: run.automaCorpOption});
 
       skipResearch();
@@ -165,7 +165,7 @@ describe('AutomaGameHooks', () => {
     });
   }
 
-  it('resolves the corp\'s box before the action phase, across a reload and into the next generation', () => {
+  it("resolves the corp's box before the action phase, across a reload and into the next generation", () => {
     newCorpGame(CardName.ECOLINE, {automaCorpOption: true});
     let saved: SerializedGame | undefined;
     game.save = () => saved ??= game.serialize();
@@ -192,7 +192,7 @@ describe('AutomaGameHooks', () => {
     expect(loadedMarsBot.actionDeck.cards).has.length(4);
   });
 
-  it('resolves a box that is still waiting before MarsBot\'s turn', () => {
+  it("resolves a box that is still waiting before MarsBot's turn", () => {
     marsBot.corp = newCorp(CardName.ECOLINE);
     marsBot.beforeActionPhasePending = true;
     marsBot.takeTurn = () => {};
@@ -202,7 +202,7 @@ describe('AutomaGameHooks', () => {
     expect(actionDeckNames()).includes(BonusCardName.RAPID_SPROUTING);
   });
 
-  it('resolves a box that is still waiting before Head Start\'s actions', () => {
+  it("resolves a box that is still waiting before Head Start's actions", () => {
     marsBot.corp = newCorp(CardName.ECOLINE);
     marsBot.beforeActionPhasePending = true;
     human.popWaitingFor();
@@ -225,7 +225,7 @@ describe('AutomaGameHooks', () => {
     expect(marsBot.floaters).eq(1);
   });
 
-  it('tells the corp about the human\'s card', () => {
+  it("tells the corp about the human's card", () => {
     marsBot.corp = newCorp(CardName.SATURN_SYSTEMS);
 
     human.playCard(definedOrThrow(newProjectCard(CardName.IO_MINING_INDUSTRIES)));
