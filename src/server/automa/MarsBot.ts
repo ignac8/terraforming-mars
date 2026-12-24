@@ -59,8 +59,6 @@ export class MarsBot implements IMarsBot {
   /** Spaces holding one of the bot's player markers and no tile yet. */
   public markerSpaceIds: Array<SpaceId> = [];
   public corpSpecificState: Map<string, number> = new Map();
-  /** The bot's VP at the end of each generation. */
-  public vpByGeneration: Array<number> = [];
 
   constructor(
     public readonly game: IGame,
@@ -531,8 +529,8 @@ export class MarsBot implements IMarsBot {
     if (this.temperatureRaises > 0) {
       state.temperatureRaises = this.temperatureRaises;
     }
-    if (this.vpByGeneration.length > 0) {
-      state.vpByGeneration = [...this.vpByGeneration];
+    if (this.player.victoryPointsByGeneration.length > 0) {
+      state.vpByGeneration = [...this.player.victoryPointsByGeneration];
     }
     return state;
   }
@@ -556,6 +554,6 @@ export class MarsBot implements IMarsBot {
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
     this.temperatureRaises = state.temperatureRaises ?? 0;
-    this.vpByGeneration = [...state.vpByGeneration ?? []];
+    this.player.victoryPointsByGeneration = [...state.vpByGeneration ?? []];
   }
 }

@@ -143,7 +143,7 @@ describe('AutomaGameHooks', () => {
     skipResearch();
     endTurn(/* pass= */ true);
 
-    expect(marsBot.vpByGeneration).deep.eq([20]);
+    expect(marsBot.player.victoryPointsByGeneration).deep.eq([20]);
   });
 
   /** Terraforms Mars, with MarsBot out of cards and about to reach a greenery. */
