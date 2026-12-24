@@ -49,7 +49,7 @@ export class MarsBot implements IMarsBot {
   public readonly player: IPlayer;
   public readonly humanPlayer: IPlayer;
   public readonly marsBotBoard: MarsBotBoard;
-  public readonly bonusDeck: MarsBotBonusDeck;
+  public bonusDeck: MarsBotBonusDeck;
   public readonly actionDeck: MarsBotActionDeck;
   /** Where the bot's colonies and trades store their resources, and its floaters without Venus Next (rulebook C, p.5). */
   public readonly shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
@@ -776,15 +776,15 @@ export class MarsBot implements IMarsBot {
     this.goesFirst = state.goesFirst;
     this.actionDeck.restore({...state, actionDeckCardNames: state.actionDeckCardNames?.map(MarsBot.deckEntryFromSave)});
     // Older saves hold the piles under their own keys
-    const bonusDeck = MarsBotBonusDeck.deserialize({
+    this.bonusDeck = MarsBotBonusDeck.deserialize({
       drawPile: (state.bonusDeck?.drawPile ?? state.bonusDeckDrawPile ?? []).map(MarsBot.deckEntryFromSave),
       discardPile: (state.bonusDeck?.discardPile ?? state.bonusDeckDiscardPile ?? []).map(MarsBot.deckEntryFromSave),
     }, this.game.rng);
     // The corp decides which bonus cards return to the action deck, so it comes before the bonus deck's piles
     this.corp = state.corpId === undefined ? undefined : MarsBotCorps.get(state.corpId);
     // Older saves put cards that return to the action deck in the bonus deck's piles once they resolved
-    this.bonusDeck.drawPile = bonusDeck.drawPile.filter((card) => !this.actionDeck.returnsToActionDeck(card));
-    this.bonusDeck.discardPile = bonusDeck.discardPile.filter((card) => !this.actionDeck.returnsToActionDeck(card));
+    this.bonusDeck.drawPile = this.bonusDeck.drawPile.filter((card) => !this.actionDeck.returnsToActionDeck(card));
+    this.bonusDeck.discardPile = this.bonusDeck.discardPile.filter((card) => !this.actionDeck.returnsToActionDeck(card));
     this.playedProjectCards = cardsFromJSON(state.playedProjectCardNames ?? []);
     this.removePlayedCardsFromProjectDeck();
     if (state.terraformRating !== undefined) {
