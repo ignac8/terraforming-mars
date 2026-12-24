@@ -106,6 +106,7 @@ describe('AutomaGameHooks', () => {
     // MarsBot took the last turn of generation 1, so it is the active player of the save the research phase starts with.
     expect(saved.phase).eq(Phase.RESEARCH);
     expect(saved.activePlayer).eq(marsBot.player.id);
+    expect(game.automaHooks!.getFirstPlayerForActionPhase()).eq(marsBot.player);
 
     const loadedHooks = Game.deserialize(saved).automaHooks!;
 
@@ -167,7 +168,7 @@ describe('AutomaGameHooks', () => {
     skipResearch();
     endTurn(/* pass= */ true);
 
-    expect(marsBot.vpByGeneration).deep.eq([20]);
+    expect(marsBot.player.victoryPointsByGeneration).deep.eq([20]);
   });
 
   /** Terraforms Mars, with MarsBot out of cards and about to reach a greenery. */
@@ -180,12 +181,12 @@ describe('AutomaGameHooks', () => {
   }
 
   for (const run of [
-    {goesFirst: false, expected: {whenAsked: 0, atTheEnd: 1}},
-    {goesFirst: true, expected: {whenAsked: 1, atTheEnd: 1}},
+    {generation: 1, expected: {whenAsked: 0, atTheEnd: 1}},
+    {generation: 2, expected: {whenAsked: 1, atTheEnd: 1}},
   ] as const) {
     it('places the final greeneries in turn order, once, ' + JSON.stringify(run), () => {
       finishTerraforming();
-      marsBot.goesFirst = run.goesFirst;
+      game.generation = run.generation;
       human.plants = human.plantsNeededForGreenery;
       skipResearch();
 
@@ -197,17 +198,17 @@ describe('AutomaGameHooks', () => {
 
       expect({whenAsked, atTheEnd: greeneries()}).deep.eq(run.expected);
       expect(game.phase).eq(Phase.END);
-      expect(game.generation).eq(1);
+      expect(game.generation).eq(run.generation);
     });
   }
 
   for (const run of [
-    {goesFirst: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
-    {goesFirst: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+    {generation: 1, expected: {phase: Phase.END, canPlaceGreenery: false}},
+    {generation: 2, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
   ] as const) {
     it("gives the human what MarsBot's final greenery earns them, " + JSON.stringify(run), () => {
       finishTerraforming();
-      marsBot.goesFirst = run.goesFirst;
+      game.generation = run.generation;
       human.playedCards.push(new Philares());
       const [space] = game.board.getAvailableSpacesOnLand(human);
       game.simpleAddTile(human, space, {tileType: TileType.CITY});

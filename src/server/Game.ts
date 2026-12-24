@@ -270,7 +270,7 @@ export class Game implements IGame, Logger {
 
   private setFirstPlayer(first: IPlayer) {
     if (!this.isSoloMode()) {
-      const opener = this.automaHooks?.nextFirstPlayer() ?? first;
+      const opener = this.automaHooks?.getFirstPlayerForActionPhase() ?? first;
       this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
     this.first = first;
@@ -1104,24 +1104,24 @@ export class Game implements IGame, Logger {
   }
 
   public getPlayerBefore(player: IPlayer): IPlayer {
-    const playerIndex = this.players.indexOf(player);
+    const playerIndex = this.playersPlusMarsBot.indexOf(player);
     if (playerIndex === -1) {
       throw new Error(`Player ${player.id} not in game ${this.id}`);
     }
 
     // Go to the end of the array if stand at the start
-    return this.players[(playerIndex === 0) ? this.players.length - 1 : playerIndex - 1];
+    return this.playersPlusMarsBot[(playerIndex === 0) ? this.playersPlusMarsBot.length - 1 : playerIndex - 1];
   }
 
   public getPlayerAfter(player: IPlayer): IPlayer {
-    const playerIndex = this.players.indexOf(player);
+    const playerIndex = this.playersPlusMarsBot.indexOf(player);
 
     if (playerIndex === -1) {
       throw new Error(`Player ${player.id} not in game ${this.id}`);
     }
 
     // Go to the beginning of the array if we reached the end
-    return this.players[(playerIndex + 1 >= this.players.length) ? 0 : playerIndex + 1];
+    return this.playersPlusMarsBot[(playerIndex + 1 >= this.playersPlusMarsBot.length) ? 0 : playerIndex + 1];
   }
 
   public playerIsFinishedTakingActions(): void {
@@ -1134,8 +1134,7 @@ export class Game implements IGame, Logger {
         return;
       }
 
-      const players = this.playersPlusMarsBot;
-      const nextPlayer = players[(players.indexOf(this.activePlayer) + 1) % players.length];
+      const nextPlayer = this.getPlayerAfter(this.activePlayer);
       if (!this.hasPassedThisActionPhase(nextPlayer)) {
         this.startActionsForPlayer(nextPlayer);
       } else {
@@ -1754,14 +1753,6 @@ export class Game implements IGame, Logger {
       this.log('Drew and discarded ${0}', (b) => b.cards(cards, {cost: true}));
     }
     return cost;
-  }
-
-  public pickByDiscardedCard<T>(options: ReadonlyArray<T>): T {
-    if (!this.projectDeck.canDraw(1)) {
-      return options[this.rng.nextInt(options.length)];
-    }
-    const cost = this.discardForCost(1);
-    return options[(cost - 1 + options.length) % options.length];
   }
 
   public expectedPurgeTimeMs(): number {
