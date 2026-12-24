@@ -399,8 +399,8 @@ export class Game implements IGame, Logger {
     // Add colonies stuff
     if (gameOptions.expansions.colonies) {
       const colonyDealer = new ColonyDealer(rng, gameOptions);
-      // Automa games are set up as 2-player (rulebook C, p.4): draw 5 colonies instead of 4
-      colonyDealer.drawColonies(gameOptions.automa ? 2 : players.length);
+      // A MarsBot game deals the colony tiles of a two-player game (rulebook C, p.4)
+      colonyDealer.drawColonies(game.playersPlusMarsBot.length);
       game.colonies = colonyDealer.colonies;
       game.discardedColonies = colonyDealer.discardedColonies;
     }
