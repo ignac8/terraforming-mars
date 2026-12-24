@@ -14,6 +14,7 @@ import {IPlayer} from '@/server/IPlayer';
 import {LogHelper} from '@/server/LogHelper';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {IAward} from '@/server/awards/IAward';
+import {IMilestone} from '@/server/milestones/IMilestone';
 import {Space} from '@/server/boards/Space';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {cardsFromJSON} from '@/server/createCard';
@@ -340,6 +341,11 @@ export class MarsBot implements IMarsBot {
 
   public maybeDiscardProjectCardWithFewestTags(): void {
     this.actionDeck.maybeDiscardProjectCardWithFewestTags();
+  }
+
+  /** Checks whether MarsBot can claim `milestone`. */
+  public canClaimMilestone(milestone: IMilestone): boolean {
+    return this.milestoneAwardEval.canClaimMilestone(milestone);
   }
 
   public maybeClaimMilestone(): boolean {
