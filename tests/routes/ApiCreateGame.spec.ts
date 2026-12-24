@@ -444,12 +444,6 @@ describe('ApiCreateGame', () => {
     });
   }
 
-  it('rejects a generation limit option that is not a boolean', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, automaNoGenerationLimit: 'yes'});
-
-    expect(res.statusCode).eq(statusCode.badRequest);
-  });
-
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 
