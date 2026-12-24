@@ -4,6 +4,7 @@ import {expect} from 'chai';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {SeededRandom} from '@/common/utils/Random';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
+import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
@@ -460,6 +461,22 @@ describe('MarsBot', () => {
 
     expect(marsBot.bonusDeck.serialize().drawPile).deep.eq([BonusCardName.INVESTORS, BonusCardName.METEOR_SHOWER]);
   });
+
+  for (const run of [
+    {expansions: {turmoil: true}, expected: BonusCardName.PARTY_POLITICS},
+    {expansions: {colonies: true}, expected: BonusCardName.SHIPPING_LINES},
+  ]) {
+    it("builds an action deck with no corp's cards, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: run.expansions});
+      marsBot.game.generation = 2;
+      marsBot.bonusDeck.drawPile = [];
+
+      marsBot.actionDeck.buildResearchDeck();
+
+      const bonusCards = marsBot.actionDeck.cards.filter((card) => card instanceof MarsBotBonusCard);
+      expect(bonusCards).deep.eq([MarsBotBonusCards.create(run.expected)]);
+    });
+  }
 
   it('keeps corp state, 0 until set', () => {
     const marsBot = newMarsBot();

@@ -1,15 +1,15 @@
 import {expect} from 'chai';
 import {BASE_BONUS_CARDS, MarsBotBonusDeck} from '../../src/server/automa/MarsBotBonusDeck';
 import {ConstRandom, SeededRandom} from '../../src/common/utils/Random';
-import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
-import {BonusCardName} from '../../src/common/automa/BonusCardName';
-import {BoardName} from '../../src/common/boards/BoardName';
-import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
-import {MeteorShower} from '../../src/server/automa/bonusCards/MeteorShower';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {BonusCardName} from '@/common/automa/BonusCardName';
+import {BoardName} from '@/common/boards/BoardName';
+import {Asteroid} from '@/server/cards/base/Asteroid';
+import {Tardigrades} from '@/server/cards/base/Tardigrades';
+import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
+import {MeteorShower} from '@/server/automa/bonusCards/MeteorShower';
 import {testGame} from '../TestGame';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
-import {Asteroid} from '../../src/server/cards/base/Asteroid';
-import {Tardigrades} from '../../src/server/cards/base/Tardigrades';
 
 describe('MarsBotBonusDeck', () => {
   const logger = {log: () => {}};
