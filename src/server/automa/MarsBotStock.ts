@@ -169,16 +169,22 @@ export class MarsBotStock extends Stock {
     const otherAmount = Math.min(wanted, this.marsBot.megacredits + this.stored(Resource.PLANTS));
     const storage = COLONY_STORAGE_FOR_RESOURCE[Resource.PLANTS];
 
-    const verb = stealing ? 'Steal' : 'Remove';
-
-    const cardTitle = message('${0} ${1} plants from MarsBot\'s corporation card (the rest is lost)',
-      (b) => b.string(verb).number(cardAmount));
-    const otherTitle = this.stored(Resource.PLANTS) > 0 ?
-      message('${0} ${1} plants from MarsBot\'s M€ supply or its ${2} colony storage',
-        (b) => b.string(verb).number(otherAmount).string(storage)) :
-      message('${0} ${1} plants from MarsBot\'s M€ supply', (b) => b.string(verb).number(otherAmount));
-    const title = message(stealing ? 'Steal ${0} ${1} from ${2}' : 'Remove ${0} ${1} from ${2}',
-      (b) => b.number(wanted).string(Resource.PLANTS).player(this.player));
+    const cardTitle = stealing ?
+      message('Steal ${0} plants from MarsBot\'s corporation card (the rest is lost)', (b) => b.number(cardAmount)) :
+      message('Remove ${0} plants from MarsBot\'s corporation card (the rest is lost)', (b) => b.number(cardAmount));
+    let otherTitle;
+    if (this.stored(Resource.PLANTS) > 0) {
+      otherTitle = stealing ?
+        message('Steal ${0} plants from MarsBot\'s M€ supply or its ${1} colony storage', (b) => b.number(otherAmount).string(storage)) :
+        message('Remove ${0} plants from MarsBot\'s M€ supply or its ${1} colony storage', (b) => b.number(otherAmount).string(storage));
+    } else {
+      otherTitle = stealing ?
+        message('Steal ${0} plants from MarsBot\'s M€ supply', (b) => b.number(otherAmount)) :
+        message('Remove ${0} plants from MarsBot\'s M€ supply', (b) => b.number(otherAmount));
+    }
+    const title = stealing ?
+      message('Steal ${0} ${1} from ${2}', (b) => b.number(wanted).string(Resource.PLANTS).player(this.player)) :
+      message('Remove ${0} plants from ${1}', (b) => b.number(wanted).player(this.player));
 
     this.marsBot.humanPlayer.defer(new OrOptions(
       new SelectOption(cardTitle).andThen(() => {
