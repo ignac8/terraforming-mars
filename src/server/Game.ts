@@ -356,7 +356,7 @@ export class Game implements IGame, Logger {
     if (gameOptions.expansions.colonies) {
       const colonyDealer = new ColonyDealer(rng, gameOptions);
       // A MarsBot game deals the colony tiles of a two-player game (rulebook C, p.4)
-      colonyDealer.drawColonies(gameOptions.automa ? 2 : players.length);
+      colonyDealer.drawColonies(game.playersPlusMarsBot.length);
       game.colonies = colonyDealer.colonies;
       game.discardedColonies = colonyDealer.discardedColonies;
     }
