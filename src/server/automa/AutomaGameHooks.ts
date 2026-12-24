@@ -1,4 +1,3 @@
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {SerializedAutomaState} from '@/server/SerializedGame';
@@ -68,7 +67,7 @@ export class AutomaGameHooks {
 
   /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
   public lastSoloGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return this.marsBot.maxGeneration;
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */
