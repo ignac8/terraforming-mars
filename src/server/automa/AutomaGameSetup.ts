@@ -34,7 +34,7 @@ export class AutomaGameSetup {
    * MarsBot, its delegates and its first action deck.
    */
   public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): AutomaGameHooks {
-    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions), game.rng, restoring);
+    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions), restoring);
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
 
     if (!restoring) {
@@ -48,7 +48,7 @@ export class AutomaGameSetup {
           game.log('${0} added a delegate in ${1}', (b) => b.player(marsBotPlayer).partyName(party.name));
         }
       }
-      marsBot.actionDeck.buildInitial();
+      marsBot.actionDeck.buildInitialDeck();
     }
     return new AutomaGameHooks(marsBot);
   }
