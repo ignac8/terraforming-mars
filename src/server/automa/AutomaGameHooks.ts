@@ -1,4 +1,3 @@
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {IGame} from '@/server/IGame';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
@@ -36,15 +35,14 @@ export class AutomaGameHooks {
     return this.playersInGenerationOrder[0];
   }
 
-  /** Gets who goes first once the next research phase has switched the turn order. */
-  public nextFirstPlayer(): IPlayer {
-    return this.marsBot.goesFirst ? this.marsBot.humanPlayer : this.marsBot.player;
-  }
-
-  /** The human and MarsBot, in the turn order of this generation. */
+  /**
+   * The human and MarsBot, in the turn order of this generation.
+   *
+   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
+   */
   public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
-    const {player, humanPlayer, goesFirst} = this.marsBot;
-    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
+    const {player, humanPlayer} = this.marsBot;
+    return this.game.generation % 2 === 0 ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phases ----
@@ -52,15 +50,13 @@ export class AutomaGameHooks {
   /**
    * Runs MarsBot's research phase, from generation 2 on.
    *
-   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
    * With the draft variant MarsBot builds its action deck from the cards it drafted.
    */
   public handleResearchPhase(): void {
-    this.marsBot.goesFirst = !this.marsBot.goesFirst;
     if (this.game.gameOptions.draftVariant) {
-      this.marsBot.actionDeck.buildResearchFromDraft(copyAndClear(this.marsBot.player.draftedCards));
+      this.marsBot.actionDeck.buildResearchDeckFromDraft(copyAndClear(this.marsBot.player.draftedCards));
     } else {
-      this.marsBot.actionDeck.buildResearch();
+      this.marsBot.actionDeck.buildResearchDeck();
     }
   }
 
@@ -91,7 +87,7 @@ export class AutomaGameHooks {
   /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
   public handleTilePlaced(player: IPlayer, space: Space): void {
     if (player.isMarsBot) {
-      this.marsBot.turnResolver.tilePlacer.resolveSpecialHex(space);
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
     }
   }
 
@@ -130,7 +126,7 @@ export class AutomaGameHooks {
 
   /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
   public lastSoloGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return this.marsBot.maxGeneration;
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */
@@ -140,7 +136,7 @@ export class AutomaGameHooks {
 
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
-    this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
+    this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 
   // ---- Client model ----
