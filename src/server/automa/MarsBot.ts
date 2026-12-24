@@ -565,6 +565,10 @@ export class MarsBot implements IMarsBot {
     }
   }
 
+  public withoutTRorMcGain(action: () => void): void {
+    this.withoutMcGain(() => this.withoutTRGain(action));
+  }
+
   public withoutMcGain(action: () => void): void {
     const mcBefore = this.megacredits;
     this.mcKeptThroughIntervention = 0;
@@ -576,10 +580,6 @@ export class MarsBot implements IMarsBot {
       this.megacredits = mcBefore + kept;
       this.game.log('MarsBot (${0}): returns ${1}:r:mc:', (b) => b.bonusCardName(BonusCardName.GOVERNMENT_INTERVENTION).number(returned));
     }
-  }
-
-  public withoutTRorMcGain(action: () => void): void {
-    this.withoutMcGain(() => this.withoutTRGain(action));
   }
 
   public breakTie<T>(options: ReadonlyArray<T>): T {
