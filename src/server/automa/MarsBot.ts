@@ -22,8 +22,6 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
-import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
-import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
@@ -69,9 +67,7 @@ export class MarsBot implements IMarsBot {
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
-  /** The corp's cubes on the bot's tracks, by `MarsBotCorpTrackCubes.key`. */
-  public trackCubePositions: Map<string, MarsBotTrackCube> = new Map();
-  /** Keys of the cubes the bot's tracks have reached, which stay reached when a track regresses. */
+  /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
   public triggeredCubePositions: Set<string> = new Set();
 
   constructor(
@@ -539,9 +535,6 @@ export class MarsBot implements IMarsBot {
     if (this.corp !== undefined) {
       state.corpId = this.corp.name;
     }
-    if (this.trackCubePositions.size > 0) {
-      state.trackCubePositions = Array.from(this.trackCubePositions.values());
-    }
     if (this.triggeredCubePositions.size > 0) {
       state.triggeredCubePositions = Array.from(this.triggeredCubePositions);
     }
@@ -586,7 +579,6 @@ export class MarsBot implements IMarsBot {
     if (this.corp?.name === CardName.LAKEFRONT_RESORTS) {
       this.player.oceanBonus = LAKEFRONT_OCEAN_BONUS;
     }
-    this.trackCubePositions = new Map((state.trackCubePositions ?? []).map((cube) => [MarsBotCorpTrackCubes.key(cube.trackIndex, cube.position), cube]));
     this.triggeredCubePositions = new Set(state.triggeredCubePositions);
     this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
     this.floaters = state.floaters ?? 0;
