@@ -7,7 +7,6 @@ import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {definedOrThrow, inplaceRemove, toName} from '@/common/utils/utils';
-import {Random} from '@/common/utils/Random';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {LogHelper} from '@/server/LogHelper';
@@ -69,20 +68,19 @@ export class MarsBot implements IMarsBot {
   constructor(
     public readonly game: IGame,
     boardData: ReadonlyArray<TrackDefinition>,
-    private readonly random: Random,
     /** True when a save is loaded: `restoreState` fills the bonus deck, so it starts empty. */
     restoring: boolean = false,
   ) {
     this.player = definedOrThrow(game.marsBotPlayer);
     this.humanPlayer = game.players[0];
     this.marsBotBoard = new MarsBotBoard(boardData);
-    this.bonusDeck = restoring ? new MarsBotBonusDeck([], [], random) : MarsBotBonusDeck.create(random, {
+    this.bonusDeck = restoring ? new MarsBotBonusDeck([], [], game.rng) : MarsBotBonusDeck.create(game.rng, {
       venus: game.gameOptions.expansions.venus,
       colonies: game.gameOptions.expansions.colonies,
       boardName: game.gameOptions.boardName,
       modularMA: game.gameOptions.modularMA,
     });
-    this.actionDeck = new MarsBotActionDeck(this, random);
+    this.actionDeck = new MarsBotActionDeck(this);
   }
 
   /** Plays the bot's next action deck card, or passes when the deck is empty, and ends its turn. */
@@ -320,9 +318,8 @@ export class MarsBot implements IMarsBot {
   }
 
   public addBonusCardToActionDeck(bonusCardName: BonusCardName): void {
-    const card = this.actionDeck.addBonusCard(bonusCardName);
-    if (card !== undefined) {
-      this.game.log('MarsBot: ${0} added to action deck', (b) => b.bonusCardName(card.name));
+    if (this.actionDeck.addBonusCard(bonusCardName)) {
+      this.game.log('MarsBot: ${0} added to action deck', (b) => b.bonusCardName(bonusCardName));
     }
   }
 
@@ -468,6 +465,14 @@ export class MarsBot implements IMarsBot {
     }
   }
 
+  public breakTie<T>(options: ReadonlyArray<T>): T {
+    if (!this.game.projectDeck.canDraw(1)) {
+      return options[this.game.rng.nextInt(options.length)];
+    }
+    const cost = this.game.discardForCost(1);
+    return options[(cost - 1 + options.length) % options.length];
+  }
+
   public maybePlaceRandomColony(): boolean {
     const colony = this.colonyPlacer.selectColony();
     if (colony === undefined) {
@@ -542,7 +547,7 @@ export class MarsBot implements IMarsBot {
     this.megacredits = state.megacredits;
     this.goesFirst = state.goesFirst;
     this.actionDeck.restore(state);
-    const bonusDeck = MarsBotBonusDeck.deserialize(state.bonusDeck, this.random);
+    const bonusDeck = MarsBotBonusDeck.deserialize(state.bonusDeck, this.game.rng);
     this.bonusDeck.drawPile = bonusDeck.drawPile;
     this.bonusDeck.discardPile = bonusDeck.discardPile;
     this.playedProjectCards = cardsFromJSON(state.playedProjectCardNames);
