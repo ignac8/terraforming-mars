@@ -1,6 +1,6 @@
 import {marsBotMapRules} from '@/common/automa/MarsBotMapRules';
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {CubeType, DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
@@ -25,6 +25,7 @@ import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
+import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotProduction} from '@/server/automa/MarsBotProduction';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
@@ -659,12 +660,12 @@ export class MarsBot implements IMarsBot {
     if (this.shippingBoard.storage.size > 0) {
       model.shippingBoard = this.shippingBoard.serialize();
     }
-    const cubes: Array<{trackIndex: number, position: number, cubeType: CubeType}> = Array.from(this.colonyCubePositions, (key) => {
+    const cubes: Array<MarsBotTrackCube> = Array.from(this.colonyCubePositions, (key) => {
       const [trackIndex, position] = key.split(':').map(Number);
       return {trackIndex, position, cubeType: 'black'};
     });
-    const energyTrack = this.marsBotBoard.tagToTrack[Tag.POWER];
-    if (this.game.gameOptions.expansions.colonies && this.player.colonies.getFleetSize() === 1 && energyTrack !== undefined) {
+    if (this.game.gameOptions.expansions.colonies && this.player.colonies.getFleetSize() === 1) {
+      const energyTrack = definedOrThrow(this.marsBotBoard.tagToTrack[Tag.POWER]);
       cubes.push({trackIndex: energyTrack, position: this.tradeFleetCubePosition, cubeType: 'white'});
     }
     if (cubes.length > 0) {
