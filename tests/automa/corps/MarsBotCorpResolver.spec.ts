@@ -3,7 +3,6 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {Phase} from '@/common/Phase';
-import {SeededRandom} from '@/common/utils/Random';
 import {definedOrThrow} from '@/common/utils/utils';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
@@ -31,7 +30,7 @@ import {setTrack} from '../FakeMarsBot';
 describe('MarsBotCorpResolver', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
     const [game] = testGame(1, {automa: true, ...options});
-    return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
+    return new MarsBot(game, THARSIS_MARSBOT_BOARD);
   }
 
   function newCorp(name: CardName): MarsBotCorp {
@@ -170,7 +169,7 @@ describe('MarsBotCorpResolver', () => {
       marsBot.setCorpAndSetup(newCorp(run.corp));
 
       marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(run.bonusCard));
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
 
       expect({
         discarded: marsBot.bonusDeck.discardPile.map((card) => card.name),
