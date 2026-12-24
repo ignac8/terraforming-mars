@@ -50,9 +50,8 @@ export default defineComponent({
   },
   data(): DataModel {
     // Removing a delegate against MarsBot defaults to one of MarsBot's.
-    const marsBotColor = this.playerView.game?.marsBot?.color;
     return {
-      selectedPlayer: marsBotColor !== undefined && this.playerinput.players.includes(marsBotColor) ? marsBotColor : undefined,
+      selectedPlayer: this.playerinput.players.find((player) => player === this.playerView.game?.marsBot?.color),
     };
   },
   components: {
