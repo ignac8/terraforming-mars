@@ -56,7 +56,7 @@ export class AutomaGameSetup {
         game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
         game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
         for (let i = 0; i < (gameOptions.automaTurmoilSetupDelegates ?? 0); i++) {
-          const party = game.pickByDiscardedCard(game.turmoil.parties);
+          const party = marsBot.breakTie(game.turmoil.parties);
           game.turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
           game.log('${0} added a delegate in ${1}', (b) => b.player(marsBotPlayer).partyName(party.name));
         }

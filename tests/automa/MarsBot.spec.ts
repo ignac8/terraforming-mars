@@ -15,7 +15,7 @@ import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {TileType} from '../../src/common/TileType';
-import {maxOutOceans, setOxygenLevel, setTemperature} from '../TestingUtils';
+import {fakeCard, maxOutOceans, setOxygenLevel, setTemperature} from '../TestingUtils';
 
 function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
@@ -30,6 +30,11 @@ function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'n
 }
 
 describe('MarsBot', () => {
+  function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
+    const [game] = testGame(1, {automa: true, ...options});
+    return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
+  }
+
   describe('Setup', () => {
     it('creates MarsBot when automa is enabled', () => {
       const {marsBot} = createAutomaGame();
@@ -293,11 +298,6 @@ describe('MarsBot', () => {
   });
 
   describe('Members', () => {
-    function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
-      const [game] = testGame(1, {automa: true, ...options});
-      return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
-    }
-
     it('gains M€, and loses no more than it has', () => {
       const gained = 4;
       const marsBot = newMarsBot();
@@ -514,5 +514,29 @@ describe('MarsBot', () => {
 
       expect(track.position).eq(end);
     });
+  });
+
+  // The count starts at 1 on the first option and wraps around. A cost of 0 picks the last one.
+  for (const run of [
+    {cost: 1, expected: 'a'},
+    {cost: 3, expected: 'c'},
+    {cost: 4, expected: 'a'},
+    {cost: 26, expected: 'b'},
+    {cost: 0, expected: 'c'},
+  ] as const) {
+    it('breakTie ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot();
+      marsBot.game.projectDeck.drawPile.push(fakeCard({cost: run.cost}));
+
+      expect(marsBot.breakTie(['a', 'b', 'c'])).eq(run.expected);
+    });
+  }
+
+  it('breakTie picks at random with no project card left', () => {
+    const marsBot = newMarsBot();
+    marsBot.game.projectDeck.drawPile = [];
+    marsBot.game.projectDeck.discardPile = [];
+
+    expect(['a', 'b', 'c']).includes(marsBot.breakTie(['a', 'b', 'c']));
   });
 });

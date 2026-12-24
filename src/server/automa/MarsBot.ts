@@ -582,6 +582,15 @@ export class MarsBot implements IMarsBot {
     this.withoutMcGain(() => this.withoutTRGain(action));
   }
 
+  public breakTie<T>(options: ReadonlyArray<T>): T {
+    // With no project card left the pick is random, as a draw would throw
+    if (!this.game.projectDeck.canDraw(1)) {
+      return options[this.game.rng.nextInt(options.length)];
+    }
+    const cost = this.game.discardForCost(1);
+    return options[(cost - 1 + options.length) % options.length];
+  }
+
   public maybePlaceRandomColony(): boolean {
     const colony = this.colonyPlacer.selectColony();
     if (colony === undefined) {

@@ -26,7 +26,7 @@ import {vpLine} from '../vpLine';
 
 /** The turmoil helper for this game. */
 function turmoilHelper(game: IGame): MarsBotTurmoilHelper {
-  return new MarsBotTurmoilHelper(game);
+  return new MarsBotTurmoilHelper(game.automaHooks!.marsBot);
 }
 
 /** Creates a Turmoil-enabled automa game, returning `{game, humanPlayer, marsBot}`. */
