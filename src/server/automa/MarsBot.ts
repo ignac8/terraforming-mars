@@ -10,7 +10,6 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {definedOrThrow, inplaceRemove, toName} from '@/common/utils/utils';
-import {Random} from '@/common/utils/Random';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {LogHelper} from '@/server/LogHelper';
@@ -105,14 +104,13 @@ export class MarsBot implements IMarsBot {
   constructor(
     public readonly game: IGame,
     boardData: ReadonlyArray<TrackDefinition>,
-    private readonly random: Random,
     /** True when a save is loaded: `restoreState` fills the bonus deck, so it starts empty. */
     restoring: boolean = false,
   ) {
     this.player = definedOrThrow(game.marsBotPlayer);
     this.humanPlayer = game.players[0];
     this.marsBotBoard = new MarsBotBoard(boardData);
-    this.bonusDeck = restoring ? new MarsBotBonusDeck([], [], random) : MarsBotBonusDeck.create(random, {
+    this.bonusDeck = restoring ? new MarsBotBonusDeck([], [], game.rng) : MarsBotBonusDeck.create(game.rng, {
       venus: game.gameOptions.expansions.venus,
       colonies: game.gameOptions.expansions.colonies,
       boardName: game.gameOptions.boardName,
@@ -781,7 +779,7 @@ export class MarsBot implements IMarsBot {
     const bonusDeck = MarsBotBonusDeck.deserialize({
       drawPile: (state.bonusDeck?.drawPile ?? state.bonusDeckDrawPile ?? []).map(MarsBot.deckEntryFromSave),
       discardPile: (state.bonusDeck?.discardPile ?? state.bonusDeckDiscardPile ?? []).map(MarsBot.deckEntryFromSave),
-    }, this.random);
+    }, this.game.rng);
     // The corp decides which bonus cards return to the action deck, so it comes before the bonus deck's piles
     this.corp = state.corpId === undefined ? undefined : MarsBotCorps.get(state.corpId);
     // Older saves put cards that return to the action deck in the bonus deck's piles once they resolved

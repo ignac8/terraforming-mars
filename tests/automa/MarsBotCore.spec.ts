@@ -5,12 +5,11 @@ import {MarsBotCorpTrackCubes} from '../../src/server/automa/MarsBotCorpTrackCub
 import {MarsBotTrackCube} from '../../src/server/automa/MarsBotCorpTypes';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
-import {SeededRandom} from '../../src/common/utils/Random';
 import {testGame} from '../TestGame';
 
 function createMarsBot(): MarsBot {
   const [game] = testGame(1, {automa: true});
-  return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(42));
+  return new MarsBot(game, THARSIS_MARSBOT_BOARD);
 }
 
 describe('MarsBot track regression', () => {

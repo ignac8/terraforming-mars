@@ -2,7 +2,6 @@ import {Resource} from '../../src/common/Resource';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {expect} from 'chai';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {SeededRandom} from '@/common/utils/Random';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -33,7 +32,7 @@ function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'n
 describe('MarsBot', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
     const [game] = testGame(1, {automa: true, ...options});
-    return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
+    return new MarsBot(game, THARSIS_MARSBOT_BOARD);
   }
 
   describe('Setup', () => {

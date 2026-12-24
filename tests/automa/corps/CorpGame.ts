@@ -10,7 +10,6 @@ import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {DifficultyLevel, TrackDefinition} from '@/common/automa/AutomaTypes';
-import {SeededRandom} from '@/common/utils/Random';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {testGame, TestGameOptions} from '../../TestGame';
 import {TestPlayer} from '../../TestPlayer';
@@ -41,7 +40,7 @@ export function createAutomaGame(options: Partial<TestGameOptions> = {}): Automa
  */
 export function standaloneMarsBot(game: IGame, tracks: ReadonlyArray<TrackDefinition>, difficulty: DifficultyLevel = 'normal'): MarsBot {
   Object.assign(game.gameOptions, {automaDifficulty: difficulty});
-  return new MarsBot(game, tracks, new SeededRandom(0));
+  return new MarsBot(game, tracks);
 }
 
 /** Creates a Venus game in which MarsBot has run the setup of `corpName`, for the corporation FAQ (rulebook B, p.4). */

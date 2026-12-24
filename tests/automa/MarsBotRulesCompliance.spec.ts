@@ -5,7 +5,6 @@ import {Resource} from '@/common/Resource';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
-import {SeededRandom} from '../../src/common/utils/Random';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {TrackAction, TrackDefinition} from '../../src/common/automa/AutomaTypes';
 import {BoardName} from '../../src/common/boards/BoardName';
@@ -37,7 +36,7 @@ function emptyLayout(): Array<TrackAction | undefined> {
 
 function makeResolver(game: IGame, boardData: ReadonlyArray<TrackDefinition>, difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal') {
   Object.assign(game.gameOptions, {automaDifficulty: difficulty});
-  const marsBot = new MarsBot(game, boardData, new SeededRandom(0));
+  const marsBot = new MarsBot(game, boardData);
   return {marsBot, board: marsBot.marsBotBoard, resolver: marsBot.turnResolver};
 }
 

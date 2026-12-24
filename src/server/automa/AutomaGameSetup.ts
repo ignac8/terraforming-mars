@@ -47,7 +47,7 @@ export class AutomaGameSetup {
    */
   public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): AutomaGameHooks {
     const {gameOptions} = game;
-    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(gameOptions), game.rng, restoring);
+    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(gameOptions), restoring);
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
     marsBotPlayer.setTerraformRating(AutomaGameSetup.startingTR(gameOptions));
 
