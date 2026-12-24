@@ -38,7 +38,7 @@ export class MarsBot implements IMarsBot {
   public readonly player: IPlayer;
   public readonly humanPlayer: IPlayer;
   public readonly marsBotBoard: MarsBotBoard;
-  public readonly bonusDeck: MarsBotBonusDeck;
+  public bonusDeck: MarsBotBonusDeck;
   public readonly actionDeck: MarsBotActionDeck;
   /** Where the bot's colonies and trades store their resources, and its floaters without Venus Next (rulebook C, p.5). */
   public readonly shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
@@ -547,9 +547,7 @@ export class MarsBot implements IMarsBot {
     this.megacredits = state.megacredits;
     this.goesFirst = state.goesFirst;
     this.actionDeck.restore(state);
-    const bonusDeck = MarsBotBonusDeck.deserialize(state.bonusDeck, this.game.rng);
-    this.bonusDeck.drawPile = bonusDeck.drawPile;
-    this.bonusDeck.discardPile = bonusDeck.discardPile;
+    this.bonusDeck = MarsBotBonusDeck.deserialize(state.bonusDeck, this.game.rng);
     this.playedProjectCards = cardsFromJSON(state.playedProjectCardNames);
     this.player.setTerraformRating(state.terraformRating);
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
