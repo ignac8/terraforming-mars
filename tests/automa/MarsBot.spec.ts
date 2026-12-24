@@ -491,6 +491,7 @@ describe('MarsBot', () => {
     marsBot.megacredits = 16;
     game.playerIsFinishedTakingActions = () => {};
     marsBot.takeTurn();
+    expect(game.claimedMilestones).has.length(2);
     const reloaded = new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0), /* restoring= */ true);
     reloaded.restoreState(marsBot.serialize());
 
