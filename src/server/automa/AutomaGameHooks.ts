@@ -1,4 +1,3 @@
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
@@ -34,22 +33,21 @@ export class AutomaGameHooks {
     return this.playersInGenerationOrder[0];
   }
 
-  /** The human and MarsBot, in the turn order of this generation. */
+  /**
+   * The human and MarsBot, in the turn order of this generation.
+   *
+   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
+   */
   public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
-    const {player, humanPlayer, goesFirst} = this.marsBot;
-    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
+    const {player, humanPlayer} = this.marsBot;
+    return this.game.generation % 2 === 0 ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phases ----
 
-  /**
-   * Runs MarsBot's research phase, from generation 2 on.
-   *
-   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
-   */
+  /** Runs MarsBot's research phase, from generation 2 on. */
   public handleResearchPhase(): void {
-    this.marsBot.goesFirst = !this.marsBot.goesFirst;
-    this.marsBot.actionDeck.buildResearch();
+    this.marsBot.actionDeck.buildResearchDeck();
   }
 
   /**
@@ -110,7 +108,7 @@ export class AutomaGameHooks {
 
   /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
   public lastSoloGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return this.marsBot.maxGeneration;
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */
@@ -120,7 +118,7 @@ export class AutomaGameHooks {
 
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
-    this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
+    this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 
   // ---- Save and restore ----
