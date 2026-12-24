@@ -311,12 +311,12 @@ export class MarsBotTurnResolver {
    */
   private gainFloaters(count: number): void {
     const {game} = this.marsBot;
-    if (game.gameOptions.expansions.venus) {
+    const {venus, colonies} = game.gameOptions.expansions;
+    if (venus || (colonies && game.colonies.some((colony) => colony.name === ColonyName.TITAN))) {
       this.marsBot.addFloaters(count);
-      game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
-    } else if (game.gameOptions.expansions.colonies && game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
-      this.marsBot.addFloaters(count);
-      game.log('MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
+      game.log(venus ?
+        'MarsBot gains ${0} floater(s)' :
+        'MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
     }
   }
 
