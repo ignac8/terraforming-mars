@@ -48,7 +48,7 @@ export class MarsBot implements IMarsBot {
   /** Where the bot's colonies and trades store their resources, and its floaters without Venus Next (rulebook C, p.5). */
   public readonly shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
   private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
-  private readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
+  public readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
   public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
@@ -135,9 +135,14 @@ export class MarsBot implements IMarsBot {
     return calculateVictoryPoints(this.player, this);
   }
 
+  /** The generation the game can't go past. The bot wins when it starts (rulebook A, p.10). */
+  public get maxGeneration(): number {
+    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+  }
+
   /** True once the game reaches its generation limit, 20 or 18 with Prelude, which wins it for the bot. */
   public isInstantWin(): boolean {
-    return this.game.generation >= getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return this.game.generation >= this.maxGeneration;
   }
 
   public get destroyedBonusCards(): number {
@@ -529,7 +534,6 @@ export class MarsBot implements IMarsBot {
   }
 
   public toModel(): MarsBotModel {
-    const mcPerVP = MarsBotScoring.currentMcPerVP(this.game);
     return {
       name: this.player.name,
       color: this.player.color,
@@ -545,10 +549,9 @@ export class MarsBot implements IMarsBot {
       bonusDeckSize: this.bonusDeck.drawPile.length,
       vpBreakdown: this.getVictoryPoints(),
       instantWin: this.isInstantWin(),
-      mcPerVP,
-      mcVP: mcPerVP === undefined ? undefined : Math.floor(this.megacredits / mcPerVP),
+      mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
       globalParameterSteps: this.player.globalParameterSteps,
-      vpByGeneration: this.vpByGeneration,
+      vpByGeneration: this.player.victoryPointsByGeneration,
     };
   }
 
@@ -593,8 +596,8 @@ export class MarsBot implements IMarsBot {
     if (this.temperatureRaises > 0) {
       state.temperatureRaises = this.temperatureRaises;
     }
-    if (this.vpByGeneration.length > 0) {
-      state.vpByGeneration = [...this.vpByGeneration];
+    if (this.player.victoryPointsByGeneration.length > 0) {
+      state.vpByGeneration = [...this.player.victoryPointsByGeneration];
     }
     return state;
   }
@@ -625,6 +628,6 @@ export class MarsBot implements IMarsBot {
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
     this.temperatureRaises = state.temperatureRaises ?? 0;
-    this.vpByGeneration = [...state.vpByGeneration ?? []];
+    this.player.victoryPointsByGeneration = [...state.vpByGeneration ?? []];
   }
 }
