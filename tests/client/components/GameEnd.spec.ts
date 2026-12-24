@@ -66,7 +66,7 @@ describe('GameEnd', () => {
     expect(row.findAll('td').map((td) => td.text())).to.deep.eq(['MarsBot', '30', '5', '10', '4', '3', '6', '58', '17', '-']);
   });
 
-  it('names MarsBot\'s corporation under its name and on its VP line', () => {
+  it("names MarsBot's corporation under its name and on its VP line", () => {
     const wrapper = mountAutomaGame(
       {detailsCards: [{cardName: 'Corporation', victoryPoint: 4}]},
       {corpName: CardName.THORGATE});

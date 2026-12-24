@@ -8,6 +8,7 @@ import {CardName} from '@/common/cards/CardName';
 import {EXPANSIONS} from '@/common/cards/GameModule';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {definedOrThrow} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
@@ -38,7 +39,7 @@ export class AutomaGameSetup {
    * MarsBot, its delegates and its first action deck.
    */
   public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): AutomaGameHooks {
-    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions), game.rng, restoring);
+    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions), restoring);
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
 
     if (!restoring) {
@@ -52,7 +53,7 @@ export class AutomaGameSetup {
           game.log('${0} added a delegate in ${1}', (b) => b.player(marsBotPlayer).partyName(party.name));
         }
       }
-      marsBot.actionDeck.buildInitial();
+      marsBot.actionDeck.buildInitialDeck();
       AutomaGameSetup.activateColonyTiles(game);
       AutomaGameSetup.placeColonyCubes(game, marsBot);
       game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(game.gameOptions.automaDifficulty));
@@ -128,12 +129,8 @@ export class AutomaGameSetup {
       return;
     }
 
-    const spaceTrack = marsBot.marsBotBoard.tagToTrack[Tag.SPACE];
-    const energyTrack = marsBot.marsBotBoard.tagToTrack[Tag.POWER];
-    if (spaceTrack === undefined || energyTrack === undefined) {
-      return;
-    }
-
+    const spaceTrack = definedOrThrow(marsBot.marsBotBoard.tagToTrack[Tag.SPACE]);
+    const energyTrack = definedOrThrow(marsBot.marsBotBoard.tagToTrack[Tag.POWER]);
     marsBot.colonyCubePositions = new Set([
       MarsBotCorpTrackCubes.key(spaceTrack, 7),
       MarsBotCorpTrackCubes.key(spaceTrack, 10),

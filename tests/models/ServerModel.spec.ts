@@ -209,7 +209,7 @@ describe('ServerModel', () => {
     [game, player] = testGame(1, {automa: true});
     const marsBot = game.automaHooks!.marsBot;
     marsBot.megacredits = 17;
-    marsBot.vpByGeneration = [20];
+    marsBot.player.victoryPointsByGeneration = [20];
     setTrack(marsBot, Tag.SPACE, 3);
     marsBot.player.setTerraformRating(23);
     marsBot.player.globalParameterSteps[GlobalParameter.OCEANS] = 2;
@@ -230,7 +230,6 @@ describe('ServerModel', () => {
     expect(model.bonusDeckSize).eq(marsBot.bonusDeck.drawPile.length);
     // In generation 1 of 20, 8 M€ are worth 1 VP.
     expect(model.mcPerVP).eq(8);
-    expect(model.mcVP).eq(2);
     expect(model.vpBreakdown.total).eq(25);
     expect(model.instantWin).is.false;
     expect(model.vpByGeneration).deep.eq([20]);
