@@ -1,9 +1,9 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {Tag} from '@/common/cards/Tag';
-import {ConstRandom, SeededRandom} from '@/common/utils/Random';
+import {SeededRandom} from '@/common/utils/Random';
 import {IMarsBot} from '@/server/automa/IMarsBot';
-import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
+import {ActionDeckCard, MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
@@ -11,7 +11,6 @@ import {ACTION_DECK_BONUS_CARD_REMOVED} from '@/server/automa/MarsBotCorp';
 import {Algae} from '@/server/cards/base/Algae';
 import {Asteroid} from '@/server/cards/base/Asteroid';
 import {Mine} from '@/server/cards/base/Mine';
-import {IProjectCard} from '@/server/cards/IProjectCard';
 import {TestGameOptions, testGame} from '../TestGame';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
 
@@ -31,11 +30,7 @@ class TestBonusCard extends MarsBotBonusCard {
   }
 }
 
-/**
- * Builds an action deck on a bot with an empty bonus deck.
- *
- * A random insert goes on top, at index 0.
- */
+/** Builds an action deck on a bot with an empty bonus deck. */
 function setup(options: Partial<TestGameOptions> = {}, fields: Partial<IMarsBot> = {}) {
   const [game, human, botPlayer] = testGame(2, options);
   const played: Array<string> = [];
@@ -46,19 +41,18 @@ function setup(options: Partial<TestGameOptions> = {}, fields: Partial<IMarsBot>
     bonusDeck: new MarsBotBonusDeck([], [], new SeededRandom(0)),
     actionDeckBonusCard: undefined,
     replacesPartyPolitics: false,
-    hasSecondTradeFleet: false,
     resolveProjectCard: (card) => played.push(card.name),
     ...fields,
   });
-  const deck = new MarsBotActionDeck(marsBot, new ConstRandom(0));
+  const deck = new MarsBotActionDeck(marsBot);
   return {game, marsBot, corpState, played, deck};
 }
 
-function bonusIds(cards: ReadonlyArray<IProjectCard | MarsBotBonusCard>): Array<BonusCardName> {
+function bonusIds(cards: ReadonlyArray<ActionDeckCard>): Array<BonusCardName> {
   return cards.flatMap((card) => card instanceof MarsBotBonusCard ? [card.name] : []);
 }
 
-function projectCardCount(cards: ReadonlyArray<IProjectCard | MarsBotBonusCard>): number {
+function projectCardCount(cards: ReadonlyArray<ActionDeckCard>): number {
   return cards.filter((card) => !(card instanceof MarsBotBonusCard)).length;
 }
 
@@ -71,7 +65,7 @@ describe('MarsBotActionDeck', () => {
       const {marsBot, deck} = setup({expansions: {prelude: run.prelude}});
       marsBot.bonusDeck.drawPile.push(new TestBonusCard(BonusCardName.METEOR_SHOWER));
 
-      deck.buildInitial();
+      deck.buildInitialDeck();
 
       const actual = {projectCards: projectCardCount(deck.cards), bonusCards: bonusIds(deck.cards)};
       expect(actual).deep.eq(run.expected);
@@ -104,7 +98,7 @@ describe('MarsBotActionDeck', () => {
     it("adds the expansions' cards to the first action deck: " + JSON.stringify(run), () => {
       const {deck} = setup(run.options, {replacesPartyPolitics: run.replacesPartyPolitics});
 
-      deck.buildInitial();
+      deck.buildInitialDeck();
 
       expect(bonusIds(deck.cards)).deep.eq(run.expected);
     });
@@ -114,30 +108,26 @@ describe('MarsBotActionDeck', () => {
     const {marsBot, deck} = setup();
     marsBot.bonusDeck.drawPile.push(new TestBonusCard(BonusCardName.METEOR_SHOWER));
 
-    deck.buildResearch();
+    deck.buildResearchDeck();
 
     const actual = {projectCards: projectCardCount(deck.cards), bonusCards: bonusIds(deck.cards)};
     expect(actual).deep.eq({projectCards: 3, bonusCards: [BonusCardName.METEOR_SHOWER]});
   });
 
   for (const run of [
-    {options: {expansions: {venus: true}}, generation: 2, fields: {}, expected: [BonusCardName.GOVERNMENT_INTERVENTION]},
-    {options: {expansions: {turmoil: true}}, generation: 2, fields: {}, expected: [BonusCardName.PARTY_POLITICS]},
-    {options: {expansions: {turmoil: true}}, generation: 2, fields: {replacesPartyPolitics: true}, expected: []},
-    {options: {expansions: {colonies: true}}, generation: 1, fields: {}, expected: []},
-    {options: {expansions: {colonies: true}}, generation: 2, fields: {}, expected: [BonusCardName.SHIPPING_LINES]},
-    {
-      options: {expansions: {colonies: true}},
-      generation: 2,
-      fields: {hasSecondTradeFleet: true},
-      expected: [BonusCardName.SHIPPING_LINES, BonusCardName.EXTENDED_SHIPPING_LINES],
-    },
+    {expansions: {venus: true}, expected: [BonusCardName.GOVERNMENT_INTERVENTION]},
+    {expansions: {turmoil: true}, expected: [BonusCardName.PARTY_POLITICS]},
+    {expansions: {turmoil: true}, replacesPartyPolitics: true, expected: []},
+    {expansions: {colonies: true}, generation: 1, expected: []},
+    {expansions: {colonies: true}, expected: [BonusCardName.SHIPPING_LINES]},
+    {expansions: {colonies: true}, fleetSize: 2, expected: [BonusCardName.SHIPPING_LINES, BonusCardName.EXTENDED_SHIPPING_LINES]},
   ]) {
     it("adds the expansions' cards to the next action deck: " + JSON.stringify(run), () => {
-      const {game, deck} = setup(run.options, run.fields);
-      game.generation = run.generation;
+      const {game, marsBot, deck} = setup({expansions: run.expansions}, {replacesPartyPolitics: run.replacesPartyPolitics});
+      game.generation = run.generation ?? 2;
+      marsBot.player.colonies.setFleetSize(run.fleetSize ?? 1);
 
-      deck.buildResearch();
+      deck.buildResearchDeck();
 
       expect(bonusIds(deck.cards)).to.have.members(run.expected);
     });
@@ -151,7 +141,7 @@ describe('MarsBotActionDeck', () => {
       const {game, deck} = setup({expansions: {turmoil: true}});
       const discarded = game.projectDeck.discardPile.length;
 
-      deck.buildResearchFromDraft([new Mine(), new Algae(), new Asteroid(), new Mine()], run.skipDiscard);
+      deck.buildResearchDeckFromDraft([new Mine(), new Algae(), new Asteroid(), new Mine()], run.skipDiscard);
 
       const actual = {
         projectCards: projectCardCount(deck.cards),
@@ -277,7 +267,7 @@ describe('MarsBotActionDeck', () => {
     deck.maybeMoveBonusCardToActionDeck();
 
     const expected = [BonusCardName.INVASIVE_SPECIES, BonusCardName.METEOR_SHOWER];
-    expect(bonusIds(deck.cards)).deep.eq(expected);
+    expect(bonusIds(deck.cards)).to.have.members(expected);
     expect(projectCardCount(deck.cards)).eq(1);
   });
 
@@ -313,31 +303,31 @@ describe('MarsBotActionDeck', () => {
       name: 'in the bonus draw pile',
       where: 'draw',
       removed: 0,
-      expected: {added: true, fromBonusDeck: true, inDeck: [BonusCardName.METEOR_SHOWER], bonusDeck: 0},
+      expected: {added: true, inDeck: [BonusCardName.METEOR_SHOWER], bonusDeck: 0},
     },
     {
       name: 'in the bonus discard pile',
       where: 'discard',
       removed: 0,
-      expected: {added: true, fromBonusDeck: true, inDeck: [BonusCardName.METEOR_SHOWER], bonusDeck: 0},
+      expected: {added: true, inDeck: [BonusCardName.METEOR_SHOWER], bonusDeck: 0},
     },
     {
       name: 'nowhere',
       where: 'none',
       removed: 0,
-      expected: {added: true, fromBonusDeck: false, inDeck: [BonusCardName.METEOR_SHOWER], bonusDeck: 0},
+      expected: {added: true, inDeck: [BonusCardName.METEOR_SHOWER], bonusDeck: 0},
     },
     {
       name: 'in the action deck',
       where: 'action',
       removed: 0,
-      expected: {added: false, fromBonusDeck: false, inDeck: [BonusCardName.METEOR_SHOWER], bonusDeck: 0},
+      expected: {added: false, inDeck: [BonusCardName.METEOR_SHOWER], bonusDeck: 0},
     },
     {
       name: 'removed from the game',
       where: 'none',
       removed: 1,
-      expected: {added: false, fromBonusDeck: false, inDeck: [], bonusDeck: 0},
+      expected: {added: false, inDeck: [], bonusDeck: 0},
     },
   ]) {
     it('shuffles a bonus card into the action deck once: ' + JSON.stringify(run), () => {
@@ -355,8 +345,7 @@ describe('MarsBotActionDeck', () => {
       const added = deck.addBonusCard(BonusCardName.METEOR_SHOWER);
 
       const actual = {
-        added: added !== undefined,
-        fromBonusDeck: added === card,
+        added,
         inDeck: bonusIds(deck.cards),
         bonusDeck: marsBot.bonusDeck.drawPile.length + marsBot.bonusDeck.discardPile.length,
       };
@@ -453,7 +442,7 @@ describe('MarsBotActionDeck', () => {
       const {deck, marsBot} = setup();
       deck.cards = [new Mine(), new TestBonusCard(BonusCardName.METEOR_SHOWER)];
       deck.destroyedBonusCards = run.destroyedBonusCards;
-      const restored = new MarsBotActionDeck(marsBot, new ConstRandom(0));
+      const restored = new MarsBotActionDeck(marsBot);
 
       restored.restore(deck.serialize());
 
