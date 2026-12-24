@@ -104,6 +104,17 @@ describe('MarsBot Prelude Support', () => {
       expect(recession).to.be.undefined;
     });
 
+    it('Recession is removed from a custom prelude list without Prelude 2', () => {
+      const [game] = testGame(1, {
+        automa: true,
+        expansions: {prelude: true},
+        customPreludes: [CardName.RECESSION, CardName.ALLIED_BANK, CardName.SUPPLIER],
+      });
+      const names = [...game.preludeDeck.drawPile, ...game.players[0].dealtPreludeCards].map((card) => card.name);
+      expect(names).to.include(CardName.SUPPLIER);
+      expect(names).to.not.include(CardName.RECESSION);
+    });
+
     it('Recession is NOT removed in non-automa games with Prelude 2', () => {
       const [game] = testGame(2, {
         expansions: {prelude: true, prelude2: true},

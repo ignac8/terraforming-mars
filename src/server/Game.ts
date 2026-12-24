@@ -351,7 +351,7 @@ export class Game implements IGame, Logger {
 
     let preludeCards = gameCards.getPreludeCards();
     if (gameOptions.automa) {
-      preludeCards = AutomaGameSetup.filterPreludeCards(preludeCards, gameOptions);
+      preludeCards = AutomaGameSetup.filterPreludeCards(preludeCards);
     }
     const preludeDeck = new PreludeDeck(preludeCards, [], rng);
     preludeDeck.shuffle();

@@ -103,8 +103,8 @@ export class AutomaGameSetup {
   }
 
   /** Removes the preludes that can't be played against MarsBot: Recession, from Prelude 2 (rulebook C, p.1). */
-  public static filterPreludeCards(cards: ReadonlyArray<IPreludeCard>, gameOptions: GameOptions): Array<IPreludeCard> {
-    return cards.filter((card) => card.name !== CardName.RECESSION || !gameOptions.expansions.prelude2);
+  public static filterPreludeCards(cards: ReadonlyArray<IPreludeCard>): Array<IPreludeCard> {
+    return cards.filter((card) => card.name !== CardName.RECESSION);
   }
 
   /**
