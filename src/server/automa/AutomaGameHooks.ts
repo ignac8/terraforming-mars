@@ -22,21 +22,20 @@ export class AutomaGameHooks {
     return true;
   }
 
-  /** Gets the player who starts the action phase. */
+  /**
+   * Gets the player who starts the action phase.
+   *
+   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
+   */
   public getFirstPlayerForActionPhase(): IPlayer {
-    return this.marsBot.goesFirst ? this.marsBot.player : this.marsBot.humanPlayer;
+    return this.marsBot.game.generation % 2 === 0 ? this.marsBot.player : this.marsBot.humanPlayer;
   }
 
   // ---- Phases ----
 
-  /**
-   * Runs MarsBot's research phase, from generation 2 on.
-   *
-   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
-   */
+  /** Runs MarsBot's research phase, from generation 2 on. */
   public handleResearchPhase(): void {
-    this.marsBot.goesFirst = !this.marsBot.goesFirst;
-    this.marsBot.actionDeck.buildResearch();
+    this.marsBot.actionDeck.buildResearchDeck();
   }
 
   // ---- Save and restore ----

@@ -89,6 +89,7 @@ describe('AutomaGameHooks', () => {
     // MarsBot took the last turn of generation 1, so it is the active player of the save the research phase starts with.
     expect(saved.phase).eq(Phase.RESEARCH);
     expect(saved.activePlayer).eq(marsBot.player.id);
+    expect(game.automaHooks!.getFirstPlayerForActionPhase()).eq(marsBot.player);
 
     const loadedHooks = Game.deserialize(saved).automaHooks!;
 
