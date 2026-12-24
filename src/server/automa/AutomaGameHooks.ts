@@ -209,9 +209,15 @@ export class AutomaGameHooks {
     this.game.log('MarsBot drafts ${0}', (b) => b.card(picked));
   }
 
-  /** Builds MarsBot's first action deck from the project cards it drafted. */
+  /** Builds MarsBot's first action deck from the best project cards it drafted, and discards the rest. */
   public finishInitialDraft(): void {
-    this.marsBot.actionDeck.buildInitialDeck(this.rankForInitialDraft(copyAndClear(this.marsBot.player.draftedCards)));
+    const {actionDeck, player} = this.marsBot;
+    const ranked = this.rankForInitialDraft(copyAndClear(player.draftedCards));
+    for (const card of ranked.slice(actionDeck.numInitialProjectCards)) {
+      this.game.projectDeck.discard(card);
+      this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
+    }
+    actionDeck.buildInitialDeckFromDraft(ranked.slice(0, actionDeck.numInitialProjectCards));
   }
 
   /** Discards the preludes MarsBot drafted: it plays none, and gets extra project cards instead. */

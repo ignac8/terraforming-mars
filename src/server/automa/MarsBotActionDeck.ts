@@ -48,29 +48,20 @@ export class MarsBotActionDeck {
 
   constructor(private readonly marsBot: IMarsBot) {}
 
-  /**
-   * Builds the first action deck: 3 project cards, 4 on Brutal, and 1 bonus card.
-   *
-   * With Prelude MarsBot gets 3 more project cards, in place of Prelude cards.
-   *
-   * With `draftedCards`, best first, the project cards are the first of those, and the rest are discarded.
-   */
-  public buildInitialDeck(draftedCards?: ReadonlyArray<IProjectCard>): void {
-    const game = this.marsBot.game;
-    const numProjectCards = this.projectCardsPerGeneration() + (game.gameOptions.expansions.prelude ? 3 : 0);
-    this.build(draftedCards === undefined ?
-      game.projectDeck.drawN(game, numProjectCards) :
-      this.keepFirst(draftedCards, numProjectCards));
+  /** The project cards in the first action deck: 3, 4 on Brutal, and 3 more with Prelude, in place of Prelude cards. */
+  public get numInitialProjectCards(): number {
+    return this.projectCardsPerGeneration() + (this.marsBot.game.gameOptions.expansions.prelude ? 3 : 0);
   }
 
-  /** Returns the first `count` cards MarsBot drafted before generation 1, and discards the others. */
-  private keepFirst(draftedCards: ReadonlyArray<IProjectCard>, count: number): Array<IProjectCard> {
+  /** Builds the first action deck, without the initial draft. */
+  public buildInitialDeck(): void {
     const game = this.marsBot.game;
-    for (const card of draftedCards.slice(count)) {
-      game.projectDeck.discard(card);
-      game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
-    }
-    return draftedCards.slice(0, count);
+    this.build(game.projectDeck.drawN(game, this.numInitialProjectCards));
+  }
+
+  /** Builds the first action deck from the cards MarsBot drafted and kept. */
+  public buildInitialDeckFromDraft(keptCards: ReadonlyArray<IProjectCard>): void {
+    this.build(keptCards);
   }
 
   private projectCardsPerGeneration(): number {
