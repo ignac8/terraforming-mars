@@ -5,7 +5,6 @@ import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {Phase} from '@/common/Phase';
-import {SeededRandom} from '@/common/utils/Random';
 import {definedOrThrow, toName} from '@/common/utils/utils';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
@@ -25,7 +24,7 @@ import {setTrack} from './FakeMarsBot';
 describe('MarsBot', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
     const [game] = testGame(1, {automa: true, ...options});
-    return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
+    return new MarsBot(game, THARSIS_MARSBOT_BOARD);
   }
 
   for (const run of [
@@ -122,7 +121,6 @@ describe('MarsBot', () => {
       trackPositions: [1, 2, 3, 4, 5, 6, 7],
       trackRegressedPositions: [[2], [], [], [], [], [], [8, 9]],
       megacredits: 12,
-      goesFirst: true,
       actionDeckCardNames: [CardName.MICRO_MILLS, BonusCardName.LOBBYISTS],
       bonusDeck: {drawPile: [BonusCardName.METEOR_SHOWER, CardName.BIRDS], discardPile: [BonusCardName.INVASIVE_SPECIES]},
       playedProjectCardNames: [CardName.FISH],
@@ -139,14 +137,14 @@ describe('MarsBot', () => {
       vpByGeneration: [20, 24],
     };
     const [game] = testGame(1, {automa: true});
-    const random = new SeededRandom(0);
-    const marsBot = new MarsBot(game, THARSIS_MARSBOT_BOARD, random, /* restoring= */ true);
+    const random = game.rng.serialize();
+    const marsBot = new MarsBot(game, THARSIS_MARSBOT_BOARD, /* restoring= */ true);
 
     marsBot.restoreState(saved);
 
     expect(marsBot.serialize()).deep.eq(saved);
     // A loaded game goes on with the random numbers it was saved with.
-    expect(random.serialize()).deep.eq(new SeededRandom(0).serialize());
+    expect(game.rng.serialize()).deep.eq(random);
   });
 
   it('gains M€, and loses no more than it has', () => {
@@ -333,7 +331,7 @@ describe('MarsBot', () => {
       marsBot.game.generation = 2;
       marsBot.bonusDeck.drawPile = [];
 
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
 
       const bonusCards = marsBot.actionDeck.cards.filter((card) => card instanceof MarsBotBonusCard);
       expect(bonusCards).deep.eq([MarsBotBonusCards.create(run.expected)]);
@@ -446,12 +444,36 @@ describe('MarsBot', () => {
     });
   }
 
+  // The count starts at 1 on the first option and wraps around. A cost of 0 picks the last one.
+  for (const run of [
+    {cost: 1, expected: 'a'},
+    {cost: 3, expected: 'c'},
+    {cost: 4, expected: 'a'},
+    {cost: 26, expected: 'b'},
+    {cost: 0, expected: 'c'},
+  ] as const) {
+    it('breakTie ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot();
+      marsBot.game.projectDeck.drawPile.push(fakeCard({cost: run.cost}));
+
+      expect(marsBot.breakTie(['a', 'b', 'c'])).eq(run.expected);
+    });
+  }
+
+  it('breakTie picks an option when no project card is left', () => {
+    const marsBot = newMarsBot();
+    marsBot.game.projectDeck.drawPile = [];
+    marsBot.game.projectDeck.discardPile = [];
+
+    expect(marsBot.breakTie(['a', 'b', 'c'])).is.oneOf(['a', 'b', 'c']);
+  });
+
   // Energy is track 4 on Tharsis
   for (const run of [
-    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, secondTradeFleet: false}},
+    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, fleetSize: 1}},
     // With no tile to build on, the Failed Action pays 5 M€ back
-    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, secondTradeFleet: false}},
-    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, secondTradeFleet: true}},
+    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, fleetSize: 1}},
+    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, fleetSize: 2}},
   ] as const) {
     it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
       const marsBot = newMarsBot({expansions: {colonies: true}});
@@ -465,7 +487,7 @@ describe('MarsBot', () => {
 
       marsBot.advanceTrack(4);
 
-      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, secondTradeFleet: marsBot.hasSecondTradeFleet};
+      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, fleetSize: marsBot.player.colonies.getFleetSize()};
       expect(actual).deep.eq(run.expected);
     });
   }
@@ -487,7 +509,7 @@ describe('MarsBot', () => {
   for (const run of [
     {
       colonies: true,
-      secondTradeFleet: false,
+      fleetSize: 1,
       expected: {
         shippingBoard: {[ColonyName.LUNA]: 2},
         trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}, {trackIndex: 4, position: 9, cubeType: 'white'}],
@@ -495,14 +517,14 @@ describe('MarsBot', () => {
     },
     {
       colonies: true,
-      secondTradeFleet: true,
+      fleetSize: 2,
       expected: {shippingBoard: {[ColonyName.LUNA]: 2}, trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}]},
     },
-    {colonies: false, secondTradeFleet: false, expected: {shippingBoard: undefined, trackCubes: undefined}},
+    {colonies: false, fleetSize: 1, expected: {shippingBoard: undefined, trackCubes: undefined}},
   ] as const) {
     it("sends the client MarsBot's Colonies pieces, " + JSON.stringify(run), () => {
       const marsBot = newMarsBot({expansions: {colonies: run.colonies}});
-      marsBot.hasSecondTradeFleet = run.secondTradeFleet;
+      marsBot.player.colonies.setFleetSize(run.fleetSize);
       if (run.colonies) {
         marsBot.shippingBoard.add(ColonyName.LUNA, 2);
         marsBot.colonyCubePositions = new Set(['4:8']);
