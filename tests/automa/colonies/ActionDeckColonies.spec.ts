@@ -37,24 +37,23 @@ describe('ActionDeckColonies', () => {
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.SHIPPING_LINES)).to.be.false;
   });
 
-  it('Extended Shipping Lines (B20) added if hasSecondTradeFleet', () => {
+  it('Extended Shipping Lines (B20) added with a 2nd trade fleet', () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
-    marsBot.hasSecondTradeFleet = true;
+    marsBot.player.colonies.increaseFleetSize();
     marsBot.actionDeck.buildResearch();
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.SHIPPING_LINES)).to.be.true;
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.EXTENDED_SHIPPING_LINES)).to.be.true;
   });
 
-  it('Extended Shipping Lines NOT added if hasSecondTradeFleet is false', () => {
+  it('Extended Shipping Lines NOT added with 1 trade fleet', () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
-    marsBot.hasSecondTradeFleet = false;
     marsBot.actionDeck.buildResearch();
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.EXTENDED_SHIPPING_LINES)).to.be.false;

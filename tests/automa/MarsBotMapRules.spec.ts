@@ -148,11 +148,11 @@ describe('MarsBotMapRules', () => {
           marsBot.turnResolver.advanceTrack(energyTrack);
         }
         expect(track.position).eq(run.expected - 1);
-        expect(marsBot.hasSecondTradeFleet).is.false;
+        expect(marsBot.player.colonies.getFleetSize()).eq(1);
 
         marsBot.turnResolver.advanceTrack(energyTrack);
         expect(track.position).eq(run.expected);
-        expect(marsBot.hasSecondTradeFleet).is.true;
+        expect(marsBot.player.colonies.getFleetSize()).eq(2);
       });
     }
   });

@@ -49,10 +49,10 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     expect(marsBot.tradeFleetCubeKey).to.eq(MarsBotCorpTrackCubes.key(energyTrackIdx, 9));
   });
 
-  it('hasSecondTradeFleet starts false', () => {
+  it('starts with 1 trade fleet', () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
-    expect(marsBot.hasSecondTradeFleet).to.be.false;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(1);
   });
 
   it('unlocks 2nd trade fleet when Energy track reaches position 9 (rulebook C, p.6)', () => {
@@ -62,7 +62,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     while (marsBot.marsBotBoard.tracks[energyTrackIdx].position < 9) {
       marsBot.turnResolver.advanceTrack(energyTrackIdx);
     }
-    expect(marsBot.hasSecondTradeFleet).to.be.true;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(2);
   });
 
   it('does not unlock 2nd trade fleet on Event track position 9', () => {
@@ -72,7 +72,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     while (marsBot.marsBotBoard.tracks[eventTrackIdx].position < 9) {
       marsBot.turnResolver.advanceTrack(eventTrackIdx);
     }
-    expect(marsBot.hasSecondTradeFleet).to.be.false;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(1);
   });
 
   it('still resolves the printed space: Energy 9 raises the temperature', () => {
@@ -83,7 +83,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
 
     marsBot.advanceTrack(4);
 
-    expect(marsBot.hasSecondTradeFleet).to.be.true;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(2);
     expect(game.getTemperature()).to.eq(temperature + 2);
   });
 
@@ -97,7 +97,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
 
     marsBot.advanceTrack(4);
 
-    expect(marsBot.hasSecondTradeFleet).to.be.true;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(2);
     expect(game.getTemperature()).to.eq(temperature);
     expect(game.projectDeck.drawPile.length).to.be.lessThan(deckSize);
   });
@@ -114,7 +114,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     expect(marsBot.tradeFleetCubeKey).to.eq('2:9');
     marsBot.marsBotBoard.tracks[2].position = 8;
     marsBot.advanceTrack(2);
-    expect(marsBot.hasSecondTradeFleet).to.be.true;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(2);
   });
 
   it("keeps the Event track cube of an old Helion save, where Energy 9 holds Helion's own cube", () => {
@@ -134,7 +134,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     expect(marsBot.tradeFleetCubeKey).to.eq('2:9');
     marsBot.marsBotBoard.tracks[2].position = 8;
     marsBot.advanceTrack(2);
-    expect(marsBot.hasSecondTradeFleet).to.be.true;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(2);
   });
 
   it('keeps the Energy track cube of a save from after the move when a corporation has white cubes on Event 9', () => {
@@ -164,7 +164,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     expect(marsBot.tradeFleetCubeKey).to.eq('4:9');
     marsBot.marsBotBoard.tracks[4].position = 8;
     marsBot.advanceTrack(4);
-    expect(marsBot.hasSecondTradeFleet).to.be.true;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(2);
   });
 
   it('serializes and restores the fleet cube key', () => {
@@ -187,23 +187,23 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
     while (marsBot.marsBotBoard.tracks[energyTrackIdx].position < 9) {
       marsBot.turnResolver.advanceTrack(energyTrackIdx);
     }
-    expect(marsBot.hasSecondTradeFleet).to.be.false;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(1);
   });
 
-  it('serializes and restores hasSecondTradeFleet', () => {
+  it('serializes and restores the 2nd trade fleet', () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
-    marsBot.hasSecondTradeFleet = true;
+    marsBot.player.colonies.increaseFleetSize();
 
     const state = marsBot.serialize();
     expect(state.hasSecondTradeFleet).to.be.true;
 
-    marsBot.hasSecondTradeFleet = false; // Reset
+    marsBot.player.colonies.setFleetSize(1); // Reset
     marsBot.restoreState(state);
-    expect(marsBot.hasSecondTradeFleet).to.be.true;
+    expect(marsBot.player.colonies.getFleetSize()).to.eq(2);
   });
 
-  it('does not serialize hasSecondTradeFleet when false', () => {
+  it('does not serialize hasSecondTradeFleet with 1 trade fleet', () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const state = marsBot.serialize();

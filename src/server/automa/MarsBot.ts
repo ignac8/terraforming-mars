@@ -71,8 +71,6 @@ export class MarsBot implements IMarsBot {
   /** Spaces holding one of the bot's player markers and no tile yet. */
   public markerSpaceIds: Array<SpaceId> = [];
   public corpSpecificState: Map<string, number> = new Map();
-  /** True once the bot has unlocked its 2nd Trade Fleet (Colonies, rulebook C, p.6). */
-  public hasSecondTradeFleet: boolean = false;
   /** The last generation whose first turn the bot has started. 0 before its first. */
   public firstTurnCheckedGeneration: number = 0;
   /** True when the bot goes first this generation. */
@@ -690,7 +688,7 @@ export class MarsBot implements IMarsBot {
       if (this.colonyCubePositions.has(key) && !this.triggeredCubePositions.has(key)) {
         cubes.push({trackIndex: cube.trackIndex, position: cube.position, cubeType: 'black'});
       }
-      if (key === this.tradeFleetCubeKey && !this.hasSecondTradeFleet) {
+      if (key === this.tradeFleetCubeKey && this.player.colonies.getFleetSize() <= 1) {
         cubes.push({trackIndex: cube.trackIndex, position: cube.position, cubeType: 'white'});
       }
     }
@@ -751,7 +749,7 @@ export class MarsBot implements IMarsBot {
     if (this.floaters > 0) {
       state.floaters = this.floaters;
     }
-    if (this.hasSecondTradeFleet) {
+    if (this.player.colonies.getFleetSize() > 1) {
       state.hasSecondTradeFleet = true;
     }
     if (this.markerSpaceIds.length > 0) {
@@ -823,7 +821,7 @@ export class MarsBot implements IMarsBot {
     this.floaters = state.floaters ?? state.floaterCount ?? 0;
     this.player.draftHand = cardsFromJSON(state.draftHand ?? []);
     this.player.draftedCards = cardsFromJSON(state.draftedCards ?? []);
-    this.hasSecondTradeFleet = state.hasSecondTradeFleet ?? false;
+    this.player.colonies.setFleetSize(state.hasSecondTradeFleet === true ? 2 : 1);
     this.markerSpaceIds = [...state.markerSpaceIds ?? []];
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
