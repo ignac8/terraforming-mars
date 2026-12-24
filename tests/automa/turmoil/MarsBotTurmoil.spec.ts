@@ -29,7 +29,7 @@ describe('MarsBotTurmoil', () => {
     });
   }
 
-  it('seeds MarsBot\'s delegates in the parties the revealed card costs pick', () => {
+  it("seeds MarsBot's delegates in the parties the revealed card costs pick", () => {
     const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     const options: GameOptions = game.gameOptions;
