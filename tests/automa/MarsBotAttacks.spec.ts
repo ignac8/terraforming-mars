@@ -176,7 +176,7 @@ describe('Cards that attack MarsBot', () => {
     {supply: 10, onCard: 4, stored: 0, source: 0, expected: {playable: true, supply: 10, onCard: 0, stored: 0, plants: 4}},
     {supply: 10, onCard: 4, stored: 0, source: 1, expected: {playable: true, supply: 6, onCard: 4, stored: 0, plants: 4}},
   ] as const) {
-    it('steals all of Special Permit from one of MarsBot\'s sources ' + JSON.stringify(run), () => {
+    it("steals all of Special Permit from one of MarsBot's sources " + JSON.stringify(run), () => {
       marsBot.megacredits = run.supply;
       marsBot.setCorpState('plantResources', run.onCard);
       marsBot.shippingBoard.add(ColonyName.GANYMEDE, run.stored);

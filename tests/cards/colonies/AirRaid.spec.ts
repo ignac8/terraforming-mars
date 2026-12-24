@@ -99,7 +99,7 @@ describe('AirRaid', () => {
     {supply: 2, stored: 4, expected: {playable: false, supply: 2, stored: 4, megacredits: 0}},
     {supply: 5, stored: 4, expected: {playable: true, supply: 0, stored: 4, megacredits: 5}},
   ] as const) {
-    it('steals all 5 from one of MarsBot\'s sources ' + JSON.stringify(run), () => {
+    it("steals all 5 from one of MarsBot's sources " + JSON.stringify(run), () => {
       const [game, player] = testGame(1, {automa: true});
       const marsBot = game.automaHooks!.marsBot;
       marsBot.megacredits = run.supply;
