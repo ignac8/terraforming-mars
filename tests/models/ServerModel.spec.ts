@@ -215,7 +215,6 @@ describe('ServerModel', () => {
     expect(model.bonusDeckSize).eq(marsBot.bonusDeck.drawPile.length);
     // In generation 1 of 20, 8 M€ are worth 1 VP.
     expect(model.mcPerVP).eq(8);
-    expect(model.mcVP).eq(2);
     expect(model.vpBreakdown.total).eq(25);
     expect(model.instantWin).is.false;
     expect(model.vpByGeneration).deep.eq([20]);

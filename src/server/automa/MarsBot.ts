@@ -505,7 +505,6 @@ export class MarsBot implements IMarsBot {
   }
 
   public toModel(): MarsBotModel {
-    const mcPerVP = MarsBotScoring.currentMcPerVP(this.game);
     return {
       name: this.player.name,
       color: this.player.color,
@@ -521,8 +520,7 @@ export class MarsBot implements IMarsBot {
       bonusDeckSize: this.bonusDeck.drawPile.length,
       vpBreakdown: this.getVictoryPoints(),
       instantWin: this.isInstantWin(),
-      mcPerVP,
-      mcVP: mcPerVP === undefined ? undefined : Math.floor(this.megacredits / mcPerVP),
+      mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
       globalParameterSteps: this.player.globalParameterSteps,
       vpByGeneration: this.player.victoryPointsByGeneration,
     };
