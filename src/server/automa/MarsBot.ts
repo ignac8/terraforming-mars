@@ -397,9 +397,10 @@ export class MarsBot implements IMarsBot {
     }
 
     // The 2nd Trade Fleet sits on space 9 of the Energy track (rulebook C, p.4 and p.6)
-    if (this.game.gameOptions.expansions.colonies && !this.hasSecondTradeFleet &&
+    const {colonies} = this.player;
+    if (this.game.gameOptions.expansions.colonies && colonies.getFleetSize() === 1 &&
         trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === 9) {
-      this.hasSecondTradeFleet = true;
+      colonies.increaseFleetSize();
       this.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
     }
   }

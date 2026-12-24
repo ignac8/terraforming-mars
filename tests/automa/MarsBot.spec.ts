@@ -444,10 +444,10 @@ describe('MarsBot', () => {
 
   // Energy is track 4 on Tharsis
   for (const run of [
-    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, secondTradeFleet: false}},
+    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, fleetSize: 1}},
     // With no tile to build on, the Failed Action pays 5 M€ back
-    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, secondTradeFleet: false}},
-    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, secondTradeFleet: true}},
+    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, fleetSize: 1}},
+    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, fleetSize: 2}},
   ] as const) {
     it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
       const marsBot = newMarsBot({expansions: {colonies: true}});
@@ -461,7 +461,7 @@ describe('MarsBot', () => {
 
       marsBot.advanceTrack(4);
 
-      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, secondTradeFleet: marsBot.hasSecondTradeFleet};
+      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, fleetSize: marsBot.player.colonies.getFleetSize()};
       expect(actual).deep.eq(run.expected);
     });
   }
