@@ -35,7 +35,7 @@ export class AutomaGameHooks {
 
   /** Runs MarsBot's research phase, from generation 2 on. */
   public handleResearchPhase(): void {
-    this.marsBot.actionDeck.buildResearch();
+    this.marsBot.actionDeck.buildResearchDeck();
   }
 
   // ---- Save and restore ----
