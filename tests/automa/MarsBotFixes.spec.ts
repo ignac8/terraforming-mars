@@ -388,7 +388,7 @@ describe('MarsBot Fixes', () => {
   describe('Brutal mode', () => {
     it('builds action deck with 5 cards', () => {
       const {marsBot} = createAutomaGame('brutal');
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
   });

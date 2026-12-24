@@ -21,7 +21,7 @@ describe('ActionDeckColonies', () => {
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.SHIPPING_LINES)).to.be.true;
   });
@@ -32,7 +32,7 @@ describe('ActionDeckColonies', () => {
 
     // Gen 1 (initial deck, no shipping lines)
     game.generation = 1;
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.SHIPPING_LINES)).to.be.false;
   });
@@ -43,7 +43,7 @@ describe('ActionDeckColonies', () => {
 
     game.generation = 2;
     marsBot.player.colonies.increaseFleetSize();
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.SHIPPING_LINES)).to.be.true;
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.EXTENDED_SHIPPING_LINES)).to.be.true;
@@ -54,7 +54,7 @@ describe('ActionDeckColonies', () => {
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.EXTENDED_SHIPPING_LINES)).to.be.false;
   });
@@ -64,18 +64,18 @@ describe('ActionDeckColonies', () => {
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.SHIPPING_LINES)).to.be.false;
   });
 
-  it('Shipping Lines injected via buildResearchFromDraft', () => {
+  it('Shipping Lines injected via buildResearchDeckFromDraft', () => {
     const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
     const cards = game.projectDeck.drawN(game, 4);
-    marsBot.actionDeck.buildResearchFromDraft(cards, true);
+    marsBot.actionDeck.buildResearchDeckFromDraft(cards, true);
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.SHIPPING_LINES)).to.be.true;
   });

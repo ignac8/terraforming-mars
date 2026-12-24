@@ -243,7 +243,7 @@ describe('MarsBot Rules Compliance', () => {
     it('gen 2: MarsBot goes first', () => {
       const {game, marsBot} = createAutomaGame();
       // Simulate research phase toggle (which alternates goesFirst)
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       game.generation = 2;
       marsBot.goesFirst = !marsBot.goesFirst; // Simulating what gotoResearchPhase does
       expect(marsBot.goesFirst).to.be.true;

@@ -47,7 +47,7 @@ describe('MarsBot Draft Variant', () => {
   describe('Non-drafting research (default)', () => {
     it('MarsBot gets 4 cards without draft', () => {
       const {marsBot} = createAutomaGameNoDraft();
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
   });
@@ -187,11 +187,11 @@ describe('MarsBot Draft Variant', () => {
     });
   });
 
-  describe('buildResearchFromDraft', () => {
+  describe('buildResearchDeckFromDraft', () => {
     it('builds deck from 4 drafted cards: discard 1, add bonus, total 4', () => {
       const {game, marsBot} = createAutomaGameNoDraft();
       const cards = game.projectDeck.drawN(game, 4);
-      marsBot.actionDeck.buildResearchFromDraft(cards);
+      marsBot.actionDeck.buildResearchDeckFromDraft(cards);
       expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
 
@@ -199,7 +199,7 @@ describe('MarsBot Draft Variant', () => {
       const {game, marsBot} = createAutomaGameNoDraft();
       const discardBefore = game.projectDeck.discardPile.length;
       const cards = game.projectDeck.drawN(game, 4);
-      marsBot.actionDeck.buildResearchFromDraft(cards);
+      marsBot.actionDeck.buildResearchDeckFromDraft(cards);
       expect(game.projectDeck.discardPile.length).to.eq(discardBefore + 1);
     });
   });

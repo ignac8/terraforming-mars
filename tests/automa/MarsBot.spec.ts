@@ -80,13 +80,13 @@ describe('MarsBot', () => {
   describe('Action Deck', () => {
     it('builds research action deck with 4 cards (3 project + 1 bonus)', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
 
     it('brutal mode builds with 5 cards (4 project + 1 bonus)', () => {
       const {marsBot} = createAutomaGame('brutal');
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
   });

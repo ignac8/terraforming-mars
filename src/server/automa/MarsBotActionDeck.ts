@@ -52,7 +52,7 @@ export class MarsBotActionDeck {
    *
    * With `draftedCards`, best first, the project cards are the first of those, and the rest are discarded.
    */
-  public buildInitial(draftedCards?: ReadonlyArray<IProjectCard>): void {
+  public buildInitialDeck(draftedCards?: ReadonlyArray<IProjectCard>): void {
     const game = this.marsBot.game;
     const numProjectCards = this.projectCardsPerGeneration() + (game.gameOptions.expansions.prelude ? 3 : 0);
     this.build(draftedCards === undefined ?
@@ -104,7 +104,7 @@ export class MarsBotActionDeck {
   }
 
   /** Builds the action deck for a new generation, without the draft. */
-  public buildResearch(): void {
+  public buildResearchDeck(): void {
     const game = this.marsBot.game;
     this.build(game.projectDeck.drawN(game, this.projectCardsPerGeneration()));
     game.log('MarsBot builds action deck with ${0} cards', (b) => b.number(this.cards.length));
@@ -115,7 +115,7 @@ export class MarsBotActionDeck {
    *
    * One drafted card goes to the project discard pile, unless `skipDiscard`.
    */
-  public buildResearchFromDraft(draftedCards: Array<IProjectCard>, skipDiscard: boolean = false): void {
+  public buildResearchDeckFromDraft(draftedCards: Array<IProjectCard>, skipDiscard: boolean = false): void {
     const game = this.marsBot.game;
     inplaceShuffle(draftedCards, game.rng);
     if (!skipDiscard) {

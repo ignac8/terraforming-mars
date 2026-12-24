@@ -63,7 +63,7 @@ export class AutomaGameSetup {
       }
       // The initial draft builds the first action deck when it ends.
       if (!gameOptions.initialDraftVariant) {
-        marsBot.actionDeck.buildInitial();
+        marsBot.actionDeck.buildInitialDeck();
       }
       AutomaGameSetup.activateColonyTiles(game);
       AutomaGameSetup.placeColonyCubes(game, marsBot);

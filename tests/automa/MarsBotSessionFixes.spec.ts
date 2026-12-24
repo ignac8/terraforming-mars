@@ -754,14 +754,14 @@ describe('MarsBotVenusNext', () => {
 
   it('B16 Government Intervention shuffled into action deck', () => {
     const {marsBot} = createVenusAutomaGame();
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
     const hasB16 = marsBot.actionDeck.cards.some((c) => c.name === BonusCardName.GOVERNMENT_INTERVENTION);
     expect(hasB16).to.be.true;
   });
 
   it('non-Venus game does not have B16 in action deck', () => {
     const {marsBot} = createAutomaGame();
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
     const hasB16 = marsBot.actionDeck.cards.some((c) => c.name === BonusCardName.GOVERNMENT_INTERVENTION);
     expect(hasB16).to.be.false;
   });
@@ -805,12 +805,12 @@ describe('MarsBotVenusNext', () => {
     const cards = marsBot.game.projectDeck.drawN(marsBot.game, 4);
 
     // Without skipDiscard: 4 cards -> discard 1 -> 3 project + 1 bonus + B16 = 5
-    marsBot.actionDeck.buildResearchFromDraft([...cards], false);
+    marsBot.actionDeck.buildResearchDeckFromDraft([...cards], false);
     const normalSize = marsBot.actionDeck.cards.length;
 
     // With skipDiscard: 4 cards -> keep all -> 4 project + 1 bonus + B16 = 6
     const cards2 = marsBot.game.projectDeck.drawN(marsBot.game, 4);
-    marsBot.actionDeck.buildResearchFromDraft([...cards2], true);
+    marsBot.actionDeck.buildResearchDeckFromDraft([...cards2], true);
     expect(marsBot.actionDeck.cards.length).to.eq(normalSize + 1);
   });
 
@@ -818,7 +818,7 @@ describe('MarsBotVenusNext', () => {
     const {marsBot} = createVenusAutomaGame();
     marsBot.floaters = 10;
     // Hoverlord is still available (not claimed, not all milestones claimed)
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
     expect(marsBot.floaters).to.eq(10);
   });
 
@@ -829,7 +829,7 @@ describe('MarsBotVenusNext', () => {
     for (const m of game.milestones.slice(0, 3)) {
       game.claimedMilestones.push({player: marsBot.player, milestone: m});
     }
-    // handleResearchPhase calls actionDeck.buildResearch + handleFloaterExtraCard
+    // handleResearchPhase calls actionDeck.buildResearchDeck + handleFloaterExtraCard
     game.automaHooks!.handleResearchPhase();
     // Non-draft: should have spent 5 floaters and drawn 1 extra card
     expect(marsBot.floaters).to.eq(5);
@@ -908,12 +908,12 @@ describe('MarsBotVenusNext', () => {
     const marsBot = game.automaHooks!.marsBot;
     // Brutal uses skipDiscard=true, keeps all 4 cards
     const cards = game.projectDeck.drawN(game, 4);
-    marsBot.actionDeck.buildResearchFromDraft([...cards], true);
+    marsBot.actionDeck.buildResearchDeckFromDraft([...cards], true);
     // All 4 project cards + 1 bonus + B16 = 6 cards, no discard
     const withSkip = marsBot.actionDeck.cards.length;
 
     const cards2 = game.projectDeck.drawN(game, 4);
-    marsBot.actionDeck.buildResearchFromDraft([...cards2], false);
+    marsBot.actionDeck.buildResearchDeckFromDraft([...cards2], false);
     // 3 project cards + 1 bonus + B16 = 5 cards (1 discarded)
     expect(marsBot.actionDeck.cards.length).to.eq(withSkip - 1);
   });

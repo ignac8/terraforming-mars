@@ -96,7 +96,7 @@ export class AutomaGameHooks {
     if (this.game.gameOptions.draftVariant) {
       this.buildResearchFromDraft();
     } else {
-      this.marsBot.actionDeck.buildResearch();
+      this.marsBot.actionDeck.buildResearchDeck();
       this.handleFloaterExtraCard();
     }
   }
@@ -152,7 +152,7 @@ export class AutomaGameHooks {
         this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
       }
     }
-    this.marsBot.actionDeck.buildResearchFromDraft(kept, keepsAll || priority !== undefined);
+    this.marsBot.actionDeck.buildResearchDeckFromDraft(kept, keepsAll || priority !== undefined);
     if (canSpend && isBrutal) {
       this.marsBot.spendFloaters(5);
       this.marsBot.drawProjectCardsToActionDeck(1);
@@ -232,7 +232,7 @@ export class AutomaGameHooks {
 
   /** Builds MarsBot's first action deck from the project cards it drafted. */
   public finishInitialDraft(): void {
-    this.marsBot.actionDeck.buildInitial(this.rankForInitialDraft(copyAndClear(this.marsBot.player.draftedCards)));
+    this.marsBot.actionDeck.buildInitialDeck(this.rankForInitialDraft(copyAndClear(this.marsBot.player.draftedCards)));
   }
 
   /** Discards the preludes MarsBot drafted: it plays none, and gets extra project cards instead. */

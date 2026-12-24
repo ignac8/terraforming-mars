@@ -196,13 +196,13 @@ describe('MarsBot Deep Rules Tests', () => {
   describe('Research phase deck building (page 4)', () => {
     it('action deck has exactly 4 cards after research (normal)', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
 
     it('action deck has exactly 5 cards after research (brutal)', () => {
       const {marsBot} = createAutomaGame('brutal');
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
 

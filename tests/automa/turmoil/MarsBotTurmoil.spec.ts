@@ -77,7 +77,7 @@ describe('MarsBot Turmoil — Setup', () => {
   it('Party Politics is in action deck on generation 2 (rulebook C, p.6)', () => {
     const {marsBot} = createTurmoilGame();
     // Simulate research phase (builds gen 2 action deck)
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
     const hasPartyPolitics = marsBot.actionDeck.cards.some(
       (card) => card.name === BonusCardName.PARTY_POLITICS,
     );
@@ -723,7 +723,7 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
     const {marsBot} = createTurmoilGame();
     const septumTribus = MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!;
     marsBot.setCorpAndSetup(septumTribus);
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
 
     expect(hasBonusCard(marsBot.actionDeck.cards, BonusCardName.PARTY_POLITICS)).to.be.false;
   });
@@ -733,7 +733,7 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
     const septumTribus = MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!;
     marsBot.setCorpAndSetup(septumTribus);
     game.generation = 2;
-    marsBot.actionDeck.buildResearch();
+    marsBot.actionDeck.buildResearchDeck();
     game.automaHooks!.handleBeforeActionPhase();
 
     // The generation effect adds it whether or not the bonus draw already did.
