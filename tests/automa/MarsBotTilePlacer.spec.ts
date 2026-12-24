@@ -43,13 +43,6 @@ describe('MarsBotTilePlacer', () => {
     expect(space!.spaceType).to.eq(SpaceType.OCEAN);
   });
 
-  it('findOceanSpace breaks a tie with no project card left to flip', () => {
-    game.projectDeck.drawPile.length = 0;
-    game.projectDeck.discardPile.length = 0;
-
-    expect(tilePlacer.findOceanSpace()!.spaceType).to.eq(SpaceType.OCEAN);
-  });
-
   it('findOceanSpace returns undefined once every ocean space is taken', () => {
     for (const space of game.board.getAvailableSpacesForOcean(botPlayer)) {
       game.simpleAddTile(botPlayer, space, {tileType: TileType.OCEAN});

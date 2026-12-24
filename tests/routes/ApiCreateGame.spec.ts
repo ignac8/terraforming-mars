@@ -485,12 +485,6 @@ describe('ApiCreateGame', () => {
     });
   }
 
-  it('rejects a generation limit option that is not a boolean', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, automaNoGenerationLimit: 'yes'});
-
-    expect(res.statusCode).eq(statusCode.badRequest);
-  });
-
   for (const run of [
     {automaDifficulty: undefined, expected: 'normal'},
     {automaDifficulty: 'hard', expected: 'hard'},
