@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {BASE_BONUS_CARDS, MarsBotBonusDeck} from '../../src/server/automa/MarsBotBonusDeck';
-import {SeededRandom} from '../../src/common/utils/Random';
+import {ConstRandom, SeededRandom} from '../../src/common/utils/Random';
 import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {BoardName} from '../../src/common/boards/BoardName';
@@ -235,5 +235,16 @@ describe('MarsBotBonusDeck', () => {
     const card = deck.draw(logger);
     expect(card).to.not.be.undefined;
     expect(deck.discardPile.length).to.eq(0);
+  });
+
+  it('addAndShuffle shuffles the draw pile and leaves the discard pile alone', () => {
+    const [a, b, c, discarded, card] = BASE_BONUS_CARDS.map(MarsBotBonusCards.create);
+    const smallDeck = new MarsBotBonusDeck([a, b, c], [discarded], new ConstRandom(0));
+
+    smallDeck.addAndShuffle(card);
+
+    // Each Fisher-Yates step with ConstRandom(0) swaps the first card with the last one not yet placed.
+    expect(smallDeck.drawPile).deep.eq([b, c, card, a]);
+    expect(smallDeck.discardPile).deep.eq([discarded]);
   });
 });
