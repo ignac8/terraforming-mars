@@ -204,10 +204,10 @@ describe('ServerModel', () => {
   });
 
   for (const run of [
-    {showVP: 'all', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20], mcVP: 2}},
-    {showVP: 'yours', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20], mcVP: 2}},
-    {showVP: 'none', phase: Phase.ACTION, expected: {total: 0, vpByGeneration: [], mcVP: undefined}},
-    {showVP: 'none', phase: Phase.END, expected: {total: 22, vpByGeneration: [20], mcVP: 2}},
+    {showVP: 'all', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20]}},
+    {showVP: 'yours', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20]}},
+    {showVP: 'none', phase: Phase.ACTION, expected: {total: 0, vpByGeneration: []}},
+    {showVP: 'none', phase: Phase.END, expected: {total: 22, vpByGeneration: [20]}},
   ] as const) {
     it('sends MarsBot\'s VP ' + JSON.stringify(run), () => {
       [game, player] = testGame(1, {automa: true, showVP: run.showVP});
@@ -217,8 +217,8 @@ describe('ServerModel', () => {
       game.phase = run.phase;
 
       for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {
-        const {vpBreakdown, vpByGeneration, mcVP} = model.game.marsBot!;
-        expect({total: vpBreakdown.total, vpByGeneration, mcVP}).deep.eq(run.expected);
+        const {vpBreakdown, vpByGeneration} = model.game.marsBot!;
+        expect({total: vpBreakdown.total, vpByGeneration}).deep.eq(run.expected);
       }
     });
   }

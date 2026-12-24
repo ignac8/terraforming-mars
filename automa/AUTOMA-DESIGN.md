@@ -657,7 +657,7 @@ Venus actions on the MarsBot board (`venus`, `venus2`) are silently ignored when
 
 ### 9.4 VP Display
 - Added `currentVP` to MarsBot model (live VP during game)
-- Added `mcPerVP` and `mcVP` to model (MC-to-VP ratio and resulting VP)
+- Added `mcPerVP` to model (MC-to-VP ratio)
 - Added `vpByGeneration` tracking (for end-game VP chart)
 - Added `globalParameterSteps` to model (for end-game contributions table)
 - MarsBot appears in VP chart, global parameter contributions, and VP details at game end

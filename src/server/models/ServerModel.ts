@@ -114,7 +114,7 @@ export class Server {
     if (model === undefined || Server.isVictoryPointsVisible(game, 'self')) {
       return model;
     }
-    return {...model, vpBreakdown: new VictoryPointsBreakdownBuilder().build(), vpByGeneration: [], mcVP: undefined};
+    return {...model, vpBreakdown: new VictoryPointsBreakdownBuilder().build(), vpByGeneration: []};
   }
 
   public static getPlayerModel(player: IPlayer): PlayerViewModel {
