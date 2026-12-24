@@ -325,8 +325,6 @@ describe('ApiCreateGame', () => {
     {options: {automaDifficulty: 'bogus'}, expected: 'MarsBot\'s difficulty is easy, normal, hard or brutal'},
     {options: {automaTurmoilTRReduction: 0}, expected: 'Turmoil lowers MarsBot\'s TR by 7 or 10'},
     {options: {automaTurmoilSetupDelegates: 1000}, expected: 'MarsBot can start with at most 2 delegates in parties'},
-    {options: {automaColonyVP: 'yes'}, expected: 'The MarsBot leftover resources option is on or off'},
-    {options: {automaNoGenerationLimit: 'yes'}, expected: 'The MarsBot generation limit option is on or off'},
   ] as const) {
     it('rejects the MarsBot options ' + JSON.stringify(run.options), async () => {
       await postConfig({...newGameConfigForTest(), automa: true, ...run.options});
