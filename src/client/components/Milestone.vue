@@ -35,7 +35,7 @@
 
 import {defineComponent} from 'vue';
 import {ClaimedMilestoneModel, MilestoneScore} from '@/common/models/ClaimedMilestoneModel';
-import {getMilestone} from '@/client/MilestoneAwardManifest';
+import {getAutomaRule, getMilestone} from '@/client/MilestoneAwardManifest';
 import {playerSymbol} from '@/client/utils/playerSymbol';
 import {Color} from '@/common/Color';
 import {BoardName} from '@/common/boards/BoardName';
@@ -115,9 +115,7 @@ export default defineComponent({
       return getMilestone(this.milestone.name).description;
     },
     automaRule(): string | undefined {
-      const milestone = getMilestone(this.milestone.name);
-      const mapRule = this.automaMapSet === undefined ? undefined : milestone.automaMapDescriptions?.[this.automaMapSet];
-      return mapRule ?? milestone.automaDescription;
+      return getAutomaRule(getMilestone(this.milestone.name), this.automaMapSet);
     },
   },
 });
