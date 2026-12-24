@@ -235,6 +235,11 @@ export class MarsBot implements IMarsBot {
     }
   }
 
+  /** The floaters the bot can spend, in its floater pool or in Titan storage. */
+  public get storedFloaters(): number {
+    return this.usesTitanStorageForFloaters() ? this.shippingBoard.get(ColonyName.TITAN) : this.floaters;
+  }
+
   public addFloaters(count: number): void {
     if (this.usesTitanStorageForFloaters()) {
       this.shippingBoard.add(ColonyName.TITAN, count);
@@ -244,13 +249,11 @@ export class MarsBot implements IMarsBot {
   }
 
   public spendFloaters(count: number): void {
-    const titan = this.usesTitanStorageForFloaters();
-    const stored = titan ? this.shippingBoard.get(ColonyName.TITAN) : this.floaters;
-    if (count > stored) {
-      throw new Error(`MarsBot spends ${count} floaters but has ${stored}`);
+    if (count > this.storedFloaters) {
+      throw new Error(`MarsBot spends ${count} floaters but has ${this.storedFloaters}`);
     }
-    if (titan) {
-      this.shippingBoard.storage.set(ColonyName.TITAN, stored - count);
+    if (this.usesTitanStorageForFloaters()) {
+      this.shippingBoard.storage.set(ColonyName.TITAN, this.storedFloaters - count);
     } else {
       this.floaters -= count;
     }
