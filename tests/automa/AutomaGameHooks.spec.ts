@@ -144,6 +144,7 @@ describe('AutomaGameHooks', () => {
     // MarsBot took the last turn of generation 1, so it is the active player of the save the research phase starts with.
     expect(saved.phase).eq(Phase.RESEARCH);
     expect(saved.activePlayer).eq(marsBot.player.id);
+    expect(game.automaHooks!.getFirstPlayerForActionPhase()).eq(marsBot.player);
 
     const loadedHooks = Game.deserialize(saved).automaHooks!;
 
@@ -155,7 +156,7 @@ describe('AutomaGameHooks', () => {
     {automaCorpOption: false, expected: {corp: undefined, excluded: []}},
     {automaCorpOption: true, expected: {corp: CardName.ECOLINE, excluded: [CardName.CREDICOR]}},
   ]) {
-    it('gives MarsBot a corporation other than the human\'s, only with the option, ' + JSON.stringify(run), () => {
+    it("gives MarsBot a corporation other than the human's, only with the option, " + JSON.stringify(run), () => {
       const excluded = newCorpGame(CardName.ECOLINE, {automaCorpOption: run.automaCorpOption});
 
       skipResearch();
@@ -164,7 +165,7 @@ describe('AutomaGameHooks', () => {
     });
   }
 
-  it('resolves the corp\'s box before the action phase, across a reload and into the next generation', () => {
+  it("resolves the corp's box before the action phase, across a reload and into the next generation", () => {
     newCorpGame(CardName.ECOLINE, {automaCorpOption: true});
     let saved: SerializedGame | undefined;
     game.save = () => saved ??= game.serialize();
@@ -191,7 +192,7 @@ describe('AutomaGameHooks', () => {
     expect(loadedMarsBot.actionDeck.cards).has.length(4);
   });
 
-  it('resolves a box that is still waiting before MarsBot\'s turn', () => {
+  it("resolves a box that is still waiting before MarsBot's turn", () => {
     marsBot.corp = newCorp(CardName.ECOLINE);
     marsBot.beforeActionPhasePending = true;
     marsBot.takeTurn = () => {};
@@ -201,7 +202,7 @@ describe('AutomaGameHooks', () => {
     expect(actionDeckNames()).includes(BonusCardName.RAPID_SPROUTING);
   });
 
-  it('resolves a box that is still waiting before Head Start\'s actions', () => {
+  it("resolves a box that is still waiting before Head Start's actions", () => {
     marsBot.corp = newCorp(CardName.ECOLINE);
     marsBot.beforeActionPhasePending = true;
     human.popWaitingFor();
@@ -224,7 +225,7 @@ describe('AutomaGameHooks', () => {
     expect(marsBot.floaters).eq(1);
   });
 
-  it('tells the corp about the human\'s card', () => {
+  it("tells the corp about the human's card", () => {
     marsBot.corp = newCorp(CardName.SATURN_SYSTEMS);
 
     human.playCard(definedOrThrow(newProjectCard(CardName.IO_MINING_INDUSTRIES)));
@@ -297,7 +298,7 @@ describe('AutomaGameHooks', () => {
     skipResearch();
     endTurn(/* pass= */ true);
 
-    expect(marsBot.vpByGeneration).deep.eq([20]);
+    expect(marsBot.player.victoryPointsByGeneration).deep.eq([20]);
   });
 
   /** Terraforms Mars, with MarsBot out of cards and about to reach a greenery. */
@@ -310,12 +311,12 @@ describe('AutomaGameHooks', () => {
   }
 
   for (const run of [
-    {goesFirst: false, expected: {whenAsked: 0, atTheEnd: 1}},
-    {goesFirst: true, expected: {whenAsked: 1, atTheEnd: 1}},
+    {generation: 1, expected: {whenAsked: 0, atTheEnd: 1}},
+    {generation: 2, expected: {whenAsked: 1, atTheEnd: 1}},
   ] as const) {
     it('places the final greeneries in turn order, once, ' + JSON.stringify(run), () => {
       finishTerraforming();
-      marsBot.goesFirst = run.goesFirst;
+      game.generation = run.generation;
       human.plants = human.plantsNeededForGreenery;
       skipResearch();
 
@@ -327,17 +328,17 @@ describe('AutomaGameHooks', () => {
 
       expect({whenAsked, atTheEnd: greeneries()}).deep.eq(run.expected);
       expect(game.phase).eq(Phase.END);
-      expect(game.generation).eq(1);
+      expect(game.generation).eq(run.generation);
     });
   }
 
   for (const run of [
-    {goesFirst: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
-    {goesFirst: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+    {generation: 1, expected: {phase: Phase.END, canPlaceGreenery: false}},
+    {generation: 2, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
   ] as const) {
     it("gives the human what MarsBot's final greenery earns them, " + JSON.stringify(run), () => {
       finishTerraforming();
-      marsBot.goesFirst = run.goesFirst;
+      game.generation = run.generation;
       human.playedCards.push(new Philares());
       const [space] = game.board.getAvailableSpacesOnLand(human);
       game.simpleAddTile(human, space, {tileType: TileType.CITY});
