@@ -117,9 +117,7 @@ export class AutomaGameHooks {
     const isBrutal = this.marsBot.difficulty === 'brutal';
     const canSpend = this.canSpendFloatersForExtraCard();
     if (canSpend && !isBrutal) {
-      this.marsBot.spendFloaters(5);
-      this.game.log('MarsBot spends 5 floaters to keep 4th drafted card');
-      corp?.onFloatersSpentForExtraCard?.(this.marsBot);
+      this.spendFloatersForCard('MarsBot spends 5 floaters to keep 4th drafted card');
     }
     if (isBrutal || canSpend) {
       actionDeck.buildResearchDeckFromDraft(drafted);
@@ -129,10 +127,8 @@ export class AutomaGameHooks {
       actionDeck.buildResearchDeckFromDraft(kept);
     }
     if (canSpend && isBrutal) {
-      this.marsBot.spendFloaters(5);
       this.marsBot.drawProjectCardsToActionDeck(1);
-      this.game.log('MarsBot (Brutal) spends 5 floaters for a 5th card');
-      corp?.onFloatersSpentForExtraCard?.(this.marsBot);
+      this.spendFloatersForCard('MarsBot (Brutal) spends 5 floaters for a 5th card');
     }
   }
 
@@ -161,11 +157,16 @@ export class AutomaGameHooks {
     if (!this.canSpendFloatersForExtraCard()) {
       return;
     }
-    this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.game.log(this.game.gameOptions.expansions.venus ?
+    this.spendFloatersForCard(this.game.gameOptions.expansions.venus ?
       'MarsBot spends 5 floaters for an extra card' :
       'MarsBot spends 5 Titan floaters for an extra card');
+  }
+
+  /** Spends the 5 floaters an extra card costs, logs `message` and tells MarsBot's corporation. */
+  private spendFloatersForCard(message: string): void {
+    this.marsBot.spendFloaters(5);
+    this.game.log(message);
     this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
   }
 
