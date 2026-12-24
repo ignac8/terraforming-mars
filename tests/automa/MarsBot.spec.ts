@@ -423,6 +423,29 @@ describe('MarsBot', () => {
     });
   }
 
+  // The count starts at 1 on the first option and wraps around. A cost of 0 picks the last one.
+  for (const run of [
+    {cost: 1, expected: 'a'},
+    {cost: 3, expected: 'c'},
+    {cost: 4, expected: 'a'},
+    {cost: 26, expected: 'b'},
+    {cost: 0, expected: 'c'},
+  ] as const) {
+    it('breakTie ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot();
+      marsBot.game.projectDeck.drawPile.push(fakeCard({cost: run.cost}));
+
+      expect(marsBot.breakTie(['a', 'b', 'c'])).eq(run.expected);
+    });
+  }
+
+  it('breakTie picks an option when no project card is left', () => {
+    const marsBot = newMarsBot();
+    marsBot.game.projectDeck.drawPile = [];
+    marsBot.game.projectDeck.discardPile = [];
+
+    expect(marsBot.breakTie(['a', 'b', 'c'])).is.oneOf(['a', 'b', 'c']);
+  });
   for (const run of [
     {difficulty: 'easy', expected: 3},
     {difficulty: 'normal', expected: 5},
@@ -492,7 +515,8 @@ describe('MarsBot', () => {
     marsBot.megacredits = 16;
     game.playerIsFinishedTakingActions = () => {};
     marsBot.takeTurn();
-    const reloaded = new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0), /* restoring= */ true);
+    expect(game.claimedMilestones).has.length(2);
+    const reloaded = new MarsBot(game, THARSIS_MARSBOT_BOARD, /* restoring= */ true);
     reloaded.restoreState(marsBot.serialize());
 
     reloaded.takeTurn();
@@ -550,28 +574,4 @@ describe('MarsBot', () => {
       expect(marsBot.megacredits).eq(run.expected);
     });
   }
-
-  // The count starts at 1 on the first option and wraps around. A cost of 0 picks the last one.
-  for (const run of [
-    {cost: 1, expected: 'a'},
-    {cost: 3, expected: 'c'},
-    {cost: 4, expected: 'a'},
-    {cost: 26, expected: 'b'},
-    {cost: 0, expected: 'c'},
-  ] as const) {
-    it('breakTie ' + JSON.stringify(run), () => {
-      const marsBot = newMarsBot();
-      marsBot.game.projectDeck.drawPile.push(fakeCard({cost: run.cost}));
-
-      expect(marsBot.breakTie(['a', 'b', 'c'])).eq(run.expected);
-    });
-  }
-
-  it('breakTie picks an option when no project card is left', () => {
-    const marsBot = newMarsBot();
-    marsBot.game.projectDeck.drawPile = [];
-    marsBot.game.projectDeck.discardPile = [];
-
-    expect(marsBot.breakTie(['a', 'b', 'c'])).is.oneOf(['a', 'b', 'c']);
-  });
 });
