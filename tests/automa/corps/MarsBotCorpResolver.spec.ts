@@ -3,7 +3,6 @@ import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {Phase} from '@/common/Phase';
-import {SeededRandom} from '@/common/utils/Random';
 import {definedOrThrow} from '@/common/utils/utils';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
@@ -31,7 +30,7 @@ import {setTrack} from '../FakeMarsBot';
 describe('MarsBotCorpResolver', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
     const [game] = testGame(1, {automa: true, ...options});
-    return new MarsBot(game, THARSIS_MARSBOT_BOARD, new SeededRandom(0));
+    return new MarsBot(game, THARSIS_MARSBOT_BOARD);
   }
 
   function newCorp(name: CardName): MarsBotCorp {
@@ -61,7 +60,7 @@ describe('MarsBotCorpResolver', () => {
     expect(marsBot.marsBotBoard.tracks[TRACK.event].position).eq(2);
   });
 
-  it('shows the starting tags to the player\'s cards', () => {
+  it("shows the starting tags to the player's cards", () => {
     const marsBot = newMarsBot({expansions: {venus: true}});
     marsBot.humanPlayer.playedCards.push(new Splice());
     const megaCredits = marsBot.humanPlayer.megaCredits;
@@ -164,7 +163,7 @@ describe('MarsBotCorpResolver', () => {
     expect(marsBot.game.getTemperature()).eq(-30);
   });
 
-  it('adds the corp\'s bonus to its award score', () => {
+  it("adds the corp's bonus to its award score", () => {
     const marsBot = newMarsBot();
     marsBot.setCorpAndSetup(new NirgalEnterprisesMarsBot());
 
@@ -175,12 +174,12 @@ describe('MarsBotCorpResolver', () => {
     {corp: CardName.ECOLINE, bonusCard: BonusCardName.RAPID_SPROUTING, expected: {discarded: [], partyPolitics: true}},
     {corp: CardName.SEPTUM_TRIBUS, bonusCard: BonusCardName.GRAY_EMINENCE, expected: {discarded: [], partyPolitics: false}},
   ] as const) {
-    it('treats the corp\'s bonus card as an action deck card, ' + JSON.stringify(run), () => {
+    it("treats the corp's bonus card as an action deck card, " + JSON.stringify(run), () => {
       const marsBot = newMarsBot({expansions: {turmoil: true}});
       marsBot.setCorpAndSetup(newCorp(run.corp));
 
       marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(run.bonusCard));
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
 
       expect({
         discarded: marsBot.bonusDeck.discardPile.map((card) => card.name),
@@ -193,6 +192,7 @@ describe('MarsBotCorpResolver', () => {
     const saved = newMarsBot();
     saved.setCorpAndSetup(new HelionMarsBot());
     advance(saved, TRACK.earth, 3); // a black cube on space 3
+    expect(saved.game.getTemperature()).eq(-28);
     const marsBot = newMarsBot();
 
     marsBot.restoreState(saved.serialize());
@@ -202,9 +202,10 @@ describe('MarsBotCorpResolver', () => {
     expect(marsBot.game.getTemperature()).eq(-28);
   });
 
-  it('restores Lakefront Resorts\' ocean bonus', () => {
+  it("restores Lakefront Resorts' ocean bonus", () => {
     const saved = newMarsBot();
     saved.setCorpAndSetup(new LakefrontResortsMarsBot());
+    expect(saved.player.oceanBonus).eq(3);
     const marsBot = newMarsBot();
 
     marsBot.restoreState(saved.serialize());

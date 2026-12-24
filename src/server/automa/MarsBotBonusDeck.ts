@@ -8,7 +8,7 @@ import {newProjectCard} from '@/server/createCard';
 import {Deck} from '../cards/Deck';
 import {SerializedDeck} from '../cards/SerializedDeck';
 import {Random} from '../../common/utils/Random';
-import {inplaceRemove} from '../../common/utils/utils';
+import {inplaceRemoveIf} from '../../common/utils/utils';
 
 /** The bonus cards in the base game deck (B01-B08), before any expansion swaps some out. */
 export const BASE_BONUS_CARDS: ReadonlyArray<BonusCardName> = [
@@ -91,6 +91,21 @@ export class MarsBotBonusDeck extends Deck<MarsBotBonusDeckCard, BonusCardName |
     return deck;
   }
 
+  /**
+   * Adds a card to the draw pile and shuffles the draw pile.
+   *
+   * The discard pile stays as it is.
+   */
+  public addAndShuffle(...cards: Array<MarsBotBonusDeckCard>): void {
+    this.drawPile.push(...cards);
+    Deck.shuffle(this.drawPile, this.random);
+  }
+
+  /** Puts a card at the bottom of the draw pile, to be drawn last. */
+  public addToBottom(card: MarsBotBonusDeckCard): void {
+    this.drawPile.unshift(card);
+  }
+
   public static deserialize(d: SerializedDeck<BonusCardName | CardName>, random: Random): MarsBotBonusDeck {
     const deck = d.drawPile.map(deserializeCard);
     const discarded = d.discardPile.map(deserializeCard);
@@ -102,15 +117,8 @@ export class MarsBotBonusDeck extends Deck<MarsBotBonusDeckCard, BonusCardName |
    *
    * Returns the card, or undefined when neither pile holds it.
    */
-  public findAndRemove(bonusCardName: BonusCardName): MarsBotBonusCard | undefined {
-    for (const pile of [this.drawPile, this.discardPile]) {
-      const card = pile.find((bonusDeckCard): bonusDeckCard is MarsBotBonusCard => bonusDeckCard instanceof MarsBotBonusCard && bonusDeckCard.name === bonusCardName);
-      if (card !== undefined) {
-        inplaceRemove(pile, card);
-        return card;
-      }
-    }
-    return undefined;
+  public findAndRemove(bonusCardName: BonusCardName): MarsBotBonusDeckCard | undefined {
+    return inplaceRemoveIf(this.drawPile, (card) => card.name === bonusCardName) ?? this.removeFromDiscardPile(bonusCardName);
   }
 
   /** Removes the bonus card `bonusCardName` from both piles. */
