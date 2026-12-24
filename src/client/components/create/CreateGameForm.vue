@@ -898,17 +898,8 @@ export default defineComponent({
     /** The Difficulty dropdown. It reads Easiest or Hardest only while every MarsBot setting still matches that preset. */
     automaDifficultyChoice: {
       get(): AutomaDifficultyChoice {
-        const current: MarsBotSettings = {
-          automaDifficulty: this.automaDifficulty,
-          automaCorpOption: this.automaCorpOption,
-          automaNoGenerationLimit: this.automaNoGenerationLimit,
-          automaFinalGreeneryNoCorpEffects: this.automaFinalGreeneryNoCorpEffects,
-          automaColonyVP: this.automaColonyVP,
-          automaTurmoilTRReduction: this.automaTurmoilTRReduction,
-          automaTurmoilSetupDelegates: this.automaTurmoilSetupDelegates,
-        };
         const preset = (['easiest', 'hardest'] as const).find((name) =>
-          (Object.keys(current) as Array<keyof MarsBotSettings>).every((key) => current[key] === MARSBOT_PRESETS[name][key]));
+          (Object.keys(MARSBOT_PRESETS[name]) as Array<keyof MarsBotSettings>).every((key) => this[key] === MARSBOT_PRESETS[name][key]));
         return preset ?? this.automaDifficulty;
       },
       set(choice: AutomaDifficultyChoice) {
