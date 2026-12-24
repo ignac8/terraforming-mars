@@ -3,7 +3,6 @@ import {Phase} from '@/common/Phase';
 import {Resource} from '@/common/Resource';
 import {TileType} from '@/common/TileType';
 import {PlayerId} from '@/common/Types';
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
@@ -518,8 +517,7 @@ export class AutomaGameHooks {
    * Amazonis Planitia adds two. A game without a generation limit goes on after it.
    */
   public lastSoloGeneration(): number {
-    const {expansions, boardName} = this.game.gameOptions;
-    return getAutomaMaxGeneration(expansions.prelude, boardName);
+    return this.marsBot.maxGeneration;
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */

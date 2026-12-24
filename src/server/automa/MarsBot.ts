@@ -207,16 +207,25 @@ export class MarsBot implements IMarsBot {
   }
 
   /**
+   * The generation the game can't go past. The bot wins when it starts (rulebook A, p.10).
+   *
+   * Amazonis Planitia adds two. A game without a generation limit goes on after it.
+   */
+  public get maxGeneration(): number {
+    const {expansions, boardName} = this.game.gameOptions;
+    return getAutomaMaxGeneration(expansions.prelude, boardName);
+  }
+
+  /**
    * True once the game reaches its generation limit, which wins it for the bot.
    *
    * The limit is 20, or 18 with Prelude, and two more on Amazonis Planitia. Without one the bot never wins this way.
    */
   public isInstantWin(): boolean {
-    const gameOptions = this.game.gameOptions;
-    if (gameOptions.automaNoGenerationLimit) {
+    if (this.game.gameOptions.automaNoGenerationLimit) {
       return false;
     }
-    return this.game.generation >= getAutomaMaxGeneration(gameOptions.expansions.prelude, gameOptions.boardName);
+    return this.game.generation >= this.maxGeneration;
   }
 
   public get destroyedBonusCards(): number {
