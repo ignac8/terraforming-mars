@@ -8,12 +8,8 @@ import type {MarsBot} from '@/server/automa/MarsBot';
 export class MarsBotCorpResolver {
   private constructor() {}
 
-  /** Sets up `corp` for `marsBot`: places its track cubes, runs its setup box, then resolves its starting tags. */
+  /** Sets up `corp` for `marsBot`: runs its setup box, then resolves its starting tags. */
   public static setupCorp(corp: MarsBotCorp, marsBot: MarsBot): void {
-    for (const cube of MarsBotCorpTrackCubes.onBoard(corp, marsBot.marsBotBoard)) {
-      marsBot.trackCubePositions.set(MarsBotCorpTrackCubes.key(cube.trackIndex, cube.position), cube);
-    }
-
     // The Setup box resolves before the starting tags (rulebook B, p.1)
     corp.setup?.(marsBot);
 
@@ -43,16 +39,21 @@ export class MarsBotCorpResolver {
    * Returns true when the cube replaced the icon printed on that space, so the caller leaves the icon unresolved.
    */
   public static onTrackAdvanced(marsBot: MarsBot, trackIndex: number, position: number): boolean {
-    const key = MarsBotCorpTrackCubes.key(trackIndex, position);
-    const cube = marsBot.trackCubePositions.get(key);
+    const corp = marsBot.corp;
+    if (corp === undefined) {
+      return false;
+    }
+    const cubes = MarsBotCorpTrackCubes.onBoard(corp, marsBot.marsBotBoard);
+    const cube = cubes.find((c) => c.trackIndex === trackIndex && c.position === position);
     if (cube === undefined) {
       return false;
     }
+    const key = MarsBotCorpTrackCubes.key(trackIndex, position);
     const firstVisit = !marsBot.triggeredCubePositions.has(key);
     marsBot.triggeredCubePositions.add(key);
-    if (!firstVisit && marsBot.corp?.trackCubesTriggerEveryAdvance !== true) {
+    if (!firstVisit && corp.trackCubesTriggerEveryAdvance !== true) {
       return false;
     }
-    return marsBot.corp?.onTrackCubeTrigger?.(marsBot, trackIndex, position, cube.cubeType) === true;
+    return corp.onTrackCubeTrigger?.(marsBot, trackIndex, position, cube.cubeType) === true;
   }
 }
