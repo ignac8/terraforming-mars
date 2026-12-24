@@ -9,8 +9,11 @@ import {FundedAward} from '../awards/FundedAward';
 import {AwardScorer} from '../awards/AwardScorer';
 import {CardName} from '../../common/cards/CardName';
 import {AWARD_DETAIL_MESSAGE} from '../../common/game/VictoryPointsBreakdown';
+import {IMarsBot} from '../automa/IMarsBot';
+import {MarsBotScoring} from '../automa/MarsBotScoring';
 
-export function calculateVictoryPoints(player: IPlayer) {
+/** Calculates the VP `player` has. For MarsBot's player, `marsBot` scores what has its own rules. */
+export function calculateVictoryPoints(player: IPlayer, marsBot?: IMarsBot) {
   const builder = new VictoryPointsBreakdownBuilder();
 
   // Victory points from cards
@@ -38,7 +41,11 @@ export function calculateVictoryPoints(player: IPlayer) {
   builder.setVictoryPoints('terraformRating', player.terraformRating);
 
   // Victory points from awards
-  giveAwards(player, builder);
+  if (marsBot === undefined) {
+    giveAwards(player, builder);
+  } else {
+    new MarsBotScoring(marsBot).score(builder);
+  }
 
   // Victory points from milestones
   for (const milestone of player.game.claimedMilestones) {
