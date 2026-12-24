@@ -55,17 +55,9 @@ export class MarsBotActionDeck {
   public buildInitial(draftedCards?: ReadonlyArray<IProjectCard>): void {
     const game = this.marsBot.game;
     const numProjectCards = this.projectCardsPerGeneration() + (game.gameOptions.expansions.prelude ? 3 : 0);
-    const deck: Array<ActionDeckCard> = draftedCards === undefined ?
+    this.build(draftedCards === undefined ?
       game.projectDeck.drawN(game, numProjectCards) :
-      this.keepFirst(draftedCards, numProjectCards);
-    const bonusCard = this.marsBot.bonusDeck.draw(game);
-    if (bonusCard) {
-      deck.push(bonusCard);
-    }
-    this.addGovernmentIntervention(deck);
-    this.addPartyPolitics(deck);
-    inplaceShuffle(deck, game.rng);
-    this.cards = deck;
+      this.keepFirst(draftedCards, numProjectCards));
   }
 
   /** Returns the first `count` cards MarsBot drafted before generation 1, and discards the others. */
@@ -82,57 +74,39 @@ export class MarsBotActionDeck {
     return this.marsBot.difficulty === 'brutal' ? 4 : 3;
   }
 
-  /** Adds Government Intervention (B16) to `deck` when Venus Next is in play. */
-  private addGovernmentIntervention(deck: Array<ActionDeckCard>): void {
-    if (this.marsBot.game.gameOptions.expansions.venus) {
+  /**
+   * Builds the action deck from `projectCards`, the top card of the bonus deck, and the cards that
+   * come back every generation with the expansions in play.
+   */
+  private build(projectCards: ReadonlyArray<IProjectCard>): void {
+    const game = this.marsBot.game;
+    const expansions = game.gameOptions.expansions;
+    const deck: Array<ActionDeckCard> = [...projectCards];
+    const bonusCard = this.marsBot.bonusDeck.draw(game);
+    if (bonusCard !== undefined) {
+      deck.push(bonusCard);
+    }
+    if (expansions.venus) {
       deck.push(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
     }
-  }
-
-  /** Adds Party Politics (B21) to `deck` with Turmoil, unless the corp puts its own card in its place (rulebook C, p.6). */
-  private addPartyPolitics(deck: Array<ActionDeckCard>): void {
-    if (!this.marsBot.game.gameOptions.expansions.turmoil) {
-      return;
+    if (expansions.turmoil && !this.marsBot.replacesPartyPolitics) {
+      deck.push(MarsBotBonusCards.create(BonusCardName.PARTY_POLITICS));
     }
-    if (this.marsBot.replacesPartyPolitics) {
-      return;
+    // Shipping Lines joins after generation 1, and Extended Shipping Lines with the 2nd Trade Fleet (rulebook C, p.4 and p.6)
+    if (expansions.colonies && game.generation > 1) {
+      deck.push(MarsBotBonusCards.create(BonusCardName.SHIPPING_LINES));
+      if (this.marsBot.player.colonies.getFleetSize() > 1) {
+        deck.push(MarsBotBonusCards.create(BonusCardName.EXTENDED_SHIPPING_LINES));
+      }
     }
-    deck.push(MarsBotBonusCards.create(BonusCardName.PARTY_POLITICS));
-  }
-
-  /**
-   * Adds Shipping Lines (B19) to `deck` with Colonies after generation 1 (rulebook C, p.4).
-   *
-   * Extended Shipping Lines (B20) comes with it once the 2nd Trade Fleet is unlocked (rulebook C, p.4 and p.6).
-   */
-  private addShippingLines(deck: Array<ActionDeckCard>): void {
-    if (!this.marsBot.game.gameOptions.expansions.colonies) {
-      return;
-    }
-    if (this.marsBot.game.generation <= 1) {
-      return;
-    }
-    deck.push(MarsBotBonusCards.create(BonusCardName.SHIPPING_LINES));
-    if (this.marsBot.player.colonies.getFleetSize() > 1) {
-      deck.push(MarsBotBonusCards.create(BonusCardName.EXTENDED_SHIPPING_LINES));
-    }
+    inplaceShuffle(deck, game.rng);
+    this.cards = deck;
   }
 
   /** Builds the action deck for a new generation, without the draft. */
   public buildResearch(): void {
     const game = this.marsBot.game;
-    const deck: Array<ActionDeckCard> = game.projectDeck.drawN(game, this.projectCardsPerGeneration());
-    const bonusCard = this.marsBot.bonusDeck.draw(game);
-    if (bonusCard !== undefined) {
-      deck.push(bonusCard);
-    }
-    this.addGovernmentIntervention(deck);
-    this.addPartyPolitics(deck);
-    this.addShippingLines(deck);
-
-    inplaceShuffle(deck, game.rng);
-    this.cards = deck;
-
+    this.build(game.projectDeck.drawN(game, this.projectCardsPerGeneration()));
     game.log('MarsBot builds action deck with ${0} cards', (b) => b.number(this.cards.length));
   }
 
@@ -152,17 +126,7 @@ export class MarsBotActionDeck {
       }
     }
 
-    const bonusCard = this.marsBot.bonusDeck.draw(game);
-    const deck: Array<ActionDeckCard> = [...draftedCards];
-    if (bonusCard !== undefined) {
-      deck.push(bonusCard);
-    }
-    this.addGovernmentIntervention(deck);
-    this.addPartyPolitics(deck);
-    this.addShippingLines(deck);
-
-    inplaceShuffle(deck, game.rng);
-    this.cards = deck;
+    this.build(draftedCards);
     game.log('MarsBot builds action deck from draft with ${0} cards', (b) => b.number(this.cards.length));
   }
 
