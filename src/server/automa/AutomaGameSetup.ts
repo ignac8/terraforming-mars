@@ -8,6 +8,7 @@ import {CardName} from '@/common/cards/CardName';
 import {EXPANSIONS} from '@/common/cards/GameModule';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {definedOrThrow} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
@@ -115,12 +116,8 @@ export class AutomaGameSetup {
       return;
     }
 
-    const spaceTrack = marsBot.marsBotBoard.tagToTrack[Tag.SPACE];
-    const energyTrack = marsBot.marsBotBoard.tagToTrack[Tag.POWER];
-    if (spaceTrack === undefined || energyTrack === undefined) {
-      return;
-    }
-
+    const spaceTrack = definedOrThrow(marsBot.marsBotBoard.tagToTrack[Tag.SPACE]);
+    const energyTrack = definedOrThrow(marsBot.marsBotBoard.tagToTrack[Tag.POWER]);
     marsBot.colonyCubePositions = new Set([
       MarsBotCorpTrackCubes.key(spaceTrack, 7),
       MarsBotCorpTrackCubes.key(spaceTrack, 10),
