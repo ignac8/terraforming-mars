@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {SpaceType} from '@/common/boards/SpaceType';
 import {Phase} from '@/common/Phase';
+import {BeamFromAThoriumAsteroid} from '@/server/cards/base/BeamFromAThoriumAsteroid';
 import {TileType} from '@/common/TileType';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
@@ -11,6 +12,7 @@ import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {Terraformer} from '@/server/milestones/Terraformer';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {testGame} from '../TestGame';
+import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {fakeMarsBot} from './FakeMarsBot';
 
 /** Builds a fake MarsBot on a 2-player game, scoring each award from `awardValues`. */
@@ -130,4 +132,29 @@ describe('MarsBotScoring', () => {
     expect(vp.victoryPoints).eq(2 + 1 + 4);
     expect(vp.total).eq(20 + 5 + 5 + 2 + 1 + 4);
   });
+
+  for (const run of [
+    {automa: true, expected: {human: ['Turmoil Points', 'Beam From A Thorium Asteroid'], other: ['Turmoil Points', 'M€ to VP']}},
+    {automa: false, expected: {human: ['Beam From A Thorium Asteroid', 'Turmoil Points'], other: ['Turmoil Points']}},
+  ] as const) {
+    it('lists Turmoil points first only in a MarsBot game ' + JSON.stringify(run), () => {
+      const [game, human] = testGame(run.automa ? 1 : 2, {automa: run.automa, expansions: {turmoil: true}});
+      const other = game.playersPlusMarsBot[1];
+      human.playedCards.push(new BeamFromAThoriumAsteroid());
+      const turmoil = Turmoil.getTurmoil(game);
+      turmoil.chairman = human;
+      turmoil.parties[0].partyLeader = other;
+      if (game.automaHooks !== undefined) {
+        game.automaHooks.marsBot.megacredits = 100;
+      }
+      game.phase = Phase.END;
+
+      // MarsBot's own list comes from MarsBot, not from its player
+      const otherVP = (game.automaHooks?.marsBot ?? other).getVictoryPoints();
+      const names = (vp: VictoryPointsBreakdown) => vp.detailsCards.map((detail) => detail.cardName);
+
+      expect(names(human.getVictoryPoints())).deep.eq(run.expected.human);
+      expect(names(otherVP)).deep.eq(run.expected.other);
+    });
+  }
 });
