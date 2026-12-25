@@ -1,4 +1,3 @@
-import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {RecursivePartial} from '@/common/utils/utils';
 import {PublicPlayerModel, PlayerViewModel, ViewModel} from '@/common/models/PlayerModel';
 import {GameModel} from '@/common/models/GameModel';
@@ -10,6 +9,7 @@ import {BoardName} from '@/common/boards/BoardName';
 import {Color} from '@/common/Color';
 import {Resource} from '@/common/Resource';
 import {Tag} from '@/common/cards/Tag';
+import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {Protection} from '@/common/models/PlayerModel';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
 import {PoliticalAgendasModel} from '@/common/models/TurmoilModel';
