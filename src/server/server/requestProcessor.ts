@@ -39,6 +39,7 @@ import {ApiRewindVote} from '../routes/ApiRewindVote';
 import {Reset} from '../routes/Reset';
 import {ServeApp} from '../routes/ServeApp';
 import {ServeAsset} from '../routes/ServeAsset';
+import {ServePage} from '../routes/ServePage';
 import {ServeRulings} from '../routes/ServeRulings';
 import {serverId, statsId} from '../utils/server-ids';
 import {newIpBlocklist} from './IPBlocklist';
@@ -137,6 +138,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_REPLAY_VIEW, ApiReplayView.INSTANCE],
     [paths.API_REWIND, ApiRewind.INSTANCE],
     [paths.API_REWIND_VOTE, ApiRewindVote.INSTANCE],
+    [paths.PROPOSAL, ServePage.PROPOSAL],
     [paths.REPLAY, ServeApp.INSTANCE],
     [paths.RESET, Reset.INSTANCE],
     [paths.RULINGS, ServeRulings.INSTANCE],
