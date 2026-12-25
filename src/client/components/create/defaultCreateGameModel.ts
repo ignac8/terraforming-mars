@@ -67,5 +67,13 @@ export function defaultCreateGameModel(): CreateGameModel {
     startingPreludes: 4,
     preludeDraftVariant: undefined,
     ceosDraftVariant: undefined,
+    automa: false,
+    automaDifficulty: 'normal',
+    automaCorpOption: false,
+    automaTurmoilTRReduction: 10,
+    automaTurmoilSetupDelegates: 0,
+    automaNoGenerationLimit: false,
+    automaColonyVP: false,
+    automaFinalGreeneryNoCorpEffects: false,
   };
 }

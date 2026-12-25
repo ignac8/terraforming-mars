@@ -108,6 +108,15 @@ function validate(config: NewGameConfig): void {
   if (config.automa === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
+  if (![undefined, 7, 10].includes(config.automaTurmoilTRReduction)) {
+    throw RouteError.badRequest('Turmoil lowers MarsBot\'s TR by 7 or 10');
+  }
+  if (![undefined, 0, 1, 2].includes(config.automaTurmoilSetupDelegates)) {
+    throw RouteError.badRequest('MarsBot can start with at most 2 delegates in parties');
+  }
+  if (![undefined, 'easy', 'normal', 'hard', 'brutal'].includes(config.automaDifficulty)) {
+    throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
+  }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
@@ -138,8 +147,13 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa === true,
-    automaCorpOption: false,
+    automaDifficulty: config.automaDifficulty ?? 'normal',
+    automaCorpOption: config.automaCorpOption === true,
+    automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
+    automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
     automaFinalGreeneryNoCorpEffects: config.automaFinalGreeneryNoCorpEffects === true,
+    automaColonyVP: config.automa === true && config.automaColonyVP === true,
+    automaNoGenerationLimit: config.automa === true && config.automaNoGenerationLimit === true,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
