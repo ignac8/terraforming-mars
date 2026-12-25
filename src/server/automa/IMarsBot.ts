@@ -1,4 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '../../common/GlobalParameter';
 import {Tag} from '../../common/cards/Tag';
 import {IGame} from '../IGame';
@@ -26,6 +27,8 @@ export interface IMarsBot {
 
   /** The bot's M€ pool. */
   megacredits: number;
+  /** The game's difficulty level. */
+  readonly difficulty: DifficultyLevel;
   /** The M€ a Failed Action pays at the game's difficulty. */
   readonly failedActionMc: number;
   /** M€ that Government Intervention lets the bot keep. Undefined outside Government Intervention. */
@@ -166,6 +169,13 @@ export interface IMarsBot {
    * True when a corp cube replaced the icon printed on that space, which then stays unresolved.
    */
   triggerTrackCube(trackIndex: number, position: number): boolean;
+  /**
+   * Resolves the colony cube and the 2nd Trade Fleet on space `position` of the track `trackIndex`, which
+   * the bot's track just reached (Colonies).
+   *
+   * These cubes are not the corp's, and they leave the space's icon in play.
+   */
+  triggerColoniesCubes(trackIndex: number, position: number): void;
   /** Tells the bot's corp that space `position` of the track `trackIndex` finished resolving, its icon included. */
   notifyTrackSpaceResolved(trackIndex: number, position: number): void;
   /** Tells the bot's corp that the bot took a Failed Action, after it gained its M€ for it. */

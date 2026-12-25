@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {SpaceType} from '@/common/boards/SpaceType';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {Phase} from '@/common/Phase';
 import {TileType} from '@/common/TileType';
 import {IMarsBot} from '@/server/automa/IMarsBot';
@@ -7,6 +8,10 @@ import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {Banker} from '@/server/awards/Banker';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Space} from '@/server/boards/Space';
+import {Birds} from '@/server/cards/base/Birds';
+import {DustSeals} from '@/server/cards/base/DustSeals';
+import {Mine} from '@/server/cards/base/Mine';
+import {NuclearZone} from '@/server/cards/base/NuclearZone';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {Terraformer} from '@/server/milestones/Terraformer';
 import {Turmoil} from '@/server/turmoil/Turmoil';
@@ -115,6 +120,38 @@ describe('MarsBotScoring', () => {
       game.generation = run.generation;
 
       expect(MarsBotScoring.currentMcPerVP(game)).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {automaColonyVP: true, colonies: true, venus: true, expected: 3},
+    {automaColonyVP: true, colonies: true, venus: false, expected: 3},
+    {automaColonyVP: false, colonies: true, venus: true, expected: undefined},
+    {automaColonyVP: true, colonies: false, venus: true, expected: undefined},
+  ] as const) {
+    it("scores 1 VP for each 2 of MarsBot's leftover resources and floaters with the house rule: " + JSON.stringify(run), () => {
+      const {automaColonyVP, colonies, venus} = run;
+      const [game] = testGame(1, {automa: true, automaColonyVP, expansions: {colonies, venus}});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.shippingBoard.add(ColonyName.CERES, 3);
+      marsBot.addFloaters(4);
+
+      expect(lineVP(marsBot, 'Leftover resources')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', expected: undefined},
+    {difficulty: 'normal', expected: undefined},
+    {difficulty: 'hard', expected: 2},
+    {difficulty: 'brutal', expected: 2},
+  ] as const) {
+    it('scores the played cards with a VP icon that is not negative on Hard and Brutal: ' + JSON.stringify(run), () => {
+      // No icon, a negative one, a fixed one and a per-resource one
+      const playedProjectCards = [new Mine(), new NuclearZone(), new DustSeals(), new Birds()];
+      const {marsBot} = setup({difficulty: run.difficulty, playedProjectCards});
+
+      expect(lineVP(marsBot, 'Card VP (hard mode)')).eq(run.expected);
     });
   }
 

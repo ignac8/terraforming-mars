@@ -16,6 +16,9 @@ import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {Ganymede} from '@/server/colonies/Ganymede';
 import {Luna} from '@/server/colonies/Luna';
+import {Briber} from '@/server/milestones/Briber';
+import {Gardener} from '@/server/milestones/Gardener';
+import {Mayor} from '@/server/milestones/Mayor';
 import {newProjectCard} from '@/server/createCard';
 import {TestGameOptions, testGame} from '../TestGame';
 import {fakeCard, setTemperature} from '../TestingUtils';
@@ -431,6 +434,62 @@ describe('MarsBot', () => {
     });
   }
 
+  for (const run of [
+    {difficulty: 'easy', expected: 3},
+    {difficulty: 'normal', expected: 5},
+    {difficulty: 'hard', expected: 5},
+    {difficulty: 'brutal', expected: 5},
+  ] as const) {
+    it('pays the Failed Action M€ of its difficulty, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+
+      expect(marsBot.failedActionMc).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', expected: -2},
+    {difficulty: 'normal', expected: 3},
+    {difficulty: 'hard', expected: 3},
+    {difficulty: 'brutal', expected: 3},
+  ] as const) {
+    it('lowers its award values on Easy, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+      marsBot.marsBotBoard.tracks[0].position = 3;
+
+      expect(marsBot.awardValue(new Banker())).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', claimed: 1, megacredits: 16, expected: {claimed: 1, megacredits: 16}},
+    {difficulty: 'normal', claimed: 1, megacredits: 16, expected: {claimed: 1, megacredits: 16}},
+    {difficulty: 'hard', claimed: 1, megacredits: 16, expected: {claimed: 3, megacredits: 0}},
+    {difficulty: 'brutal', claimed: 1, megacredits: 16, expected: {claimed: 3, megacredits: 0}},
+    {difficulty: 'hard', claimed: 1, megacredits: 7, expected: {claimed: 1, megacredits: 7}},
+    {difficulty: 'hard', claimed: 0, megacredits: 16, expected: {claimed: 0, megacredits: 16}},
+  ] as const) {
+    it("claims a milestone on each generation's first turn on Hard and Brutal, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+      if (run.claimed === 1) {
+        marsBot.game.claimedMilestones.push({player: marsBot.humanPlayer, milestone: new Gardener()});
+      }
+      // MarsBot meets Terraformer and Mayor
+      marsBot.raiseTR(35 - marsBot.player.terraformRating);
+      marsBot.placeCity();
+      marsBot.placeCity();
+      marsBot.placeCity();
+      marsBot.megacredits = run.megacredits;
+      marsBot.game.playerIsFinishedTakingActions = () => {};
+
+      marsBot.takeTurn();
+      marsBot.game.generation++;
+      marsBot.takeTurn();
+
+      const actual = {claimed: marsBot.game.claimedMilestones.length, megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
   // The count starts at 1 on the first option and wraps around. A cost of 0 picks the last one.
   for (const run of [
     {cost: 1, expected: 'a'},
@@ -453,5 +512,83 @@ describe('MarsBot', () => {
     marsBot.game.projectDeck.discardPile = [];
 
     expect(marsBot.breakTie(['a', 'b', 'c'])).is.oneOf(['a', 'b', 'c']);
+  });
+
+  // Energy is track 4 on Tharsis
+  for (const run of [
+    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, fleetSize: 1}},
+    // With no tile to build on, the Failed Action pays 5 M€ back
+    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, fleetSize: 1}},
+    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, fleetSize: 2}},
+  ] as const) {
+    it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: {colonies: true}});
+      marsBot.colonyCubePositions = new Set(['4:8']);
+      marsBot.megacredits = 10;
+      setTrack(marsBot, Tag.POWER, run.from);
+      if (run.full) {
+        marsBot.game.colonies.forEach((colony) => colony.colonies.push(marsBot.player.id));
+      }
+      const before = botColonyCount(marsBot);
+
+      marsBot.advanceTrack(4);
+
+      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, fleetSize: marsBot.player.colonies.getFleetSize()};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  it('claims no second milestone on the first turn when reloaded in the middle of a generation', () => {
+    const marsBot = newMarsBot({automaDifficulty: 'hard'});
+    const game = marsBot.game;
+    game.claimedMilestones.push({player: marsBot.humanPlayer, milestone: new Gardener()});
+    // MarsBot meets Terraformer and Mayor
+    marsBot.raiseTR(35 - marsBot.player.terraformRating);
+    marsBot.placeCity();
+    marsBot.placeCity();
+    marsBot.placeCity();
+    marsBot.megacredits = 16;
+    game.playerIsFinishedTakingActions = () => {};
+    marsBot.takeTurn();
+    expect(game.claimedMilestones).has.length(2);
+    const reloaded = new MarsBot(game, THARSIS_MARSBOT_BOARD, /* restoring= */ true);
+    reloaded.restoreState(marsBot.serialize());
+
+    reloaded.takeTurn();
+
+    expect(game.claimedMilestones).has.length(2);
+  });
+
+  for (const run of [
+    {megacredits: 19, expected: {claimed: 2, megacredits: 19}},
+    {megacredits: 20, expected: {claimed: 3, megacredits: 0}},
+  ]) {
+    it("pays Briber's 12 M€ on top of the Hard mode 8 M€, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: 'hard'});
+      marsBot.game.milestones = [new Briber()];
+      marsBot.game.claimedMilestones.push(
+        {player: marsBot.humanPlayer, milestone: new Gardener()},
+        {player: marsBot.humanPlayer, milestone: new Mayor()});
+      marsBot.megacredits = run.megacredits;
+      marsBot.game.playerIsFinishedTakingActions = () => {};
+
+      marsBot.takeTurn();
+
+      const actual = {claimed: marsBot.game.claimedMilestones.length, megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  it('builds for a colony cube only the first time the track reaches it', () => {
+    const marsBot = newMarsBot({expansions: {colonies: true}});
+    marsBot.colonyCubePositions = new Set(['4:8']);
+    setTrack(marsBot, Tag.POWER, 7);
+    marsBot.advanceTrack(4);
+    const before = botColonyCount(marsBot);
+    marsBot.marsBotBoard.tracks[4].regress();
+
+    marsBot.advanceTrack(4);
+
+    expect(botColonyCount(marsBot)).eq(before);
   });
 });

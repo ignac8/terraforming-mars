@@ -44,9 +44,13 @@ export class MarsBotActionDeck {
 
   constructor(private readonly marsBot: IMarsBot) {}
 
-  /** The project cards in the first action deck: 3, and 3 more with Prelude, in place of Prelude cards. */
+  /** The project cards in the first action deck: 3, 4 on Brutal, and 3 more with Prelude, in place of Prelude cards. */
   public get numInitialProjectCards(): number {
-    return 3 + (this.marsBot.game.gameOptions.expansions.prelude ? 3 : 0);
+    return this.projectCardsPerGeneration() + (this.marsBot.game.gameOptions.expansions.prelude ? 3 : 0);
+  }
+
+  private projectCardsPerGeneration(): number {
+    return this.marsBot.difficulty === 'brutal' ? 4 : 3;
   }
 
   /** Builds the first action deck, without the initial draft. */
@@ -92,7 +96,7 @@ export class MarsBotActionDeck {
   /** Builds the action deck for a new generation, without the draft. */
   public buildResearchDeck(): void {
     const game = this.marsBot.game;
-    this.build(game.projectDeck.drawN(game, 3));
+    this.build(game.projectDeck.drawN(game, this.projectCardsPerGeneration()));
     game.log('MarsBot builds action deck with ${0} cards', (b) => b.number(this.cards.length));
   }
 

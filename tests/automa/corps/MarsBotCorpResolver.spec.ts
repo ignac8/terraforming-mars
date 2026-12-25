@@ -241,4 +241,34 @@ describe('MarsBotCorpResolver', () => {
       }).deep.eq(run.expected);
     });
   }
+
+  // On Tharsis the colony cubes sit on spaces 7 and 10 of the Space track and 8 of the Energy track, the trade fleet on Energy 9.
+  for (const run of [
+    {corp: CardName.HELION, expected: {corpCubes: ['Energy 9'], colonyCubes: 0, secondTradeFleet: true}},
+    {corp: CardName.THORGATE, expected: {corpCubes: ['Energy 8'], colonyCubes: 0, secondTradeFleet: true}},
+    {corp: CardName.ARIDOR, expected: {corpCubes: [], colonyCubes: 0, secondTradeFleet: true}},
+    {corp: CardName.PALLADIN_SHIPPING, expected: {corpCubes: ['Space 10'], colonyCubes: 0, secondTradeFleet: true}},
+  ] as const) {
+    it('keeps the colony and trade fleet cubes from the corp, ' + run.corp, () => {
+      const [game] = testGame(1, {automa: true, expansions: {colonies: true}});
+      const marsBot = game.automaHooks!.marsBot;
+      const corpCubes: Array<string> = [];
+      const corp = Object.create(newCorp(run.corp));
+      corp.onTrackCubeTrigger = (_: MarsBot, trackIndex: number, position: number) => {
+        corpCubes.push(`${trackIndex === TRACK.space ? 'Space' : 'Energy'} ${position}`);
+        return false;
+      };
+      marsBot.setCorpAndSetup(corp);
+      marsBot.colonyCubePositions = new Set([[TRACK.space, 7], [TRACK.space, 10], [TRACK.power, 8]].map(([track, position]) => `${track}:${position}`));
+      marsBot.triggeredCubePositions.clear();
+      corpCubes.length = 0;
+
+      for (const [tag, position] of [[Tag.SPACE, 7], [Tag.SPACE, 10], [Tag.POWER, 8], [Tag.POWER, 9]] as const) {
+        setTrack(marsBot, tag, position - 1);
+        marsBot.advanceTrack(tag === Tag.SPACE ? TRACK.space : TRACK.power);
+      }
+
+      expect({corpCubes, colonyCubes: marsBot.colonyCubePositions.size, secondTradeFleet: marsBot.player.colonies.getFleetSize() > 1}).deep.eq(run.expected);
+    });
+  }
 });

@@ -108,12 +108,15 @@ export type SerializedAutomaState = {
     /** The cubes the tracks have reached, by `MarsBotCorpTrackCubes.key`. */
     triggeredCubePositions?: Array<string>;
     destroyedBonusCards?: number;
+    firstTurnCheckedGeneration?: number;
     /** The hand MarsBot passes on next in a draft. Absent outside of one. */
     draftHand?: Array<CardName>;
     /** The cards MarsBot has drafted so far. Absent once its action deck is built from them. */
     draftedCards?: Array<CardName>;
     floaters?: number;
     hasSecondTradeFleet?: boolean;
+    /** The colony cubes the tracks haven't reached, by `MarsBotCorpTrackCubes.key`. */
+    colonyCubePositions?: Array<string>;
     markerSpaceIds?: Array<SpaceId>;
     neuralInstanceSpaceId?: SpaceId;
     shippingBoard?: Partial<Record<ColonyName, number>>;

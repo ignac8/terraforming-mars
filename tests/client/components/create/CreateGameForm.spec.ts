@@ -126,7 +126,7 @@ describe('CreateGameForm', () => {
     model.expansions.venus = true;
     await wrapper.vm.$nextTick();
     for (const id of [
-      'venusNext', 'ares', 'themoon', 'WGT',
+      'ares', 'themoon', 'WGT',
       'randomFirstPlayer', 'fastMode', 'requiresVenusTrackCompletion',
     ]) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
