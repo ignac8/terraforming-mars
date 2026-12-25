@@ -134,6 +134,7 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   bannedCards: [],
   includedCards: [],
   boards: [BoardName.THARSIS],
+  cardRebalance: 3,
   seed: 0.40189423667985547,
   seededGame: false,
   solarPhaseOption: false,

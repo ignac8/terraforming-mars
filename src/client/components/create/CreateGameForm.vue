@@ -286,6 +286,18 @@
               <input type="text" name="clonedGamedId" v-model="clonedGameId">
             </div>
 
+            <div class="create-game-subsection-label">
+              <span v-i18n>Card rebalance</span>&nbsp;<a :href="proposalUrl" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+            </div>
+            <div class="create-game-page-column-row create-game-showVP-options">
+              <div v-for="option in CARD_REBALANCE_OPTIONS" :key="option.value">
+                <input type="radio" name="cardRebalance" v-model="cardRebalance" :value="option.value" :id="`cardRebalance-${option.value}-radio`">
+                <label class="label-showVP" :for="`cardRebalance-${option.value}-radio`" :title="$t(option.tooltip)">
+                  <span v-i18n>{{ option.label }}</span>
+                </label>
+              </div>
+            </div>
+
             <div class="create-game-subsection-label" v-i18n>Filter</div>
 
             <input type="checkbox" v-model="showCorporationList" id="customCorps-checkbox" :disabled="expansions.tournament">
@@ -598,6 +610,7 @@ import * as constants from '@/common/constants';
 import {defineComponent, nextTick} from 'vue';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {CardName} from '@/common/cards/CardName';
+import {CardRebalance} from '@/common/cards/CardRebalance';
 import CeosFilter from '@/client/components/create/CeosFilter.vue';
 import {BoardName} from '@/common/boards/BoardName';
 import BoardSelector from '@/client/components/create/BoardSelector.vue';
@@ -627,7 +640,7 @@ import {defaultCreateGameModel} from './defaultCreateGameModel';
 import {createGameSettingsStorage} from './createGameSettingsStorage';
 import {getColony} from '@/client/colonies/ClientColonyManifest';
 import {getAward, getMilestone} from '@/client/MilestoneAwardManifest';
-import {RULEBOOK_URLS, WIKI_URLS} from '@/client/utils/WikiLinks';
+import {proposalUrl, RULEBOOK_URLS, WIKI_URLS} from '@/client/utils/WikiLinks';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
 import {validateNewGameConfig, validationDetails, ValidationErrors} from '@/common/game/validateNewGameConfig';
@@ -651,6 +664,13 @@ type FormModel = {
   /** True when this server has Require Login turned on. */
   requireLoginEnabled: boolean;
 };
+
+const CARD_REBALANCE_OPTIONS: ReadonlyArray<{value: CardRebalance, label: string, tooltip: string}> = [
+  {value: 0, label: 'Off', tooltip: 'Every card is as printed.'},
+  {value: 1, label: '1', tooltip: 'Only the most important changes to the costs and texts of project cards.'},
+  {value: 2, label: '2', tooltip: 'The most important changes and the next group.'},
+  {value: 3, label: '3', tooltip: 'All proposed changes.'},
+];
 
 const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
 
@@ -817,6 +837,7 @@ export default defineComponent({
         bannedCards: this.bannedCards,
         includedCards: this.includedCards,
         boards: this.boards,
+        cardRebalance: this.cardRebalance,
         seed: this.seed,
         solarPhaseOption: this.solarPhaseOption,
         aresExtremeVariant: this.aresExtremeVariant,
@@ -869,6 +890,10 @@ export default defineComponent({
         const value = this.validationErrors[key];
         return validationDetails[key].blocking && (Array.isArray(value) ? value.length > 0 : Boolean(value));
       });
+    },
+    proposalUrl,
+    CARD_REBALANCE_OPTIONS(): typeof CARD_REBALANCE_OPTIONS {
+      return CARD_REBALANCE_OPTIONS;
     },
     typedRefs(): Refs {
       return this.$refs as Refs;

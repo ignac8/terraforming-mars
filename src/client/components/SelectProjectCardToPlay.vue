@@ -9,15 +9,15 @@
     </template>
     <template v-if="card !== undefined && card.additionalProjectCosts">
       <div v-if="card.additionalProjectCosts.aeronGenomicsResources" class="card-warning"
-        v-i18n="[$t(card.name), card.additionalProjectCosts.aeronGenomicsResources, 'animals', $t(CardName.AERON_GENOMICS)]"
+        v-i18n="[$t(printedCardName(card.name)), card.additionalProjectCosts.aeronGenomicsResources, 'animals', $t(CardName.AERON_GENOMICS)]"
       >
         Playing ${0} consumes ${1} ${2} from ${3}
       </div>
       <div v-if="card.additionalProjectCosts.thinkTankResources" class="card-warning"
-        v-i18n="[$t(card.name), card.additionalProjectCosts.thinkTankResources, 'data', $t(CardName.THINK_TANK)]">
+        v-i18n="[$t(printedCardName(card.name)), card.additionalProjectCosts.thinkTankResources, 'data', $t(CardName.THINK_TANK)]">
         Playing ${0} consumes ${1} ${2} from ${3}
       </div>
-      <div v-if="card.additionalProjectCosts.redsCost" class="card-warning" v-i18n="[$t(card.name), card.additionalProjectCosts.redsCost, $t('Reds')]">
+      <div v-if="card.additionalProjectCosts.redsCost" class="card-warning" v-i18n="[$t(printedCardName(card.name)), card.additionalProjectCosts.redsCost, $t('Reds')]">
         Playing ${0} will cost ${1} M€ more because ${2} are in power
       </div>
     </template>
@@ -50,6 +50,7 @@ import {PlayerViewModel} from '@/common/models/PlayerModel';
 import {Tag} from '@/common/cards/Tag';
 import {Units} from '@/common/Units';
 import {CardName} from '@/common/cards/CardName';
+import {printedCardName} from '@/common/cards/CardRebalance';
 import {SelectProjectCardToPlayResponse} from '@/common/inputs/InputResponse';
 import WarningsComponent from '@/client/components/WarningsComponent.vue';
 import PaymentForm from '@/client/components/PaymentForm.vue';
@@ -162,6 +163,7 @@ export default defineComponent({
     this.updateAvailableUnits();
   },
   methods: {
+    printedCardName,
     /* Disabled hand cards are shown only in the experimental UI. Standard projects are always shown. */
     isVisible(card: CardModel): boolean {
       return this.experimentalUI || !card.isDisabled || card.standardProjectCanPayWith !== undefined;
