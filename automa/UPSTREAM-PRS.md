@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-24, after #8758 merged and #8892-#8894 opened.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-25, after #8894 merged.
 
 ## Merged
 
@@ -93,6 +93,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-24, after
 | [#8826](https://github.com/terraforming-mars/terraforming-mars/pull/8826) | `marsbot-production`: `MarsBotProduction`, a production loss moves MarsBot's track back (merged 2026-12-24) |
 | [#8827](https://github.com/terraforming-mars/terraforming-mars/pull/8827) | `marsbot-stock`: `MarsBotStock`, M€ only (merged 2026-12-24). Colony storage and the corporation card's plants come with fork #116 and #117 |
 | [#8758](https://github.com/terraforming-mars/terraforming-mars/pull/8758) | `marsbot-reveal-card`: ties go through `marsBot.breakTie` and `discardForCost`, with #8829's proposal folded in (merged 2026-12-24). Automa has the same shape plus the random pick of #8894 |
+| [#8894](https://github.com/terraforming-mars/terraforming-mars/pull/8894) | `marsbot-empty-deck-upstream`: a tie is broken at random when no project card is left (merged 2026-12-25). Was fork #126 |
 
 ## Open
 
@@ -129,7 +130,6 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
 | [#8892](https://github.com/terraforming-mars/terraforming-mars/pull/8892) | `marsbot-overview-row-upstream` | MarsBot's row in the player overview. Was fork #103 | None |
 | [#8893](https://github.com/terraforming-mars/terraforming-mars/pull/8893) | `marsbot-end-screen-upstream` | MarsBot on the end-game screen. Was fork #106 | None |
-| [#8894](https://github.com/terraforming-mars/terraforming-mars/pull/8894) | `marsbot-empty-deck-upstream` | A tie is broken at random when no project card is left. Was fork #126 | None |
 
 ### Held on the fork
 
@@ -194,7 +194,7 @@ Amazonis Planitia (#157, #158) stays on the fork until the user decides otherwis
 | [#135](https://github.com/ignac8/terraforming-mars/pull/135) | `marsbot-goal-greyout` | fork #133 | Grey out the goals MarsBot can't play in the goal popup |
 | [#136](https://github.com/ignac8/terraforming-mars/pull/136) | `marsbot-goal-filter` | fork #134, fork #135, fork #132 | Choose milestones and awards for a MarsBot game in the form |
 | [#137](https://github.com/ignac8/terraforming-mars/pull/137) | `marsbot-goal-rules` | fork #133 | Show MarsBot's own rule on each milestone and award |
-| [#138](https://github.com/ignac8/terraforming-mars/pull/138) | `marsbot-no-generation-limit` | fork #115, #8894 | Add an option to play on past MarsBot's generation limit |
+| [#138](https://github.com/ignac8/terraforming-mars/pull/138) | `marsbot-no-generation-limit` | fork #115 | Add an option to play on past MarsBot's generation limit |
 | [#139](https://github.com/ignac8/terraforming-mars/pull/139) | `marsbot-venus-on` | fork #110, fork #115 | Let MarsBot games use Venus Next |
 | [#140](https://github.com/ignac8/terraforming-mars/pull/140) | `marsbot-final-greenery` | fork #120 | Add an option to skip corporation cubes on MarsBot's final greeneries |
 | [#141](https://github.com/ignac8/terraforming-mars/pull/141) | `marsbot-leftover-vp` | fork #114, fork #139 | Add an option to score MarsBot's leftover floaters and colony resources |
@@ -204,7 +204,7 @@ Amazonis Planitia (#157, #158) stays on the fork until the user decides otherwis
 | [#150](https://github.com/ignac8/terraforming-mars/pull/150) | `marsbot-difficulty-corp` | fork #120, fork #105 | Apply MarsBot's difficulty to its corporations |
 | [#151](https://github.com/ignac8/terraforming-mars/pull/151) | `marsbot-difficulty-badge` | fork #129, fork #146, #8893 | Show MarsBot's difficulty next to its name |
 | [#152](https://github.com/ignac8/terraforming-mars/pull/152) | `marsbot-setup-details` | fork #131, fork #140, fork #141, fork #130, fork #146, fork #138 | Show MarsBot's house rules in the game's setup details |
-| [#153](https://github.com/ignac8/terraforming-mars/pull/153) | `marsbot-form-options` | fork #132, fork #146, fork #121, fork #144, fork #140, fork #141, fork #138, #8894 | Add MarsBot's options to the create-game form |
+| [#153](https://github.com/ignac8/terraforming-mars/pull/153) | `marsbot-form-options` | fork #132, fork #146, fork #121, fork #144, fork #140, fork #141, fork #138 | Add MarsBot's options to the create-game form |
 | [#154](https://github.com/ignac8/terraforming-mars/pull/154) | `marsbot-corp-floaters` | fork #120, fork #141 | Tell MarsBot's corporation when floaters buy a card |
 | [#155](https://github.com/ignac8/terraforming-mars/pull/155) | `marsbot-draft-priority` | fork #108, fork #120 | Draft by MarsBot's corporation priority |
 | [#156](https://github.com/ignac8/terraforming-mars/pull/156) | `marsbot-draft-initial` | fork #136, fork #121, fork #155, fork #119 | Draft against MarsBot at the start of the game |
