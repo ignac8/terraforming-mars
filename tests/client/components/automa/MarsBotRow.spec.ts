@@ -4,7 +4,6 @@ import {globalConfig} from '../getLocalVue';
 import {fakePublicPlayerModel} from '../testHelpers';
 import MarsBotRow from '@/client/components/automa/MarsBotRow.vue';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
-import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import TagCount from '@/client/components/TagCount.vue';
 
