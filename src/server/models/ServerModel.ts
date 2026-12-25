@@ -161,6 +161,7 @@ export class Server {
       rewindCount: game.rewinds.length,
       venusScaleLevel: game.getVenusScaleLevel(),
       frozen: game.frozen,
+      marsBot: undefined,
     };
   }
 
