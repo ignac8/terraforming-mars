@@ -1,6 +1,9 @@
 import {IGame} from '@/server/IGame';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
+import {TileType} from '@/common/TileType';
+import {IProjectCard} from '@/server/cards/IProjectCard';
+import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {Space} from '@/server/boards/Space';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {copyAndClear, inplaceRemove} from '@/common/utils/utils';
@@ -26,6 +29,7 @@ export class AutomaGameHooks {
     if (!player.isMarsBot) {
       return false;
     }
+    this.handleActionPhaseStart();
     this.marsBot.takeTurn();
     return true;
   }
@@ -53,19 +57,53 @@ export class AutomaGameHooks {
    * With the draft variant MarsBot builds its action deck from the cards it drafted.
    */
   public handleResearchPhase(): void {
+    this.marsBot.corp?.roundStart?.(this.marsBot);
     if (this.game.gameOptions.draftVariant) {
-      this.marsBot.actionDeck.buildResearchDeckFromDraft(copyAndClear(this.marsBot.player.draftedCards));
+      this.buildResearchDeckFromDraft();
     } else {
       this.marsBot.actionDeck.buildResearchDeck();
     }
   }
 
-  /** Takes a card from MarsBot's draft hand at random (rulebook A, p.4). */
-  public pickDraftCard(): void {
+  /**
+   * Moves MarsBot's pick from its draft hand to its drafted cards, in the research phase draft.
+   *
+   * It picks by its corp's draft priority, and at random without one (rulebook A, p.4).
+   */
+  public pickResearchDraftCard(): void {
     const {draftHand, draftedCards} = this.marsBot.player;
-    const picked = draftHand[this.game.rng.nextInt(draftHand.length)];
+    const priority = this.marsBot.corp?.draftPriority;
+    const picked = priority === undefined ?
+      draftHand[this.game.rng.nextInt(draftHand.length)] :
+      this.marsBot.draftResolver.pickCard(draftHand, priority);
     inplaceRemove(draftHand, picked);
     draftedCards.push(picked);
+    this.logResearchDraftPicks([picked]);
+  }
+
+  /** Logs cards MarsBot drafted, which the player sees when a draft priority keeps them (rulebook B, p.2). */
+  public logResearchDraftPicks(cards: ReadonlyArray<IProjectCard>): void {
+    if (this.marsBot.corp?.draftPriority === undefined) {
+      return;
+    }
+    for (const card of cards) {
+      this.game.log('MarsBot drafts ${0}', (b) => b.card(card));
+    }
+  }
+
+  /**
+   * Builds MarsBot's action deck from the cards it drafted in the research phase.
+   *
+   * It discards 1 of its 4 at random (rulebook A, p.4), or the one its corp's draft priority chooses.
+   */
+  private buildResearchDeckFromDraft(): void {
+    const drafted = copyAndClear(this.marsBot.player.draftedCards);
+    const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, this.marsBot.corp?.draftPriority);
+    for (const card of discarded) {
+      this.game.projectDeck.discard(card);
+      this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
+    }
+    this.marsBot.actionDeck.buildResearchDeckFromDraft(kept);
   }
 
   /**
@@ -82,13 +120,77 @@ export class AutomaGameHooks {
     return true;
   }
 
+  /**
+   * Called every generation when research is over, before the first turn.
+   *
+   * In generation 1 MarsBot picks its corporation here, once the player has played theirs (rulebook B,
+   * p.1), and before the first turn saves the game. Later generations resolve the corporation's box.
+   */
+  public handleBeforeActionPhase(): void {
+    if (this.game.generation <= 1) {
+      this.handlePostCorporationSetup();
+      return;
+    }
+    this.marsBot.corp?.beforeActionPhase?.(this.marsBot);
+  }
+
+  /**
+   * Resolves the corporation's before-action-phase box that generation 1 held back for the player's
+   * preludes. Returns true when it ran.
+   */
+  public handleActionPhaseStart(): boolean {
+    if (!this.marsBot.beforeActionPhasePending) {
+      return false;
+    }
+    this.marsBot.beforeActionPhasePending = false;
+    this.marsBot.corp?.beforeActionPhase?.(this.marsBot);
+    return true;
+  }
+
+  /** Chooses and sets up MarsBot's corporation, if the game has corporations for it. */
+  private handlePostCorporationSetup(): void {
+    const humanCorp = this.marsBot.humanPlayer.pickedCorporationCard;
+    if (!this.game.gameOptions.automaCorpOption || humanCorp === undefined) {
+      return;
+    }
+    const corp = MarsBotCorps.choose(humanCorp.name, this.game.gameOptions.expansions, this.game.rng);
+    this.marsBot.setCorpAndSetup(corp);
+    // The box waits for the player's preludes: it resolves before any action of the action phase,
+    // and the preludes are the player's first action here (designer ruling, BGG 3738284).
+    this.marsBot.beforeActionPhasePending = corp.beforeActionPhase !== undefined;
+  }
+
+  // ---- Reactions ----
+
+  /** Called when the human player plays a card. */
+  public handleHumanCardPlayed(card: IProjectCard): void {
+    this.marsBot.corp?.onHumanCardPlayed?.(this.marsBot, card);
+  }
+
+  /** Called when `player` builds a colony. MarsBot's own colonies reach its corporation as it places them. */
+  public handleColonyBuilt(player: IPlayer): void {
+    if (!player.isMarsBot) {
+      this.marsBot.notifyColonyPlaced();
+    }
+  }
+
+  /** Called after either player raises Venus, with the number of steps it moved. */
+  public handleVenusRaised(steps: number): void {
+    this.marsBot.corp?.onVenusRaised?.(this.marsBot, steps);
+  }
+
   // ---- Tiles and global parameters ----
 
-  /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
-  public handleTilePlaced(player: IPlayer, space: Space): void {
+  /**
+   * Called when either side places a tile on `space`.
+   *
+   * Resolves a hex whose bonus costs M€ when MarsBot placed it, then tells MarsBot's corporation.
+   */
+  public handleTilePlaced(player: IPlayer, tileType: TileType, space: Space): void {
     if (player.isMarsBot) {
       this.marsBot.tilePlacer.resolveSpecialHex(space);
     }
+    this.marsBot.corp?.onTilePlaced?.(this.marsBot, player.isMarsBot, tileType, space);
   }
 
   /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */

@@ -100,7 +100,11 @@ export type SerializedAutomaState = {
     terraformRating: number;
     /** The global parameter steps of MarsBot's player. */
     globalParameterSteps: Record<GlobalParameter, number>;
+    corpId?: CardName;
+    beforeActionPhasePending?: boolean;
     corpSpecificState?: Record<string, number>;
+    /** The cubes the tracks have reached, by `MarsBotCorpTrackCubes.key`. */
+    triggeredCubePositions?: Array<string>;
     destroyedBonusCards?: number;
     /** The hand MarsBot passes on next in a draft. Absent outside of one. */
     draftHand?: Array<CardName>;
