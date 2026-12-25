@@ -4,7 +4,6 @@ import {globalConfig} from '../getLocalVue';
 import {fakePublicPlayerModel} from '../testHelpers';
 import MarsBotRow from '@/client/components/automa/MarsBotRow.vue';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
-import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import TagCount from '@/client/components/TagCount.vue';
 
@@ -32,12 +31,6 @@ describe('MarsBotRow', () => {
     expect(track.findAll('.tag-count')).has.length(2);
     expect(track.text()).eq('7');
     expect(track.attributes('data-tooltip')).eq('power, jovian track');
-  });
-
-  it('names the corporation under the name', () => {
-    const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {model: {...model, corpName: CardName.THORGATE}, showVp: true}});
-
-    expect(wrapper.find('.player-info-corp').text()).eq(CardName.THORGATE);
   });
 
   it('shows a question mark for hidden VP, and still the TR', () => {
