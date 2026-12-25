@@ -6,6 +6,7 @@ import {RouteTestScaffolding} from './RouteTestScaffolding';
 import {statusCode} from '../../src/common/http/statusCode';
 import {NewGameConfig} from '../../src/common/game/NewGameConfig';
 import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
+import {CustomMA} from '@/common/ma/CustomMA';
 import {SimpleGameModel} from '../../src/common/models/SimpleGameModel';
 import {FakeClock} from '../common/FakeClock';
 import {CardName} from '../../src/common/cards/CardName';
@@ -391,11 +392,9 @@ describe('ApiCreateGame', () => {
       draftVariant: true,
       initialDraft: true,
       preludeDraftVariant: true,
-      randomMA: RandomMAOptionType.MANUAL,
-      customMA: {milestones: ['Terraformer', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']},
-      modularMA: true,
       twoCorpsVariant: true,
       soloTR: true,
+      modularMA: true, // With random milestones and awards off
     };
     await postConfig({...config, automa: true});
     const plain = await createdGame();
@@ -405,6 +404,32 @@ describe('ApiCreateGame', () => {
 
     expect(corrected.automaHooks).is.not.undefined;
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+  });
+
+  it('creates a MarsBot game with the hand-picked milestones and awards', async () => {
+    const customMA: CustomMA = {
+      milestones: ['Terraformer', 'Gardener', 'Builder', 'Legend4', 'Mayor'],
+      awards: ['Banker', 'Scientist', 'Thermalist', 'Founder', 'Miner'],
+    };
+    await postConfig({...newGameConfigForTest(), automa: true, randomMA: RandomMAOptionType.MANUAL, customMA});
+    const game = await createdGame();
+
+    expect({
+      milestones: game.milestones.map((milestone) => milestone.name),
+      awards: game.awards.map((award) => award.name),
+    }).deep.eq(customMA);
+  });
+
+  it("rejects hand-picked milestones and awards MarsBot can't play", async () => {
+    await postConfig({
+      ...newGameConfigForTest(),
+      automa: true,
+      randomMA: RandomMAOptionType.MANUAL,
+      customMA: {milestones: ['Terraformer', 'Gardener', 'Minimalist'], awards: ['Banker', 'Scientist', 'Venuphile']},
+    });
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot can\'t play these milestones and awards: Minimalist, Venuphile');
   });
 
   it('creates a MarsBot game with the Extras cards', async () => {
@@ -428,6 +453,36 @@ describe('ApiCreateGame', () => {
       });
 
       expect(res.statusCode).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {milestone: 'Hoverlord', award: 'Banker', expected: 'Hoverlord'},
+    {milestone: 'Pioneer', award: 'Banker', expected: 'Pioneer'},
+    {milestone: 'Terraformer', award: 'Politician', expected: 'Politician'},
+    {milestone: 'Terraformer', award: 'Constructor', expected: 'Constructor'},
+  ] as const) {
+    it('rejects a hand-picked MarsBot goal whose expansion is off ' + JSON.stringify(run), async () => {
+      await postConfig({
+        ...newGameConfigForTest(),
+        automa: true,
+        randomMA: RandomMAOptionType.MANUAL,
+        customMA: {milestones: [run.milestone, 'Gardener', 'Builder'], awards: [run.award, 'Scientist', 'Thermalist']},
+      });
+
+      expect(res.statusCode).eq(statusCode.badRequest);
+      expect(res.content).contains('MarsBot can\'t play these milestones and awards: ' + run.expected);
+    });
+  }
+
+  for (const run of [
+    {customMA: null},
+    {customMA: {milestones: ['Minimalist', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']}},
+  ] as const) {
+    it('ignores customMA in a MarsBot game without hand-picked goals ' + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, customMA: run.customMA});
+
+      expect(res.statusCode).eq(statusCode.ok);
     });
   }
 

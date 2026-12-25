@@ -24,6 +24,10 @@ import {isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {isCompatible} from '@/server/ma/MAManifest';
+import {milestoneManifest} from '@/server/milestones/Milestones';
+import {awardManifest} from '@/server/awards/Awards';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -187,6 +191,19 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const gameOptions = toGameOptions(config, boardName);
   if (gameOptions.automa) {
     AutomaGameSetup.sanitizeGameOptions(gameOptions);
+  }
+  // customMA may be null when it comes from untrusted JSON.
+  if (gameOptions.automa && gameOptions.randomMA === RandomMAOptionType.MANUAL && gameOptions.customMA) {
+    // Game setup would silently swap an unsupported milestone for a random one, overriding the player's pick.
+    const unsupported = [
+      ...gameOptions.customMA.milestones.filter((name) =>
+        !AutomaGameSetup.supportsMilestone(name, gameOptions) || !isCompatible(name, milestoneManifest, gameOptions)),
+      ...gameOptions.customMA.awards.filter((name) =>
+        !AutomaGameSetup.supportsAward(name, gameOptions) || !isCompatible(name, awardManifest, gameOptions)),
+    ];
+    if (unsupported.length > 0) {
+      throw RouteError.badRequest('MarsBot can\'t play these milestones and awards: ' + unsupported.join(', '));
+    }
   }
 
   if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {
