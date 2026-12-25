@@ -3,6 +3,7 @@ import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
 import {SerializedAutomaState} from '@/server/SerializedGame';
+import {copyAndClear, inplaceRemove} from '@/common/utils/utils';
 import {MarsBot} from '@/server/automa/MarsBot';
 
 /**
@@ -46,9 +47,25 @@ export class AutomaGameHooks {
 
   // ---- Phases ----
 
-  /** Runs MarsBot's research phase, from generation 2 on. */
+  /**
+   * Runs MarsBot's research phase, from generation 2 on.
+   *
+   * With the draft variant MarsBot builds its action deck from the cards it drafted.
+   */
   public handleResearchPhase(): void {
-    this.marsBot.actionDeck.buildResearchDeck();
+    if (this.game.gameOptions.draftVariant) {
+      this.marsBot.actionDeck.buildResearchDeckFromDraft(copyAndClear(this.marsBot.player.draftedCards));
+    } else {
+      this.marsBot.actionDeck.buildResearchDeck();
+    }
+  }
+
+  /** Takes a card from MarsBot's draft hand at random (rulebook A, p.4). */
+  public pickDraftCard(): void {
+    const {draftHand, draftedCards} = this.marsBot.player;
+    const picked = draftHand[this.game.rng.nextInt(draftHand.length)];
+    inplaceRemove(draftHand, picked);
+    draftedCards.push(picked);
   }
 
   /**

@@ -388,7 +388,6 @@ describe('ApiCreateGame', () => {
       solarPhaseOption: true,
       altVenusBoard: true,
       politicalAgendasExtension: 'Chairman',
-      draftVariant: true,
       initialDraft: true,
       preludeDraftVariant: true,
       randomMA: RandomMAOptionType.MANUAL,
@@ -398,14 +397,15 @@ describe('ApiCreateGame', () => {
       soloTR: true,
     };
     const escapeVelocity = {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1};
-    await postConfig({...config, automa: true});
+    await postConfig({...config, draftVariant: true, automa: true});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, escapeVelocity, automa: true});
+    await postConfig({...config, ...unsupported, escapeVelocity, draftVariant: true, automa: true});
     const corrected = await createdGame();
 
     expect(corrected.automaHooks).is.not.undefined;
     expect(corrected.gameOptions).deep.eq({...plain.gameOptions, escapeVelocity});
+    expect(corrected.gameOptions.draftVariant).is.true;
   });
 
   it('creates a MarsBot game with the Extras cards', async () => {

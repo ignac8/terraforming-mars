@@ -540,6 +540,12 @@ export class MarsBot implements IMarsBot {
     if (this.corpSpecificState.size > 0) {
       state.corpSpecificState = Object.fromEntries(this.corpSpecificState);
     }
+    if (this.player.draftHand.length > 0) {
+      state.draftHand = this.player.draftHand.map(toName);
+    }
+    if (this.player.draftedCards.length > 0) {
+      state.draftedCards = this.player.draftedCards.map(toName);
+    }
     if (this.floaters > 0) {
       state.floaters = this.floaters;
     }
@@ -578,6 +584,8 @@ export class MarsBot implements IMarsBot {
     Object.assign(this.player.globalParameterSteps, state.globalParameterSteps);
     this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
     this.floaters = state.floaters ?? 0;
+    this.player.draftHand = cardsFromJSON(state.draftHand ?? []);
+    this.player.draftedCards = cardsFromJSON(state.draftedCards ?? []);
     this.player.colonies.setFleetSize(state.hasSecondTradeFleet === true ? 2 : 1);
     this.markerSpaceIds = [...state.markerSpaceIds ?? []];
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);

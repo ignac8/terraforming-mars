@@ -85,6 +85,10 @@ describe('CreateGameForm', () => {
     model.twoCorpsVariant = true;
     model.altVenusBoard = true;
     model.requiresVenusTrackCompletion = true;
+    model.draftVariant = true;
+    model.initialDraft = true;
+    model.preludeDraftVariant = true;
+    model.randomFirstPlayer = true;
     await wrapper.find('#automa-checkbox').setValue(true);
     expect(wrapper.find('#soloTR-checkbox').exists()).is.false;
     const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
@@ -99,6 +103,10 @@ describe('CreateGameForm', () => {
       twoCorpsVariant: false,
       altVenusBoard: false,
       requiresVenusTrackCompletion: false,
+      draftVariant: true,
+      initialDraft: false,
+      preludeDraftVariant: false,
+      randomFirstPlayer: false,
     });
   });
 
@@ -109,10 +117,11 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
-    for (const id of ['ares', 'themoon', 'WGT']) {
+    for (const id of ['ares', 'themoon', 'WGT', 'initialDraft', 'randomFirstPlayer', 'fastMode']) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
     }
     expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
+    expect(wrapper.get<HTMLInputElement>('#draft-checkbox').element.disabled).is.false;
     const isBoardDisabled = wrapper.findComponent(BoardSelector).props('isBoardDisabled');
     expect(isBoardDisabled?.(BoardName.HELLAS)).is.true;
     expect(isBoardDisabled?.(BoardName.THARSIS)).is.false;
@@ -190,6 +199,9 @@ describe('CreateGameForm', () => {
       model.twoCorpsVariant = true;
       model.altVenusBoard = true;
       model.requiresVenusTrackCompletion = true;
+      model.initialDraft = true;
+      model.preludeDraftVariant = true;
+      model.randomFirstPlayer = false;
       await wrapper.vm.$nextTick();
       const before = JSON.parse(JSON.stringify(wrapper.vm.newGameConfig));
 

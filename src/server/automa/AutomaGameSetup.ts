@@ -61,7 +61,6 @@ export class AutomaGameSetup {
     // The alternate Venus board's bonuses and the Chairman's agenda choice would ask MarsBot to choose.
     gameOptions.altVenusBoard = false;
     gameOptions.politicalAgendasExtension = 'Standard';
-    gameOptions.draftVariant = false;
     gameOptions.initialDraftVariant = false;
     gameOptions.preludeDraftVariant = false;
     gameOptions.randomMA = RandomMAOptionType.NONE;
