@@ -4,8 +4,7 @@ import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
-import {MarsBotBonusCards} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
-import {MarsBotBonusDeckCard} from '../../src/server/automa/MarsBotBonusDeck';
+import {MarsBotBonusCards, MarsBotDeckCard} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {LEGACY_BONUS_CARD_IDS} from '../../src/server/automa/legacyBonusCards';
 import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {BoardName} from '../../src/common/boards/BoardName';
@@ -291,7 +290,7 @@ describe('MarsBot decks', () => {
     const serialized = game.serialize();
     const state = serialized.automaState!;
     delete (state as Partial<SerializedAutomaState>).bonusDeck;
-    const legacyEntry = (c: MarsBotBonusDeckCard) => c instanceof MarsBotBonusCard ? LEGACY_BONUS_CARD_IDS[c.name] : c.name;
+    const legacyEntry = (c: MarsBotDeckCard) => c instanceof MarsBotBonusCard ? LEGACY_BONUS_CARD_IDS[c.name] : c.name;
     state.bonusDeckDrawPile = marsBot.bonusDeck.drawPile.map(legacyEntry);
     state.bonusDeckDiscardPile = marsBot.bonusDeck.discardPile.map(legacyEntry);
 

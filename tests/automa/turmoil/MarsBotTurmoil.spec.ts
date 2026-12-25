@@ -9,7 +9,7 @@ import {BoardName} from '../../../src/common/boards/BoardName';
 import {MARSBOT_STARTING_TR} from '../../../src/common/automa/AutomaTypes';
 import {BonusCardName} from '../../../src/common/automa/BonusCardName';
 import {DELEGATES_PER_PLAYER} from '../../../src/common/constants';
-import {MarsBotBonusDeckCard} from '../../../src/server/automa/MarsBotBonusDeck';
+import {MarsBotDeckCard} from '../../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {Turmoil} from '../../../src/server/turmoil/Turmoil';
 import {PartyName} from '../../../src/common/turmoil/PartyName';
 import {Phase} from '../../../src/common/Phase';
@@ -679,7 +679,7 @@ describe('MarsBot Turmoil — Difficulty options (rulebook C, p.7)', () => {
 });
 
 describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)', () => {
-  function hasBonusCard(deck: ReadonlyArray<MarsBotBonusDeckCard>, bonusCardName: BonusCardName): boolean {
+  function hasBonusCard(deck: ReadonlyArray<MarsBotDeckCard>, bonusCardName: BonusCardName): boolean {
     return deck.some((c) => c.name === bonusCardName);
   }
 

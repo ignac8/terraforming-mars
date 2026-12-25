@@ -18,7 +18,7 @@ import {IAward} from '@/server/awards/IAward';
 import {IMilestone} from '@/server/milestones/IMilestone';
 import {Space} from '@/server/boards/Space';
 import {IProjectCard} from '@/server/cards/IProjectCard';
-import {cardsFromJSON} from '@/server/createCard';
+import {cardsFromJSON, newProjectCard} from '@/server/createCard';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
@@ -52,7 +52,7 @@ export class MarsBot implements IMarsBot {
   public readonly humanPlayer: IPlayer;
   public readonly marsBotBoard: MarsBotBoard;
   public bonusDeck: MarsBotBonusDeck;
-  public readonly actionDeck: MarsBotActionDeck;
+  public actionDeck: MarsBotActionDeck;
   /** Where the bot's colonies and trades store their resources, and its floaters without Venus Next (rulebook C, p.5). */
   public readonly shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
   private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
@@ -785,7 +785,10 @@ export class MarsBot implements IMarsBot {
       track.regressedPositions = new Set(state.trackRegressedPositions[index]);
     });
     this.megacredits = state.megacredits ?? state.mcSupply ?? 0;
-    this.actionDeck.restore({...state, actionDeckCardNames: state.actionDeckCardNames?.map(MarsBot.deckEntryFromSave)});
+    // An action deck card that no longer exists is left out, so the game still loads
+    const actionDeckCardNames = (state.actionDeckCardNames ?? []).map(MarsBot.deckEntryFromSave)
+      .filter((name) => MarsBotBonusCards.isName(name) || newProjectCard(name) !== undefined);
+    this.actionDeck = MarsBotActionDeck.deserialize({...state, actionDeckCardNames}, this);
     // Older saves hold the piles under their own keys
     this.bonusDeck = MarsBotBonusDeck.deserialize({
       drawPile: (state.bonusDeck?.drawPile ?? state.bonusDeckDrawPile ?? []).map(MarsBot.deckEntryFromSave),

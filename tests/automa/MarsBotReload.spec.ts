@@ -455,4 +455,13 @@ describe('MarsBotReload', () => {
 
     expect(marsBot.serialize().bonusDeck).deep.eq({drawPile: [BonusCardName.METEOR_SHOWER], discardPile: [BonusCardName.OVERACHIEVEMENT]});
   });
+
+  it('leaves out an action deck card that no longer exists', () => {
+    const [game] = testGame(1, {automa: true});
+    const marsBot = game.automaHooks!.marsBot;
+
+    marsBot.restoreState({...marsBot.serialize(), actionDeckCardNames: ['Mine', 'No Such Card']});
+
+    expect(marsBot.serialize().actionDeckCardNames).deep.eq(['Mine']);
+  });
 });

@@ -3,11 +3,10 @@ import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {inplaceRemove} from '@/common/utils/utils';
 import {IProjectCard} from '@/server/cards/IProjectCard';
-import {newProjectCard} from '@/server/createCard';
 import {inplaceShuffle} from '@/server/utils/shuffle';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards, MarsBotDeckCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {ACTION_DECK_BONUS_CARD_REMOVED} from '@/server/automa/MarsBotCorp';
 
@@ -19,16 +18,13 @@ const SET_ASIDE_BONUS_CARDS: ReadonlySet<BonusCardName> = new Set([
   BonusCardName.PARTY_POLITICS,
 ]);
 
-/** A card in the action deck: a project card or a bonus card. */
-export type ActionDeckCard = IProjectCard | MarsBotBonusCard;
-
 /** The action deck as a save holds it: bonus cards and project cards by name. */
 export type SerializedActionDeck = {
   actionDeckCardNames: Array<BonusCardName | CardName>;
   destroyedBonusCards?: number;
 };
 
-function isProjectCard(card: ActionDeckCard): card is IProjectCard {
+function isProjectCard(card: MarsBotDeckCard): card is IProjectCard {
   return !(card instanceof MarsBotBonusCard);
 }
 
@@ -41,7 +37,7 @@ function isProjectCard(card: ActionDeckCard): card is IProjectCard {
  */
 export class MarsBotActionDeck {
   /** The cards left to play this generation, the next one first. */
-  public cards: Array<ActionDeckCard> = [];
+  public cards: Array<MarsBotDeckCard> = [];
 
   /** Bonus cards destroyed while the bot resolved them (the Land Specialist milestone). */
   public destroyedBonusCards: number = 0;
@@ -75,7 +71,7 @@ export class MarsBotActionDeck {
   private build(projectCards: ReadonlyArray<IProjectCard>): void {
     const game = this.marsBot.game;
     const expansions = game.gameOptions.expansions;
-    const deck: Array<ActionDeckCard> = [...projectCards];
+    const deck: Array<MarsBotDeckCard> = [...projectCards];
     const bonusCard = this.marsBot.bonusDeck.draw(game);
     if (bonusCard !== undefined) {
       deck.push(bonusCard);
@@ -131,7 +127,7 @@ export class MarsBotActionDeck {
    *
    * Returns true when the card was destroyed or went back into the bonus deck, so it isn't discarded.
    */
-  public playCard(card: ActionDeckCard): boolean {
+  public playCard(card: MarsBotDeckCard): boolean {
     const marsBot = this.marsBot;
     if (isProjectCard(card)) {
       // A project card from the bonus deck is played, so it leaves the bonus deck
@@ -170,7 +166,7 @@ export class MarsBotActionDeck {
 
   /** Takes the setup bonus card out of the action deck and shuffles it back into the bonus deck. */
   public returnSetupBonusCardToBonusDeck(): void {
-    const kept: Array<ActionDeckCard> = [];
+    const kept: Array<MarsBotDeckCard> = [];
     for (const card of this.cards) {
       if (isProjectCard(card) || this.returnsToActionDeck(card)) {
         kept.push(card);
@@ -209,12 +205,12 @@ export class MarsBotActionDeck {
   }
 
   /** Puts a card at a random position in the action deck. The rest is shuffled already, so this mixes the card in evenly. */
-  private shuffleIntoActionDeck(card: ActionDeckCard): void {
+  private shuffleIntoActionDeck(card: MarsBotDeckCard): void {
     this.cards.splice(this.marsBot.game.rng.nextInt(this.cards.length + 1), 0, card);
   }
 
   /** True when a bonus card goes back into the action deck every generation, so it never belongs in the bonus deck. */
-  public returnsToActionDeck(card: ActionDeckCard): boolean {
+  public returnsToActionDeck(card: MarsBotDeckCard): boolean {
     if (isProjectCard(card)) {
       return false;
     }
@@ -294,27 +290,10 @@ export class MarsBotActionDeck {
     return state;
   }
 
-  /**
-   * Restores the action deck.
-   *
-   * Keys a save lacks leave their part as it is.
-   */
-  public restore(state: Partial<SerializedActionDeck>): void {
-    if (state.destroyedBonusCards !== undefined) {
-      this.destroyedBonusCards = state.destroyedBonusCards;
-    }
-    if (state.actionDeckCardNames !== undefined) {
-      this.cards = [];
-      for (const name of state.actionDeckCardNames) {
-        if (MarsBotBonusCards.isName(name)) {
-          this.cards.push(MarsBotBonusCards.create(name));
-        } else {
-          const card = newProjectCard(name);
-          if (card !== undefined) {
-            this.cards.push(card);
-          }
-        }
-      }
-    }
+  public static deserialize(d: SerializedActionDeck, marsBot: IMarsBot): MarsBotActionDeck {
+    const deck = new MarsBotActionDeck(marsBot);
+    deck.cards = d.actionDeckCardNames.map(MarsBotBonusCards.deserialize);
+    deck.destroyedBonusCards = d.destroyedBonusCards ?? 0;
+    return deck;
   }
 }

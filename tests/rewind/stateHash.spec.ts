@@ -4,7 +4,7 @@ import {sameState, stateHash} from '../../src/server/rewind/stateHash';
 import {SerializedAutomaState, SerializedGame} from '../../src/server/SerializedGame';
 import {Asteroid} from '../../src/server/cards/base/Asteroid';
 import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
-import {MarsBotBonusDeckCard} from '../../src/server/automa/MarsBotBonusDeck';
+import {MarsBotDeckCard} from '../../src/server/automa/bonusCards/MarsBotBonusCards';
 import {LEGACY_BONUS_CARD_IDS} from '../../src/server/automa/legacyBonusCards';
 
 describe('stateHash', () => {
@@ -66,7 +66,7 @@ describe('stateHash', () => {
     const b = structuredClone(a);
     // Older saves hold the piles under their own keys, bonus cards by id
     delete (b.automaState as Partial<SerializedAutomaState>).bonusDeck;
-    const legacyEntry = (c: MarsBotBonusDeckCard) => c instanceof MarsBotBonusCard ? LEGACY_BONUS_CARD_IDS[c.name] : c.name;
+    const legacyEntry = (c: MarsBotDeckCard) => c instanceof MarsBotBonusCard ? LEGACY_BONUS_CARD_IDS[c.name] : c.name;
     b.automaState!.bonusDeckDrawPile = bonusDeck.drawPile.map(legacyEntry);
     b.automaState!.bonusDeckDiscardPile = bonusDeck.discardPile.map(legacyEntry);
     expect(stateHash(b)).eq(stateHash(a));
