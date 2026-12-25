@@ -46,6 +46,8 @@ export type GameOptions = {
   automa: boolean;
   /** MarsBot plays a corporation (rulebook B) */
   automaCorpOption: boolean;
+  /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. */
+  automaFinalGreeneryNoCorpEffects: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -109,6 +111,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
   automa: false,
   automaCorpOption: false,
+  automaFinalGreeneryNoCorpEffects: false,
   undoOption: false,
   twoCorpsVariant: false,
 };

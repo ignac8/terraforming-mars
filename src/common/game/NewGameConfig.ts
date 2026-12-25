@@ -92,5 +92,6 @@ export type NewGameConfig = {
   startingPreludes: number;
   customMA?: CustomMA;
   automa?: boolean;
+  automaFinalGreeneryNoCorpEffects?: boolean;
   experiment?: ExperimentOptions;
 }
