@@ -1,4 +1,5 @@
 import {CardName} from '../../../common/cards/CardName';
+import {printedCardName} from '../../../common/cards/CardRebalance';
 import {IPlayer} from '../../IPlayer';
 import {IAward} from '../IAward';
 import {ICard} from '../../cards/ICard';
@@ -53,12 +54,13 @@ export class AmazonisEngineer implements IAward {
 
   public getScore(player: IPlayer): number {
     return player.tableau.filter((card) => {
-      const eligible = map.get(card.name);
+      const name = printedCardName(card.name);
+      const eligible = map.get(name);
       if (eligible !== undefined) {
         return eligible;
       }
       const val = AmazonisEngineer.autoInclude(card);
-      map.set(card.name, val);
+      map.set(name, val);
       return val;
     }).length;
   }

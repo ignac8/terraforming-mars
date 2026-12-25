@@ -1,6 +1,7 @@
 import {TileType} from '@/common/TileType';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
+import {printedCardName} from '@/common/cards/CardRebalance';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
@@ -47,8 +48,8 @@ export class BuildBuildBuild extends MarsBotBonusCard {
       return false;
     }
 
-    const played = marsBot.playedProjectCards.find((c) => SPECIAL_TILES.has(c.name));
-    const tileType = played === undefined ? undefined : SPECIAL_TILES.get(played.name);
+    const played = marsBot.playedProjectCards.find((c) => SPECIAL_TILES.has(printedCardName(c.name)));
+    const tileType = played === undefined ? undefined : SPECIAL_TILES.get(printedCardName(played.name));
     const specialSpace = tileType === undefined ? undefined : tilePlacer.findSpecialTileSpaceNextToHumanCity();
     if (played !== undefined && tileType !== undefined && specialSpace !== undefined) {
       marsBot.game.addTile(marsBot.player, specialSpace, {tileType, card: played.name});

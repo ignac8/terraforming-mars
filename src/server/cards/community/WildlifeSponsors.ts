@@ -4,6 +4,7 @@ import {IPlayer} from '@/server/IPlayer';
 import {PreludeCard} from '@/server/cards/prelude/PreludeCard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {CardName} from '@/common/cards/CardName';
+import {printedCardName} from '@/common/cards/CardRebalance';
 import {CardRenderer} from '@/server/cards/render/CardRenderer';
 
 export class WildlifeSponsors extends PreludeCard implements IProjectCard {
@@ -49,7 +50,7 @@ export class WildlifeSponsors extends PreludeCard implements IProjectCard {
   public static hasAnimalIcon(card: IProjectCard): boolean {
     return card.tags.includes(Tag.ANIMAL) ||
       card.resourceType === CardResource.ANIMAL ||
-      WildlifeSponsors.animalIconCards.has(card.name);
+      WildlifeSponsors.animalIconCards.has(printedCardName(card.name));
   }
 
   public override bespokePlay(player: IPlayer) {

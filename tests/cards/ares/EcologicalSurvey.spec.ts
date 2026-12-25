@@ -19,6 +19,8 @@ import {OrOptions} from '../../../src/server/inputs/OrOptions';
 import {cast} from '../../../src/common/utils/utils';
 import {SelectResource} from '@/server/inputs/SelectResource';
 import {PartyName} from '@/common/turmoil/PartyName';
+import {CardName} from '@/common/cards/CardName';
+import {newCard} from '@/server/createCard';
 
 describe('EcologicalSurvey', () => {
   let card: EcologicalSurvey;
@@ -145,20 +147,22 @@ describe('EcologicalSurvey', () => {
     expect(player.plants).eq(0);
   });
 
-  it('Bonus granted with Arctic Algae', () => {
-    // Player has Arctic Algae, will grants two plants when anyone plays an ocean.
-    player.playedCards.push(new ArcticAlgae());
-    player.playedCards.push(card);
+  for (const cardName of [CardName.ARCTIC_ALGAE, CardName.ARCTIC_ALGAE_REBALANCED]) {
+    it('Bonus granted with ' + cardName, () => {
+      // Player has Arctic Algae, will grants two plants when anyone plays an ocean.
+      player.playedCards.push(newCard(cardName));
+      player.playedCards.push(card);
 
-    // Hand-placing an ocean to make things easy, since this test suite relies on an otherwise empty board.
-    game.board.spaces[5].spaceType = SpaceType.OCEAN;
-    game.board.spaces[5].bonus = [];
+      // Hand-placing an ocean to make things easy, since this test suite relies on an otherwise empty board.
+      game.board.spaces[5].spaceType = SpaceType.OCEAN;
+      game.board.spaces[5].bonus = [];
 
-    player.plants = 0;
-    game.addTile(player, game.board.spaces[5], {tileType: TileType.OCEAN});
-    runAllActions(game);
-    expect(player.plants).eq(3);
-  });
+      player.plants = 0;
+      game.addTile(player, game.board.spaces[5], {tileType: TileType.OCEAN});
+      runAllActions(game);
+      expect(player.plants).eq(3);
+    });
+  }
 
   it('Bonus granted with Arctic Algae not granted during WGT', () => {
     // Player has Arctic Algae, will grants two plants when anyone plays an ocean.

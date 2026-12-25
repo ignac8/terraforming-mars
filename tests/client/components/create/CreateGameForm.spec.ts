@@ -135,6 +135,30 @@ describe('CreateGameForm', () => {
     });
   });
 
+  it('starts with every rebalanced card and sends the chosen level, with or without tournament rules', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.vm.$nextTick();
+    expect((await wrapper.vm.serializeSettings())?.cardRebalance).eq(3);
+
+    for (const [tournament, cardRebalance] of [[true, 1], [false, 2], [false, 0]] as const) {
+      wrapper.vm.expansions.tournament = tournament;
+      await wrapper.vm.$nextTick();
+      await wrapper.find(`#cardRebalance-${cardRebalance}-radio`).setValue();
+      expect((await wrapper.vm.serializeSettings())?.cardRebalance, String(cardRebalance)).eq(cardRebalance);
+    }
+  });
+
+  it('restores the card rebalance of the last game', async () => {
+    PreferencesManager.INSTANCE.set('remember_create_game_settings', true);
+    createGameSettingsStorage.save(createNewGameConfig({cardRebalance: 0}));
+
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.cardRebalance).eq(0);
+  });
+
   it('locks the milestones and awards button in a tournament game', async () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig, global: {...globalConfig.global, stubs: {GoalButton: false}}});
     await wrapper.vm.$nextTick();

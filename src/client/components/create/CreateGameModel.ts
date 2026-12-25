@@ -1,4 +1,5 @@
 import {CardName} from '@/common/cards/CardName';
+import {CardRebalance} from '@/common/cards/CardRebalance';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {GameId} from '@/common/Types';
 import {AgendaStyle} from '@/common/turmoil/Types';
@@ -15,6 +16,7 @@ export type CreateGameModel = {
   aresExtremeVariant: boolean;
   bannedCards: Array<CardName>;
   boards: Array<BoardName>;
+  cardRebalance: CardRebalance;
   ceosDraftVariant: boolean | undefined;
   clonedGameId: GameId | undefined;
   customCeos: Array<CardName>;

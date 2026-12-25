@@ -25,6 +25,7 @@ import {Phase} from '../../common/Phase';
 import {isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
+import {isCardRebalance} from '@/common/cards/CardRebalance';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -104,6 +105,9 @@ function validate(config: NewGameConfig): void {
   if (config.escapeVelocity !== undefined && hasNegativeEscapeVelocityOption(config.escapeVelocity)) {
     throw RouteError.badRequest('Escape Velocity values cannot be negative.');
   }
+  if (config.cardRebalance !== undefined && !isCardRebalance(config.cardRebalance)) {
+    throw RouteError.badRequest('Card rebalance must be 0, 1, 2 or 3');
+  }
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
   }
@@ -141,6 +145,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName, incognito: b
     automa: false, // No create-game UI yet.
     bannedCards: config.bannedCards,
     boardName: boardName,
+    cardRebalance: config.cardRebalance ?? 0,
     clonedGamedId: config.clonedGamedId,
     expansions: config.expansions,
     experiment: config.experiment?.auth === true ? {auth: true} : undefined,

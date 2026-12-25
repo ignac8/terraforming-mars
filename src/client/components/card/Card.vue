@@ -2,13 +2,15 @@
   <div class="card-container filter-div hover-hide-res" :class="cardClasses">
     <div class="card-content-wrapper" v-i18n @mouseover="hovering = true" @mouseleave="hovering = false">
       <div v-if="!isStandardProject" class="card-cost-and-tags">
-        <CardCost :amount="cost" :newCost="reducedCost" />
+        <CardCost :amount="cost" :newCost="reducedCost" :printedCost="printedCost" />
         <div v-if="showPlayerCube" :class="playerCubeClass"></div>
         <CardHelp v-if="helpText !== undefined" :name="card.name" :helpText="helpText" :hovering="hovering" />
         <CardTags :tags="tags" />
       </div>
       <CardTitle :title="card.name" :type="cardType" />
       <CardContent
+        :class="{'card-content--rebalanced': printedText !== undefined}"
+        :title="printedText"
         :metadata="cardMetadata"
         :requirements="cardRequirements"
         :isCorporation="isCorporationCard"
@@ -46,6 +48,10 @@ import {ClientCard} from '@/common/cards/ClientCard';
 import {Color} from '@/common/Color';
 import {CardRequirementDescriptor} from '@/common/cards/CardRequirementDescriptor';
 import {GameModule} from '@/common/cards/GameModule';
+import {printedCardName} from '@/common/cards/CardRebalance';
+import {isDescription} from '@/common/cards/render/CardRenderDescription';
+import {isICardRenderEffect, isICardRenderRoot} from '@/common/cards/render/Types';
+import {translateTextWithParams} from '@/client/directives/i18n';
 
 
 export default defineComponent({
@@ -97,8 +103,30 @@ export default defineComponent({
     cardInstance(): ClientCard {
       return getCardOrThrow(this.card.name);
     },
+    /** The card as printed, when this is its rebalanced copy. */
+    printedCard(): ClientCard | undefined {
+      const name = printedCardName(this.card.name);
+      return name === this.card.name ? undefined : getCardOrThrow(name);
+    },
+    /** The printed cost, when the card rebalance changes it. */
+    printedCost(): number | undefined {
+      return this.printedCard?.cost === this.cardInstance.cost ? undefined : this.printedCard?.cost;
+    },
+    /** A tooltip with the printed text, when the card rebalance changes it. */
+    printedText(): string | undefined {
+      if (this.printedCard === undefined || this.printedCost !== undefined) {
+        return undefined;
+      }
+      const {description, renderData} = this.printedCard.metadata;
+      let text = isDescription(description) ? description.text : description;
+      if (text === undefined && isICardRenderRoot(renderData)) {
+        // An effect's description is the last item of its last row.
+        text = renderData.rows.flat().find(isICardRenderEffect)?.rows[2].at(-1)?.toString();
+      }
+      return translateTextWithParams('Printed text: ${0}', [text ?? '']);
+    },
     cardExpansion(): GameModule {
-      return this.cardInstance.module;
+      return (this.printedCard ?? this.cardInstance).module;
     },
     cardCompatibility(): Array<GameModule> {
       return this.cardInstance.compatibility;

@@ -163,7 +163,7 @@
             <div v-for="v in p.victoryPointsBreakdown.detailsCards" :key="v.cardName">
               <div class="game-end-column-row">
                 <div class="game-end-column-vp">{{ v.victoryPoint }}</div>
-                <div class="game-end-column-text" v-i18n>{{ v.cardName }}</div>
+                <div class="game-end-column-text" v-i18n>{{ printedName(v.cardName) }}</div>
               </div>
             </div>
             <div class="game-end-column-row">
@@ -195,7 +195,7 @@
             </div>
             <div v-for="v in game.marsBot.vpBreakdown.detailsCards" :key="v.cardName" class="game-end-column-row">
               <div class="game-end-column-vp">{{ v.victoryPoint }}</div>
-              <div class="game-end-column-text"><span v-i18n>{{ v.cardName }}</span>{{ marsBotVPNote(v.cardName) }}</div>
+              <div class="game-end-column-text"><span v-i18n>{{ printedName(v.cardName) }}</span>{{ marsBotVPNote(v.cardName) }}</div>
             </div>
             <div class="game-end-column-row">
               <div class="game-end-column-vp">&nbsp;</div>
@@ -312,6 +312,8 @@ import {playerColorClass} from '@/common/utils/utils';
 import {Timer} from '@/common/Timer';
 import {escapeVelocityAllowanceMs, remainingTimerText} from '@/client/utils/escapeVelocityClock';
 import {Color} from '@/common/Color';
+import {CardName} from '@/common/cards/CardName';
+import {printedCardName} from '@/common/cards/CardRebalance';
 import {CardType} from '@/common/cards/CardType';
 import {getCard} from '@/client/cards/ClientCardManifest';
 import {GlobalParameter} from '@/common/GlobalParameter';
@@ -537,6 +539,9 @@ export default defineComponent({
     },
     getEndGamePlayerRowColorClass(color: Color): string {
       return playerColorClass(color, 'bg_transparent');
+    },
+    printedName(name: string): string {
+      return printedCardName(name as CardName);
     },
     /** What follows the name of one of MarsBot's VP lines: the M€ rate. */
     marsBotVPNote(name: string): string {

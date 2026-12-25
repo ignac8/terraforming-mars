@@ -5,6 +5,7 @@ import {CreateGameModel} from './CreateGameModel';
 import {PLAYER_COLORS} from '@/common/Color';
 import {NewPlayerModel} from '@/common/game/NewGameConfig';
 import {CardName} from '@/common/cards/CardName';
+import {isCardRebalance} from '@/common/cards/CardRebalance';
 import {cast, isObject} from '@/common/utils/utils';
 import {CARD_RENAMES} from '@/common/cards/CardRenames';
 import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
@@ -73,6 +74,10 @@ export class JSONProcessor {
       }
     } else if (json.showOtherPlayersVP !== undefined) {
       json.showVP = showVPFromLegacy(safeBoolean(json.showOtherPlayersVP));
+    }
+
+    if (json.cardRebalance !== undefined && !isCardRebalance(json.cardRebalance)) {
+      throw new Error('Unknown cardRebalance value: ' + json.cardRebalance);
     }
 
     if (json.corporationsDraft !== undefined) {

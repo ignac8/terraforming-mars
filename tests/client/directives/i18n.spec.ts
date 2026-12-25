@@ -1,6 +1,9 @@
 import {expect} from 'chai';
 import {vi} from 'vitest';
-import {setTranslationsForTest, translateText} from '@/client/directives/i18n';
+import {setTranslationsForTest, translateMessage, translateText} from '@/client/directives/i18n';
+import {CardName} from '@/common/cards/CardName';
+import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
+import {Message} from '@/common/logs/Message';
 import {PreferencesManager} from '@/client/utils/PreferencesManager';
 
 describe('i18n', () => {
@@ -41,5 +44,12 @@ describe('i18n', () => {
     PreferencesManager.INSTANCE.set('lang', 'de');
     setTranslationsForTest({'Gain 3:r:mc:': 'Erhalte 3:r:mc:'});
     expect(translateText('Gain 3:r:mc:')).eq('Erhalte 3:r:mc:');
+  });
+
+  it('names a rebalanced card as its printed card', () => {
+    PreferencesManager.INSTANCE.set('lang', 'de');
+    setTranslationsForTest({'Soletta': 'Sonnenspiegel'});
+    const message: Message = {message: '${0}', data: [{type: LogMessageDataType.CARD, value: CardName.SOLETTA_REBALANCED}]};
+    expect(translateMessage(message)).eq('Sonnenspiegel');
   });
 });

@@ -14,7 +14,7 @@ export class SpecialDesignProxy extends ProxyCard {
   public override getGlobalParameterRequirementBonus(player: IPlayer) {
     // NOTE: normally code looks like 'if player.lastCardPlayed === this.name` but
     // not in this case.
-    if (player.lastCardPlayed === CardName.SPECIAL_DESIGN) {
+    if (player.lastCardPlayed === CardName.SPECIAL_DESIGN || player.lastCardPlayed === CardName.SPECIAL_DESIGN_REBALANCED) {
       return 2;
     }
     return 0;

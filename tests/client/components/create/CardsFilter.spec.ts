@@ -32,6 +32,12 @@ describe('CardsFilter', () => {
     expect(val).deep.eq([[CardName.ACQUIRED_COMPANY]]);
   });
 
+  it('does not offer rebalanced cards', async () => {
+    const wrapper = mount(CardsFilter, {...globalConfig, props: {title: 'title', hint: 'hint'}, attachTo: document.body});
+    await wrapper.find('input').setValue('Micro-Mills');
+    expect(wrapper.findAll('.cards-filter-suggest-item').map((item) => item.text())).deep.eq([CardName.MICRO_MILLS]);
+  });
+
   it('starts with the selected cards', () => {
     const wrapper = mount(CardsFilter, {
       ...globalConfig,

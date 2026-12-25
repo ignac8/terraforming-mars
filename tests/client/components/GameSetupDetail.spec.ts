@@ -16,4 +16,22 @@ describe('GameSetupDetail', () => {
     });
     expect(wrapper.exists()).to.be.true;
   });
+
+  for (const run of [
+    {cardRebalance: 0, expected: false},
+    {cardRebalance: 2, expected: true},
+  ] as const) {
+    it('shows the card rebalance ' + JSON.stringify(run), () => {
+      const wrapper = shallowMount(GameSetupDetail, {
+        ...globalConfig,
+        props: {
+          playerNumber: 2,
+          gameOptions: fakeGameOptionsModel({cardRebalance: run.cardRebalance}),
+          lastSoloGeneration: 14,
+        },
+      });
+      expect(wrapper.text().includes('Card rebalance:')).eq(run.expected);
+      expect(wrapper.text().includes('Level 2')).eq(run.expected);
+    });
+  }
 });

@@ -34,6 +34,11 @@
       <li v-if="gameOptions.requiresVenusTrackCompletion" v-i18n>Require terraforming Venus to end the game</li>
       <li v-if="gameOptions.requiresMoonTrackCompletion" v-i18n>Require terraforming The Moon to end the game</li>
 
+      <li v-if="gameOptions.cardRebalance > 0">
+        <div class="setup-item" v-i18n>Card rebalance:</div>
+        <a :href="proposalUrl" target="_blank"><div class="game-config generic" v-i18n="[String(gameOptions.cardRebalance)]">Level ${0}</div></a>
+      </li>
+
       <li v-if="playerNumber > 1">
         <div class="setup-item" v-i18n>Milestones and Awards:</div>
 
@@ -93,7 +98,7 @@ import {GameOptionsModel} from '@/common/models/GameOptionsModel';
 import {boardNameToString} from '@/common/boards/BoardName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {translateTextWithParams} from '@/client/directives/i18n';
-import {RULEBOOK_URLS} from '@/client/utils/WikiLinks';
+import {proposalUrl, RULEBOOK_URLS} from '@/client/utils/WikiLinks';
 import {gameSetupBoardClass} from '@/client/utils/boardColorClass';
 
 export default defineComponent({
@@ -116,6 +121,7 @@ export default defineComponent({
     rulebookUrls(): typeof RULEBOOK_URLS {
       return RULEBOOK_URLS;
     },
+    proposalUrl,
     isPoliticalAgendasOn(): boolean {
       return (this.gameOptions.politicalAgendasExtension !== 'Standard');
     },

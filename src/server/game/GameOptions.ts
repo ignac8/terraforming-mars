@@ -7,6 +7,7 @@ import {RandomMAOptionType} from '../../common/ma/RandomMAOptionType';
 import {AgendaStyle} from '../../common/turmoil/Types';
 import {DEFAULT_EXPANSIONS, Expansions} from '../../common/cards/GameModule';
 import {EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
+import {CardRebalance} from '../../common/cards/CardRebalance';
 import {CustomMA} from '../../common/ma/CustomMA';
 import {ShowVP} from '../../common/game/ShowVP';
 
@@ -65,6 +66,8 @@ export type GameOptions = {
   automa: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
+  /** Which project cards have their proposed new cost or text instead of the printed one. */
+  cardRebalance: CardRebalance;
   includedCards: ReadonlyArray<CardName>;
   customColoniesList: ReadonlyArray<ColonyName>;
   customPreludes: ReadonlyArray<CardName>;
@@ -94,8 +97,8 @@ export type GameOptions = {
  * Base + Corporate Era only, draft everywhere, an official board, none of
  * the rule-changing variants, fast mode off, other players' VP
  * hidden, player passwords on, and no custom card, corporation, prelude, CEO
- * or colony lists. Board choice, timers and escape velocity stay with the
- * game creator. Per-player TR boost is zeroed in ApiCreateGame, since it is
+ * or colony lists. Board choice, timers, escape velocity and the card rebalance
+ * stay with the game creator. Per-player TR boost is zeroed in ApiCreateGame, since it is
  * not a game option.
  */
 export function applyTournamentPreset(options: GameOptions): void {
@@ -160,6 +163,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   aresExtremeVariant: false,
   boardName: BoardName.THARSIS,
   bannedCards: [],
+  cardRebalance: 0,
   includedCards: [],
   clonedGamedId: undefined,
   customCeos: [],

@@ -1998,6 +1998,8 @@ export class Game implements IGame, Logger {
     gameOptions.boardName = normalizeBoardName(gameOptions.boardName);
     // Saves from before Judge undo have no such field.
     gameOptions.judgeUndo = gameOptions.judgeUndo ?? false;
+    // Saves from before the card rebalance have no such field.
+    gameOptions.cardRebalance = gameOptions.cardRebalance ?? 0;
     // Saves from before incognito games have no such field.
     gameOptions.incognito = gameOptions.incognito ?? false;
     if (gameOptions.escapeVelocity !== undefined) {

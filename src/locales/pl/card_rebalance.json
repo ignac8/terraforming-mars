@@ -1,0 +1,18 @@
+{
+    "Card rebalance": "Zmiany w kartach",
+    "Card rebalance:": "Zmiany w kartach: ",
+    "Level ${0}": "Poziom ${0}",
+    "Every card is as printed.": "Wszystkie karty są takie jak w druku.",
+    "Only the most important changes to the costs and texts of project cards.": "Tylko najważniejsze zmiany kosztów i tekstów kart projektów.",
+    "The most important changes and the next group.": "Najważniejsze zmiany i następna grupa.",
+    "All proposed changes.": "Wszystkie proponowane zmiany.",
+    "Printed cost: ${0} M€": "Koszt na drukowanej karcie: ${0} M€",
+    "Printed text: ${0}": "Tekst na drukowanej karcie: ${0}",
+
+    "Action: Spend 5M€ to increase your heat production 2 steps.": "Akcja: Wydaj 5 M€, aby podnieść swoją produkcję ciepła o 2 poziomy.",
+    "Action: Spend 5 M€ to increase your energy production 1 step.": "Akcja: Wydaj 5 M€, aby podnieść swoją produkcję energii o 1 poziom.",
+    "Action: Spend any amount of energy and gain that amount of M€ and 2 M€ more.": "Akcja: Wydaj dowolną liczbę jednostek energii, aby otrzymać tyle samo M€ i jeszcze 2 M€.",
+    "Requires 5 or less ocean tiles.": "Na planszy może znajdować się co najwyżej 5 obszarów oceanów.",
+    "Effect: After you play an event card, you gain 2 M€.": "Efekt trwały: Gdy zagrywasz kartę wydarzenia, otrzymujesz 2 M€.",
+    "Effect: When you play a space event, you gain 2 M€ and 3 heat.": "Efekt trwały: Gdy zagrywasz kartę wydarzenia z symbolem Przestrzeni Kosmicznej, otrzymujesz 2 M€ i 3 jednostki ciepła."
+}

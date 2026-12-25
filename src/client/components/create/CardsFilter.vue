@@ -43,6 +43,7 @@
 <script lang="ts">
 import {defineComponent} from 'vue';
 import {CardName} from '@/common/cards/CardName';
+import {printedCardName} from '@/common/cards/CardRebalance';
 import AppButton from '@/client/components/common/AppButton.vue';
 import PopupPanel from '@/client/components/common/PopupPanel.vue';
 import {byType, getCard, getCards} from '@/client/cards/ClientCardManifest';
@@ -57,6 +58,8 @@ const ALL_CARDS: Array<CardName> = [
   ...getCards(byType(CardType.EVENT)),
   ...getCards(byType(CardType.CEO)),
 ].map(toName)
+  // The "Card rebalance" option brings in the rebalanced cards.
+  .filter((name) => printedCardName(name) === name)
   .sort((a, b) => a.localeCompare(b));
 
 /** The most suggestions shown at once. */

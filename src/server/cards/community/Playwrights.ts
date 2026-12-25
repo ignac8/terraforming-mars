@@ -2,6 +2,7 @@ import {CorporationCard} from '../corporation/CorporationCard';
 import {IPlayer} from '../../IPlayer';
 import {Tag} from '../../../common/cards/Tag';
 import {CardName} from '../../../common/cards/CardName';
+import {printedCardName} from '../../../common/cards/CardRebalance';
 import {CardType} from '../../../common/cards/CardType';
 import {IProjectCard} from '../IProjectCard';
 import {SelectCard} from '../../inputs/SelectCard';
@@ -73,7 +74,7 @@ export class Playwrights extends CorporationCard implements ICorporationCard, IH
               player.playCard(card, undefined, 'nothing'); // Play the card but don't add it to played cards
               player.removedFromPlayCards.push(card); // Remove card from the game
 
-              if (card.name === CardName.SPECIAL_DESIGN) {
+              if (printedCardName(card.name) === CardName.SPECIAL_DESIGN) {
                 player.playedCards.push(new SpecialDesignProxy());
               } else if (card.name === CardName.LAW_SUIT) {
                 this.processLawSuit(player);

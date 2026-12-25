@@ -6,6 +6,7 @@ import {Log} from '@/common/logs/Log';
 import {ViewModel} from '@/common/models/PlayerModel';
 import {tileTypeToString} from '@/common/TileType';
 import {Color} from '@/common/Color';
+import {printedCardName} from '@/common/cards/CardRebalance';
 import {DirectiveBinding} from 'vue';
 
 declare global {
@@ -50,6 +51,8 @@ export function translateMessage(message: Message): string {
       return tileTypeToString[datum.value];
     case LogMessageDataType.MARKDOWN:
       return datum.value;
+    case LogMessageDataType.CARD:
+      return translateText(printedCardName(datum.value));
     default:
       return translateText(String(datum.value));
     }

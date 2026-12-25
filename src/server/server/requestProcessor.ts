@@ -42,6 +42,7 @@ import {ApiRewindVote} from '../routes/ApiRewindVote';
 import {Reset} from '../routes/Reset';
 import {ServeApp} from '../routes/ServeApp';
 import {ServeAsset} from '../routes/ServeAsset';
+import {ServePage} from '../routes/ServePage';
 import {serverId, statsId} from '../utils/server-ids';
 import {newIpBlocklist} from './IPBlocklist';
 import {newIpTracker} from './IPTracker';
@@ -142,6 +143,8 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_REPLAY_VIEW, ApiReplayView.INSTANCE],
     [paths.API_REWIND, ApiRewind.INSTANCE],
     [paths.API_REWIND_VOTE, ApiRewindVote.INSTANCE],
+    [paths.PROPOSAL, ServePage.PROPOSAL],
+    [paths.PROPOSAL + '/', ServePage.PROPOSAL], // People share the link with a slash at the end.
     [paths.REPLAY, ServeApp.INSTANCE],
     [paths.RESET, Reset.INSTANCE],
     [paths.JUDGE, ServeApp.INSTANCE],

@@ -1,4 +1,6 @@
 import {GameModule} from '@/common/cards/GameModule';
+import {paths} from '@/common/app/paths';
+import {getPreferences} from '@/client/utils/PreferencesManager';
 
 export const WIKI = 'https://github.com/terraforming-mars/terraforming-mars/wiki';
 
@@ -46,3 +48,8 @@ export const WIKI_URLS = {
   customPreludes: `${WIKI}/FAQ#custom-prelude-lists`,
   requireLogin: `${WIKI}/Variants#require-login`,
 } as const;
+
+/** The page with every rebalanced card, in the player's language when it has that language. */
+export function proposalUrl(): string {
+  return `${paths.PROPOSAL}?lang=${getPreferences().lang}`;
+}

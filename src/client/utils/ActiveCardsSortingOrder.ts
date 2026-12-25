@@ -1,10 +1,11 @@
 import {CardName} from '@/common/cards/CardName';
+import {printedCardName} from '@/common/cards/CardRebalance';
 import {CardModel} from '@/common/models/CardModel';
 
 export function sortActiveCards(inCards: ReadonlyArray<CardModel>): ReadonlyArray<CardModel> {
   const firstCardIndex = -1;
   return inCards.toSorted(function(cardA: CardModel, cardB: CardModel) {
-    return (ActiveCardsSortingOrder.get(cardA.name) || firstCardIndex) - (ActiveCardsSortingOrder.get(cardB.name) || firstCardIndex);
+    return (ActiveCardsSortingOrder.get(printedCardName(cardA.name)) || firstCardIndex) - (ActiveCardsSortingOrder.get(printedCardName(cardB.name)) || firstCardIndex);
   });
 }
 

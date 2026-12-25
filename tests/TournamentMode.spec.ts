@@ -307,6 +307,7 @@ describe('TournamentMode', () => {
     const passthrough = [
       'aresHazards', // inert: Ares is forced off
       'boardName', // clamped to Tharsis/Hellas/Elysium, otherwise free
+      'cardRebalance', // the creator's choice
       'clonedGamedId', // cloning is out of scope (user decision)
       'escapeVelocity', // tournament games may use the clock
       'incognito', // the creator's choice

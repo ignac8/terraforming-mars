@@ -21,6 +21,7 @@ import {Ecologist} from '../src/server/milestones/Ecologist';
 import {OrOptions} from '../src/server/inputs/OrOptions';
 import {BoardName} from '../src/common/boards/BoardName';
 import {CardName} from '../src/common/cards/CardName';
+import {newProjectCard} from '@/server/createCard';
 import {Player} from '../src/server/Player';
 import {RandomMAOptionType} from '../src/common/ma/RandomMAOptionType';
 import {SpaceBonus} from '../src/common/boards/SpaceBonus';
@@ -1176,6 +1177,32 @@ describe('Game', () => {
     const old = Game.newInstance('gameid', [first, second], first.id, 'spectatorid').serialize();
     delete (old.gameOptions as Partial<typeof old.gameOptions>).incognito;
     expect(Game.deserialize(old).gameOptions.incognito).is.false;
+  });
+
+  it('loads an old save without cardRebalance with the option off', () => {
+    const player = TestPlayer.BLUE.newPlayer();
+    const old = Game.newInstance('gameid', [player], player.id, 'spectatorid').serialize();
+    delete (old.gameOptions as Partial<typeof old.gameOptions>).cardRebalance;
+    expect(Game.deserialize(old).gameOptions.cardRebalance).eq(0);
+  });
+
+  it('keeps rebalanced cards in the deck, the hand and play through serialization', () => {
+    const player = TestPlayer.BLUE.newPlayer();
+    const game = Game.newInstance('gameid', [player], player.id, 'spectatorid', {cardRebalance: 3});
+    const deck = game.projectDeck.drawPile.map(toName);
+    player.cardsInHand = [newProjectCard(CardName.SOLETTA_REBALANCED)!];
+    const regolithEaters = newProjectCard(CardName.REGOLITH_EATERS_REBALANCED)!;
+    regolithEaters.resourceCount = 2;
+    player.playedCards.push(regolithEaters);
+
+    const loaded = Game.deserialize(game.serialize());
+    const [loadedPlayer] = loaded.players;
+
+    expect(loaded.gameOptions.cardRebalance).eq(3);
+    expect(deck.filter((name) => name.endsWith(':rebalanced'))).is.not.empty;
+    expect(loaded.projectDeck.drawPile.map(toName)).deep.eq(deck);
+    expect(loadedPlayer.cardsInHand.map((c) => [c.name, c.cost])).deep.eq([[CardName.SOLETTA_REBALANCED, 28]]);
+    expect(loadedPlayer.playedCards.get(CardName.REGOLITH_EATERS_REBALANCED)?.resourceCount).eq(2);
   });
 
   it('deserializing a game without moon data still loads', () => {
