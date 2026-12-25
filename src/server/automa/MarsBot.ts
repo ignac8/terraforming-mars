@@ -231,6 +231,52 @@ export class MarsBot implements IMarsBot {
     return this.game.generation >= this.maxGeneration;
   }
 
+  /** Plays the bot's next action deck card, or passes when the deck is empty, and ends its turn. */
+  public takeTurn(): void {
+    if (this.actionDeck.cards.length === 0) {
+      this.game.playerHasPassed(this.player);
+      this.game.log('${0} passed', (b) => b.player(this.player));
+    } else {
+      this.actionDeck.playTopCard();
+    }
+    this.game.playerIsFinishedTakingActions();
+  }
+
+  /**
+   * Places the bot's final greeneries, one for each track whose next space is a greenery.
+   *
+   * The track moves onto that space. With no legal space for the tile it stays, and the bot takes a
+   * Failed Action (rulebook A p.8, BGG 3404826).
+   */
+  public placeFinalGreeneries(): void {
+    for (const track of this.marsBotBoard.tracks) {
+      if (track.peek() !== 'greenery') {
+        continue;
+      }
+      const name = track.definition.tags[0];
+      const space = this.tilePlacer.findGreenerySpace();
+      if (space === undefined) {
+        this.game.log('MarsBot: no space for a final greenery (${0} track)', (b) => b.string(name));
+        this.turnResolver.failedAction();
+        continue;
+      }
+      // A final greenery raises neither the oxygen nor the TR.
+      this.game.addGreenery(this.player, space, false);
+      this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
+      track.advance();
+      this.game.log('MarsBot places final greenery (${0} track)', (b) => b.string(name));
+    }
+  }
+
+  public getVictoryPoints(): VictoryPointsBreakdown {
+    return calculateVictoryPoints(this.player, this);
+  }
+
+  /** True once the game reaches its generation limit, 20 or 18 with Prelude, which wins it for the bot. */
+  public isInstantWin(): boolean {
+    return this.game.generation >= getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+  }
+
   public get destroyedBonusCards(): number {
     return this.actionDeck.destroyedBonusCards;
   }
