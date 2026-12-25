@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {definedOrThrow} from '@/common/utils/utils';
+import {definedOrThrow, asArray} from '@/common/utils/utils';
 import {SerializedGame} from '@/server/SerializedGame';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {CrediCor} from '@/server/cards/corporation/CrediCor';
@@ -14,11 +14,14 @@ import {BoardName} from '@/common/boards/BoardName';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {Tag} from '@/common/cards/Tag';
 import {TileType} from '@/common/TileType';
+import {Payment} from '@/common/inputs/Payment';
 import {Units} from '@/common/Units';
 import {cast, toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {newPrelude} from '@/server/createCard';
+import {SelectCard} from '@/server/inputs/SelectCard';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Board} from '@/server/boards/Board';
 import {Space} from '@/server/boards/Space';
@@ -55,7 +58,7 @@ describe('AutomaGameHooks', () => {
   function newCorpGame(corp: CardName, options: Partial<TestGameOptions>): Array<CardName> {
     const excluded: Array<CardName> = [];
     MarsBotCorps.choose = (humanCorp) => {
-      excluded.push(humanCorp);
+      excluded.push(...asArray(humanCorp));
       return newCorp(corp);
     };
     [game, human] = testGame(1, {automa: true, ...options});
@@ -87,6 +90,34 @@ describe('AutomaGameHooks', () => {
   function skipResearch(): void {
     human.popWaitingFor();
     game.playerIsFinishedWithResearchPhase(human);
+  }
+
+  for (const run of [
+    {preludes: [CardName.ALLIED_BANK, CardName.SUPPLIER], headStartActions: 0},
+    {preludes: [CardName.ALLIED_BANK, CardName.HEAD_START], headStartActions: 2},
+  ] as const) {
+    it('gives the human the first action after the preludes, ' + JSON.stringify(run), () => {
+      human.popWaitingFor();
+      human.preludeCardsInHand.push(...run.preludes.map((name) => newPrelude(name)!));
+      human.megaCredits = 30;
+      game.playerIsFinishedWithResearchPhase(human);
+      for (const name of run.preludes) {
+        cast(human.getWaitingFor(), SelectCard);
+        human.process({type: 'card', cards: [name]});
+        runAllActions(game);
+      }
+      for (let i = 0; i < run.headStartActions; i++) {
+        // The second option is the standard projects.
+        human.process({type: 'or', index: 1, response: {
+          type: 'projectCard', card: CardName.POWER_PLANT_STANDARD_PROJECT, payment: Payment.of({megacredits: 11}),
+        }});
+        runAllActions(game);
+      }
+
+      expect(game.phase).eq(Phase.ACTION);
+      expect(game.activePlayer).eq(human);
+      expect(marsBot.actionDeck.cards).has.length(4);
+    });
   }
 
   it('sets up both sides as in a two player game', () => {

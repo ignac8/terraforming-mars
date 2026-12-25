@@ -1,3 +1,4 @@
+import {Phase} from '@/common/Phase';
 import {IGame} from '@/server/IGame';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
@@ -6,7 +7,8 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {Space} from '@/server/boards/Space';
 import {SerializedAutomaState} from '@/server/SerializedGame';
-import {copyAndClear, inplaceRemove} from '@/common/utils/utils';
+import {copyAndClear, inplaceRemove, toName} from '@/common/utils/utils';
+import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {MarsBot} from '@/server/automa/MarsBot';
 
 /**
@@ -24,13 +26,21 @@ export class AutomaGameHooks {
 
   // ---- Turn flow ----
 
-  /** Takes MarsBot's turn when `player` is MarsBot. Returns false when it is the human. */
+  /**
+   * Takes MarsBot's turn when `player` is MarsBot. Returns false when it is the human.
+   *
+   * MarsBot plays no preludes, so its turn of the prelude round is empty.
+   */
   public handleStartActions(player: IPlayer): boolean {
     if (!player.isMarsBot) {
       return false;
     }
-    this.handleActionPhaseStart();
-    this.marsBot.takeTurn();
+    if (this.game.phase === Phase.PRELUDES) {
+      this.game.playerIsFinishedTakingActions();
+    } else {
+      this.handleActionPhaseStart();
+      this.marsBot.takeTurn();
+    }
     return true;
   }
 
@@ -99,11 +109,58 @@ export class AutomaGameHooks {
   private buildResearchDeckFromDraft(): void {
     const drafted = copyAndClear(this.marsBot.player.draftedCards);
     const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, this.marsBot.corp?.draftPriority);
-    for (const card of discarded) {
-      this.game.projectDeck.discard(card);
-      this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
-    }
+    this.maybeDiscardAfterDraft(discarded);
     this.marsBot.actionDeck.buildResearchDeckFromDraft(kept);
+  }
+
+  /** Discards the drafted cards MarsBot doesn't keep, if there are any. */
+  private maybeDiscardAfterDraft(cards: ReadonlyArray<IProjectCard>): void {
+    if (cards.length > 0) {
+      this.game.projectDeck.discard(...cards);
+      this.game.log('MarsBot discards ${0} after the draft', (b) => b.cards(cards));
+    }
+  }
+
+  // ---- Initial draft ----
+
+  /**
+   * Reveals the corporation MarsBot will play, if the game has corporations for it, so it can draft by its priority.
+   *
+   * A house rule: the rulebook picks it after the player has played theirs (rulebook B, p.1), and has no
+   * initial draft. It is never one the player was dealt, so it can't turn out to be the player's.
+   */
+  public revealCorporation(): void {
+    if (!this.game.gameOptions.automaCorpOption) {
+      return;
+    }
+    const dealt = this.marsBot.humanPlayer.dealtCorporationCards.map(toName);
+    this.marsBot.revealCorp(MarsBotCorps.choose(dealt, this.game.gameOptions.expansions, this.game.rng));
+  }
+
+  /** Moves MarsBot's pick from its draft hand to its drafted cards, in the initial or the prelude draft. */
+  public pickInitialDraftCard(): void {
+    const {draftHand, draftedCards} = this.marsBot.player;
+    const picked = this.rankForInitialDraft(draftHand)[0];
+    inplaceRemove(draftHand, picked);
+    draftedCards.push(picked);
+    this.game.log('MarsBot drafts ${0}', (b) => b.card(picked));
+  }
+
+  /** Builds MarsBot's first action deck from the best project cards it drafted, and discards the rest. */
+  public finishInitialDraft(): void {
+    const {actionDeck, player} = this.marsBot;
+    const ranked = this.rankForInitialDraft(copyAndClear(player.draftedCards));
+    this.maybeDiscardAfterDraft(ranked.slice(actionDeck.numInitialProjectCards));
+    actionDeck.buildInitialDeckFromDraft(ranked.slice(0, actionDeck.numInitialProjectCards));
+  }
+
+  /** Discards the preludes MarsBot drafted: it plays none, and gets extra project cards instead. */
+  public finishPreludeDraft(): void {
+    this.game.preludeDeck.discard(...copyAndClear(this.marsBot.player.draftedCards) as Array<IPreludeCard>);
+  }
+
+  private rankForInitialDraft(cards: ReadonlyArray<IProjectCard>): Array<IProjectCard> {
+    return this.marsBot.draftResolver.rankForInitialDraft(cards, this.marsBot.revealedCorp?.draftPriority);
   }
 
   /**
@@ -153,7 +210,7 @@ export class AutomaGameHooks {
     if (!this.game.gameOptions.automaCorpOption || humanCorp === undefined) {
       return;
     }
-    const corp = MarsBotCorps.choose(humanCorp.name, this.game.gameOptions.expansions, this.game.rng);
+    const corp = this.marsBot.revealedCorp ?? MarsBotCorps.choose(humanCorp.name, this.game.gameOptions.expansions, this.game.rng);
     this.marsBot.setCorpAndSetup(corp);
     // The box waits for the player's preludes: it resolves before any action of the action phase,
     // and the preludes are the player's first action here (designer ruling, BGG 3738284).

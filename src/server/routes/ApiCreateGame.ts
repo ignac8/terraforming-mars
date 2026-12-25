@@ -20,10 +20,15 @@ import {readBody} from './readBody';
 import {RouteError} from './RouteError';
 import {CEO_CARDS_DEALT_PER_PLAYER, MAX_PLAYER_NAME_LENGTH} from '../../common/constants';
 import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '../../common/game/escapeVelocity';
-import {isObject} from '@/common/utils/utils';
+import {intersection, isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
+import {MARSBOT_BOARD_CHOICES} from '@/common/automa/MarsBotLimits';
 import {CardName} from '@/common/cards/CardName';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {isCompatible} from '@/server/ma/MAManifest';
+import {milestoneManifest} from '@/server/milestones/Milestones';
+import {awardManifest} from '@/server/awards/Awards';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -138,7 +143,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa === true,
-    automaCorpOption: false,
+    automaCorpOption: config.automaCorpOption === true,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
@@ -178,16 +183,35 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
   };
 }
 
+/** Picks one of the config's boards at random. A MarsBot game draws from those MarsBot can play, or gets Tharsis. */
+function pickBoard(config: NewGameConfig): BoardName {
+  const boards = config.automa === true ? intersection(config.boards, MARSBOT_BOARD_CHOICES) : config.boards;
+  return boards[Math.floor(Math.random() * boards.length)] ?? BoardName.THARSIS;
+}
+
 async function createGame(config: NewGameConfig): Promise<IGame> {
   const gameId = safeCast(generateRandomId('g'), isGameId);
   const spectatorId = safeCast(generateRandomId('s'), isSpectatorId);
   const players = toPlayers(config);
   const firstPlayerIdx = Math.max(0, config.players.findIndex((p) => p.first));
   const firstPlayerId = players[firstPlayerIdx].id;
-  const boardName = config.boards[Math.floor(Math.random() * config.boards.length)];
+  const boardName = pickBoard(config);
   const gameOptions = toGameOptions(config, boardName);
   if (gameOptions.automa) {
     AutomaGameSetup.sanitizeGameOptions(gameOptions);
+  }
+  // customMA may be null when it comes from untrusted JSON.
+  if (gameOptions.automa && gameOptions.randomMA === RandomMAOptionType.MANUAL && gameOptions.customMA) {
+    // Game setup would silently swap an unsupported milestone for a random one, overriding the player's pick.
+    const unsupported = [
+      ...gameOptions.customMA.milestones.filter((name) =>
+        !AutomaGameSetup.supportsMilestone(name, gameOptions) || !isCompatible(name, milestoneManifest, gameOptions)),
+      ...gameOptions.customMA.awards.filter((name) =>
+        !AutomaGameSetup.supportsAward(name, gameOptions) || !isCompatible(name, awardManifest, gameOptions)),
+    ];
+    if (unsupported.length > 0) {
+      throw RouteError.badRequest('MarsBot can\'t play these milestones and awards: ' + unsupported.join(', '));
+    }
   }
 
   if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {

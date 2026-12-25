@@ -44,15 +44,20 @@ export class MarsBotActionDeck {
 
   constructor(private readonly marsBot: IMarsBot) {}
 
-  /**
-   * Builds the first action deck: 3 project cards and 1 bonus card.
-   *
-   * With Prelude MarsBot gets 3 more project cards, in place of Prelude cards.
-   */
+  /** The project cards in the first action deck: 3, and 3 more with Prelude, in place of Prelude cards. */
+  public get numInitialProjectCards(): number {
+    return 3 + (this.marsBot.game.gameOptions.expansions.prelude ? 3 : 0);
+  }
+
+  /** Builds the first action deck, without the initial draft. */
   public buildInitialDeck(): void {
     const game = this.marsBot.game;
-    const numProjectCards = 3 + (game.gameOptions.expansions.prelude ? 3 : 0);
-    this.build(game.projectDeck.drawN(game, numProjectCards));
+    this.build(game.projectDeck.drawN(game, this.numInitialProjectCards));
+  }
+
+  /** Builds the first action deck from the cards MarsBot drafted and kept. */
+  public buildInitialDeckFromDraft(keptCards: ReadonlyArray<IProjectCard>): void {
+    this.build(keptCards);
   }
 
   /**

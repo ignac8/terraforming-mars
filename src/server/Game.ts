@@ -53,7 +53,7 @@ import {MoonData} from './moon/MoonData';
 import {MoonExpansion} from './moon/MoonExpansion';
 import {TurmoilHandler} from './turmoil/TurmoilHandler';
 import {GameRandom, SeededRandom, UnseededRandom, deserializeRandom} from '../common/utils/Random';
-import {chooseMilestonesAndAwards} from './ma/MilestoneAwardSelector';
+import {chooseMilestonesAndAwards, replaceUnsupportedAgainstMarsBot} from './ma/MilestoneAwardSelector';
 import {BoardType} from './boards/BoardType';
 import {MultiSet} from 'mnemonist';
 import {GrantVenusAltTrackBonusDeferred} from './venusNext/GrantVenusAltTrackBonusDeferred';
@@ -224,7 +224,7 @@ export class Game implements IGame, Logger {
     this.name = name;
     this.gameOptions = {...gameOptions};
     this.players = players;
-    // Set before the active player is looked up, since MarsBot can be the active player.
+    // Set first: `getPlayerById` and `Player.setup` read them.
     this.marsBotPlayer = marsBotPlayer;
     this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     const playerIds = players.map(toID);
@@ -310,7 +310,11 @@ export class Game implements IGame, Logger {
     const corporationDeck = new CorporationDeck(corporationCards, [], rng);
     corporationDeck.shuffle();
 
-    const preludeDeck = new PreludeDeck(gameCards.getPreludeCards(), [], rng);
+    let preludeCards = gameCards.getPreludeCards();
+    if (gameOptions.automa) {
+      preludeCards = AutomaGameSetup.filterPreludeCards(preludeCards);
+    }
+    const preludeDeck = new PreludeDeck(preludeCards, [], rng);
     preludeDeck.shuffle();
 
     const ceoDeck = new CeoDeck(gameCards.getCeoCards(), [], rng);
@@ -348,7 +352,8 @@ export class Game implements IGame, Logger {
       game.aresData = AresSetup.initialData(gameOptions.aresHazards, players);
     }
 
-    const {milestones, awards} = chooseMilestonesAndAwards(gameOptions);
+    const drawn = chooseMilestonesAndAwards(gameOptions);
+    const {milestones, awards} = gameOptions.automa ? replaceUnsupportedAgainstMarsBot(drawn, gameOptions, rng) : drawn;
     game.milestones = milestones.map(milestoneManifest.createOrThrow);
     game.awards = awards.map(awardManifest.createOrThrow);
 
@@ -472,6 +477,7 @@ export class Game implements IGame, Logger {
     // Initial Draft
     if (this.gameOptions.initialDraftVariant) {
       this.phase = Phase.INITIALDRAFTING;
+      this.automaHooks?.revealCorporation();
       newInitialDraft(this).startDraft();
     } else {
       this.gotoInitialResearchPhase();

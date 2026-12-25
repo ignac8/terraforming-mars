@@ -83,7 +83,11 @@ export abstract class Draft {
       player.draftHand = draftHand;
       if (player.isMarsBot) {
         // MarsBot picks as soon as it gets a hand.
-        this.game.automaHooks?.pickResearchDraftCard();
+        if (this.type === 'standard') {
+          this.game.automaHooks?.pickResearchDraftCard();
+        } else {
+          this.game.automaHooks?.pickInitialDraftCard();
+        }
         continue;
       }
       player.needsToDraft = true;
@@ -333,7 +337,8 @@ class InitialDraft extends Draft {
         player.dealtProjectCards = player.draftedCards;
         player.draftedCards = [];
       }
-      if (this.game.gameOptions.expansions.prelude && this.game.gameOptions.preludeDraftVariant) {
+      this.game.automaHooks?.finishInitialDraft();
+      if (this.game.gameOptions.expansions.prelude && this.game.gameOptions.preludeDraftVariant && this.canDealPreludesToMarsBot()) {
         newPreludeDraft(this.game).startDraft();
       } else if (this.game.gameOptions.expansions.ceo && this.game.gameOptions.ceosDraftVariant) {
         this.game.initialDraftIteration++;
@@ -344,6 +349,11 @@ class InitialDraft extends Draft {
       break;
     }
   }
+
+  /** False when a short custom prelude list leaves MarsBot fewer preludes than the player holds. True without MarsBot. */
+  private canDealPreludesToMarsBot(): boolean {
+    return this.game.marsBotPlayer === undefined || this.game.preludeDeck.canDraw(this.game.players[0].dealtPreludeCards.length);
+  }
 }
 
 class PreludeDraft extends Draft {
@@ -352,6 +362,10 @@ class PreludeDraft extends Draft {
   }
 
   override draw(player: IPlayer) {
+    if (player.isMarsBot) {
+      // MarsBot plays no preludes, so it is dealt a hand only for the draft.
+      return this.game.preludeDeck.drawN(this.game, this.game.players[0].dealtPreludeCards.length);
+    }
     // Return a copy. Otherwise inplaceRemove on draftHand later mutates
     // dealtPreludeCards, leaking other players' picks.
     return [...player.dealtPreludeCards];
@@ -372,6 +386,7 @@ class PreludeDraft extends Draft {
       player.dealtPreludeCards = player.draftedCards as Array<IPreludeCard>;
       player.draftedCards = [];
     }
+    this.game.automaHooks?.finishPreludeDraft();
     if (this.game.gameOptions.expansions.ceo && this.game.gameOptions.ceosDraftVariant) {
       this.game.draftRound = 1;
       newCEOsDraft(this.game).startDraft();

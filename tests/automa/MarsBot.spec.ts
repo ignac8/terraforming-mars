@@ -11,6 +11,7 @@ import {MarsBot} from '@/server/automa/MarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {ThorgateMarsBot} from '@/server/automa/corps/base/ThorgateMarsBot';
 import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {Ganymede} from '@/server/colonies/Ganymede';
@@ -88,6 +89,18 @@ describe('MarsBot', () => {
     marsBot.megacredits = 16; // 1 VP for each 5 M€ in generation 15
 
     expect(marsBot.getVictoryPoints().total).eq(marsBot.player.terraformRating + 3);
+  });
+
+  it('sends its corporation and the cubes it put on the tracks to the client', () => {
+    const marsBot = newMarsBot();
+    const corp = new ThorgateMarsBot();
+    marsBot.setCorpAndSetup(corp);
+
+    const model = marsBot.toModel();
+
+    expect(model.corpName).eq(CardName.THORGATE);
+    expect(model.corpDescription).eq(corp.description);
+    expect(model.trackCubes).deep.eq(corp.trackCubes);
   });
 
   it('restores what it saved', () => {
