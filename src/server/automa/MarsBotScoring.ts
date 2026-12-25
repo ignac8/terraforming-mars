@@ -92,8 +92,8 @@ export class MarsBotScoring {
    * With the `automaNoGenerationLimit` option it stays at 1 from then on.
    */
   public static currentMcPerVP(game: IGame): number | undefined {
-    const {automaNoGenerationLimit, expansions} = game.gameOptions;
-    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(expansions.prelude));
+    const {automaNoGenerationLimit, expansions, boardName} = game.gameOptions;
+    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(expansions.prelude, boardName));
     const entry = table.find((e) => game.generation <= e.maxGeneration);
     return entry?.mcPerVP ?? (automaNoGenerationLimit ? 1 : undefined);
   }

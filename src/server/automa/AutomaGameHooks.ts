@@ -18,6 +18,9 @@ import {MarsBot} from '@/server/automa/MarsBot';
  * decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
+  /** True when MarsBot has earned a colony from the Venus track that isn't built yet. */
+  private venusColonyDue: boolean = false;
+
   constructor(public readonly marsBot: MarsBot) {}
 
   private get game(): IGame {
@@ -112,7 +115,7 @@ export class AutomaGameHooks {
   // ---- Global parameter bonuses ----
 
   /**
-   * Pays MarsBot 2 M€ instead of the card on the Venus track (BGG 3358342, 3424237, 3733436).
+   * Pays MarsBot 2 M€ instead of the card on a global parameter track (BGG 3358342, 3424237, 3733436).
    *
    * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
    */
@@ -200,6 +203,16 @@ export class AutomaGameHooks {
   /** Called after either player raises Venus, with the number of steps it moved. */
   public handleVenusRaised(steps: number): void {
     this.marsBot.corp?.onVenusRaised?.(this.marsBot, steps);
+    if (this.venusColonyDue) {
+      this.venusColonyDue = false;
+      const placeColony = () => this.marsBot.turnResolver.placeColony();
+      // Government Intervention takes back the M€ of the raise, the colony's included.
+      if (this.marsBot.bonusMcBlocked) {
+        this.marsBot.withoutMcGain(placeColony);
+      } else {
+        placeColony();
+      }
+    }
   }
 
   // ---- Tiles and global parameters ----
@@ -223,6 +236,31 @@ export class AutomaGameHooks {
     }
     this.marsBot.gainMc(2);
     this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
+    return true;
+  }
+
+  /** Pays MarsBot 2 M€ instead of the plant production of Amazonis Planitia's temperature bonus. Returns true if handled. */
+  public handleTemperaturePlantBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(2);
+    this.game.log('MarsBot gains 2:r:mc: (temperature plant bonus)');
+    return true;
+  }
+
+  /**
+   * Takes MarsBot's colony for the colony bonus on Amazonis Planitia's Venus track, so no colony choice is
+   * left for MarsBot to answer. Returns false when `player` is the human.
+   *
+   * The colony is built once the raise has finished (`handleVenusRaised`), because a corporation's
+   * reaction to it can raise Venus again.
+   */
+  public handleVenusColonyBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.venusColonyDue = true;
     return true;
   }
 

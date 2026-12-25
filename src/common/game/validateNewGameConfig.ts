@@ -7,6 +7,8 @@ import {NewGameConfig} from './NewGameConfig';
 import {Expansion} from '../cards/GameModule';
 import {Message} from '../logs/Message';
 import {LogMessageDataType} from '../logs/LogMessageDataType';
+import {modularMABlocksMarsBot} from '@/common/automa/MarsBotBoards';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {BoardName} from '../boards/BoardName';
 import {validateCustomMA} from '../ma/CustomMA';
 import {MilestoneName} from '../ma/MilestoneName';
@@ -28,6 +30,8 @@ export type ValidationErrors = {
   soloWithoutCorporateEra: boolean;
   infiniteEnergyBug: boolean;
   altVenusBoardOnAmazonis: boolean;
+  marsBotModularMAOnAmazonis: boolean;
+  marsBotManualModularMAOnAmazonis: boolean;
   prelude2WithoutPrelude: boolean;
   notEnoughCorporations: number;
   /** Why customMA is invalid, or empty when it's valid. */
@@ -92,6 +96,15 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
     blocking: false,
     message: 'The Alt. Venus Board does not extend to the end of the Venus track on Amazonis Planitia.',
   },
+  marsBotModularMAOnAmazonis: {
+    blocking: true,
+    message: 'MarsBot can\'t play Amazonis Planitia with Official Random α milestones and awards yet. Untick it or leave Amazonis Planitia out.',
+  },
+  // The form hides the Official Random α checkbox for hand-picked milestones and awards.
+  marsBotManualModularMAOnAmazonis: {
+    blocking: true,
+    message: 'MarsBot can\'t play Amazonis Planitia with Official Random α milestones and awards yet. Leave Amazonis Planitia out, or set modularMA to false in the settings you imported.',
+  },
   prelude2WithoutPrelude: {
     blocking: false,
     message: 'Prelude 2 without Prelude will only include its project cards, not its preludes.',
@@ -140,6 +153,8 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     soloWithoutCorporateEra: false,
     infiniteEnergyBug: false,
     altVenusBoardOnAmazonis: false,
+    marsBotModularMAOnAmazonis: false,
+    marsBotManualModularMAOnAmazonis: false,
     prelude2WithoutPrelude: false,
     notEnoughCorporations: 0,
     invalidCustomMA: '',
@@ -180,6 +195,14 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
   if (config.expansions.venus && config.altVenusBoard &&
     config.boards.includes(BoardName.AMAZONIS_PLANITIA)) {
     errors.altVenusBoardOnAmazonis = true;
+  }
+
+  if (config.automa === true && config.boards.some((board) => modularMABlocksMarsBot(board, config))) {
+    if (config.randomMA === RandomMAOptionType.MANUAL) {
+      errors.marsBotManualModularMAOnAmazonis = true;
+    } else {
+      errors.marsBotModularMAOnAmazonis = true;
+    }
   }
 
   if (config.expansions.prelude2 && !config.expansions.prelude) {
@@ -237,7 +260,7 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     errors.ceosMissingExpansions = config.customCeos.filter(isMissingExpansion);
   }
 
-  if (playerCount > 1) {
+  if (playerCount > 1 || config.automa === true) {
     try {
       validateCustomMA(config.customMA, config.randomMA);
     } catch (e) {

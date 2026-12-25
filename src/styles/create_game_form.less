@@ -85,6 +85,13 @@
   padding: 20px 10px;
 }
 
+// Multiplayer Options with the MarsBot options under them, sharing one column.
+.create-game-page-column-stack {
+  display: flex;
+  flex-flow: column nowrap;
+  min-width: 0;
+}
+
 .create-game-page-column-row {
   display: flex;
   flex-flow: row nowrap;
@@ -93,6 +100,14 @@
 
 .create-game-page-column-row > div{
   flex-grow: 1;
+}
+
+// A note under an option. The column is as wide as its widest button, so the note must not
+// add to that: width 0 takes it out of the column's size, min-width then fills the column
+// and the text wraps inside it.
+.create-game-page-column .create-game-option-note {
+  width: 0;
+  min-width: 100%;
 }
 
 .create-game-page-column input[type="checkbox"] {
