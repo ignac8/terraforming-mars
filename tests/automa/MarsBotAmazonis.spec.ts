@@ -81,7 +81,7 @@ describe('MarsBot on Amazonis Planitia', () => {
       }
       marsBot.awardValue = () => 10;
 
-      marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT));
+      marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT));
 
       expect(game.fundedAwards).has.length(run.expected);
     });
