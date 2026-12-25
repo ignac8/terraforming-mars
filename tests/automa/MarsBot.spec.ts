@@ -15,6 +15,9 @@ import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {Ganymede} from '@/server/colonies/Ganymede';
 import {Luna} from '@/server/colonies/Luna';
+import {Briber} from '@/server/milestones/Briber';
+import {Gardener} from '@/server/milestones/Gardener';
+import {Mayor} from '@/server/milestones/Mayor';
 import {newProjectCard} from '@/server/createCard';
 import {TestGameOptions, testGame} from '../TestGame';
 import {fakeCard, setTemperature} from '../TestingUtils';
@@ -440,4 +443,101 @@ describe('MarsBot', () => {
 
     expect(marsBot.breakTie(['a', 'b', 'c'])).is.oneOf(['a', 'b', 'c']);
   });
+  for (const run of [
+    {difficulty: 'easy', expected: 3},
+    {difficulty: 'normal', expected: 5},
+    {difficulty: 'hard', expected: 5},
+    {difficulty: 'brutal', expected: 5},
+  ] as const) {
+    it('pays the Failed Action M€ of its difficulty, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+
+      expect(marsBot.failedActionMc).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', expected: -2},
+    {difficulty: 'normal', expected: 3},
+    {difficulty: 'hard', expected: 3},
+    {difficulty: 'brutal', expected: 3},
+  ] as const) {
+    it('lowers its award values on Easy, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+      marsBot.marsBotBoard.tracks[0].position = 3;
+
+      expect(marsBot.awardValue(new Banker())).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', claimed: 1, megacredits: 16, expected: {claimed: 1, megacredits: 16}},
+    {difficulty: 'normal', claimed: 1, megacredits: 16, expected: {claimed: 1, megacredits: 16}},
+    {difficulty: 'hard', claimed: 1, megacredits: 16, expected: {claimed: 3, megacredits: 0}},
+    {difficulty: 'brutal', claimed: 1, megacredits: 16, expected: {claimed: 3, megacredits: 0}},
+    {difficulty: 'hard', claimed: 1, megacredits: 7, expected: {claimed: 1, megacredits: 7}},
+    {difficulty: 'hard', claimed: 0, megacredits: 16, expected: {claimed: 0, megacredits: 16}},
+  ] as const) {
+    it("claims a milestone on each generation's first turn on Hard and Brutal, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: run.difficulty});
+      if (run.claimed === 1) {
+        marsBot.game.claimedMilestones.push({player: marsBot.humanPlayer, milestone: new Gardener()});
+      }
+      // MarsBot meets Terraformer and Mayor
+      marsBot.raiseTR(35 - marsBot.player.terraformRating);
+      marsBot.placeCity();
+      marsBot.placeCity();
+      marsBot.placeCity();
+      marsBot.megacredits = run.megacredits;
+      marsBot.game.playerIsFinishedTakingActions = () => {};
+
+      marsBot.takeTurn();
+      marsBot.game.generation++;
+      marsBot.takeTurn();
+
+      const actual = {claimed: marsBot.game.claimedMilestones.length, megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  it('claims no second milestone on the first turn when reloaded in the middle of a generation', () => {
+    const marsBot = newMarsBot({automaDifficulty: 'hard'});
+    const game = marsBot.game;
+    game.claimedMilestones.push({player: marsBot.humanPlayer, milestone: new Gardener()});
+    // MarsBot meets Terraformer and Mayor
+    marsBot.raiseTR(35 - marsBot.player.terraformRating);
+    marsBot.placeCity();
+    marsBot.placeCity();
+    marsBot.placeCity();
+    marsBot.megacredits = 16;
+    game.playerIsFinishedTakingActions = () => {};
+    marsBot.takeTurn();
+    expect(game.claimedMilestones).has.length(2);
+    const reloaded = new MarsBot(game, THARSIS_MARSBOT_BOARD, /* restoring= */ true);
+    reloaded.restoreState(marsBot.serialize());
+
+    reloaded.takeTurn();
+
+    expect(game.claimedMilestones).has.length(2);
+  });
+
+  for (const run of [
+    {megacredits: 19, expected: {claimed: 2, megacredits: 19}},
+    {megacredits: 20, expected: {claimed: 3, megacredits: 0}},
+  ]) {
+    it("pays Briber's 12 M€ on top of the Hard mode 8 M€, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({automaDifficulty: 'hard'});
+      marsBot.game.milestones = [new Briber()];
+      marsBot.game.claimedMilestones.push(
+        {player: marsBot.humanPlayer, milestone: new Gardener()},
+        {player: marsBot.humanPlayer, milestone: new Mayor()});
+      marsBot.megacredits = run.megacredits;
+      marsBot.game.playerIsFinishedTakingActions = () => {};
+
+      marsBot.takeTurn();
+
+      const actual = {claimed: marsBot.game.claimedMilestones.length, megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
 });
