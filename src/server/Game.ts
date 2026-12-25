@@ -1587,7 +1587,7 @@ export class Game implements IGame, Logger {
 
   // addTile applies to the Mars board, but not the Moon board, see MoonExpansion.addTile for placing
   // a tile on The Moon.
-  public addTile(player: IPlayer, space: Space, tile: Tile, options?: {grantSpaceBonuses?: boolean}): void {
+  public addTile(player: IPlayer, space: Space, tile: Tile, options?: {grantSpaceBonuses?: boolean, placementBonuses?: boolean}): void {
     // Part 1, basic validation checks.
 
     // Land claim a player can claim land for themselves
@@ -1624,10 +1624,12 @@ export class Game implements IGame, Logger {
 
     // Part 5. Collect the bonuses
     if (this.phase !== Phase.SOLAR) {
-      // grantSpaceBonuses: false skips the printed space bonuses the same way
-      // covering an existing tile does. Adjacency rewards (like the ocean
-      // 2 M€) and other placement effects still apply.
-      this.grantPlacementBonuses(player, space, coveringExistingTile || options?.grantSpaceBonuses === false);
+      if (options?.placementBonuses !== false) {
+        // grantSpaceBonuses: false skips the printed space bonuses the same way
+        // covering an existing tile does. Adjacency rewards (like the ocean
+        // 2 M€) and other placement effects still apply.
+        this.grantPlacementBonuses(player, space, coveringExistingTile || options?.grantSpaceBonuses === false);
+      }
       this.grantTilePlacementBonuses(player, space, arcadianCommunityBonus);
 
       AresHandler.ifAres(this, (aresData) => {
