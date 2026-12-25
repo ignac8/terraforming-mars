@@ -1,4 +1,4 @@
-import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
+import {MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
 import {TrackDefinition} from '@/common/automa/AutomaTypes';
 import {BoardName} from '@/common/boards/BoardName';
@@ -55,9 +55,6 @@ export class AutomaGameSetup {
 
   /** Changes every option in `gameOptions` that MarsBot can't play to one it can. */
   public static sanitizeGameOptions(gameOptions: GameOptions): void {
-    if (!MARSBOT_BOARD_CHOICES.includes(gameOptions.boardName)) {
-      gameOptions.boardName = BoardName.THARSIS;
-    }
     for (const expansion of EXPANSIONS) {
       if (!MARSBOT_EXPANSIONS.includes(expansion)) {
         gameOptions.expansions[expansion] = false;
