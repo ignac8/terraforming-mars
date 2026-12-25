@@ -37,6 +37,8 @@
             :award="award"
             :showScores="showScores"
             :showDescription="showDescription"
+            :isAutoma="isAutoma"
+            :automaMapSet="automaMapSet"
           />
         </div>
       </span>
@@ -49,6 +51,7 @@ import {defineComponent} from 'vue';
 import Award from '@/client/components/Award.vue';
 import {AWARD_COSTS} from '@/common/constants';
 import {FundedAwardModel} from '@/common/models/FundedAwardModel';
+import {BoardName} from '@/common/boards/BoardName';
 import {Preferences, PreferencesManager} from '@/client/utils/PreferencesManager';
 
 export default defineComponent({
@@ -62,6 +65,14 @@ export default defineComponent({
     showScores: {
       type: Boolean,
       default: true,
+    },
+    isAutoma: {
+      type: Boolean,
+      default: false,
+    },
+    automaMapSet: {
+      type: String as () => BoardName,
+      default: undefined,
     },
     preferences: {
       type: Object as () => Readonly<Preferences>,

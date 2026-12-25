@@ -14,7 +14,9 @@
             v-text="playerSymbol(score.color)"
             data-test="player-score"
           ></p>
+          <p v-if="score.color === 'bronze'" :class="getClass(score)" data-test="player-score">{{ score.claimable ? '✓' : '✗' }}</p>
           <p
+            v-else
             :class="getClass(score)"
             data-test="player-score"
           >{{ score.score }}<span v-if="score.claimable" class="claimable-mark"> ✓</span></p>
@@ -24,6 +26,7 @@
 
     <div v-if="showDescription" class="ma-description">
       <span v-i18n>{{ description }}</span>
+      <div v-if="isAutoma && automaRule" class="ma-automa-hint">MarsBot: <span v-i18n>{{ automaRule }}</span></div>
     </div>
   </div>
 </template>
@@ -32,9 +35,10 @@
 
 import {defineComponent} from 'vue';
 import {ClaimedMilestoneModel, MilestoneScore} from '@/common/models/ClaimedMilestoneModel';
-import {getMilestone} from '@/client/MilestoneAwardManifest';
+import {getAutomaRule, getMilestone} from '@/client/MilestoneAwardManifest';
 import {playerSymbol} from '@/client/utils/playerSymbol';
 import {Color} from '@/common/Color';
+import {BoardName} from '@/common/boards/BoardName';
 import {fitTextWhenReady} from '@/client/utils/textFit';
 import {comparing, reversed} from '@/common/utils/Ordering';
 
@@ -55,6 +59,15 @@ export default defineComponent({
     },
     showDescription: {
       type: Boolean,
+    },
+    isAutoma: {
+      type: Boolean,
+      default: false,
+    },
+    // The map whose own milestones are in play, when the game plays a map's set.
+    automaMapSet: {
+      type: String as () => BoardName,
+      default: undefined,
     },
   },
   mounted() {
@@ -100,6 +113,9 @@ export default defineComponent({
     },
     description(): string {
       return getMilestone(this.milestone.name).description;
+    },
+    automaRule(): string | undefined {
+      return getAutomaRule(getMilestone(this.milestone.name), this.automaMapSet);
     },
   },
 });
