@@ -14,6 +14,7 @@ import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
 import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
+import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {GameOptions} from '@/server/game/GameOptions';
 
 export class AutomaGameSetup {
@@ -67,13 +68,17 @@ export class AutomaGameSetup {
     gameOptions.randomMA = RandomMAOptionType.NONE;
     gameOptions.modularMA = false;
     gameOptions.customMA = undefined;
-    gameOptions.twoCorpsVariant = false;
     gameOptions.soloTR = false;
   }
 
   /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
   public static filterCorporationCards(cards: ReadonlyArray<ICorporationCard>): Array<ICorporationCard> {
     return cards.filter((card) => card.name !== CardName.MONS_INSURANCE);
+  }
+
+  /** Removes the preludes that can't be played against MarsBot: Recession, from Prelude 2 (rulebook C, p.1). */
+  public static filterPreludeCards(cards: ReadonlyArray<IPreludeCard>): Array<IPreludeCard> {
+    return cards.filter((card) => card.name !== CardName.RECESSION);
   }
 
   /** Gets the MarsBot board of the game's map, or Tharsis's with the Milestones & Awards expansion (rulebook C, p.13). */

@@ -1,3 +1,4 @@
+import {Phase} from '@/common/Phase';
 import {IGame} from '@/server/IGame';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
@@ -20,12 +21,20 @@ export class AutomaGameHooks {
 
   // ---- Turn flow ----
 
-  /** Takes MarsBot's turn when `player` is MarsBot. Returns false when it is the human. */
+  /**
+   * Takes MarsBot's turn when `player` is MarsBot. Returns false when it is the human.
+   *
+   * MarsBot plays no preludes, so its turn of the prelude round is empty.
+   */
   public handleStartActions(player: IPlayer): boolean {
     if (!player.isMarsBot) {
       return false;
     }
-    this.marsBot.takeTurn();
+    if (this.game.phase === Phase.PRELUDES) {
+      this.game.playerIsFinishedTakingActions();
+    } else {
+      this.marsBot.takeTurn();
+    }
     return true;
   }
 

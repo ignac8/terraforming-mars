@@ -45,6 +45,16 @@ describe('AutomaGameSetup', () => {
     expect(corporations).to.have.members([CardName.CREDICOR, CardName.ECOLINE]);
   });
 
+  it('leaves Recession out of the preludes, even when picked by hand', () => {
+    const [game, human] = testGame(1, {
+      automa: true,
+      customPreludes: [CardName.RECESSION, CardName.ALLIED_BANK, CardName.SUPPLIER],
+    });
+
+    const preludes = [...game.preludeDeck.drawPile, ...human.dealtPreludeCards].map(toName);
+    expect(preludes).to.have.members([CardName.ALLIED_BANK, CardName.SUPPLIER]);
+  });
+
   it('keeps what MarsBot owns when the game is loaded', () => {
     const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
