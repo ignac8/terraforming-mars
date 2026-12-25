@@ -100,7 +100,7 @@ export class Server {
       turmoil: getTurmoilModel(game),
       undoCount: game.undoCount,
       venusScaleLevel: game.getVenusScaleLevel(),
-      marsBot: undefined,
+      marsBot: game.automaHooks?.toModel(),
     };
   }
 
@@ -486,6 +486,7 @@ export class Server {
       requiresVenusTrackCompletion: options.requiresVenusTrackCompletion,
       twoCorpsVariant: options.twoCorpsVariant,
       undoOption: options.undoOption,
+      automa: options.automa,
 
       // These are only supplied for the JSON, and
       // some of them can be a bit large.

@@ -9,6 +9,8 @@ import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
 import {SimpleGameModel} from '../../src/common/models/SimpleGameModel';
 import {FakeClock} from '../common/FakeClock';
 import {CardName} from '../../src/common/cards/CardName';
+import {definedOrThrow} from '@/common/utils/utils';
+import {IGame} from '@/server/IGame';
 
 // A complete create-game request for a one-player game.
 function newGameConfigForTest(): NewGameConfig {
@@ -133,6 +135,13 @@ describe('ApiCreateGame', () => {
       scaffolding.req.emitter.emit('end');
     });
     await Promise.all(([emit, post]));
+  }
+
+  /** Returns the game the last request created. */
+  async function createdGame(): Promise<IGame> {
+    expect(res.statusCode).eq(statusCode.ok);
+    const model = JSON.parse(res.content) as SimpleGameModel;
+    return definedOrThrow(await scaffolding.ctx.gameLoader.getGame(model.id));
   }
 
   // A complete create-game request for a two-player game.
@@ -369,6 +378,88 @@ describe('ApiCreateGame', () => {
     const res3 = new MockResponse();
     await postGame(apiCreateGame, req3, res3);
     expect(res3.statusCode).not.eq(statusCode.tooManyRequests);
+  });
+
+  it('creates a MarsBot game, without the options MarsBot does not support', async () => {
+    const config = newGameConfigForTest();
+    const unsupported: Partial<NewGameConfig> = {
+      boards: [BoardName.HELLAS],
+      expansions: {...config.expansions, turmoil: true},
+      solarPhaseOption: true,
+      altVenusBoard: true,
+      politicalAgendasExtension: 'Chairman',
+      draftVariant: true,
+      initialDraft: true,
+      preludeDraftVariant: true,
+      randomMA: RandomMAOptionType.MANUAL,
+      customMA: {milestones: ['Terraformer', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']},
+      modularMA: true,
+      twoCorpsVariant: true,
+      soloTR: true,
+    };
+    await postConfig({...config, automa: true});
+    const plain = await createdGame();
+    res = new MockResponse();
+    await postConfig({...config, ...unsupported, automa: true});
+    const corrected = await createdGame();
+
+    expect(corrected.automaHooks).is.not.undefined;
+    expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+  });
+
+  it('creates a MarsBot game with Venus Next, without World Government, the alternate board or mandatory Venus', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({
+      ...config,
+      automa: true,
+      expansions: {...config.expansions, venus: true},
+      solarPhaseOption: true,
+      altVenusBoard: true,
+      requiresVenusTrackCompletion: true,
+    });
+
+    const {expansions, solarPhaseOption, altVenusBoard, requiresVenusTrackCompletion} = (await createdGame()).gameOptions;
+    const actual = {venus: expansions.venus, solarPhaseOption, altVenusBoard, requiresVenusTrackCompletion};
+    expect(actual).deep.eq({venus: true, solarPhaseOption: false, altVenusBoard: false, requiresVenusTrackCompletion: false});
+  });
+
+  it('creates a MarsBot game with the Extras cards', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({...config, expansions: {...config.expansions, extras: true}, automa: true});
+
+    const game = await createdGame();
+    expect(game.gameOptions.expansions.extras).is.true;
+  });
+
+  for (const run of [
+    {automa: false, expected: statusCode.ok},
+    {automa: true, expected: statusCode.badRequest},
+  ] as const) {
+    it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
+      await postConfig({
+        ...newGameConfigForTest(),
+        automa: run.automa,
+        customCorporationsList: [CardName.MONS_INSURANCE],
+        startingCorporations: 1,
+      });
+
+      expect(res.statusCode).eq(run.expected);
+    });
+  }
+
+  it('rejects MarsBot with more than one player', async () => {
+    await postConfig({...twoPlayerConfig, automa: true});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot plays against one player only');
+  });
+
+  it('ignores an automa that is not a boolean', async () => {
+    await postConfig({...twoPlayerConfig, automa: 'yes'});
+
+    const game = await createdGame();
+    expect(game.gameOptions.automa).is.false;
+    expect(game.marsBotPlayer).is.undefined;
   });
 
   it('rejects an empty board list', async () => {
