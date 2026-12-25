@@ -127,6 +127,14 @@
   justify-content: center;
 }
 
+// Dimmed, and without the hover highlight, so it reads as unclickable.
+.create-game-page-column input:disabled + label,
+.create-game-page-column input:disabled + label:hover {
+  background-color: @grey_850;
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .create-game-page-column .expansion-button {
   text-align: left;
   justify-content: left;

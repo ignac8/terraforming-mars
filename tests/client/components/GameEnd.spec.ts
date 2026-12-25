@@ -59,10 +59,10 @@ describe('GameEnd', () => {
   it('adds a MarsBot row to the final score', () => {
     const wrapper = mountAutomaGame(
       {terraformRating: 30, milestones: 5, awards: 10, greenery: 4, city: 3, victoryPoints: 6, total: 58},
-      {megacredits: 17});
+      {difficulty: 'hard', megacredits: 17});
 
-    const row = wrapper.findAll('tbody tr').find((r) => r.find('td').text() === 'MarsBot')!;
-    expect(row.findAll('td').map((td) => td.text())).to.deep.eq(['MarsBot', '30', '5', '10', '4', '3', '6', '58', '17', '-']);
+    const row = wrapper.findAll('tbody tr').find((r) => r.find('td').text() === 'MarsBot (hard)')!;
+    expect(row.findAll('td').map((td) => td.text())).to.deep.eq(['MarsBot (hard)', '30', '5', '10', '4', '3', '6', '58', '17', '-']);
   });
 
   for (const run of [
@@ -73,7 +73,7 @@ describe('GameEnd', () => {
       const wrapper = mountAutomaGame({total: 30}, {instantWin: run.instantWin, vpByGeneration: [21, 25]});
 
       expect({
-        row: wrapper.find('tbody').findAll('tr').some((row) => row.find('td').text() === 'MarsBot'), // the score table comes first
+        row: wrapper.find('tbody').findAll('tr').some((row) => row.find('td').text() === 'MarsBot (normal)'), // the score table comes first
         column: wrapper.findAll('.game-end-player').some((title) => title.text() === 'MarsBot'),
         chartLine: wrapper.findComponent(VictoryPointChart).props('datasets').some((dataset) => dataset.label === 'MarsBot'),
       }).deep.eq(run.expected);

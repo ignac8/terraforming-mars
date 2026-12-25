@@ -43,6 +43,7 @@ export class AutomaGameSetup {
         game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
       }
       marsBot.actionDeck.buildInitialDeck();
+      game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(game.gameOptions.automaDifficulty));
     }
     return new AutomaGameHooks(marsBot);
   }

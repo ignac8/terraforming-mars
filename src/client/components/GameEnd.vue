@@ -115,7 +115,7 @@
               <td><div class="game-end-timer">{{ p.actionsTakenThisGame }}</div></td>
             </tr>
             <tr v-if="game.marsBot && showsMarsBotScore" :class="getEndGamePlayerRowColorClass(game.marsBot.color)">
-              <td>{{ game.marsBot.name }}</td>
+              <td>{{ game.marsBot.name }} ({{ game.marsBot.difficulty }})</td>
               <td>{{ game.marsBot.vpBreakdown.terraformRating }}</td>
               <td>{{ game.marsBot.vpBreakdown.milestones }}</td>
               <td>{{ game.marsBot.vpBreakdown.awards }}</td>
