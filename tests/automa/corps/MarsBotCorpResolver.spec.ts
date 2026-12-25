@@ -178,7 +178,7 @@ describe('MarsBotCorpResolver', () => {
       const marsBot = newMarsBot({expansions: {turmoil: true}});
       marsBot.setCorpAndSetup(newCorp(run.corp));
 
-      marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(run.bonusCard));
+      marsBot.actionDeck.playCard(MarsBotBonusCards.create(run.bonusCard));
       marsBot.actionDeck.buildResearchDeck();
 
       expect({
