@@ -84,6 +84,34 @@ export class AutomaGameHooks {
     return true;
   }
 
+  /** Pays MarsBot 2 M€ instead of the plant production of Amazonis Planitia's temperature bonus. Returns true if handled. */
+  public handleTemperaturePlantBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(2);
+    this.game.log('MarsBot gains 2:r:mc: (temperature plant bonus)');
+    return true;
+  }
+
+  /**
+   * Pays MarsBot 2 M€ instead of the card on a global parameter track (BGG 3358342, 3424237, 3733436).
+   *
+   * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
+   */
+  public handleVenusCardBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    if (!this.marsBot.bonusMcBlocked) {
+      this.marsBot.gainMc(2);
+      this.game.log('MarsBot gains 2 M€ (card bonus)');
+    } else {
+      this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
+    }
+    return true;
+  }
+
   /**
    * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
    *

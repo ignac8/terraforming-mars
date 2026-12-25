@@ -58,7 +58,7 @@ export class MarsBotScoring {
 
   /** M€ per VP for the generation the game is in, or undefined once the generation limit is reached. */
   public static currentMcPerVP(game: IGame): number | undefined {
-    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(game.gameOptions.expansions.prelude));
+    const table = MarsBotScoring.buildMcToVpTable(getAutomaMaxGeneration(game.gameOptions.expansions.prelude, game.gameOptions.boardName));
     const entry = table.find((e) => game.generation <= e.maxGeneration);
     return entry?.mcPerVP;
   }

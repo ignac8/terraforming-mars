@@ -129,10 +129,11 @@ export class MarsBot implements IMarsBot {
 
   /** The generation the game can't go past. The bot wins when it starts (rulebook A, p.10). */
   public get maxGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    const {expansions, boardName} = this.game.gameOptions;
+    return getAutomaMaxGeneration(expansions.prelude, boardName);
   }
 
-  /** True once the game reaches its generation limit, 20 or 18 with Prelude, which wins it for the bot. */
+  /** True once the game reaches its generation limit, 20 or 18 with Prelude and two more on Amazonis Planitia, which wins it for the bot. */
   public isInstantWin(): boolean {
     return this.game.generation >= this.maxGeneration;
   }
