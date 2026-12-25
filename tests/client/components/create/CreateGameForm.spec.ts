@@ -115,7 +115,7 @@ describe('CreateGameForm', () => {
     await wrapper.vm.$nextTick();
 
     expectTournamentLocks(wrapper.vm);
-    for (const id of ['#customCorps-checkbox', '#bannedCards-checkbox',
+    for (const id of ['#extras-checkbox', '#customCorps-checkbox', '#bannedCards-checkbox',
       '#includedCards-checkbox', '#showVP-none-radio', '#showVP-yours-radio', '#showVP-all-radio', '#fastMode-checkbox',
       '#playerPasswords-checkbox']) {
       expect(wrapper.find(id).attributes('disabled'), id).is.not.undefined;
