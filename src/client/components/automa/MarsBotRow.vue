@@ -5,6 +5,9 @@
       <div class="player-status">
         <div class="player-info-details">
           <div class="player-info-name">{{ model.name }}</div>
+          <span v-if="model.corpName" v-i18n>
+            <div class="player-info-corp" :title="$t(model.corpName)">{{ model.corpName }}</div>
+          </span>
         </div>
       </div>
       <div class="resource-items-cont">

@@ -190,6 +190,21 @@ describe('ServerModel', () => {
     expect(Server.getSpectatorModel(game).players.find((p) => p.color === player.color)?.discordId).is.undefined;
   });
 
+  it("sends each of MarsBot's options", () => {
+    const options = {
+      automaNoGenerationLimit: true,
+      automaDifficulty: 'hard',
+      automaCorpOption: true,
+      automaTurmoilTRReduction: 7,
+      automaTurmoilSetupDelegates: 2,
+      automaColonyVP: true,
+      automaFinalGreeneryNoCorpEffects: true,
+    } as const;
+    [game, player] = testGame(1, {automa: true, ...options});
+
+    expect(Server.getPlayerModel(player).game.gameOptions).to.include(options);
+  });
+
   it('Should include MarsBot in a game against it', () => {
     [game, player] = testGame(1, {automa: true});
     const marsBot = game.automaHooks!.marsBot;

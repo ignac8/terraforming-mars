@@ -28,4 +28,22 @@ describe('GameSetupDetail', () => {
     });
     expect(wrapper.text()).to.include('MarsBot (Automa)');
   });
+
+  const lines = ['No generation limit', 'Leftover resources 1/2 VP', 'Final greeneries skip corp'];
+  const options = {automaNoGenerationLimit: true, automaColonyVP: true, automaFinalGreeneryNoCorpEffects: true};
+
+  for (const run of [
+    {options: {automa: true, ...options}, expected: lines},
+    {options: {automa: true}, expected: []},
+    {options: {automa: false, automaColonyVP: true, automaFinalGreeneryNoCorpEffects: true}, expected: []},
+  ] as const) {
+    it('lists the MarsBot options a game has, ' + JSON.stringify(run.options), () => {
+      const wrapper = shallowMount(GameSetupDetail, {
+        ...globalConfig,
+        props: {playerNumber: 1, gameOptions: fakeGameOptionsModel(run.options), lastSoloGeneration: 14},
+      });
+
+      expect(lines.filter((line) => wrapper.text().includes(line))).deep.eq(run.expected);
+    });
+  }
 });

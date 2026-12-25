@@ -487,6 +487,13 @@ export class Server {
       twoCorpsVariant: options.twoCorpsVariant,
       undoOption: options.undoOption,
       automa: options.automa,
+      automaNoGenerationLimit: options.automaNoGenerationLimit,
+      automaDifficulty: options.automaDifficulty,
+      automaCorpOption: options.automaCorpOption,
+      automaTurmoilTRReduction: options.automaTurmoilTRReduction,
+      automaTurmoilSetupDelegates: options.automaTurmoilSetupDelegates,
+      automaColonyVP: options.automaColonyVP,
+      automaFinalGreeneryNoCorpEffects: options.automaFinalGreeneryNoCorpEffects,
 
       // These are only supplied for the JSON, and
       // some of them can be a bit large.

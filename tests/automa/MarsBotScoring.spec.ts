@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {SpaceType} from '@/common/boards/SpaceType';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {Phase} from '@/common/Phase';
 import {TileType} from '@/common/TileType';
 import {IMarsBot} from '@/server/automa/IMarsBot';
@@ -123,6 +124,23 @@ describe('MarsBotScoring', () => {
   }
 
   for (const run of [
+    {automaColonyVP: true, colonies: true, venus: true, expected: 3},
+    {automaColonyVP: true, colonies: true, venus: false, expected: 3},
+    {automaColonyVP: false, colonies: true, venus: true, expected: undefined},
+    {automaColonyVP: true, colonies: false, venus: true, expected: undefined},
+  ] as const) {
+    it("scores 1 VP for each 2 of MarsBot's leftover resources and floaters with the house rule: " + JSON.stringify(run), () => {
+      const {automaColonyVP, colonies, venus} = run;
+      const [game] = testGame(1, {automa: true, automaColonyVP, expansions: {colonies, venus}});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.shippingBoard.add(ColonyName.CERES, 3);
+      marsBot.addFloaters(4);
+
+      expect(lineVP(marsBot, 'Leftover resources')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
     {difficulty: 'easy', expected: undefined},
     {difficulty: 'normal', expected: undefined},
     {difficulty: 'hard', expected: 2},
@@ -134,6 +152,21 @@ describe('MarsBotScoring', () => {
       const {marsBot} = setup({difficulty: run.difficulty, playedProjectCards});
 
       expect(lineVP(marsBot, 'Card VP (hard mode)')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {generation: 12, expected: 2},
+    {generation: 20, expected: 17},
+    {generation: 25, expected: 17},
+  ] as const) {
+    it('keeps turning M€ into VP without a generation limit: ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, automaNoGenerationLimit: true});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.megacredits = 17;
+      game.generation = run.generation;
+
+      expect(lineVP(marsBot, 'M€ to VP')).eq(run.expected);
     });
   }
 

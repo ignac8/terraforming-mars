@@ -22,7 +22,10 @@
       :firstForGen="getIsFirstForGen(thisPlayer)"
       :actionLabel="getActionLabel(thisPlayer)"
       :playerIndex="-1" />
-    <MarsBotRow v-if="playerView.game.marsBot" :model="playerView.game.marsBot" :showVp="showMarsBotVp" />
+    <template v-if="playerView.game.marsBot">
+      <MarsBotRow :model="playerView.game.marsBot" :showVp="showMarsBotVp" />
+      <MarsBotPanel :model="playerView.game.marsBot" :showVp="showMarsBotVp" />
+    </template>
   </div>
 </template>
 
@@ -32,6 +35,7 @@ import PlayerInfo from '@/client/components/overview/PlayerInfo.vue';
 import OverviewSettings from '@/client/components/overview/OverviewSettings.vue';
 import OtherPlayer from '@/client/components/OtherPlayer.vue';
 import MarsBotRow from '@/client/components/automa/MarsBotRow.vue';
+import MarsBotPanel from '@/client/components/automa/MarsBotPanel.vue';
 import {ViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
 import {ActionLabel} from '@/client/components/overview/ActionLabel';
 import {Phase} from '@/common/Phase';
@@ -70,8 +74,9 @@ export default defineComponent({
       return this.players.length > 0;
     },
     showMarsBotVp(): boolean {
-      // Hidden only while the game shows nobody's VP.
-      return this.playerView.game.gameOptions.showVP !== 'none' || this.playerView.game.phase === Phase.END;
+      // Hidden while the game shows nobody's VP, and after a win at the generation limit, which gives MarsBot no score.
+      const {marsBot, gameOptions, phase} = this.playerView.game;
+      return marsBot?.instantWin !== true && (gameOptions.showVP !== 'none' || phase === Phase.END);
     },
     playersInOrder(): Array<PublicPlayerModel> {
       const players = this.players;
@@ -100,6 +105,7 @@ export default defineComponent({
     OverviewSettings,
     OtherPlayer,
     MarsBotRow,
+    MarsBotPanel,
   },
   methods: {
     getIsFirstForGen(player: PublicPlayerModel): boolean {
