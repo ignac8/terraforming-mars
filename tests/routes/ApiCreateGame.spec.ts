@@ -432,11 +432,29 @@ describe('ApiCreateGame', () => {
     });
   }
 
+  for (const run of [
+    {automaDifficulty: undefined, expected: 'normal'},
+    {automaDifficulty: 'hard', expected: 'hard'},
+  ] as const) {
+    it('creates a MarsBot game at the chosen difficulty, ' + run.expected, async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, automaDifficulty: run.automaDifficulty});
+
+      expect((await createdGame()).gameOptions.automaDifficulty).eq(run.expected);
+    });
+  }
+
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('MarsBot plays against one player only');
+  });
+
+  it('rejects an unknown MarsBot difficulty', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, automaDifficulty: 'bogus'});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot\'s difficulty is easy, normal, hard or brutal');
   });
 
   it('ignores an automa that is not a boolean', async () => {
