@@ -593,7 +593,6 @@ export class MarsBot implements IMarsBot {
   }
 
   public breakTie<T>(options: ReadonlyArray<T>): T {
-    // With no project card left the pick is random, as a draw would throw
     if (!this.game.projectDeck.canDraw(1)) {
       return options[this.game.rng.nextInt(options.length)];
     }
