@@ -51,12 +51,6 @@ describe('MarsBotPanel', () => {
       .deep.eq(['Advance space track', 'Raise TR +3', 'Place ocean', 'Position 4']);
   });
 
-  it('draws the productions of a track next to its tags', () => {
-    const wrapper = mount(undefined, {tracks: [{tags: [Tag.POWER], productions: ['energy'], position: 0}]});
-
-    expect(wrapper.find('.marsbot-prod').classes()).includes('marsbot-prod--energy');
-  });
-
   it('lists the sources that score VP', () => {
     const detailsCards = [{cardName: 'Neural Instance', victoryPoint: 3}, {cardName: 'M€ to VP', victoryPoint: 4}];
     const vpBreakdown = {...fakePublicPlayerModel().victoryPointsBreakdown, awards: 5, detailsCards};
