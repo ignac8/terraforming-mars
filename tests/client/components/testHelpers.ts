@@ -68,6 +68,7 @@ export function fakeGameOptionsModel(overrides?: RecursivePartial<GameOptionsMod
     requiresVenusTrackCompletion: false,
     twoCorpsVariant: false,
     undoOption: false,
+    automa: false,
 
     aresHazards: false,
     customCeos: [],

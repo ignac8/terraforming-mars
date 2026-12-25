@@ -1,16 +1,46 @@
 import {expect} from 'chai';
 import {testGame} from '../../TestGame';
 import {runAllActions} from '../../TestingUtils';
+import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {PartyName} from '@/common/turmoil/PartyName';
+import {sum, toName} from '@/common/utils/utils';
 import {Turmoil} from '@/server/turmoil/Turmoil';
+import {AutomaGameSetup} from '@/server/automa/AutomaGameSetup';
+import {GameOptions} from '@/server/game/GameOptions';
+import {MicroMills} from '@/server/cards/base/MicroMills';
+import {Tardigrades} from '@/server/cards/base/Tardigrades';
 import {Election} from '@/server/turmoil/globalEvents/Election';
 import {Revolution} from '@/server/turmoil/globalEvents/Revolution';
 
 describe('MarsBotTurmoil', () => {
-  it('starts MarsBot on 10 TR', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+  for (const run of [
+    {options: {}, expected: {tr: 10, delegates: 0}},
+    {options: {automaTurmoilTRReduction: 7}, expected: {tr: 13, delegates: 0}},
+    {options: {automaTurmoilSetupDelegates: 2}, expected: {tr: 10, delegates: 2}},
+  ] as const) {
+    it('sets MarsBot up with ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, expansions: {turmoil: true}, ...run.options});
+      const botPlayer = game.marsBotPlayer!;
+      const turmoil = Turmoil.getTurmoil(game);
 
-    expect(game.marsBotPlayer!.terraformRating).eq(10);
+      expect(botPlayer.terraformRating).eq(run.expected.tr);
+      expect(sum(turmoil.parties.map((party) => party.delegates.get(botPlayer)))).eq(run.expected.delegates);
+      expect(turmoil.delegateReserve.get(botPlayer)).eq(DELEGATES_PER_PLAYER - run.expected.delegates);
+    });
+  }
+
+  it("seeds MarsBot's delegates in the parties the revealed card costs pick", () => {
+    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const botPlayer = game.marsBotPlayer!;
+    const options: GameOptions = game.gameOptions;
+    options.automaTurmoilSetupDelegates = 2;
+    // The last card is revealed first, and a cost of 3 picks the third party, 4 the fourth.
+    game.projectDeck.drawPile.push(new Tardigrades(), new MicroMills());
+
+    AutomaGameSetup.setup(game, botPlayer, false);
+
+    const parties = Turmoil.getTurmoil(game).parties.filter((party) => party.delegates.has(botPlayer));
+    expect(parties.map(toName)).deep.eq([PartyName.UNITY, PartyName.GREENS]);
   });
 
   it('gives MarsBot the chair and 1 TR in the Turmoil phase', () => {

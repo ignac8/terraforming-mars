@@ -91,5 +91,8 @@ export type NewGameConfig = {
   startingCeos: number;
   startingPreludes: number;
   customMA?: CustomMA;
+  automa?: boolean;
+  automaTurmoilTRReduction?: 7 | 10;
+  automaTurmoilSetupDelegates?: 0 | 1 | 2;
   experiment?: ExperimentOptions;
 }
