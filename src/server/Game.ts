@@ -619,6 +619,9 @@ export class Game implements IGame, Logger {
   }
 
   public lastSoloGeneration(): number {
+    if (this.automaHooks !== undefined) {
+      return this.automaHooks.lastSoloGeneration();
+    }
     let lastGeneration = 14;
     const options = this.gameOptions;
     if (options.expansions.prelude) {
@@ -798,6 +801,9 @@ export class Game implements IGame, Logger {
   }
 
   public gameIsOver(): boolean {
+    if (this.automaHooks !== undefined) {
+      return this.automaHooks.isGameOver();
+    }
     if (this.isSoloMode()) {
       // Solo games continue until the designated generation end even if Mars is already terraformed
       return this.generation === this.lastSoloGeneration();
@@ -887,6 +893,7 @@ export class Game implements IGame, Logger {
     this.players.forEach((player) => {
       player.victoryPointsByGeneration.push(player.getVictoryPoints().total);
     });
+    this.automaHooks?.updateVPForGeneration();
   }
 
   private updateGlobalsForTheGeneration(): void {
@@ -915,6 +922,13 @@ export class Game implements IGame, Logger {
 
     this.generation++;
     this.log('Generation ${0}', (b) => b.forNewGeneration().number(this.generation));
+
+    if (this.automaHooks?.marsBot.isInstantWin()) {
+      this.log('MarsBot wins! (Generation limit reached)');
+      this.gotoEndGame();
+      return;
+    }
+
     this.setNextFirstPlayer();
 
     this.players.forEach((player) => {
@@ -1170,9 +1184,13 @@ export class Game implements IGame, Logger {
    * If nobody can add a greenery, end the game.
    */
   public /* for testing */ takeNextFinalGreeneryAction(): void {
-    for (const player of this.playersInGenerationOrder) {
+    for (const player of this.automaHooks?.playersInGenerationOrder ?? this.playersInGenerationOrder) {
       if (this.donePlayers.has(player.id)) {
         continue;
+      }
+
+      if (this.automaHooks?.handleFinalGreenery(player)) {
+        return;
       }
 
       // You many not place greeneries in solo mode unless you have already won the game
