@@ -1404,7 +1404,7 @@ export class Game implements IGame, Logger {
     this.simpleAddTile(player, space, tile);
 
     // Part 5. Collect the bonuses
-    if (this.phase !== Phase.SOLAR) {
+    if (this.phase !== Phase.SOLAR && !player.isMarsBot) {
       if (options?.placementBonuses !== false) {
         this.grantPlacementBonuses(player, space, coveringExistingTile);
       }
@@ -1419,7 +1419,7 @@ export class Game implements IGame, Logger {
         const [inside, outside] = partition(spaces, ((space) => space.spaceType === SpaceType.DEFLECTION_ZONE));
         player.withinDeflectionZone = inside.length > 0 && outside.length === 0;
       }
-    } else {
+    } else if (this.phase === Phase.SOLAR) {
       // This still applies during the solar phase, but only rewards the
       // bonus for tile owners.
       AresHandler.ifAres(this, () => {
@@ -1432,6 +1432,7 @@ export class Game implements IGame, Logger {
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
+    this.automaHooks?.handleTilePlaced(player, space);
 
     if (initialTileType !== undefined) {
       AresHandler.ifAres(this, () => {

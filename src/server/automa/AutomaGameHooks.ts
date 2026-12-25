@@ -1,5 +1,6 @@
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
+import {Space} from '@/server/boards/Space';
 import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 
@@ -61,6 +62,46 @@ export class AutomaGameHooks {
     this.marsBot.placeFinalGreeneries();
     this.game.drainQueue(() => this.game.playerIsDoneWithGame(player));
     return true;
+  }
+
+  // ---- Tiles and global parameters ----
+
+  /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
+  public handleTilePlaced(player: IPlayer, space: Space): void {
+    if (player.isMarsBot) {
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
+    }
+  }
+
+  /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */
+  public handleTemperatureHeatBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(2);
+    this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
+    return true;
+  }
+
+  /**
+   * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
+   *
+   * With no ocean left it takes a Failed Action (rulebook A, p.6). Returns true if handled.
+   */
+  public handleTemperatureOceanBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.placeOcean();
+    return true;
+  }
+
+  /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
+  public handleUnresolvableTerraformingBonus(player: IPlayer): void {
+    if (player.isMarsBot) {
+      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
+      this.marsBot.turnResolver.failedAction();
+    }
   }
 
   // ---- Game end ----
