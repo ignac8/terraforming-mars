@@ -51,7 +51,7 @@ describe('RebalancedCards', () => {
       return {name: printed, level, printedCost: newCard(printed).cost, cost: newCard(name).cost};
     });
 
-    expect(inGame).has.length(62);
+    expect(inGame).has.length(63);
     expect(inGame).to.have.deep.members(onPage);
   });
 
@@ -71,12 +71,12 @@ describe('RebalancedCards', () => {
   it('cost what the rebalance says when played', () => {
     const soletta = newProjectCard(CardName.SOLETTA_REBALANCED)!;
     player.cardsInHand = [soletta];
-    player.megaCredits = 27;
+    player.megaCredits = 26;
     expect(player.canPlay(soletta)).is.false;
 
-    player.megaCredits = 28;
+    player.megaCredits = 27;
     new SelectProjectCardToPlay(player).process(
-      {type: 'projectCard', card: CardName.SOLETTA_REBALANCED, payment: Payment.of({megacredits: 28})});
+      {type: 'projectCard', card: CardName.SOLETTA_REBALANCED, payment: Payment.of({megacredits: 27})});
     runAllActions(game);
 
     expect(player.megaCredits).eq(0);

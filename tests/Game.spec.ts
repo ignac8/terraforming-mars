@@ -1186,6 +1186,13 @@ describe('Game', () => {
     expect(Game.deserialize(old).gameOptions.cardRebalance).eq(0);
   });
 
+  it('loads a game with a card that is no longer rebalanced', () => {
+    const player = TestPlayer.BLUE.newPlayer();
+    const saved = Game.newInstance('gameid', [player], player.id, 'spectatorid', {cardRebalance: 3}).serialize();
+    saved.players[0].cardsInHand = [CardName.LICHEN_REBALANCED];
+    expect(Game.deserialize(saved).players[0].cardsInHand.map(toName)).deep.eq([CardName.LICHEN_REBALANCED]);
+  });
+
   it('keeps rebalanced cards in the deck, the hand and play through serialization', () => {
     const player = TestPlayer.BLUE.newPlayer();
     const game = Game.newInstance('gameid', [player], player.id, 'spectatorid', {cardRebalance: 3});
@@ -1201,7 +1208,7 @@ describe('Game', () => {
     expect(loaded.gameOptions.cardRebalance).eq(3);
     expect(deck.filter((name) => name.endsWith(':rebalanced'))).is.not.empty;
     expect(loaded.projectDeck.drawPile.map(toName)).deep.eq(deck);
-    expect(loadedPlayer.cardsInHand.map((c) => [c.name, c.cost])).deep.eq([[CardName.SOLETTA_REBALANCED, 28]]);
+    expect(loadedPlayer.cardsInHand.map((c) => [c.name, c.cost])).deep.eq([[CardName.SOLETTA_REBALANCED, 27]]);
     expect(loadedPlayer.playedCards.get(CardName.REGOLITH_EATERS_REBALANCED)?.resourceCount).eq(2);
   });
 

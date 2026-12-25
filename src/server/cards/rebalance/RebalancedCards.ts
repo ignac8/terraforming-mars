@@ -27,9 +27,9 @@ type RebalancedCard = {
 export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.MICRO_MILLS_REBALANCED, level: 1, cost: 1},
   {name: CardName.CARBONATE_PROCESSING_REBALANCED, level: 1, cost: 4},
-  {name: CardName.SOLETTA_REBALANCED, level: 1, cost: 28},
+  {name: CardName.SOLETTA_REBALANCED, level: 1, cost: 27},
   {name: CardName.UNDERGROUND_DETONATIONS_REBALANCED, level: 1, Factory: UndergroundDetonationsRebalanced},
-  {name: CardName.BLACK_POLAR_DUST_REBALANCED, level: 1, cost: 14},
+  {name: CardName.BLACK_POLAR_DUST_REBALANCED, level: 1, cost: 13},
   {name: CardName.SPACE_MIRRORS_REBALANCED, level: 1, Factory: SpaceMirrorsRebalanced},
   {name: CardName.ADAPTED_LICHEN_REBALANCED, level: 1, cost: 7},
   {name: CardName.SOIL_FACTORY_REBALANCED, level: 1, cost: 7},
@@ -37,6 +37,7 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.SPECIAL_DESIGN_REBALANCED, level: 1, cost: 2},
   {name: CardName.ARCTIC_ALGAE_REBALANCED, level: 1, cost: 16},
   {name: CardName.RESEARCH_OUTPOST_REBALANCED, level: 1, cost: 22},
+  {name: CardName.GIANT_ICE_ASTEROID_REBALANCED, level: 1, cost: 43},
   {name: CardName.EARTH_CATAPULT_REBALANCED, level: 1, cost: 30},
   {name: CardName.MARS_UNIVERSITY_REBALANCED, level: 1, cost: 10},
   {name: CardName.AEROBRAKED_AMMONIA_ASTEROID_REBALANCED, level: 2, cost: 22},
@@ -46,13 +47,11 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.POWER_INFRASTRUCTURE_REBALANCED, level: 2, Factory: PowerInfrastructureRebalanced},
   {name: CardName.MAGNETIC_FIELD_DOME_REBALANCED, level: 2, cost: 3},
   {name: CardName.MAGNETIC_FIELD_GENERATORS_REBALANCED, level: 2, cost: 16},
-  {name: CardName.LICHEN_REBALANCED, level: 2, cost: 6},
   {name: CardName.FOOD_FACTORY_REBALANCED, level: 2, cost: 9},
   {name: CardName.DUST_SEALS_REBALANCED, level: 2, Factory: DustSealsRebalanced},
   {name: CardName.SECURITY_FLEET_REBALANCED, level: 2, cost: 9},
   {name: CardName.GREENHOUSES_REBALANCED, level: 2, cost: 8},
   {name: CardName.ECOLOGICAL_ZONE_REBALANCED, level: 2, cost: 16},
-  {name: CardName.GIANT_ICE_ASTEROID_REBALANCED, level: 2, cost: 41},
   {name: CardName.AI_CENTRAL_REBALANCED, level: 2, cost: 25},
   {name: CardName.ADVANCED_ALLOYS_REBALANCED, level: 2, cost: 12},
   {name: CardName.MEDIA_GROUP_REBALANCED, level: 2, Factory: MediaGroupRebalanced},
@@ -77,16 +76,23 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.KELP_FARMING_REBALANCED, level: 3, cost: 19},
   {name: CardName.ADVANCED_ECOSYSTEMS_REBALANCED, level: 3, cost: 12},
   {name: CardName.NOCTIS_CITY_REBALANCED, level: 3, cost: 19},
-  {name: CardName.DEIMOS_DOWN_REBALANCED, level: 3, cost: 34},
+  {name: CardName.NUCLEAR_ZONE_REBALANCED, level: 3, cost: 11},
+  {name: CardName.DEIMOS_DOWN_REBALANCED, level: 3, cost: 35},
   {name: CardName.NITROGEN_RICH_ASTEROID_REBALANCED, level: 3, cost: 34},
+  {name: CardName.IMPORTED_HYDROGEN_REBALANCED, level: 3, cost: 17},
   {name: CardName.LARGE_CONVOY_REBALANCED, level: 3, cost: 38},
   {name: CardName.ELECTRO_CATAPULT_REBALANCED, level: 3, cost: 19},
-  {name: CardName.SPACE_ELEVATOR_REBALANCED, level: 3, cost: 30},
+  {name: CardName.SPACE_ELEVATOR_REBALANCED, level: 3, cost: 29},
   {name: CardName.STRIP_MINE_REBALANCED, level: 3, cost: 26},
   {name: CardName.ANTI_GRAVITY_TECHNOLOGY_REBALANCED, level: 3, cost: 18},
   {name: CardName.OLYMPUS_CONFERENCE_REBALANCED, level: 3, cost: 11},
   {name: CardName.RESEARCH_REBALANCED, level: 3, cost: 12},
   {name: CardName.MASS_CONVERTER_REBALANCED, level: 3, cost: 10},
+];
+
+/** Cards that are no longer rebalanced. Games that were dealt one still have to load. */
+const RETIRED_CARDS: ReadonlyArray<RebalancedCard> = [
+  {name: CardName.LICHEN_REBALANCED, level: 2, cost: 6},
 ];
 
 /** The printed card that `name` is a copy of, with another name and cost. */
@@ -108,7 +114,7 @@ function withCost(name: CardName, cost: number): ProjectCardFactory {
 
 /** The rebalanced cards. No deck includes them by itself: `GameCards` puts them in place of the printed cards. */
 export const REBALANCED_PROJECT_CARDS: CardManifest<IProjectCard> = Object.fromEntries(
-  REBALANCED_CARDS.map((card) => [
+  [...REBALANCED_CARDS, ...RETIRED_CARDS].map((card) => [
     card.name,
     {Factory: 'Factory' in card ? card.Factory : withCost(card.name, card.cost), instantiate: false},
   ]));
