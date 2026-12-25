@@ -1,6 +1,7 @@
 import {DifficultyLevel, TrackAction, CubeType} from '../automa/AutomaTypes';
 import {Tag} from '../cards/Tag';
 import {CardName} from '../cards/CardName';
+import {ColonyName} from '../colonies/ColonyName';
 import {Color} from '../Color';
 import {VictoryPointsBreakdown} from '../game/VictoryPointsBreakdown';
 import {GlobalParameter} from '../GlobalParameter';
@@ -28,4 +29,6 @@ export type MarsBotModel = {
   mcPerVP?: number;
   globalParameterSteps: Record<GlobalParameter, number>;
   vpByGeneration: ReadonlyArray<number>;
+  /** The resources in the Colonies Shipping Board's storage areas (rulebook C, p.5). Undefined without any. */
+  shippingBoard?: Partial<Record<ColonyName, number>>;
 };
