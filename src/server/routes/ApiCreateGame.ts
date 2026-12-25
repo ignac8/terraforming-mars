@@ -138,6 +138,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa === true,
+    automaCorpOption: false,
     automaColonyVP: config.automa === true && config.automaColonyVP === true,
     bannedCards: config.bannedCards,
     boardName: boardName,
