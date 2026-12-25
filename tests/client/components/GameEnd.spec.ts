@@ -5,6 +5,7 @@ import GameEnd from '@/client/components/GameEnd.vue';
 import VictoryPointChart from '@/client/components/gameend/VictoryPointChart.vue';
 import {fakeGameModel, fakePlayerViewModel, fakeVictoryPointsBreakdown} from './testHelpers';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
+import {CardName} from '@/common/cards/CardName';
 
 function mountAutomaGame(total: number, overrides?: Partial<MarsBotModel>) {
   const marsBot: MarsBotModel = {
@@ -54,6 +55,17 @@ describe('GameEnd', () => {
       expect(wrapper.find('.game-end-winner-announcement').exists()).is.false;
     });
   }
+
+  it("names MarsBot's corporation under its name and on its VP line", () => {
+    const wrapper = mountAutomaGame(30, {
+      corpName: CardName.THORGATE,
+      vpBreakdown: fakeVictoryPointsBreakdown({total: 30, detailsCards: [{cardName: 'Corporation', victoryPoint: 4}]}),
+    });
+
+    const row = wrapper.findAll('tbody tr').find((r) => r.find('td').text().startsWith('MarsBot'))!;
+    expect(row.find('.column-corporation').text()).eq(CardName.THORGATE);
+    expect(wrapper.findAll('.game-end-column-text').map((text) => text.text())).to.include('Corporation (ThorGate)');
+  });
 
   for (const run of [
     {instantWin: false, expected: {row: true, column: true, chartLine: true}},
