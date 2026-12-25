@@ -431,6 +431,19 @@ describe('ApiCreateGame', () => {
     });
   }
 
+  for (const run of [
+    {automa: true, automaNoGenerationLimit: true, expected: true},
+    {automa: true, automaNoGenerationLimit: undefined, expected: false},
+    {automa: false, automaNoGenerationLimit: true, expected: false},
+  ] as const) {
+    it('lifts the generation limit only in a MarsBot game that asks for it, ' + JSON.stringify(run), async () => {
+      const {automa, automaNoGenerationLimit} = run;
+      await postConfig({...newGameConfigForTest(), automa, automaNoGenerationLimit});
+
+      expect((await createdGame()).gameOptions.automaNoGenerationLimit).eq(run.expected);
+    });
+  }
+
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 

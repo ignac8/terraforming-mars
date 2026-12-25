@@ -107,7 +107,11 @@ export class AutomaGameHooks {
 
   // ---- Game end ----
 
-  /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
+  /**
+   * Gets the generation MarsBot wins at when it starts (rulebook A, p.10).
+   *
+   * The game goes past it with the `automaNoGenerationLimit` option.
+   */
   public lastSoloGeneration(): number {
     return this.marsBot.maxGeneration;
   }
