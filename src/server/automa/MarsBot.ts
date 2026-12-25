@@ -21,6 +21,7 @@ import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
+import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
@@ -61,6 +62,8 @@ export class MarsBot implements IMarsBot {
   /** Spaces holding one of the bot's player markers and no tile yet. */
   public markerSpaceIds: Array<SpaceId> = [];
   public corpSpecificState: Map<string, number> = new Map();
+  /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
+  public colonyCubePositions: Set<string> = new Set();
 
   constructor(
     public readonly game: IGame,
@@ -382,6 +385,26 @@ export class MarsBot implements IMarsBot {
     return false;
   }
 
+  public triggerColoniesCubes(trackIndex: number, position: number): void {
+    // A colony cube costs 5 M€ and builds a colony (rulebook C, p.14)
+    if (this.colonyCubePositions.delete(MarsBotCorpTrackCubes.key(trackIndex, position))) {
+      const lost = this.loseMc(5);
+      this.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(lost));
+      if (!this.maybePlaceRandomColony()) {
+        this.game.log('MarsBot: no colony tile to build on, Failed Action');
+        this.turnResolver.failedAction();
+      }
+    }
+
+    // The 2nd Trade Fleet sits on space 9 of the Energy track (rulebook C, p.4 and p.6)
+    const {colonies} = this.player;
+    if (this.game.gameOptions.expansions.colonies && colonies.getFleetSize() === 1 &&
+        trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === 9) {
+      colonies.increaseFleetSize();
+      this.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
+    }
+  }
+
   /** Does nothing: the bot has no corp yet. */
   public notifyTrackSpaceResolved(_trackIndex: number, _position: number): void {}
 
@@ -546,6 +569,9 @@ export class MarsBot implements IMarsBot {
     if (this.player.colonies.getFleetSize() > 1) {
       state.hasSecondTradeFleet = true;
     }
+    if (this.colonyCubePositions.size > 0) {
+      state.colonyCubePositions = Array.from(this.colonyCubePositions);
+    }
     if (this.markerSpaceIds.length > 0) {
       state.markerSpaceIds = [...this.markerSpaceIds];
     }
@@ -579,6 +605,7 @@ export class MarsBot implements IMarsBot {
     this.corpSpecificState = new Map(Object.entries(state.corpSpecificState ?? {}));
     this.floaters = state.floaters ?? 0;
     this.player.colonies.setFleetSize(state.hasSecondTradeFleet === true ? 2 : 1);
+    this.colonyCubePositions = new Set(state.colonyCubePositions);
     this.markerSpaceIds = [...state.markerSpaceIds ?? []];
     this.neuralInstanceSpace = this.game.board.spaces.find((space) => space.id === state.neuralInstanceSpaceId);
     this.shippingBoard.restoreState(state.shippingBoard ?? {});
