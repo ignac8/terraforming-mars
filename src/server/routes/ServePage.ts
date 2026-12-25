@@ -14,22 +14,23 @@ type Page = {
 };
 
 /**
- * Serves a page that is one self-contained file in assets/.
+ * Serves a page that is one self-contained file in assets/, one file per language.
+ *
+ * `?lang=pl` picks the language. English is used when there is no such file.
  *
  * Such a file is large and nothing in front of the server compresses it, so it is compressed on the
  * first request and kept in memory.
  */
 export class ServePage extends Handler {
-  public static readonly PROPOSAL: ServePage = new ServePage('assets/proposal.html');
-  private page: Page | undefined;
+  public static readonly PROPOSAL: ServePage = new ServePage('assets/proposal.html', new Map([['pl', 'assets/proposal-pl.html']]));
+  private readonly pages = new Map<string, Page>();
 
-  private constructor(private readonly file: string) {
+  private constructor(private readonly file: string, private readonly translations: ReadonlyMap<string, string>) {
     super();
   }
 
-  public override get(req: Request, res: Response, _ctx: Context): Promise<void> {
-    this.page ??= this.load();
-    const page = this.page;
+  public override get(req: Request, res: Response, ctx: Context): Promise<void> {
+    const page = this.load(this.translations.get(ctx.urlParams.stringOrUndefined('lang') ?? '') ?? this.file);
     if (req.headers['if-none-match'] === page.etag) {
       responses.notModified(res);
       return Promise.resolve();
@@ -49,12 +50,18 @@ export class ServePage extends Handler {
     return Promise.resolve();
   }
 
-  private load(): Page {
-    const plain = fs.readFileSync(this.file);
-    return {
+  private load(file: string): Page {
+    const loaded = this.pages.get(file);
+    if (loaded !== undefined) {
+      return loaded;
+    }
+    const plain = fs.readFileSync(file);
+    const page = {
       plain,
       gzip: zlib.gzipSync(plain, {level: zlib.constants.Z_BEST_COMPRESSION}),
       etag: crypto.createHash('md5').update(plain).digest('hex'),
     };
+    this.pages.set(file, page);
+    return page;
   }
 }

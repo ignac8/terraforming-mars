@@ -21,6 +21,19 @@ describe('ServePage', () => {
     expect(JSON.parse(data?.[1] ?? '[]')).has.length(208);
   });
 
+  for (const run of [
+    {url: '/proposal', expected: 'en'},
+    {url: '/proposal?lang=pl', expected: 'pl'},
+    {url: '/proposal?lang=xx', expected: 'en'},
+  ] as const) {
+    it('language of ' + run.url, async () => {
+      scaffolding.url = run.url;
+      await scaffolding.get(ServePage.PROPOSAL, res);
+
+      expect(/<html lang="(.*?)">/.exec(res.content)?.[1]).eq(run.expected);
+    });
+  }
+
   it('compresses the page for a browser that accepts gzip', async () => {
     scaffolding.req.headers['accept-encoding'] = 'gzip, deflate, br';
     await scaffolding.get(ServePage.PROPOSAL, res);

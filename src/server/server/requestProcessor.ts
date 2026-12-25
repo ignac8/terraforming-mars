@@ -139,6 +139,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_REWIND, ApiRewind.INSTANCE],
     [paths.API_REWIND_VOTE, ApiRewindVote.INSTANCE],
     [paths.PROPOSAL, ServePage.PROPOSAL],
+    [paths.PROPOSAL + '/', ServePage.PROPOSAL], // People share the link with a slash at the end.
     [paths.REPLAY, ServeApp.INSTANCE],
     [paths.RESET, Reset.INSTANCE],
     [paths.RULINGS, ServeRulings.INSTANCE],
