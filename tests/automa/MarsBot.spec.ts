@@ -9,7 +9,6 @@ import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {Ganymede} from '@/server/colonies/Ganymede';
 import {Luna} from '@/server/colonies/Luna';
-import {newProjectCard} from '@/server/createCard';
 import {TestGameOptions, testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
 import {IGame} from '../../src/server/IGame';

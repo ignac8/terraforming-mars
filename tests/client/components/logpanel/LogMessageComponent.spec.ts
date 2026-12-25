@@ -2,7 +2,7 @@ import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from '../getLocalVue';
 import LogMessageComponent from '@/client/components/logpanel/LogMessageComponent.vue';
-import {fakePublicPlayerModel, fakeViewModel} from '../testHelpers';
+import {fakeGameModel, fakePlayerViewModel, fakePublicPlayerModel, fakeViewModel} from '../testHelpers';
 import {LogMessage} from '@/common/logs/LogMessage';
 import {LogMessageType} from '@/common/logs/LogMessageType';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
@@ -11,6 +11,8 @@ import {PreferencesManager} from '@/client/utils/PreferencesManager';
 import {Resource} from '@/common/Resource';
 import {CardResource} from '@/common/CardResource';
 import {playerColorClass} from '@/common/utils/utils';
+import {setTranslationContext, translateMessage} from '@/client/directives/i18n';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
 
 describe('LogMessageComponent', () => {
   it('mounts without errors', () => {
