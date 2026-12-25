@@ -384,7 +384,7 @@ describe('ApiCreateGame', () => {
   it('creates a MarsBot game, without the options MarsBot does not support', async () => {
     const config = newGameConfigForTest();
     const unsupported: Partial<NewGameConfig> = {
-      boards: [BoardName.HELLAS],
+      boards: [BoardName.AMAZONIS_PLANITIA, BoardName.ARABIA_TERRA],
       expansions: {...config.expansions, venus: true, turmoil: true},
       solarPhaseOption: true,
       altVenusBoard: true,
@@ -404,6 +404,30 @@ describe('ApiCreateGame', () => {
 
     expect(corrected.automaHooks).is.not.undefined;
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+  });
+
+  it('draws the board of a MarsBot game from the chosen ones MarsBot can play', async () => {
+    const random = Math.random;
+    Math.random = () => 0;
+    try {
+      await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.ARABIA_TERRA, BoardName.HELLAS]});
+    } finally {
+      Math.random = random;
+    }
+
+    expect((await createdGame()).gameOptions.boardName).eq(BoardName.HELLAS);
+  });
+
+  it('keeps modularMA in a MarsBot game with random milestones and awards', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, modularMA: true, randomMA: RandomMAOptionType.LIMITED});
+
+    expect((await createdGame()).gameOptions.modularMA).is.true;
+  });
+
+  it('draws a board MarsBot cannot play in a game without it', async () => {
+    await postConfig({...newGameConfigForTest(), boards: [BoardName.ARABIA_TERRA]});
+
+    expect((await createdGame()).gameOptions.boardName).eq(BoardName.ARABIA_TERRA);
   });
 
   it('creates a MarsBot game with the hand-picked milestones and awards', async () => {
