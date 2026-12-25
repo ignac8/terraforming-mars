@@ -346,6 +346,14 @@ describe('ApiCreateGame', () => {
     expect(orders.size).is.greaterThan(1);
   });
 
+  it('clone keeps the card rebalance of its source', async () => {
+    const [source] = testGame(4, {cardRebalance: 1});
+    storeCloneSource(source);
+    const game = await createGame({...newGameConfigForTest(), players: FOUR_PLAYERS, cardRebalance: 3, clonedGamedId: source.id}, source);
+
+    expect(game.gameOptions.cardRebalance).eq(1);
+  });
+
   it('refuses to clone an incognito game that is still running', async () => {
     const [source] = testGame(2, {incognito: true});
     storeCloneSource(source);
@@ -767,6 +775,28 @@ describe('ApiCreateGame', () => {
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('Must select at least one board');
   });
+
+  for (const run of [
+    {cardRebalance: undefined, tournament: false, expected: 0},
+    {cardRebalance: 2, tournament: false, expected: 2},
+    {cardRebalance: 3, tournament: true, expected: 3},
+  ] as const) {
+    it('card rebalance ' + JSON.stringify(run), async () => {
+      const base = newGameConfigForTest();
+      await postConfig({...base, expansions: {...base.expansions, tournament: run.tournament}, cardRebalance: run.cardRebalance});
+      const model = JSON.parse(res.content) as SimpleGameModel;
+      const game = await scaffolding.ctx.gameLoader.getGame(model.id);
+      expect(game?.gameOptions.cardRebalance).eq(run.expected);
+    });
+  }
+
+  for (const cardRebalance of [4, '3', null]) {
+    it('rejects card rebalance ' + JSON.stringify(cardRebalance), async () => {
+      await postConfig({...newGameConfigForTest(), cardRebalance});
+      expect(res.statusCode).eq(statusCode.badRequest);
+      expect(res.content).contains('Card rebalance must be 0, 1, 2 or 3');
+    });
+  }
 
   it('login required, refuses a creator who is not logged in', async () => {
     scaffolding.ctx.requireLoginEnabled = true;

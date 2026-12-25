@@ -6,6 +6,7 @@ import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 import {AgendaStyle} from '../turmoil/Types';
 import {GameId} from '../Types';
 import {Expansions} from '../cards/GameModule';
+import {CardRebalance} from '../cards/CardRebalance';
 import {CustomMA} from '../ma/CustomMA';
 import {ShowVP} from './ShowVP';
 
@@ -81,6 +82,8 @@ export type NewGameConfig = {
   soloTR: boolean; // Solo victory by getting TR 63 by game end
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
+  /** Absent when no card is changed. */
+  cardRebalance?: CardRebalance;
   includedCards: ReadonlyArray<CardName>;
   customColoniesList: ReadonlyArray<ColonyName>;
   customPreludes: ReadonlyArray<CardName>;

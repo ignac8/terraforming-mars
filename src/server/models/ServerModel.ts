@@ -594,6 +594,7 @@ export class Server {
       aresExtremeVariant: options.aresExtremeVariant,
       boardName: options.boardName,
       bannedCards: options.bannedCards,
+      cardRebalance: options.cardRebalance,
       draftVariant: options.draftVariant,
       escapeVelocity: options.escapeVelocity,
       expansions: options.expansions,

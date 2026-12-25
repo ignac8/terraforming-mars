@@ -12,7 +12,7 @@ export type CardFactorySpec<T> = {
   Factory: new () => T;
   // Returns the required modules for this card.
   compatibility?: OneOrArray<Expansion>;
-  // False when the card should not be instantiated. It's reserved for fake and proxy cards.
+  // False when the card should not be instantiated. It's reserved for fake, proxy and rebalanced cards.
   instantiate?: boolean;
   // Used for Turmoil's global events. When true, classified as a "negative" global event.
   negative?: boolean;

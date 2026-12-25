@@ -1,5 +1,6 @@
 import {CardName} from '../../../common/cards/CardName';
 import {ModuleManifest} from '../ModuleManifest';
+import {REBALANCED_PROJECT_CARDS} from '../rebalance/RebalancedCards';
 import {CheungShingMARSTournament} from './CheungShingMARSTournament';
 import {CrediCorTournament} from './CrediCorTournament';
 import {EcoLineTournament} from './EcoLineTournament';
@@ -19,6 +20,7 @@ import {UtopiaInvestTournament} from './UtopiaInvestTournament';
 
 export const TOURNAMENT_CARD_MANIFEST = new ModuleManifest({
   module: 'tournament',
+  projectCards: REBALANCED_PROJECT_CARDS,
   corporationCards: {
     [CardName.INVENTRIX_TOURNAMENT]: {Factory: InventrixTournament},
     [CardName.SAGITTA_FRONTIER_SERVICES_TOURNAMENT]: {Factory: SagittaFrontierServicesTournament},

@@ -14,6 +14,7 @@ import {SelectCard} from '../../../src/server/inputs/SelectCard';
 import {cast} from '@/common/utils/utils';
 import {CardType} from '../../../src/common/cards/CardType';
 import {CardName} from '../../../src/common/cards/CardName';
+import {printedCardName} from '@/common/cards/CardRebalance';
 import {ALL_MODULE_MANIFESTS} from '../../../src/server/cards/AllManifests';
 import {CardManifest} from '../../../src/server/cards/ModuleManifest';
 
@@ -115,7 +116,7 @@ describe('Warmonger', () => {
       }
       it('Testing event ' + card.name, () => {
         const actual = Warmonger.include(card);
-        const expected = expectedEvents.includes(card.name);
+        const expected = expectedEvents.includes(printedCardName(card.name));
         expect(actual).to.eq(expected);
       });
     }

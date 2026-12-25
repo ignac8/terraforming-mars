@@ -6,6 +6,8 @@ import {CardName} from '../src/common/cards/CardName';
 import {CardManifest} from '../src/server/cards/ModuleManifest';
 import {DEFAULT_GAME_OPTIONS, GameOptions} from '../src/server/game/GameOptions';
 import {toName} from '../src/common/utils/utils';
+import {Expansions} from '@/common/cards/GameModule';
+import {printedCardName} from '@/common/cards/CardRebalance';
 
 describe('GameCards', () => {
   it('correctly removes projectCardsToRemove', () => {
@@ -227,5 +229,33 @@ describe('GameCards', () => {
     const names = new GameCards(gameOptions).getPreludeCards().map(toName);
     expect(names).to.not.contain(CardName.DELTA_PROJECT);
   });
-});
 
+  for (const run of [
+    {cardRebalance: 0, expected: 0},
+    {cardRebalance: 1, expected: 14},
+    {cardRebalance: 2, expected: 32},
+    {cardRebalance: 3, expected: 62},
+    // The printed copy is banned before the rebalance.
+    {cardRebalance: 3, bannedCards: [CardName.MICRO_MILLS], expected: 61},
+    // Ares replaces Ecological Zone, Magnetic Field Generators and Deimos Down.
+    {cardRebalance: 3, expansions: {ares: true}, expected: 59},
+    // Promo replaces Magnetic Field Generators and Deimos Down.
+    {cardRebalance: 3, expansions: {promo: true}, expected: 60},
+    // The deck already has the printed Micro-Mills.
+    {cardRebalance: 3, includedCards: [CardName.MICRO_MILLS, CardName.MICRO_MILLS_REBALANCED], expected: 62},
+  ] as const) {
+    it('rebalances the deck ' + JSON.stringify(run), () => {
+      const {expected, expansions, ...options} = run as typeof run & {expansions?: Partial<Expansions>};
+      const gameOptions: GameOptions = {
+        ...DEFAULT_GAME_OPTIONS,
+        ...options,
+        expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament: true, ...expansions},
+      };
+      const names = new GameCards(gameOptions).getProjectCards().map(toName);
+      const printed = new GameCards({...gameOptions, cardRebalance: 0}).getProjectCards().map(toName);
+
+      expect(names.filter((name) => printedCardName(name) !== name)).has.length(expected);
+      expect(names.map(printedCardName)).deep.eq(printed);
+    });
+  }
+});

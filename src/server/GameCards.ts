@@ -10,6 +10,8 @@ import {isIProjectCard, IProjectCard} from './cards/IProjectCard';
 import {IStandardProjectCard} from './cards/IStandardProjectCard';
 import {newCard} from './createCard';
 import {resolveCardName} from '../common/cards/CardRenames';
+import {printedCardName} from '../common/cards/CardRebalance';
+import {REBALANCED_CARDS} from './cards/rebalance/RebalancedCards';
 import {IPreludeCard} from './cards/prelude/IPreludeCard';
 import {ICeoCard} from './cards/ceos/ICeoCard';
 import {GameModule} from '@/common/cards/GameModule';
@@ -74,8 +76,9 @@ export class GameCards {
 
   public getProjectCards() {
     const cards = this.getCards<IProjectCard>('projectCards');
-    this.addCustomCards(cards, this.gameOptions.includedCards);
-    return cards.filter(isIProjectCard);
+    // Including a rebalanced card includes its printed card, so a game can't have both.
+    this.addCustomCards(cards, this.gameOptions.includedCards.map(printedCardName));
+    return this.rebalance(cards.filter(isIProjectCard));
   }
   public getStandardProjects() {
     return this.getCards<IStandardProjectCard>('standardProjects');
@@ -109,6 +112,17 @@ export class GameCards {
   public getCeoCards() {
     return this.getCustomCards<ICeoCard>(this.gameOptions.customCeos) ??
       this.getCards<ICeoCard>('ceoCards');
+  }
+
+  /** `cards`, with a rebalanced card in place of each printed card that this game's `cardRebalance` changes. */
+  private rebalance(cards: ReadonlyArray<IProjectCard>): Array<IProjectCard> {
+    const rebalanced = new Map(REBALANCED_CARDS
+      .filter((card) => card.level <= this.gameOptions.cardRebalance)
+      .map((card) => [printedCardName(card.name), card.name]));
+    return cards.map((card) => {
+      const name = rebalanced.get(card.name);
+      return name === undefined ? card : <IProjectCard> newCard(name);
+    });
   }
 
   /**

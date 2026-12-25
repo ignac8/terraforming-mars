@@ -3,6 +3,7 @@ import {Priority} from './Priority';
 import {IPlayer} from '../IPlayer';
 import {CardResource} from '../../common/CardResource';
 import {CardName} from '../../common/cards/CardName';
+import {printedCardName} from '../../common/cards/CardRebalance';
 import {SelectAmount} from '../inputs/SelectAmount';
 import {AndOptions} from '../inputs/AndOptions';
 
@@ -29,7 +30,7 @@ export class AddResourcesToCards extends DeferredAction {
     }
     const map = new Map<CardName, number>();
     const options = cards.map((card) => {
-      return new SelectAmount(card.name, '', 0, this.count)
+      return new SelectAmount(printedCardName(card.name), '', 0, this.count)
         .andThen((amount) => {
           map.set(card.name, amount);
           return undefined;

@@ -237,27 +237,29 @@ describe('Playwrights', () => {
     expect(player3.megaCredits).eq(2);
   });
 
-  it('Works with Special Design', () => {
-    const event = new SpecialDesign();
-    player2.playedCards.push(event);
+  for (const cardName of [CardName.SPECIAL_DESIGN, CardName.SPECIAL_DESIGN_REBALANCED]) {
+    it('Works with ' + cardName, () => {
+      const event = newProjectCard(cardName)!;
+      player2.playedCards.push(event);
 
-    player.megaCredits = event.cost;
-    expect(card.canAct(player)).is.true;
+      player.megaCredits = event.cost;
+      expect(card.canAct(player)).is.true;
 
-    const selectCard = cast(card.action(player), SelectCard<ICard>);
-    selectCard.cb([event]);
+      const selectCard = cast(card.action(player), SelectCard<ICard>);
+      selectCard.cb([event]);
 
-    runAllActions(game);
+      runAllActions(game);
 
-    expect(player.getGlobalParameterRequirementBonus(GlobalParameter.OXYGEN)).to.eq(2);
+      expect(player.getGlobalParameterRequirementBonus(GlobalParameter.OXYGEN)).to.eq(2);
 
-    const lastRemovedFromPlayCard = player.removedFromPlayCards[player.removedFromPlayCards.length - 1];
-    expect(lastRemovedFromPlayCard.name).to.eq(event.name);
+      const lastRemovedFromPlayCard = player.removedFromPlayCards[player.removedFromPlayCards.length - 1];
+      expect(lastRemovedFromPlayCard.name).to.eq(event.name);
 
-    player.playCard(new Worms());
-    expect(player.getGlobalParameterRequirementBonus(GlobalParameter.OXYGEN)).to.eq(0);
-    expect(player.removedFromPlayCards).deep.eq([event]);
-  });
+      player.playCard(new Worms());
+      expect(player.getGlobalParameterRequirementBonus(GlobalParameter.OXYGEN)).to.eq(0);
+      expect(player.removedFromPlayCards).deep.eq([event]);
+    });
+  }
 
   it('Works with Special Design after deserialization', () => {
     const event = new SpecialDesign();

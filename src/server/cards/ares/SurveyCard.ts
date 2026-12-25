@@ -107,7 +107,7 @@ export abstract class SurveyCard extends Card implements IProjectCard {
     case Resource.STEEL:
       return PartyHooks.shouldApplyPolicy(cardOwner, PartyName.MARS, 'mp01');
     case Resource.PLANTS:
-      if (Board.isUncoveredOceanSpace(space) && cardOwner.tableau.has(CardName.ARCTIC_ALGAE)) {
+      if (Board.isUncoveredOceanSpace(space) && (cardOwner.tableau.has(CardName.ARCTIC_ALGAE) || cardOwner.tableau.has(CardName.ARCTIC_ALGAE_REBALANCED))) {
         return true;
       }
       return PartyHooks.shouldApplyPolicy(cardOwner, PartyName.GREENS, 'gp02');

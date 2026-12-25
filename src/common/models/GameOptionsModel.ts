@@ -2,6 +2,7 @@ import {BoardName} from '../boards/BoardName';
 import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 import {AgendaStyle} from '../turmoil/Types';
 import {CardName} from '../cards/CardName';
+import {CardRebalance} from '../cards/CardRebalance';
 import {EscapeVelocityOptions, ExperimentOptions} from '../game/NewGameConfig';
 import {ColonyName} from '../colonies/ColonyName';
 import {GameId} from '../Types';
@@ -13,6 +14,7 @@ export type GameOptionsModel = {
   altVenusBoard: boolean,
   boardName: BoardName,
   bannedCards: ReadonlyArray<CardName>;
+  cardRebalance: CardRebalance,
   expansions: Expansions,
   draftVariant: boolean,
   escapeVelocity?: EscapeVelocityOptions,

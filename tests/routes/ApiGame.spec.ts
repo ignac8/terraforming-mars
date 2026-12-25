@@ -72,6 +72,7 @@ describe('ApiGame', () => {
           'altVenusBoard': false,
           'aresExtremeVariant': false,
           'bannedCards': [],
+          'cardRebalance': 0,
           'boardName': 'Tharsis',
           'draftVariant': false,
           'expansions': {
