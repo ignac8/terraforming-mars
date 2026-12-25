@@ -9,6 +9,7 @@
       <div v-for="(track, trackIndex) in model.tracks" :key="trackIndex" class="marsbot-track">
         <div class="marsbot-track-label">
           <div v-for="tag in track.tags" :key="tag" class="marsbot-tag tooltip tooltip-bottom" :class="'tag-' + tag" :data-tooltip="$t(tag)"></div>
+          <div v-for="production in track.productions" :key="production" class="marsbot-prod tooltip tooltip-bottom" :class="'marsbot-prod--' + production" :data-tooltip="$t(production)"></div>
         </div>
         <span class="marsbot-track-pos">{{ track.position }}</span>
         <div class="marsbot-track-squares">

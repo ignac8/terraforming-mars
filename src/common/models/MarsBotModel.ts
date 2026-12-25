@@ -4,9 +4,11 @@ import {CardName} from '../cards/CardName';
 import {Color} from '../Color';
 import {VictoryPointsBreakdown} from '../game/VictoryPointsBreakdown';
 import {GlobalParameter} from '../GlobalParameter';
+import {Resource} from '../Resource';
 
 export type MarsBotTrackModel = {
   tags: ReadonlyArray<Tag>;
+  productions: ReadonlyArray<Resource>;
   position: number;
   layout?: ReadonlyArray<TrackAction | undefined>;
 };
@@ -26,7 +28,6 @@ export type MarsBotModel = {
   corpDescription?: string;
   trackCubes?: ReadonlyArray<{trackIndex: number, position: number, cubeType: CubeType}>;
   mcPerVP?: number;
-  mcVP?: number;
   globalParameterSteps: Record<GlobalParameter, number>;
   vpByGeneration: ReadonlyArray<number>;
 };

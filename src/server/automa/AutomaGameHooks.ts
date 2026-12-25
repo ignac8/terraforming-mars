@@ -1,0 +1,140 @@
+import {IGame} from '@/server/IGame';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
+import {IPlayer} from '@/server/IPlayer';
+import {Space} from '@/server/boards/Space';
+import {SerializedAutomaState} from '@/server/SerializedGame';
+import {MarsBot} from '@/server/automa/MarsBot';
+
+/**
+ * The hooks that let MarsBot into the `Game` lifecycle.
+ *
+ * `Game` holds them as `automaHooks`, which is undefined in a game without MarsBot. A hook that can
+ * decline returns whether it handled the call.
+ */
+export class AutomaGameHooks {
+  constructor(public readonly marsBot: MarsBot) {}
+
+  private get game(): IGame {
+    return this.marsBot.game;
+  }
+
+  // ---- Turn flow ----
+
+  /** Takes MarsBot's turn when `player` is MarsBot. Returns false when it is the human. */
+  public handleStartActions(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.takeTurn();
+    return true;
+  }
+
+  /** Gets the player who starts the action phase. */
+  public getFirstPlayerForActionPhase(): IPlayer {
+    return this.playersInGenerationOrder[0];
+  }
+
+  /**
+   * The human and MarsBot, in the turn order of this generation.
+   *
+   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
+   */
+  public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
+    const {player, humanPlayer} = this.marsBot;
+    return this.game.generation % 2 === 0 ? [player, humanPlayer] : [humanPlayer, player];
+  }
+
+  // ---- Phases ----
+
+  /** Runs MarsBot's research phase, from generation 2 on. */
+  public handleResearchPhase(): void {
+    this.marsBot.actionDeck.buildResearchDeck();
+  }
+
+  /**
+   * Places MarsBot's final greeneries when `player` is MarsBot. Returns false when it is the human.
+   *
+   * What they give the human, as with Philares, is resolved before the next player is asked.
+   */
+  public handleFinalGreenery(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.placeFinalGreeneries();
+    this.game.drainQueue(() => this.game.playerIsDoneWithGame(player));
+    return true;
+  }
+
+  // ---- Tiles and global parameters ----
+
+  /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
+  public handleTilePlaced(player: IPlayer, space: Space): void {
+    if (player.isMarsBot) {
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
+    }
+  }
+
+  /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */
+  public handleTemperatureHeatBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(2);
+    this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
+    return true;
+  }
+
+  /**
+   * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
+   *
+   * With no ocean left it takes a Failed Action (rulebook A, p.6). Returns true if handled.
+   */
+  public handleTemperatureOceanBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.placeOcean();
+    return true;
+  }
+
+  /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
+  public handleUnresolvableTerraformingBonus(player: IPlayer): void {
+    if (player.isMarsBot) {
+      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
+      this.marsBot.turnResolver.failedAction();
+    }
+  }
+
+  // ---- Game end ----
+
+  /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
+  public lastSoloGeneration(): number {
+    return this.marsBot.maxGeneration;
+  }
+
+  /** True once Mars is terraformed or the generation limit is reached. */
+  public isGameOver(): boolean {
+    return this.marsBot.isInstantWin() || this.game.marsIsTerraformed();
+  }
+
+  /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
+  public updateVPForGeneration(): void {
+    this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
+  }
+
+  // ---- Client model ----
+
+  public toModel(): MarsBotModel {
+    return this.marsBot.toModel();
+  }
+
+  // ---- Save and restore ----
+
+  public serialize(): SerializedAutomaState {
+    return this.marsBot.serialize();
+  }
+
+  public restoreState(state: SerializedAutomaState): void {
+    this.marsBot.restoreState(state);
+  }
+}
