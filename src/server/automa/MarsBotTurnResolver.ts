@@ -3,6 +3,7 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {ICard} from '@/server/cards/ICard';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {TrackAction} from '@/common/automa/AutomaTypes';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
@@ -119,7 +120,9 @@ export class MarsBotTurnResolver {
     this.marsBot.game.log('MarsBot: ${0} track to ${1}', (b) => b.string(this.trackName(trackIndex)).number(position));
 
     // A cube fires before the icon on its space resolves (corp, colony and trade fleet cubes)
-    if (!this.marsBot.triggerTrackCube(trackIndex, position) && result.type === 'action') {
+    const replacedIcon = this.marsBot.triggerTrackCube(trackIndex, position);
+    this.marsBot.triggerColoniesCubes(trackIndex, position);
+    if (!replacedIcon && result.type === 'action') {
       this.resolveTrackAction(result.action, trackIndex);
     }
 
@@ -220,6 +223,10 @@ export class MarsBotTurnResolver {
       this.gainFloaters(2);
       return;
 
+    case 'colony':
+      this.placeColony();
+      return;
+
     case 'venus':
       if (this.marsBot.game.gameOptions.expansions.venus) {
         this.raiseVenus();
@@ -297,11 +304,33 @@ export class MarsBotTurnResolver {
     LogHelper.logVenusIncrease(this.marsBot.player, 1);
   }
 
-  /** Gains `count` floaters with Venus Next. Without it the icon is ignored (BGG 3509922). */
+  /**
+   * Gains `count` floaters with Venus Next, or in Titan storage with Colonies alone.
+   *
+   * Without Venus Next and without the Titan tile the icon is ignored (rulebook C, p.4; BGG 3341542, 3509922).
+   */
   private gainFloaters(count: number): void {
-    if (this.marsBot.game.gameOptions.expansions.venus) {
+    const {game} = this.marsBot;
+    const {venus, colonies} = game.gameOptions.expansions;
+    if (venus || (colonies && game.colonies.some((colony) => colony.name === ColonyName.TITAN))) {
       this.marsBot.addFloaters(count);
-      this.marsBot.game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
+      game.log(venus ?
+        'MarsBot gains ${0} floater(s)' :
+        'MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
+    }
+  }
+
+  /**
+   * Builds a colony like Outer System Foothold, for Utopia Planitia's colony icon.
+   *
+   * Ignored without Colonies.
+   */
+  private placeColony(): void {
+    if (!this.marsBot.game.gameOptions.expansions.colonies) {
+      return;
+    }
+    if (!this.marsBot.maybePlaceRandomColony()) {
+      this.failedAction();
     }
   }
 

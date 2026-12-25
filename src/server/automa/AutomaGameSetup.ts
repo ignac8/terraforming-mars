@@ -1,16 +1,20 @@
 import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
 import {TrackDefinition} from '@/common/automa/AutomaTypes';
+import {Tag} from '@/common/cards/Tag';
+import {marsBotMapSet} from '@/common/automa/marsBotMapSet';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {EXPANSIONS} from '@/common/cards/GameModule';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {definedOrThrow} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
 import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
 import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
@@ -44,6 +48,8 @@ export class AutomaGameSetup {
         game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
       }
       marsBot.actionDeck.buildInitialDeck();
+      AutomaGameSetup.activateColonyTiles(game);
+      AutomaGameSetup.placeColonyCubes(game, marsBot);
     }
     return new AutomaGameHooks(marsBot);
   }
@@ -90,5 +96,39 @@ export class AutomaGameSetup {
       throw new Error(`No MarsBot board for ${boardName}`);
     }
     return gameOptions.expansions.venus ? [...board, VENUS_MARSBOT_TRACK] : board;
+  }
+
+  /**
+   * Starts every colony tile in play active, Titan, Enceladus and Miranda included (rulebook C, p.4).
+   *
+   * Their trackers already sit on the second step.
+   */
+  private static activateColonyTiles(game: IGame): void {
+    for (const colony of game.colonies) {
+      colony.isActive = true;
+    }
+  }
+
+  /**
+   * Places the colony cubes of the modular Pioneer milestone and Constructor award on MarsBot's tracks.
+   *
+   * Utopia Planitia's own Pioneer has no cubes, and without Colonies none are placed (rulebook A, p.8).
+   */
+  private static placeColonyCubes(game: IGame, marsBot: MarsBot): void {
+    const hasModularPioneer = game.milestones.some((m) => m.name === 'Pioneer') &&
+      marsBotMapSet(game.gameOptions) !== BoardName.UTOPIA_PLANITIA;
+    const hasConstructor = game.awards.some((a) => a.name === 'Constructor');
+    if (!game.gameOptions.expansions.colonies || (!hasModularPioneer && !hasConstructor)) {
+      return;
+    }
+
+    const spaceTrack = definedOrThrow(marsBot.marsBotBoard.tagToTrack[Tag.SPACE]);
+    const energyTrack = definedOrThrow(marsBot.marsBotBoard.tagToTrack[Tag.POWER]);
+    marsBot.colonyCubePositions = new Set([
+      MarsBotCorpTrackCubes.key(spaceTrack, 7),
+      MarsBotCorpTrackCubes.key(spaceTrack, 10),
+      MarsBotCorpTrackCubes.key(energyTrack, 8),
+    ]);
+    game.log('MarsBot: colony cubes placed on tracks');
   }
 }

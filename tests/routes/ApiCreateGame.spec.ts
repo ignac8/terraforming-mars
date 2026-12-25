@@ -407,6 +407,13 @@ describe('ApiCreateGame', () => {
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
   });
 
+  it('keeps Colonies in a MarsBot game', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({...config, automa: true, expansions: {...config.expansions, colonies: true}});
+
+    expect((await createdGame()).colonies).has.length(5);
+  });
+
   it('creates a MarsBot game with Venus Next, without World Government, the alternate board or mandatory Venus', async () => {
     const config = newGameConfigForTest();
     await postConfig({
@@ -444,6 +451,18 @@ describe('ApiCreateGame', () => {
       });
 
       expect(res.statusCode).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {automa: true, automaColonyVP: true, expected: true},
+    {automa: true, automaColonyVP: undefined, expected: false},
+    {automa: false, automaColonyVP: true, expected: false},
+  ] as const) {
+    it("scores MarsBot's leftover resources only when asked to, " + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: run.automa, automaColonyVP: run.automaColonyVP});
+
+      expect((await createdGame()).gameOptions.automaColonyVP).eq(run.expected);
     });
   }
 

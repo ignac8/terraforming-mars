@@ -4,6 +4,8 @@ import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE, MIN_TEMPERATURE} from '@/common/const
 import {BoardName} from '@/common/boards/BoardName';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {Tag} from '@/common/cards/Tag';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {ColonyDeserializer} from '@/server/colonies/ColonyDeserializer';
 import {TileType} from '@/common/TileType';
 import {Units} from '@/common/Units';
 import {cast, toName} from '@/common/utils/utils';
@@ -372,4 +374,70 @@ describe('AutomaGameHooks', () => {
 
     expect(marsBot.megacredits).eq(6);
   });
+
+  for (const run of [
+    {colonyName: ColonyName.LUNA, expected: {stored: 1, megacredits: 0}},
+    {colonyName: ColonyName.EUROPA, expected: {stored: 0, megacredits: 1}},
+    {colonyName: ColonyName.TITAN, expected: {stored: 1, megacredits: 0}},
+  ] as const) {
+    it('pays MarsBot its own colony bonus when you trade, ' + JSON.stringify(run), () => {
+      [game, human] = testGame(1, {automa: true, expansions: {colonies: true}});
+      marsBot = game.automaHooks!.marsBot;
+      const colony = ColonyDeserializer.deserialize(run.colonyName)!;
+      colony.colonies = [marsBot.player.id];
+      colony.trackPosition = 3;
+      game.colonies = [colony];
+
+      colony.trade(human, {giveTradeIncome: false});
+      runAllActions(game);
+
+      const actual = {stored: marsBot.shippingBoard.get(colony.name), megacredits: marsBot.megacredits};
+      expect(actual).deep.eq(run.expected);
+      expect(marsBot.player.getWaitingFor()).is.undefined;
+      expect(colony.trackPosition).eq(1);
+    });
+  }
+
+  it('puts the Titan colony bonus in the floater pool, not Titan storage, with Venus Next and Colonies', () => {
+    [game, human] = testGame(1, {automa: true, expansions: {venus: true, colonies: true}});
+    marsBot = game.automaHooks!.marsBot;
+    const colony = ColonyDeserializer.deserialize(ColonyName.TITAN)!;
+    colony.colonies = [marsBot.player.id];
+    colony.trackPosition = 3;
+    game.colonies = [colony];
+
+    colony.trade(human, {giveTradeIncome: false});
+    runAllActions(game);
+
+    const actual = {floaters: marsBot.floaters, titan: marsBot.shippingBoard.get(ColonyName.TITAN)};
+    expect(actual).deep.eq({floaters: 1, titan: 0});
+  });
+
+  it('spends 5 floaters from the pool on an extra card with Venus Next and Colonies', () => {
+    [game] = testGame(1, {automa: true, expansions: {venus: true, colonies: true}});
+    marsBot = game.automaHooks!.marsBot;
+    game.milestones = [new Builder()];
+    marsBot.addFloaters(5);
+
+    game.automaHooks!.handleResearchPhase();
+
+    const actual = {floaters: marsBot.floaters, cards: marsBot.actionDeck.cards.length};
+    expect(actual).deep.eq({floaters: 0, cards: 6});
+  });
+
+  for (const run of [
+    {titan: 7, expected: {titan: 2, cards: 5}},
+    {titan: 4, expected: {titan: 4, cards: 4}},
+  ] as const) {
+    it('spends 5 Titan floaters on an extra card after research, ' + JSON.stringify(run), () => {
+      [game] = testGame(1, {automa: true, expansions: {colonies: true}});
+      marsBot = game.automaHooks!.marsBot;
+      marsBot.shippingBoard.add(ColonyName.TITAN, run.titan);
+
+      game.automaHooks!.handleResearchPhase();
+
+      const actual = {titan: marsBot.shippingBoard.get(ColonyName.TITAN), cards: marsBot.actionDeck.cards.length};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
 });

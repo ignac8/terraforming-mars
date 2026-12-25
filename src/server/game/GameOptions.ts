@@ -44,6 +44,8 @@ export type GameOptions = {
   soloTR: boolean;
   /** A 1 player game played against MarsBot */
   automa: boolean;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
+  automaColonyVP: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -106,6 +108,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingCorporations: constants.CORPORATION_CARDS_DEALT_PER_PLAYER,
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
   automa: false,
+  automaColonyVP: false,
   undoOption: false,
   twoCorpsVariant: false,
 };
