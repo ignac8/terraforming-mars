@@ -35,7 +35,7 @@ describe('ShippingLines', () => {
     marsBot.megacredits = 3;
     const card = b19Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     // Should have spent 1 MC and gained 2 resources to Luna
     expect(marsBot.megacredits).to.eq(2);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(2);
@@ -51,7 +51,7 @@ describe('ShippingLines', () => {
     marsBot.megacredits = 0;
     const card = b19Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.megacredits).to.eq(0);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(0);
     expect(luna.visitors).is.empty;
@@ -65,7 +65,7 @@ describe('ShippingLines', () => {
     marsBot.megacredits = 3;
     const card = b19Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.megacredits).to.eq(3);
   });
 
@@ -79,7 +79,7 @@ describe('ShippingLines', () => {
     const trBefore = marsBot.player.terraformRating;
     const card = b19Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.player.terraformRating).to.eq(trBefore + 1);
     expect(marsBot.shippingBoard.get(ColonyName.EUROPA)).to.eq(0);
   });
@@ -87,8 +87,8 @@ describe('ShippingLines', () => {
   it('stays out of the bonus deck after it resolves, and so does Extended Shipping Lines', () => {
     const {marsBot} = createAutomaGame({expansions: {colonies: true}});
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.SHIPPING_LINES));
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.EXTENDED_SHIPPING_LINES));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.SHIPPING_LINES));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.EXTENDED_SHIPPING_LINES));
 
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.SHIPPING_LINES);
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.EXTENDED_SHIPPING_LINES);

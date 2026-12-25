@@ -120,12 +120,10 @@ export class MarsBotActionDeck {
     if (card === undefined) {
       return;
     }
-    if (isProjectCard(card)) {
-      this.marsBot.resolveProjectCard(card);
-    } else {
+    if (card instanceof MarsBotBonusCard) {
       this.marsBot.game.log('MarsBot plays bonus card: ${0}', (b) => b.bonusCardName(card.name));
-      this.playBonusCard(card);
     }
+    this.playCard(card);
   }
 
   /**
@@ -133,7 +131,7 @@ export class MarsBotActionDeck {
    *
    * Returns true when the card was destroyed or went back into the bonus deck, so it isn't discarded.
    */
-  public playBonusCard(card: ActionDeckCard): boolean {
+  public playCard(card: ActionDeckCard): boolean {
     const marsBot = this.marsBot;
     if (isProjectCard(card)) {
       // A project card from the bonus deck is played, so it leaves the bonus deck

@@ -207,7 +207,7 @@ describe('MarsBotActionDeck', () => {
         }
       });
 
-      expect(deck.playBonusCard(card)).eq(run.destroyed);
+      expect(deck.playCard(card)).eq(run.destroyed);
       const actual = {
         discarded: bonusIds(marsBot.bonusDeck.discardPile),
         destroyedBonusCards: deck.destroyedBonusCards,
@@ -220,7 +220,7 @@ describe('MarsBotActionDeck', () => {
   it('plays a project card drawn from the bonus deck', () => {
     const {marsBot, deck, played} = setup();
 
-    deck.playBonusCard(new Mine());
+    deck.playCard(new Mine());
 
     expect(played).deep.eq(['Mine']);
     expect(marsBot.bonusDeck.discardPile).is.empty;

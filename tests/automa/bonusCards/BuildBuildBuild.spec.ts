@@ -113,7 +113,7 @@ describe('BuildBuildBuild', () => {
     marsBot.megacredits = 20;
     const card = MarsBotBonusCards.create(BonusCardName.BUILD_BUILD_BUILD);
 
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
 
     const cities = game.board.getCities(marsBot.player);
     expect(cities).has.length(1);
@@ -131,7 +131,7 @@ describe('BuildBuildBuild', () => {
     marsBot.playedProjectCards.push(nuclearZone);
     marsBot.megacredits = 10;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.BUILD_BUILD_BUILD));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.BUILD_BUILD_BUILD));
 
     const space = game.board.getSpaceByTileCard(CardName.NUCLEAR_ZONE)!;
     expect(space.tile?.tileType).to.eq(TileType.NUCLEAR_ZONE);
@@ -147,7 +147,7 @@ describe('BuildBuildBuild', () => {
     game.simpleAddTile(human, quietSpace(game, marsBot.player), {tileType: TileType.CITY});
     marsBot.playedProjectCards.push(new Capital());
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.BUILD_BUILD_BUILD));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.BUILD_BUILD_BUILD));
 
     expect(game.board.getSpaceByTileCard(CardName.CAPITAL)).is.undefined;
     expect(marsBot.megacredits).to.eq(3);
@@ -157,7 +157,7 @@ describe('BuildBuildBuild', () => {
     const {game, marsBot} = createAutomaGame();
     const card = MarsBotBonusCards.create(BonusCardName.BUILD_BUILD_BUILD);
 
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
 
     expect(game.board.getCities(marsBot.player)).is.empty;
     expect(marsBot.megacredits).to.eq(3);

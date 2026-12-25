@@ -36,7 +36,7 @@ function interventionWithBuildingAt(position: number) {
 }
 
 function resolveIntervention(marsBot: MarsBot) {
-  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+  marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 }
 
 describe('LakefrontResortsMarsBot', () => {

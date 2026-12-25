@@ -303,7 +303,7 @@ describe('CorporateCompetition', () => {
     const b08 = MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION);
 
     const mcBefore = marsBot.megacredits;
-    marsBot.actionDeck.playBonusCard(b08);
+    marsBot.actionDeck.playCard(b08);
     // Helper for Scientist = advance track 4. Costs 5 MC.
     // Track advance may trigger actions that grant additional MC, so just verify 5 was deducted
     expect(marsBot.megacredits).to.be.lte(mcBefore - 5 + 10); // At most 10 MC gained from track actions
@@ -323,7 +323,7 @@ describe('CorporateCompetition', () => {
     marsBot.marsBotBoard.tracks[1].position = 6;
     marsBot.megacredits = 5;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION));
 
     expect(marsBot.marsBotBoard.tracks[1].position).to.eq(7);
     expect(ceres.colonies).includes(marsBot.player.id);
@@ -332,7 +332,7 @@ describe('CorporateCompetition', () => {
 
   it('competes for the award the player leads by the least, over one MarsBot leads', () => {
     const {marsBot, b08} = setup({Scientist: 2, Miner: -4});
-    marsBot.actionDeck.playBonusCard(b08);
+    marsBot.actionDeck.playCard(b08);
     // Scientist moves the science track; Miner would have moved the space track
     expect(marsBot.marsBotBoard.tracks[3].position).to.be.greaterThan(0);
     expect(marsBot.marsBotBoard.tracks[1].position).to.eq(0);
@@ -340,7 +340,7 @@ describe('CorporateCompetition', () => {
 
   it('when MarsBot leads every award, competes for the smallest gap', () => {
     const {marsBot, b08} = setup({Scientist: -1, Miner: -4});
-    marsBot.actionDeck.playBonusCard(b08);
+    marsBot.actionDeck.playCard(b08);
     // Scientist moves the science track; Miner would have moved the space track
     expect(marsBot.marsBotBoard.tracks[3].position).to.be.greaterThan(0);
     expect(marsBot.marsBotBoard.tracks[1].position).to.eq(0);
@@ -352,7 +352,7 @@ describe('CorporateCompetition', () => {
     // 10 for the comparison, 0 for the final count
     human.energy = 1;
     human.production.override({heat: 9, energy: 0, megacredits: 0, steel: 0, titanium: 0, plants: 0});
-    marsBot.actionDeck.playBonusCard(b08);
+    marsBot.actionDeck.playCard(b08);
     // The tie on Thermalist is closer than Scientist's lead of 2
     expect(marsBot.marsBotBoard.tracks[4].position).to.be.greaterThan(0);
     expect(marsBot.marsBotBoard.tracks[3].position).to.eq(0);
@@ -363,7 +363,7 @@ describe('CorporateCompetition', () => {
     const {marsBot, b08} = setup({Scientist: 0, Banker: 3});
     const tracks = marsBot.marsBotBoard.tracks;
     tracks[3].position = tracks[3].definition.layout.length - 1;
-    marsBot.actionDeck.playBonusCard(b08);
+    marsBot.actionDeck.playCard(b08);
     // Banker advances the building track, the upper of the two tied tracks
     expect(tracks[0].position).to.eq(1);
     expect(marsBot.megacredits).to.eq(5);
@@ -375,7 +375,7 @@ describe('CorporateCompetition', () => {
     tracks[3].position = tracks[3].definition.layout.length - 1;
     marsBot.bonusDeck.drawPile.push(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_SUBSIDY));
     const tr = marsBot.player.terraformRating;
-    marsBot.actionDeck.playBonusCard(b08);
+    marsBot.actionDeck.playCard(b08);
     expect(marsBot.player.terraformRating).to.eq(tr + 1);
     expect(marsBot.megacredits).to.eq(10);
   });
@@ -395,7 +395,7 @@ describe('CorporateCompetition', () => {
     const tracks = marsBot.marsBotBoard.tracks;
     tracks[0].position = 3;
     tracks[2].position = 2;
-    marsBot.actionDeck.playBonusCard(b08);
+    marsBot.actionDeck.playCard(b08);
     expect(tracks[0].position).to.eq(3);
     expect(tracks[2].position).to.eq(3);
     expect(tracks[4].position).to.eq(0);
@@ -455,7 +455,7 @@ describe('CorporateCompetition', () => {
     stackDeck(game, new Mine(), new Algae());
     marsBot.megacredits = 5;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION));
 
     expect(marsBot.marsBotBoard.tracks[6].position).to.be.greaterThan(0);
     expect(marsBot.megacredits).eq(5);
@@ -471,7 +471,7 @@ describe('CorporateCompetition', () => {
     marsBot.megacredits = 4;
     const tr = marsBot.player.terraformRating;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION));
 
     expect(marsBot.marsBotBoard.tracks[6].position).to.eq(0);
     expect(marsBot.player.terraformRating).to.eq(tr + 1);
@@ -483,7 +483,7 @@ describe('CorporateCompetition', () => {
     game.fundAward(human, game.awards.find((a) => a.name === 'Scientist')!);
     marsBot.megacredits = 4;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.CORPORATE_COMPETITION));
 
     expect(marsBot.marsBotBoard.tracks[3].position).to.eq(0);
   });

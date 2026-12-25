@@ -13,7 +13,7 @@ import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 function rapidSprouting(marsBot: MarsBot): void {
-  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.RAPID_SPROUTING));
+  marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.RAPID_SPROUTING));
 }
 
 describe('EcoLineMarsBot', () => {

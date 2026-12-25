@@ -53,7 +53,7 @@ function setTrack(marsBot: MarsBot, tag: Tag, position: number): void {
 
 /** Resolves a bonus card the way a turn does, from the action deck. */
 function resolveFromDeck(marsBot: MarsBot, id: BonusCardName): void {
-  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(id));
+  marsBot.actionDeck.playCard(MarsBotBonusCards.create(id));
 }
 
 function claims(milestone: IMilestone, marsBot: MarsBot): boolean {

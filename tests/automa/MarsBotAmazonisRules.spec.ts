@@ -62,7 +62,7 @@ describe('MarsBotAmazonisRules', () => {
       }
       const b04 = MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT);
 
-      marsBot.actionDeck.playBonusCard(b04);
+      marsBot.actionDeck.playCard(b04);
 
       return {game, marsBot};
     }
@@ -220,7 +220,7 @@ describe('MarsBotAmazonisRules', () => {
     it('a funded Physicist makes Corporate Competition push the Space track, the upper of two tied tracks', () => {
       const {marsBot, b08} = competeFor('Physicist');
 
-      marsBot.actionDeck.playBonusCard(b08);
+      marsBot.actionDeck.playCard(b08);
 
       expect(marsBot.marsBotBoard.tracks[track(marsBot, Tag.SPACE)].position).greaterThan(0);
       expect(marsBot.marsBotBoard.tracks[track(marsBot, Tag.SCIENCE)].position).eq(0);
@@ -231,7 +231,7 @@ describe('MarsBotAmazonisRules', () => {
       const mine = new Mine();
       game.projectDeck.drawPile.push(mine);
 
-      marsBot.actionDeck.playBonusCard(b08);
+      marsBot.actionDeck.playCard(b08);
 
       expect(marsBot.playedProjectCards).to.include(mine);
     });

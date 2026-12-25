@@ -61,7 +61,7 @@ describe('ExpeditedConstructionColonies', () => {
     const card = b17Card();
     marsBot.bonusDeck.drawPile.push(card);
     const storageBefore = marsBot.shippingBoard.get(ColonyName.LUNA);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(luna.colonies).deep.eq([marsBot.player.id]);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(storageBefore + 2);
   });
@@ -76,7 +76,7 @@ describe('ExpeditedConstructionColonies', () => {
     game.colonies = [luna, ceres];
     const card = b17Card();
     marsBot.bonusDeck.drawPile.push(card);
-    const destroyed = marsBot.actionDeck.playBonusCard(card);
+    const destroyed = marsBot.actionDeck.playCard(card);
     expect(destroyed).to.be.false;
     // No new colonies should be added
     const botColoniesOnLuna = luna.colonies.filter((id) => id === marsBot.player.id);

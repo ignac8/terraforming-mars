@@ -44,7 +44,7 @@ describe('MeteorShower', () => {
 
     const b01 = MarsBotBonusCards.create(BonusCardName.METEOR_SHOWER);
 
-    const destroyed = marsBot.actionDeck.playBonusCard(b01);
+    const destroyed = marsBot.actionDeck.playCard(b01);
 
     expect(human.plants).to.eq(0); // Lost 2 plants
     expect(destroyed).to.be.false; // NOT destroyed (lost <3)
@@ -56,7 +56,7 @@ describe('MeteorShower', () => {
 
     const b01 = MarsBotBonusCards.create(BonusCardName.METEOR_SHOWER);
 
-    const destroyed = marsBot.actionDeck.playBonusCard(b01);
+    const destroyed = marsBot.actionDeck.playCard(b01);
 
     expect(human.plants).to.eq(0); // Lost 5 plants
     expect(destroyed).to.be.true;

@@ -50,7 +50,7 @@ describe('OuterSystemFoothold', () => {
     const card = b18Card();
     marsBot.bonusDeck.discardPile.push(card); // Will be restored; deck starts fresh
     marsBot.bonusDeck.drawPile.push(card);
-    const destroyed = marsBot.actionDeck.playBonusCard(card);
+    const destroyed = marsBot.actionDeck.playCard(card);
     // Luna should have marsBot as a colony or shipping board got resources
     const hasColony = luna.colonies.includes(marsBot.player.id);
     if (hasColony) {
@@ -69,7 +69,7 @@ describe('OuterSystemFoothold', () => {
     marsBot.bonusDeck.drawPile = [fillerCard];
 
     const card = b18Card();
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
 
     expect(marsBot.bonusDeck.discardPile).to.include(fillerCard);
   });

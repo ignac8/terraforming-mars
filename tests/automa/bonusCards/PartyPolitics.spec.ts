@@ -40,7 +40,7 @@ describe('PartyPolitics', () => {
 
     const reserveBefore = turmoil.delegateReserve.get(marsBotPlayer);
     const card = MarsBotBonusCards.create(BonusCardName.PARTY_POLITICS);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
 
     const reserveAfter = turmoil.delegateReserve.get(marsBotPlayer);
     // At least 1 delegate is placed, 2 when the revealed card's cost divides by 3.
@@ -50,7 +50,7 @@ describe('PartyPolitics', () => {
   it('stays out of the bonus deck after it resolves', () => {
     const {marsBot} = createAutomaGame({expansions: {turmoil: true}});
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.PARTY_POLITICS));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.PARTY_POLITICS));
 
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.PARTY_POLITICS);
   });

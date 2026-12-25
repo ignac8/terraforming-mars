@@ -222,7 +222,7 @@ describe('MarsBotReload', () => {
 
   it("keeps MarsBot's player markers across a reload", () => {
     const {game, marsBot} = createAutomaGame();
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.SETTLERS));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.SETTLERS));
     const [id] = marsBot.markerSpaceIds;
 
     const restored = Game.deserialize(game.serialize());
