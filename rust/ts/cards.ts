@@ -5,7 +5,7 @@
 //   ts/goals.json                the same for milestones and awards, and how much a milestone needs: src/rules.rs and src/bot/goals.rs have it in Rust
 //   ../src/server/bot/cards.json the names of the cards by their number
 // It stops at the first thing in the code that src/def.rs has no word for, so nothing is ever left out silently.
-import '../../tests/testing/setup';
+import './setup';
 import {createHash} from 'crypto';
 import {readFileSync, writeFileSync} from 'fs';
 import {join} from 'path';

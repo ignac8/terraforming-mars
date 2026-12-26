@@ -12,4 +12,5 @@ tests
 .env.sample
 .eslintrc.js
 docker-compose.yml
-rust
+rust/*
+!rust/ts

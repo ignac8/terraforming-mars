@@ -84,6 +84,7 @@
     "watch:cards": "npx tsx scripts/watchcards.ts src/server/cards",
     "bot:build": "bash rust/build.sh",
     "bot:cards": "npx tsx rust/ts/cards.ts",
+    "bot:check": "node rust/ts/check.mjs",
     "bot:prove": "npx tsx rust/ts/record.ts",
     "dev": "bash scripts/dev.sh",
     "make:json": "npx tsx src/tools/make_static_json.ts",

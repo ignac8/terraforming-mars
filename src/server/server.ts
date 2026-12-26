@@ -23,6 +23,7 @@ import {processRequest} from '@/server/server/requestProcessor';
 import {timeAsync} from '@/server/utils/timer';
 import {GameLoader} from '@/server/database/GameLoader';
 import {globalInitialize} from '@/server/globalInitialize';
+import {BotRules} from '@/server/bot/BotRules';
 import {SessionManager} from '@/server/server/auth/SessionManager';
 
 process.on('uncaughtException', (err: unknown) => {
@@ -135,6 +136,7 @@ async function start() {
     console.error(err);
   }
   GameLoader.getInstance().maintenance();
+  BotRules.INSTANCE.read();
 
   console.log(`Starting ${raw_settings.head}, built at ${raw_settings.builtAt}`);
 

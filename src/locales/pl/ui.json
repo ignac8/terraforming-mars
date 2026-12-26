@@ -1180,6 +1180,7 @@
   "This page is out of date. Click OK to refresh it.": "Ta strona jest nieaktualna. Kliknij OK, aby ją odświeżyć.",
   "Bots:": "Boty:",
   "At least one player must be a person.": "Co najmniej jeden gracz musi być człowiekiem.",
+  "Bots are not available right now. The game has changed, and they have to learn that first.": "Boty są teraz niedostępne. Gra się zmieniła i najpierw muszą się tego nauczyć.",
   "Bots play only in games of 2 to 4 players.": "Boty grają tylko w grach dla 2–4 graczy.",
   "Bots play only on Tharsis, Hellas and Elysium.": "Boty grają tylko na planszach Tharsis, Hellas i Elysium.",
   "Bots play only with the base game and Corporate Era, without other expansions.": "Boty grają tylko w grę podstawową z Erą Korporacyjną, bez innych dodatków.",
@@ -1190,5 +1191,6 @@
   "Bots cannot play in fast mode.": "Boty nie potrafią grać w trybie szybkim.",
   "Bots cannot play with randomized board tiles.": "Boty nie potrafią grać z losowym rozłożeniem pól na planszy.",
   "Bots play only with the milestones and awards of the board.": "Boty grają tylko z tytułami i nagrodami planszy.",
-  "Bots cannot play with a custom list of corporations or with added cards.": "Boty nie potrafią grać z własną listą korporacji ani z dodanymi kartami."
+  "Bots cannot play with a custom list of corporations or with added cards.": "Boty nie potrafią grać z własną listą korporacji ani z dodanymi kartami.",
+  "Bots cannot play when so many corporations are banned that not everybody gets 2 to choose from.": "Boty nie potrafią grać, gdy przez zakazane korporacje nie każdy dostaje 2 do wyboru."
 }

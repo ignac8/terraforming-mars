@@ -17,7 +17,7 @@
 //   t ...                  a change from outside: a card into a hand, resources, parameters, tiles
 //   a PLAYER ANSWER        and what became of it: `yes`, `no` (refused, nothing changed) or `broken` (refused but changed, a mistake of the game)
 //   end
-import '../../tests/testing/setup';
+import './setup';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {InputResponse} from '@/common/inputs/InputResponse';

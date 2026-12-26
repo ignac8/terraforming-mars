@@ -9,10 +9,12 @@ Nobody needs Rust to run, build or test the server: the wasm file is in the repo
 
 The code here has the same licence as the rest of the repository, see `LICENSE`.
 
-## A test says that the bot doesn't know a card or rule any more
+## A test or the log says that the bot doesn't know a card or rule any more
 
-`tests/bot/RustRules.spec.ts` compares the two sides, and it fails after a change of a card or rule that these games use. Until the Rust side
-follows, bots get stuck on what has changed: they only pass or answer at random then. What to do:
+`tests/bot/RustRules.spec.ts` compares the two sides, and it fails after a change of a card or rule that these games use. The build of the Docker
+image does the same with `npm run bot:check` and writes what differs to `build/bot-rules.json`. The server reads that when it starts. If anything
+differs, there are no new games with bots, the log says what it is, and `bot_rules_differences` in the metrics is more than 0. Everything else goes
+on. The same happens when a bot meets something in a running game that it doesn't know. What to do:
 
 1. Install [rustup](https://rustup.rs). `rust-toolchain.toml` names the compiler, it comes by itself.
 2. In the main folder, `npm run bot:cards` reads all that cards declare (costs, tags, requirements, `behavior`, `action`, points) and the boards from

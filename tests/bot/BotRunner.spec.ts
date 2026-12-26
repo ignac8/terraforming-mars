@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import {BotRules} from '@/server/bot/BotRules';
 import {botRunner} from '@/server/bot/BotRunner';
 import {RustBot} from '@/server/bot/RustBot';
 import {Thinking} from '@/server/bot/Thinking';
@@ -77,6 +78,7 @@ describe('BotRunner', () => {
     console.log = originalLog;
     restoreTestDatabase();
     restoreTestGameLoader();
+    BotRules.INSTANCE.resetForTesting();
   });
 
   /** Forgets every game in memory, as a server restart does. The database stays. */
@@ -358,6 +360,7 @@ describe('BotRunner', () => {
     }
 
     expect(errors.join()).contains('Error: question: the game has play=');
+    expect(BotRules.INSTANCE.haveChanged).is.true;
   });
 
   for (const run of [
@@ -517,8 +520,27 @@ describe('BotRunner', () => {
     }
 
     expect(withThinking).eq(3);
-    expect(errors.filter((text) => text.includes('with thinking for 10 minutes'))).has.length(1);
+    expect(errors.filter((text) => text.includes('with thinking for 600 seconds'))).has.length(1);
     expect(errors.filter((text) => text.includes('plain answer'))).is.empty;
+  });
+
+  it('asks the Rust bot again after a short while when it gets stuck without thinking too', async () => {
+    const errors: Array<string> = [];
+    console.error = (...args) => errors.push(args.join(' '));
+    let asked = 0;
+    botRunner.rustBot = {answer: () => {
+      asked++;
+      return Promise.reject(new Error('the bot is stuck'));
+    }};
+    const [game, person] = await newGame(3);
+
+    while (game.generation === 1) {
+      await answer(person);
+      await runBots();
+    }
+
+    expect(asked).eq(6);
+    expect(errors.filter((text) => text.includes('from the Rust bot for 30 seconds'))).has.length(1);
   });
 
   it('ends the turn instead of the generation when it knows no better', async () => {

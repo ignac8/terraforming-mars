@@ -3,10 +3,11 @@ import {Handler} from './Handler';
 import {Context} from './IHandler';
 import {Request} from '../Request';
 import {Response} from '../Response';
+import {BotRules} from '@/server/bot/BotRules';
 import {ProfileResponse} from '@/common/app/ProfileResponse';
 
 /**
- * Reports who is logged in, whether this server has Require Login turned on, and how users can log in.
+ * Reports who is logged in, whether this server has Require Login turned on, how users can log in, and whether bots can play.
  */
 export class ApiProfile extends Handler {
   public static readonly INSTANCE = new ApiProfile();
@@ -16,6 +17,7 @@ export class ApiProfile extends Handler {
       success: true,
       requireLoginEnabled: ctx.requireLoginEnabled,
       loginProviders: ctx.loginProviders,
+      botsHaveToLearn: BotRules.INSTANCE.haveChanged,
     };
     if (ctx.user !== undefined) {
       response.user = {name: ctx.user.name};

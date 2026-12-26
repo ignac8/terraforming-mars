@@ -13,6 +13,8 @@ export type ProfileResponse = {
   requireLoginEnabled: boolean;
   /** The services a user can log in with on this server. */
   loginProviders: ReadonlyArray<LoginProvider>;
+  /** True when there are no new games with bots, because the game has changed and they haven't. */
+  botsHaveToLearn: boolean;
   /** The logged-in user, absent when nobody is logged in. */
   user?: ProfileUser;
 };

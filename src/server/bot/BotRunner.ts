@@ -33,6 +33,8 @@ const FALLBACK_ANSWERS = 10;
 /** After so many attempts in a row that got stuck, bots don't think for a while, since each one holds up the bots of all games. */
 const MOST_STUCK = 3;
 const REST_MS = 10 * 60_000;
+/** The same for answers without thinking. Without them bots only pass, so this rest is short. */
+const QUICK_REST_MS = 30_000;
 
 /**
  * The bot that has to answer next.
@@ -193,8 +195,9 @@ export class BotRunner {
         report(way, e);
         if (reason === 'stuck' && ++stuck.count >= MOST_STUCK) {
           stuck.count = 0;
-          stuck.until = performance.now() + REST_MS;
-          console.error(`bot: stuck ${MOST_STUCK} times in a row. No more answers ${way === 'without thinking' ? 'from the Rust bot' : 'with thinking'} for ${REST_MS / 60_000} minutes`);
+          const rest = way === 'without thinking' ? QUICK_REST_MS : REST_MS;
+          stuck.until = performance.now() + rest;
+          console.error(`bot: stuck ${MOST_STUCK} times in a row. No more answers ${way === 'without thinking' ? 'from the Rust bot' : 'with thinking'} for ${rest / 1000} seconds`);
         }
       }
     }

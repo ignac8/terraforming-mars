@@ -649,7 +649,7 @@ import {getAward, getMilestone} from '@/client/MilestoneAwardManifest';
 import {proposalUrl, RULEBOOK_URLS, WIKI_URLS} from '@/client/utils/WikiLinks';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
-import {validateNewGameConfig, validationDetails, ValidationErrors} from '@/common/game/validateNewGameConfig';
+import {BOTS_HAVE_TO_LEARN, validateNewGameConfig, validationDetails, ValidationErrors} from '@/common/game/validateNewGameConfig';
 import ValidationErrorsPopup from './ValidationErrorsPopup.vue';
 import {getPreferences, PreferencesManager} from '@/client/utils/PreferencesManager';
 import {ProfileResponse, ProfileUser} from '@/common/app/ProfileResponse';
@@ -669,6 +669,8 @@ type FormModel = {
   loggedInUser: ProfileUser | undefined;
   /** True when this server has Require Login turned on. */
   requireLoginEnabled: boolean;
+  /** True when the server has no new games with bots after an update. */
+  botsHaveToLearn: boolean;
 };
 
 const CARD_REBALANCE_OPTIONS: ReadonlyArray<{value: CardRebalance, label: string, tooltip: string}> = [
@@ -677,6 +679,9 @@ const CARD_REBALANCE_OPTIONS: ReadonlyArray<{value: CardRebalance, label: string
   {value: 2, label: '2', tooltip: 'The most important changes and the next group.'},
   {value: 3, label: '3', tooltip: 'All proposed changes.'},
 ];
+
+/** How many corporations tournament rules deal to each player. */
+const TOURNAMENT_CORPORATIONS = 5;
 
 const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
 
@@ -692,6 +697,7 @@ export default defineComponent({
       showFanExpansions: true,
       loggedInUser: undefined,
       requireLoginEnabled: false,
+      botsHaveToLearn: false,
     };
   },
   components: {
@@ -719,6 +725,11 @@ export default defineComponent({
       this.expansions.prelude2 = value;
       this.expansions.promo = value;
       this.solarPhaseOption = value;
+    },
+    hasTournamentCorporationsWithBots(value: boolean) {
+      if (value === true) {
+        this.startingCorporations = constants.CORPORATION_CARDS_DEALT_PER_PLAYER;
+      }
     },
     'expansions.tournament': {
       handler(value: boolean) {
@@ -881,7 +892,7 @@ export default defineComponent({
       };
     },
     validationErrors(): ValidationErrors {
-      return validateNewGameConfig(this.newGameConfig, {
+      const errors = validateNewGameConfig(this.newGameConfig, {
         getCardCompatibility: (name) => getCard(name)?.compatibility ?? [],
         getColonyExpansion: (name) => {
           return getColony(name)?.expansion;
@@ -889,6 +900,10 @@ export default defineComponent({
         getMilestoneExpansion: (name) => getMilestone(name)?.requirements,
         getAwardExpansion: (name) => getAward(name)?.requirements,
       });
+      if (this.botsHaveToLearn && this.newGameConfig.players.some((player) => player.bot)) {
+        errors.botsCannotPlay = BOTS_HAVE_TO_LEARN;
+      }
+      return errors;
     },
     hasValidationProblems(): boolean {
       return Object.values(this.validationErrors).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value));
@@ -925,6 +940,10 @@ export default defineComponent({
     },
     tournamentBoards(): Array<BoardName> {
       return [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+    },
+    /** True when tournament rules have been switched off and left their number of corporations behind, with which bots can't play. */
+    hasTournamentCorporationsWithBots(): boolean {
+      return !this.expansions.tournament && this.startingCorporations === TOURNAMENT_CORPORATIONS && this.getPlayers.some((player) => player.bot);
     },
     getPlayers(): Array<NewPlayerModel> {
       return this.players.slice(0, this.playersCount);
@@ -967,7 +986,7 @@ export default defineComponent({
       this.goals = {...this.goals, type: 'board'};
       this.shuffleMapOption = false;
       this.aresExtremeVariant = false;
-      this.startingCorporations = 5;
+      this.startingCorporations = TOURNAMENT_CORPORATIONS;
       this.boards = this.boards.filter((boardName) => this.tournamentBoards.includes(boardName));
       if (this.boards.length === 0) {
         this.boards = [...this.tournamentBoards];
@@ -1264,6 +1283,7 @@ export default defineComponent({
         const data: ProfileResponse = await response.json();
         this.requireLoginEnabled = data.requireLoginEnabled === true;
         this.loggedInUser = data.user;
+        this.botsHaveToLearn = data.botsHaveToLearn === true;
       } catch (err) {
         console.error('Error getting session profile data', err);
       }

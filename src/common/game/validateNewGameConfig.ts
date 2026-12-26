@@ -129,11 +129,19 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
 /** The parts of a game's setup that decide whether bots can play it. */
 export type BotSetup =
   Pick<NewGameConfig, 'expansions' | 'boards' | 'shuffleMapOption' | 'solarPhaseOption' | 'twoCorpsVariant' | 'startingCorporations' | 'randomMA' |
-    'customCorporationsList' | 'includedCards' | 'initialDraft' | 'fastModeOption'> &
+    'customCorporationsList' | 'includedCards' | 'bannedCards' | 'initialDraft' | 'fastModeOption'> &
   {players: ReadonlyArray<Pick<NewPlayerModel, 'bot' | 'beginner'>>};
 
 const BOT_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 const BOT_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
+/** Those that are dealt in the games of bots without tournament rules. */
+const BOT_CORPORATIONS: ReadonlyArray<CardName> = [
+  CardName.CREDICOR, CardName.ECOLINE, CardName.HELION, CardName.INTERPLANETARY_CINEMATICS, CardName.INVENTRIX, CardName.MINING_GUILD,
+  CardName.PHOBOLOG, CardName.THARSIS_REPUBLIC, CardName.THORGATE, CardName.UNITED_NATIONS_MARS_INITIATIVE, CardName.SATURN_SYSTEMS, CardName.TERACTOR,
+];
+
+/** Why there are no new games with bots after an update of the game that the bots don't know. */
+export const BOTS_HAVE_TO_LEARN = 'Bots are not available right now. The game has changed, and they have to learn that first.';
 
 /** Returns why bots can't sit at a table with these players, or an empty string when they can or there are none. */
 export function whyBotsCannotSit(players: BotSetup['players']): string {
@@ -189,6 +197,10 @@ export function whyBotsCannotPlay(setup: BotSetup): string {
   }
   if (setup.customCorporationsList?.length > 0 || setup.includedCards?.length > 0) {
     return 'Bots cannot play with a custom list of corporations or with added cards.';
+  }
+  const corporations = BOT_CORPORATIONS.filter((name) => !setup.bannedCards?.includes(name));
+  if (corporations.length < setup.players.length * constants.CORPORATION_CARDS_DEALT_PER_PLAYER) {
+    return 'Bots cannot play when so many corporations are banned that not everybody gets 2 to choose from.';
   }
   return '';
 }

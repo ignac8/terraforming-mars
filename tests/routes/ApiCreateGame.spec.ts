@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {BoardName} from '../../src/common/boards/BoardName';
+import {BotRules} from '@/server/bot/BotRules';
 import {ApiCreateGame} from '../../src/server/routes/ApiCreateGame';
 import {MockRequest, MockResponse} from './HttpMocks';
 import {RouteTestScaffolding} from './RouteTestScaffolding';
@@ -291,6 +292,26 @@ describe('ApiCreateGame', () => {
 
   const BEGINNER_AND_BOT = PERSON_AND_BOT.map((player) => ({...player, beginner: true}));
 
+  const NINE_CORPORATIONS = [
+    CardName.CREDICOR, CardName.ECOLINE, CardName.HELION, CardName.INTERPLANETARY_CINEMATICS, CardName.INVENTRIX, CardName.MINING_GUILD,
+    CardName.PHOBOLOG, CardName.THARSIS_REPUBLIC, CardName.THORGATE,
+  ];
+
+  for (const run of [{bot: true, expected: statusCode.badRequest}, {bot: false, expected: statusCode.ok}] as const) {
+    it('creates only games without bots while they have to learn a change of the game ' + JSON.stringify(run), async () => {
+      const {error} = console;
+      console.error = () => {};
+      BotRules.INSTANCE.changed('Pets: now costs 9');
+      console.error = error;
+
+      await postConfig({...newGameConfigForTest(), players: PERSON_AND_BOT.map((player, i) => ({...player, bot: run.bot && i === 1}))});
+
+      BotRules.INSTANCE.resetForTesting();
+      expect(res.statusCode).eq(run.expected);
+      expect(res.content.includes('Bots are not available right now.')).eq(run.bot);
+    });
+  }
+
   it('creates a game with a bot, whose name says so and whose link stays secret', async () => {
     const game = await createGame({...newGameConfigForTest(), players: PERSON_AND_BOT});
 
@@ -326,6 +347,8 @@ describe('ApiCreateGame', () => {
     {change: {shuffleMapOption: true}, expected: 'Bots cannot play with randomized board tiles.'},
     {change: {randomMA: RandomMAOptionType.LIMITED}, expected: 'Bots play only with the milestones and awards of the board.'},
     {change: {includedCards: [CardName.VENUS_ALLIES]}, expected: 'Bots cannot play with a custom list of corporations or with added cards.'},
+    {change: {bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.PETS]}, expected: undefined},
+    {change: {bannedCards: NINE_CORPORATIONS}, expected: 'Bots cannot play when so many corporations are banned that not everybody gets 2 to choose from.'},
   ]) {
     it('decides whether bots can play ' + JSON.stringify(run), async () => {
       await postConfig({...newGameConfigForTest(), players: PERSON_AND_BOT, ...run.change});

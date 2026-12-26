@@ -26,7 +26,8 @@ import {isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
-import {BotSetup, whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
+import {BotRules} from '@/server/bot/BotRules';
+import {BOTS_HAVE_TO_LEARN, BotSetup, whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -98,7 +99,8 @@ function validateCustomLists(config: NewGameConfig): void {
 }
 
 function validateBots(setup: BotSetup): void {
-  const problem = whyBotsCannotPlay(setup);
+  const hasBots = setup.players.some((player) => player.bot);
+  const problem = hasBots && BotRules.INSTANCE.haveChanged ? BOTS_HAVE_TO_LEARN : whyBotsCannotPlay(setup);
   if (problem !== '') {
     throw RouteError.badRequest(problem);
   }

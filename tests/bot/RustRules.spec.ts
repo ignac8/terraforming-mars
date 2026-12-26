@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {execFile} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 const ROOT = join(__dirname, '../..');
@@ -23,10 +24,7 @@ function run(script: string, setting: string): Promise<void> {
 }
 
 /** Picked from 1,200 games: nearly everything that the cards of the base game can do happens in them. */
-const GAMES = [
-  {numbers: [2, 15, 73, 150, 218, 497], bots: 0.5},
-  {numbers: [67, 170, 193, 212, 257, 274, 361, 451, 490, 509, 548, 551, 580, 589], bots: 0.2, only: 'coded', edge: true},
-];
+const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
 describe('RustRules', () => {
   it('Rust knows what the cards and boards declare, and the code of the cards has not changed', async () => {

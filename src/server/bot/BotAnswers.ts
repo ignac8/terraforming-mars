@@ -2,6 +2,7 @@ import prometheus from '@prometheus-io/client';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {PlayerInput} from '@/server/PlayerInput';
+import {BotRules} from './BotRules';
 
 /** How an answer came about: `rust` as usual. The others only after something went wrong, in this order. */
 export type Way = 'rust' | 'again' | 'without thinking' | 'plain';
@@ -27,12 +28,14 @@ const metrics = {
   }),
 };
 
+const CHANGED = 'a card or rule has changed';
+
 /** What the messages of errors tell about the reason. */
 const REASONS: ReadonlyArray<[string, RegExp]> = [
   ['stuck', /is stuck/],
   ['crash', /RuntimeError|thread of the bot has ended/],
   ['no bot file', /ENOENT|WebAssembly/],
-  ['a card or rule has changed', /the game has|does not know|has no words/],
+  [CHANGED, /the game has|does not know|has no words/],
   ['middle of an effect', /without what came before/],
   ['not allowed', /isn't allowed/],
 ];
@@ -52,6 +55,9 @@ export class BotAnswers {
     const text = String(error);
     const reason = REASONS.find(([, pattern]) => pattern.test(text))?.[0] ?? 'other';
     metrics.failures.inc({way, reason});
+    if (reason === CHANGED) {
+      BotRules.INSTANCE.changed(text);
+    }
     return reason;
   }
 

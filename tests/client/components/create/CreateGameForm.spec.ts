@@ -826,6 +826,39 @@ describe('CreateGameForm', () => {
     expect(restored.vm.getPlayers.filter((player) => player.bot).map((player) => player.color)).deep.eq(['green']);
   });
 
+  for (const run of [
+    {bot: true, startingCorporations: 5, expected: 2},
+    {bot: true, startingCorporations: 3, expected: 3},
+    {bot: false, startingCorporations: 5, expected: 5},
+  ] as const) {
+    it('deals as many corporations as bots can play with when tournament rules are switched off ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+      await wrapper.vm.$nextTick();
+      await wrapper.findAll('[data-test=bot]')[1].setValue(run.bot);
+      wrapper.vm.expansions.tournament = false;
+      wrapper.vm.startingCorporations = run.startingCorporations;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.startingCorporations).eq(run.expected);
+    });
+  }
+
+  it('has no bots while they have to learn a change of the game', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = (() => Promise.resolve(new Response(JSON.stringify({success: true, botsHaveToLearn: true})))) as typeof fetch;
+    try {
+      const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+      await wrapper.vm.testLogin();
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.hasBlockingValidationErrors).is.false;
+
+      await wrapper.findAll('[data-test=bot]')[1].setValue(true);
+      expect(wrapper.find('[data-test=bots-problem]').text()).contains('Bots are not available right now.');
+      expect(wrapper.vm.hasBlockingValidationErrors).is.true;
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   it('says why bots cannot play, and has no bots in a solo game', async () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     await wrapper.vm.$nextTick();
