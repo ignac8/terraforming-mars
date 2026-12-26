@@ -17,6 +17,14 @@ describe('RustBot', () => {
     expect(await Promise.all(answers)).deep.eq(['pass', 'heat', 'sell']);
   });
 
+  it('questions that wait share the time, so that the last answer comes when it should', async () => {
+    bot = new RustBot(files.slow);
+    await bot.answer(QUESTION);
+    const start = performance.now();
+    await Promise.all([1, 2, 3, 4, 5, 6].map(() => bot.answer({...QUESTION, ms: 500})));
+    expect(performance.now() - start).is.within(499, 900);
+  });
+
   for (const run of [
     {file: 'error', graceMs: 5000, expected: 'pass'},
     {file: 'crash', graceMs: 5000, expected: 'unreachable: pass'},

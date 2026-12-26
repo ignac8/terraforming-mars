@@ -20,15 +20,18 @@ const ANSWERS = {
   error: [0, 0x41, 0, 0x0b],
   crash: [0, 0x00, 0x0b],
   endless: [0, 0x03, 0x40, 0x0c, 0, 0x0b, 0x00, 0x0b],
+  /** Takes all the time it gets, then the same as `echo`. */
+  slow: [0, 0x03, 0x40, 0x10, 0, 0x45, 0x0d, 0, 0x0b, 0x41, 1, 0x0b],
 };
 
 function build(answer: ReadonlyArray<number>): Uint8Array {
   return Uint8Array.from([
     0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
     ...section(1, [[0x60, 1, I32, 1, I32], [0x60, 2, I32, I32, 1, I32], [0x60, 0, 1, I32]]),
+    ...section(2, [[...text('site'), ...text('is_time_up'), 0, 2]]),
     ...section(3, [[0], [1], [2], [2]]),
     ...section(5, [[0, 2]]),
-    ...section(7, [[...text('memory'), 2, 0], [...text('room'), 0, 0], [...text('answer'), 0, 1], [...text('text'), 0, 2], [...text('length'), 0, 3]]),
+    ...section(7, [[...text('memory'), 2, 0], [...text('room'), 0, 1], [...text('answer'), 0, 2], [...text('text'), 0, 3], [...text('length'), 0, 4]]),
     ...section(10, [PLACE, answer, PLACE, LENGTH].map((body) => [body.length, ...body])),
   ]);
 }
@@ -49,6 +52,7 @@ export function writeBrokenBots(): {files: Record<keyof typeof ANSWERS | 'nonsen
       error: file('error', build(ANSWERS.error)),
       crash: file('crash', build(ANSWERS.crash)),
       endless: file('endless', build(ANSWERS.endless)),
+      slow: file('slow', build(ANSWERS.slow)),
       nonsense: file('nonsense', 'nonsense'),
       missing: file('missing'),
     },

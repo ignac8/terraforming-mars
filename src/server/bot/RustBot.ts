@@ -8,6 +8,8 @@ const GRACE_MS = 2000;
 
 type Waiting = {
   question: Question,
+  /** When it should have an answer, on the clock of `performance`. */
+  end: number,
   resolve: (answer: string) => void,
   reject: (error: Error) => void,
 };
@@ -33,11 +35,11 @@ export class RustBot {
   /**
    * Answers what `BotTurn` tells, in the words of `BotWords`.
    *
-   * While questions of other games wait too, they share the time to think.
+   * `ms` starts now. When several questions wait, they share the time so that all have their answers when they should.
    */
   public answer(question: Question): Promise<string> {
     return new Promise((resolve, reject) => {
-      this.queue.push({question, resolve, reject});
+      this.queue.push({question, end: performance.now() + question.ms, resolve, reject});
       void this.next();
     });
   }
@@ -53,6 +55,8 @@ export class RustBot {
     if (this.busy) {
       return;
     }
+    const now = performance.now();
+    const ms = Math.max(0, Math.min(...this.queue.map(({end}, i) => (end - now) / (i + 1))));
     const waiting = this.queue.shift();
     if (waiting === undefined) {
       return;
@@ -60,7 +64,7 @@ export class RustBot {
     this.busy = true;
     const {question, resolve, reject} = waiting;
     try {
-      resolve(await this.ask({...question, ms: question.ms / (this.queue.length + 1)}));
+      resolve(await this.ask({...question, ms}));
     } catch (e) {
       reject(e instanceof Error ? e : new Error(String(e)));
     }
