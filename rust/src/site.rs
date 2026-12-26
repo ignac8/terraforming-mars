@@ -11,8 +11,8 @@ use crate::words::describe_answer;
 /// The answer to `question`, and in a second line what the seat remembers for the next one. Or why there is none.
 ///
 /// The first line is how to think, `plan NAME=VALUE ...` with fields of `Plan`, the rest what the site tells. Without work the bot answers at
-/// once. `stop` is asked now and then whether time is up.
-pub fn answer(question: &str, seed: u32, stop: &mut dyn FnMut() -> bool) -> Result<String, String> {
+/// once. `time_left` is asked now and then.
+pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64) -> Result<String, String> {
     let (plan, text) = question.split_once('\n').ok_or("no question")?;
     let plan = read_plan(plan)?;
     let told = Told::parse(text)?;
@@ -28,7 +28,7 @@ pub fn answer(question: &str, seed: u32, stop: &mut dyn FnMut() -> bool) -> Resu
     } else {
         let mut sight = told.sight(&game, &memory);
         leave_corporations_of_bots(&mut sight.open, &game, told.bots, p);
-        let thought = think(&bot, &sight, &plan, seed, &mut |_| stop()).map_err(|why| format!("no thought: {why:?}"))?;
+        let thought = think(&bot, &sight, &plan, seed, &mut |_| time_left()).map_err(|why| format!("no thought: {why:?}"))?;
         thought.tried[thought.chosen].answer
     };
     let mut after = game;

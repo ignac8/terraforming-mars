@@ -11,8 +11,8 @@ thread_local! {
 
 #[link(wasm_import_module = "site")]
 unsafe extern "C" {
-    /// Not 0 when it is time to stop thinking.
-    safe fn is_time_up() -> i32;
+    /// The milliseconds that are left to think.
+    safe fn time_left() -> f64;
 }
 
 fn put(text: String) {
@@ -54,7 +54,7 @@ fn reply(f: impl FnOnce(&str) -> Result<String, String>) -> i32 {
 /// Answers a question.
 #[unsafe(no_mangle)]
 pub extern "C" fn answer(seed: u32) -> i32 {
-    reply(|question| tm::site::answer(question, seed, &mut || is_time_up() != 0))
+    reply(|question| tm::site::answer(question, seed, &mut || time_left()))
 }
 
 /// Follows a recording of games, for the test that the rules here are still those of the game.

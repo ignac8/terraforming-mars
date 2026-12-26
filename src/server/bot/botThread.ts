@@ -37,7 +37,7 @@ if (process.platform === 'linux') {
 }
 
 let end = 0;
-const site = {is_time_up: () => performance.now() >= end ? 1 : 0};
+const site = {time_left: () => end - performance.now()};
 const bot = new WebAssembly.Instance(workerData as WebAssembly.Module, {site}).exports as Bot;
 
 function ask({text, ms, seed}: Question): Reply {

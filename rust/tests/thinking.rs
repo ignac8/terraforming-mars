@@ -26,11 +26,11 @@ fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
 fn thought(game: &Game, p: P, bot: &Bot, plan: &Plan, most: usize) -> (Thought, usize) {
     let sight = Sight::new(&Seat::new(game, p, &CardSet::EMPTY), game);
     let mut deals = 0;
-    let mut stop = |_| {
+    let mut time_left = |_| {
         deals += 1;
-        deals >= most
+        if deals > most { 0.0 } else { f64::INFINITY }
     };
-    (think(bot, &sight, plan, 7, &mut stop).unwrap(), deals)
+    (think(bot, &sight, plan, 7, &mut time_left).unwrap(), deals)
 }
 
 #[test]
@@ -42,6 +42,33 @@ fn a_few_deals_do_not_change_the_answer_of_the_bot() {
             assert_eq!(thought(game, p, bot, &Plan::USUAL, 4).0.chosen, 0);
         }
     });
+}
+
+#[test]
+fn fewer_answers_are_tried_when_time_is_short() {
+    let (mut count, mut fewer) = (0, 0);
+    games(6, |game, p, bot| {
+        count += 1;
+        if count % 29 != 0 {
+            return;
+        }
+        let sight = Sight::new(&Seat::new(game, p, &CardSet::EMPTY), game);
+        let think = |time: f64| think(bot, &sight, &Plan { little: 0.0, ..Plan::USUAL }, 7, &mut |work| time - work as f64).unwrap();
+        let first_deal = think(1.0);
+        if first_deal.tried.len() < 4 {
+            return;
+        }
+        // Time for all answers in half of the deals that each needs
+        let thought = think(first_deal.work as f64 * 4.0);
+        let deals: Vec<_> = thought.tried.iter().map(|one| one.deals).collect();
+        if deals[0] >= 8 {
+            assert!(deals[1] >= 8 && deals[deals.len() - 1] < 8, "{deals:?}");
+            fewer += 1;
+        }
+        // Not enough for two answers
+        assert!(think(first_deal.work as f64 * 1.1).work <= first_deal.work * 2);
+    });
+    assert!(fewer > 5, "{fewer}");
 }
 
 #[test]

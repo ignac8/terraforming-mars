@@ -1,6 +1,6 @@
 //! Thinking about one question: play-outs of the best few answers.
 //!
-//! No clock and no threads here. The limit is counted as work, and `stop` can end it from outside.
+//! No clock and no threads here. The limit is counted as work, and `time_left` can end it from outside.
 
 use super::ideas::ideas;
 use super::sight::{Odd, Sight};
@@ -88,8 +88,10 @@ impl From<NoAnswer> for Why {
 /// Thinks about the question that the seat is asked. The same input gives the same thought, on every computer.
 ///
 /// `bot` proposes the answers and plays all seats in the play-outs. It has to know which cards were used last (`used`).
-/// `stop` is asked before each deal, with the work done so far, whether time is up. What is known by then decides.
-pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, stop: &mut dyn FnMut(usize) -> bool) -> Result<Thought, Why> {
+/// `time_left` is asked before each deal, with the work done so far: how much there is in any unit, infinite without a limit. What is known at
+/// the end decides. When time is short, fewer answers are tried, so that they get their first deals. When it isn't enough for two, the rest of it
+/// isn't used.
+pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, time_left: &mut dyn FnMut(usize) -> f64) -> Result<Thought, Why> {
     sight.check()?;
     let p = sight.seat.p;
     let mut rng = Rng::Mulberry(seed);
@@ -103,11 +105,22 @@ pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, stop: &mut dyn Fn
 
     let mut worths: Vec<Vec<f64>> = vec![Vec::new(); answers.len()];
     let mut still: Vec<usize> = (0..answers.len()).collect();
-    let (mut work, mut deals) = (0, 0);
+    let (mut work, mut deals, mut play_outs) = (0, 0, 0);
+    let start = time_left(0);
     while still.len() > 1 && (work < plan.work || deals < 2) {
-        if stop(work) {
+        let left = time_left(work);
+        if left <= 0.0 {
             break;
         }
+        if left.is_finite() && (1..FIRST_DEALS).contains(&deals) {
+            let each = (start - left) / play_outs as f64;
+            let enough_for = left / (each * (FIRST_DEALS - deals) as f64);
+            if enough_for < 2.0 {
+                break;
+            }
+            still.truncate(enough_for as usize);
+        }
+        play_outs += still.len();
         // The same deal for all answers
         let table = sight.imagine(&mut rng);
         still.retain(|&i| match play_out(bot, p, table, &answers[i], &mut work) {
