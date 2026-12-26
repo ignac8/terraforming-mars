@@ -97,13 +97,13 @@ export class MarsBotActionDeck {
   public buildResearchDeck(): void {
     const game = this.marsBot.game;
     this.build(game.projectDeck.drawN(game, this.projectCardsPerGeneration()));
-    game.log('MarsBot builds action deck with ${0} cards', (b) => b.number(this.cards.length));
+    game.log('${0} builds action deck with ${1} cards', (b) => b.player(this.marsBot.player).number(this.cards.length));
   }
 
   /** Builds the action deck for a new generation from the cards MarsBot drafted and kept. */
   public buildResearchDeckFromDraft(keptCards: ReadonlyArray<IProjectCard>): void {
     this.build(keptCards);
-    this.marsBot.game.log('MarsBot builds action deck from draft with ${0} cards', (b) => b.number(this.cards.length));
+    this.marsBot.game.log('${0} builds action deck from draft with ${1} cards', (b) => b.player(this.marsBot.player).number(this.cards.length));
   }
 
   /**
@@ -117,7 +117,7 @@ export class MarsBotActionDeck {
       return;
     }
     if (card instanceof MarsBotBonusCard) {
-      this.marsBot.game.log('MarsBot plays bonus card: ${0}', (b) => b.bonusCardName(card.name));
+      this.marsBot.game.log('${0} plays bonus card: ${1}', (b) => b.player(this.marsBot.player).bonusCardName(card.name));
     }
     this.playCard(card);
   }
@@ -172,7 +172,7 @@ export class MarsBotActionDeck {
         kept.push(card);
       } else {
         this.marsBot.bonusDeck.addAndShuffle(card);
-        this.marsBot.game.log('MarsBot returns ${0} to its bonus deck', (b) => b.bonusCardName(card.name));
+        this.marsBot.game.log('${0} returns ${1} to its bonus deck', (b) => b.player(this.marsBot.player).bonusCardName(card.name));
       }
     }
     this.cards = kept;
@@ -228,7 +228,7 @@ export class MarsBotActionDeck {
       return;
     }
     this.maybeMoveBonusCardToActionDeck();
-    this.marsBot.game.log('MarsBot replaces the destroyed setup bonus card with one from its bonus deck');
+    this.marsBot.game.log('${0} replaces the destroyed setup bonus card with one from its bonus deck', (b) => b.player(this.marsBot.player));
   }
 
   /**
@@ -240,7 +240,7 @@ export class MarsBotActionDeck {
     const game = this.marsBot.game;
     const cards = game.projectDeck.drawByConditionOrThrow(game, count, (card) => MarsBotTags.cardTagsIncludingEvent(card).includes(tag));
     this.marsBot.bonusDeck.addAndShuffle(...cards);
-    game.log('MarsBot adds ${0} to its bonus deck', (b) => b.cards(cards));
+    game.log('${0} adds ${1} to its bonus deck', (b) => b.player(this.marsBot.player).cards(cards));
   }
 
   /** Shuffles a bonus card into the bonus deck's draw pile. */

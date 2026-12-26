@@ -81,7 +81,7 @@ export class MarsBotMilestoneAwardEval {
 
     if (milestone.name === 'Briber') {
       marsBot.loseMc(12);
-      marsBot.game.log('MarsBot loses 12 M€ (Briber)');
+      marsBot.game.log('${0} loses 12 M€ (Briber)', (b) => b.player(marsBot.player));
     }
   }
 

@@ -190,7 +190,7 @@ export class MarsBot implements IMarsBot {
       const name = track.definition.tags[0];
       const space = this.tilePlacer.findGreenerySpace();
       if (space === undefined) {
-        this.game.log('MarsBot: no space for a final greenery (${0} track)', (b) => b.string(name));
+        this.game.log('${0}: no space for a final greenery (${1} track)', (b) => b.player(this.player).string(name));
         this.turnResolver.failedAction();
         continue;
       }
@@ -198,7 +198,7 @@ export class MarsBot implements IMarsBot {
       this.game.addGreenery(this.player, space, false);
       this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
       track.advance();
-      this.game.log('MarsBot places final greenery (${0} track)', (b) => b.string(name));
+      this.game.log('${0} places final greenery (${1} track)', (b) => b.player(this.player).string(name));
       if (!this.game.gameOptions.automaFinalGreeneryNoCorpEffects) {
         MarsBotCorpResolver.onTrackAdvanced(this, trackIndex, track.position, true);
       }
@@ -305,7 +305,7 @@ export class MarsBot implements IMarsBot {
 
   public maybeAdvanceTrack(trackIndex: number): void {
     if (!this.marsBotBoard.tracks[trackIndex].canAdvance()) {
-      this.game.log('MarsBot: track ${0} at max, no effect', (b) => b.number(trackIndex + 1));
+      this.game.log('${0}: track ${1} at max, no effect', (b) => b.player(this.player).number(trackIndex + 1));
       return;
     }
     this.advanceTrack(trackIndex);
@@ -399,7 +399,7 @@ export class MarsBot implements IMarsBot {
 
   public resolveBonusCard(bonusCardName: BonusCardName): void {
     const card = MarsBotBonusCards.create(bonusCardName);
-    this.game.log('MarsBot resolves bonus card: ${0}', (b) => b.bonusCardName(card.name));
+    this.game.log('${0} resolves bonus card: ${1}', (b) => b.player(this.player).bonusCardName(card.name));
     card.resolve(this);
   }
 
@@ -434,7 +434,7 @@ export class MarsBot implements IMarsBot {
         this.game.log('MarsBot (${0}): ${1} added to action deck', (b) => b.cardName(corp.name).bonusCardName(bonusCardName));
         return;
       }
-      this.game.log('MarsBot: ${0} added to action deck', (b) => b.bonusCardName(bonusCardName));
+      this.game.log('${0}: ${1} added to action deck', (b) => b.player(this.player).bonusCardName(bonusCardName));
     }
   }
 
@@ -478,7 +478,7 @@ export class MarsBot implements IMarsBot {
     this.game.increaseTemperature(this.player, taken as 1 | 2);
     const raised = (this.game.getTemperature() - before) / 2;
     this.temperatureRaises += raised;
-    this.game.log('MarsBot raises temperature ${0} step(s)', (b) => b.number(raised));
+    this.game.log('${0} raises temperature ${1} step(s)', (b) => b.player(this.player).number(raised));
   }
 
   public interceptsParameterRaise(parameter: GlobalParameter): boolean {
