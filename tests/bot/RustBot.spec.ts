@@ -21,8 +21,12 @@ describe('RustBot', () => {
     bot = new RustBot(files.slow);
     await bot.answer(QUESTION);
     const start = performance.now();
-    await Promise.all([1, 2, 3, 4, 5, 6].map(() => bot.answer({...QUESTION, ms: 500})));
-    expect(performance.now() - start).is.within(499, 900);
+    const times = await Promise.all([1, 2, 3, 4, 5].map(async () => {
+      await bot.answer({...QUESTION, ms: 1000});
+      return performance.now() - start;
+    }));
+    expect(times[0]).is.within(199, 600);
+    expect(times[4]).is.within(999, 1600);
   });
 
   for (const run of [
