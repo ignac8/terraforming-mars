@@ -1,10 +1,10 @@
 /** What each setting is unless `BOT_THINKING` says something else, and the most that it can be. */
 const SETTINGS = {
-  work: [330_000, 1e8],
+  work: [500_000, 1e8],
   ideas: [6, 100],
   deals: [12, 1e6],
   drop: [2.5, 100],
-  little: [0.01, 1],
+  little: [0.003, 1],
   trust: [1.5, 100],
   ms: [5000, 60_000],
 } as const;
