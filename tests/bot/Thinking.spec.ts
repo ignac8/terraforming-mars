@@ -15,10 +15,12 @@ describe('Thinking', () => {
   });
 
   for (const run of [
-    {changes: '', plan: 'plan work=22000 ideas=6 deals=12 drop=2.5 trust=1.5', ms: 1000, errors: 0},
-    {changes: 'work=60000 trust=2, ms=3000', plan: 'plan work=60000 ideas=6 deals=12 drop=2.5 trust=2', ms: 3000, errors: 0},
-    {changes: 'work=0', plan: 'plan work=0 ideas=6 deals=12 drop=2.5 trust=1.5', ms: 0, errors: 0},
-    {changes: 'work=a lot ideas= luck=7 drop=-1', plan: 'plan work=22000 ideas=6 deals=12 drop=2.5 trust=1.5', ms: 1000, errors: 5},
+    {changes: '', plan: 'plan work=330000 ideas=6 deals=12 drop=2.5 little=0.01 trust=1.5', ms: 5000, errors: 0},
+    {changes: 'work=60000 trust=2, ms=3000', plan: 'plan work=60000 ideas=6 deals=12 drop=2.5 little=0.01 trust=2', ms: 3000, errors: 0},
+    {changes: 'work=0', plan: 'plan work=0 ideas=6 deals=12 drop=2.5 little=0.01 trust=1.5', ms: 0, errors: 0},
+    {changes: 'work=a lot ideas= luck=7 drop=-1', plan: 'plan work=330000 ideas=6 deals=12 drop=2.5 little=0.01 trust=1.5', ms: 5000, errors: 5},
+    {changes: 'work=1e999 ms=Infinity trust=NaN toString=1 ideas', plan: 'plan work=330000 ideas=6 deals=12 drop=2.5 little=0.01 trust=1.5', ms: 5000, errors: 5},
+    {changes: 'ms=60000 work=2e8', plan: 'plan work=330000 ideas=6 deals=12 drop=2.5 little=0.01 trust=1.5', ms: 60_000, errors: 1},
   ]) {
     it('reads the settings ' + JSON.stringify(run.changes), () => {
       const {plan, ms} = new Thinking(run.changes);

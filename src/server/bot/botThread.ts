@@ -29,7 +29,11 @@ type Bot = {
 
 // On Linux this is about the thread alone: the server, which answers people, goes first. Elsewhere it would slow down the server too.
 if (process.platform === 'linux') {
-  setPriority(19);
+  try {
+    setPriority(19);
+  } catch (e) {
+    console.warn('bot: its thread has the same priority as the server', e);
+  }
 }
 
 let end = 0;
