@@ -237,6 +237,11 @@ export class GameLoader implements IGameLoader {
           console.error(`GameLoader:loadGame: game ${gameId} not found`);
           return undefined;
         }
+        // Another request may have loaded it in the meantime, and that copy may have moved on.
+        const loaded = d.games.get(gameId);
+        if (forceLoad === false && loaded !== undefined) {
+          return loaded;
+        }
         const game = Game.deserialize(serializedGame);
         await this.add(game);
         console.log(`GameLoader loaded game ${gameId} into memory from database`);

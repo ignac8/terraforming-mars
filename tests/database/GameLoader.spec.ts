@@ -105,6 +105,20 @@ describe('GameLoader', () => {
     expect(game2).is.undefined;
   });
 
+  it('keeps the first copy when two requests load a game at once', async () => {
+    database.getGameSleep = 5;
+    const first = instance.getGame('gameid');
+    // The second copy arrives late, after the first one may have been played on.
+    await sleep(1);
+    database.getGameSleep = 30;
+    const second = instance.getGame('gameid');
+
+    const loaded = await first;
+    expect(loaded).is.not.undefined;
+    expect(await second).eq(loaded);
+    expect(await instance.getGame('gameid')).eq(loaded);
+  });
+
   it('gets player when it exists in database', async () => {
     const players = game.playersInGenerationOrder;
     const game1 = await instance.getGame(players[Math.floor(Math.random() * players.length)].id);
