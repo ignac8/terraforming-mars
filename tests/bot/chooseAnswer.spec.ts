@@ -12,6 +12,7 @@ import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {newCard} from '@/server/createCard';
 import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
@@ -139,6 +140,17 @@ describe('chooseAnswer', () => {
 
     player.dealtCorporationCards = dealt.filter((corporation) => corporation === best);
     expect(choose()).eq(best);
+  });
+
+  it('drafts the first cards for the corporation that it will probably take', () => {
+    const [/* game */, player] = testGame(3, {expansions: {tournament: true}, skipInitialCardSelection: false, initialDraftVariant: true});
+    const pack = [CardName.COMET, CardName.SPONSORS].map((name) => newCard(name) as IProjectCard);
+    const drafted = (corporation: CardName) => {
+      player.dealtCorporationCards = [newCard(corporation) as ICorporationCard];
+      return chooseAnswer(new SelectCard('Select a card to keep', 'Select', pack), player, MIND);
+    };
+    expect(drafted(CardName.PHOBOLOG_TOURNAMENT)).deep.eq({type: 'card', cards: [CardName.COMET]});
+    expect(drafted(CardName.MANUTECH_TOURNAMENT)).deep.eq({type: 'card', cards: [CardName.SPONSORS]});
   });
 
   it('keeps the metal that leads an award at the end of the game', () => {

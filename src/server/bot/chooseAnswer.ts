@@ -53,19 +53,27 @@ export function chooseAnswer(input: PlayerInput, player: IPlayer, mind: Mind): I
   return answer(input, view).response;
 }
 
-/** What it is worth to start with `corporation` and the best of the dealt cards for it. */
-export function weighCorporation(view: View, corporation: ICorporationCard): {score: number, cards: Array<CardName>} {
-  const {player, w, mind} = view;
+/** What each card is worth to a player who starts with `corporation`. */
+function worthWith(view: View, corporation: ICorporationCard): (card: IProjectCard) => number {
+  const {player, mind} = view;
   // The learned numbers of the printed corporations belong to cards that are priced without the corporation
   const inPlay = isTournament(corporation) ? new View(copyWithCorporation(player, corporation), mind) : undefined;
-  const price = corporation.cardCost ?? player.cardCost;
   const tags = new Set(corporation.tags);
   const discounts = inPlay !== undefined || corporation.cardDiscount === undefined ? [] : asArray(corporation.cardDiscount);
-  const worth = player.dealtProjectCards.map((card) => {
+  return (card) => {
     const cheaper = discounts.reduce((sum, one) => sum + (one.tag === undefined || card.tags.includes(one.tag) ? one.amount : 0), 0);
     const value = potential(inPlay ?? view, card);
-    return {name: card.name, value: value + (value > 0 ? 0.8 * cheaper + 0.7 * card.tags.filter((tag) => tags.has(tag)).length : 0) - w.dearBuy * price - w.buyMargin};
-  }).filter((one) => one.value > 0).sort((a, b) => b.value - a.value);
+    return value + (value > 0 ? 0.8 * cheaper + 0.7 * card.tags.filter((tag) => tags.has(tag)).length : 0);
+  };
+}
+
+/** What it is worth to start with `corporation` and the best of `dealt` for it. */
+export function weighCorporation(view: View, corporation: ICorporationCard, dealt: ReadonlyArray<IProjectCard> = view.player.dealtProjectCards): {score: number, cards: Array<CardName>} {
+  const {player, w, mind} = view;
+  const price = corporation.cardCost ?? player.cardCost;
+  const worthOf = worthWith(view, corporation);
+  const worth = dealt.map((card) => ({name: card.name, value: worthOf(card) - w.dearBuy * price - w.buyMargin}))
+    .filter((one) => one.value > 0).sort((a, b) => b.value - a.value);
   // This one has to discard 3 cards at the start, but only if there are any
   const most = corporation.name === CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT ? 0 : Math.floor(Math.max(0, corporation.startingMegaCredits - 12) / price);
   const cards = worth.slice(0, Math.min(10, most));
@@ -73,6 +81,13 @@ export function weighCorporation(view: View, corporation: ICorporationCard): {sc
     score: corporation.startingMegaCredits + gain(view, corporation) + w.corp * (mind.corps[corporation.name] ?? 0) + cards.reduce((sum, one) => sum + one.value, 0),
     cards: cards.map((one) => one.name),
   };
+}
+
+/** The corporation that suits the cards drafted so far best. The corporations are dealt before the first draft. */
+function likelyCorporation(view: View): ICorporationCard {
+  const {player} = view;
+  const scored = freeCorporations(player).map((corporation) => ({corporation, score: weighCorporation(view, corporation, player.draftedCards).score}));
+  return scored.reduce((a, b) => b.score > a.score ? b : a).corporation;
 }
 
 function firstCards(input: SelectInitialCards, view: View): InputResponse {
@@ -431,7 +446,11 @@ function cards(input: SelectCard<ICard>, view: View): Scored {
   if (max === 0) {
     return {score: 0, response: {type: 'card', cards: []}};
   }
-  if ((phase === Phase.RESEARCH || phase === Phase.DRAFTING || phase === Phase.INITIALDRAFTING) && min === max && !buying) {
+  if (phase === Phase.INITIALDRAFTING) {
+    const worthOf = worthWith(view, likelyCorporation(view));
+    return best((card) => pick(view, card as IProjectCard, worthOf(card as IProjectCard)), max);
+  }
+  if ((phase === Phase.RESEARCH || phase === Phase.DRAFTING) && min === max && !buying) {
     return best((card) => pick(view, card as IProjectCard), max);
   }
   if (buying || phase === Phase.RESEARCH) {
@@ -468,7 +487,6 @@ function cards(input: SelectCard<ICard>, view: View): Scored {
 }
 
 /** Which card of a pack: its worth, and between cards that aren't worth their price the one that comes closest. */
-function pick(view: View, card: IProjectCard): number {
-  const worth = potential(view, card);
+function pick(view: View, card: IProjectCard, worth: number = potential(view, card)): number {
   return worth > 0 ? worth : 0.01 * (gain(view, card) - card.cost);
 }
