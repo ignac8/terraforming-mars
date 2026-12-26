@@ -467,6 +467,7 @@
           <div class="create-game-players-cont">
             <div class="create-game-page-column">
               <h4 v-i18n>Players</h4>
+              <p v-if="validationErrors.botsCannotPlay !== ''" class="create-game-bots-problem" data-test="bots-problem" v-i18n>{{ validationErrors.botsCannotPlay }}</p>
             </div>
             <div class="container">
               <div class="columns">
@@ -487,8 +488,13 @@
                         </template>
                       </div>
                       <div>
+                        <label v-if="playersCount > 1" class="form-switch form-inline create-game-beginner-option-label">
+                          <input type="checkbox" v-model="newPlayer.bot" data-test="bot">
+                          <i class="form-icon"></i> <span v-i18n>Bot</span>
+                        </label>
+
                         <!-- <template v-if="beginnerOption"> -->
-                        <label v-if="isBeginnerToggleEnabled" class="form-switch form-inline create-game-beginner-option-label">
+                        <label v-if="isBeginnerToggleEnabled && !newPlayer.bot" class="form-switch form-inline create-game-beginner-option-label">
                           <input type="checkbox" v-model="newPlayer.beginner">
                           <i class="form-icon"></i> <span v-i18n>Beginner?</span>&nbsp;<a :href="wikiUrls.beginnerCorporation" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                         </label>
@@ -755,6 +761,8 @@ export default defineComponent({
     playersCount(value: number) {
       if (value === 1) {
         this.expansions.corpera = true;
+        // The switch is hidden in a solo game
+        this.players[0].bot = false;
       }
     },
     'experiment.auth': function(value: boolean) {

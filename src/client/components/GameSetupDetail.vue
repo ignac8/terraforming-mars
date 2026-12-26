@@ -59,6 +59,11 @@
         <div v-if="gameOptions.preludeDraftVariant">Prelude</div>
       </li>
 
+      <li v-if="gameOptions.bots > 0">
+        <div class="setup-item" v-i18n>Bots:</div>
+        <div class="game-config generic">{{ gameOptions.bots }}</div>
+      </li>
+
       <li v-if="gameOptions.escapeVelocity !== undefined">
         <div class="create-game-expansion-icon expansion-icon-escape-velocity"></div>
         <span>{{ escapeVelocityDescription }}</span>

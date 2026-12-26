@@ -809,5 +809,34 @@ describe('CreateGameForm', () => {
     expect(wrapper.find('.create-game-player-name').exists()).is.false;
     expect(wrapper.find('.player-handicap').exists()).is.false;
   });
-});
 
+  it('sends which players are bots, and restores it with the last settings', async () => {
+    PreferencesManager.INSTANCE.set('remember_create_game_settings', true);
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.vm.$nextTick();
+    expect((await wrapper.vm.serializeSettings())?.players.some((player) => player.bot)).is.false;
+
+    await wrapper.findAll('[data-test=bot]')[1].setValue(true);
+    const config = await wrapper.vm.serializeSettings();
+    expect(config?.players.filter((player) => player.bot).map((player) => player.color)).deep.eq(['green']);
+
+    createGameSettingsStorage.save(config!);
+    const restored = shallowMount(CreateGameForm, {...globalConfig});
+    await restored.vm.$nextTick();
+    expect(restored.vm.getPlayers.filter((player) => player.bot).map((player) => player.color)).deep.eq(['green']);
+  });
+
+  it('says why bots cannot play, and has no bots in a solo game', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.vm.$nextTick();
+    wrapper.vm.playersCount = 5;
+    await wrapper.findAll('[data-test=bot]')[0].setValue(true);
+    expect(wrapper.find('[data-test=bots-problem]').text()).eq('Bots play only in games of 2 to 4 players.');
+    expect(wrapper.vm.hasBlockingValidationErrors).is.true;
+
+    wrapper.vm.playersCount = 1;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-test=bot]').exists()).is.false;
+    expect(wrapper.vm.hasBlockingValidationErrors).is.false;
+  });
+});

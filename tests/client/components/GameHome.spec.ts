@@ -55,6 +55,13 @@ describe('GameHome', () => {
     expect(wrapper.find('.color-square.player-bg-color-blue').exists()).is.true;
   });
 
+  it('has no link for a bot', () => {
+    const wrapper = mountGameHome({players: [AMY_AND_KIM[0], {color: 'blue', name: 'Kim (bot)', isBot: true}]});
+
+    expect(wrapper.text()).contains('Kim (bot)');
+    expect(wrapper.findAll('a[href^="player"]').map((e) => e.text())).deep.eq(['Amy']);
+  });
+
   it('hides the turn order and colors of the players in a running incognito game', () => {
     const wrapper = mountGameHome({
       players: [
