@@ -1,36 +1,12 @@
-import {IPlayer} from '@/server/IPlayer';
 import {ICard} from '@/server/cards/ICard';
-import {PlayedCards} from '@/server/cards/PlayedCards';
 import {Space} from '@/server/boards/Space';
 import {MAX_AWARDS} from '@/common/constants';
 import {TileType} from '@/common/TileType';
+import {copyPlayer, PlayerCopy} from './copyPlayer';
 import {Unit, View} from './View';
 
 /** A milestone or award: the player's score, and what it is worth in M€ to move it. */
 type Goal = {score: () => number, worth: (from: number, to: number) => number};
-
-type Changeable<T> = {-readonly [K in keyof T]: T[K]};
-
-/** An object with the fields of `original` except for `changes`. What the fields hold is shared. */
-function copyWith<T extends object>(original: T, changes: object): T {
-  return Object.assign(Object.create(Object.getPrototypeOf(original)), original, changes);
-}
-
-/**
- * A copy of `player` that owns the same cards, production and tiles, on a copy of the map.
- *
- * Changes to these and to the terraform rating of the copy don't reach the game. Everything else is shared with it.
- */
-function copyOf(player: IPlayer): Changeable<IPlayer> {
-  const {game} = player;
-  const copy: Changeable<IPlayer> = copyWith(player, {playedCards: new PlayedCards()});
-  copy.playedCards.push(...player.playedCards.asArray());
-  copy.production = copyWith(player.production, {player: copy});
-  copy.tags = copyWith(player.tags, {player: copy});
-  const spaces = game.board.spaces.map((space) => ({...space, player: space.player === player ? copy : space.player}));
-  copy.game = copyWith(game, {board: copyWith(game.board, {spaces})});
-  return copy;
-}
 
 /**
  * What a play brings towards the milestones and awards of a game.
@@ -39,14 +15,14 @@ function copyOf(player: IPlayer): Changeable<IPlayer> {
  * changes. So it works on every map, and the game itself is only read.
  */
 export class Goals {
-  private readonly player: Changeable<IPlayer>;
+  private readonly player: PlayerCopy;
   private readonly spaces: ReadonlyMap<string, Space>;
   private readonly goals: ReadonlyArray<Goal>;
   private readonly before: ReadonlyArray<number>;
   private readonly known = new Map<string, number>();
 
   constructor(view: View) {
-    this.player = copyOf(view.player);
+    this.player = copyPlayer(view.player);
     this.spaces = new Map(this.player.game.board.spaces.map((space) => [space.id, space]));
     this.goals = [...this.milestones(view), ...this.awards(view)];
     this.before = this.goals.map((goal) => goal.score());

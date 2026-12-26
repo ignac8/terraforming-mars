@@ -92,7 +92,7 @@ export type Mind = {
   weights: Weights;
   /** What a card is worth in M€ beyond its declared effects, by its printed name: for an early and for a late play. */
   taste: Readonly<Partial<Record<string, readonly [number, number]>>>;
-  /** The same for each printed corporation. */
+  /** The same for each corporation. Printed and tournament ones have their own. */
   corps: Readonly<Partial<Record<string, number>>>;
 };
 

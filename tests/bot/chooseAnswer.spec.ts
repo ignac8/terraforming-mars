@@ -1,7 +1,8 @@
 import {expect} from 'chai';
 import mindJson from '@/server/bot/mind.json';
 import {gain, potential} from '@/server/bot/cardWorth';
-import {chooseAnswer} from '@/server/bot/chooseAnswer';
+import {chooseAnswer, weighCorporation} from '@/server/bot/chooseAnswer';
+import {copyWithCorporation} from '@/server/bot/copyPlayer';
 import {DEFAULT_WEIGHTS, MIND} from '@/server/bot/Mind';
 import {payFor} from '@/server/bot/payment';
 import {View} from '@/server/bot/View';
@@ -29,9 +30,15 @@ describe('chooseAnswer', () => {
     expect(Object.keys(mindJson.weights)).has.members(Object.keys(DEFAULT_WEIGHTS));
   });
 
-  for (const boardName of [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM]) {
-    it('changes nothing in the game while it chooses on ' + boardName, () => {
-      const [game, ...players] = testGame(2, {boardName, skipInitialCardSelection: false, cardRebalance: 3});
+  for (const run of [
+    {boardName: BoardName.THARSIS, tournament: true},
+    {boardName: BoardName.HELLAS, tournament: false},
+    {boardName: BoardName.ELYSIUM, tournament: false},
+  ] as const) {
+    it('changes nothing in the game while it chooses ' + JSON.stringify(run), () => {
+      const [game, ...players] = testGame(2, {
+        boardName: run.boardName, expansions: {tournament: run.tournament}, skipInitialCardSelection: false, cardRebalance: 3,
+      });
       while (game.phase !== Phase.END) {
         const player = players.find((one) => one.getWaitingFor() !== undefined);
         if (player === undefined) {
@@ -77,6 +84,39 @@ describe('chooseAnswer', () => {
       expect(gain(new View(player, MIND), newCard(cardName) as ICorporationCard)).is.finite;
     });
   }
+
+  it('has a learned number for each tournament corporation', () => {
+    const corporations = Object.values(CardName).filter((name) => name.endsWith(':tournament'));
+    expect(corporations.filter((name) => !(name in mindJson.corps))).is.empty;
+  });
+
+  for (const run of [
+    {corporation: CardName.CREDICOR_TOURNAMENT, cardName: CardName.GIANT_ICE_ASTEROID}, // 36 M€
+    {corporation: CardName.INTERPLANETARY_CINEMATICS_TOURNAMENT, cardName: CardName.COMET}, // an event
+    {corporation: CardName.INVENTRIX_TOURNAMENT, cardName: CardName.KELP_FARMING}, // 6 oceans
+    {corporation: CardName.SAGITTA_FRONTIER_SERVICES_TOURNAMENT, cardName: CardName.SPONSORS}, // 1 tag
+    {corporation: CardName.RECYCLON_TOURNAMENT, cardName: CardName.MINE}, // a building tag
+    {corporation: CardName.PALLADIN_SHIPPING_TOURNAMENT, cardName: CardName.COMET}, // a space event
+    {corporation: CardName.ECOTEC_TOURNAMENT, cardName: CardName.LICHEN}, // a plant tag
+    {corporation: CardName.MANUTECH_TOURNAMENT, cardName: CardName.SPONSORS}, // production
+    {corporation: CardName.PHOBOLOG_TOURNAMENT, cardName: CardName.COMET}, // its titanium pays for it
+    {corporation: CardName.CHEUNG_SHING_MARS_TOURNAMENT, cardName: CardName.MINE}, // 2 M€ less
+  ] as const) {
+    it('likes a card better with a corporation that suits it ' + JSON.stringify(run), () => {
+      const [/* game */, player] = testGame(3, {expansions: {tournament: true}});
+      const card = newCard(run.cardName) as IProjectCard;
+      const withCorporation = copyWithCorporation(player, newCard(run.corporation) as ICorporationCard);
+      expect(potential(new View(withCorporation, MIND), card)).greaterThan(potential(new View(player, MIND), card));
+    });
+  }
+
+  it('buys no cards at the start with a corporation that makes it discard', () => {
+    const [/* game */, player] = testGame(3, {expansions: {tournament: true}});
+    player.dealtProjectCards = [CardName.MINE, CardName.SPONSORS, CardName.EARTH_OFFICE, CardName.MOHOLE_AREA].map((name) => newCard(name) as IProjectCard);
+    const cards = (name: CardName) => weighCorporation(new View(player, MIND), newCard(name) as ICorporationCard).cards;
+    expect(cards(CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT)).is.empty;
+    expect(cards(CardName.CREDICOR_TOURNAMENT)).is.not.empty;
+  });
 
   it('keeps the metal that leads an award at the end of the game', () => {
     const [game, player, player2] = testGame(2);

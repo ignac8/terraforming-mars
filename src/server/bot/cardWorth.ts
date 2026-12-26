@@ -30,7 +30,7 @@ type Situation = {view: View, player: IPlayer, card: ICard, p: Prices};
 
 const TOURNAMENT_SUFFIX = ':tournament';
 
-function isTournament(card: ICard): boolean {
+export function isTournament(card: ICard): boolean {
   return card.name.endsWith(TOURNAMENT_SUFFIX);
 }
 
@@ -178,6 +178,11 @@ function bestHolder(s: Situation, type: CardResource | undefined, least = 0): nu
   return best;
 }
 
+/** The resources that Manutech gets with `count` steps of production. */
+export function gainedToo(view: View, p: Prices, unit: Unit, count: number): number {
+  return count > 0 && view.player.playedCards.has(CardName.MANUTECH_TOURNAMENT) ? count * p.stock[unit] : 0;
+}
+
 /** What the effects of a behavior are worth. */
 export function effects(s: Situation, b: Behavior): number {
   const {view, player, p} = s;
@@ -200,7 +205,7 @@ export function effects(s: Situation, b: Behavior): number {
       const countable = b.production[unit];
       if (countable !== undefined) {
         const count = countOf(s, countable);
-        value += count * p.production[unit] * (count < 0 && unit === 'energy' ? w.energyLoss : 1);
+        value += count * p.production[unit] * (count < 0 && unit === 'energy' ? w.energyLoss : 1) + gainedToo(view, p, unit, count);
         if (count !== 0) {
           value += view.goals.production(unit, Math.round(count));
         }
@@ -467,7 +472,8 @@ const USES: Partial<Record<CardName, Special>> = {
     return Math.max(0, (each > 0 ? energy : Math.min(1, energy)) * each + Math.min(1, energy) * 2 * p.stock.megacredits);
   },
   [CardName.UNITED_NATIONS_MARS_INITIATIVE]: ({p}) => p.tr - 3 * p.stock.megacredits,
-  [CardName.FACTORUM]: ({player, p}) => Math.max(player.energy === 0 ? p.production.energy : 0, p.card - 3 * p.stock.megacredits),
+  // The first use brings energy, and then there is some in every generation
+  [CardName.FACTORUM]: ({view, player, p}) => Math.max(player.energy === 0 && p === view.prices() ? p.production.energy : 0, p.card - 3 * p.stock.megacredits),
   [CardName.UTOPIA_INVEST]: ({player, p}) => Math.max(0, ...UNITS
     .filter((unit) => player.production[unit] > PRODUCTION_MINIMUMS[unit])
     .map((unit) => 4 * p.stock[unit] - p.production[unit])),
@@ -537,6 +543,7 @@ const SPECIAL: Partial<Record<CardName, Special>> = {
   // Tournament corporations. Those above that have a tournament copy with the same effect stand for both.
   [CardName.INVENTRIX_TOURNAMENT]: ({p}) => 3 * p.card + 0.4 * p.t,
   [CardName.TERACTOR_TOURNAMENT]: () => 0,
+  [CardName.ECOLINE_TOURNAMENT]: () => 0, // it declares its greeneries for 7 plants
   [CardName.PHOBOLOG_TOURNAMENT]: ({p}) => 10 * p.stock.megacredits, // its own titanium is worth more too
   [CardName.SAGITTA_FRONTIER_SERVICES_TOURNAMENT]: ({view, p}) => p.card + (0.08 * 4 + 0.5) * flow(view, 'card', p.n),
   [CardName.NIRGAL_ENTERPRISES_TOURNAMENT]: ({p}) => 2 * 8 * p.stock.megacredits,
@@ -544,19 +551,12 @@ const SPECIAL: Partial<Record<CardName, Special>> = {
   [CardName.MANUTECH_TOURNAMENT]: ({p}) => p.stock.steel + p.stock.plants + 2 * p.t,
   [CardName.PALLADIN_SHIPPING_TOURNAMENT]: ({view, p}) => paying(view, 'spaceEvent', p.n) * p.stock.titanium,
   [CardName.ECOTEC_TOURNAMENT]: (s) => (2 + plays(s, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL)) * s.p.stock.plants,
-  [CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT]: ({view, p}) => oceans(view, p, 1) + view.tile('city', 0) + view.tile('greenery', 0) - 3 * p.card,
+  [CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT]: ({view, p}) => oceans(view, p, 1) + view.tile('city', 0) + view.tile('greenery', 0),
 };
 
-/** What Manutech gains with the production that a card declares. */
-function gainedWithProduction(card: ICard, p: Prices): number {
-  return UNITS.reduce((sum, unit) => {
-    const change = card.behavior?.production?.[unit];
-    return typeof change === 'number' && change > 0 ? sum + change * p.stock[unit] : sum;
-  }, 0);
-}
-
 /** What cards in play pay when this card is played. */
-function triggers({view, player, card, p}: Situation): number {
+function triggers(s: Situation): number {
+  const {view, player, card, p} = s;
   let value = 0;
   const count = (tag: Tag) => card.tags.filter((own) => own === tag).length;
   const life = count(Tag.PLANT) + count(Tag.MICROBE) + count(Tag.ANIMAL);
@@ -577,8 +577,7 @@ function triggers({view, player, card, p}: Situation): number {
     case CardName.SAGITTA_FRONTIER_SERVICES: value += tags === 0 ? 4 : tags === 1 ? 1 : 0; break;
     case CardName.RECYCLON: value += count(Tag.BUILDING) * p.production.plants / 3; break;
     case CardName.PALLADIN_SHIPPING: value += event && count(Tag.SPACE) > 0 ? p.stock.titanium : 0; break;
-    case CardName.ECOTEC: value += life * p.stock.plants; break;
-    case CardName.MANUTECH: value += gainedWithProduction(card, p); break;
+    case CardName.ECOTEC: value += life > 0 ? life * Math.max(p.stock.plants, bestHolder(s, CardResource.MICROBE)) : 0; break;
     }
     // Cards in play that count tags at the end
     const points = own.victoryPoints;
@@ -712,8 +711,10 @@ function waitFor(view: View, card: IProjectCard, need: CardRequirementDescriptor
     return {delay: 0, chance: 1};
   }
   const count = need.count ?? 1;
+  // Only for this corporation: the learned numbers of the printed cards that do the same already hold it
+  const nearer = player.playedCards.has(CardName.INVENTRIX_TOURNAMENT) ? 2 : 0;
   // Counted in the recorded games: a tenth of the steps takes a third of the time that is left, a half two thirds, nearly all of them 0.9
-  const after = (steps: number, left: number) => ({delay: 0.91 * time * Math.sqrt(Math.min(1, steps / Math.max(1, left))), chance: 1});
+  const after = (steps: number, left: number) => ({delay: 0.91 * time * Math.sqrt(Math.min(1, Math.max(0, steps - nearer) / Math.max(1, left))), chance: 1});
   if (need.oxygen !== undefined) {
     return after(need.oxygen - game.getOxygenLevel(), view.left.oxygen);
   }

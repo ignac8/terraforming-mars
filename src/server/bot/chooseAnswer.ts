@@ -21,11 +21,12 @@ import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
 import {asArray} from '@/common/utils/utils';
 import {enabledCards, PASS_TITLE} from './fallbackAnswer';
+import {copyWithCorporation} from './copyPlayer';
 import {payFor, payForCard} from './payment';
 import {tileKindOf} from './tileKind';
 import {Mind} from './Mind';
 import {Prices, TileKind, Unit, View} from './View';
-import {effects, gain, hasPlayed, hungryWorth, missingWorth, oceans, potential, raise, resourceWorth, useWorth} from './cardWorth';
+import {effects, gain, gainedToo, hasPlayed, hungryWorth, isTournament, missingWorth, oceans, potential, raise, resourceWorth, useWorth} from './cardWorth';
 
 type Scored = {score: number, response: InputResponse, card?: ICard};
 
@@ -52,24 +53,34 @@ export function chooseAnswer(input: PlayerInput, player: IPlayer, mind: Mind): I
   return answer(input, view).response;
 }
 
-function firstCards(input: SelectInitialCards, view: View): InputResponse {
+/** What it is worth to start with `corporation` and the best of the dealt cards for it. */
+export function weighCorporation(view: View, corporation: ICorporationCard): {score: number, cards: Array<CardName>} {
   const {player, w, mind} = view;
+  // The learned numbers of the printed corporations belong to cards that are priced without the corporation
+  const inPlay = isTournament(corporation) ? new View(copyWithCorporation(player, corporation), mind) : undefined;
+  const price = corporation.cardCost ?? player.cardCost;
+  const tags = new Set(corporation.tags);
+  const discounts = inPlay !== undefined || corporation.cardDiscount === undefined ? [] : asArray(corporation.cardDiscount);
+  const worth = player.dealtProjectCards.map((card) => {
+    const cheaper = discounts.reduce((sum, one) => sum + (one.tag === undefined || card.tags.includes(one.tag) ? one.amount : 0), 0);
+    const value = potential(inPlay ?? view, card);
+    return {name: card.name, value: value + (value > 0 ? 0.8 * cheaper + 0.7 * card.tags.filter((tag) => tags.has(tag)).length : 0) - w.dearBuy * price - w.buyMargin};
+  }).filter((one) => one.value > 0).sort((a, b) => b.value - a.value);
+  // This one has to discard 3 cards at the start, but only if there are any
+  const most = corporation.name === CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT ? 0 : Math.floor(Math.max(0, corporation.startingMegaCredits - 12) / price);
+  const cards = worth.slice(0, Math.min(10, most));
+  return {
+    score: corporation.startingMegaCredits + gain(view, corporation) + w.corp * (mind.corps[corporation.name] ?? 0) + cards.reduce((sum, one) => sum + one.value, 0),
+    cards: cards.map((one) => one.name),
+  };
+}
+
+function firstCards(input: SelectInitialCards, view: View): InputResponse {
   let best: {score: number, corporation: ICorporationCard, cards: Array<CardName>} | undefined;
-  for (const corporation of player.dealtCorporationCards) {
-    const price = corporation.cardCost ?? player.cardCost;
-    const tags = new Set(corporation.tags);
-    // The discount of a corporation counts for the cards dealt with it
-    const discounts = corporation.cardDiscount === undefined ? [] : asArray(corporation.cardDiscount);
-    const worth = player.dealtProjectCards.map((card) => {
-      const cheaper = discounts.reduce((sum, one) => sum + (one.tag === undefined || card.tags.includes(one.tag) ? one.amount : 0), 0);
-      const value = potential(view, card) + (potential(view, card) > 0 ? 0.8 * cheaper + 0.7 * card.tags.filter((tag) => tags.has(tag)).length : 0);
-      return {name: card.name, value: value - w.dearBuy * price - w.buyMargin};
-    }).filter((one) => one.value > 0).sort((a, b) => b.value - a.value);
-    const most = Math.floor(Math.max(0, corporation.startingMegaCredits - 12) / price);
-    const cards = worth.slice(0, Math.min(10, most));
-    const score = corporation.startingMegaCredits + gain(view, corporation) + w.corp * (mind.corps[corporation.name] ?? 0) + cards.reduce((sum, one) => sum + one.value, 0);
-    if (best === undefined || score > best.score) {
-      best = {score, corporation, cards: cards.map((one) => one.name)};
+  for (const corporation of view.player.dealtCorporationCards) {
+    const found = weighCorporation(view, corporation);
+    if (best === undefined || found.score > best.score) {
+      best = {...found, corporation};
     }
   }
   if (best === undefined) {
@@ -103,11 +114,11 @@ function rate(view: View, now: number, later: number, bill: number): number {
 }
 
 const PROJECTS: Partial<Record<CardName, (view: View, p: Prices, delay: number) => number>> = {
-  [CardName.POWER_PLANT_STANDARD_PROJECT]: (view, p) => p.production.energy + missingWorth(view, 'energy', 1) + hungryWorth(view, p, 1),
+  [CardName.POWER_PLANT_STANDARD_PROJECT]: (view, p) => p.production.energy + gainedToo(view, p, 'energy', 1) + missingWorth(view, 'energy', 1) + hungryWorth(view, p, 1),
   [CardName.ASTEROID_STANDARD_PROJECT]: (view, p) => raise(view, p, 'temperature', 1),
   [CardName.AQUIFER_STANDARD_PROJECT]: (view, p) => oceans(view, p, 1),
   [CardName.GREENERY_STANDARD_PROJECT]: (view, _p, delay) => view.tile('greenery', delay),
-  [CardName.CITY_STANDARD_PROJECT]: (view, p, delay) => view.tile('city', delay) + p.production.megacredits,
+  [CardName.CITY_STANDARD_PROJECT]: (view, p, delay) => view.tile('city', delay) + p.production.megacredits + gainedToo(view, p, 'megacredits', 1),
 };
 
 function chooseAction(menu: OrOptions, view: View): InputResponse {
