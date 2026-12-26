@@ -139,14 +139,15 @@ function toPlayers(config: NewGameConfig): Array<Player> {
   const requireLogin = config.experiment?.auth === true;
   return config.players.map((p) => {
     const name = requireLogin ? p.color.charAt(0).toUpperCase() + p.color.slice(1) : p.name;
+    const isBot = p.bot === true;
     const player = new Player(
-      p.bot ? `${name} (bot)` : name,
+      isBot ? `${name} (bot)` : name,
       p.color,
-      p.beginner && !p.bot,
+      p.beginner && !isBot,
       tournament || requireLogin ? 0 : Number(p.handicap), // For some reason handicap is coming up a string.
       safeCast(generateRandomId('p'), isPlayerId),
     );
-    player.isBot = p.bot === true;
+    player.isBot = isBot;
     return player;
   });
 }
@@ -226,7 +227,7 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
   const incognito = (source === undefined ? config.incognito : source.gameOptions.incognito) === true && config.players.length > 1;
   // A name shared by two players would also hide a viewer's own name, since hidden names are matched as text.
   if (incognito) {
-    const names = config.players.map((p) => p.name.trim().toLowerCase());
+    const names = config.players.map((p) => p.name.trim().toLowerCase().replace(/ \(bot\)$/, ''));
     if (new Set(names).size !== names.length) {
       throw RouteError.badRequest('Player names must be different in an incognito game');
     }

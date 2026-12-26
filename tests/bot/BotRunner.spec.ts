@@ -235,6 +235,23 @@ describe('BotRunner', () => {
     expect(errors).has.length(1);
   });
 
+  it('gives up after many failures until somebody visits the game', async () => {
+    const [, person, [bot]] = await newGame(2);
+    console.error = () => {};
+    const process = bot.process.bind(bot);
+    bot.process = () => {
+      throw new Error('no');
+    };
+    await runBots();
+    expect(scheduled).is.empty;
+
+    bot.process = process;
+    await request(ApiWaitingFor.INSTANCE, `/api/waitingfor?id=${person.id}&gameAge=0&undoCount=0`);
+    await runBots();
+
+    expect(bot.pickedCorporationCard).is.not.undefined;
+  });
+
   it('passes when nothing else is taken', async () => {
     const [game, , [bot]] = await newGame(2);
     console.error = () => {};

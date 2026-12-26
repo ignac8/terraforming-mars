@@ -313,6 +313,7 @@ describe('ApiCreateGame', () => {
     {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Bots play only on Tharsis, Hellas and Elysium.'},
     {change: {expansions: {...EXPANSIONS, prelude: true}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
     {change: {expansions: {...EXPANSIONS, corpera: false}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
+    {change: {expansions: undefined}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
     {change: {solarPhaseOption: true}, expected: 'Bots cannot play with World Government Terraforming.'},
     {change: {twoCorpsVariant: true}, expected: 'Bots cannot play with two corporations.'},
     {change: {randomMA: RandomMAOptionType.LIMITED}, expected: 'Bots play only with the milestones and awards of the board.'},
@@ -493,6 +494,14 @@ describe('ApiCreateGame', () => {
       expect(res.statusCode, label).eq(statusCode.badRequest);
       expect(res.content, label).contains('Player names must be different in an incognito game');
     }
+  });
+
+  it('rejects an incognito game in which a person has the name of a bot', async () => {
+    const players = [{...PERSON_AND_BOT[0], name: 'b (bot)'}, PERSON_AND_BOT[1]];
+    await postConfig({...newGameConfigForTest(), players, incognito: true});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('Player names must be different in an incognito game');
   });
 
   it('rejects a clone of an incognito game whose players share a name', async () => {

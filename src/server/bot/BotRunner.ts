@@ -20,6 +20,8 @@ const HELD_PAUSE_MS = 1000;
 /** After a failure. It doubles with each one up to the longest pause. */
 const RETRY_PAUSE_MS = 5000;
 const LONGEST_RETRY_PAUSE_MS = 5 * 60_000;
+/** After so many failures in a row it waits for the next visit to the game, so that an abandoned one can leave the memory. */
+const MOST_FAILURES = 8;
 const FALLBACK_ANSWERS = 10;
 
 /** The bot that has to answer next. The question whether to draft another card after all is optional, so it never needs an answer. */
@@ -89,7 +91,11 @@ export class BotRunner {
       if (this.answer(bot)) {
         this.failures.delete(game);
       } else {
-        this.failures.set(game, (this.failures.get(game) ?? 0) + 1);
+        const failures = (this.failures.get(game) ?? 0) + 1;
+        this.failures.set(game, failures);
+        if (failures >= MOST_FAILURES) {
+          return;
+        }
       }
     }
     this.wake(game);

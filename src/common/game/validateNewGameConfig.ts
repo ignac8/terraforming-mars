@@ -158,10 +158,10 @@ export function whyBotsCannotPlay(setup: BotSetup): string {
   if (setup.boards.some((board) => !BOT_BOARDS.includes(board))) {
     return 'Bots play only on Tharsis, Hellas and Elysium.';
   }
-  if (setup.expansions.tournament) {
+  if (setup.expansions?.tournament) {
     return '';
   }
-  if (!setup.expansions.corpera || EXPANSIONS.some((expansion) => setup.expansions[expansion] && !BOT_EXPANSIONS.includes(expansion))) {
+  if (!setup.expansions?.corpera || EXPANSIONS.some((expansion) => setup.expansions[expansion] && !BOT_EXPANSIONS.includes(expansion))) {
     return 'Bots play only with the base game and Corporate Era, without other expansions.';
   }
   if (setup.solarPhaseOption) {
@@ -173,7 +173,7 @@ export function whyBotsCannotPlay(setup: BotSetup): string {
   if (setup.randomMA !== RandomMAOptionType.NONE) {
     return 'Bots play only with the milestones and awards of the board.';
   }
-  if (setup.customCorporationsList.length > 0 || setup.includedCards.length > 0) {
+  if (setup.customCorporationsList?.length > 0 || setup.includedCards?.length > 0) {
     return 'Bots cannot play with a custom list of corporations or with added cards.';
   }
   return '';
