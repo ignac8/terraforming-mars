@@ -71,7 +71,7 @@ export class ApiPlayer extends Handler {
    */
   private async maybeClaimSeat(player: IPlayer, ctx: Context): Promise<void> {
     const user = ctx.user;
-    if (!this.requiresLogin(player.game, ctx) || player.user !== undefined || user === undefined) {
+    if (player.isBot || !this.requiresLogin(player.game, ctx) || player.user !== undefined || user === undefined) {
       return;
     }
     if (!this.allowMultipleSeats && player.game.players.some((p) => p.user === user.id)) {

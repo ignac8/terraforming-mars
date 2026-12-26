@@ -47,6 +47,7 @@ export function fakeGameOptionsModel(overrides?: RecursivePartial<GameOptionsMod
     aresExtremeVariant: false,
     altVenusBoard: false,
     boardName: BoardName.THARSIS,
+    bots: 0,
     bannedCards: [],
     cardRebalance: 0,
     expansions: {...DEFAULT_EXPANSIONS},

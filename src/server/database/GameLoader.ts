@@ -86,6 +86,7 @@ const metrics = {
 export class GameLoader implements IGameLoader {
   private static instance: GameLoader;
   private static loadHook: ((game: IGame) => Promise<void>) | undefined = undefined;
+  private static botHook: ((game: IGame) => void) | undefined = undefined;
 
   private cache: Cache;
   private readonly config: CacheConfig;
@@ -119,6 +120,11 @@ export class GameLoader implements IGameLoader {
    */
   public static setLoadHook(hook: (game: IGame) => Promise<void>): void {
     GameLoader.loadHook = hook;
+  }
+
+  /** Sets what gets the bots of a game going at the end of every `add`: after it is created, loaded or rewound. */
+  public static setBotHook(hook: (game: IGame) => void): void {
+    GameLoader.botHook = hook;
   }
 
   public static newTestInstance(config: CacheConfig, clock: Clock): GameLoader {
@@ -180,6 +186,7 @@ export class GameLoader implements IGameLoader {
     if (game.rewindVote !== undefined) {
       await GameLoader.loadHook?.(game);
     }
+    GameLoader.botHook?.(game);
   }
 
   public async getIds(): Promise<Array<GameIdLedger>> {

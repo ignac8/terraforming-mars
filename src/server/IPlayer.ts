@@ -211,6 +211,13 @@ export interface IPlayer {
   password?: Password;
 
   /**
+   * True for a player that the server plays, see `BotRunner`.
+   *
+   * Nobody may open its page, claim its seat or answer for it.
+   */
+  readonly isBot: boolean;
+
+  /**
    * When this player was given their current input request. Used to throttle bots.
    *
    * Not serialized: reloading the game asks for input again, which resets it.

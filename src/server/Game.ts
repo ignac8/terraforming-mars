@@ -890,8 +890,10 @@ export class Game implements IGame, Logger {
 
   private playerHasPickedCorporationCard(player: IPlayer, corporationCard: ICorporationCard): void {
     player.pickedCorporationCard = corporationCard;
-    // Timer could be previously enabled, enabling twice is reentrant safe
-    player.timer.enable();
+    // Timer could be previously enabled, enabling twice is reentrant safe. A bot has no clock.
+    if (!player.isBot) {
+      player.timer.enable();
+    }
     const players = this.playersInGenerationOrder;
     if (players.every((p) => p.pickedCorporationCard !== undefined)) {
       this.revealResearchPurchases();
@@ -1384,7 +1386,7 @@ export class Game implements IGame, Logger {
     this.players.forEach((player) => {
       const corporation = player.playedCards.filter(isICorporationCard).map(toName).join('|');
       const vpb = player.getVictoryPoints();
-      scores.push({corporation: corporation, playerScore: vpb.total});
+      scores.push({corporation: corporation, playerScore: vpb.total, ...(player.isBot ? {bot: true} : {})});
     });
 
     return Database.getInstance().saveGameResults(this.id, this.players.length, this.generation, this.gameOptions, scores);

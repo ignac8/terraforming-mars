@@ -110,9 +110,14 @@ export abstract class Handler implements IHandler {
    * Callers must apply this to *every* player-scoped route. Guarding only the
    * route that serves the page leaves the seat wide open, since knowing a player
    * id is otherwise enough to submit that player's moves.
+   *
+   * It refuses the seat of a bot to everyone until the game ends, also without `playerPasswords`.
    */
   protected checkPlayerPassword(player: IPlayer, ctx: Context): void {
     const game = player.game;
+    if (player.isBot && game.phase !== Phase.END) {
+      throw RouteError.forbidden();
+    }
     if (game.gameOptions.playerPasswords === false) {
       return;
     }
@@ -139,9 +144,14 @@ export abstract class Handler implements IHandler {
    *
    * An unclaimed seat is let through, except in a running incognito game, where it is refused as a wrong password
    * is: its reads would show the link's holder the real name and color of whoever sits there.
+   *
+   * The seat of a bot is refused, also after the game, when its id is no secret any more.
    */
   protected checkClaimedSeat(player: IPlayer, ctx: Context): void {
     const game = player.game;
+    if (player.isBot) {
+      throw RouteError.forbidden();
+    }
     if (game.gameOptions.playerPasswords === false || this.isServerIdValid(ctx)) {
       return;
     }

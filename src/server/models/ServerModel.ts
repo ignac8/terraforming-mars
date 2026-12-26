@@ -1,8 +1,7 @@
 import {CardModel} from '../../common/models/CardModel';
 import {Color} from '../../common/Color';
 import {IGame, ResearchSnapshot} from '../IGame';
-import {GameOptions} from '../game/GameOptions';
-import {SimpleGameModel} from '../../common/models/SimpleGameModel';
+import {SimpleGameModel, SimplePlayerModel} from '../../common/models/SimpleGameModel';
 import {GameOptionsModel} from '../../common/models/GameOptionsModel';
 import {Board} from '../boards/Board';
 import {Space} from '../boards/Space';
@@ -86,14 +85,14 @@ export class Server {
    */
   public static getSimpleGameModel(game: IGame, options?: {real?: boolean}): SimpleGameModel {
     const hidden = game.gameOptions.incognito && game.phase !== Phase.END && options?.real !== true;
-    const players = game.playersInGenerationOrder.map((player) => ({
+    const players = game.playersInGenerationOrder.map((player): SimplePlayerModel => ({
       color: hidden ? 'neutral' as const : player.color,
-      id: player.id,
       name: player.name,
+      ...(player.isBot ? {isBot: true} : {id: player.id}),
     }));
     if (hidden) {
-      // Equal names fall back to the random ids. Otherwise seat order would decide.
-      players.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      // Equal names, which only people can have here, fall back to the random ids. Otherwise seat order would decide.
+      players.sort((a, b) => a.name.localeCompare(b.name) || (a.id ?? '').localeCompare(b.id ?? ''));
     }
     return {
       activePlayer: hidden ? 'neutral' : game.activePlayer.color,
@@ -104,7 +103,7 @@ export class Server {
       spectatorId: game.spectatorId,
       // Like a player link, the judge link belongs to whoever opens it first.
       judgeId: game.judgeId,
-      gameOptions: this.getGameOptionsAsModel(game.gameOptions),
+      gameOptions: this.getGameOptionsAsModel(game),
       lastSoloGeneration: game.lastSoloGeneration(),
       expectedPurgeTimeMs: game.expectedPurgeTimeMs(),
     };
@@ -137,7 +136,7 @@ export class Server {
       discardedColonies: game.discardedColonies.map(toName),
       expectedPurgeTimeMs: game.expectedPurgeTimeMs(),
       gameAge: game.gameAge,
-      gameOptions: this.getGameOptionsAsModel(game.gameOptions),
+      gameOptions: this.getGameOptionsAsModel(game),
       generation: game.getGeneration(),
       globalsPerGeneration: game.gameIsOver() ? game.globalsPerGeneration : [],
       isSoloModeWin: game.isSoloModeWin(),
@@ -588,11 +587,13 @@ export class Server {
     });
   }
 
-  public static getGameOptionsAsModel(options: GameOptions): GameOptionsModel {
+  public static getGameOptionsAsModel(game: IGame): GameOptionsModel {
+    const options = game.gameOptions;
     return {
       altVenusBoard: options.altVenusBoard,
       aresExtremeVariant: options.aresExtremeVariant,
       boardName: options.boardName,
+      bots: game.players.filter((player) => player.isBot).length,
       bannedCards: options.bannedCards,
       cardRebalance: options.cardRebalance,
       draftVariant: options.draftVariant,

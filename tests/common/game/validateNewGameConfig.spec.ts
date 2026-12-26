@@ -101,6 +101,7 @@ const NO_ERRORS: ValidationErrors = {
   invalidCustomMA: '',
   milestonesMissingExpansions: false,
   awardsMissingExpansions: false,
+  botsCannotPlay: '',
 };
 
 function helpers(

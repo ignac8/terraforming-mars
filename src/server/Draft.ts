@@ -196,7 +196,8 @@ export abstract class Draft {
     }
 
     if (this.type === 'initial' && this.game.initialDraftIteration === 1 && this.game.draftRound === 1) {
-      for (const p of this.game.players) {
+      // A bot has no clock
+      for (const p of this.game.players.filter((p) => !p.isBot)) {
         p.timer.enable();
       }
     }

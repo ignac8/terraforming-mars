@@ -13,6 +13,8 @@ export type GameOptionsModel = {
   aresExtremeVariant: boolean,
   altVenusBoard: boolean,
   boardName: BoardName,
+  /** How many players are bots. */
+  bots: number,
   bannedCards: ReadonlyArray<CardName>;
   cardRebalance: CardRebalance,
   expansions: Expansions,

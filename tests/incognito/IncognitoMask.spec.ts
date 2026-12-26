@@ -43,6 +43,19 @@ describe('IncognitoMask', () => {
     expect(mask?.names.size).eq(3);
   });
 
+  it('shows bots as they are, and never uses their colors as fakes', () => {
+    const [game, player, player2, bot] = testGame(3, {incognito: true});
+    bot.isBot = true;
+
+    for (const viewer of [player.id, player2.id, game.spectatorId]) {
+      const mask = incognitoMask(game, viewer);
+      expect(mask?.colors.has(bot.color)).is.false;
+      expect(mask?.reverse.has(bot.color)).is.false;
+      expect(mask?.names.has(bot.name)).is.false;
+    }
+    expect(incognitoMask(game, bot.id)).is.undefined;
+  });
+
   it('stable across calls and a serialize round trip', () => {
     const [game, player] = testGame(3, {incognito: true});
 

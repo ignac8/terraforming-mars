@@ -26,6 +26,7 @@ import {isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
+import {BotSetup, whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -96,6 +97,13 @@ function validateCustomLists(config: NewGameConfig): void {
   validateList(config.customCeos, Math.max(config.startingCeos ?? 0, CEO_CARDS_DEALT_PER_PLAYER), 'CEOs');
 }
 
+function validateBots(setup: BotSetup): void {
+  const problem = whyBotsCannotPlay(setup);
+  if (problem !== '') {
+    throw RouteError.badRequest(problem);
+  }
+}
+
 /** Validates `gameReq`, throwing a bad request `RouteError` describing the first problem found. */
 function validate(config: NewGameConfig): void {
   // Tournament games discard every custom list, so there is nothing to validate.
@@ -114,25 +122,32 @@ function validate(config: NewGameConfig): void {
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
+  // Whether bots can play a clone depends on its source, see `createGame`.
+  if (config.clonedGamedId === undefined) {
+    validateBots(config);
+  }
 }
 
 /**
  * Creates the players described in `gameReq`, each with a new random id.
  *
- * In a game that requires login, players are named for their colors and have no handicap.
+ * In a game that requires login, players are named for their colors and have no handicap. A bot's name says that it is one.
  */
 function toPlayers(config: NewGameConfig): Array<Player> {
   const tournament = Boolean(config.expansions?.tournament);
   // TR boost is per player, so applyTournamentPreset cannot reach it.
   const requireLogin = config.experiment?.auth === true;
   return config.players.map((p) => {
-    return new Player(
-      requireLogin ? p.color.charAt(0).toUpperCase() + p.color.slice(1) : p.name,
+    const name = requireLogin ? p.color.charAt(0).toUpperCase() + p.color.slice(1) : p.name;
+    const player = new Player(
+      p.bot ? `${name} (bot)` : name,
       p.color,
-      p.beginner,
+      p.beginner && !p.bot,
       tournament || requireLogin ? 0 : Number(p.handicap), // For some reason handicap is coming up a string.
       safeCast(generateRandomId('p'), isPlayerId),
     );
+    player.isBot = p.bot === true;
+    return player;
   });
 }
 
@@ -203,6 +218,9 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
     if (phase !== Phase.END) {
       throw RouteError.badRequest('An incognito game can be cloned only after it ends');
     }
+  }
+  if (source !== undefined) {
+    validateBots({...source.gameOptions, boards: [source.gameOptions.boardName], players: config.players});
   }
   // A clone keeps the source's options, so the source decides whether the clone is incognito.
   const incognito = (source === undefined ? config.incognito : source.gameOptions.incognito) === true && config.players.length > 1;
