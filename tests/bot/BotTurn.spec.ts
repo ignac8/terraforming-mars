@@ -12,6 +12,7 @@ import {IGame} from '@/server/IGame';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
+import {Timer} from '@/common/Timer';
 import {testGame} from '../TestGame';
 import {runAllActions} from '../TestingUtils';
 import {TestPlayer} from '../TestPlayer';
@@ -63,6 +64,15 @@ describe('BotTurn', () => {
 
     player2.cardsInHand = [new Comet()];
     game.projectDeck.drawPile.reverse();
+    expect(ask()).to.eq(text);
+  });
+
+  it('tells the points without what a slow player loses to the clock', () => {
+    const text = ask();
+    Object.assign(game.gameOptions, {escapeVelocity: {thresholdMinutes: 1, bonusSectionsPerAction: 0, penaltyPeriodMinutes: 1, penaltyVPPerPeriod: 1}});
+    player2.timer = Timer.deserialize({sumElapsed: 5 * 60_000, startedAt: 0, running: false, enabled: true, lastStoppedAt: 0});
+    expect(player2.getVictoryPoints().escapeVelocity).to.eq(-4);
+
     expect(ask()).to.eq(text);
   });
 

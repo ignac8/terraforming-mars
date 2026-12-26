@@ -1,6 +1,7 @@
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {PlayerInput} from '@/server/PlayerInput';
+import {escapeVelocityPenalty} from '@/server/game/calculateVictoryPoints';
 import {Space} from '@/server/boards/Space';
 import {ICard} from '@/server/cards/ICard';
 import {OrOptions} from '@/server/inputs/OrOptions';
@@ -161,7 +162,8 @@ export class BotWords {
       `table=${table.map((card) => this.played(card)).join(',')}`,
       `drafted=${pile(choosing && one.pickedCorporationCard === undefined ? one.dealtProjectCards : one.draftedCards)}`,
       `pack=${pile(one.draftHand)}`,
-      `points=${one.getVictoryPoints().total}`,
+      // Without what a slow player loses to the clock: Rust has the rules of the board only
+      `points=${one.getVictoryPoints().total + escapeVelocityPenalty(one)}`,
     ];
   }
 
