@@ -88,6 +88,8 @@ export interface SerializedPlayer extends DeprecatedFields{
   password?: Password;
   /** Absent for a person. */
   isBot?: boolean;
+  /** Absent for a person, and for a bot until its first answer. */
+  botMemory?: string;
   warmongerCards: number;
   withinDeflectionZone: boolean;
 }

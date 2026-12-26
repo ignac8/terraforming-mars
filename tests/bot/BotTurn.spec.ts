@@ -7,10 +7,13 @@ import {ArtificialLake} from '@/server/cards/base/ArtificialLake';
 import {BusinessContacts} from '@/server/cards/base/BusinessContacts';
 import {Comet} from '@/server/cards/base/Comet';
 import {Helion} from '@/server/cards/corporation/Helion';
+import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
+import {SelectCard} from '@/server/inputs/SelectCard';
 import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
 import {testGame} from '../TestGame';
+import {runAllActions} from '../TestingUtils';
 import {TestPlayer} from '../TestPlayer';
 
 const NAMES = [CardName.AI_CENTRAL, CardName.ANTS, CardName.ARTIFICIAL_LAKE, CardName.BUSINESS_CONTACTS, CardName.COMET, CardName.HELION];
@@ -83,5 +86,39 @@ describe('BotTurn', () => {
     const lines = ask().split('\n');
     expect(lines.map((line) => line.split(' ')[0])).to.deep.eq(['setup', 'state', 'ask']);
     expect(player.cardsInHand.map((card) => card.name)).to.deep.eq([CardName.AI_CENTRAL, CardName.COMET]);
+  });
+
+  it('tells of a card that comes back because the deck has run out', () => {
+    const [ants, lake] = [new Ants(), new ArtificialLake()];
+    player.cardsInHand = [ants, lake];
+    game.projectDeck.drawPile = [];
+    player.popWaitingFor();
+    player.defer(new SelectCard('Select a card to discard', 'Discard', player.cardsInHand).andThen(([card]) => {
+      player.discardCardFromHand(card);
+      player.drawCard();
+      player.defer(new SelectCard('Again', 'Discard', player.cardsInHand));
+      return undefined;
+    }));
+    runAllActions(game);
+
+    ask();
+    answer('cards 1');
+
+    expect(player.cardsInHand).to.deep.eq([lake, ants]);
+    expect(ask()).to.contain('\ndrawn 1\n');
+  });
+
+  it('keeps what the bot remembers with the game', () => {
+    ask();
+    turn.remember('1,2,3');
+
+    expect(ask().split('\n')[1]).to.eq('memory 1,2,3');
+    expect(Game.deserialize(game.serialize()).players[0].botMemory).to.eq('1,2,3');
+  });
+
+  it('loads a game that was saved before bots remembered anything', () => {
+    const serialized = game.serialize();
+    expect('botMemory' in serialized.players[0]).to.be.false;
+    expect(Game.deserialize(serialized).players[0].botMemory).to.be.undefined;
   });
 });

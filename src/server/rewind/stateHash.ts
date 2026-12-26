@@ -29,6 +29,7 @@ function canonical(value: Json): string {
 // replaced by its length: timestamps differ in a replay, but a missing or extra line still shows.
 // Seat passwords are claimed by page loads, not by inputs, so a replay can't reproduce them.
 // The table state (a freeze, a vote, the request bar) is patched into saves without an input.
+// What a bot remembers comes with its answers, but not from them, so a replay doesn't have it.
 // A player turns autopass on and off without an input. It counts as off, which is how recordings hold it.
 function comparable(d: SerializedGame): string {
   const {
@@ -36,7 +37,7 @@ function comparable(d: SerializedGame): string {
     frozen: _frozen, rewindVote: _rewindVote, rewindRequestLimits: _rewindRequestLimits,
     ...rest
   } = d;
-  const players = d.players.map(({timer: _timer, password: _password, ...player}) => ({...player, autoPass: false}));
+  const players = d.players.map(({timer: _timer, password: _password, botMemory: _botMemory, ...player}) => ({...player, autoPass: false}));
   return canonical({...rest, players, gameLog: gameLog.length} as unknown as Json);
 }
 

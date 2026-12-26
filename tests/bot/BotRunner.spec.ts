@@ -1,9 +1,10 @@
 import {expect} from 'chai';
 import {botRunner} from '@/server/bot/BotRunner';
+import {RustBot} from '@/server/bot/RustBot';
+import {Thinking} from '@/server/bot/Thinking';
 import {fallbackAnswer, passAnswer} from '@/server/bot/fallbackAnswer';
-import {MIND} from '@/server/bot/Mind';
-import {View} from '@/server/bot/View';
 import {GameLoader} from '@/server/database/GameLoader';
+import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
@@ -26,14 +27,15 @@ import {MockRequest, MockResponse} from '../routes/HttpMocks';
 import {RouteTestScaffolding} from '../routes/RouteTestScaffolding';
 import {restoreTestDatabase, restoreTestGameLoader, setTestDatabase, setTestGameLoader} from '../testing/setup';
 import {SnapshotDatabase} from '../testing/SnapshotDatabase';
+import {writeBrokenBots} from './brokenBots';
 
 const BASE_GAME: Partial<TestGameOptions> = {skipInitialCardSelection: false, draftVariant: true, showVP: 'yours'};
 
 describe('BotRunner', () => {
   let db: SnapshotDatabase;
   let loader: GameLoader;
-  let scheduled: Array<{f: () => void, ms: number}>;
-  const {schedule} = botRunner;
+  let scheduled: Array<{f: () => Promise<void>, ms: number}>;
+  const {schedule, rustBot, thinking} = botRunner;
   const originalError = console.error;
   const originalLog = console.log;
 
@@ -42,11 +44,14 @@ describe('BotRunner', () => {
     setTestDatabase(db);
     restart();
     botRunner.schedule = (f, ms) => scheduled.push({f, ms});
+    botRunner.thinking = new Thinking('work=0');
     console.log = () => {};
   });
 
   afterEach(() => {
     botRunner.schedule = schedule;
+    botRunner.rustBot = rustBot;
+    botRunner.thinking = thinking;
     console.error = originalError;
     console.log = originalLog;
     restoreTestDatabase();
@@ -64,8 +69,7 @@ describe('BotRunner', () => {
   /** Lets bots answer until no answer is scheduled, or `most` times. */
   async function runBots(most = 100) {
     for (let i = 0; i < most && scheduled.length > 0; i++) {
-      scheduled.shift()?.f();
-      await new Promise((resolve) => setImmediate(resolve));
+      await scheduled.shift()?.f();
     }
   }
 
@@ -103,7 +107,7 @@ describe('BotRunner', () => {
     if (input === undefined) {
       throw new Error('the person is not asked anything');
     }
-    const response = passAnswer(input) ?? fallbackAnswer(input, new View(person, MIND));
+    const response = passAnswer(input) ?? fallbackAnswer(input, person);
     const res = await request(PlayerInput.INSTANCE, `/player/input?id=${person.id}`, {requestId: person.requestId, ...response});
     expect(res.statusCode, res.content).eq(statusCode.ok);
   }
@@ -186,7 +190,7 @@ describe('BotRunner', () => {
     other.pickedCorporationCard = taken;
 
     for (let i = 0; i < 20; i++) {
-      const answer = fallbackAnswer(cast(bot.getWaitingFor(), SelectInitialCards), new View(bot, MIND));
+      const answer = fallbackAnswer(cast(bot.getWaitingFor(), SelectInitialCards), bot);
       expect(JSON.stringify(answer)).includes(`"${free.name}"`).and.does.not.include(`"${taken.name}"`);
     }
   });
@@ -230,6 +234,116 @@ describe('BotRunner', () => {
     expect(bot.getWaitingFor()).is.undefined;
   });
 
+  for (const run of [
+    {file: 'error'},
+    {file: 'crash'},
+    {file: 'endless'},
+    {file: 'nonsense'},
+    {file: 'missing'},
+    {file: 'echo'}, // Not an answer to anything
+  ] as const) {
+    it('the game goes on without the Rust bot ' + JSON.stringify(run), async () => {
+      const {files, remove} = writeBrokenBots();
+      const errors: Array<unknown> = [];
+      console.error = (e) => errors.push(e);
+      const broken = new RustBot(files[run.file], 20);
+      botRunner.rustBot = broken;
+      const [game, person, [bot]] = await newGame(2, {draftVariant: false});
+
+      while (game.generation < 3) {
+        await answer(person);
+        await runBots();
+      }
+
+      expect(bot.pickedCorporationCard ?? bot.playedCards.corporations()[0]).is.not.undefined;
+      expect(errors.length).greaterThan(3);
+      expect(errors[0]).contains('bot: no good answer (rust)');
+      broken.stop();
+      remove();
+    }).timeout(10000);
+  }
+
+  it('the game goes on when a card has changed that Rust knows as it was', async () => {
+    const errors: Array<unknown> = [];
+    console.error = (...args) => errors.push(String(args[2]));
+    const [game, person, [bot]] = await newGame(2, {draftVariant: false});
+    while (game.phase !== Phase.ACTION) {
+      await answer(person);
+      await runBots();
+    }
+    bot.cardsInHand.forEach((card) => Object.defineProperty(card, 'cost', {value: 0}));
+    const {generation} = game;
+
+    while (game.generation === generation) {
+      await answer(person);
+      await runBots();
+    }
+
+    expect(errors.join()).contains('Error: question: the game has play=');
+  });
+
+  it('asks again and then without thinking before it gives a plain answer', async () => {
+    botRunner.thinking = new Thinking('work=1000');
+    console.error = () => {};
+    const asked: Array<string | undefined> = [];
+    botRunner.rustBot = {answer: async (question) => {
+      const work = /work=(\d+)/.exec(question.text)?.[1];
+      asked.push(work);
+      if (work !== '0') {
+        throw new Error('no');
+      }
+      return await rustBot.answer(question);
+    }};
+    const [, , [bot]] = await newGame(2);
+
+    await runBots(1);
+
+    expect(asked).deep.eq(['1000', '1000', '0']);
+    expect(bot.pickedCorporationCard).is.not.undefined;
+  });
+
+  for (const run of [
+    {what: 'a rewind', change: (game: IGame) => game.retired = true},
+    {what: 'a new copy of the game', change: (game: IGame) => loader.add(Game.deserialize(game.serialize()))},
+    {what: 'a freeze', change: (game: IGame) => game.frozen = true},
+  ]) {
+    it('throws away the answer that comes after ' + run.what, async () => {
+      const [game, , [bot]] = await newGame(2);
+      const question = bot.getWaitingFor();
+      botRunner.rustBot = {answer: async (told) => {
+        const answer = await rustBot.answer(told);
+        await run.change(game);
+        return answer;
+      }};
+
+      await runBots(1);
+
+      expect(bot.getWaitingFor()).eq(question);
+      expect(bot.pickedCorporationCard).is.undefined;
+    });
+  }
+
+  it('thinks about games one after the other when they ask at the same moment', async () => {
+    console.error = (...args) => {
+      throw new Error(args.join(' '));
+    };
+    const games: Array<IGame> = [];
+    for (let i = 0; i < 3; i++) {
+      const [game, /* person */, ...bots] = testGame(3, {...BASE_GAME, draftVariant: false}, `-${i}`);
+      bots.forEach((bot) => bot.isBot = true);
+      await loader.add(game);
+      games.push(game);
+    }
+    expect(scheduled).has.lengthOf(3);
+
+    while (scheduled.length > 0) {
+      await Promise.all(scheduled.splice(0).map(({f}) => f()));
+    }
+
+    const bots = games.flatMap((game) => game.players.slice(1));
+    expect(bots.every((bot) => bot.pickedCorporationCard !== undefined)).is.true;
+  });
+
   it('falls back to another answer when the game refuses the best one', async () => {
     const [, , [bot]] = await newGame(2);
     const errors: Array<unknown> = [];
@@ -247,7 +361,9 @@ describe('BotRunner', () => {
     await runBots();
 
     expect(bot.pickedCorporationCard).is.not.undefined;
-    expect(errors).has.length(1);
+    // What went wrong, and that the answer was a plain one
+    expect(errors).has.length(2);
+    expect(errors[1]).matches(/plain answer to initialCards .* so far: other: 1$/);
   });
 
   it('tries again later, with a longer pause each time, when the game takes no answer', async () => {

@@ -1,15 +1,20 @@
+import {randomInt} from 'node:crypto';
 import {GameLoader} from '@/server/database/GameLoader';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {PlayerInput} from '@/server/PlayerInput';
 import {isTableLocked} from '@/server/rewind/tableLock';
-import {InputResponse} from '@/common/inputs/InputResponse';
 import {Phase} from '@/common/Phase';
 import {GameId} from '@/common/Types';
-import {chooseAnswer} from './chooseAnswer';
+import {BotAnswers, Way} from './BotAnswers';
+import {BotTurn} from './BotTurn';
+import {BotWords} from './BotWords';
+import {RustBot} from './RustBot';
+import {Thinking} from './Thinking';
+import cards from './cards.json';
 import {fallbackAnswer, passAnswer} from './fallbackAnswer';
-import {MIND} from './Mind';
-import {View} from './View';
+
+const WITHOUT_THINKING = new Thinking('work=0');
 
 /** So that people can follow what a bot does in its turn. */
 const TURN_PAUSE_MS = 1000;
@@ -49,12 +54,17 @@ function isHeld(game: IGame): boolean {
  * `process` call as a person's answer. Nothing about it is saved: a game that is loaded again is woken again.
  */
 export class BotRunner {
-  /** Games in which a bot is about to move. */
+  /** Games in which a bot is about to move or thinks. */
   private readonly awake = new Set<GameId>();
   private readonly failures = new WeakMap<IGame, number>();
+  private readonly turns = new WeakMap<IPlayer, BotTurn>();
+  private readonly words = new BotWords(cards);
+  private readonly answers = new BotAnswers();
+
+  constructor(public rustBot: Pick<RustBot, 'answer'> = new RustBot(), public thinking = new Thinking(process.env.BOT_THINKING ?? '')) {}
 
   /** Runs `f` once after `ms`. Specs replace it. */
-  public schedule = (f: () => void, ms: number): void => void setTimeout(f, ms).unref();
+  public schedule = (f: () => Promise<void>, ms: number): void => void setTimeout(f, ms).unref();
 
   /**
    * Has the bots of `game` answer, if they are asked anything.
@@ -71,7 +81,7 @@ export class BotRunner {
       isHeld(game) ? HELD_PAUSE_MS :
         game.phase === Phase.ACTION && game.activePlayer === bot ? TURN_PAUSE_MS : OTHER_PAUSE_MS;
     this.awake.add(game.id);
-    this.schedule(() => void this.move(game.id), pause);
+    this.schedule(() => this.move(game.id), pause);
   }
 
   /** Forgets which games are awake, as a server restart does. */
@@ -80,63 +90,97 @@ export class BotRunner {
   }
 
   private async move(gameId: GameId): Promise<void> {
-    let game: IGame | undefined;
-    try {
-      // Always the game that is served now: a rewind may have replaced it, and an idle one gets its log back.
-      game = await GameLoader.getInstance().getGame(gameId);
-    } catch (e) {
-      console.error(`bot: unable to load ${gameId}`, e);
-    }
-    this.awake.delete(gameId);
-    if (game === undefined) {
-      return;
-    }
-    const bot = waitingBot(game);
-    if (bot !== undefined && !game.frozen && !isHeld(game)) {
-      if (this.answer(bot)) {
+    const game = await this.load(gameId);
+    const bot = game === undefined ? undefined : waitingBot(game);
+    let rests = game === undefined;
+    if (game !== undefined && bot !== undefined && !game.frozen && !isHeld(game)) {
+      if (await this.answer(bot)) {
         this.failures.delete(game);
       } else {
         const failures = (this.failures.get(game) ?? 0) + 1;
         this.failures.set(game, failures);
-        if (failures >= MOST_FAILURES) {
-          return;
-        }
+        rests = failures >= MOST_FAILURES;
       }
     }
-    this.wake(game);
+    this.awake.delete(gameId);
+    if (!rests) {
+      // A rewind may have replaced the game while the bot thought
+      const now = await this.load(gameId);
+      if (now !== undefined) {
+        this.wake(now);
+      }
+    }
   }
 
-  /** Answers what `player` is asked. False when the game took none of the answers. */
-  private answer(player: IPlayer): boolean {
+  /** Always the game that is served now: a rewind may have replaced it, and an idle one gets its log back. */
+  private async load(gameId: GameId): Promise<IGame | undefined> {
+    try {
+      return await GameLoader.getInstance().getGame(gameId);
+    } catch (e) {
+      console.error(`bot: unable to load ${gameId}`, e);
+      return undefined;
+    }
+  }
+
+  /** Answers what `player` is asked, if it still is when the answer is there. False when the game took none of the answers. */
+  private async answer(player: IPlayer): Promise<boolean> {
+    const {game} = player;
     const input = player.getWaitingFor();
     if (input === undefined) {
       return true;
     }
-    let reported = this.failures.has(player.game);
-    for (const answer of this.answers(input, player)) {
+    let reported = this.failures.has(game);
+    let reason: string | undefined;
+    const report = (way: Way, e: unknown) => {
+      reason = this.answers.failed(way, e);
+      if (!reported) {
+        reported = true;
+        console.error(`bot: no good answer (${way}) to ${input.type} for ${player.id} of ${game.id}`, input.title, e);
+      }
+    };
+    const turn = this.turns.get(player) ?? new BotTurn(this.words, player);
+    this.turns.set(player, turn);
+    for (const way of ['rust', 'again', 'without thinking'] as const) {
       try {
-        const response = answer();
-        if (response === undefined) {
-          continue;
+        const {plan, ms} = way === 'without thinking' ? WITHOUT_THINKING : this.thinking;
+        const reply = await this.rustBot.answer({text: plan + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
+        const [answer, memory] = reply.split('\n');
+        if (!await this.isStillAsked(player, input)) {
+          return true;
         }
-        player.process(response);
+        turn.remember(memory);
+        player.process(this.words.response(player, input, answer));
+        turn.answered(answer);
+        this.answers.taken(way, player, input, reason);
         return true;
       } catch (e) {
-        if (!reported) {
-          reported = true;
-          console.error(`bot: no good answer to ${input.type} for ${player.id} of ${player.game.id}`, input.title, e);
+        report(way, e);
+      }
+    }
+    if (!await this.isStillAsked(player, input)) {
+      return true;
+    }
+    for (const plain of [() => passAnswer(input), ...Array(FALLBACK_ANSWERS).fill(() => fallbackAnswer(input, player))]) {
+      try {
+        const response = plain();
+        if (response !== undefined) {
+          player.process(response);
+          turn.answered(undefined);
+          this.answers.taken('plain', player, input, reason);
+          return true;
         }
+      } catch (e) {
+        report('plain', e);
       }
     }
     return false;
   }
 
-  private answers(input: PlayerInput, player: IPlayer): Array<() => InputResponse | undefined> {
-    return [
-      () => chooseAnswer(input, player, MIND),
-      ...Array(FALLBACK_ANSWERS).fill(() => fallbackAnswer(input, new View(player, MIND))),
-      () => passAnswer(input),
-    ];
+  /** Whether an answer that took time still counts: meanwhile there can have been a rewind, a freeze or a vote. */
+  private async isStillAsked(player: IPlayer, input: PlayerInput): Promise<boolean> {
+    const {game} = player;
+    const isServed = await GameLoader.getInstance().isServed(game);
+    return isServed && player.getWaitingFor() === input && !game.frozen && !game.retired && !isHeld(game);
   }
 }
 

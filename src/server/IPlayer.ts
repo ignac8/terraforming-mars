@@ -216,6 +216,8 @@ export interface IPlayer {
    * Nobody may open its page, claim its seat or answer for it.
    */
   readonly isBot: boolean;
+  /** What a bot remembers of the cards it has seen, see `BotTurn`. */
+  botMemory?: string;
 
   /**
    * When this player was given their current input request. Used to throttle bots.
@@ -411,8 +413,6 @@ export interface IPlayer {
 
   /** Returns the cost a player must spend to claim a milestone. Public for Briber. */
   milestoneCost(): number;
-  /** What funding an award costs this player now. */
-  awardFundingCost(): number;
 
   /** Shorthand for deferring evaluating a PlayerInput */
   defer(input: PlayerInput | undefined | void | (() => PlayerInput | undefined | void), priority?: Priority): void;

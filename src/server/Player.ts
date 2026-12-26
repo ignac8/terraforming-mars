@@ -193,6 +193,7 @@ export class Player implements IPlayer {
 
   public password?: Password;
   public isBot: boolean = false;
+  public botMemory?: string;
 
   public get isMarsBot(): boolean {
     return this === this.game.marsBotPlayer;
@@ -1860,6 +1861,7 @@ export class Player implements IPlayer {
       user: this.user,
       password: this.password,
       isBot: this.isBot || undefined,
+      botMemory: this.botMemory,
       // Used only during set-up
       pickedCorporationCard: this.pickedCorporationCard?.name,
       // Terraforming Rating
@@ -2010,6 +2012,7 @@ export class Player implements IPlayer {
     player.user = d.user === undefined ? undefined : toAuthUserId(d.user);
     player.password = d.password;
     player.isBot = d.isBot ?? false;
+    player.botMemory = d.botMemory;
 
     // Rebuild removed from play cards (Playwrights, Odyssey)
     player.removedFromPlayCards = cardsFromJSON(d.removedFromPlayCards);

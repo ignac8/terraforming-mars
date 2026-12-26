@@ -183,8 +183,6 @@ export interface ICard {
   clearWarnings(): void;
 
   readonly behavior?: Behavior,
-  /** The effects of the card's action, for cards that declare them. */
-  readonly actionBehavior?: Behavior,
 
   /**
    * Returns the contents of the card's production box.

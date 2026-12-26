@@ -1,0 +1,59 @@
+import prometheus from '@prometheus-io/client';
+import {IGame} from '@/server/IGame';
+import {IPlayer} from '@/server/IPlayer';
+import {PlayerInput} from '@/server/PlayerInput';
+
+/** How an answer came about: `rust` as usual. The others only after something went wrong, in this order. */
+export type Way = 'rust' | 'again' | 'without thinking' | 'plain';
+
+const metrics = {
+  answers: new prometheus.Counter({
+    name: 'bot_answers',
+    help: 'Answers of bots. All but rust came after a failure.',
+    labelNames: ['way'] as const,
+    registers: [prometheus.register],
+  }),
+  failures: new prometheus.Counter({
+    name: 'bot_failures',
+    help: 'Attempts to answer that failed.',
+    labelNames: ['way', 'reason'] as const,
+    registers: [prometheus.register],
+  }),
+};
+
+/** What the messages of errors tell about the reason. */
+const REASONS: ReadonlyArray<[string, RegExp]> = [
+  ['stuck', /is stuck/],
+  ['crash', /RuntimeError|thread of the bot has ended/],
+  ['no bot file', /ENOENT|WebAssembly/],
+  ['a card or rule has changed', /the game has|does not know|has no words/],
+  ['middle of an effect', /without what came before/],
+  ['not allowed', /isn't allowed/],
+];
+
+/** Counts how answers of bots came about, and logs those that weren't the Rust bot's. */
+export class BotAnswers {
+  /** How many plain answers there were for each reason. */
+  private readonly plain = new WeakMap<IGame, Map<string, number>>();
+
+  /** An attempt failed. Gives the reason in a few words. */
+  public failed(way: Way, error: unknown): string {
+    const text = String(error);
+    const reason = REASONS.find(([, pattern]) => pattern.test(text))?.[0] ?? 'other';
+    metrics.failures.inc({way, reason});
+    return reason;
+  }
+
+  /** The game has taken an answer. `reason`: of the last failure before it. */
+  public taken(way: Way, player: IPlayer, input: PlayerInput, reason: string | undefined): void {
+    metrics.answers.inc({way});
+    if (way !== 'plain') {
+      return;
+    }
+    const {game} = player;
+    const counts = this.plain.get(game) ?? new Map<string, number>();
+    this.plain.set(game, counts.set(reason ?? 'other', (counts.get(reason ?? 'other') ?? 0) + 1));
+    const all = Array.from(counts, ([why, count]) => `${why}: ${count}`).join(', ');
+    console.error(`bot: plain answer to ${input.type} for ${player.id} of ${game.id}. In this game so far: ${all}`);
+  }
+}

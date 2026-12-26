@@ -9,12 +9,16 @@ import {BotWords} from './BotWords';
 type Cards = {
   drawPile: ReadonlyArray<IProjectCard>,
   discardPile: ReadonlyArray<IProjectCard>,
+  hand: ReadonlyArray<IProjectCard>,
+  /** Those in the hand and those to choose from. */
   own: ReadonlySet<IProjectCard>,
 };
 
 /** A question with what the seat saw when it was asked. */
 type Step = {
   cards: Cards,
+  isOwnTurn: boolean,
+  question: string,
   /** What has changed since the last step, the state and the question, in words. */
   lines: ReadonlyArray<string>,
   /** The answer that the game has taken. */
@@ -29,6 +33,8 @@ type Step = {
  */
 export class BotTurn {
   private steps: Array<Step> = [];
+  /** Cards that the seat has drawn and seen discarded since it remembered them the last time. */
+  private opened: ReadonlyArray<IProjectCard> = [];
 
   constructor(private readonly words: BotWords, private readonly player: IPlayer) {}
 
@@ -39,37 +45,75 @@ export class BotTurn {
     // The same question again, maybe after an answer of somebody else
     this.steps = BotWords.isWhole(question) ? [] : this.steps.filter((step) => step.answer !== undefined);
     const before = this.steps[this.steps.length - 1];
-    const drawn = before === undefined ? [] : ['drawn ' + this.words.ids(this.drawn(before.cards, cards))];
-    this.steps.push({cards, lines: [...drawn, 'state ' + this.words.state(this.player), 'ask ' + question]});
+    const drawn = before === undefined ? [] : ['drawn ' + this.words.ids(this.drawn(before, cards))];
+    this.steps.push({cards, isOwnTurn: this.isOwnTurn(), question, lines: [...drawn, 'state ' + this.words.state(this.player), 'ask ' + question]});
     return [
       'setup ' + this.words.setup(this.player),
+      ...this.player.botMemory === undefined ? [] : ['memory ' + this.player.botMemory],
+      ...this.opened.length === 0 ? [] : ['opened ' + this.words.ids(this.opened)],
       ...this.steps.flatMap(({lines, answer}) => answer === undefined ? lines : [...lines, 'answer ' + answer]),
     ].join('\n');
   }
 
-  /** Keeps the answer that the game has taken to the last question. */
-  public answered(answer: string): void {
+  /**
+   * Keeps the answer that the game has taken to the last question.
+   *
+   * Without words for it nobody can tell how the effect goes on. Then the bot is lost until the next question that the state alone explains.
+   */
+  public answered(answer: string | undefined): void {
     const last = this.steps[this.steps.length - 1];
-    if (last !== undefined) {
-      last.answer = answer;
+    if (answer === undefined || last === undefined) {
+      this.steps = [];
+      return;
     }
+    last.answer = answer;
+    if (last.isOwnTurn && !this.isShuffled(last.cards)) {
+      const {discardPile} = this.player.game.projectDeck;
+      this.opened = [...this.opened, ...last.cards.drawPile.filter((card) => discardPile.includes(card))];
+    }
+  }
+
+  /** Keeps what the bot remembers of the cards up to now, in its own words. */
+  public remember(memory: string): void {
+    this.player.botMemory = memory;
+    this.opened = [];
   }
 
   private look(input: PlayerInput): Cards {
     const {drawPile, discardPile} = this.player.game.projectDeck;
     const offered = input instanceof SelectCard ? input.cards : [];
-    return {drawPile: [...drawPile], discardPile: [...discardPile], own: new Set([...this.player.cardsInHand, ...offered])};
+    const hand = [...this.player.cardsInHand];
+    return {drawPile: [...drawPile], discardPile: [...discardPile], hand, own: new Set([...hand, ...offered])};
+  }
+
+  private isOwnTurn(): boolean {
+    const {game} = this.player;
+    return game.phase === Phase.ACTION && game.activePlayer === this.player;
+  }
+
+  /** Whether the deck has run out since `before`, so that the discard pile was shuffled. */
+  private isShuffled({discardPile}: Cards): boolean {
+    const now = new Set(this.player.game.projectDeck.discardPile);
+    return !discardPile.every((card) => now.has(card));
+  }
+
+  /** The numbers of the cards that an answer in the middle of an effect names. */
+  private static named(question: string, answer: string): ReadonlyArray<string> {
+    const [kind, first, second] = answer.split(' ');
+    const isAboutCards = kind === 'option' && question.slice('or('.length).split('|')[Number(first)]?.startsWith('cards[');
+    return kind === 'cards' ? first.split(',') : isAboutCards ? [second] : [];
   }
 
   /** Cards that this player has drawn since `before`, in that order. What others drew stays their secret. */
-  private drawn(before: Cards, now: Cards): Array<IProjectCard> {
-    const {game} = this.player;
+  private drawn({cards: before, question, answer}: Step, now: Cards): Array<IProjectCard> {
     // In its own turn a player sees the cards that are drawn only to be discarded
-    const open = game.phase === Phase.ACTION && game.activePlayer === this.player ? now.discardPile : [];
+    const open = this.isOwnTurn() ? now.discardPile : [];
     const seen = [...open, ...now.own].filter((card) => !before.own.has(card));
     const fromTop = [...before.drawPile].reverse().filter((card) => seen.includes(card));
-    // The deck ran out: the discard pile was shuffled, and nobody knows the order any more
-    const reshuffled = before.discardPile.length > 0 && !before.discardPile.every((card) => now.discardPile.includes(card));
-    return reshuffled ? [...fromTop, ...seen.filter((card) => before.discardPile.includes(card))] : fromTop;
+    // A card that the player has just discarded comes back if the deck ran out
+    const discarded = BotTurn.named(question, answer ?? '');
+    const again = before.hand.filter((card) => now.hand.includes(card) && discarded.includes(this.words.ids([card])));
+    // Then nobody knows the order any more
+    return this.isShuffled(before) ? [...fromTop, ...seen.filter((card) => before.discardPile.includes(card)), ...again] : [...fromTop, ...again];
   }
 }

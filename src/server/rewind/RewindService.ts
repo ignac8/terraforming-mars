@@ -326,6 +326,8 @@ function promote(sandbox: Game, swap: Swap): void {
     p.password = was.password;
     // A replay doesn't reproduce autopass, which is not an input.
     p.autopass = target.players[i].autoPass ?? false;
+    // Nor what a bot remembered then.
+    p.botMemory = target.players[i].botMemory;
   }
   sandbox.judgePassword = live.judgePassword;
   sandbox.lastSaveId = record.saveId;
