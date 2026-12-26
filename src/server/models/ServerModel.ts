@@ -593,7 +593,7 @@ export class Server {
       altVenusBoard: options.altVenusBoard,
       aresExtremeVariant: options.aresExtremeVariant,
       boardName: options.boardName,
-      bots: game.players.filter((player) => player.isBot).length,
+      bots: game.players.filter((player) => player.isBot).length || undefined,
       bannedCards: options.bannedCards,
       cardRebalance: options.cardRebalance,
       draftVariant: options.draftVariant,
