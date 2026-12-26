@@ -1,6 +1,5 @@
 import {expect} from 'chai';
 import {BoardName} from '../../src/common/boards/BoardName';
-import {BotRules} from '@/server/bot/BotRules';
 import {ApiCreateGame} from '../../src/server/routes/ApiCreateGame';
 import {MockRequest, MockResponse} from './HttpMocks';
 import {RouteTestScaffolding} from './RouteTestScaffolding';
@@ -296,21 +295,6 @@ describe('ApiCreateGame', () => {
     CardName.CREDICOR, CardName.ECOLINE, CardName.HELION, CardName.INTERPLANETARY_CINEMATICS, CardName.INVENTRIX, CardName.MINING_GUILD,
     CardName.PHOBOLOG, CardName.THARSIS_REPUBLIC, CardName.THORGATE,
   ];
-
-  for (const run of [{bot: true, expected: statusCode.badRequest}, {bot: false, expected: statusCode.ok}] as const) {
-    it('creates only games without bots while they have to learn a change of the game ' + JSON.stringify(run), async () => {
-      const {error} = console;
-      console.error = () => {};
-      BotRules.INSTANCE.changed('Pets: now costs 9');
-      console.error = error;
-
-      await postConfig({...newGameConfigForTest(), players: PERSON_AND_BOT.map((player, i) => ({...player, bot: run.bot && i === 1}))});
-
-      BotRules.INSTANCE.resetForTesting();
-      expect(res.statusCode).eq(run.expected);
-      expect(res.content.includes('Bots are not available right now.')).eq(run.bot);
-    });
-  }
 
   it('creates a game with a bot, whose name says so and whose link stays secret', async () => {
     const game = await createGame({...newGameConfigForTest(), players: PERSON_AND_BOT});

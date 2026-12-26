@@ -468,6 +468,7 @@
             <div class="create-game-page-column">
               <h4 v-i18n>Players</h4>
               <p v-if="validationErrors.botsCannotPlay !== ''" class="create-game-bots-problem" data-test="bots-problem" v-i18n>{{ validationErrors.botsCannotPlay }}</p>
+              <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-problem" data-test="bots-have-to-learn" v-i18n>The game has been updated. Bots do not know everything new yet and may play badly in places.</p>
             </div>
             <div class="container">
               <div class="columns">
@@ -649,7 +650,7 @@ import {getAward, getMilestone} from '@/client/MilestoneAwardManifest';
 import {proposalUrl, RULEBOOK_URLS, WIKI_URLS} from '@/client/utils/WikiLinks';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
-import {BOTS_HAVE_TO_LEARN, validateNewGameConfig, validationDetails, ValidationErrors} from '@/common/game/validateNewGameConfig';
+import {validateNewGameConfig, validationDetails, ValidationErrors} from '@/common/game/validateNewGameConfig';
 import ValidationErrorsPopup from './ValidationErrorsPopup.vue';
 import {getPreferences, PreferencesManager} from '@/client/utils/PreferencesManager';
 import {ProfileResponse, ProfileUser} from '@/common/app/ProfileResponse';
@@ -669,7 +670,7 @@ type FormModel = {
   loggedInUser: ProfileUser | undefined;
   /** True when this server has Require Login turned on. */
   requireLoginEnabled: boolean;
-  /** True when the server has no new games with bots after an update. */
+  /** True when an update of the game has brought something that bots don't know. */
   botsHaveToLearn: boolean;
 };
 
@@ -892,7 +893,7 @@ export default defineComponent({
       };
     },
     validationErrors(): ValidationErrors {
-      const errors = validateNewGameConfig(this.newGameConfig, {
+      return validateNewGameConfig(this.newGameConfig, {
         getCardCompatibility: (name) => getCard(name)?.compatibility ?? [],
         getColonyExpansion: (name) => {
           return getColony(name)?.expansion;
@@ -900,10 +901,6 @@ export default defineComponent({
         getMilestoneExpansion: (name) => getMilestone(name)?.requirements,
         getAwardExpansion: (name) => getAward(name)?.requirements,
       });
-      if (this.botsHaveToLearn && this.newGameConfig.players.some((player) => player.bot)) {
-        errors.botsCannotPlay = BOTS_HAVE_TO_LEARN;
-      }
-      return errors;
     },
     hasValidationProblems(): boolean {
       return Object.values(this.validationErrors).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value));
@@ -941,9 +938,12 @@ export default defineComponent({
     tournamentBoards(): Array<BoardName> {
       return [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
     },
+    hasBots(): boolean {
+      return this.getPlayers.some((player) => player.bot);
+    },
     /** True when tournament rules have been switched off and left their number of corporations behind, with which bots can't play. */
     hasTournamentCorporationsWithBots(): boolean {
-      return !this.expansions.tournament && this.startingCorporations === TOURNAMENT_CORPORATIONS && this.getPlayers.some((player) => player.bot);
+      return !this.expansions.tournament && this.startingCorporations === TOURNAMENT_CORPORATIONS && this.hasBots;
     },
     getPlayers(): Array<NewPlayerModel> {
       return this.players.slice(0, this.playersCount);

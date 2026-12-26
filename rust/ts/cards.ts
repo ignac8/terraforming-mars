@@ -1,4 +1,5 @@
-// Writes what the Rust side needs of the game's own code. With --check it only compares and says what has changed.
+// Writes what the Rust side needs of the game's own code. With --check it only compares and says what has changed. With --json too it says that
+// for ts/check.mjs: `rewritten` has the cards of which only the code of these methods has changed, `changed` everything else.
 //   src/data.rs                  cards, corporations, boards and standard projects
 //   src/bot/data.rs              what the bot reads and the rules don't need
 //   ts/code.json                 a number for each method of a card that is code: src/cards has the same in Rust
@@ -395,12 +396,15 @@ if (!process.argv.includes('--check')) {
   console.log(`${names.length} cards, ${rows.length - names.length} changed copies, ${Object.keys(coded).length} with effects that are code`);
 } else {
   const changed: Array<string> = [];
+  const rewritten: Record<string, Array<string>> = {};
   for (const [file, after] of [['code.json', coded], ['goals.json', goals]] as const) {
     const before = JSON.parse(readFileSync(join(__dirname, file), 'utf8')) as typeof coded;
     for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const [then, now] = [before[name] ?? {}, after[name] ?? {}];
       const methods = Object.keys({...then, ...now}).filter((method) => then[method] !== now[method]);
-      if (methods.length > 0) {
+      if (file === 'code.json' && methods.length > 0 && name in before && name in after) {
+        rewritten[name] = methods;
+      } else if (methods.length > 0) {
         changed.push(`${name}: ${methods.map((method) => method === 'threshold' ? `now needs ${now[method]}` : `the code of ${method}`).join(', ')}`);
       }
     }
@@ -411,6 +415,11 @@ if (!process.argv.includes('--check')) {
       changed.push(`${/name: ("[^"]+")/.exec(line)?.[1] ?? file.replace(/^(\.\.\/)+/, '')}: now ${line.trim().slice(0, 300)}`);
     }
   }
+  if (process.argv.includes('--json')) {
+    process.stdout.write(JSON.stringify({changed, rewritten}) + '\n');
+    process.exit(0);
+  }
+  changed.push(...Object.entries(rewritten).map(([name, methods]) => `${name}: the code of ${methods.join(', ')}`));
   if (changed.length > 0) {
     console.log(changed.join('\n'));
     process.exit(1);

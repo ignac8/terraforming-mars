@@ -7,35 +7,38 @@ import {BotRules} from '@/server/bot/BotRules';
 
 describe('BotRules', () => {
   const folder = mkdtempSync(join(tmpdir(), 'rules-'));
-  const {error, warn} = console;
+  const {error, warn, log} = console;
   let logged: Array<string>;
 
   beforeEach(() => {
     logged = [];
-    console.error = console.warn = (...args) => logged.push(args.join(' '));
+    console.error = console.warn = console.log = (...args) => logged.push(args.join(' '));
   });
   afterEach(() => {
-    Object.assign(console, {error, warn});
+    Object.assign(console, {error, warn, log});
     BotRules.INSTANCE.resetForTesting();
   });
   after(() => rmSync(folder, {recursive: true}));
 
   for (const run of [
-    {file: '{"differences": []}', expected: {haveChanged: false, metric: 0, log: ''}},
-    {file: '{"differences": ["Pets: now costs 9", "game 2: too much"]}', expected: {haveChanged: true, metric: 2, log: 'Pets: now costs 9'}},
-    {file: '{}', expected: {haveChanged: false, metric: -1, log: 'nobody knows'}},
-    {file: 'nonsense', expected: {haveChanged: false, metric: -1, log: 'nobody knows'}},
-    {file: undefined, expected: {haveChanged: false, metric: -1, log: 'nobody knows'}},
+    {file: {differences: []}, expected: {haveChanged: false, differences: 0, rewritten: 0, log: ''}},
+    {file: {differences: [], rewritten: ['Pets: 10 games']}, expected: {haveChanged: false, differences: 0, rewritten: 1, log: 'bot: Pets: 10 games'}},
+    {file: {differences: ['Pets: now\ncosts 9', 'game 2']}, expected: {haveChanged: true, differences: 2, rewritten: 0, log: 'RULES OF THIS VERSION and may play badly. See rust/README.md. What differs:\n  Pets: now costs 9\n  game 2'}},
+    {file: {notCompared: 'too slow'}, expected: {haveChanged: false, differences: -1, rewritten: 0, log: 'bot: too slow\nbot: nobody knows'}},
+    {file: 'nonsense', expected: {haveChanged: false, differences: -1, rewritten: 0, log: 'nobody knows'}},
+    {file: undefined, expected: {haveChanged: false, differences: -1, rewritten: 0, log: 'nobody knows'}},
   ] as const) {
     it('reads what the build has found ' + JSON.stringify(run), async () => {
       const file = join(folder, 'rules.json');
       rmSync(file, {force: true});
       if (run.file !== undefined) {
-        writeFileSync(file, run.file);
+        writeFileSync(file, JSON.stringify(run.file).replace('"nonsense"', 'nonsense'));
       }
       BotRules.INSTANCE.read(file);
       expect(BotRules.INSTANCE.haveChanged).eq(run.expected.haveChanged);
-      expect((await prometheus.register.getSingleMetric('bot_rules_differences')?.get())?.values[0].value).eq(run.expected.metric);
+      const metric = async (name: string) => (await prometheus.register.getSingleMetric(name)?.get())?.values[0].value;
+      expect(await metric('bot_rules_differences')).eq(run.expected.differences);
+      expect(await metric('bot_cards_rewritten')).eq(run.expected.rewritten);
       expect(logged.join('\n')).contains(run.expected.log);
     });
   }

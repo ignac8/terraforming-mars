@@ -140,9 +140,6 @@ const BOT_CORPORATIONS: ReadonlyArray<CardName> = [
   CardName.PHOBOLOG, CardName.THARSIS_REPUBLIC, CardName.THORGATE, CardName.UNITED_NATIONS_MARS_INITIATIVE, CardName.SATURN_SYSTEMS, CardName.TERACTOR,
 ];
 
-/** Why there are no new games with bots after an update of the game that the bots don't know. */
-export const BOTS_HAVE_TO_LEARN = 'Bots are not available right now. The game has changed, and they have to learn that first.';
-
 /** Returns why bots can't sit at a table with these players, or an empty string when they can or there are none. */
 export function whyBotsCannotSit(players: BotSetup['players']): string {
   if (!players.some((player) => player.bot)) {

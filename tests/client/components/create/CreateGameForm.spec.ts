@@ -842,18 +842,20 @@ describe('CreateGameForm', () => {
     });
   }
 
-  it('has no bots while they have to learn a change of the game', async () => {
+  it('warns that bots may play badly after an update of the game, and still creates it', async () => {
     const originalFetch = global.fetch;
     global.fetch = (() => Promise.resolve(new Response(JSON.stringify({success: true, botsHaveToLearn: true})))) as typeof fetch;
     try {
       const wrapper = shallowMount(CreateGameForm, {...globalConfig});
       await wrapper.vm.testLogin();
       await wrapper.vm.$nextTick();
-      expect(wrapper.vm.hasBlockingValidationErrors).is.false;
+      expect(wrapper.find('[data-test=bots-have-to-learn]').exists()).is.false;
 
       await wrapper.findAll('[data-test=bot]')[1].setValue(true);
-      expect(wrapper.find('[data-test=bots-problem]').text()).contains('Bots are not available right now.');
-      expect(wrapper.vm.hasBlockingValidationErrors).is.true;
+      expect(wrapper.find('[data-test=bots-have-to-learn]').text()).contains('may play badly in places');
+      wrapper.vm.expansions.tournament = false;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.hasBlockingValidationErrors).is.false;
     } finally {
       global.fetch = originalFetch;
     }

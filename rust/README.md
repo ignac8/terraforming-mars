@@ -12,9 +12,12 @@ The code here has the same licence as the rest of the repository, see `LICENSE`.
 ## A test or the log says that the bot doesn't know a card or rule any more
 
 `tests/bot/RustRules.spec.ts` compares the two sides, and it fails after a change of a card or rule that these games use. The build of the Docker
-image does the same with `npm run bot:check` and writes what differs to `build/bot-rules.json`. The server reads that when it starts. If anything
-differs, there are no new games with bots, the log says what it is, and `bot_rules_differences` in the metrics is more than 0. Everything else goes
-on. The same happens when a bot meets something in a running game that it doesn't know. What to do:
+image does the same with `npm run bot:check`, for 5 minutes at most (`BOT_CHECK_MINUTES`), and writes what differs to `build/bot-rules.json`. The
+server reads that when it starts. Bots can still play, but the form for a new game warns that they may play badly in places, the log says what
+differs, and `bot_rules_differences` in the metrics is more than 0 (-1: not compared). A bot that meets something unknown in a running game does the
+same. A card of which only the code has changed, not what it declares, is just a line in the log and counted in `bot_cards_rewritten`.
+
+What to do:
 
 1. Install [rustup](https://rustup.rs). `rust-toolchain.toml` names the compiler, it comes by itself.
 2. In the main folder, `npm run bot:cards` reads all that cards declare (costs, tags, requirements, `behavior`, `action`, points) and the boards from

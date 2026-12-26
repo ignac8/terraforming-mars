@@ -1,39 +1,68 @@
 // Compares the cards and rules of the game with those of the Rust bot and writes what differs to build/bot-rules.json, where the server reads it.
-// The build of the Docker image runs it. It never fails: without bots the game is still fine.
+// The build of the Docker image runs it, maybe on the same small computer as the server. So it goes last, ends after some minutes, and never
+// fails: the server only warns then.
 import {spawnSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
+import {setPriority} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
-const MINUTES = 5;
+const MINUTES = Number(process.env.BOT_CHECK_MINUTES || 5);
+const end = Date.now() + MINUTES * 60_000;
 
-/** What a script says that differs, or undefined when it took too long. */
-function run(script, setting) {
+/** There was no time or no memory for all of it. That says nothing about the rules. */
+class NotCompared extends Error {}
+/** The two sides differ. */
+class Different extends Error {
+  constructor(lines) {
+    super(lines.join('\n'));
+    this.lines = lines;
+  }
+}
+
+/** What a script prints, line by line. */
+function run(script, ...settings) {
   const tsx = createRequire(import.meta.url).resolve('tsx/cli');
-  const {status, error, stdout, stderr} = spawnSync(process.execPath, [tsx, join('rust', 'ts', script), setting],
-    {cwd: root, encoding: 'utf8', maxBuffer: 1e8, timeout: MINUTES * 60_000, killSignal: 'SIGKILL'});
-  if (error?.code === 'ETIMEDOUT') {
-    return undefined;
+  const {status, stdout, stderr, error} = spawnSync(process.execPath, [tsx, join('rust', 'ts', script), ...settings],
+    {cwd: root, encoding: 'utf8', maxBuffer: 1e8, timeout: Math.max(1, end - Date.now()), killSignal: 'SIGKILL'});
+  // Without a status something has ended it: this limit, or the computer when it has no more memory. tsx gives 128 and more for its own child.
+  if (status === null || status > 128 || Date.now() >= end) {
+    throw new NotCompared(`${script} was ended${Date.now() >= end ? ` after ${MINUTES} minutes` : ''}: ${error ?? stderr.slice(-300)}`);
   }
-  if (status === 0) {
-    return [];
+  const lines = stdout.split('\n').filter((line) => line !== '' && !/^Preload/.test(line));
+  if (status !== 0) {
+    const found = lines.filter((line) => !/^\d+ (games|of) /.test(line)).map((line) => line.slice(0, 500));
+    throw new Different(found.length > 0 ? found : [`${script}: ${error ?? stderr.slice(-1000)}`]);
   }
-  const lines = stdout.split('\n').filter((line) => line !== '' && !/^(Preload|\d+ (games|of) )/.test(line));
-  return lines.length > 0 ? lines.map((line) => line.slice(0, 500)) : [`${script}: ${error ?? stderr.slice(-1000)}`];
+  return lines;
+}
+
+/** The cards of which only the code has changed, in words. Throws when something differs. */
+function compare() {
+  const {changed, rewritten} = JSON.parse(run('cards.ts', '--check', '--json').at(-1));
+  if (changed.length > 0) {
+    throw new Different(changed.map((line) => line.slice(0, 500)));
+  }
+  for (const settings of JSON.parse(readFileSync(join(here, 'games.json'), 'utf8'))) {
+    run('record.ts', JSON.stringify(settings));
+  }
+  // The original project often writes cards in another way without changing what they do
+  return Object.entries(rewritten).map(([name, methods]) => `${name}: its code has changed (${methods.join(', ')}). The games of the comparison went the same`);
 }
 
 let result;
 try {
-  const games = JSON.parse(readFileSync(join(here, 'games.json'), 'utf8'));
-  const found = [run('cards.ts', '--check'), ...games.map((settings) => run('record.ts', JSON.stringify(settings)))];
-  const differences = found.flatMap((lines) => lines ?? []);
-  // What has been found counts, also when something else took too long
-  result = differences.length > 0 || !found.includes(undefined) ? {differences} : {};
+  setPriority(19);
 } catch (e) {
-  result = {differences: [String(e)]};
+  console.warn(String(e));
+}
+try {
+  result = {differences: [], rewritten: compare()};
+} catch (e) {
+  result = e instanceof NotCompared ? {notCompared: e.message} : {differences: e instanceof Different ? e.lines : [String(e)]};
 }
 try {
   mkdirSync(join(root, 'build'), {recursive: true});
@@ -41,6 +70,6 @@ try {
 } catch (e) {
   console.error(e);
 }
-console.log(result.differences === undefined ? `The rules of the bot could not be compared within ${MINUTES} minutes.` :
-  result.differences.length === 0 ? 'The bot has the cards and rules of the game.' :
+console.log(result.notCompared !== undefined ? `The rules of the bot were not compared: ${result.notCompared}` :
+  result.differences.length === 0 ? ['The bot has the cards and rules of the game.', ...result.rewritten].join('\n') :
     `THE BOT DOESN'T HAVE THE CARDS AND RULES OF THE GAME ANY MORE, see rust/README.md:\n${result.differences.join('\n')}`);
