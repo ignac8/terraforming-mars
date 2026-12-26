@@ -129,6 +129,7 @@ export class BotRunner {
     if (input === undefined) {
       return true;
     }
+    const start = performance.now();
     let reported = this.failures.has(game);
     let reason: string | undefined;
     const report = (way: Way, e: unknown) => {
@@ -151,7 +152,7 @@ export class BotRunner {
         turn.remember(memory);
         player.process(this.words.response(player, input, answer));
         turn.answered(answer);
-        this.answers.taken(way, player, input, reason);
+        this.answers.taken(way, player, input, performance.now() - start, reason);
         return true;
       } catch (e) {
         report(way, e);
@@ -166,7 +167,7 @@ export class BotRunner {
         if (response !== undefined) {
           player.process(response);
           turn.answered(undefined);
-          this.answers.taken('plain', player, input, reason);
+          this.answers.taken('plain', player, input, performance.now() - start, reason);
           return true;
         }
       } catch (e) {

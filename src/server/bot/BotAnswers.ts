@@ -19,6 +19,12 @@ const metrics = {
     labelNames: ['way', 'reason'] as const,
     registers: [prometheus.register],
   }),
+  seconds: new prometheus.Histogram({
+    name: 'bot_answer_seconds',
+    help: 'From a question to the answer of the bot, with the wait for its thread, but without the pause before a move.',
+    buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32],
+    registers: [prometheus.register],
+  }),
 };
 
 /** What the messages of errors tell about the reason. */
@@ -44,9 +50,10 @@ export class BotAnswers {
     return reason;
   }
 
-  /** The game has taken an answer. `reason`: of the last failure before it. */
-  public taken(way: Way, player: IPlayer, input: PlayerInput, reason: string | undefined): void {
+  /** The game has taken an answer after so many milliseconds. `reason`: of the last failure before it. */
+  public taken(way: Way, player: IPlayer, input: PlayerInput, ms: number, reason: string | undefined): void {
     metrics.answers.inc({way});
+    metrics.seconds.observe(ms / 1000);
     if (way !== 'plain') {
       return;
     }
