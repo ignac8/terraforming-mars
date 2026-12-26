@@ -221,7 +221,14 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
     }
   }
   if (source !== undefined) {
-    validateBots({...source.gameOptions, boards: [source.gameOptions.boardName], players: config.players});
+    // Seats keep the corporations that they were dealt, whoever sits there now.
+    const beginner = source.players.some((player) => player.beginner);
+    validateBots({
+      ...source.gameOptions,
+      boards: [source.gameOptions.boardName],
+      initialDraft: source.gameOptions.initialDraftVariant,
+      players: config.players.map(({bot}) => ({bot, beginner: beginner && bot !== true})),
+    });
   }
   // A clone keeps the source's options, so the source decides whether the clone is incognito.
   const incognito = (source === undefined ? config.incognito : source.gameOptions.incognito) === true && config.players.length > 1;

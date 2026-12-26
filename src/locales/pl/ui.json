@@ -1185,6 +1185,10 @@
   "Bots play only with the base game and Corporate Era, without other expansions.": "Boty grają tylko w grę podstawową z Erą Korporacyjną, bez innych dodatków.",
   "Bots cannot play with World Government Terraforming.": "Boty nie potrafią grać z Działaniami Rządu Światowego.",
   "Bots cannot play with two corporations.": "Boty nie potrafią grać z dwiema korporacjami.",
+  "Bots play only when everybody chooses from 2 corporations.": "Boty grają tylko, gdy każdy wybiera z 2 korporacji.",
+  "Bots cannot play when a player has the beginner corporation.": "Boty nie potrafią grać, gdy ktoś ma korporację dla początkujących.",
+  "Bots cannot play in fast mode.": "Boty nie potrafią grać w trybie szybkim.",
+  "Bots cannot play with randomized board tiles.": "Boty nie potrafią grać z losowym rozłożeniem pól na planszy.",
   "Bots play only with the milestones and awards of the board.": "Boty grają tylko z tytułami i nagrodami planszy.",
   "Bots cannot play with a custom list of corporations or with added cards.": "Boty nie potrafią grać z własną listą korporacji ani z dodanymi kartami."
 }

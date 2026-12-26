@@ -128,8 +128,9 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
 
 /** The parts of a game's setup that decide whether bots can play it. */
 export type BotSetup =
-  Pick<NewGameConfig, 'expansions' | 'boards' | 'solarPhaseOption' | 'twoCorpsVariant' | 'randomMA' | 'customCorporationsList' | 'includedCards'> &
-  {players: ReadonlyArray<Pick<NewPlayerModel, 'bot'>>};
+  Pick<NewGameConfig, 'expansions' | 'boards' | 'shuffleMapOption' | 'solarPhaseOption' | 'twoCorpsVariant' | 'startingCorporations' | 'randomMA' |
+    'customCorporationsList' | 'includedCards' | 'initialDraft' | 'fastModeOption'> &
+  {players: ReadonlyArray<Pick<NewPlayerModel, 'bot' | 'beginner'>>};
 
 const BOT_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 const BOT_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
@@ -164,11 +165,24 @@ export function whyBotsCannotPlay(setup: BotSetup): string {
   if (!setup.expansions?.corpera || EXPANSIONS.some((expansion) => setup.expansions[expansion] && !BOT_EXPANSIONS.includes(expansion))) {
     return 'Bots play only with the base game and Corporate Era, without other expansions.';
   }
+  if (setup.shuffleMapOption) {
+    return 'Bots cannot play with randomized board tiles.';
+  }
   if (setup.solarPhaseOption) {
     return 'Bots cannot play with World Government Terraforming.';
   }
   if (setup.twoCorpsVariant) {
     return 'Bots cannot play with two corporations.';
+  }
+  if (Number(setup.startingCorporations) !== constants.CORPORATION_CARDS_DEALT_PER_PLAYER) {
+    return 'Bots play only when everybody chooses from 2 corporations.';
+  }
+  // Nobody gets the beginner corporation in a game with an initial draft, and a bot never does.
+  if (!setup.initialDraft && setup.players.some((player) => player.beginner && !player.bot)) {
+    return 'Bots cannot play when a player has the beginner corporation.';
+  }
+  if (setup.fastModeOption) {
+    return 'Bots cannot play in fast mode.';
   }
   if (setup.randomMA !== RandomMAOptionType.NONE) {
     return 'Bots play only with the milestones and awards of the board.';
