@@ -1,0 +1,277 @@
+//! States, questions and answers in words, as the game's side writes and reads them too (`BotWords.ts` there).
+
+use std::fmt::Write as _;
+
+use crate::data::{STANDARD_PROJECTS, card};
+use crate::def::*;
+use crate::jobs::*;
+use crate::rng::Rng;
+use crate::state::*;
+
+pub(crate) fn join<T: std::fmt::Display>(items: impl IntoIterator<Item = T>, between: &str) -> String {
+    let mut text = String::new();
+    for item in items {
+        if !text.is_empty() {
+            text.push_str(between);
+        }
+        let _ = write!(text, "{item}");
+    }
+    text
+}
+
+pub(crate) fn ids(cards: impl Iterator<Item = Card>) -> String {
+    join(cards.map(|card| card.0), ",")
+}
+
+pub(crate) fn or_dash(card: Card) -> String {
+    if card == Card::NONE { "-".into() } else { card.0.to_string() }
+}
+
+pub(crate) fn pile(cards: &[Card]) -> String {
+    let hash = cards.iter().fold(0x811c9dc5u32, |hash, card| (hash ^ card.0 as u32).wrapping_mul(16777619));
+    format!("{}:{hash:x}:{}", cards.len(), ids(cards[cards.len().saturating_sub(3)..].iter().copied()))
+}
+
+impl Game {
+    /// The whole state in words, or only what can be seen from a seat: other cards are counted then.
+    pub fn describe(&self, seat: Option<P>) -> String {
+        let phase = match self.phase {
+            Phase::Research => "research",
+            Phase::Drafting => "drafting",
+            Phase::InitialDrafting => "initial_drafting",
+            Phase::Action => "action",
+            Phase::Production => "production",
+            Phase::Between => "intergeneration",
+            Phase::End => "end",
+        };
+        let seats = |set: u8| join(self.seats().map(|p| set >> p & 1), "");
+        let goals = |goals: &[(u8, u8)]| join(goals.iter().map(|(which, by)| format!("{which}:{by}")), ",");
+        let mut text = format!(
+            "phase={phase} generation={} temperature={} oxygen={} first={} active={} passed={}",
+            self.generation,
+            self.temperature,
+            self.oxygen,
+            self.first,
+            self.active,
+            seats(self.passed)
+        );
+        let mut add = |name: &str, value: String| {
+            let _ = write!(text, " {name}={value}");
+        };
+        if seat.is_none() {
+            add("done", seats(self.done));
+            add("researched", seats(self.researched));
+        } else {
+            add("asked", seats(self.asked()));
+        }
+        add("draft", format!("{},{}", self.draft_round, self.initial_draft));
+        if seat.is_none() {
+            add("placers", join(self.placer.into_iter().chain(self.waiting_placers[..self.waiting_placers_count as usize].iter().copied()), ","));
+        }
+        add("milestones", goals(&self.milestones[..self.milestones_count as usize]));
+        add("awards", goals(&self.awards[..self.awards_count as usize]));
+        if seat.is_none() {
+            let rng = match self.rng {
+                Rng::Mulberry(word) => format!("{word:x}"),
+                Rng::Sfc(words) => join(words.iter().map(|word| format!("{word:x}")), ","),
+            };
+            add("rng", rng);
+            add("deck", pile(self.draw_pile()));
+            add("discards", pile(self.discard_pile()));
+            add("waiting", self.jobs_count.to_string());
+        } else {
+            add("deck", self.draw_pile().len().to_string());
+            add("discards", self.discard_pile().len().to_string());
+        }
+        let owned = self.owned.iter().fold(0, |sum, spaces| sum | spaces);
+        let tiles = bits(self.tiles | owned).map(|space| {
+            let tile = self.tile[space as usize];
+            let tile = if tile == tile::NONE { "-".into() } else { tile.to_string() };
+            let owner = self.seats().find(|&p| self.owned[p] >> space & 1 == 1).map_or("-".into(), |p| p.to_string());
+            format!("{space}:{tile}:{owner}:{}", or_dash(self.tile_card[space as usize]))
+        });
+        add("tiles", join(tiles, ";"));
+        for p in self.seats() {
+            let player = &self.players[p];
+            let mut add = |name: &str, value: String| {
+                let _ = write!(text, " {p}.{name}={value}");
+            };
+            let played = |card: Card| {
+                let shown = self.def(card).store.is_some() || seat.is_some() && matches!(card, card::MINING_AREA | card::MINING_RIGHTS);
+                format!("{}:{}", card.0, if shown { self.stored(p, card) } else { 0 })
+            };
+            let zone = |zone: Zone| if seat.is_none_or(|seat| seat == p) { ids(self.cards(zone, p)) } else { format!("#{}", self.len(zone, p)) };
+            add("stock", join(player.stock, ","));
+            add("production", join(player.production, ","));
+            add("rating", format!("{},{}", player.rating, player.raised_rating as u8));
+            add("values", format!("{},{},{},{}", player.steel_value, player.titanium_value, player.greenery_cost, player.heat_is_money as u8));
+            add("used", ids(player.used.iter()));
+            add("tags", join(&player.tags[..tag::EVENT], ","));
+            add("events", player.events.to_string());
+            add("corporation", if player.corporation == Card::NONE { "-".into() } else { played(player.corporation) });
+            if let Some(seat) = seat {
+                let offered = self.corporations(p);
+                let shown = if seat == p { ids(offered.iter().copied()) } else { format!("#{}", offered.len()) };
+                add("offered", if player.corporation == Card::NONE { shown } else { String::new() });
+            }
+            add("picked", or_dash(player.picked));
+            add("last", or_dash(player.last_played));
+            add("actions", format!("{},{}", player.actions, player.first_action as u8));
+            add("hand", zone(Zone::Hand));
+            add("table", join(self.cards(Zone::Table, p).map(played), ","));
+            add("drafted", zone(Zone::Drafted));
+            add("pack", zone(Zone::Pack));
+            add("points", self.points(p).to_string());
+        }
+        text
+    }
+
+    /// Who has to answer something, as bits.
+    pub fn asked(&self) -> u8 {
+        self.seats().filter(|&p| !matches!(self.waiting[p], Waiting::No | Waiting::DraftAgain)).fold(0, |sum, p| sum | 1 << p)
+    }
+
+    /// What a player is asked.
+    pub fn describe_question(&self, p: P) -> Option<String> {
+        Some(match self.waiting[p] {
+            Waiting::No => return None,
+            Waiting::Start => {
+                let corporations: CardSet = self.corporations(p).iter().copied().collect();
+                format!("start {} {}", ids(corporations.iter()), ids(self.cards(Zone::Drafted, p).collect::<CardSet>().iter()))
+            }
+            Waiting::Draft => format!("draft[1,1]{}", ids(self.cards(Zone::Pack, p).collect::<CardSet>().iter())),
+            Waiting::DraftAgain => format!("again[1,1]{}", ids(self.cards(Zone::Pack, p).collect::<CardSet>().iter())),
+            Waiting::FirstAction => "first 2".into(),
+            Waiting::FinalGreenery => format!("last {:x}", self.spaces_for(p, Place::Greenery, None)),
+            Waiting::Menu => self.describe_menu(p),
+            Waiting::Question(place) => {
+                let q = &self.questions[place as usize];
+                let cards = |cards: &CardSet| ids(cards.iter());
+                let players = join(bits(q.players as u64), ",");
+                match q.ask {
+                    Ask::Cards => {
+                        let kind = if matches!(q.reaction, Reaction::Research(_)) { "buy" } else { "cards" };
+                        format!("{kind}[{},{}]{}", q.least, q.most, cards(&q.cards))
+                    }
+                    Ask::Space => format!("space {:x}", q.spaces),
+                    Ask::Amount => format!("amount[{},{}]", q.least, q.most),
+                    Ask::Player => format!("player {players}"),
+                    Ask::Pay => format!("pay {},{},{}", q.most, q.steel as u8, q.titanium as u8),
+                    Ask::Options => {
+                        let choice = |choice: &Choice| match choice.pick {
+                            Pick::Nothing | Pick::OnlyCardOf(_) => "o".into(),
+                            Pick::Card | Pick::CardOf(_) => format!("cards[1,1]{}", cards(&q.cards_of(self, choice.pick))),
+                            Pick::Player => format!("player {players}"),
+                            Pick::Space => format!("space {:x}", q.spaces),
+                        };
+                        format!("or({})", join(q.choices().iter().map(choice), "|"))
+                    }
+                }
+            }
+        })
+    }
+
+    fn describe_menu(&self, p: P) -> String {
+        let menu = self.menu(p);
+        let mut parts = vec!["menu".to_string()];
+        let claim = format!("claim={}", join(bits(menu.milestones as u64), ","));
+        if menu.milestones != 0 && !self.setup.tournament {
+            parts.push(claim.clone());
+        }
+        if menu.greenery != 0 {
+            parts.push(format!("greenery={:x}", menu.greenery));
+        }
+        if menu.heat {
+            parts.push("heat".into());
+        }
+        if !menu.actions.is_empty() {
+            parts.push(format!("action={}", ids(menu.actions.iter())));
+        }
+        if !menu.cards.is_empty() {
+            let hand: CardSet = self.cards(Zone::Hand, p).collect();
+            let cost = |card: Card| if menu.cards.has(card) { self.card_cost(p, card).to_string() } else { "x".into() };
+            parts.push(format!("play={}", join(hand.iter().map(|card| format!("{}:{}", card.0, cost(card))), ",")));
+        }
+        if menu.end_turn {
+            parts.push("end".into());
+        }
+        if menu.awards != 0 {
+            parts.push(format!("award={}", join(bits(menu.awards as u64), ",")));
+        }
+        let costs = STANDARD_PROJECTS
+            .iter()
+            .enumerate()
+            .map(|(i, &(project, printed))| if menu.projects >> i & 1 == 1 { self.project_cost(p, project, printed).to_string() } else { "x".into() });
+        parts.push(format!("project={}", join(costs, ",")));
+        if menu.milestones != 0 && self.setup.tournament {
+            parts.push(claim);
+        }
+        parts.push("pass".into());
+        if menu.sell {
+            parts.push(format!("sell={}", self.len(Zone::Hand, p)));
+        }
+        parts.join(" ")
+    }
+}
+
+pub(crate) fn numbers<T: std::str::FromStr>(text: &str) -> Vec<T> {
+    text.split([' ', ',']).filter_map(|number| number.parse().ok()).collect()
+}
+
+/// Writes an answer.
+pub fn describe_answer(answer: &Answer) -> String {
+    let paid = |payment: &Payment| format!("{} {} {} {} {}", payment.money, payment.steel, payment.titanium, payment.heat, payment.plants);
+    match answer {
+        Answer::Start { corporation, cards } => format!("start {} {}", corporation.0, ids(cards.iter())),
+        Answer::Greenery(space) => format!("greenery {space}"),
+        Answer::Heat => "heat".into(),
+        Answer::Action(card) => format!("action {}", card.0),
+        Answer::Play(card, payment) => format!("play {} {}", card.0, paid(payment)),
+        Answer::Milestone(which) => format!("claim {which}"),
+        Answer::Award(which) => format!("award {which}"),
+        Answer::Project(which, payment) => format!("project {which} {}", paid(payment)),
+        Answer::Sell(cards) => format!("sell {}", ids(cards.iter())),
+        Answer::EndTurn => "end".into(),
+        Answer::Pass => "pass".into(),
+        Answer::FirstAction => "first".into(),
+        Answer::Cards(cards) => format!("cards {}", ids(cards.iter())),
+        Answer::Space(space) => format!("space {space}"),
+        Answer::Amount(amount) => format!("amount {amount}"),
+        Answer::Player(player) => format!("player {player}"),
+        Answer::Pay(payment) => format!("pay {}", paid(payment)),
+        Answer::Option(which, detail) => format!("option {which} {detail}"),
+        Answer::NoGreenery => "nogreenery".into(),
+    }
+}
+
+/// Reads an answer.
+pub fn parse_answer(text: &str) -> Option<Answer> {
+    let (kind, rest) = text.split_once(' ').unwrap_or((text, ""));
+    let n: Vec<u16> = numbers(rest);
+    let at = |i: usize| n.get(i).copied();
+    let small = |i: usize| at(i).map(|number| number as u8);
+    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card as u8)).collect::<CardSet>();
+    let payment = |from: usize| Some(Payment { money: at(from)?, steel: at(from + 1)?, titanium: at(from + 2)?, heat: at(from + 3)?, plants: at(from + 4)? });
+    Some(match kind {
+        "start" => Answer::Start { corporation: Card(small(0)?), cards: cards(1) },
+        "greenery" => Answer::Greenery(small(0)?),
+        "heat" => Answer::Heat,
+        "action" => Answer::Action(Card(small(0)?)),
+        "play" => Answer::Play(Card(small(0)?), payment(1)?),
+        "claim" => Answer::Milestone(small(0)?),
+        "award" => Answer::Award(small(0)?),
+        "project" => Answer::Project(small(0)?, payment(1)?),
+        "sell" => Answer::Sell(cards(0)),
+        "end" => Answer::EndTurn,
+        "pass" => Answer::Pass,
+        "first" => Answer::FirstAction,
+        "cards" => Answer::Cards(cards(0)),
+        "space" => Answer::Space(small(0)?),
+        "amount" => Answer::Amount(at(0)?),
+        "player" => Answer::Player(small(0)?),
+        "pay" => Answer::Pay(payment(0)?),
+        "option" => Answer::Option(small(0)?, small(1)?),
+        "nogreenery" => Answer::NoGreenery,
+        _ => return None,
+    })
+}

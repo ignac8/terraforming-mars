@@ -1,0 +1,22 @@
+[workspace]
+members = ["wasm"]
+
+[package]
+name = "tm"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# Checks for overflow stay on in the tests
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

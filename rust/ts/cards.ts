@@ -1,0 +1,405 @@
+// Writes what the Rust side needs of the game's own code. With --check it only compares and says what has changed.
+//   src/data.rs                  cards, corporations, boards and standard projects
+//   src/bot/data.rs              what the bot reads and the rules don't need
+//   ts/code.json                 a number for each method of a card that is code: src/cards has the same in Rust
+//   ../src/server/bot/cards.json the names of the cards by their number
+// It stops at the first thing in the code that src/def.rs has no word for, so nothing is ever left out silently.
+import '../../tests/testing/setup';
+import {createHash} from 'crypto';
+import {readFileSync, writeFileSync} from 'fs';
+import {join} from 'path';
+import {ActionCard} from '@/server/cards/ActionCard';
+import {Behavior} from '@/server/behavior/Behavior';
+import {Card} from '@/server/cards/Card';
+import {CorporationCard, ActiveCorporationCard} from '@/server/cards/corporation/CorporationCard';
+import {BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST} from '@/server/cards/StandardCardManifests';
+import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
+import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
+import {printedCardName} from '@/common/cards/CardRebalance';
+import {GameCards} from '@/server/GameCards';
+import {GameSetup} from '@/server/GameSetup';
+import {DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
+import {BoardName} from '@/common/boards/BoardName';
+import {SpaceType} from '@/common/boards/SpaceType';
+import {SpaceBonus} from '@/common/boards/SpaceBonus';
+import {SeededRandom} from '@/common/utils/Random';
+import {milestoneManifest} from '@/server/milestones/Milestones';
+import {awardManifest} from '@/server/awards/Awards';
+import {newCard} from '@/server/createCard';
+
+const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
+const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
+const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter'};
+const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic'};
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+
+function fail(where: string, what: unknown): never {
+  throw new Error(`${where}: no word in src/def.rs for ${JSON.stringify(what)}`);
+}
+
+/** Checks that `object` has no other keys than `known`. */
+function only(where: string, object: object, known: ReadonlyArray<string>) {
+  const others = Object.entries(object).filter(([key, value]) => value !== undefined && !known.includes(key));
+  if (others.length > 0) {
+    fail(where, Object.fromEntries(others));
+  }
+}
+
+function word(where: string, table: Record<string, string>, key: string): string {
+  return table[key] ?? fail(where, key);
+}
+
+function index(where: string, list: ReadonlyArray<string>, key: string): number {
+  const at = list.indexOf(key);
+  return at === -1 ? fail(where, key) : at;
+}
+
+/** Only the fields that differ from `NONE` of the type. */
+function struct(type: string, fields: Array<[string, unknown, unknown?]>): string {
+  const set = fields.filter(([, value, none]) => value !== undefined && value !== none).map(([name, value]) => `${name}: ${value}`);
+  return `${type} { ${[...set, `..${type}::NONE`].join(', ')} }`;
+}
+
+function counter(where: string, c: any): string {
+  only(where, c, ['tag', 'cities', 'greeneries', 'oceans', 'resourcesHere', 'nextToThis', 'all', 'others', 'eventsPlayed', 'each', 'per']);
+  const tags: Array<string> = c.tag === undefined ? [] : Array.isArray(c.tag) ? c.tag : [c.tag];
+  if (Array.isArray(c.tag) && tags.length < 2) {
+    fail(where, c);
+  }
+  return struct('Counter', [
+    ['tags', tags.reduce((sum, tag) => sum | 1 << index(where, TAGS, tag), 0), 0],
+    ['cities', c.cities && `Some(Where::${word(where, {onmars: 'OnMars', offmars: 'OffMars', everywhere: 'Everywhere'}, c.cities.where ?? 'everywhere')})`],
+    ['greeneries', c.greeneries !== undefined, false],
+    ['oceans', c.oceans !== undefined, false],
+    ['here', c.resourcesHere !== undefined, false],
+    ['events', c.eventsPlayed !== undefined, false],
+    ['next_to_this', c.nextToThis !== undefined, false],
+    ['all', c.all === undefined ? undefined : `Some(${c.all})`],
+    ['others', c.others === true, false],
+    ['each', c.each ?? 1, 1],
+    ['per', c.per ?? 1, 1],
+  ]);
+}
+
+function count(where: string, c: any): string {
+  return typeof c === 'number' ? `N(${c})` : `Of(&${counter(where, c)})`;
+}
+
+function counts(where: string, units: any): string | undefined {
+  if (units === undefined) {
+    return undefined;
+  }
+  only(where, units, RESOURCES);
+  return `Some([${RESOURCES.map((unit) => count(where, units[unit] ?? 0)).join(', ')}])`;
+}
+
+function behavior(where: string, b: Behavior & {title?: string, text?: string}): string {
+  only(where, b, ['title', 'text', 'or', 'spend', 'production', 'stock', 'addResources', 'addResourcesToAnyCard', 'removeResourcesFromAnyCard', 'decreaseAnyProduction',
+    'removeAnyPlants', 'tr', 'global', 'city', 'greenery', 'ocean', 'tile', 'titaniumValue', 'steelValue', 'drawCard', 'greeneryDiscount']);
+  const spend = b.spend as Record<string, any> | undefined;
+  if (spend !== undefined) {
+    only(where, spend, [...RESOURCES, 'resourcesHere', 'canUseSteel', 'canUseTitanium']);
+  }
+  const draw = b.drawCard;
+  if (typeof draw === 'object') {
+    only(where, draw, ['count', 'keep', 'pay']);
+  }
+  const add = b.addResourcesToAnyCard === undefined ? [] : [b.addResourcesToAnyCard].flat() as Array<any>;
+  add.forEach((a) => only(where, a, ['count', 'type', 'mustHaveCard', 'min', 'robotCards', 'autoSelect']));
+  const remove = b.removeResourcesFromAnyCard;
+  if (remove !== undefined) {
+    only(where, remove, ['type', 'count', 'source']);
+  }
+  only(where, b.global ?? {}, ['temperature', 'oxygen']);
+  if ((b.global?.temperature ?? 1) < 0 || (b.global?.oxygen ?? 1) < 0) {
+    fail(where, b.global);
+  }
+  only(where, b.city ?? {}, ['space', 'on']);
+  only(where, b.ocean ?? {}, ['count', 'on']);
+  only(where, b.tile ?? {}, ['type', 'on', 'title', 'adjacencyBonus']);
+  only(where, b.or ?? {}, ['behaviors', 'autoSelect', 'title']);
+  if (b.or !== undefined && (spend !== undefined || remove !== undefined || b.or.behaviors.some((sub) => sub.or !== undefined))) {
+    fail(where, 'choices with a price or choices inside choices');
+  }
+  const place = (on: string) => `Place::${word(where, PLACES, on)}`;
+  const own = (type: string) => `Store::${word(where, CARD_RESOURCES, type)}`;
+  return struct('Behavior', [
+    ['or', b.or && `&[${b.or.behaviors.map((sub) => behavior(where, sub)).join(', ')}]`],
+    ['or_auto', b.or?.autoSelect === true, false],
+    ['spend', spend && `Some(${struct('Spend', [
+      ['units', `[${RESOURCES.map((unit) => spend[unit] ?? 0).join(', ')}]`, '[0, 0, 0, 0, 0, 0]'],
+      ['here', spend.resourcesHere ?? 0, 0],
+      ['steel_too', spend.canUseSteel === true, false],
+      ['titanium_too', spend.canUseTitanium === true, false],
+    ])})`],
+    ['production', counts(where, b.production)],
+    ['stock', counts(where, b.stock)],
+    ['add_here', b.addResources && `Some(${count(where, b.addResources)})`],
+    ['add_to_any', add.length === 0 ? undefined : `&[${add.map((a) => struct('AddTo', [
+      ['store', a.type && `Some(${own(a.type)})`],
+      ['count', count(where, a.count)],
+      ['min', a.min ?? 0, 0],
+      ['must', a.mustHaveCard === true, false],
+    ])).join(', ')}]`],
+    ['remove_from_any', remove && `Some((${own(remove.type)}, ${count(where, remove.count ?? 1)}, Whose::${word(where, {self: 'Own', opponents: 'Others', all: 'All'}, remove.source ?? 'self')}))`],
+    ['decrease_any', b.decreaseAnyProduction && `Some((${index(where, RESOURCES, b.decreaseAnyProduction.type)}, ${b.decreaseAnyProduction.count}))`],
+    ['remove_plants', b.removeAnyPlants ?? 0, 0],
+    ['tr', b.tr === undefined ? undefined : `Some(${count(where, b.tr)})`],
+    ['temperature', b.global?.temperature ?? 0, 0],
+    ['oxygen', b.global?.oxygen ?? 0, 0],
+    ['city', b.city && b.city.space === undefined ? `Some(${place(b.city.on ?? 'city')})` : undefined],
+    ['city_at', b.city?.space === undefined ? undefined : `Some(${spaceIds.indexOf(b.city.space)})`],
+    ['greenery', b.greenery && `Some(${place(b.greenery.on ?? 'greenery')})`],
+    ['oceans', b.ocean === undefined ? 0 : b.ocean.count ?? 1, 0],
+    ['ocean_on', b.ocean?.on && place(b.ocean.on), 'Place::Ocean'],
+    ['tile', b.tile && `Some((${b.tile.type}, ${place(b.tile.on)}))`],
+    ['titanium_value', b.titaniumValue ?? 0, 0],
+    ['steel_value', b.steelValue ?? 0, 0],
+    ['draw', draw === undefined ? undefined : `Some(${struct('Draw', [
+      ['count', count(where, typeof draw === 'number' ? draw : draw.count)],
+      ['keep', typeof draw === 'number' ? 0 : draw.keep ?? 0, 0],
+      ['pay', typeof draw === 'number' ? false : draw.pay === true, false],
+    ])})`],
+    ['greenery_discount', b.greeneryDiscount ?? 0, 0],
+  ]);
+}
+
+function requirement(where: string, r: any): string {
+  only(where, r, ['tag', 'oceans', 'oxygen', 'temperature', 'greeneries', 'cities', 'production', 'count', 'max', 'all', 'text', 'nextTo']);
+  const kinds: Array<[string, string]> = [['oceans', 'Oceans'], ['oxygen', 'Oxygen'], ['temperature', 'Temperature'], ['greeneries', 'Greeneries'], ['cities', 'Cities']];
+  const kind = r.tag !== undefined ? `Tag(${index(where, TAGS, r.tag)})` : r.production !== undefined ? `Production(${index(where, RESOURCES, r.production)})` :
+    kinds.find(([key]) => r[key] !== undefined)?.[1] ?? fail(where, r);
+  return `Requirement { kind: Needs::${kind}, count: ${r.count ?? 1}, max: ${r.max === true}, all: ${r.all === true} }`;
+}
+
+const BORING = new Set<object>([Card.prototype, ActionCard.prototype, CorporationCard.prototype, ActiveCorporationCard.prototype, Object.prototype]);
+/** The methods that the card's own class or a class between it and `Card` defines: effects that are code. Each with a number made of its code. */
+function code(card: object): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (let level = Object.getPrototypeOf(card); !BORING.has(level); level = Object.getPrototypeOf(level)) {
+    for (const [name, {value, get}] of Object.entries(Object.getOwnPropertyDescriptors(level))) {
+      if (!['constructor', 'name', 'cost'].includes(name)) {
+        // How it is written doesn't matter
+        const text = String(value ?? get).replace(/__name\(|[\s'"`;,(){}]/g, '');
+        found[name] ??= createHash('sha1').update(text).digest('hex').slice(0, 8);
+      }
+    }
+  }
+  return found;
+}
+
+const coded: Record<string, Record<string, string>> = {};
+function definition(name: string): string {
+  const card = newCard(name as any) as any;
+  const p = card.properties;
+  only(name, p, ['adjacencyBonus', 'action', 'behavior', 'cardDiscount', 'type', 'cost', 'initialActionText', 'firstAction', 'globalParameterRequirementBonus', 'metadata',
+    'requirements', 'compiledRequirements', 'name', 'resourceType', 'protectedResources', 'startingMegaCredits', 'tags', 'tr', 'victoryPoints', 'reserveUnits', 'tilesBuilt']);
+  only(name, p.globalParameterRequirementBonus ?? {}, ['steps', 'nextCardOnly']);
+  only(name, Object.fromEntries(Object.entries(p.reserveUnits ?? {}).filter(([, amount]) => amount !== 0)), ['heat']);
+  const own = code(card);
+  const isCoded = Object.keys(own).length > 0;
+  if (isCoded) {
+    coded[name] = own;
+  }
+  const vp = p.victoryPoints;
+  const discounts = p.cardDiscount === undefined ? [] : [p.cardDiscount].flat();
+  discounts.forEach((d: any) => only(name, d, ['tag', 'amount', 'per']));
+  return struct('Def', [
+    ['name', JSON.stringify(name)],
+    ['cost', card.cost, 0],
+    ['kind', `Kind::${word(name, {event: 'Event', active: 'Active', automated: 'Automated', corporation: 'Corporation'}, card.type)}`],
+    ['tags', `[${TAGS.map((tag) => card.tags.filter((t: string) => t === tag).length).join(', ')}]`],
+    ['requirements', p.requirements.length === 0 ? undefined : `&[${p.requirements.map((r: any) => requirement(name, r)).join(', ')}]`],
+    ['behavior', p.behavior && `Some(&${behavior(name, p.behavior)})`],
+    ['action', p.action && `Some(&${behavior(name, p.action)})`],
+    ['first', p.firstAction && `Some(&${behavior(name, p.firstAction)})`],
+    ['points', vp === undefined || vp === 0 ? undefined : vp === 'special' ? 'Points::Code' : typeof vp === 'number' ? `Points::N(${vp})` : `Points::Of(&${counter(name, vp)})`],
+    ['store', p.resourceType && `Some(Store::${word(name, CARD_RESOURCES, p.resourceType)})`],
+    ['protected', p.protectedResources === true, false],
+    ['discounts', discounts.length === 0 ? undefined : `&[${discounts.map((d: any) =>
+      `Discount { tag: ${d.tag === undefined ? 'None' : `Some(${index(name, TAGS, d.tag)})`}, amount: ${d.amount}, once: ${d.per === 'card'} }`).join(', ')}]`],
+    ['easier', p.globalParameterRequirementBonus?.steps ?? 0, 0],
+    ['easier_next_only', p.globalParameterRequirementBonus?.nextCardOnly === true, false],
+    ['reserved_heat', p.reserveUnits?.heat ?? 0, 0],
+    ['start_money', p.startingMegaCredits ?? 0, 0],
+    ['coded', isCoded, false],
+  ]);
+}
+
+const options = (tournament: boolean, boardName = BoardName.THARSIS): GameOptions => ({
+  ...DEFAULT_GAME_OPTIONS, boardName, expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament},
+});
+const spaceIds = GameSetup.newBoard(options(false), new SeededRandom(0)).spaces.map((space) => space.id as string);
+
+const projects = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST].flatMap((manifest) => Object.keys(manifest.projectCards));
+const printed = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST].flatMap((manifest) => Object.keys(manifest.corporationCards)).filter((name) => name !== 'Beginner Corporation');
+const tournament = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
+const names = [...projects, ...printed, ...tournament];
+
+// The decks before shuffling have to be in the order of our numbers
+for (const mode of [false, true]) {
+  const cards = new GameCards(options(mode));
+  const same = (a: Array<string>, b: Array<string>) => a.join() === b.join() || fail('decks', a.find((name, i) => b[i] !== name));
+  same(cards.getProjectCards().map((card) => card.name), projects);
+  same(cards.getCorporationCards().map((card) => card.name), mode ? [...printed, ...tournament] : printed);
+}
+
+function board(name: BoardName): string {
+  const b = GameSetup.newBoard(options(false, name), new SeededRandom(0));
+  const mask = (test: (space: any) => boolean) => '0x' + b.spaces.reduce((sum, space, i) => test(space) ? sum | 1n << BigInt(i) : sum, 0n).toString(16);
+  if (new Set(b.spaces.map((space) => (b as any).spaceCosts(space).megacredits)).size > 2) {
+    fail(name, 'spaces with different costs');
+  }
+  const types = new Set([SpaceType.LAND, SpaceType.OCEAN, SpaceType.COLONY]);
+  const known: Array<SpaceBonus> = [SpaceBonus.STEEL, SpaceBonus.TITANIUM, SpaceBonus.PLANT, SpaceBonus.HEAT, SpaceBonus.DRAW_CARD, SpaceBonus.OCEAN];
+  for (const space of b.spaces) {
+    if (!types.has(space.spaceType) || space.bonus.some((bonus) => !known.includes(bonus))) {
+      fail(name, space);
+    }
+  }
+  return `Board {
+        name: ${JSON.stringify(name)},
+        land: ${mask((space) => space.spaceType === SpaceType.LAND)},
+        ocean: ${mask((space) => space.spaceType === SpaceType.OCEAN)},
+        colony: ${mask((space) => space.spaceType === SpaceType.COLONY)},
+        volcanic: ${mask((space) => space.volcanic === true)},
+        south: ${mask((space) => space.y > b.equatorRow)},
+        bottom: ${mask((space) => space.y >= b.bottomRow - 1)},
+        noctis: ${b.noctisCitySpaceId === undefined ? 'None' : `Some(${spaceIds.indexOf(b.noctisCitySpaceId)})`},
+        costly: ${mask((space) => (b as any).spaceCosts(space).megacredits > 0)},
+        cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
+        bonus: [${b.spaces.map((space) => `[${known.map((bonus) => space.bonus.filter((s) => s === bonus).length).join(', ')}]`).join(', ')}],
+        next: [${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}],
+        milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${m.replaceAll(' ', '')}`).join(', ')}],
+        awards: [${awardManifest.boards[name].map((a) => `Award::${a.replaceAll(' ', '')}`).join(', ')}],
+    }`;
+}
+
+function standardProjects(): string {
+  const wanted: Record<string, string> = {'Power Plant:SP': 'PowerPlant', 'Asteroid:SP': 'Asteroid', 'Aquifer': 'Aquifer', 'Greenery': 'Greenery', 'City': 'City'};
+  // As Game.computeStandardProjects does
+  const cards = new GameCards(options(false)).getStandardProjects().filter((card) => card.name in wanted).toSorted((a, b) => a.cost - b.cost);
+  return cards.map((card) => `(Project::${wanted[card.name]}, ${card.cost})`).join(', ');
+}
+
+const rows = [...names, ...REBALANCED_CARDS.map((card) => card.name)];
+const levels = [0, 1, 2, 3].map((level) => names.map((name, i) => {
+  const at = REBALANCED_CARDS.findIndex((card) => printedCardName(card.name) === name && card.level <= level);
+  return at === -1 ? i : names.length + at;
+}));
+const cards = new GameCards(options(false));
+const tagsInGame = new Set([cards.getProjectCards(), cards.getCorporationCards(), cards.getPreludeCards(), cards.getCeoCards()].flat().flatMap((card) => card.tags).filter((tag) => tag !== 'wild' && tag !== 'event' && tag !== 'clone')).size;
+const preludes = cards.getPreludeCards().map((card) => card.name as string);
+const constant = (name: string) => name.normalize('NFD').replace(/['.]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/_$/, '').toUpperCase();
+
+const data = `// Made by ts/cards.ts from the code of the game. Don't edit it.
+#![cfg_attr(rustfmt, rustfmt_skip)]
+use crate::def::{Count::*, *};
+
+pub const PROJECTS: usize = ${projects.length};
+pub const PRINTED_CORPORATIONS: usize = ${printed.length};
+pub const TOURNAMENT_CORPORATIONS: usize = ${tournament.length};
+/// Cards of decks that these games shuffle but never use. Each takes one random number.
+pub const OTHER_SHUFFLED: usize = ${preludes.length + cards.getCeoCards().length + (preludes.includes('By-Election') && preludes.includes('The New Space Race') ? 1 : 0)};
+/// Kinds of tags on the cards of the decks, without wild and event tags.
+pub const TAGS_IN_GAME: i16 = ${tagsInGame};
+pub const STANDARD_PROJECTS: [(Project, u8); 5] = [${standardProjects()}];
+
+/// The number of each card, the same for a printed card and its changed copies.
+pub mod card {
+    use crate::def::Card;
+${names.map((name, i) => `    pub const ${constant(name)}: Card = Card(${i});`).join('\n')}
+}
+
+/// Every printed card and corporation by its number, then the changed copies.
+pub static DEFS: [Def; ${rows.length}] = [
+${rows.map((name) => `    ${definition(name)},`).join('\n')}
+];
+
+/// Which row of \`DEFS\` a card has in a game with card rebalance 0 to 3.
+pub static ROWS: [[u16; ${names.length}]; 4] = [
+${levels.map((level) => `    [${level.join(', ')}],`).join('\n')}
+];
+
+pub static BOARDS: [Board; ${BOARDS.length}] = [
+    ${BOARDS.map(board).join(',\n    ')},
+];
+`;
+const BONUSES = [SpaceBonus.STEEL, SpaceBonus.TITANIUM, SpaceBonus.PLANT, SpaceBonus.HEAT, SpaceBonus.DRAW_CARD, SpaceBonus.OCEAN];
+const titles: Array<string> = [];
+/** An option by its title: the same number for the same words, and what the bot thinks of it if the title is all it knows. */
+function option(title: string): string {
+  if (!titles.includes(title)) {
+    titles.push(title);
+  }
+  const plants = /^Gain (\d+) plants?$/.exec(title)?.[1] ?? (title === 'Gain plant' ? 1 : undefined);
+  const special = /^(skip|do nothing|do not|don't|don’t)/i.test(title) || /^(Steal|Remove a science|Add a science|Increase your energy production 1 step$|Spend 3 M€ to draw|Remove 2 microbes on this)/.test(title);
+  if (special || plants !== undefined) {
+    throw new Error('the bot has a rule for the option ' + title + ', which src/bot/choose.rs has to know');
+  }
+  return `(${titles.indexOf(title)}, ${title.startsWith('Add ') ? '0.1' : '1.0'})`;
+}
+
+const extras = rows.map((name) => {
+  const card = newCard(name as any) as any;
+  const branches = (behavior: any) => `&[${(behavior?.or?.behaviors ?? []).map((one: any) => option(one.title)).join(', ')}]`;
+  return `    Extra { tags: &[${card.tags.map((tag: string) => TAGS.indexOf(tag)).join(', ')}], play: ${branches(card.behavior)}, action: ${branches(card.properties.action)} }, // ${name}`;
+});
+const bonuses = BOARDS.map((name) => {
+  const {spaces} = GameSetup.newBoard(options(false, name), new SeededRandom(0));
+  return `    [${spaces.map((space) => `&[${space.bonus.map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}],`;
+});
+
+const botData = `// Made by ts/cards.ts from the code of the game. Don't edit it.
+#![cfg_attr(rustfmt, rustfmt_skip)]
+use crate::def::SPACES;
+
+pub struct Extra {
+    /// The tags in the order of the card. Sums of numbers with many digits depend on it.
+    pub tags: &'static [u8],
+    /// The options of \`behavior\` and \`action\`: a number for the title, and what an option with this title is worth if it isn't one of the last card.
+    pub play: &'static [(u8, f64)],
+    pub action: &'static [(u8, f64)],
+}
+
+/// By the rows of \`data::DEFS\`.
+pub static EXTRAS: [Extra; ${rows.length}] = [
+${extras.join('\n')}
+];
+
+/// What each space gives, in the order of the game's lists.
+pub static BONUSES: [[&[u8]; SPACES]; 3] = [
+${bonuses.join('\n')}
+];
+`;
+
+const files: Record<string, string> = {
+  '../src/data.rs': data,
+  '../src/bot/data.rs': botData,
+  'code.json': JSON.stringify(coded, null, 1) + '\n',
+  '../../src/server/bot/cards.json': JSON.stringify(names, null, 1) + '\n',
+};
+if (!process.argv.includes('--check')) {
+  Object.entries(files).forEach(([file, text]) => writeFileSync(join(__dirname, file), text));
+  console.log(`${names.length} cards, ${rows.length - names.length} changed copies, ${Object.keys(coded).length} with effects that are code`);
+} else {
+  const changed: Array<string> = [];
+  const before = JSON.parse(readFileSync(join(__dirname, 'code.json'), 'utf8')) as typeof coded;
+  for (const name of new Set([...Object.keys(before), ...Object.keys(coded)])) {
+    const [then, now] = [before[name] ?? {}, coded[name] ?? {}];
+    const methods = Object.keys({...then, ...now}).filter((method) => then[method] !== now[method]);
+    if (methods.length > 0) {
+      changed.push(`${name}: the code of ${methods.join(', ')}`);
+    }
+  }
+  for (const [file, text] of Object.entries(files).filter(([file]) => file !== 'code.json')) {
+    const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));
+    for (const line of text.split('\n').filter((line) => !then.has(line))) {
+      changed.push(`${/name: ("[^"]+")/.exec(line)?.[1] ?? file.replace(/^(\.\.\/)+/, '')}: now ${line.trim().slice(0, 300)}`);
+    }
+  }
+  if (changed.length > 0) {
+    console.log(changed.join('\n'));
+    process.exit(1);
+  }
+}

@@ -1,0 +1,659 @@
+//! What changes a state: resources, parameters, tiles, declared effects and the jobs that wait for their turn.
+
+use crate::cards::{Asks, code, listeners};
+use crate::def::*;
+use crate::jobs::*;
+use crate::rules::{CARD_COST, MAX_OXYGEN, MAX_TEMPERATURE};
+use crate::state::*;
+
+impl Game {
+    // Resources
+
+    /// Adds resources or takes them, as many as there are.
+    pub fn add_stock(&mut self, p: P, unit: usize, amount: i16) {
+        let stock = &mut self.players[p].stock[unit];
+        // Moss can take more plants than there are, and only a gain brings them back
+        *stock += if amount >= 0 { amount } else { amount.max(-*stock) };
+    }
+
+    pub fn add_production(&mut self, p: P, unit: usize, amount: i16) -> Done {
+        let production = &mut self.players[p].production[unit];
+        *production = (*production + amount).max(Game::lowest_production(unit));
+        for card in self.listeners_in_order(p, &listeners().production) {
+            if let Some(on_production) = code(card).on_production {
+                on_production(self, p, card, unit, amount)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Played cards that are in this set, in the order they were played.
+    fn listeners_in_order(&self, p: P, set: &CardSet) -> impl Iterator<Item = Card> + use<> {
+        let mut found = [Card::NONE; 24];
+        let mut count = 0;
+        let left = self.listening(p, set).count();
+        if left == 1 {
+            found[0] = self.listening(p, set).next().unwrap_or(Card::NONE);
+            count = 1;
+        } else if left > 1 {
+            debug_assert!(left <= found.len());
+            for card in self.table(p).filter(|&card| set.has(card)).take(found.len()) {
+                found[count] = card;
+                count += 1;
+            }
+        }
+        found.into_iter().take(count)
+    }
+
+    pub fn add_production_units(&mut self, p: P, units: &[i16; 6]) -> Done {
+        (0..6).try_for_each(|unit| self.add_production(p, unit, units[unit]))
+    }
+
+    pub fn raise_rating(&mut self, p: P, steps: i16) {
+        self.players[p].rating += steps;
+        self.players[p].raised_rating = true;
+    }
+
+    pub fn add_to_card(&mut self, p: P, card: Card, count: u8) {
+        *self.stored_mut(p, card) += count;
+    }
+
+    pub fn remove_from_card(&mut self, p: P, card: Card, count: u8) {
+        let stored = self.stored_mut(p, card);
+        *stored = stored.saturating_sub(count);
+    }
+
+    pub fn pay(&mut self, p: P, payment: &Payment) {
+        for (unit, amount) in [(MONEY, payment.money), (STEEL, payment.steel), (TITANIUM, payment.titanium), (PLANTS, payment.plants), (HEAT, payment.heat)] {
+            self.add_stock(p, unit, -(amount as i16));
+        }
+    }
+
+    /// `victim` loses resources because of somebody. With `thief` they get them.
+    pub fn attack(&mut self, victim: P, unit: usize, count: i16, thief: Option<P>) {
+        let count = count.min(self.players[victim].stock[unit]);
+        self.add_stock(victim, unit, -count);
+        if let Some(thief) = thief {
+            self.add_stock(thief, unit, count);
+        }
+    }
+
+    // Parameters
+
+    pub fn raise_temperature(&mut self, p: P, steps: u8) -> Done {
+        if self.temperature >= MAX_TEMPERATURE {
+            return Ok(());
+        }
+        let steps = (steps as i8).min((MAX_TEMPERATURE - self.temperature) / 2);
+        let (from, to) = (self.temperature, self.temperature + steps * 2);
+        self.raise_rating(p, steps as i16);
+        for bonus in [-24, -20] {
+            if from < bonus && to >= bonus {
+                self.add_production(p, HEAT, 1)?;
+            }
+        }
+        if from < 0 && to >= 0 {
+            self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing })?;
+        }
+        self.temperature = to;
+        Ok(())
+    }
+
+    pub fn raise_oxygen(&mut self, p: P, steps: u8) -> Done {
+        if self.oxygen >= MAX_OXYGEN {
+            return Ok(());
+        }
+        let steps = steps.min(MAX_OXYGEN - self.oxygen);
+        self.raise_rating(p, steps as i16);
+        if self.oxygen < 8 && self.oxygen + steps >= 8 {
+            self.raise_temperature(p, 1)?;
+        }
+        self.oxygen += steps;
+        Ok(())
+    }
+
+    // Tiles
+
+    /// `card`: the card whose tile it is, where the game remembers it. `bonuses`: whether what is printed on the space is gained.
+    pub fn add_tile(&mut self, p: P, space: u8, tile: u8, card: Card, bonuses: bool) -> Done {
+        let bit = 1u64 << space;
+        if self.unclaimed(p) & bit == 0 {
+            return Err(Refused::NoSpace);
+        }
+        let board = self.board();
+        self.tiles |= bit;
+        self.tile[space as usize] = tile;
+        self.tile_card[space as usize] = card;
+        match tile {
+            tile::OCEAN => self.oceans |= bit,
+            tile::CITY | tile::CAPITAL => self.cities |= bit,
+            tile::GREENERY => self.greeneries |= bit,
+            _ => {}
+        }
+        if tile == tile::OCEAN {
+            self.owned[p] &= !bit;
+        } else {
+            self.owned[p] |= bit;
+        }
+        if bonuses {
+            self.gain_space(p, space)?;
+        }
+        self.add_stock(p, MONEY, 2 * (board.next[space as usize] & self.oceans).count_ones() as i16);
+        for owner in self.in_order() {
+            for card in self.listeners_in_order(owner, &listeners().tile_placed) {
+                if let Some(on_tile_placed) = code(card).on_tile_placed {
+                    on_tile_placed(self, owner, card, p, space)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn gain_space(&mut self, p: P, space: u8) -> Done {
+        let bonus = &self.board().bonus[space as usize];
+        for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT)] {
+            self.add_stock(p, unit, bonus[kind] as i16);
+        }
+        if bonus[bonus::CARD] > 0 {
+            self.draw_cards(p, bonus[bonus::CARD] as usize);
+        }
+        if bonus[bonus::OCEAN] > 0 && self.can_add_ocean() {
+            self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusOcean })?;
+        }
+        Ok(())
+    }
+
+    pub fn add_ocean(&mut self, p: P, space: u8, bonuses: bool) -> Done {
+        if self.can_add_ocean() {
+            self.add_tile(p, space, tile::OCEAN, Card::NONE, bonuses)?;
+            self.raise_rating(p, 1);
+        }
+        Ok(())
+    }
+
+    pub fn add_greenery(&mut self, p: P, space: u8, bonuses: bool, oxygen: bool) -> Done {
+        self.add_tile(p, space, tile::GREENERY, Card::NONE, bonuses)?;
+        if oxygen { self.raise_oxygen(p, 1) } else { Ok(()) }
+    }
+
+    // Cards
+
+    /// The player plays a card that is paid already.
+    pub(crate) fn play_card(&mut self, p: P, card: Card) -> Done {
+        if !crate::cards::is_written(card) {
+            return Err(Refused::NotWritten(card));
+        }
+        let def = self.def(card);
+        self.players[p].last_played = card;
+        self.on_card[card.0 as usize] = 0;
+        self.add_stock(p, HEAT, -(def.reserved_heat as i16));
+        if def.behavior.is_some() {
+            self.execute(p, Part::of(card, Which::Play))?;
+        }
+        if let Some(play) = code(card).play {
+            let question = play(self, p, card)?;
+            self.ask_if_any(p, question)?;
+        }
+        self.take(Zone::Hand, p, card);
+        self.put(Zone::Table, p, card);
+        self.now_on_table(p, card)
+    }
+
+    /// Counts a card that was just put on the table and tells the others about it.
+    pub(crate) fn now_on_table(&mut self, p: P, card: Card) -> Done {
+        let def = self.def(card);
+        let player = &mut self.players[p];
+        player.played.add(card);
+        if def.kind == Kind::Event {
+            player.events += 1;
+        } else {
+            for (count, more) in player.tags.iter_mut().zip(def.tags) {
+                *count += more;
+            }
+        }
+        self.tell_card_played(p, card)
+    }
+
+    /// The player's own cards react first, then everybody's.
+    pub(crate) fn tell_card_played(&mut self, p: P, card: Card) -> Done {
+        for listener in self.listeners_in_order(p, &listeners().card_played) {
+            if let Some(on_card_played) = code(listener).on_card_played {
+                let question = on_card_played(self, p, listener, card)?;
+                self.ask_if_any(p, question)?;
+            }
+        }
+        for owner in self.in_order() {
+            for listener in self.listeners_in_order(owner, &listeners().card_played_by_any) {
+                if let Some(on_card_played) = code(listener).on_card_played_by_any {
+                    let question = on_card_played(self, owner, listener, card, p)?;
+                    self.ask_if_any(p, question)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A standard project that is paid already.
+    pub(crate) fn do_project(&mut self, p: P, project: Project) -> Done {
+        for card in self.listeners_in_order(p, &listeners().standard_project) {
+            if let Some(on_standard_project) = code(card).on_standard_project {
+                on_standard_project(self, p, card, project)?;
+            }
+        }
+        match project {
+            Project::PowerPlant => self.add_production(p, ENERGY, 1),
+            Project::Asteroid => self.raise_temperature(p, 1),
+            Project::Aquifer => self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing }),
+            Project::Greenery => self.defer(p, Act::Greenery { on: Place::Greenery, bonuses: true, then: Then::Nothing }),
+            Project::City => {
+                self.defer(p, Act::City { on: On::Place(Place::City), bonuses: true, then: Then::Nothing })?;
+                self.add_production(p, MONEY, 1)
+            }
+        }
+    }
+
+    pub(crate) fn use_action(&mut self, p: P, card: Card) -> Done {
+        if self.def(card).action.is_some() {
+            self.execute(p, Part::of(card, Which::Action))?;
+        }
+        if let Some(act) = code(card).act {
+            let question = act(self, p, card)?;
+            self.ask_if_any(p, question)?;
+        }
+        self.players[p].used.add(card);
+        Ok(())
+    }
+
+    /// Carries out declared effects. The game's `execute`.
+    pub fn execute(&mut self, p: P, part: Part) -> Done {
+        let b = self.behavior(&part)?;
+        let card = part.card;
+        if part.only_production {
+            // Robotic Workforce copies nothing else
+            let production = b.production.map_or([0; 6], |units| self.count_units(p, card, &units));
+            self.add_production_units(p, &production)?;
+            return match b.decrease_any {
+                Some((unit, count)) => self.defer(p, Act::Decrease { unit: unit as u8, count, then: Then::Nothing }),
+                None => Ok(()),
+            };
+        }
+        if !b.or.is_empty() && !part.paid && !part.removed {
+            let question =
+                (0..b.or.len()).filter(|&i| self.can_execute(p, card, &b.or[i], None)).fold(Question::options(Reaction::Or(part)), |q, i| q.option(i as u8));
+            if let ([only], true) = (question.choices(), b.or_auto) {
+                self.execute(p, Part { or: only.tag, ..part })?;
+            } else {
+                self.ask_later(p, Priority::Default, question)?;
+            }
+        }
+        if let Some(spend) = b.spend
+            && !part.paid
+        {
+            let rest = Part { paid: true, ..part };
+            if spend.units[MONEY] > 0 {
+                return self.defer(p, Act::Pay { amount: spend.units[MONEY], steel: spend.steel_too, titanium: spend.titanium_too, then: Then::Rest(rest) });
+            }
+            for unit in STEEL..=HEAT {
+                self.add_stock(p, unit, -(spend.units[unit] as i16));
+            }
+            if spend.units[HEAT] > 0 {
+                return self.execute(p, rest);
+            }
+            self.remove_from_card(p, card, spend.here);
+        }
+        if let Some((store, count, whose)) = b.remove_from_any
+            && !part.removed
+        {
+            let count = self.count_for(p, card, &count, false) as u8;
+            return self.defer(p, Act::RemoveFrom { store, count, least: count, whose, then: Then::Rest(Part { removed: true, ..part }) });
+        }
+        if let Some(production) = &b.production {
+            let units = self.count_units(p, card, production);
+            self.add_production_units(p, &units)?;
+        }
+        if let Some(stock) = &b.stock {
+            let units = self.count_units(p, card, stock);
+            (0..6).for_each(|unit| self.add_stock(p, unit, units[unit]));
+        }
+        let player = &mut self.players[p];
+        player.steel_value = player.steel_value.saturating_add_signed(b.steel_value);
+        player.titanium_value = player.titanium_value.saturating_add_signed(b.titanium_value);
+        player.greenery_cost -= b.greenery_discount;
+        if let Some(draw) = b.draw {
+            let count = self.count_for(p, card, &draw.count, false) as u8;
+            if draw.keep == 0 && !draw.pay {
+                self.draw_cards(p, count as usize);
+            } else {
+                self.defer(p, Act::Draw { count, keep: draw.keep, pay: draw.pay })?;
+            }
+        }
+        if b.temperature > 0 {
+            self.raise_temperature(p, b.temperature)?;
+        }
+        if b.oxygen > 0 {
+            self.raise_oxygen(p, b.oxygen)?;
+        }
+        if let Some(tr) = &b.tr {
+            let steps = self.count_for(p, card, tr, false);
+            self.raise_rating(p, steps);
+        }
+        if let Some(count) = &b.add_here {
+            let count = self.count_for(p, card, count, false) as u8;
+            self.defer(p, Act::AddHere { card, count })?;
+        }
+        for add in b.add_to_any {
+            let count = self.count_for(p, card, &add.count, false) as u8;
+            if count > 0 {
+                self.defer(p, Act::AddTo { store: add.store, count, min: add.min })?;
+            }
+        }
+        if let Some((unit, count)) = b.decrease_any {
+            self.defer(p, Act::Decrease { unit: unit as u8, count, then: Then::Nothing })?;
+        }
+        if b.remove_plants > 0 {
+            self.defer(p, Act::RemovePlants { count: b.remove_plants })?;
+        }
+        for _ in 0..b.oceans {
+            self.defer(p, Act::Ocean { on: b.ocean_on, bonuses: true, then: Then::Nothing })?;
+        }
+        if let Some(space) = b.city_at {
+            self.add_tile(p, space, tile::CITY, Card::NONE, true)?;
+            self.tile_card[space as usize] = card;
+        }
+        if let Some(place) = b.city {
+            self.defer(p, Act::City { on: On::Place(place), bonuses: true, then: Then::Nothing })?;
+        }
+        if let Some(on) = b.greenery {
+            self.defer(p, Act::Greenery { on, bonuses: true, then: Then::Nothing })?;
+        }
+        if let Some((tile, place)) = b.tile {
+            self.defer(p, Act::Tile { tile, card, on: On::Place(place), then: Then::Nothing })?;
+        }
+        Ok(())
+    }
+
+    // Jobs
+
+    /// Goes on after a job. `reply` holds what it chose.
+    fn then(&mut self, p: P, then: Then, reply: &Reply) -> Done {
+        match then {
+            Then::Nothing => Ok(()),
+            Then::Go(step) => {
+                let question = self.go(p, step, reply)?;
+                self.ask_if_any(p, question)
+            }
+            Then::Rest(part) => self.execute(p, part),
+            Then::Milestone(milestone) => self.claim(p, milestone),
+            Then::Keep(drawn, bought) => {
+                self.keep(p, &drawn, bought);
+                Ok(())
+            }
+            Then::BonusOcean => self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing }),
+            Then::Tiles(left, step) => self.defer(p, Act::Tiles { left, then: step }),
+        }
+    }
+
+    fn go(&mut self, p: P, step: Step, reply: &Reply) -> Asks {
+        code(step.card).go.ok_or(Refused::Broken("a step of a card without steps"))?(self, p, step, reply)
+    }
+
+    fn claim(&mut self, p: P, milestone: u8) -> Done {
+        self.milestones[self.milestones_count as usize] = (milestone, p as u8);
+        self.milestones_count += 1;
+        Ok(())
+    }
+
+    /// Cards with a bit in `chosen` go into the hand, the others are discarded.
+    fn keep(&mut self, p: P, drawn: &Drawn, chosen: u8) {
+        for (i, card) in drawn.iter().enumerate() {
+            if chosen >> i & 1 == 1 {
+                self.put(Zone::Hand, p, card);
+            } else {
+                self.discard(card);
+            }
+        }
+    }
+
+    /// Up to which number of `drawn` cards the player can keep, and from which on they have to.
+    pub(crate) fn choose(&self, p: P, drawn: Drawn, keep: u8, pay: bool, reaction: Reaction) -> Question {
+        let mut most = if keep == 0 { drawn.count } else { keep } as i16;
+        if pay {
+            most = most.min(self.spendable_money(p) / CARD_COST);
+        }
+        Question::cards(drawn.iter().collect(), if pay { 0 } else { keep as usize }, most as usize, reaction)
+    }
+
+    /// Does a job. Returns what it has to ask first.
+    pub(crate) fn run(&mut self, p: P, act: Act) -> Asks {
+        match act {
+            Act::Ask(place) => return Ok(Some(self.drop_question(place))),
+            Act::Go(step) => return self.go(p, step, &Reply::NONE),
+            Act::Pay { amount, steel, titanium, then } => {
+                let stock = &self.players[p].stock;
+                let choice = self.players[p].heat_is_money && stock[HEAT] > 0 || steel && stock[STEEL] > 0 || titanium && stock[TITANIUM] > 0;
+                if amount > 0 && choice {
+                    return Ok(Some(Question { ask: Ask::Pay, most: amount as u16, steel, titanium, reaction: Reaction::Pay(then), ..Question::NONE }));
+                }
+                if stock[MONEY] < amount as i16 {
+                    return Err(Refused::NoMoney);
+                }
+                self.add_stock(p, MONEY, -(amount as i16));
+                self.then(p, then, &Reply::NONE)?;
+            }
+            Act::Ocean { on, bonuses, then } => {
+                if self.can_add_ocean() {
+                    let spaces = if on == Place::Ocean { self.board().ocean & self.unclaimed(p) } else { self.spaces_for(p, on, None) };
+                    return Question::space(spaces, Reaction::Ocean(bonuses, then)).map(Some);
+                }
+                self.then(p, then, &Reply::NONE)?;
+            }
+            Act::City { on, bonuses, then } => match self.spaces_on(p, on) {
+                0 => self.then(p, then, &Reply::NONE)?,
+                spaces => return Question::space(spaces, Reaction::City(bonuses, then)).map(Some),
+            },
+            Act::Greenery { on, bonuses, then } => match self.spaces_for(p, on, None) {
+                0 => self.then(p, then, &Reply::NONE)?,
+                spaces => return Question::space(spaces, Reaction::Greenery(bonuses, then)).map(Some),
+            },
+            Act::Tile { tile, card, on, then } => return Question::space(self.spaces_on(p, on), Reaction::Tile(tile, card, then)).map(Some),
+            Act::Tiles { left, then } => match left.count_ones() {
+                0 => return self.go(p, then, &Reply::NONE),
+                1 => self.place_any(p, left, left, then)?,
+                _ => return Ok(Some(bits(left as u64).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
+            },
+            Act::AddTo { store, count, min } => {
+                let cards = self.cards_to_add(p, store, min);
+                match cards.len() {
+                    0 => {}
+                    1 => cards.iter().for_each(|card| self.add_to_card(p, card, count)),
+                    _ => return Ok(Some(Question::cards(cards, 1, 1, Reaction::AddTo(count)))),
+                }
+            }
+            Act::AddHere { card, count } => {
+                if self.def(card).store.is_some() {
+                    self.add_to_card(p, card, count);
+                }
+            }
+            Act::Decrease { unit, count, then } => {
+                let players = self.who_can_lose_production(unit as usize, count);
+                if players == 0 {
+                    self.then(p, then, &Reply::NONE)?;
+                } else if players.is_power_of_two() && players != 1 << p {
+                    self.decrease(p, players.trailing_zeros() as P, unit, count, then)?;
+                } else {
+                    return Ok(Some(Question::player(players, Reaction::Decrease(unit, count, then))));
+                }
+            }
+            Act::RemovePlants { count } => {
+                let mut question = Question::options(Reaction::RemovePlants(count));
+                for other in self.others(p) {
+                    if self.players[other].stock[PLANTS] > 0 && !self.is_protected(other, PLANTS) {
+                        question = question.option(other as u8);
+                    }
+                }
+                if question.choices_count == 0 {
+                    return Ok(None);
+                }
+                question = question.option(u8::MAX);
+                if self.players[p].stock[PLANTS] > 0 {
+                    question = question.option(p as u8);
+                }
+                return Ok(Some(question));
+            }
+            Act::RemoveFrom { store, count, least, whose, then } => {
+                let mut cards = CardSet::EMPTY;
+                let mut found = 0;
+                for (_, card) in self.cards_to_take_from(p, store, whose, least as i16) {
+                    cards.add(card);
+                    found += 1;
+                }
+                match (found, cards.first()) {
+                    (1, Some(card)) => self.remove_from(p, card, store, count, whose, then)?,
+                    // Without a card the rest of declared effects is lost
+                    (0, _) | (_, None) => {
+                        if let Then::Go(_) = then {
+                            self.then(p, then, &Reply::NONE)?
+                        }
+                    }
+                    _ => return Ok(Some(Question::cards(cards, 1, 1, Reaction::RemoveFrom(store, count, whose, then)))),
+                }
+            }
+            Act::Production { unit, count, then } => {
+                if count != 0 {
+                    self.add_production(p, unit as usize, count as i16)?;
+                }
+                self.then(p, then, &Reply::NONE)?;
+            }
+            Act::Stock { unit, count } => self.add_stock(p, unit as usize, count as i16),
+            Act::Draw { count, keep, pay } => {
+                let mut drawn = Drawn { cards: [Card::NONE; 4], count: 0 };
+                if count > 4 {
+                    return Err(Refused::Full);
+                }
+                self.draw_where(
+                    count as usize,
+                    |_, _| true,
+                    |_, card| {
+                        drawn.cards[drawn.count as usize] = card;
+                        drawn.count += 1;
+                    },
+                );
+                self.defer(p, Act::Choose { drawn, keep, pay })?;
+            }
+            Act::Choose { drawn, keep, pay } => return Ok(Some(self.choose(p, drawn, keep, pay, Reaction::Choose(drawn, pay)))),
+            Act::DiscardCards { count } => {
+                if self.len(Zone::Hand, p) > count as usize {
+                    return Ok(Some(Question::cards(self.cards(Zone::Hand, p).collect(), count as usize, count as usize, Reaction::DiscardCards)));
+                }
+                self.discard_from_hand(p, |_| true);
+            }
+        }
+        Ok(None)
+    }
+
+    fn spaces_on(&self, p: P, on: On) -> u64 {
+        match on {
+            On::Place(place) => self.spaces_for(p, place, None),
+            On::These([low, high]) => low as u64 | (high as u64) << 32,
+            On::Own(card) => code(card).spaces.map_or(0, |spaces| spaces(self, p, card)),
+        }
+    }
+
+    fn place_any(&mut self, p: P, left: u8, tile: u8, step: Step) -> Done {
+        let then = Then::Tiles(left & !tile, step);
+        self.defer(
+            p,
+            match tile {
+                any_order::OCEAN => Act::Ocean { on: Place::Ocean, bonuses: false, then },
+                any_order::CITY => Act::City { on: On::Place(Place::City), bonuses: false, then },
+                _ => Act::Greenery { on: Place::Greenery, bonuses: false, then },
+            },
+        )
+    }
+
+    fn decrease(&mut self, p: P, victim: P, unit: u8, count: u8, then: Then) -> Done {
+        self.add_production(victim, unit as usize, -(count as i16))?;
+        self.then(p, then, &Reply { player: victim as u8, ..Reply::NONE })
+    }
+
+    fn remove_from(&mut self, p: P, card: Card, store: Store, count: u8, whose: Whose, then: Then) -> Done {
+        let owner = self.cards_to_take_from(p, store, whose, 1).find(|&(_, other)| other == card).map(|(owner, _)| owner).ok_or(Refused::NotAllowed)?;
+        self.remove_from_card(owner, card, count);
+        self.then(p, then, &Reply { card, player: owner as u8, ..Reply::NONE })
+    }
+
+    /// Discards the cards that fit, in the order of the hand.
+    pub fn discard_from_hand(&mut self, p: P, fits: impl Fn(Card) -> bool) {
+        let mut at = self.cards(Zone::Hand, p).next();
+        while let Some(card) = at {
+            at = self.cards(Zone::Hand, p).skip_while(|&other| other != card).nth(1);
+            if fits(card) {
+                self.take(Zone::Hand, p, card);
+                self.discard(card);
+            }
+        }
+    }
+
+    /// Does what the answer to `question` asks for. The answer was checked.
+    pub(crate) fn react(&mut self, p: P, question: &Question, reply: &Reply, payment: &Payment) -> Done {
+        match question.reaction {
+            Reaction::Go(step) => {
+                let next = self.go(p, step, reply)?;
+                self.ask_if_any(p, next)
+            }
+            Reaction::Or(part) => self.execute(p, Part { or: reply.tag, ..part }),
+            Reaction::Pay(then) => {
+                self.pay(p, payment);
+                self.then(p, then, &Reply::NONE)
+            }
+            Reaction::Ocean(bonuses, then) => {
+                self.add_ocean(p, reply.space, bonuses)?;
+                self.then(p, then, reply)
+            }
+            Reaction::City(bonuses, then) => {
+                self.add_tile(p, reply.space, tile::CITY, Card::NONE, bonuses)?;
+                self.then(p, then, reply)
+            }
+            Reaction::Greenery(bonuses, then) => {
+                self.add_greenery(p, reply.space, bonuses, true)?;
+                self.then(p, then, reply)
+            }
+            Reaction::Tile(tile, card, then) => {
+                self.add_tile(p, reply.space, tile, card, true)?;
+                self.then(p, then, reply)
+            }
+            Reaction::Tiles(left, step) => self.place_any(p, left, reply.tag, step),
+            Reaction::AddTo(count) => {
+                self.add_to_card(p, reply.card, count);
+                Ok(())
+            }
+            Reaction::RemovePlants(count) => {
+                if reply.tag != u8::MAX {
+                    self.attack(reply.tag as P, PLANTS, count as i16, None);
+                }
+                Ok(())
+            }
+            Reaction::Decrease(unit, count, then) => self.decrease(p, reply.player as P, unit, count, then),
+            Reaction::RemoveFrom(store, count, whose, then) => self.remove_from(p, reply.card, store, count, whose, then),
+            Reaction::Choose(drawn, pay) => self.chosen(p, drawn, pay, &reply.cards),
+            Reaction::Research(drawn) => {
+                self.chosen(p, drawn, true, &reply.cards)?;
+                self.finish_research(p)
+            }
+            Reaction::DiscardCards => {
+                self.discard_from_hand(p, |card| reply.cards.has(card));
+                Ok(())
+            }
+        }
+    }
+
+    fn chosen(&mut self, p: P, drawn: Drawn, pay: bool, cards: &CardSet) -> Done {
+        let chosen: u8 = drawn.iter().enumerate().filter(|&(_, card)| cards.has(card)).fold(0, |sum, (i, _)| sum | 1 << i);
+        if pay && chosen != 0 {
+            let amount = chosen.count_ones() as u8 * CARD_COST as u8;
+            return self.defer(p, Act::Pay { amount, steel: false, titanium: false, then: Then::Keep(drawn, chosen) });
+        }
+        self.keep(p, &drawn, chosen);
+        Ok(())
+    }
+}

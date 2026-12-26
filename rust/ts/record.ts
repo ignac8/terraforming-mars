@@ -1,0 +1,811 @@
+// Plays games with the real game, for the comparison with the Rust rules, and writes down every question, every answer and the whole state after it.
+//   record.ts '{"first": 0, "last": 100, "bots": 0.5}'
+// `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
+// `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
+// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas that costs 6 M€.
+// `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
+// `only`: "coded" stands for all cards with effects that are code.
+//
+// The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
+//   game NUMBER PLAYERS BOARD FIRST REBALANCE TOURNAMENT DRAFT INITIAL_DRAFT RNG... : BANNED...
+//   s FIELD=VALUE ...      the state
+//   q PLAYER QUESTION      for everybody who is asked something
+//   v TEXT                 for each of them what the site would tell a bot in that seat, with tabs between the lines, read by src/told.rs
+//   w TEXT                 the same from a copy of the game that was loaded from a save just now, where the real state isn't there to compare
+//                          In half of the games nothing is remembered over a save, as if the server had started again.
+//   leak WHY               that text depends on something hidden, or an answer in words gives another response
+//   t ...                  a change from outside: a card into a hand, resources, parameters, tiles
+//   a PLAYER ANSWER        and what became of it: `yes`, `no` (refused, nothing changed) or `broken` (refused but changed, a mistake of the game)
+//   end
+import '../../tests/testing/setup';
+import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {InputResponse} from '@/common/inputs/InputResponse';
+import {Payment} from '@/common/inputs/Payment';
+import {SeededRandom, StrongRandom} from '@/common/utils/Random';
+import {TileType} from '@/common/TileType';
+import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
+import {printedCardName} from '@/common/cards/CardRebalance';
+import {Game} from '@/server/Game';
+import {applyTournamentPreset, DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
+import {AndOptions} from '@/server/inputs/AndOptions';
+import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectAmount} from '@/server/inputs/SelectAmount';
+import {SelectCard} from '@/server/inputs/SelectCard';
+import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
+import {SelectOption} from '@/server/inputs/SelectOption';
+import {SelectPayment} from '@/server/inputs/SelectPayment';
+import {SelectPlayer} from '@/server/inputs/SelectPlayer';
+import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
+import {SelectSpace} from '@/server/inputs/SelectSpace';
+import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
+import {Player} from '@/server/Player';
+import {BotTurn} from '@/server/bot/BotTurn';
+import {BotWords} from '@/server/bot/BotWords';
+import cards from '@/server/bot/cards.json';
+import {loadBot} from './bot';
+import coded from './code.json';
+import {PlayerInput} from '@/server/PlayerInput';
+import {markAsLiveServer} from '@/server/utils/server';
+
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean};
+const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
+const names: Array<string> = cards;
+const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
+const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.only);
+const PROJECTS = names.indexOf('CrediCor');
+const ids = new Map<string, number>(names.map((name, i) => [name, i]));
+REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
+const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
+const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+const COLORS = ['blue', 'red', 'green', 'yellow'] as const;
+const MOST_ANSWERS = 4000;
+const MOST_GENERATIONS = 40;
+
+console.log = () => {};
+markAsLiveServer(); // Cards needn't build their pictures
+
+let recording: Array<string> = [];
+const write = (line: string) => void recording.push(line);
+
+function id(name: string): number {
+  const found = ids.get(name);
+  if (found === undefined) {
+    throw new Error('no number for ' + name);
+  }
+  return found;
+}
+const idOf = (card: {name: string}) => id(card.name);
+const sorted = (numbers: Array<number>) => [...new Set(numbers)].sort((a, b) => a - b).join(',');
+const spaceAt = (space: {id: string}) => space.id === 'c01' ? 0 : space.id === 'c02' ? 1 : Number(space.id) - 1;
+const mask = (spaces: ReadonlyArray<{id: string}>) => spaces.reduce((sum, space) => sum | 1n << BigInt(spaceAt(space)), 0n).toString(16);
+const flag = (value: unknown) => value ? 1 : 0;
+
+/** A pile as its size, a number made of all its cards, and the last three. */
+function pile(cards: ReadonlyArray<{name: string}>): string {
+  let hash = 0x811c9dc5;
+  for (const card of cards) {
+    hash = Math.imul(hash ^ idOf(card), 16777619);
+  }
+  return `${cards.length}:${(hash >>> 0).toString(16)}:${cards.slice(-3).map(idOf).join(',')}`;
+}
+
+function stateOf(game: any): string {
+  const players: Array<any> = game.players;
+  const seat = (player: any) => players.indexOf(player);
+  const seats = (set: Set<string>) => players.map((player) => flag(set.has(player.id))).join('');
+  const {rng, board} = game;
+  const words = rng instanceof SeededRandom ? [(rng as any).current >>> 0] : [rng.a, rng.b, rng.c, rng.d].map((word: number) => word >>> 0);
+  const parts = [
+    `phase=${game.phase}`, `generation=${game.generation}`, `temperature=${game.temperature}`, `oxygen=${game.oxygenLevel}`,
+    `first=${seat(game.first)}`, `active=${seat(game.activePlayer)}`,
+    `passed=${seats(game.passedPlayers)}`, `done=${seats(game.donePlayers)}`, `researched=${seats(game.researchedPlayers)}`,
+    `draft=${game.draftRound},${game.initialDraftIteration}`,
+    `placers=${[game.tilePlacer, ...game.waitingTilePlacers].filter((player) => player !== undefined).map(seat).join(',')}`,
+    `milestones=${game.claimedMilestones.map((one: any) => `${game.milestones.findIndex((m: any) => m.name === one.milestone.name)}:${seat(one.player)}`).join(',')}`,
+    `awards=${game.fundedAwards.map((one: any) => `${game.awards.findIndex((a: any) => a.name === one.award.name)}:${seat(one.player)}`).join(',')}`,
+    `rng=${words.map((word: number) => word.toString(16)).join(',')}`,
+    `deck=${pile(game.projectDeck.drawPile)}`, `discards=${pile(game.projectDeck.discardPile)}`,
+    `waiting=${game.deferredActions.length}`,
+  ];
+  const tiles = [];
+  for (const space of board.spaces) {
+    if (space.tile !== undefined || space.player !== undefined) {
+      const {tile, player} = space;
+      tiles.push(`${spaceAt(space)}:${tile === undefined ? '-' : tile.tileType}:${player === undefined ? '-' : seat(player)}:${tile?.card === undefined ? '-' : id(tile.card)}`);
+    }
+  }
+  parts.push('tiles=' + tiles.join(';'));
+  const choosing = game.generation === 1 && game.phase === 'research';
+  players.forEach((player, p) => {
+    const add = (name: string, value: unknown) => parts.push(`${p}.${name}=${value}`);
+    const [corporation] = player.playedCards.corporations();
+    const table = player.playedCards.asArray().filter((card: any) => card !== corporation);
+    add('stock', RESOURCES.map((unit) => player.stock[unit]).join(','));
+    add('production', RESOURCES.map((unit) => player.production[unit]).join(','));
+    add('rating', `${player.terraformRating},${flag(player.hasIncreasedTerraformRatingThisGeneration)}`);
+    add('values', `${player.steelValue},${player.titaniumValue},${player.plantsNeededForGreenery},${flag(player.canUseHeatAsMegaCredits)}`);
+    add('used', sorted([...player.actionsThisGeneration].map((name) => id(name as string))));
+    add('tags', TAGS.map((tag) => player.playedCards.tags[tag]).join(','));
+    add('events', player.playedCards.eventCount);
+    add('corporation', corporation === undefined ? '-' : `${idOf(corporation)}:${corporation.resourceType === undefined ? 0 : corporation.resourceCount}`);
+    add('picked', player.pickedCorporationCard === undefined ? '-' : idOf(player.pickedCorporationCard));
+    add('last', player.lastCardPlayed === undefined ? '-' : id(player.lastCardPlayed));
+    add('actions', `${player.actionsTakenThisRound},${player.pendingInitialActions.length}`);
+    add('hand', player.cardsInHand.map(idOf).join(','));
+    add('table', table.map((card: any) => `${idOf(card)}:${card.resourceType === undefined ? 0 : card.resourceCount}`).join(','));
+    const drafted = choosing && player.pickedCorporationCard === undefined ? player.dealtProjectCards : player.draftedCards;
+    add('drafted', drafted.map(idOf).join(','));
+    add('pack', player.draftHand.map(idOf).join(','));
+    add('points', player.getVictoryPoints().total);
+  });
+  return parts.join(' ');
+}
+
+const textOf = (input: PlayerInput) => typeof input.title === 'string' ? input.title : input.title.message;
+const isMenu = (input: PlayerInput) => input instanceof OrOptions && textOf(input).startsWith('Take your ');
+
+type Kind = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'end' | 'award' | 'project' | 'tournament' | 'pass' | 'sell';
+const ORDER: ReadonlyArray<Kind> = ['claim', 'greenery', 'heat', 'action', 'play', 'end', 'award', 'project', 'tournament', 'pass', 'sell'];
+/** Which entry of the menu this is. */
+function kindOf(game: any, option: PlayerInput): Kind {
+  const text = textOf(option);
+  if (option instanceof OrOptions) {
+    return text === 'Claim a milestone' ? game.gameOptions.expansions.tournament ? 'tournament' : 'claim' : text.startsWith('Fund an award') ? 'award' : bad(option);
+  }
+  if (option instanceof SelectSpace) {
+    return 'greenery';
+  }
+  if (option instanceof SelectStandardProjectToPlay) {
+    return 'project';
+  }
+  if (option instanceof SelectProjectCardToPlay) {
+    return 'play';
+  }
+  if (option instanceof SelectCard) {
+    return text === 'Sell patents' ? 'sell' : 'action';
+  }
+  return text === 'Convert 8 heat into temperature' ? 'heat' : text === 'End Turn' ? 'end' : text === 'Pass for this generation' ? 'pass' : bad(option);
+}
+function bad(input: PlayerInput): never {
+  throw new Error(`unknown question ${input.type} ${textOf(input)}`);
+}
+
+const milestoneAt = (game: any, option: PlayerInput) => game.milestones.findIndex((milestone: any) => milestone.name === textOf(option));
+const awardAt = (game: any, option: PlayerInput) => game.awards.findIndex((award: any) => award.name === textOf(option));
+
+/** A question in the words that src/replay.rs uses too. */
+function questionOf(game: any, player: any, input: PlayerInput, inside = false): string {
+  if (input instanceof SelectInitialCards) {
+    const {corp, project} = input.inputs as any as {corp: SelectCard<any>, project: SelectCard<any>};
+    return `start ${sorted(corp.cards.map(idOf))} ${sorted(project.cards.map(idOf))}`;
+  }
+  if (isMenu(input)) {
+    const {options} = input as OrOptions;
+    const kinds = options.map((option) => kindOf(game, option));
+    if (kinds.join() !== ORDER.filter((kind) => kinds.includes(kind)).join()) {
+      throw new Error('unknown order of the menu: ' + kinds.join());
+    }
+    return 'menu ' + options.map((option, i) => {
+      const kind = kinds[i];
+      switch (kind) {
+      case 'claim':
+      case 'tournament':
+        return `claim=${(option as OrOptions).options.map((one) => milestoneAt(game, one)).join(',')}`;
+      case 'award':
+        return `award=${(option as OrOptions).options.map((one) => awardAt(game, one)).join(',')}`;
+      case 'greenery':
+        return `greenery=${mask((option as SelectSpace).spaces)}`;
+      case 'action':
+        return `action=${sorted((option as SelectCard<any>).cards.map(idOf))}`;
+      case 'play': {
+        const {cards, config} = option as SelectProjectCardToPlay;
+        const costs = cards.map((card, at) => ({at: idOf(card), text: `${idOf(card)}:${config!.enabled![at] ? player.getCardCost(card) : 'x'}`}));
+        return `play=${costs.sort((a, b) => a.at - b.at).map((one) => one.text).join(',')}`;
+      }
+      case 'project': {
+        const {cards, config} = option as SelectStandardProjectToPlay;
+        return `project=${cards.map((card, at) => config!.enabled![at] ? card.getAdjustedCost(player) : 'x').join(',')}`;
+      }
+      case 'sell':
+        return `sell=${(option as SelectCard<any>).cards.length}`;
+      default:
+        return kind;
+      }
+    }).join(' ');
+  }
+  if (input instanceof OrOptions && textOf(input.options[0]).startsWith('Take first action of')) {
+    return `first ${input.options.length}`;
+  }
+  if (input instanceof OrOptions && textOf(input) === 'Place any final greenery from plants') {
+    return `last ${mask((input.options[0] as SelectSpace).spaces)}`;
+  }
+  if (input instanceof OrOptions) {
+    return `or(${input.options.map((option) => option instanceof SelectOption ? 'o' : questionOf(game, player, option, true)).join('|')})`;
+  }
+  // An action with one thing to do can ask for it all the same: Factorum. The Rust side words it as options with one entry.
+  if (input instanceof SelectOption) {
+    return 'or(o)';
+  }
+  if (input instanceof SelectCard) {
+    const {cards, config} = input;
+    const enabled = cards.filter((_, i) => config.enabled?.[i] !== false);
+    const kind = input.optional ? 'again' : !inside && /draft/.test(game.phase) ? 'draft' : !inside && game.phase === 'research' && game.generation > 1 ? 'buy' : 'cards';
+    return `${kind}[${config.min},${config.max}]${sorted(enabled.map(idOf))}`;
+  }
+  if (input instanceof SelectSpace) {
+    return `space ${mask(input.spaces)}`;
+  }
+  if (input instanceof SelectAmount) {
+    return `amount[${input.min},${input.max}]`;
+  }
+  if (input instanceof SelectPlayer) {
+    return `player ${input.players.map((one) => game.players.indexOf(one)).sort().join(',')}`;
+  }
+  if (input instanceof SelectPayment) {
+    return `pay ${input.amount},${flag(input.paymentOptions.steel)},${flag(input.paymentOptions.titanium)}`;
+  }
+  return bad(input);
+}
+
+const paid = (payment: Payment) => [payment.megacredits, payment.steel, payment.titanium, payment.heat, payment.plants].join(' ');
+
+/** An answer in the words that src/replay.rs reads. */
+function answerOf(game: any, input: PlayerInput, response: any): string {
+  if (input instanceof SelectInitialCards) {
+    return `start ${id(response.responses[0].cards[0])} ${response.responses[1].cards.map(id).join(',')}`;
+  }
+  if (isMenu(input)) {
+    const option = (input as OrOptions).options[response.index];
+    const inner = response.response;
+    const kind = kindOf(game, option);
+    switch (kind) {
+    case 'claim':
+    case 'tournament': return `claim ${milestoneAt(game, (option as OrOptions).options[inner.index])}`;
+    case 'award': return `award ${awardAt(game, (option as OrOptions).options[inner.index])}`;
+    case 'greenery': return `greenery ${spaceAt({id: inner.spaceId})}`;
+    case 'action': return `action ${id(inner.cards[0])}`;
+    case 'play': return `play ${id(inner.card)} ${paid(inner.payment)}`;
+    case 'project': return `project ${(option as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === inner.card)} ${paid(inner.payment)}`;
+    case 'sell': return `sell ${inner.cards.map(id).join(',')}`;
+    default: return kind;
+    }
+  }
+  if (input instanceof OrOptions && textOf(input.options[0]).startsWith('Take first action of')) {
+    return response.index === 0 ? 'first' : 'pass';
+  }
+  if (input instanceof OrOptions && textOf(input) === 'Place any final greenery from plants') {
+    return response.index === 0 ? `space ${spaceAt({id: response.response.spaceId})}` : 'nogreenery';
+  }
+  if (input instanceof OrOptions) {
+    const inner = response.response;
+    const detail = inner.type === 'card' ? id(inner.cards[0]) : inner.type === 'space' ? spaceAt({id: inner.spaceId}) : inner.type === 'player' ? game.players.findIndex((p: any) => p.color === inner.player) : 0;
+    return `option ${response.index} ${detail}`;
+  }
+  switch (response.type) {
+  case 'card': return `cards ${response.cards.map(id).join(',')}`;
+  case 'space': return `space ${spaceAt({id: response.spaceId})}`;
+  case 'amount': return `amount ${response.amount}`;
+  case 'player': return `player ${game.players.findIndex((p: any) => p.color === response.player)}`;
+  case 'payment': return `pay ${paid(response.payment)}`;
+  case 'option': return 'option 0 0';
+  }
+  return bad(input);
+}
+
+/** Selected cards in the order of the question: the Rust side answers with sets. */
+function inOrder(input: PlayerInput, response: any): void {
+  if (input instanceof SelectInitialCards || input instanceof AndOptions) {
+    input.options.forEach((option, i) => inOrder(option, response.responses[i]));
+  } else if (input instanceof OrOptions) {
+    inOrder(input.options[response.index], response.response);
+  } else if (input instanceof SelectCard) {
+    const order = input.cards.map((card) => card.name as string);
+    response.cards = [...response.cards].sort((a: string, b: string) => order.indexOf(a) - order.indexOf(b));
+  }
+}
+
+const EMPTY_PAYMENT = Payment.of({});
+
+class Dice {
+  private readonly random: SeededRandom;
+  constructor(seed: number) {
+    this.random = new SeededRandom(seed);
+  }
+  chance(part: number) {
+    return this.random.next() < part;
+  }
+  below(count: number) {
+    return Math.floor(this.random.next() * count);
+  }
+  one<T>(items: ReadonlyArray<T>): T {
+    return items[this.below(items.length)];
+  }
+  some<T>(items: ReadonlyArray<T>, count: number): Array<T> {
+    const left = [...items];
+    const taken = [];
+    for (let i = 0; i < count && left.length > 0; i++) {
+      taken.push(left.splice(this.below(left.length), 1)[0]);
+    }
+    return taken;
+  }
+  weighted<T>(items: ReadonlyArray<T>, weight: (item: T) => number): T {
+    let at = this.random.next() * items.reduce((sum, item) => sum + weight(item), 0);
+    return items.find((item) => (at -= weight(item)) < 0) ?? items[items.length - 1];
+  }
+}
+
+/** Answers at random, and now and then with something that isn't allowed. */
+class RandomPlayer {
+  private readonly weights: Record<Kind, number>;
+  constructor(private readonly dice: Dice, private readonly player: any, private readonly wrong: number) {
+    const often = {claim: 6, greenery: 5, heat: 3, action: 6, play: 9, end: 0.4, award: 0.8, project: 1.5, tournament: 0.3, pass: 0.35, sell: 0.25};
+    // Everybody likes something else
+    this.weights = Object.fromEntries(Object.entries(often).map(([kind, weight]) => [kind, weight * dice.one([0.3, 1, 1, 1, 3])])) as Record<Kind, number>;
+  }
+
+  private pay(cost: number, can: {steel?: boolean, titanium?: boolean}, reservedHeat = 0): Payment {
+    const {dice, player} = this;
+    const payment = {...EMPTY_PAYMENT};
+    const kinds = [{unit: 'megacredits', value: 1, most: player.megaCredits}];
+    if (can.steel) {
+      kinds.push({unit: 'steel', value: player.getSteelValue(), most: player.steel});
+    }
+    if (can.titanium) {
+      kinds.push({unit: 'titanium', value: player.getTitaniumValue(), most: player.titanium});
+    }
+    if (player.canUseHeatAsMegaCredits) {
+      // Not below zero: Local Heat Trapping keeps 5 back, and a payment can't say -3
+      kinds.push({unit: 'heat', value: 1, most: Math.max(0, player.heat - reservedHeat)});
+    }
+    let left = cost;
+    // First some of everything, then as much as it takes
+    for (const all of [false, true]) {
+      for (const {unit, value, most} of dice.some(kinds, kinds.length)) {
+        const already = payment[unit as 'steel'];
+        const need = Math.min(most - already, Math.max(0, Math.ceil(left / value)));
+        const amount = all ? need : dice.below(need + 1);
+        payment[unit as 'steel'] += amount;
+        left -= amount * value;
+      }
+    }
+    if (dice.chance(0.03)) {
+      const {unit} = dice.one([{unit: 'megacredits'}, {unit: 'steel'}, {unit: 'titanium'}, {unit: 'plants'}, {unit: 'heat'}]);
+      payment[unit as 'steel'] += 1 + dice.below(2); // Too much, or what isn't worth anything here. Perhaps more than there is.
+    }
+    if (dice.chance(this.wrong)) {
+      const unit = dice.one(['megacredits', 'steel', 'titanium', 'heat'] as const);
+      payment[unit] = Math.max(0, payment[unit] - 1);
+    }
+    return payment;
+  }
+
+  answer(input: PlayerInput): any {
+    const {dice, player, wrong} = this;
+    if (input instanceof SelectInitialCards) {
+      const {corp, project} = input.inputs as any as {corp: SelectCard<any>, project: SelectCard<any>};
+      const corporation = dice.one(corp.cards);
+      const most = dice.chance(0.1) ? 10 : Math.min(10, Math.floor(corporation.startingMegaCredits / 3));
+      return {type: 'initialCards', responses: [{type: 'card', cards: [corporation.name]}, {type: 'card', cards: dice.some(project.cards, dice.below(most + 1)).map((card) => card.name)}]};
+    }
+    if (input instanceof OrOptions) {
+      const option = isMenu(input) ? dice.weighted(input.options, (option) => this.weightOf(option)) : dice.one(input.options);
+      return {type: 'or', index: input.options.indexOf(option), response: this.answer(option)};
+    }
+    if (input instanceof SelectOption) {
+      return {type: 'option'};
+    }
+    if (input instanceof SelectStandardProjectToPlay || input instanceof SelectProjectCardToPlay) {
+      const enabled = (input.cards as ReadonlyArray<any>).filter((_, i) => input.config?.enabled?.[i] !== false);
+      const card = dice.one(enabled.length === 0 || dice.chance(wrong) ? input.cards as ReadonlyArray<any> : enabled);
+      const project = input instanceof SelectStandardProjectToPlay;
+      const cost = project ? card.getAdjustedCost(player) : player.getCardCost(card);
+      const can = project ? {} : {steel: card.tags.includes('building'), titanium: card.tags.includes('space')};
+      const payment = this.pay(cost, can, card.reserveUnits.heat);
+      // Plants wasted in this payment are the only way for Moss to leave them below zero
+      if ((card.name === CardName.MOSS || card.name === CardName.NITROPHILIC_MOSS) && dice.chance(0.3)) {
+        payment.plants = Math.max(0, player.plants);
+      }
+      return {type: 'projectCard', card: card.name, payment};
+    }
+    if (input instanceof SelectCard) {
+      const enabled = input.cards.filter((_, i) => input.config.enabled?.[i] !== false);
+      let {min, max} = input.config;
+      if (textOf(input) === 'Sell patents') {
+        max = Math.min(max, 1 + dice.below(4));
+      }
+      max = Math.min(max, enabled.length);
+      let count = min + dice.below(Math.max(0, max - min) + 1);
+      if (max > 1 && dice.chance(wrong / 2)) {
+        count = Math.max(0, count + dice.one([-1, 1]));
+      }
+      return {type: 'card', cards: dice.some(dice.chance(wrong / 4) ? input.cards : enabled, count).map((card) => card.name)};
+    }
+    if (input instanceof SelectSpace) {
+      const space = dice.chance(wrong / 2) ? dice.one(player.game.board.spaces as ReadonlyArray<any>) : dice.one(input.spaces);
+      return {type: 'space', spaceId: space.id};
+    }
+    if (input instanceof SelectAmount) {
+      const amount = dice.chance(0.3) ? dice.one([input.min, input.max]) : input.min + dice.below(input.max - input.min + 1);
+      return {type: 'amount', amount: dice.chance(wrong) ? input.max + 1 : amount};
+    }
+    if (input instanceof SelectPlayer) {
+      return {type: 'player', player: dice.one(dice.chance(wrong) ? player.game.players as ReadonlyArray<any> : input.players).color};
+    }
+    if (input instanceof SelectPayment) {
+      return {type: 'payment', payment: this.pay(input.amount, input.paymentOptions)};
+    }
+    return bad(input);
+  }
+
+  private weightOf(option: PlayerInput): number {
+    const kind = kindOf(this.player.game, option);
+    if (kind === 'project' && !(option as SelectStandardProjectToPlay).config!.enabled!.includes(true)) {
+      return this.wrong / 10;
+    }
+    return this.weights[kind];
+  }
+}
+
+/** Changes from outside, so that rare things happen. Each is also a line for the Rust side. */
+class Tweaker {
+  constructor(private readonly dice: Dice, private readonly game: any) {}
+
+  private stock(p: number, unit: number, amount: number) {
+    this.game.players[p].stock[RESOURCES[unit]] = amount;
+    write(`t stock ${p} ${unit} ${amount}`);
+  }
+  private production(p: number, unit: number, amount: number) {
+    this.game.players[p].production[RESOURCES[unit]] = amount;
+    write(`t production ${p} ${unit} ${amount}`);
+  }
+  private hand(p: number, card: number): boolean {
+    const {drawPile} = this.game.projectDeck;
+    const at = drawPile.findIndex((one: any) => idOf(one) === card);
+    if (at === -1) {
+      return false;
+    }
+    this.game.players[p].cardsInHand.push(...drawPile.splice(at, 1));
+    write(`t hand ${p} ${card}`);
+    return true;
+  }
+  private place(tile: TileType, p: number) {
+    const {game, dice} = this;
+    const {board} = game;
+    const player = game.players[p];
+    const spaces = tile === TileType.OCEAN ? board.getAvailableSpacesForOcean(player) : board.getAvailableSpacesForType(player, tile === TileType.CITY ? 'city' : 'greenery');
+    if (spaces.length === 0 || tile === TileType.OCEAN && !game.canAddOcean()) {
+      return;
+    }
+    const space = dice.one(spaces as ReadonlyArray<any>);
+    space.tile = {tileType: tile};
+    space.player = tile === TileType.OCEAN ? undefined : player;
+    write(`t tile ${p} ${tile} ${spaceAt(space)}`);
+  }
+
+  /** For the player whose turn it is and sometimes for others. */
+  now(turn: number) {
+    const {dice, game} = this;
+    // The last free land on Hellas is the space that costs 6 M€
+    if (settings.edge && game.gameOptions.boardName === BoardName.HELLAS && dice.chance(0.5)) {
+      const name = dice.one(wanted);
+      if (this.hand(turn, id(name))) {
+        const spot = (game.board.spaces as ReadonlyArray<any>).find((space) => space.spaceType === 'land' && space.bonus.includes(5 as any));
+        const besideSpot = game.board.getAdjacentSpaces(spot).map((space: any) => space.id);
+        const cities = name === 'Urbanized Area' || name === 'Industrial Center';
+        // Sometimes all oceans are placed and nothing is free
+        const full = name === 'Artificial Lake' && dice.chance(0.5);
+        const set = (space: any, tile: TileType, p: number) => {
+          space.tile = {tileType: tile};
+          space.player = tile === TileType.OCEAN ? undefined : game.players[p];
+          write(`t tile ${p} ${tile} ${spaceAt(space)}`);
+        };
+        for (const space of game.board.spaces as ReadonlyArray<any>) {
+          if (full && space.spaceType === 'ocean' && space.tile === undefined && game.canAddOcean()) {
+            set(space, TileType.OCEAN, turn);
+          }
+          if (space.spaceType === 'land' && space.tile === undefined && space.player === undefined && (space !== spot || full)) {
+            set(space, cities && besideSpot.includes(space.id) ? TileType.CITY : TileType.GREENERY, dice.below(game.players.length));
+          }
+        }
+        const card = game.players[turn].cardsInHand.find((one: any) => idOf(one) === id(name));
+        this.stock(turn, 0, dice.below(game.players[turn].getCardCost(card) + 10));
+        this.stock(turn, 1, dice.below(12));
+        this.stock(turn, 2, 0);
+        this.production(turn, 4, 1 + dice.below(3));
+        this.production(turn, 0, dice.below(6) - 3);
+        game.temperature = Math.max(game.temperature, -6);
+        write(`t levels ${game.temperature} ${game.oxygenLevel}`);
+        return;
+      }
+    }
+    const count = game.players.length;
+    const any = () => dice.chance(0.7) ? turn : dice.below(count);
+    for (const card of dice.some(wanted, 2)) {
+      if (this.hand(turn, id(card))) {
+        this.stock(turn, 0, 60);
+      }
+    }
+    if (dice.chance(0.04)) {
+      // Nearly the last cards
+      const {drawPile, discardPile} = game.projectDeck;
+      const [drawn, discarded] = [drawPile, discardPile].map((pile) => Math.max(0, pile.length - dice.below(25)));
+      drawPile.splice(0, drawn);
+      discardPile.splice(0, discarded);
+      write(`t drop ${drawn} ${discarded}`);
+    }
+    const what = dice.below(10);
+    if (what < 4) {
+      for (let i = 0; i < 3; i++) {
+        this.hand(turn, dice.below(PROJECTS));
+      }
+      this.stock(turn, 0, 20 + dice.below(80));
+    } else if (what < 6) {
+      for (let i = 0; i < 3; i++) {
+        this.stock(any(), dice.below(6), dice.below(30));
+      }
+    } else if (what < 7) {
+      for (let i = 0; i < 3; i++) {
+        this.production(any(), dice.below(6), dice.below(8));
+      }
+      this.production(any(), 0, dice.below(8) - 5);
+    } else if (what < 8) {
+      game.temperature = Math.max(game.temperature, -30 + 2 * dice.below(20));
+      game.oxygenLevel = Math.max(game.oxygenLevel, dice.below(15));
+      write(`t levels ${game.temperature} ${game.oxygenLevel}`);
+    } else if (what < 9) {
+      for (let i = dice.below(8); i > 0; i--) {
+        this.place(dice.one([TileType.OCEAN, TileType.OCEAN, TileType.CITY, TileType.GREENERY]), dice.below(count));
+      }
+    } else {
+      const p = any();
+      const cards = game.players[p].playedCards.asArray().filter((card: any) => card.resourceType !== undefined);
+      for (const card of dice.some(cards as Array<any>, 3)) {
+        card.resourceCount = dice.below(7);
+        write(`t on ${p} ${idOf(card)} ${card.resourceCount}`);
+      }
+    }
+  }
+}
+
+/** With the fields in one order. */
+function plain(value: any): any {
+  return Array.isArray(value) ? value.map(plain) : typeof value !== 'object' ? value : Object.fromEntries(Object.keys(value).sort().map((key) => [key, plain(value[key])]));
+}
+
+/** Loads a copy of the game from a save made now and writes what each seat is told there. */
+function reload(game: any, site: BotWords): void {
+  const copy = Game.deserialize(JSON.parse(JSON.stringify(game.serialize()))) as any;
+  for (const player of copy.players as ReadonlyArray<Player>) {
+    const input = player.getWaitingFor();
+    if (input !== undefined) {
+      write('w ' + new BotTurn(site, player).ask(input).replaceAll('\n', '\t'));
+    }
+  }
+}
+
+/** What `f` gives when everything that `viewer` can't see is different. Afterwards the game is as before. */
+function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): string {
+  const undo: Array<() => void> = [];
+  const set = (object: any, key: string, value: unknown) => {
+    const old = object[key];
+    undo.push(() => object[key] = old);
+    object[key] = value;
+  };
+  const {projectDeck, rng} = game;
+  const others = game.players.filter((player: any) => player !== viewer);
+  // In its own turn a player has seen what went from the deck to the discard pile
+  const own = game.phase === 'action' && game.activePlayer === viewer;
+  const piles: Array<[any, string]> = [[projectDeck, 'drawPile'], ...own ? [] : [[projectDeck, 'discardPile']] as Array<[any, string]>,
+    ...others.flatMap((other: any) => ['cardsInHand', 'draftedCards', 'draftHand', 'dealtProjectCards'].map((key) => [other, key]))];
+  const all = piles.flatMap(([object, key]) => object[key]);
+  const mixed = dice.some(all, all.length);
+  for (const [object, key] of piles) {
+    set(object, key, mixed.splice(0, object[key].length));
+  }
+  if (own) {
+    set(projectDeck, 'discardPile', [...projectDeck.discardPile]);
+  }
+  for (const other of others) {
+    set(other, 'dealtCorporationCards', other.dealtCorporationCards.map(() => viewer.dealtCorporationCards[0]));
+    if (!other.isBot && other.pickedCorporationCard !== undefined && other.playedCards.corporations().length === 0) {
+      set(other, 'pickedCorporationCard', viewer.dealtCorporationCards[0]);
+    }
+    if (game.researchSnapshot !== undefined) {
+      set(other.stock, 'megacredits', other.stock.megacredits + 1);
+      set(other, 'cardsInHand', other.cardsInHand.slice(1));
+      set(other, 'waitingFor', other.waitingFor === undefined ? viewer.waitingFor : undefined);
+    }
+  }
+  for (const key of rng instanceof SeededRandom ? ['currentSeed'] : ['a', 'b', 'c', 'd']) {
+    set(rng, key, dice.below(4294967296));
+  }
+  const text = f();
+  undo.reverse().forEach((one) => one());
+  return text;
+}
+
+function play(number: number) {
+  const dice = new Dice(((number * 2654435761 + 12345) % 4294967296) / 4294967296);
+  const count = 2 + number % 3;
+  const board = Math.floor(number / 3) % 3;
+  const tournament = settings.tournament ?? dice.chance(0.3);
+  const rebalance = settings.level ?? dice.one([0, 0, 1, 2, 3]);
+  const players = COLORS.slice(0, count).map((color, seat) => new Player('Player ' + seat, color, false, 0, `p-${number}-${seat}` as any));
+  const options: GameOptions = {
+    ...DEFAULT_GAME_OPTIONS, boardName: BOARDS[board], expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true},
+    draftVariant: dice.chance(0.7), initialDraftVariant: dice.chance(0.3),
+  };
+  if (tournament) {
+    applyTournamentPreset(options);
+  }
+  options.boardName = BOARDS[board];
+  options.cardRebalance = rebalance as any;
+  options.undoOption = false;
+  const first = dice.below(count);
+  const strong = dice.chance(0.3);
+  const words = [0, 1, 2, 3].map(() => dice.below(4294967296));
+  const rng = strong ? StrongRandom.newInstance(words) : new SeededRandom(words[0] / 4294967296);
+  const saved = Game.prototype.save;
+  Game.prototype.save = () => Promise.resolve();
+  const log = Game.prototype.log;
+  Game.prototype.log = () => {};
+  const game = Game.newInstance(`g-${number}` as any, players, players[first].id, `s-${number}` as any, options, rng) as any;
+  Game.prototype.save = saved;
+  Game.prototype.log = log;
+  game.save = () => Promise.resolve();
+  game.log = () => {};
+  const {boardName, expansions, draftVariant, initialDraftVariant} = game.gameOptions as GameOptions;
+  if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
+    throw new Error('wrong options');
+  }
+  write(`game ${number} ${count} ${board} ${first} ${rebalance} ${flag(tournament)} ${flag(draftVariant)} ${flag(initialDraftVariant)} ${(strong ? words : words.slice(0, 1)).join(' ')} : `);
+  const withBots = dice.chance(settings.bots ?? 0);
+  const isBot = players.map(() => withBots && dice.chance(0.7));
+  players.forEach((player, p) => player.isBot = isBot[p]);
+  const wrong = dice.one([0, 0.02, 0.06]);
+  const randoms = players.map((player) => new RandomPlayer(dice, player, wrong));
+  const tweaker = new Tweaker(dice, game);
+  const tweaks = settings.tweak === false || withBots && dice.chance(0.5) ? 0 : dice.one([0, 0.03, 0.1]);
+
+  let state = stateOf(game);
+  const site = new BotWords(names);
+  let turns = players.map((player) => new BotTurn(site, player));
+  const forgets = dice.chance(0.5);
+  game.save = () => {
+    if (dice.chance(0.05)) {
+      reload(game, site);
+    }
+    // After a restart the server only knows what is saved
+    if (forgets) {
+      turns = players.map((player) => new BotTurn(site, player));
+    }
+    return Promise.resolve();
+  };
+  if (dice.chance(0.3)) {
+    reload(game, site);
+  }
+  const ask = () => {
+    write('s ' + state);
+    players.forEach((player, p) => {
+      const input = player.getWaitingFor();
+      if (input !== undefined) {
+        write(`q ${p} ${questionOf(game, player, input)}`);
+      }
+    });
+    for (const [p, player] of players.entries()) {
+      const input = player.getWaitingFor();
+      if (input !== undefined) {
+        const text = turns[p].ask(input);
+        write('v ' + text.replaceAll('\n', '\t'));
+        if (dice.chance(0.2)) {
+          const other = withOtherSecrets(dice, game, player, () => turns[p].ask(input));
+          turns[p].ask(input); // with the real piles again
+          if (other !== text) {
+            write(`leak ${text} BUT ${other}`.replaceAll('\n', '\t'));
+          }
+        }
+        if (!isBot[p] && !input.optional) {
+          turns[p].remember(''); // src/replay.rs does it with the words of the bot
+        }
+      }
+    }
+  };
+  ask();
+  for (let answers = 0; answers < MOST_ANSWERS && game.generation <= MOST_GENERATIONS && game.phase !== 'end'; answers++) {
+    const again = players.filter((player) => player.getWaitingFor()?.optional);
+    const asked = players.filter((player) => player.getWaitingFor() !== undefined && !player.getWaitingFor()!.optional);
+    const player = again.length > 0 && dice.chance(0.1) ? dice.one(again) : dice.one(asked);
+    if (player === undefined) {
+      throw new Error(`game ${number}: nobody is asked`);
+    }
+    const p = players.indexOf(player);
+    if (isMenu(player.getWaitingFor()!) && dice.chance(tweaks * (wanted.length > 0 ? 3 : 1))) {
+      tweaker.now(p);
+      (player as any).waitingFor = undefined;
+      (player as any).waitingForCb = undefined;
+      player.takeAction();
+      state = stateOf(game);
+      ask();
+      continue;
+    }
+    const input = player.getWaitingFor()!;
+    let response: InputResponse | undefined;
+    if (isBot[p] && !input.optional) {
+      const [answer, memory] = bot.answer('plan work=0\n' + turns[p].ask(input), 0).split('\n');
+      turns[p].remember(memory);
+      response = site.response(player, input, answer);
+    }
+    response ??= randoms[p].answer(input) as InputResponse;
+    inOrder(input, response);
+    const answered = answerOf(game, input, response);
+    write(`a ${p} ${answered}`);
+    if (JSON.stringify(plain(site.response(player, input, answered))) !== JSON.stringify(plain(response))) {
+      write(`leak the answer ${answered} gives ${JSON.stringify(site.response(player, input, answered))}, not ${JSON.stringify(response)}`);
+    }
+    let refused: Error | undefined;
+    try {
+      player.process(response);
+    } catch (error) {
+      refused = error as Error;
+    }
+    const after = stateOf(game);
+    if (refused === undefined) {
+      write('yes');
+      turns[p].answered(answered);
+    } else if (after === state) {
+      write('no');
+      // The game asks the same again, so there is nothing new to compare
+      continue;
+    } else {
+      write('broken');
+      write('end');
+      return;
+    }
+    state = after;
+    ask();
+  }
+  write('end');
+}
+
+let bot = loadBot();
+const expected = bot.follow('');
+const seen = new Set<string>();
+const different: Array<string> = [];
+const numbers = settings.numbers ?? Array.from({length: settings.last - settings.first}, (_, i) => settings.first + i);
+let questions = 0;
+for (const number of numbers) {
+  recording = [];
+  let error: unknown;
+  try {
+    play(number);
+  } catch (e) {
+    error = e; // Following the game up to here may say better what is wrong
+  }
+  try {
+    questions += recording.filter((line) => line.startsWith('q ')).length;
+    const happened = bot.follow(recording.join('\n'));
+    if (error !== undefined) {
+      throw error;
+    }
+    happened.forEach((what) => seen.add(what));
+    if (settings.seen) {
+      process.stdout.write(JSON.stringify({number, happened}) + '\n');
+    }
+  } catch (e) {
+    const text = String(e).includes('the recording breaks off') ? error ?? e : e;
+    different.push(`game ${number}: ${text}`);
+    bot = loadBot(); // One that has crashed is of no use
+    if (different.length === 10) {
+      break;
+    }
+  }
+}
+const never = expected.filter((what) => !seen.has(what));
+process.stdout.write([
+  ...different,
+  `${numbers.length} games, ${questions} questions, ${different.length} games with a difference`,
+  `${expected.length - never.length} of ${expected.length} things that can happen have happened, but not: ${never.join('; ')}`,
+].join('\n') + '\n');
+process.exit(different.length > 0 ? 1 : 0);

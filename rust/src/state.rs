@@ -1,0 +1,529 @@
+//! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
+
+use crate::data::{BOARDS, DEFS, ROWS};
+use crate::def::*;
+use crate::jobs::{Cont, Job, Question, Waiting};
+use crate::rng::Rng;
+
+pub const PLAYERS: usize = 4;
+/// Cards that can be in a hand or a deck. Corporations are kept elsewhere.
+pub const CARDS: usize = crate::data::PROJECTS;
+pub const JOBS: usize = 40;
+pub const QUESTIONS: usize = 6;
+
+/// A player by seat.
+pub type P = usize;
+
+/// Why an answer or an effect was refused. The state is then as before.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Refused {
+    /// Nobody asked this player, or for something else.
+    NotAsked,
+    /// The answer isn't among the allowed ones.
+    NotAllowed,
+    /// The payment is too small or uses more than there is.
+    Payment,
+    /// An effect has to be paid and the player can't. The game throws here too.
+    NoMoney,
+    /// A tile has to be placed and there is no space. The game throws here too.
+    NoSpace,
+    /// The effect of this card is code in the game and nobody has written it here yet.
+    NotWritten(Card),
+    /// More at the same time than the state has room for.
+    Full,
+    /// A state that the rules can't reach.
+    Broken(&'static str),
+}
+
+pub type Done = Result<(), Refused>;
+
+/// A set of cards, a bit for each.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct CardSet(pub [u64; 4]);
+
+impl CardSet {
+    pub const EMPTY: CardSet = CardSet([0; 4]);
+
+    pub fn add(&mut self, card: Card) {
+        self.0[card.0 as usize >> 6] |= 1 << (card.0 & 63);
+    }
+
+    pub fn remove(&mut self, card: Card) {
+        self.0[card.0 as usize >> 6] &= !(1 << (card.0 & 63));
+    }
+
+    pub fn has(&self, card: Card) -> bool {
+        self.0[card.0 as usize >> 6] >> (card.0 & 63) & 1 == 1
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.iter().map(|word| word.count_ones() as usize).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0 == [0; 4]
+    }
+
+    pub fn is_within(&self, other: &CardSet) -> bool {
+        (0..4).all(|i| self.0[i] & !other.0[i] == 0)
+    }
+
+    /// The only card, or the one with the lowest number.
+    pub fn first(&self) -> Option<Card> {
+        self.iter().next()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = Card> + use<> {
+        let words = self.0;
+        (0..4).flat_map(move |i| bits(words[i]).map(move |bit| Card((i << 6) as u8 | bit)))
+    }
+}
+
+impl FromIterator<Card> for CardSet {
+    fn from_iter<T: IntoIterator<Item = Card>>(cards: T) -> CardSet {
+        let mut set = CardSet::EMPTY;
+        cards.into_iter().for_each(|card| set.add(card));
+        set
+    }
+}
+
+/// The places of the bits that are set.
+pub fn bits(mut word: u64) -> impl Iterator<Item = u8> {
+    std::iter::from_fn(move || {
+        if word == 0 {
+            return None;
+        }
+        let bit = word.trailing_zeros() as u8;
+        word &= word - 1;
+        Some(bit)
+    })
+}
+
+/// Where a player's cards lie, in an order that matters for later shuffles.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Zone {
+    Hand,
+    /// Played project cards. The corporation comes before them.
+    Table,
+    /// Picked in the draft, or dealt at the start.
+    Drafted,
+    /// To pick from in the draft.
+    Pack,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Phase {
+    Research,
+    Drafting,
+    InitialDrafting,
+    Action,
+    Production,
+    Between,
+    End,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Player {
+    pub stock: [i16; 6],
+    pub production: [i16; 6],
+    pub rating: i16,
+    /// Bits of cards whose action was used in this generation.
+    pub used: CardSet,
+    pub played: CardSet,
+    /// Tags of all played cards but events.
+    pub tags: [u8; tag::COUNT],
+    pub events: u8,
+    pub steel_value: u8,
+    pub titanium_value: u8,
+    /// Plants for a greenery.
+    pub greenery_cost: u8,
+    pub corporation: Card,
+    /// The corporation chosen at the start, until all have chosen.
+    pub picked: Card,
+    /// Resources on the corporation. Two players of a tournament game can have the same one.
+    pub on_corporation: u8,
+    pub last_played: Card,
+    pub actions: u8,
+    /// Helion.
+    pub heat_is_money: bool,
+    pub raised_rating: bool,
+    /// The first action of the corporation is still to be taken.
+    pub first_action: bool,
+    /// Whether the player has to pick a card in this round of the draft.
+    pub to_draft: bool,
+}
+
+/// The rules that a game is played with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Setup {
+    pub players: u8,
+    /// A place in `data::BOARDS`.
+    pub board: u8,
+    /// The first player.
+    pub first: u8,
+    /// Card rebalance 0 to 3.
+    pub rebalance: u8,
+    pub tournament: bool,
+    pub draft: bool,
+    /// A draft of the first ten cards.
+    pub initial_draft: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Game {
+    pub setup: Setup,
+    pub rng: Rng,
+    pub phase: Phase,
+    pub generation: u8,
+    pub temperature: i8,
+    pub oxygen: u8,
+    pub first: u8,
+    pub active: u8,
+    /// Bits of players.
+    pub passed: u8,
+    pub done: u8,
+    pub researched: u8,
+    pub draft_round: u8,
+    pub initial_draft: u8,
+    /// The player whose tiles are being placed while others still choose their first cards, and who waits for that.
+    pub placer: Option<u8>,
+    pub waiting_placers: [u8; PLAYERS],
+    pub waiting_placers_count: u8,
+
+    /// Claimed milestones and funded awards of the board: which and by whom, in order.
+    pub milestones: [(u8, u8); 3],
+    pub milestones_count: u8,
+    pub awards: [(u8, u8); 3],
+    pub awards_count: u8,
+
+    // Sets of spaces
+    pub tiles: u64,
+    pub oceans: u64,
+    pub cities: u64,
+    pub greeneries: u64,
+    /// Spaces with a marker of each player: own tiles and claimed land.
+    pub owned: [u64; PLAYERS],
+    pub tile: [u8; SPACES],
+    /// The card that placed a tile, where the game remembers it.
+    pub tile_card: [Card; SPACES],
+
+    /// The draw pile is `deck[deck_start..deck_end]` with its top at the end.
+    pub deck: [Card; CARDS],
+    pub deck_start: u8,
+    pub deck_end: u8,
+    pub discards: [Card; CARDS],
+    pub discards_count: u8,
+
+    /// The next card in the same zone.
+    next: [Card; CARDS],
+    zone_first: [Card; 16],
+    zone_last: [Card; 16],
+    zone_len: [u8; 16],
+    /// Resources on each played project card. Also free as a memory for cards that need one and collect nothing.
+    pub on_card: [u8; CARDS],
+
+    pub players: [Player; PLAYERS],
+
+    /// Corporations to choose from: two for each player, or five for all.
+    pub offered: [Card; 2 * PLAYERS],
+
+    pub waiting: [Waiting; PLAYERS],
+    /// How the game goes on after the answer of each player.
+    pub cont: [Cont; PLAYERS],
+    pub jobs: [Job; JOBS],
+    pub jobs_count: u8,
+    pub questions: [Question; QUESTIONS],
+    /// Bits of places in `questions` that are taken.
+    pub questions_taken: u8,
+}
+
+impl Player {
+    pub const NEW: Player = Player {
+        stock: [0; 6],
+        production: [0; 6],
+        rating: 20,
+        used: CardSet::EMPTY,
+        played: CardSet::EMPTY,
+        tags: [0; tag::COUNT],
+        events: 0,
+        steel_value: 2,
+        titanium_value: 3,
+        greenery_cost: 8,
+        corporation: Card::NONE,
+        picked: Card::NONE,
+        on_corporation: 0,
+        last_played: Card::NONE,
+        actions: 0,
+        heat_is_money: false,
+        raised_rating: false,
+        first_action: false,
+        to_draft: false,
+    };
+}
+
+impl Game {
+    /// A table without cards. `Game::start` in `course.rs` deals them.
+    pub(crate) fn empty(setup: Setup, rng: Rng) -> Game {
+        Game {
+            setup,
+            rng,
+            phase: Phase::Research,
+            generation: 1,
+            temperature: -30,
+            oxygen: 0,
+            first: setup.first,
+            active: setup.first,
+            passed: 0,
+            done: 0,
+            researched: 0,
+            draft_round: 1,
+            initial_draft: 1,
+            placer: None,
+            waiting_placers: [0; PLAYERS],
+            waiting_placers_count: 0,
+            milestones: [(0, 0); 3],
+            milestones_count: 0,
+            awards: [(0, 0); 3],
+            awards_count: 0,
+            tiles: 0,
+            oceans: 0,
+            cities: 0,
+            greeneries: 0,
+            owned: [0; PLAYERS],
+            tile: [tile::NONE; SPACES],
+            tile_card: [Card::NONE; SPACES],
+            deck: [Card::NONE; CARDS],
+            deck_start: 0,
+            deck_end: 0,
+            discards: [Card::NONE; CARDS],
+            discards_count: 0,
+            next: [Card::NONE; CARDS],
+            zone_first: [Card::NONE; 16],
+            zone_last: [Card::NONE; 16],
+            zone_len: [0; 16],
+            on_card: [0; CARDS],
+            players: [Player::NEW; PLAYERS],
+            offered: [Card::NONE; 2 * PLAYERS],
+            waiting: [Waiting::No; PLAYERS],
+            cont: [Cont::Nothing; PLAYERS],
+            jobs: [Job::NONE; JOBS],
+            jobs_count: 0,
+            questions: [Question::NONE; QUESTIONS],
+            questions_taken: 0,
+        }
+    }
+
+    pub fn board(&self) -> &'static Board {
+        &BOARDS[self.setup.board as usize]
+    }
+
+    /// What the card declares under the rules of this game.
+    pub fn def(&self, card: Card) -> &'static Def {
+        &DEFS[ROWS[self.setup.rebalance as usize][card.0 as usize] as usize]
+    }
+
+    /// Whether this game has the changed copy of the card.
+    pub fn is_changed(&self, card: Card) -> bool {
+        ROWS[self.setup.rebalance as usize][card.0 as usize] != card.0 as u16
+    }
+
+    pub fn count(&self) -> usize {
+        self.setup.players as usize
+    }
+
+    /// All seats, in the order of the seats.
+    pub fn seats(&self) -> std::ops::Range<P> {
+        0..self.count()
+    }
+
+    /// All seats, from the first player of this generation on.
+    pub fn in_order(&self) -> impl Iterator<Item = P> + use<> {
+        let (first, count) = (self.first as usize, self.count());
+        (0..count).map(move |i| (first + i) % count)
+    }
+
+    pub fn others(&self, p: P) -> impl Iterator<Item = P> + use<> {
+        self.seats().filter(move |&other| other != p)
+    }
+
+    pub fn after(&self, p: P) -> P {
+        (p + 1) % self.count()
+    }
+
+    pub fn before(&self, p: P) -> P {
+        (p + self.count() - 1) % self.count()
+    }
+
+    // Cards of players
+
+    fn zone(zone: Zone, p: P) -> usize {
+        zone as usize * PLAYERS + p
+    }
+
+    pub fn cards(&self, zone: Zone, p: P) -> impl Iterator<Item = Card> + '_ {
+        let mut at = self.zone_first[Game::zone(zone, p)];
+        std::iter::from_fn(move || {
+            let card = at;
+            if card == Card::NONE {
+                return None;
+            }
+            at = self.next[card.0 as usize];
+            Some(card)
+        })
+    }
+
+    pub fn len(&self, zone: Zone, p: P) -> usize {
+        self.zone_len[Game::zone(zone, p)] as usize
+    }
+
+    pub fn holds(&self, zone: Zone, p: P, card: Card) -> bool {
+        self.cards(zone, p).any(|other| other == card)
+    }
+
+    /// Puts the card behind the others.
+    pub fn put(&mut self, zone: Zone, p: P, card: Card) {
+        let z = Game::zone(zone, p);
+        self.next[card.0 as usize] = Card::NONE;
+        let last = self.zone_last[z];
+        if last == Card::NONE {
+            self.zone_first[z] = card;
+        } else {
+            self.next[last.0 as usize] = card;
+        }
+        self.zone_last[z] = card;
+        self.zone_len[z] += 1;
+    }
+
+    /// Whether the card was there.
+    pub fn take(&mut self, zone: Zone, p: P, card: Card) -> bool {
+        let z = Game::zone(zone, p);
+        let (mut before, mut at) = (Card::NONE, self.zone_first[z]);
+        while at != card {
+            if at == Card::NONE {
+                return false;
+            }
+            (before, at) = (at, self.next[at.0 as usize]);
+        }
+        let next = self.next[card.0 as usize];
+        if before == Card::NONE {
+            self.zone_first[z] = next;
+        } else {
+            self.next[before.0 as usize] = next;
+        }
+        if self.zone_last[z] == card {
+            self.zone_last[z] = before;
+        }
+        self.zone_len[z] -= 1;
+        true
+    }
+
+    pub fn clear(&mut self, zone: Zone, p: P) {
+        let z = Game::zone(zone, p);
+        self.zone_first[z] = Card::NONE;
+        self.zone_last[z] = Card::NONE;
+        self.zone_len[z] = 0;
+    }
+
+    /// Everybody's packs move one seat on (`up`) or back.
+    pub(crate) fn pass_packs(&mut self, up: bool) {
+        let from = Game::zone(Zone::Pack, 0);
+        let packs = from..from + self.count();
+        if up {
+            self.zone_first[packs.clone()].rotate_right(1);
+            self.zone_last[packs.clone()].rotate_right(1);
+            self.zone_len[packs].rotate_right(1);
+        } else {
+            self.zone_first[packs.clone()].rotate_left(1);
+            self.zone_last[packs.clone()].rotate_left(1);
+            self.zone_len[packs].rotate_left(1);
+        }
+    }
+
+    /// Whether the player has played this card or corporation.
+    pub fn has(&self, p: P, card: Card) -> bool {
+        self.players[p].played.has(card)
+    }
+
+    /// The corporation, then all played project cards in order.
+    pub fn table(&self, p: P) -> impl Iterator<Item = Card> + '_ {
+        let corporation = self.players[p].corporation;
+        (corporation != Card::NONE).then_some(corporation).into_iter().chain(self.cards(Zone::Table, p))
+    }
+
+    /// Resources on a card of this player.
+    pub fn stored(&self, p: P, card: Card) -> u8 {
+        if card.is_corporation() { self.players[p].on_corporation } else { self.on_card[card.0 as usize] }
+    }
+
+    pub fn stored_mut(&mut self, p: P, card: Card) -> &mut u8 {
+        if card.is_corporation() { &mut self.players[p].on_corporation } else { &mut self.on_card[card.0 as usize] }
+    }
+
+    // The decks
+
+    pub fn draw_pile(&self) -> &[Card] {
+        &self.deck[self.deck_start as usize..self.deck_end as usize]
+    }
+
+    pub fn discard_pile(&self) -> &[Card] {
+        &self.discards[..self.discards_count as usize]
+    }
+
+    pub fn can_draw(&self, count: usize) -> bool {
+        self.draw_pile().len() + self.discard_pile().len() >= count
+    }
+
+    pub fn discard(&mut self, card: Card) {
+        self.discards[self.discards_count as usize] = card;
+        self.discards_count += 1;
+    }
+
+    fn fill_deck(&mut self) {
+        if self.deck_start == self.deck_end && self.discards_count > 0 {
+            let count = self.discards_count as usize;
+            self.deck[..count].copy_from_slice(&self.discards[..count]);
+            self.rng.shuffle(&mut self.deck[..count]);
+            self.deck_start = 0;
+            self.deck_end = self.discards_count;
+            self.discards_count = 0;
+        }
+    }
+
+    pub fn draw_top(&mut self) -> Option<Card> {
+        self.fill_deck();
+        if self.deck_start == self.deck_end {
+            return None;
+        }
+        self.deck_end -= 1;
+        Some(self.deck[self.deck_end as usize])
+    }
+
+    pub fn draw_bottom(&mut self) -> Option<Card> {
+        self.fill_deck();
+        if self.deck_start == self.deck_end {
+            return None;
+        }
+        self.deck_start += 1;
+        Some(self.deck[self.deck_start as usize - 1])
+    }
+
+    /// Draws until `count` cards fit `wanted` and discards the others, as the game does for "draw a building card".
+    pub fn draw_where(&mut self, count: usize, wanted: impl Fn(&Game, Card) -> bool, mut each: impl FnMut(&mut Game, Card)) {
+        let (mut found, mut others) = (0, 0);
+        while found < count && others < self.draw_pile().len() + self.discard_pile().len() {
+            let Some(card) = self.draw_top() else { return };
+            if wanted(self, card) {
+                found += 1;
+                each(self, card);
+            } else {
+                others += 1;
+                self.discard(card);
+            }
+        }
+    }
+
+    /// The player draws cards into the hand.
+    pub fn draw_cards(&mut self, p: P, count: usize) {
+        self.draw_where(count, |_, _| true, |g, card| g.put(Zone::Hand, p, card));
+    }
+}

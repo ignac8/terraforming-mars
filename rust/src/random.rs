@@ -1,0 +1,158 @@
+//! A player who answers at random with what is allowed: to measure speed and as an example of how to drive a game.
+
+use crate::data::STANDARD_PROJECTS;
+use crate::def::*;
+use crate::jobs::*;
+use crate::rng::Rng;
+use crate::rules::{Budget, CARD_COST};
+use crate::state::*;
+
+fn one_of(rng: &mut Rng, set: u64) -> u8 {
+    let at = rng.below(set.count_ones() as usize);
+    bits(set).nth(at).unwrap_or(0)
+}
+
+fn one_card(rng: &mut Rng, cards: &CardSet) -> Card {
+    let at = rng.below(cards.len());
+    cards.iter().nth(at).unwrap_or(Card::NONE)
+}
+
+fn some_cards(rng: &mut Rng, mut cards: CardSet, count: usize) -> CardSet {
+    let mut taken = CardSet::EMPTY;
+    for _ in 0..count.min(cards.len()) {
+        let card = one_card(rng, &cards);
+        cards.remove(card);
+        taken.add(card);
+    }
+    taken
+}
+
+/// Pays with metal first, then with money, then with heat.
+pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
+    let player = &g.players[p];
+    let mut left = budget.cost;
+    let mut take = |unit: usize, value: i16, up: i16| {
+        let amount = ((left + up) / value).min(player.stock[unit]).max(0);
+        left -= amount * value;
+        amount as u16
+    };
+    let mut payment = Payment::default();
+    if budget.steel {
+        payment.steel = take(STEEL, player.steel_value as i16, 0);
+    }
+    if budget.titanium {
+        payment.titanium = take(TITANIUM, player.titanium_value as i16, 0);
+    }
+    payment.money = take(MONEY, 1, 0);
+    if player.heat_is_money {
+        payment.heat = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
+        left -= payment.heat as i16;
+    }
+    // Not enough money for the rest: one more metal than would fit
+    for (allowed, unit, value, amount) in
+        [(budget.steel, STEEL, player.steel_value, &mut payment.steel), (budget.titanium, TITANIUM, player.titanium_value, &mut payment.titanium)]
+    {
+        while allowed && left > 0 && (*amount as i16) < player.stock[unit] {
+            *amount += 1;
+            left -= value as i16;
+        }
+    }
+    payment
+}
+
+/// An allowed answer for a player who is asked something.
+pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
+    match g.waiting[p] {
+        Waiting::Start => {
+            let corporations = g.corporations(p);
+            let written: CardSet = corporations.iter().copied().filter(|&card| crate::cards::is_written(card)).collect();
+            let corporation = if written.is_empty() { corporations[0] } else { one_card(rng, &written) };
+            let most = (g.def(corporation).start_money as i16 / CARD_COST).min(10) as usize;
+            let count = rng.below(most + 1);
+            Answer::Start { corporation, cards: some_cards(rng, g.cards(Zone::Drafted, p).collect(), count) }
+        }
+        Waiting::Draft | Waiting::DraftAgain => Answer::Cards(some_cards(rng, g.cards(Zone::Pack, p).collect(), 1)),
+        Waiting::FirstAction => Answer::FirstAction,
+        Waiting::FinalGreenery => Answer::Space(one_of(rng, g.spaces_for(p, Place::Greenery, None))),
+        Waiting::Menu | Waiting::No => action(g, p, rng),
+        Waiting::Question(place) => {
+            let q = &g.questions[place as usize];
+            match q.ask {
+                Ask::Cards => {
+                    let most = (q.most as usize).min(q.cards.len());
+                    let least = (q.least as usize).min(most);
+                    let count = least + rng.below(most - least + 1);
+                    Answer::Cards(some_cards(rng, q.cards, count))
+                }
+                Ask::Space => Answer::Space(one_of(rng, q.spaces)),
+                Ask::Amount => Answer::Amount(q.least as u16 + rng.below((q.most - q.least as u16) as usize + 1) as u16),
+                Ask::Player => Answer::Player(one_of(rng, q.players as u64)),
+                Ask::Pay => Answer::Pay(simple_payment(g, p, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() })),
+                Ask::Options => {
+                    let option = rng.below(q.choices().len());
+                    let detail = match q.choices()[option].pick {
+                        Pick::Nothing | Pick::OnlyCardOf(_) => 0,
+                        pick @ (Pick::Card | Pick::CardOf(_)) => one_card(rng, &q.cards_of(g, pick)).0,
+                        Pick::Player => one_of(rng, q.players as u64),
+                        Pick::Space => one_of(rng, q.spaces),
+                    };
+                    Answer::Option(option as u8, detail)
+                }
+            }
+        }
+    }
+}
+
+fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
+    let menu = g.menu(p);
+    let claimable = bits(menu.milestones as u64)
+        .filter(|&i| g.reaches(p, g.board().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p)))
+        .fold(0, |sum, i| sum | 1u64 << i);
+    let weights = [
+        12 * (claimable != 0) as usize,
+        10 * (menu.greenery != 0) as usize,
+        6 * menu.heat as usize,
+        12 * !menu.actions.is_empty() as usize,
+        18 * !menu.cards.is_empty() as usize,
+        menu.end_turn as usize,
+        2 * (menu.awards != 0) as usize,
+        3 * (menu.projects != 0) as usize,
+        menu.sell as usize,
+        1,
+    ];
+    let mut at = rng.below(weights.iter().sum());
+    let kind = weights.iter().position(|&weight| {
+        let here = at < weight;
+        at = at.saturating_sub(weight);
+        here
+    });
+    match kind {
+        Some(0) => Answer::Milestone(one_of(rng, claimable)),
+        Some(1) => Answer::Greenery(one_of(rng, menu.greenery)),
+        Some(2) => Answer::Heat,
+        Some(3) => Answer::Action(one_card(rng, &menu.actions)),
+        Some(4) => {
+            let card = one_card(rng, &menu.cards);
+            Answer::Play(card, simple_payment(g, p, &g.budget(p, card)))
+        }
+        Some(5) => Answer::EndTurn,
+        Some(6) => Answer::Award(one_of(rng, menu.awards as u64)),
+        Some(7) => {
+            let i = one_of(rng, menu.projects as u64);
+            let (project, printed) = STANDARD_PROJECTS[i as usize];
+            Answer::Project(i, simple_payment(g, p, &Budget { cost: g.project_cost(p, project, printed), ..Budget::default() }))
+        }
+        Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
+        _ => Answer::Pass,
+    }
+}
+
+/// Plays a game to its end, or for `most` answers. Returns the last state and how many answers there were.
+pub fn play(mut g: Game, rng: &mut Rng, most: usize) -> Result<(Game, usize), (Game, Answer, Refused)> {
+    for answers in 0..most {
+        let Some(p) = g.next_player() else { return Ok((g, answers)) };
+        let answer = random_answer(&g, p, rng);
+        g.answer_or_break(p, &answer).map_err(|why| (g, answer, why))?;
+    }
+    Ok((g, most))
+}

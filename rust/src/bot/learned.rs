@@ -1,0 +1,566 @@
+//! All numbers that were learned from games: nothing here follows from the rules.
+//!
+//! Only a formula gives them a meaning, so another formula needs other numbers.
+#![cfg_attr(rustfmt, rustfmt_skip)]
+
+use super::pace::PLAYS;
+use crate::data::{PROJECTS, ROWS};
+use crate::def::tag;
+
+/// Prices and habits. Amounts are in M€ of the moment unless it says otherwise.
+#[derive(Clone, Debug)]
+pub struct Weights {
+    // Time
+    /// Generations added to the usual number that is left.
+    pub length: f64,
+    /// M€ next generation against M€ now.
+    pub discount: f64,
+    /// How likely others end the time of a card that is at its last step.
+    pub closing: f64,
+    // Points and resources
+    /// M€ that a card gives at once.
+    pub cash: f64,
+    /// A point at the end.
+    pub vp_end: f64,
+    /// A point counts this much less per generation that it is away.
+    pub vp_fade: f64,
+    /// Production against the sum of what it makes, which counts later generations less.
+    pub prod_mc: f64,
+    /// Other things that a card gives at once.
+    pub goods: f64,
+    /// A tile of a card, besides its place: nobody else can build there.
+    pub own_tile: f64,
+    /// Part of the face value.
+    pub steel: f64,
+    /// Part of the face value.
+    pub titanium: f64,
+    /// Part of an eighth of a greenery.
+    pub plant: f64,
+    /// Part of an eighth of a step of temperature.
+    pub heat: f64,
+    /// Production of energy above that of heat, per generation.
+    pub energy_extra: f64,
+    /// Giving up energy production, times its price.
+    pub energy_loss: f64,
+    /// A drawn card early.
+    pub card: f64,
+    /// Generations left at which a drawn card is worth half of that.
+    pub card_half: f64,
+    /// How much less it is with ten cards in hand.
+    pub hand_full: f64,
+    /// Each card seen and not kept.
+    pub keep_bonus: f64,
+    /// What others lose.
+    pub hurt: f64,
+    /// What protection from the attacks of others counts against the losses that can be expected.
+    pub guard: f64,
+    /// An M€ left when the game is over for sure.
+    pub money_last: f64,
+    // Board
+    /// Points a free place next to a city brings, with time.
+    pub adjacency: f64,
+    /// Points a greenery brings by its cities, before the place is known.
+    pub greenery_adj: f64,
+    /// The place of an ocean.
+    pub ocean_spot: f64,
+    /// Part of the points of a milestone.
+    pub milestone: f64,
+    /// More: only the last steps to a milestone count.
+    pub milestone_curve: f64,
+    /// Part of the points of an award that could be funded now.
+    pub award_weight: f64,
+    /// How uncertain a lead is, per generation left.
+    pub award_edge: f64,
+    /// How uncertain a lead is in any case.
+    pub award_margin: f64,
+    /// How much an award that isn't funded yet counts, when all three can still come.
+    pub award_hope: f64,
+    /// How much getting ahead in a funded award counts.
+    pub award_push: f64,
+    /// What cards in play pay for the own cities and greeneries.
+    pub tile_pays: f64,
+    // Actions of cards
+    /// The part of the generations in which an action is used.
+    pub action_use: f64,
+    /// The same for actions that draw cards.
+    pub draw_use: f64,
+    /// The same for actions that collect points.
+    pub animal_use: f64,
+    // Tags in play make later cards playable
+    /// A tag.
+    pub tag_science: f64,
+    /// A tag.
+    pub tag_jovian: f64,
+    /// A tag.
+    pub tag_earth: f64,
+    /// A tag.
+    pub tag_plant: f64,
+    /// A tag.
+    pub tag_microbe: f64,
+    /// A tag.
+    pub tag_other: f64,
+    /// A tag.
+    pub tag_power: f64,
+    // Cards that wait
+    /// Generations that a card waits for each generation of income that it costs.
+    pub saving: f64,
+    /// How long missing tags take against the usual time: who needs them looks for them.
+    pub tag_wait: f64,
+    /// Chance per missing tag that it comes.
+    pub tag_trust: f64,
+    /// Chance per generation of waiting that the card is still played.
+    pub wait_trust: f64,
+    /// Whether a card that will be worth more later is kept until then.
+    pub wait: f64,
+    /// How much the own plants say about the greeneries to come, against what is usual.
+    pub own_plants: f64,
+    /// How much of a kind in the hand counts for what the player will play of it.
+    pub handful: f64,
+    /// Energy production that lets actions of cards in play be used.
+    pub hungry: f64,
+    /// Part of a card in hand that a missing tag or energy production is worth.
+    pub enable: f64,
+    // What effects don't say
+    /// How much `Mind::taste` counts.
+    pub taste: f64,
+    /// How much `Mind::corps` counts.
+    pub corp: f64,
+    // Buying
+    /// What an M€ of the price of a card counts: more than 1 as money always has another good use.
+    pub dear_buy: f64,
+    /// M€ that a card has to be better by.
+    pub buy_margin: f64,
+    /// More per playable card already in hand.
+    pub buy_hand: f64,
+    /// Less per M€ above 25.
+    pub buy_rich: f64,
+    /// Less per generation left: there is time to find a use for a card.
+    pub buy_early: f64,
+    /// Money kept back.
+    pub buy_reserve: f64,
+    /// More if the cards in hand already cost more than the money of three generations, per 10 M€ of price.
+    pub buy_pressure: f64,
+    /// Part of the price of a steel or titanium card that the player's metal is expected to save.
+    pub metal_fit: f64,
+    // Choosing an action
+    /// What an M€ of the bill counts.
+    pub dear_play: f64,
+    /// What is left after the bill.
+    pub net: f64,
+    /// What waiting for a generation would lose.
+    pub urgent: f64,
+    /// Power of the price in the divisor.
+    pub density: f64,
+    /// Added to the price there.
+    pub density_base: f64,
+    /// An action has to be better than this.
+    pub pass_at: f64,
+    /// M€ that a standard project has to be better by.
+    pub project_shy: f64,
+    // What the player already does
+    /// How much the own tags say about those to come.
+    pub lean_tag: f64,
+    /// How much having few of a tag counts there.
+    pub lean_low: f64,
+    /// The pull along the directions of `plan.rs`.
+    pub plan: f64,
+    // What a pick leaves to others
+    /// To the next player.
+    pub deny: f64,
+    /// To the one after.
+    pub deny_other: f64,
+}
+
+/// Everything a bot is made of.
+#[derive(Clone, Debug)]
+pub struct Mind {
+    pub weights: Weights,
+    /// What a project card is worth in M€ beyond its effects, for an early and for a late play.
+    pub taste: [[f64; 2]; PROJECTS],
+    /// The same for each corporation, by its number after the project cards.
+    pub corps: [f64; ROWS[0].len() - PROJECTS],
+}
+
+pub static MIND: Mind = Mind {
+    weights: Weights {
+        length: -0.42876,
+        discount: 0.86367,
+        closing: 0.54427,
+        cash: 2.99286,
+        vp_end: 15.85734,
+        vp_fade: 0.80377,
+        prod_mc: 1.9436,
+        goods: 1.63533,
+        own_tile: 2.32534,
+        steel: 0.85726,
+        titanium: 0.92704,
+        plant: 1.26629,
+        heat: 0.46634,
+        energy_extra: 0.31886,
+        energy_loss: 1.60735,
+        card: 6.65105,
+        card_half: 0.10072,
+        hand_full: 0.005,
+        keep_bonus: 3.23198,
+        hurt: 0.46044,
+        guard: 1.13839,
+        money_last: 0.64674,
+        adjacency: 0.60198,
+        greenery_adj: 0.41358,
+        ocean_spot: 7.0109,
+        milestone: 0.68201,
+        milestone_curve: 7.7404,
+        award_weight: 0.44767,
+        award_edge: 0.53545,
+        award_margin: 4.6549,
+        award_hope: 0.49581,
+        award_push: 1.0163,
+        tile_pays: 1.29817,
+        action_use: 0.44495,
+        draw_use: 0.70756,
+        animal_use: 1.42512,
+        tag_science: 7.44691,
+        tag_jovian: 0.96343,
+        tag_earth: 2.77715,
+        tag_plant: 3.27125,
+        tag_microbe: 0.08006,
+        tag_other: 1.36946,
+        tag_power: 0.14467,
+        saving: 0.926,
+        tag_wait: 0.74191,
+        tag_trust: 0.96448,
+        wait_trust: 0.99142,
+        wait: 0.88953,
+        own_plants: 0.93484,
+        handful: 0.18154,
+        hungry: 0.92454,
+        enable: 0.41386,
+        taste: 1.0,
+        corp: 1.0,
+        dear_buy: 1.38072,
+        buy_margin: -1.09468,
+        buy_hand: 0.94514,
+        buy_rich: 0.04633,
+        buy_early: 0.33155,
+        buy_reserve: 6.99156,
+        buy_pressure: 1.93503,
+        metal_fit: 0.33049,
+        dear_play: 1.63841,
+        net: 0.71464,
+        urgent: 1.15044,
+        density: 0.40861,
+        density_base: 6.22164,
+        pass_at: 0.00752,
+        project_shy: 2.93576,
+        lean_tag: 1.29218,
+        lean_low: 1.23417,
+        plan: 0.48932,
+        deny: 0.55183,
+        deny_other: 0.15749,
+    },
+    taste: [
+        [1.046, -0.588], // Adaptation Technology
+        [-0.593, 3.173], // Adapted Lichen
+        [0.863, 0.99], // Advanced Ecosystems
+        [-6.606, -11.526], // Aerobraked Ammonia Asteroid
+        [-0.616, -11.116], // Ants
+        [-6.435, -2.189], // Aquifer Pumping
+        [6.197, -0.386], // Algae
+        [6.392, -0.017], // ArchaeBacteria
+        [-4.652, -17.311], // Arctic Algae
+        [-2.057, -1.339], // Artificial Lake
+        [-5.019, 3.958], // Artificial Photosynthesis
+        [2.668, -2.886], // Asteroid
+        [-12.136, -1.503], // Asteroid Mining
+        [0.204, -4.395], // Beam From A Thorium Asteroid
+        [-0.55, -5.372], // Big Asteroid
+        [-0.747, -5.723], // Biomass Combustors
+        [3.721, 22.002], // Birds
+        [1.431, -3.389], // Black Polar Dust
+        [1.722, -2.877], // Breathing Filters
+        [1.646, -4.173], // Bushes
+        [8.866, 3.549], // Capital
+        [-3.13, -4.506], // Carbonate Processing
+        [-0.168, -1.29], // Cloud Seeding
+        [9.605, 6.201], // Colonizer Training Camp
+        [7.471, -5.238], // Comet
+        [8.336, 0.153], // Convoy From Europa
+        [0.217, 6.83], // Cupola City
+        [9.67, 10.554], // Decomposers
+        [7.222, 2.113], // Deep Well Heating
+        [7.612, -5.323], // Deimos Down
+        [-9.835, -5.378], // Designed Microorganisms
+        [1.965, -6.805], // Domed Crater
+        [-12.85, -4.421], // Dust Seals
+        [14.568, 12.834], // Ecological Zone
+        [0.204, 6.194], // Energy Saving
+        [-3.75, -4.266], // Eos Chasma National Park
+        [8.874, 2.66], // Equatorial Magnetizer
+        [8.501, 8.836], // Extreme-Cold Fungus
+        [-18.664, 0.824], // Farming
+        [-3.584, 8.619], // Fish
+        [2.519, -2.177], // Flooding
+        [-6.139, 6.01], // Food Factory
+        [-10.396, -8.977], // Fusion Power
+        [6.187, -1.396], // Fueled Generators
+        [-1.995, -5.159], // Ganymede Colony
+        [6.61, -0.391], // Geothermal Power
+        [1.685, -5.928], // GHG Factories
+        [1.739, -10.561], // GHG Producing Bacteria
+        [3.483, -6.963], // Giant Ice Asteroid
+        [4.554, -7.737], // Giant Space Mirror
+        [-2.295, -8.842], // Grass
+        [0.416, 4.792], // Great Dam
+        [-9.093, -8.397], // Greenhouses
+        [0.271, 5.146], // Heather
+        [-1.087, 0.624], // Heat Trappers
+        [9.029, 4.306], // Herbivores
+        [3.263, 0.177], // Ice Asteroid
+        [-11.911, -6.196], // Ice Cap Melting
+        [-6.046, 0.398], // Immigrant City
+        [-7.329, -12.623], // Immigration Shuttles
+        [9.355, 4.247], // Imported GHG
+        [4.83, 2.303], // Imported Hydrogen
+        [2.575, -7.428], // Imported Nitrogen
+        [1.711, 1.998], // Import of Advanced GHG
+        [6.132, 4.275], // Industrial Microbes
+        [3.48, 2.55], // Insects
+        [-5.667, -3.313], // Insulation
+        [-0.275, -2.603], // Ironworks
+        [8.46, 8.385], // Kelp Farming
+        [2.388, -3.222], // Lake Marineris
+        [4.656, -1.797], // Large Convoy
+        [4.473, -6.304], // Lava Flows
+        [2.461, -5.773], // Lichen
+        [-2.736, 2.46], // Livestock
+        [-8.635, 3.363], // Local Heat Trapping
+        [6.01, -6.185], // Lunar Beam
+        [0.713, -4.339], // Magnetic Field Dome
+        [-14.6, -1.326], // Magnetic Field Generators
+        [0.132, 1.703], // Mangrove
+        [-6.524, -3.185], // Martian Rails
+        [-4.227, 2.848], // Methane From Titan
+        [-12.846, 1.63], // Micro-Mills
+        [5.074, -2.547], // Mining Expedition
+        [12.584, 0.18], // Mining Rights
+        [12.923, 9.426], // Mohole Area
+        [4.227, 0.691], // Moss
+        [1.534, 0.215], // Natural Preserve
+        [-0.604, -11.496], // Nitrite Reducing Bacteria
+        [5.22, 3.601], // Nitrogen-Rich Asteroid
+        [-3.732, 4.161], // Nitrophilic Moss
+        [-0.877, 8.632], // Noctis City
+        [-2.095, 2.464], // Noctis Farming
+        [1.819, -5.303], // Nuclear Power
+        [-3.265, 4.378], // Nuclear Zone
+        [0.663, -1.661], // Open City
+        [-2.543, -6.239], // Optimal Aerobraking
+        [-1.166, -4.834], // Ore Processor
+        [2.117, 3.55], // Permafrost Extraction
+        [6.846, 1.889], // Peroxide Power
+        [1.368, -0.422], // Pets
+        [-8.341, -4.592], // Phobos Space Haven
+        [2.362, -1.999], // Plantation
+        [-1.578, -0.97], // Power Grid
+        [2.481, 2.778], // Power Plant
+        [2.507, 6.645], // Predators
+        [2.609, -2.947], // Protected Valley
+        [6.728, -3.041], // Rad-Chem Factory
+        [-4.191, -8.941], // Regolith Eaters
+        [1.596, -1.372], // Release of Inert Gases
+        [1.776, -11.512], // Research Outpost
+        [6.139, -3.469], // Rover Construction
+        [-6.269, -6.328], // Search For Life
+        [-12.701, -1.752], // Shuttles
+        [-3.363, -4.57], // Small Animals
+        [-9.158, -6.766], // Soil Factory
+        [-1.498, 0.303], // Solar Power
+        [-3.908, -11.723], // Solar Wind Power
+        [-1.979, -0.526], // Soletta
+        [-8.315, -6.237], // Space Mirrors
+        [-4.345, -5.047], // Special Design
+        [0.525, -0.462], // Steelworks
+        [2.045, -9.94], // Strip Mine
+        [2.434, -3.634], // Subterranean Reservoir
+        [1.138, -1.925], // Symbiotic Fungus
+        [-2.611, 1.544], // Tectonic Stress Power
+        [2.891, -4.57], // Towing A Comet
+        [-2.641, 2.347], // Trees
+        [3.775, -1.642], // Tundra Farming
+        [1.195, -3.57], // Underground City
+        [-8.507, 2.385], // Underground Detonations
+        [-6.187, -4.673], // Urbanized Area
+        [-6.108, -10.968], // Water Import From Europa
+        [-0.447, -6.328], // Water Splitting Plant
+        [8.251, 1.009], // Wave Power
+        [-1.378, 1.672], // Windmills
+        [0.065, -4.45], // Worms
+        [0.577, -0.581], // Zeppelins
+        [5.091, -8.36], // Acquired Company
+        [10.195, -3.382], // Advanced Alloys
+        [-5.464, 1.778], // AI Central
+        [0.621, -0.915], // Anti-Gravity Technology
+        [10.869, 4.66], // Asteroid Mining Consortium
+        [3.68, -2.97], // Bribed Committee
+        [5.137, -2.976], // Building Industries
+        [-0.563, 6.086], // Business Contacts
+        [-4.712, -1.524], // Business Network
+        [-3.079, 3.389], // Callisto Penal Mines
+        [4.076, -2.995], // Caretaker Contract
+        [0.726, 3.917], // Cartel
+        [-1.145, 7.472], // CEO's Favorite Project
+        [2.55, 1.296], // Commercial District
+        [-2.318, 0.712], // Corporate Stronghold
+        [-4.819, -4.441], // Development Center
+        [0.403, -8.976], // Earth Catapult
+        [3.395, 1.619], // Earth Office
+        [4.351, 9.357], // Electro Catapult
+        [5.977, -3.695], // Energy Tapping
+        [3.338, -6.681], // Fuel Factory
+        [2.07, -1.701], // Gene Repair
+        [1.358, 1.82], // Great Escarpment Consortium
+        [-3.654, 7.429], // Hackers
+        [-3.992, 8.062], // Hired Raiders
+        [-5.05, -5.856], // Indentured Workers
+        [0.841, -2.261], // Industrial Center
+        [1.19, -4.586], // Interstellar Colony Ship
+        [-6.303, 8.472], // Invention Contest
+        [-15.073, -3.81], // Inventors' Guild
+        [-12.668, 1.023], // Investment Loan
+        [-7.713, -9.68], // Io Mining Industries
+        [-7.737, 1.418], // Lagrange Observatory
+        [1.034, 4.466], // Land Claim
+        [-1.064, -4.302], // Lightning Harvest
+        [-3.669, -3.798], // Mars University
+        [-9.894, -5.387], // Mass Converter
+        [-8.486, -11.48], // Media Archives
+        [5.56, 3.784], // Media Group
+        [-2.887, -4.65], // Medical Lab
+        [6.916, 4.774], // Mine
+        [-1.453, 6.258], // Mineral Deposit
+        [-3.706, 8.466], // Mining Area
+        [-0.154, 3.041], // Miranda Resort
+        [-11.122, -1.524], // Olympus Conference
+        [5.142, 3.522], // Physics Complex
+        [2.845, 2.895], // Power Infrastructure
+        [-1.534, 3.773], // Power Supply Consortium
+        [0.0, 0.0], // Protected Habitats
+        [-10.616, -0.748], // Quantum Extractor
+        [-0.434, 1.822], // Rad-Suits
+        [-6.26, -4.38], // Research
+        [-10.915, -4.674], // Restricted Area
+        [-2.59, 0.148], // Robotic Workforce
+        [-1.613, 15.056], // Sabotage
+        [-12.2, 2.649], // Satellites
+        [0.564, -2.228], // Security Fleet
+        [3.036, -1.851], // Space Elevator
+        [-9.02, -5.067], // Space Station
+        [-0.937, -1.753], // Sponsors
+        [-9.451, -0.147], // Standard Technology
+        [-5.905, -7.071], // Tardigrades
+        [2.18, 3.764], // Technology Demonstration
+        [-3.978, -9.455], // Terraforming Ganymede
+        [3.888, -10.876], // Titanium Mine
+        [-3.373, 2.877], // Toll Station
+        [-5.168, 0.712], // Trans-Neptune Probe
+        [-6.055, -2.41], // Tropical Resort
+        [-1.973, -1.04], // Vesta Shipyard
+        [-5.81, -1.464], // Viral Enhancers
+        [-3.31, 3.588], // Virus
+    ],
+    corps: [
+        5.042, // CrediCor
+        19.613, // Ecoline
+        -8.245, // Helion
+        6.786, // Interplanetary Cinematics
+        -18.974, // Inventrix
+        -31.65, // Mining Guild
+        -20.786, // PhoboLog
+        3.977, // Tharsis Republic
+        -23.96, // ThorGate
+        -21.056, // United Nations Mars Initiative
+        24.24, // Saturn Systems
+        -3.22, // Teractor
+        25.739, // Inventrix:tournament
+        -4.9, // Sagitta Frontier Services:tournament
+        -38.722, // PhoboLog:tournament
+        33.488, // CrediCor:tournament
+        12.503, // Teractor:tournament
+        -22.006, // Factorum:tournament
+        64.518, // Ecoline:tournament
+        15.177, // Nirgal Enterprises:tournament
+        -86.404, // Recyclon:tournament
+        32.727, // Interplanetary Cinematics:tournament
+        50.539, // Manutech:tournament
+        36.469, // Cheung Shing MARS:tournament
+        -79.789, // Palladin Shipping:tournament
+        0.403, // EcoTec:tournament
+        -85.783, // United Nations Mars Initiative:tournament
+        46.04, // Utopia Invest:tournament
+    ],
+};
+
+/// How the generations that are left follow from the steps of the parameters that are left, for 2, 3 and 4 players.
+pub const LENGTH: [[f64; 5]; 3] =
+    [[-0.452, 0.464, -0.00316, 0.0439, -0.0229], [0.197, 0.393, -0.00298, -0.0222, -0.0222], [-0.766, 0.368, -0.00256, 0.0756, -0.0233]];
+/// The steps at which it is even that this generation is the last one, and how fast that falls with more of them.
+pub const END: [[f64; 2]; 3] = [[3.9, 1.95], [4.5, 2.0], [5.2, 2.35]];
+
+/// What a player plays in a generation with 0 to 11 more to come.
+pub const USUAL: [[f64; 12]; PLAYS] = [
+    [1.12, 1.09, 1.05, 1.01, 0.96, 0.89, 0.80, 0.74, 0.66, 0.64, 0.62, 0.66], // building
+    [1.29, 1.02, 0.90, 0.77, 0.66, 0.57, 0.50, 0.42, 0.40, 0.38, 0.37, 0.37], // space
+    [0.68, 0.68, 0.68, 0.66, 0.62, 0.57, 0.47, 0.39, 0.36, 0.33, 0.30, 0.31], // science
+    [0.27, 0.34, 0.36, 0.38, 0.36, 0.33, 0.27, 0.24, 0.21, 0.20, 0.18, 0.16], // power
+    [0.71, 0.47, 0.43, 0.39, 0.33, 0.33, 0.33, 0.30, 0.30, 0.31, 0.34, 0.35], // earth
+    [0.43, 0.26, 0.21, 0.18, 0.17, 0.15, 0.14, 0.12, 0.10, 0.09, 0.10, 0.09], // jovian
+    [0.83, 0.73, 0.60, 0.45, 0.32, 0.21, 0.15, 0.11, 0.07, 0.07, 0.07, 0.06], // plant
+    [0.27, 0.23, 0.22, 0.20, 0.15, 0.14, 0.11, 0.10, 0.09, 0.11, 0.10, 0.12], // microbe
+    [0.42, 0.36, 0.23, 0.14, 0.07, 0.04, 0.03, 0.03, 0.02, 0.02, 0.02, 0.02], // animal
+    [0.63, 0.45, 0.36, 0.29, 0.24, 0.21, 0.17, 0.16, 0.14, 0.14, 0.19, 0.25], // cities
+    [0.63, 0.45, 0.36, 0.29, 0.24, 0.21, 0.17, 0.16, 0.14, 0.14, 0.19, 0.25], // wild: the game takes cities for what isn't counted
+    [1.07, 0.86, 0.77, 0.65, 0.55, 0.48, 0.44, 0.38, 0.38, 0.37, 0.36, 0.37], // events
+    [4.62, 4.28, 3.89, 3.41, 2.94, 2.56, 2.25, 1.98, 1.80, 1.75, 1.70, 1.75], // cards
+    [0.60, 0.47, 0.41, 0.33, 0.28, 0.24, 0.21, 0.17, 0.17, 0.16, 0.16, 0.17], // space events
+    [1.65, 1.02, 0.78, 0.61, 0.51, 0.43, 0.39, 0.31, 0.29, 0.26, 0.28, 0.27], // dear cards and projects
+    [0.80, 0.38, 0.22, 0.14, 0.12, 0.10, 0.08, 0.09, 0.09, 0.09, 0.11, 0.13], // standard projects
+    [2.34, 1.04, 0.72, 0.51, 0.36, 0.26, 0.17, 0.13, 0.10, 0.06, 0.05, 0.04], // greeneries
+];
+
+/// The part of the deck of each kind, 0 where the hand says nothing.
+pub const IN_DECK: [f64; PLAYS] = [0.32, 0.12, 0.14, 0.13, 0.06, 0.06, 0.10, 0.07, 0.04, 0.06, 0.0, 0.18, 0.0, 0.08, 0.15, 0.0, 0.0];
+
+/// How many times as many a player plays who owns a card that pays for them.
+pub const COLLECTED: [f64; PLAYS] = [1.2, 1.5, 1.4, 1.7, 1.5, 2.0, 1.4, 1.9, 1.3, 1.0, 1.0, 1.4, 1.1, 1.6, 1.1, 1.5, 1.0];
+
+/// How many more of a tag people play later for each time the usual number that they have after generation 4, by tag.
+pub const KEEPS_COMING: [f64; tag::COUNT] = [0.21, 0.26, 0.12, 0.06, 0.14, 0.52, 0.04, 0.03, 0.03, 0.0, 0.0, 0.0];
+
+/// Directions that players go, see `plan.rs`.
+pub const WAYS: usize = 5;
+
+/// M€ for each step. By column: the tags science, Jovian, space, building, plant, Earth, power, city; events, actions, drawn cards, plants, energy
+/// taken, metal made, temperature and oceans, city tiles, animals.
+pub const SHIFT: [[f64; 17]; WAYS] = [
+    [0.00, 0.00, 0.90, 0.00, -0.70, 0.90, 0.00, 0.00, 0.70, 0.80, 0.40, 0.00, 0.00, 0.00, -1.30, -0.60, 0.00],
+    [0.00, 0.00, 0.00, 0.30, 0.00, 0.00, 0.50, 0.00, 0.00, 0.00, 0.00, 0.00, 1.00, 0.00, -0.30, 0.00, 0.00],
+    [0.00, 1.70, 1.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.90, 0.00, 0.00, 1.00, -0.80, 0.00, 0.00],
+    [0.00, -1.10, 0.00, 0.00, 0.00, 0.00, 0.00, 0.90, 0.00, 0.00, 0.00, 0.60, -0.40, -0.70, 0.00, 0.60, 0.70],
+    [0.00, 0.00, 0.00, 0.50, 0.00, 0.00, 0.00, 0.70, -0.50, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.50, 0.00],
+];
+/// How a direction is read from production, tags (in the order of `tag`), events, actions, other cards, their cost, greeneries and cities.
+pub const PART: [[f64; 22]; WAYS] = [
+    [0.02, -0.09, -0.04, -0.03, -0.01, -0.14, 0.02, -0.00, 0.20, -0.05, 0.23, -0.08, -0.08, 0.15, 0.42, 0.04, 0.17, 0.36, -0.02, -0.00, -0.12, -0.15],
+    [-0.02, 0.17, -0.04, 0.05, 0.09, 0.08, 0.16, -0.05, 0.02, 0.34, -0.09, -0.10, 0.10, 0.01, -0.30, 0.17, -0.01, -0.04, 0.16, 0.00, -0.06, -0.12],
+    [0.01, -0.05, 0.33, 0.03, -0.05, 0.05, -0.06, 0.28, -0.00, -0.10, 0.01, 0.41, 0.09, -0.02, -0.02, 0.10, -0.01, -0.04, 0.10, 0.00, -0.04, -0.13],
+    [-0.00, 0.02, 0.05, 0.28, -0.08, 0.03, -0.02, -0.01, -0.01, -0.11, -0.09, 0.08, 0.75, 0.37, 0.36, 0.17, -0.00, -0.06, 0.17, 0.00, 0.34, -0.08],
+    [0.09, 0.01, -0.02, -0.06, -0.10, -0.10, 0.03, -0.00, -0.03, -0.15, 0.11, -0.02, -0.03, -0.16, 0.01, 0.39, 0.04, 0.03, 0.01, 0.00, 0.12, 0.60],
+];
+/// Mean and spread of that sum after 0 to 12 generations.
+pub const PLACE: [[(f64, f64); 13]; WAYS] = [
+    [(-0.01, 0.16), (0.22, 0.51), (0.45, 0.69), (0.69, 0.85), (0.95, 1.00), (1.25, 1.18), (1.59, 1.38), (1.98, 1.59), (2.44, 1.85), (3.00, 2.15), (3.67, 2.48), (4.48, 2.81), (5.03, 3.11)],
+    [(0.10, 0.19), (0.46, 0.53), (0.80, 0.70), (1.18, 0.85), (1.61, 1.00), (2.09, 1.15), (2.64, 1.31), (3.22, 1.47), (3.84, 1.64), (4.50, 1.82), (5.22, 2.06), (5.87, 2.34), (6.39, 2.67)],
+    [(0.10, 0.27), (0.38, 0.53), (0.60, 0.69), (0.87, 0.84), (1.17, 1.00), (1.50, 1.17), (1.85, 1.36), (2.26, 1.54), (2.73, 1.74), (3.31, 1.95), (3.97, 2.21), (4.70, 2.48), (5.34, 2.94)],
+    [(0.10, 0.36), (0.36, 0.53), (0.60, 0.66), (0.88, 0.81), (1.24, 1.00), (1.69, 1.26), (2.26, 1.57), (3.01, 1.95), (4.04, 2.43), (5.35, 2.87), (6.88, 3.26), (8.41, 3.58), (10.28, 3.86)],
+    [(-0.02, 0.12), (0.19, 0.53), (0.30, 0.67), (0.44, 0.84), (0.59, 1.00), (0.79, 1.17), (1.03, 1.33), (1.35, 1.51), (1.74, 1.67), (2.25, 1.84), (2.98, 2.06), (3.90, 2.29), (4.92, 2.63)],
+];

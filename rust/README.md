@@ -1,0 +1,64 @@
+# The bot
+
+It plays the seats of bots with the base game and Corporate Era, for 2 to 4 players. To think ahead it plays the game to its end many times, so it
+needs the rules in a form that is much faster than `src/server`: they are written here once more. `assets/bot/bot.wasm` is made from this folder and
+runs in a thread of the server, see `src/server/bot`. **The game itself never uses these rules.** What a bot answers goes through the same `process`
+call as the answer of a person.
+
+Nobody needs Rust to run, build or test the server: the wasm file is in the repository.
+
+The code here has the same licence as the rest of the repository, see `LICENSE`.
+
+## A test says that the bot doesn't know a card or rule any more
+
+`tests/bot/RustRules.spec.ts` compares the two sides, and it fails after a change of a card or rule that these games use. Until the Rust side
+follows, bots get stuck on what has changed: they only pass or answer at random then. What to do:
+
+1. Install [rustup](https://rustup.rs). `rust-toolchain.toml` names the compiler, it comes by itself.
+2. In the main folder, `npm run bot:cards` reads all that cards declare (costs, tags, requirements, `behavior`, `action`, points) and the boards from
+   the game again. `git diff rust` shows what has changed.
+3. If the test names the *code* of a card, or a game differs, change the Rust side by hand: `src/cards` has the methods of cards, `src/rules.rs` and
+   `src/effects.rs` the rules, `src/course.rs` the order of play. If only the way it is written has changed in the game, there is nothing to do here.
+4. `npm run bot:build` makes the wasm file again.
+5. `npm run bot:prove` plays 300 games on both sides and compares the whole state after every answer. It takes some minutes. `npm run bot:prove
+   '{"first": 0, "last": 60, "only": "Pets,Moss"}'` brings the named cards into the hands as often as possible: use it for each card that you change.
+6. Commit the sources together with `assets/bot/bot.wasm`. On GitHub the workflow *Rust bot* builds the file again and compares it.
+
+A difference names the game, the answer and the first part of the state that isn't the same:
+
+    game 71: after answer 130 (a 1 play 38 7 0 0 0 0 Moss): the game has 1.stock=12,0,0,1,0,0, we have 1.stock=12,0,0,2,0,0
+
+`a 1 play 38 7 0 0 0 0` is player 1 (from 0) playing card 38 for 7 M€. `ts/record.ts` explains the lines and has more settings.
+
+## New cards and expansions
+
+A new project card or corporation of the base game, Corporate Era or the tournament rules changes the numbers of the cards and needs a line in
+`src/bot/learned.rs`, where the compiler asks for it: M€ that the card is worth beyond what its effects say. `[0.0, 0.0]` is a fair start. Bots can't
+play with other expansions, and the form for a new game doesn't offer them there.
+
+A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
+
+- When the game does something at once, do it at once. For `player.defer(...)` and `game.defer(new X(...))` there is `g.defer(p, Act::X { .. })`, or
+  `g.later` with another priority. `.andThen(...)` is `then: Then::Go(Step::new(this, n))`, which calls `go` of the card with step `n`.
+- A question that `bespokePlay` returns is asked later, but what can be chosen is worked out now. If the game works it out later
+  (`player.defer(() => new ...)`), use `Act::Go(step)` and return the question from `go`.
+- A card isn't on the table yet while it is played. For `on_card_played` it is, and a card reacts to itself.
+- Options come in the order of the game.
+- If the game makes a mistake, make the same one here and say so in a comment.
+
+## What is where
+
+| | |
+| --- | --- |
+| `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
+| `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
+| `src/cards` | effects of cards that are code |
+| `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
+| `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs` |
+| `src/ahead` | thinking ahead: tries the best few answers on copies of the game in which the hidden cards are drawn anew |
+| `src/site.rs`, `src/told.rs`, `src/recall.rs`, `src/words.rs` | how the server asks and what it is told: only what the seat can see |
+| `src/replay.rs` | follows a recorded game and compares |
+| `wasm` | the interface to JavaScript |
+| `ts` | reads the cards, records games |
+
+How long and how hard bots think is set on the server with `BOT_THINKING`, see `.env.sample`. New values need no new build.

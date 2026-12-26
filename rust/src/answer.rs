@@ -1,0 +1,251 @@
+//! What a player can do and what an answer does.
+
+use crate::cards::code;
+use crate::data::STANDARD_PROJECTS;
+use crate::def::*;
+use crate::jobs::*;
+use crate::rules::{Budget, GOALS};
+use crate::state::*;
+
+/// What a player can do in a turn.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Menu {
+    /// Bits by the place on the board. In a tournament game all that nobody has, whether or not the player can claim them.
+    pub milestones: u8,
+    /// Spaces for a greenery from plants.
+    pub greenery: u64,
+    pub heat: bool,
+    pub actions: CardSet,
+    pub cards: CardSet,
+    pub end_turn: bool,
+    /// Bits by the place on the board.
+    pub awards: u8,
+    /// Bits by the place in `data::STANDARD_PROJECTS`.
+    pub projects: u8,
+    /// Whether there is something to sell.
+    pub sell: bool,
+}
+
+impl Game {
+    /// What the player whose turn it is can do.
+    pub fn menu(&self, p: P) -> Menu {
+        let player = &self.players[p];
+        let set = |test: &dyn Fn(u8) -> bool| (0..5).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
+        let can_claim = self.milestones_count < GOALS && (self.setup.tournament || self.can_pay(p, self.milestone_cost(p)));
+        Menu {
+            milestones: if can_claim { set(&|i| self.may_claim(p, i)) } else { 0 },
+            greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
+            heat: player.stock[HEAT] >= 8 && !self.is_short(p),
+            actions: self.usable_actions(p),
+            cards: self.playable_cards(p),
+            end_turn: player.actions > 0 && !self.others_have_passed(p),
+            awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(&|i| !self.is_funded(i)) } else { 0 },
+            projects: set(&|i| {
+                let (project, printed) = STANDARD_PROJECTS[i as usize];
+                self.can_do_project(p, project, printed)
+            }),
+            sell: self.len(Zone::Hand, p) > 0 && !self.is_short(p),
+        }
+    }
+
+    fn may_claim(&self, p: P, milestone: u8) -> bool {
+        !self.is_claimed(milestone) && (self.setup.tournament || self.reaches(p, self.board().milestones[milestone as usize]))
+    }
+
+    /// The first player in the order of this generation who has to answer. Another pick in a draft isn't necessary.
+    pub fn next_player(&self) -> Option<P> {
+        self.in_order().find(|&p| !matches!(self.waiting[p], Waiting::No | Waiting::DraftAgain))
+    }
+
+    pub fn question(&self, p: P) -> Option<&Question> {
+        match self.waiting[p] {
+            Waiting::Question(place) => Some(&self.questions[place as usize]),
+            _ => None,
+        }
+    }
+
+    /// Answers for a player. After a refused answer the state is as before.
+    pub fn answer(&mut self, p: P, answer: &Answer) -> Done {
+        let before = *self;
+        let result = self.answer_or_break(p, answer);
+        if result.is_err() {
+            *self = before;
+        }
+        result
+    }
+
+    /// As `answer`, but a refused answer leaves a broken state. For those who only give allowed answers.
+    pub fn answer_or_break(&mut self, p: P, answer: &Answer) -> Done {
+        let waiting = std::mem::replace(&mut self.waiting[p], Waiting::No);
+        let cont = std::mem::replace(&mut self.cont[p], Cont::Nothing);
+        match (waiting, answer) {
+            (Waiting::Start, &Answer::Start { corporation, cards }) => {
+                let dealt: CardSet = self.cards(Zone::Drafted, p).collect();
+                allow(self.corporations(p).contains(&corporation) && cards.is_within(&dealt))?;
+                self.chose_first_cards(p, corporation, &cards)?;
+            }
+            (Waiting::Draft | Waiting::DraftAgain, Answer::Cards(cards)) => {
+                let card = cards.first().ok_or(Refused::NotAllowed)?;
+                allow(cards.len() == 1 && self.holds(Zone::Pack, p, card))?;
+                self.drafted(p, card, waiting == Waiting::DraftAgain)?;
+            }
+            (Waiting::FirstAction, Answer::FirstAction) => {
+                self.players[p].first_action = false;
+                let corporation = self.players[p].corporation;
+                if self.def(corporation).first.is_some() {
+                    self.execute(p, Part::of(corporation, Which::First))?;
+                }
+                if let Some(first) = code(corporation).first {
+                    let question = first(self, p, corporation)?;
+                    self.ask_if_any(p, question)?;
+                }
+            }
+            (Waiting::FirstAction | Waiting::Menu, Answer::Pass) => {
+                self.passed |= 1 << p;
+                self.players[p].last_played = Card::NONE;
+            }
+            (Waiting::Menu, _) => self.act(p, answer)?,
+            (Waiting::FinalGreenery, &Answer::Space(space)) => {
+                allow(has(self.spaces_for(p, Place::Greenery, None), space))?;
+                self.add_greenery(p, space, true, false)?;
+                self.add_stock(p, PLANTS, -(self.players[p].greenery_cost as i16));
+                return self.go_on(Cont::FinalGreenery(p as u8));
+            }
+            (Waiting::FinalGreenery, Answer::NoGreenery) => {
+                self.done |= 1 << p;
+                let next = self.next_final_greenery();
+                return self.go_on(next);
+            }
+            (Waiting::Question(place), _) => {
+                let question = self.drop_question(place);
+                let (reply, payment) = self.check(p, &question, answer)?;
+                self.react(p, &question, &reply, &payment)?;
+            }
+            _ => return Err(Refused::NotAsked),
+        }
+        self.go_on(cont)
+    }
+
+    fn act(&mut self, p: P, answer: &Answer) -> Done {
+        match *answer {
+            Answer::Greenery(space) => {
+                let cost = self.players[p].greenery_cost as i16;
+                allow(self.players[p].stock[PLANTS] >= cost && has(self.spaces_for(p, Place::Greenery, None), space))?;
+                self.add_greenery(p, space, true, true)?;
+                self.add_stock(p, PLANTS, -cost);
+            }
+            Answer::Heat => {
+                allow(self.players[p].stock[HEAT] >= 8 && !self.is_short(p))?;
+                self.add_stock(p, HEAT, -8);
+                self.raise_temperature(p, 1)?;
+            }
+            Answer::Action(card) => {
+                allow(card != Card::NONE && self.can_use(p, card))?;
+                self.use_action(p, card)?;
+            }
+            Answer::Play(card, payment) => {
+                allow(self.holds(Zone::Hand, p, card) && self.can_play(p, card))?;
+                if !self.pays_for(p, card, &payment) {
+                    return Err(Refused::Payment);
+                }
+                self.pay(p, &payment);
+                self.play_card(p, card)?;
+            }
+            Answer::Milestone(milestone) => {
+                let cost = self.milestone_cost(p);
+                allow(milestone < 5 && self.milestones_count < GOALS && !self.is_claimed(milestone))?;
+                allow(self.reaches(p, self.board().milestones[milestone as usize]) && self.can_pay(p, cost))?;
+                self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Milestone(milestone) })?;
+            }
+            Answer::Award(award) => {
+                let cost = self.award_cost(p);
+                allow(award < 5 && self.awards_count < GOALS && !self.is_funded(award) && self.can_pay(p, cost))?;
+                self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Nothing })?;
+                self.awards[self.awards_count as usize] = (award, p as u8);
+                self.awards_count += 1;
+            }
+            Answer::Project(project, payment) => {
+                let &(project, printed) = STANDARD_PROJECTS.get(project as usize).ok_or(Refused::NotAllowed)?;
+                allow(self.can_do_project(p, project, printed))?;
+                if !self.is_enough(p, &payment, &Budget { cost: self.project_cost(p, project, printed), ..Budget::default() }) {
+                    return Err(Refused::Payment);
+                }
+                self.pay(p, &payment);
+                self.do_project(p, project)?;
+            }
+            Answer::Sell(cards) => {
+                let hand: CardSet = self.cards(Zone::Hand, p).collect();
+                allow(!cards.is_empty() && cards.is_within(&hand) && !self.is_short(p))?;
+                self.add_stock(p, MONEY, cards.len() as i16);
+                self.discard_from_hand(p, |card| cards.has(card));
+            }
+            Answer::EndTurn => {
+                allow(self.players[p].actions > 0 && !self.others_have_passed(p))?;
+                self.players[p].actions = 2;
+            }
+            _ => return Err(Refused::NotAllowed),
+        }
+        Ok(())
+    }
+
+    /// Checks an answer to a question and says what it means.
+    fn check(&self, p: P, q: &Question, answer: &Answer) -> Result<(Reply, Payment), Refused> {
+        let mut reply = Reply::NONE;
+        let mut payment = Payment::default();
+        match (q.ask, answer) {
+            (Ask::Cards, Answer::Cards(cards)) => {
+                allow(cards.is_within(&q.cards) && cards.len() >= q.least as usize && cards.len() <= q.most as usize)?;
+                reply.cards = *cards;
+                reply.card = cards.first().unwrap_or(Card::NONE);
+            }
+            (Ask::Space, &Answer::Space(space)) => {
+                allow(has(q.spaces, space))?;
+                reply.space = space;
+            }
+            (Ask::Amount, &Answer::Amount(amount)) => {
+                allow(amount >= q.least as u16 && amount <= q.most)?;
+                reply.amount = amount;
+            }
+            (Ask::Player, &Answer::Player(player)) => {
+                allow(has(q.players as u64, player))?;
+                reply.player = player;
+            }
+            (Ask::Pay, Answer::Pay(paid)) => {
+                if !self.is_enough(p, paid, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() }) {
+                    return Err(Refused::Payment);
+                }
+                payment = *paid;
+            }
+            (Ask::Options, &Answer::Option(option, detail)) => {
+                let choice = q.choices().get(option as usize).ok_or(Refused::NotAllowed)?;
+                reply.tag = choice.tag;
+                match choice.pick {
+                    Pick::Nothing => {}
+                    Pick::OnlyCardOf(_) => reply.card = q.cards_of(self, choice.pick).first().ok_or(Refused::Broken("no card for an option"))?,
+                    Pick::Card | Pick::CardOf(_) => {
+                        reply.card = Card(detail);
+                        allow(reply.card != Card::NONE && q.cards_of(self, choice.pick).has(reply.card))?;
+                    }
+                    Pick::Player => {
+                        reply.player = detail;
+                        allow(has(q.players as u64, detail))?;
+                    }
+                    Pick::Space => {
+                        reply.space = detail;
+                        allow(has(q.spaces, detail))?;
+                    }
+                }
+            }
+            _ => return Err(Refused::NotAllowed),
+        }
+        Ok((reply, payment))
+    }
+}
+
+fn allow(allowed: bool) -> Done {
+    if allowed { Ok(()) } else { Err(Refused::NotAllowed) }
+}
+
+fn has(set: u64, bit: u8) -> bool {
+    bit < 64 && set >> bit & 1 == 1
+}

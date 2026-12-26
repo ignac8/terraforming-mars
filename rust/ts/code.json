@@ -1,0 +1,303 @@
+{
+ "Arctic Algae": {
+  "onTilePlaced": "80e7fdea"
+ },
+ "Artificial Lake": {
+  "bespokeCanPlay": "057e2077"
+ },
+ "Decomposers": {
+  "onCardPlayed": "977319f4",
+  "onNonCardTagAdded": "cb2c388d",
+  "bespokePlay": "d02df9e1"
+ },
+ "Ecological Zone": {
+  "getAvailableSpaces": "1c44ca10",
+  "bespokeCanPlay": "1d93143c",
+  "onCardPlayed": "66a22e48",
+  "onNonCardTagAdded": "cb2c388d",
+  "bespokePlay": "51bc6304"
+ },
+ "Extreme-Cold Fungus": {
+  "canAct": "357f5e71",
+  "action": "16f7ec74"
+ },
+ "Flooding": {
+  "bespokePlay": "f3f83c71"
+ },
+ "Herbivores": {
+  "onTilePlaced": "d2208736"
+ },
+ "Immigrant City": {
+  "productionBox": "584aa95f",
+  "bespokeCanPlay": "4bbe2bc5",
+  "onTilePlaced": "d90f4194",
+  "bespokePlay": "b51e97e1"
+ },
+ "Imported Hydrogen": {
+  "bespokePlay": "ec7d69b3"
+ },
+ "Insulation": {
+  "bespokeCanPlay": "904476d6",
+  "bespokePlay": "15d78af5"
+ },
+ "Large Convoy": {
+  "bespokePlay": "68a854f1"
+ },
+ "Local Heat Trapping": {
+  "canPlay": "ce9f1005",
+  "play": "5ece34e8"
+ },
+ "Mining Rights": {
+  "bespokeCanPlay": "1d93143c",
+  "getAdjacencyBonus": "163ab3b7",
+  "getAvailableSpaces": "2caa6486",
+  "getTileType": "1bd84f3c",
+  "productionBox": "0ba20cc6",
+  "bespokePlay": "bf6b6757",
+  "spaceSelected": "15c22155"
+ },
+ "Moss": {
+  "bespokeCanPlay": "4fc0a69d",
+  "bespokePlay": "7dc97703"
+ },
+ "Nitrogen-Rich Asteroid": {
+  "bespokePlay": "f9ec1aae"
+ },
+ "Nitrophilic Moss": {
+  "bespokeCanPlay": "c35b914a",
+  "bespokePlay": "1494057e"
+ },
+ "Noctis City": {
+  "productionBox": "811dbcbd",
+  "bespokeCanPlay": "61f468f0",
+  "bespokePlay": "4fdf04ea"
+ },
+ "Optimal Aerobraking": {
+  "onCardPlayed": "270242e5"
+ },
+ "Pets": {
+  "onTilePlaced": "cee6873f"
+ },
+ "Rover Construction": {
+  "onTilePlaced": "6545fdcc"
+ },
+ "Search For Life": {
+  "getVictoryPoints": "057c8d41",
+  "canAct": "05a1aafa",
+  "action": "542866a5"
+ },
+ "Urbanized Area": {
+  "productionBox": "2b30e27f",
+  "getAvailableSpaces": "350f6a15",
+  "bespokeCanPlay": "09655b0d",
+  "bespokePlay": "9925bfcb"
+ },
+ "Water Splitting Plant": {
+  "bespokeCanAct": "8f5db65f"
+ },
+ "Asteroid Mining Consortium": {
+  "bespokeCanPlay": "5bf98287",
+  "bespokePlay": "b9b3bc3c"
+ },
+ "Energy Tapping": {
+  "bespokePlay": "a5e5d8c7"
+ },
+ "Great Escarpment Consortium": {
+  "bespokePlay": "6a0fea6f"
+ },
+ "Hackers": {
+  "bespokePlay": "eb000aec"
+ },
+ "Hired Raiders": {
+  "bespokePlay": "8c5466d9"
+ },
+ "Indentured Workers": {
+  "getCardDiscount": "e99600d6"
+ },
+ "Industrial Center": {
+  "getAvailableSpaces": "9f499a4c",
+  "bespokeCanPlay": "1d93143c",
+  "bespokePlay": "dfe61398"
+ },
+ "Land Claim": {
+  "bespokeCanPlay": "aa34b280",
+  "bespokePlay": "e88f10ca"
+ },
+ "Mars University": {
+  "onCardPlayed": "e12a0836",
+  "onNonCardTagAdded": "d91741f3",
+  "onScienceTagAdded": "90f14476"
+ },
+ "Media Group": {
+  "onCardPlayed": "d0028b95"
+ },
+ "Mining Area": {
+  "getAvailableSpaces": "c19f0f19",
+  "bespokeCanPlay": "1d93143c",
+  "getAdjacencyBonus": "163ab3b7",
+  "getTileType": "1bd84f3c",
+  "productionBox": "0ba20cc6",
+  "bespokePlay": "bf6b6757",
+  "spaceSelected": "15c22155"
+ },
+ "Olympus Conference": {
+  "onCardPlayed": "e12a0836",
+  "onNonCardTagAdded": "d91741f3",
+  "onScienceTagAdded": "59ae0d4b"
+ },
+ "Power Infrastructure": {
+  "canAct": "f6711b61",
+  "action": "e811e166"
+ },
+ "Power Supply Consortium": {
+  "bespokePlay": "a5e5d8c7"
+ },
+ "Robotic Workforce": {
+  "bespokeCanPlay": "4c9129c8",
+  "bespokePlay": "4fd20103",
+  "productionBehavior": "ddbf019b",
+  "isCardApplicable": "04dce457",
+  "getPlayableBuildingCards": "daa822a4",
+  "selectBuildingCard": "7f53dc8c"
+ },
+ "Sabotage": {
+  "title": "e2deea8c",
+  "bespokePlay": "4dd215fc"
+ },
+ "Standard Technology": {
+  "onStandardProject": "bc393f51"
+ },
+ "Terraforming Ganymede": {
+  "computeTr": "933c9927",
+  "bespokePlay": "45aec816"
+ },
+ "Viral Enhancers": {
+  "addPlant": "8ba31a00",
+  "onCardPlayed": "b8e04188",
+  "onNonCardTagAdded": "32c90c9c"
+ },
+ "Virus": {
+  "bespokePlay": "9dba5e55"
+ },
+ "CrediCor": {
+  "effect": "4beaa6d3",
+  "onCardPlayed": "4c613f97",
+  "onStandardProject": "bcce16c7"
+ },
+ "Helion": {
+  "bespokePlay": "3d1fdad4"
+ },
+ "Interplanetary Cinematics": {
+  "onCardPlayed": "0afe6633"
+ },
+ "Mining Guild": {
+  "onTilePlaced": "325dbc07",
+  "applies": "ac2b52b3",
+  "givesSteelOrTitanium": "45f709f0",
+  "onStandardResourcePlacementBonus": "1d56c29b"
+ },
+ "Tharsis Republic": {
+  "onTilePlaced": "3fbd21e7",
+  "bespokePlay": "1ac35cbb"
+ },
+ "ThorGate": {
+  "getStandardProjectDiscount": "8507d48a"
+ },
+ "United Nations Mars Initiative": {
+  "canAct": "f4293bf8",
+  "action": "3a3b0b28"
+ },
+ "Saturn Systems": {
+  "onCardPlayedByAnyPlayer": "9d9d5331",
+  "onNonCardTagAddedByAnyPlayer": "becca56e"
+ },
+ "Sagitta Frontier Services:tournament": {
+  "onCardPlayed": "267d545b",
+  "bespokePlay": "1681aae3"
+ },
+ "CrediCor:tournament": {
+  "effect": "4beaa6d3",
+  "onCardPlayed": "4c613f97",
+  "onStandardProject": "bcce16c7"
+ },
+ "Factorum:tournament": {
+  "canAct": "e460a831",
+  "action": "362a9529"
+ },
+ "Recyclon:tournament": {
+  "onCardPlayed": "f31eeb6a"
+ },
+ "Interplanetary Cinematics:tournament": {
+  "onCardPlayed": "0afe6633"
+ },
+ "Manutech:tournament": {
+  "onProductionGain": "9f297f8c"
+ },
+ "Palladin Shipping:tournament": {
+  "onCardPlayed": "152d533d"
+ },
+ "EcoTec:tournament": {
+  "process": "63750266",
+  "onCardPlayed": "79c19efc",
+  "onNonCardTagAdded": "f6943028"
+ },
+ "United Nations Mars Initiative:tournament": {
+  "bespokePlay": "f574db54",
+  "canAct": "f4293bf8",
+  "action": "3a3b0b28"
+ },
+ "Hackers:rebalanced": {
+  "bespokePlay": "eb000aec"
+ },
+ "Arctic Algae:rebalanced": {
+  "onTilePlaced": "80e7fdea"
+ },
+ "Mars University:rebalanced": {
+  "onCardPlayed": "e12a0836",
+  "onNonCardTagAdded": "d91741f3",
+  "onScienceTagAdded": "90f14476"
+ },
+ "Power Infrastructure:rebalanced": {
+  "canAct": "f6711b61",
+  "action": "29637267"
+ },
+ "Ecological Zone:rebalanced": {
+  "getAvailableSpaces": "1c44ca10",
+  "bespokeCanPlay": "1d93143c",
+  "onCardPlayed": "66a22e48",
+  "onNonCardTagAdded": "cb2c388d",
+  "bespokePlay": "51bc6304"
+ },
+ "Media Group:rebalanced": {
+  "onCardPlayed": "f74f285d"
+ },
+ "Optimal Aerobraking:rebalanced": {
+  "onCardPlayed": "3d6af05b"
+ },
+ "Extreme-Cold Fungus:rebalanced": {
+  "canAct": "357f5e71",
+  "action": "16f7ec74"
+ },
+ "Water Splitting Plant:rebalanced": {
+  "bespokeCanAct": "8f5db65f"
+ },
+ "Noctis City:rebalanced": {
+  "productionBox": "811dbcbd",
+  "bespokeCanPlay": "61f468f0",
+  "bespokePlay": "4fdf04ea"
+ },
+ "Nitrogen-Rich Asteroid:rebalanced": {
+  "bespokePlay": "f9ec1aae"
+ },
+ "Imported Hydrogen:rebalanced": {
+  "bespokePlay": "ec7d69b3"
+ },
+ "Large Convoy:rebalanced": {
+  "bespokePlay": "68a854f1"
+ },
+ "Olympus Conference:rebalanced": {
+  "onCardPlayed": "e12a0836",
+  "onNonCardTagAdded": "d91741f3",
+  "onScienceTagAdded": "59ae0d4b"
+ }
+}

@@ -1,0 +1,615 @@
+// Made by ts/cards.ts from the code of the game. Don't edit it.
+#![cfg_attr(rustfmt, rustfmt_skip)]
+use crate::def::{Count::*, *};
+
+pub const PROJECTS: usize = 208;
+pub const PRINTED_CORPORATIONS: usize = 12;
+pub const TOURNAMENT_CORPORATIONS: usize = 16;
+/// Cards of decks that these games shuffle but never use. Each takes one random number.
+pub const OTHER_SHUFFLED: usize = 35;
+/// Kinds of tags on the cards of the decks, without wild and event tags.
+pub const TAGS_IN_GAME: i16 = 10;
+pub const STANDARD_PROJECTS: [(Project, u8); 5] = [(Project::PowerPlant, 11), (Project::Asteroid, 14), (Project::Aquifer, 18), (Project::Greenery, 23), (Project::City, 25)];
+
+/// The number of each card, the same for a printed card and its changed copies.
+pub mod card {
+    use crate::def::Card;
+    pub const ADAPTATION_TECHNOLOGY: Card = Card(0);
+    pub const ADAPTED_LICHEN: Card = Card(1);
+    pub const ADVANCED_ECOSYSTEMS: Card = Card(2);
+    pub const AEROBRAKED_AMMONIA_ASTEROID: Card = Card(3);
+    pub const ANTS: Card = Card(4);
+    pub const AQUIFER_PUMPING: Card = Card(5);
+    pub const ALGAE: Card = Card(6);
+    pub const ARCHAEBACTERIA: Card = Card(7);
+    pub const ARCTIC_ALGAE: Card = Card(8);
+    pub const ARTIFICIAL_LAKE: Card = Card(9);
+    pub const ARTIFICIAL_PHOTOSYNTHESIS: Card = Card(10);
+    pub const ASTEROID: Card = Card(11);
+    pub const ASTEROID_MINING: Card = Card(12);
+    pub const BEAM_FROM_A_THORIUM_ASTEROID: Card = Card(13);
+    pub const BIG_ASTEROID: Card = Card(14);
+    pub const BIOMASS_COMBUSTORS: Card = Card(15);
+    pub const BIRDS: Card = Card(16);
+    pub const BLACK_POLAR_DUST: Card = Card(17);
+    pub const BREATHING_FILTERS: Card = Card(18);
+    pub const BUSHES: Card = Card(19);
+    pub const CAPITAL: Card = Card(20);
+    pub const CARBONATE_PROCESSING: Card = Card(21);
+    pub const CLOUD_SEEDING: Card = Card(22);
+    pub const COLONIZER_TRAINING_CAMP: Card = Card(23);
+    pub const COMET: Card = Card(24);
+    pub const CONVOY_FROM_EUROPA: Card = Card(25);
+    pub const CUPOLA_CITY: Card = Card(26);
+    pub const DECOMPOSERS: Card = Card(27);
+    pub const DEEP_WELL_HEATING: Card = Card(28);
+    pub const DEIMOS_DOWN: Card = Card(29);
+    pub const DESIGNED_MICROORGANISMS: Card = Card(30);
+    pub const DOMED_CRATER: Card = Card(31);
+    pub const DUST_SEALS: Card = Card(32);
+    pub const ECOLOGICAL_ZONE: Card = Card(33);
+    pub const ENERGY_SAVING: Card = Card(34);
+    pub const EOS_CHASMA_NATIONAL_PARK: Card = Card(35);
+    pub const EQUATORIAL_MAGNETIZER: Card = Card(36);
+    pub const EXTREME_COLD_FUNGUS: Card = Card(37);
+    pub const FARMING: Card = Card(38);
+    pub const FISH: Card = Card(39);
+    pub const FLOODING: Card = Card(40);
+    pub const FOOD_FACTORY: Card = Card(41);
+    pub const FUSION_POWER: Card = Card(42);
+    pub const FUELED_GENERATORS: Card = Card(43);
+    pub const GANYMEDE_COLONY: Card = Card(44);
+    pub const GEOTHERMAL_POWER: Card = Card(45);
+    pub const GHG_FACTORIES: Card = Card(46);
+    pub const GHG_PRODUCING_BACTERIA: Card = Card(47);
+    pub const GIANT_ICE_ASTEROID: Card = Card(48);
+    pub const GIANT_SPACE_MIRROR: Card = Card(49);
+    pub const GRASS: Card = Card(50);
+    pub const GREAT_DAM: Card = Card(51);
+    pub const GREENHOUSES: Card = Card(52);
+    pub const HEATHER: Card = Card(53);
+    pub const HEAT_TRAPPERS: Card = Card(54);
+    pub const HERBIVORES: Card = Card(55);
+    pub const ICE_ASTEROID: Card = Card(56);
+    pub const ICE_CAP_MELTING: Card = Card(57);
+    pub const IMMIGRANT_CITY: Card = Card(58);
+    pub const IMMIGRATION_SHUTTLES: Card = Card(59);
+    pub const IMPORTED_GHG: Card = Card(60);
+    pub const IMPORTED_HYDROGEN: Card = Card(61);
+    pub const IMPORTED_NITROGEN: Card = Card(62);
+    pub const IMPORT_OF_ADVANCED_GHG: Card = Card(63);
+    pub const INDUSTRIAL_MICROBES: Card = Card(64);
+    pub const INSECTS: Card = Card(65);
+    pub const INSULATION: Card = Card(66);
+    pub const IRONWORKS: Card = Card(67);
+    pub const KELP_FARMING: Card = Card(68);
+    pub const LAKE_MARINERIS: Card = Card(69);
+    pub const LARGE_CONVOY: Card = Card(70);
+    pub const LAVA_FLOWS: Card = Card(71);
+    pub const LICHEN: Card = Card(72);
+    pub const LIVESTOCK: Card = Card(73);
+    pub const LOCAL_HEAT_TRAPPING: Card = Card(74);
+    pub const LUNAR_BEAM: Card = Card(75);
+    pub const MAGNETIC_FIELD_DOME: Card = Card(76);
+    pub const MAGNETIC_FIELD_GENERATORS: Card = Card(77);
+    pub const MANGROVE: Card = Card(78);
+    pub const MARTIAN_RAILS: Card = Card(79);
+    pub const METHANE_FROM_TITAN: Card = Card(80);
+    pub const MICRO_MILLS: Card = Card(81);
+    pub const MINING_EXPEDITION: Card = Card(82);
+    pub const MINING_RIGHTS: Card = Card(83);
+    pub const MOHOLE_AREA: Card = Card(84);
+    pub const MOSS: Card = Card(85);
+    pub const NATURAL_PRESERVE: Card = Card(86);
+    pub const NITRITE_REDUCING_BACTERIA: Card = Card(87);
+    pub const NITROGEN_RICH_ASTEROID: Card = Card(88);
+    pub const NITROPHILIC_MOSS: Card = Card(89);
+    pub const NOCTIS_CITY: Card = Card(90);
+    pub const NOCTIS_FARMING: Card = Card(91);
+    pub const NUCLEAR_POWER: Card = Card(92);
+    pub const NUCLEAR_ZONE: Card = Card(93);
+    pub const OPEN_CITY: Card = Card(94);
+    pub const OPTIMAL_AEROBRAKING: Card = Card(95);
+    pub const ORE_PROCESSOR: Card = Card(96);
+    pub const PERMAFROST_EXTRACTION: Card = Card(97);
+    pub const PEROXIDE_POWER: Card = Card(98);
+    pub const PETS: Card = Card(99);
+    pub const PHOBOS_SPACE_HAVEN: Card = Card(100);
+    pub const PLANTATION: Card = Card(101);
+    pub const POWER_GRID: Card = Card(102);
+    pub const POWER_PLANT: Card = Card(103);
+    pub const PREDATORS: Card = Card(104);
+    pub const PROTECTED_VALLEY: Card = Card(105);
+    pub const RAD_CHEM_FACTORY: Card = Card(106);
+    pub const REGOLITH_EATERS: Card = Card(107);
+    pub const RELEASE_OF_INERT_GASES: Card = Card(108);
+    pub const RESEARCH_OUTPOST: Card = Card(109);
+    pub const ROVER_CONSTRUCTION: Card = Card(110);
+    pub const SEARCH_FOR_LIFE: Card = Card(111);
+    pub const SHUTTLES: Card = Card(112);
+    pub const SMALL_ANIMALS: Card = Card(113);
+    pub const SOIL_FACTORY: Card = Card(114);
+    pub const SOLAR_POWER: Card = Card(115);
+    pub const SOLAR_WIND_POWER: Card = Card(116);
+    pub const SOLETTA: Card = Card(117);
+    pub const SPACE_MIRRORS: Card = Card(118);
+    pub const SPECIAL_DESIGN: Card = Card(119);
+    pub const STEELWORKS: Card = Card(120);
+    pub const STRIP_MINE: Card = Card(121);
+    pub const SUBTERRANEAN_RESERVOIR: Card = Card(122);
+    pub const SYMBIOTIC_FUNGUS: Card = Card(123);
+    pub const TECTONIC_STRESS_POWER: Card = Card(124);
+    pub const TOWING_A_COMET: Card = Card(125);
+    pub const TREES: Card = Card(126);
+    pub const TUNDRA_FARMING: Card = Card(127);
+    pub const UNDERGROUND_CITY: Card = Card(128);
+    pub const UNDERGROUND_DETONATIONS: Card = Card(129);
+    pub const URBANIZED_AREA: Card = Card(130);
+    pub const WATER_IMPORT_FROM_EUROPA: Card = Card(131);
+    pub const WATER_SPLITTING_PLANT: Card = Card(132);
+    pub const WAVE_POWER: Card = Card(133);
+    pub const WINDMILLS: Card = Card(134);
+    pub const WORMS: Card = Card(135);
+    pub const ZEPPELINS: Card = Card(136);
+    pub const ACQUIRED_COMPANY: Card = Card(137);
+    pub const ADVANCED_ALLOYS: Card = Card(138);
+    pub const AI_CENTRAL: Card = Card(139);
+    pub const ANTI_GRAVITY_TECHNOLOGY: Card = Card(140);
+    pub const ASTEROID_MINING_CONSORTIUM: Card = Card(141);
+    pub const BRIBED_COMMITTEE: Card = Card(142);
+    pub const BUILDING_INDUSTRIES: Card = Card(143);
+    pub const BUSINESS_CONTACTS: Card = Card(144);
+    pub const BUSINESS_NETWORK: Card = Card(145);
+    pub const CALLISTO_PENAL_MINES: Card = Card(146);
+    pub const CARETAKER_CONTRACT: Card = Card(147);
+    pub const CARTEL: Card = Card(148);
+    pub const CEOS_FAVORITE_PROJECT: Card = Card(149);
+    pub const COMMERCIAL_DISTRICT: Card = Card(150);
+    pub const CORPORATE_STRONGHOLD: Card = Card(151);
+    pub const DEVELOPMENT_CENTER: Card = Card(152);
+    pub const EARTH_CATAPULT: Card = Card(153);
+    pub const EARTH_OFFICE: Card = Card(154);
+    pub const ELECTRO_CATAPULT: Card = Card(155);
+    pub const ENERGY_TAPPING: Card = Card(156);
+    pub const FUEL_FACTORY: Card = Card(157);
+    pub const GENE_REPAIR: Card = Card(158);
+    pub const GREAT_ESCARPMENT_CONSORTIUM: Card = Card(159);
+    pub const HACKERS: Card = Card(160);
+    pub const HIRED_RAIDERS: Card = Card(161);
+    pub const INDENTURED_WORKERS: Card = Card(162);
+    pub const INDUSTRIAL_CENTER: Card = Card(163);
+    pub const INTERSTELLAR_COLONY_SHIP: Card = Card(164);
+    pub const INVENTION_CONTEST: Card = Card(165);
+    pub const INVENTORS_GUILD: Card = Card(166);
+    pub const INVESTMENT_LOAN: Card = Card(167);
+    pub const IO_MINING_INDUSTRIES: Card = Card(168);
+    pub const LAGRANGE_OBSERVATORY: Card = Card(169);
+    pub const LAND_CLAIM: Card = Card(170);
+    pub const LIGHTNING_HARVEST: Card = Card(171);
+    pub const MARS_UNIVERSITY: Card = Card(172);
+    pub const MASS_CONVERTER: Card = Card(173);
+    pub const MEDIA_ARCHIVES: Card = Card(174);
+    pub const MEDIA_GROUP: Card = Card(175);
+    pub const MEDICAL_LAB: Card = Card(176);
+    pub const MINE: Card = Card(177);
+    pub const MINERAL_DEPOSIT: Card = Card(178);
+    pub const MINING_AREA: Card = Card(179);
+    pub const MIRANDA_RESORT: Card = Card(180);
+    pub const OLYMPUS_CONFERENCE: Card = Card(181);
+    pub const PHYSICS_COMPLEX: Card = Card(182);
+    pub const POWER_INFRASTRUCTURE: Card = Card(183);
+    pub const POWER_SUPPLY_CONSORTIUM: Card = Card(184);
+    pub const PROTECTED_HABITATS: Card = Card(185);
+    pub const QUANTUM_EXTRACTOR: Card = Card(186);
+    pub const RAD_SUITS: Card = Card(187);
+    pub const RESEARCH: Card = Card(188);
+    pub const RESTRICTED_AREA: Card = Card(189);
+    pub const ROBOTIC_WORKFORCE: Card = Card(190);
+    pub const SABOTAGE: Card = Card(191);
+    pub const SATELLITES: Card = Card(192);
+    pub const SECURITY_FLEET: Card = Card(193);
+    pub const SPACE_ELEVATOR: Card = Card(194);
+    pub const SPACE_STATION: Card = Card(195);
+    pub const SPONSORS: Card = Card(196);
+    pub const STANDARD_TECHNOLOGY: Card = Card(197);
+    pub const TARDIGRADES: Card = Card(198);
+    pub const TECHNOLOGY_DEMONSTRATION: Card = Card(199);
+    pub const TERRAFORMING_GANYMEDE: Card = Card(200);
+    pub const TITANIUM_MINE: Card = Card(201);
+    pub const TOLL_STATION: Card = Card(202);
+    pub const TRANS_NEPTUNE_PROBE: Card = Card(203);
+    pub const TROPICAL_RESORT: Card = Card(204);
+    pub const VESTA_SHIPYARD: Card = Card(205);
+    pub const VIRAL_ENHANCERS: Card = Card(206);
+    pub const VIRUS: Card = Card(207);
+    pub const CREDICOR: Card = Card(208);
+    pub const ECOLINE: Card = Card(209);
+    pub const HELION: Card = Card(210);
+    pub const INTERPLANETARY_CINEMATICS: Card = Card(211);
+    pub const INVENTRIX: Card = Card(212);
+    pub const MINING_GUILD: Card = Card(213);
+    pub const PHOBOLOG: Card = Card(214);
+    pub const THARSIS_REPUBLIC: Card = Card(215);
+    pub const THORGATE: Card = Card(216);
+    pub const UNITED_NATIONS_MARS_INITIATIVE: Card = Card(217);
+    pub const SATURN_SYSTEMS: Card = Card(218);
+    pub const TERACTOR: Card = Card(219);
+    pub const INVENTRIX_TOURNAMENT: Card = Card(220);
+    pub const SAGITTA_FRONTIER_SERVICES_TOURNAMENT: Card = Card(221);
+    pub const PHOBOLOG_TOURNAMENT: Card = Card(222);
+    pub const CREDICOR_TOURNAMENT: Card = Card(223);
+    pub const TERACTOR_TOURNAMENT: Card = Card(224);
+    pub const FACTORUM_TOURNAMENT: Card = Card(225);
+    pub const ECOLINE_TOURNAMENT: Card = Card(226);
+    pub const NIRGAL_ENTERPRISES_TOURNAMENT: Card = Card(227);
+    pub const RECYCLON_TOURNAMENT: Card = Card(228);
+    pub const INTERPLANETARY_CINEMATICS_TOURNAMENT: Card = Card(229);
+    pub const MANUTECH_TOURNAMENT: Card = Card(230);
+    pub const CHEUNG_SHING_MARS_TOURNAMENT: Card = Card(231);
+    pub const PALLADIN_SHIPPING_TOURNAMENT: Card = Card(232);
+    pub const ECOTEC_TOURNAMENT: Card = Card(233);
+    pub const UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT: Card = Card(234);
+    pub const UTOPIA_INVEST_TOURNAMENT: Card = Card(235);
+}
+
+/// Every printed card and corporation by its number, then the changed copies.
+pub static DEFS: [Def; 299] = [
+    Def { name: "Adaptation Technology", cost: 12, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), easier: 2, ..Def::NONE },
+    Def { name: "Adapted Lichen", cost: 9, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Advanced Ecosystems", cost: 11, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(6), count: 1, max: false, all: false }, Requirement { kind: Needs::Tag(8), count: 1, max: false, all: false }, Requirement { kind: Needs::Tag(7), count: 1, max: false, all: false }], points: Points::N(3), ..Def::NONE },
+    Def { name: "Aerobraked Ammonia Asteroid", cost: 26, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(3)]), add_to_any: &[AddTo { store: Some(Store::Microbe), count: N(2), ..AddTo::NONE }], ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Ants", cost: 9, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: false, all: false }], action: Some(&Behavior { add_here: Some(N(1)), remove_from_any: Some((Store::Microbe, N(1), Whose::All)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, per: 2, ..Counter::NONE }), store: Some(Store::Microbe), ..Def::NONE },
+    Def { name: "Aquifer Pumping", cost: 18, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [8, 0, 0, 0, 0, 0], steel_too: true, ..Spend::NONE }), oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Algae", cost: 10, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 5, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "ArchaeBacteria", cost: 6, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -18, max: true, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Arctic Algae", cost: 12, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -12, max: true, all: false }], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Artificial Lake", cost: 15, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -6, max: false, all: false }], behavior: Some(&Behavior { oceans: 1, ocean_on: Place::Land, ..Behavior::NONE }), points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Artificial Photosynthesis", cost: 12, kind: Kind::Automated, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { or: &[Behavior { production: Some([N(0), N(0), N(0), N(0), N(2), N(0)]), ..Behavior::NONE }, Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Asteroid", cost: 14, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(2), N(0), N(0), N(0)]), remove_plants: 3, temperature: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Asteroid Mining", cost: 30, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(2), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Beam From A Thorium Asteroid", cost: 32, kind: Kind::Automated, tags: [0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(5), count: 1, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(3), N(3)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Big Asteroid", cost: 27, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(4), N(0), N(0), N(0)]), remove_plants: 4, temperature: 2, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Biomass Combustors", cost: 4, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 6, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(2), N(0)]), decrease_any: Some((3, 1)), ..Behavior::NONE }), points: Points::N(-1), ..Def::NONE },
+    Def { name: "Birds", cost: 10, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 13, max: false, all: false }], behavior: Some(&Behavior { decrease_any: Some((3, 2)), ..Behavior::NONE }), action: Some(&Behavior { add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Animal), ..Def::NONE },
+    Def { name: "Black Polar Dust", cost: 15, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-2), N(0), N(0), N(0), N(0), N(3)]), oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Breathing Filters", cost: 11, kind: Kind::Automated, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 7, max: false, all: false }], points: Points::N(2), ..Def::NONE },
+    Def { name: "Bushes", cost: 10, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -10, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Capital", cost: 26, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 4, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(5), N(0), N(0), N(0), N(-2), N(0)]), tile: Some((3, Place::City)), ..Behavior::NONE }), points: Points::Of(&Counter { oceans: true, next_to_this: true, ..Counter::NONE }), ..Def::NONE },
+    Def { name: "Carbonate Processing", cost: 6, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(3)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Cloud Seeding", cost: 11, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 3, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(-1), N(0), N(0), N(2), N(0), N(0)]), decrease_any: Some((5, 1)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Colonizer Training Camp", cost: 8, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 5, max: true, all: false }], points: Points::N(2), ..Def::NONE },
+    Def { name: "Comet", cost: 21, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { remove_plants: 3, temperature: 1, oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Convoy From Europa", cost: 15, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { oceans: 1, draw: Some(Draw { count: N(1), ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Cupola City", cost: 16, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 9, max: true, all: false }], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(-1), N(0)]), city: Some(Place::City), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Decomposers", cost: 5, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 3, max: false, all: false }], points: Points::Of(&Counter { here: true, per: 3, ..Counter::NONE }), store: Some(Store::Microbe), coded: true, ..Def::NONE },
+    Def { name: "Deep Well Heating", cost: 13, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), temperature: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Deimos Down", cost: 31, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(4), N(0), N(0), N(0), N(0)]), remove_plants: 8, temperature: 3, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Designed Microorganisms", cost: 16, kind: Kind::Automated, tags: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -14, max: true, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Domed Crater", cost: 24, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 7, max: true, all: false }], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(-1), N(0)]), stock: Some([N(0), N(0), N(0), N(3), N(0), N(0)]), city: Some(Place::City), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Dust Seals", cost: 2, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 3, max: true, all: false }], points: Points::N(1), ..Def::NONE },
+    Def { name: "Ecological Zone", cost: 12, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Greeneries, count: 1, max: false, all: false }], points: Points::Of(&Counter { here: true, per: 2, ..Counter::NONE }), store: Some(Store::Animal), coded: true, ..Def::NONE },
+    Def { name: "Energy Saving", cost: 15, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), Of(&Counter { cities: Some(Where::Everywhere), ..Counter::NONE }), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Eos Chasma National Park", cost: 16, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -12, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(0), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(3), N(0), N(0)]), add_to_any: &[AddTo { store: Some(Store::Animal), count: N(1), ..AddTo::NONE }], ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Equatorial Magnetizer", cost: 11, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(0)]), tr: Some(N(1)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Extreme-Cold Fungus", cost: 13, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -10, max: true, all: false }], coded: true, ..Def::NONE },
+    Def { name: "Farming", cost: 16, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: 4, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(2), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Fish", cost: 9, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: 2, max: false, all: false }], behavior: Some(&Behavior { decrease_any: Some((3, 1)), ..Behavior::NONE }), action: Some(&Behavior { add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Animal), ..Def::NONE },
+    Def { name: "Flooding", cost: 7, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(-1), coded: true, ..Def::NONE },
+    Def { name: "Food Factory", cost: 12, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(4), N(0), N(0), N(-1), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Fusion Power", cost: 14, kind: Kind::Automated, tags: [1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(3), count: 2, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(3), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Fueled Generators", cost: 1, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-1), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Ganymede Colony", cost: 20, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { city_at: Some(0), ..Behavior::NONE }), points: Points::Of(&Counter { tags: 32, ..Counter::NONE }), ..Def::NONE },
+    Def { name: "Geothermal Power", cost: 11, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(2), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "GHG Factories", cost: 11, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(4)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "GHG Producing Bacteria", cost: 8, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: false, all: false }], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 2, ..Spend::NONE }), temperature: 1, ..Behavior::NONE }, Behavior { add_here: Some(N(1)), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Microbe), ..Def::NONE },
+    Def { name: "Giant Ice Asteroid", cost: 36, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { remove_plants: 6, temperature: 2, oceans: 2, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Giant Space Mirror", cost: 17, kind: Kind::Automated, tags: [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(3), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Grass", cost: 11, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -16, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(3), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Great Dam", cost: 12, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 4, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(2), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Greenhouses", cost: 6, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(0), Of(&Counter { cities: Some(Where::Everywhere), ..Counter::NONE }), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Heather", cost: 6, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -14, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Heat Trappers", cost: 6, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), decrease_any: Some((5, 2)), ..Behavior::NONE }), points: Points::N(-1), ..Def::NONE },
+    Def { name: "Herbivores", cost: 12, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 8, max: false, all: false }], behavior: Some(&Behavior { add_here: Some(N(1)), decrease_any: Some((3, 1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, per: 2, ..Counter::NONE }), store: Some(Store::Animal), coded: true, ..Def::NONE },
+    Def { name: "Ice Asteroid", cost: 23, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { oceans: 2, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Ice Cap Melting", cost: 5, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: 2, max: false, all: false }], behavior: Some(&Behavior { oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Immigrant City", cost: 13, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Immigration Shuttles", cost: 31, kind: Kind::Automated, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(5), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::Of(&Counter { cities: Some(Where::Everywhere), all: Some(true), per: 3, ..Counter::NONE }), ..Def::NONE },
+    Def { name: "Imported GHG", cost: 7, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(1)]), stock: Some([N(0), N(0), N(0), N(0), N(0), N(3)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Imported Hydrogen", cost: 16, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { oceans: 1, ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Imported Nitrogen", cost: 23, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(0), N(4), N(0), N(0)]), add_to_any: &[AddTo { store: Some(Store::Microbe), count: N(3), ..AddTo::NONE }, AddTo { store: Some(Store::Animal), count: N(2), ..AddTo::NONE }], tr: Some(N(1)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Import of Advanced GHG", cost: 9, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(2)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Industrial Microbes", cost: 12, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(1), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Insects", cost: 9, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 6, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), Of(&Counter { tags: 64, ..Counter::NONE }), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Insulation", cost: 2, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Ironworks", cost: 11, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 4, 0], ..Spend::NONE }), stock: Some([N(0), N(1), N(0), N(0), N(0), N(0)]), oxygen: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Kelp Farming", cost: 17, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 6, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(3), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Lake Marineris", cost: 18, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: 0, max: false, all: false }], behavior: Some(&Behavior { oceans: 2, ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Large Convoy", cost: 36, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { oceans: 1, draw: Some(Draw { count: N(2), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(2), coded: true, ..Def::NONE },
+    Def { name: "Lava Flows", cost: 18, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { temperature: 2, tile: Some((7, Place::Volcanic)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Lichen", cost: 7, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -24, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Livestock", cost: 13, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 9, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(-1), N(0), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Animal), ..Def::NONE },
+    Def { name: "Local Heat Trapping", cost: 1, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], reserved_heat: 5, coded: true, ..Def::NONE },
+    Def { name: "Lunar Beam", cost: 13, kind: Kind::Automated, tags: [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-2), N(0), N(0), N(0), N(2), N(2)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Magnetic Field Dome", cost: 5, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(-2), N(0)]), tr: Some(N(1)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Magnetic Field Generators", cost: 20, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(2), N(-4), N(0)]), tr: Some(N(3)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Mangrove", cost: 12, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: 4, max: false, all: false }], behavior: Some(&Behavior { greenery: Some(Place::Ocean), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Martian Rails", cost: 13, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 1, 0], ..Spend::NONE }), stock: Some([Of(&Counter { cities: Some(Where::OnMars), ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Methane From Titan", cost: 28, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 2, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(2), N(0), N(2)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Micro-Mills", cost: 3, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(1)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Mining Expedition", cost: 12, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(2), N(0), N(0), N(0), N(0)]), remove_plants: 2, oxygen: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Mining Rights", cost: 9, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Mohole Area", cost: 20, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(4)]), tile: Some((10, Place::Ocean)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Moss", cost: 4, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 3, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Natural Preserve", cost: 9, kind: Kind::Automated, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: true, all: false }], behavior: Some(&Behavior { production: Some([N(1), N(0), N(0), N(0), N(0), N(0)]), tile: Some((11, Place::Isolated)), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Nitrite Reducing Bacteria", cost: 11, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], behavior: Some(&Behavior { add_here: Some(N(3)), ..Behavior::NONE }), action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 3, ..Spend::NONE }), tr: Some(N(1)), ..Behavior::NONE }, Behavior { add_here: Some(N(1)), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Microbe), ..Def::NONE },
+    Def { name: "Nitrogen-Rich Asteroid", cost: 31, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { tr: Some(N(2)), temperature: 1, ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Nitrophilic Moss", cost: 8, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 3, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Noctis City", cost: 18, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Noctis Farming", cost: 10, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -20, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(1), N(0), N(0), N(0), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Nuclear Power", cost: 10, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-2), N(0), N(0), N(0), N(3), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Nuclear Zone", cost: 10, kind: Kind::Automated, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { temperature: 2, tile: Some((12, Place::Land)), ..Behavior::NONE }), points: Points::N(-2), ..Def::NONE },
+    Def { name: "Open City", cost: 23, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 12, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(4), N(0), N(0), N(0), N(-1), N(0)]), stock: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), city: Some(Place::City), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Optimal Aerobraking", cost: 7, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Ore Processor", cost: 13, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 4, 0], ..Spend::NONE }), stock: Some([N(0), N(0), N(1), N(0), N(0), N(0)]), oxygen: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Permafrost Extraction", cost: 8, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -8, max: false, all: false }], behavior: Some(&Behavior { oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Peroxide Power", cost: 7, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-1), N(0), N(0), N(0), N(2), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Pets", cost: 10, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], behavior: Some(&Behavior { add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, per: 2, ..Counter::NONE }), store: Some(Store::Animal), protected: true, coded: true, ..Def::NONE },
+    Def { name: "Phobos Space Haven", cost: 25, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(1), N(0), N(0), N(0)]), city_at: Some(1), ..Behavior::NONE }), points: Points::N(3), ..Def::NONE },
+    Def { name: "Plantation", cost: 15, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 2, max: false, all: false }], behavior: Some(&Behavior { greenery: Some(Place::Greenery), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Power Grid", cost: 18, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), Of(&Counter { tags: 8, ..Counter::NONE }), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Power Plant", cost: 4, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Predators", cost: 14, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 11, max: false, all: false }], action: Some(&Behavior { add_here: Some(N(1)), remove_from_any: Some((Store::Animal, N(1), Whose::All)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Animal), ..Def::NONE },
+    Def { name: "Protected Valley", cost: 23, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(0), N(0), N(0)]), greenery: Some(Place::Ocean), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Rad-Chem Factory", cost: 8, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(0)]), tr: Some(N(2)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Regolith Eaters", cost: 13, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 2, ..Spend::NONE }), oxygen: 1, ..Behavior::NONE }, Behavior { add_here: Some(N(1)), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Microbe), ..Def::NONE },
+    Def { name: "Release of Inert Gases", cost: 14, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { tr: Some(N(2)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Research Outpost", cost: 18, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { city: Some(Place::Isolated), ..Behavior::NONE }), discounts: &[Discount { tag: None, amount: 1, once: false }], ..Def::NONE },
+    Def { name: "Rover Construction", cost: 8, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Search For Life", cost: 3, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 6, max: true, all: false }], points: Points::Code, store: Some(Store::Science), coded: true, ..Def::NONE },
+    Def { name: "Shuttles", cost: 10, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 5, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(0), N(-1), N(0)]), ..Behavior::NONE }), points: Points::N(1), discounts: &[Discount { tag: Some(1), amount: 2, once: false }], ..Def::NONE },
+    Def { name: "Small Animals", cost: 6, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 6, max: false, all: false }], behavior: Some(&Behavior { decrease_any: Some((3, 1)), ..Behavior::NONE }), action: Some(&Behavior { add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, per: 2, ..Counter::NONE }), store: Some(Store::Animal), ..Def::NONE },
+    Def { name: "Soil Factory", cost: 9, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(-1), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Solar Power", cost: 11, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Solar Wind Power", cost: 11, kind: Kind::Automated, tags: [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), stock: Some([N(0), N(0), N(2), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Soletta", cost: 35, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(7)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Space Mirrors", cost: 3, kind: Kind::Active, tags: [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [7, 0, 0, 0, 0, 0], ..Spend::NONE }), production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Special Design", cost: 4, kind: Kind::Event, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], easier: 2, easier_next_only: true, ..Def::NONE },
+    Def { name: "Steelworks", cost: 15, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 4, 0], ..Spend::NONE }), stock: Some([N(0), N(2), N(0), N(0), N(0), N(0)]), oxygen: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Strip Mine", cost: 25, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(2), N(1), N(0), N(-2), N(0)]), oxygen: 2, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Subterranean Reservoir", cost: 11, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Symbiotic Fungus", cost: 4, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -14, max: false, all: false }], action: Some(&Behavior { add_to_any: &[AddTo { store: Some(Store::Microbe), count: N(1), ..AddTo::NONE }], ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Tectonic Stress Power", cost: 18, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 2, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(3), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Towing A Comet", cost: 23, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), oxygen: 1, oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Trees", cost: 13, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -4, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(3), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Tundra Farming", cost: 16, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -6, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(1), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Underground City", cost: 18, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(2), N(0), N(0), N(-2), N(0)]), city: Some(Place::City), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Underground Detonations", cost: 6, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [10, 0, 0, 0, 0, 0], ..Spend::NONE }), production: Some([N(0), N(0), N(0), N(0), N(0), N(2)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Urbanized Area", cost: 10, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Water Import From Europa", cost: 25, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [12, 0, 0, 0, 0, 0], titanium_too: true, ..Spend::NONE }), oceans: 1, ..Behavior::NONE }), points: Points::Of(&Counter { tags: 32, ..Counter::NONE }), ..Def::NONE },
+    Def { name: "Water Splitting Plant", cost: 12, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 2, max: false, all: false }], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 3, 0], ..Spend::NONE }), oxygen: 1, ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Wave Power", cost: 8, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 3, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Windmills", cost: 6, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 7, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Worms", cost: 8, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), Of(&Counter { tags: 128, per: 2, ..Counter::NONE }), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Zeppelins", cost: 13, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 5, max: false, all: false }], behavior: Some(&Behavior { production: Some([Of(&Counter { cities: Some(Where::OnMars), ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Acquired Company", cost: 10, kind: Kind::Automated, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Advanced Alloys", cost: 9, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { titanium_value: 1, steel_value: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "AI Central", cost: 21, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 3, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { draw: Some(Draw { count: N(2), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Anti-Gravity Technology", cost: 14, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 7, max: false, all: false }], points: Points::N(3), discounts: &[Discount { tag: None, amount: 2, once: false }], ..Def::NONE },
+    Def { name: "Asteroid Mining Consortium", cost: 13, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Production(2), count: 1, max: false, all: false }], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Bribed Committee", cost: 7, kind: Kind::Event, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { tr: Some(N(2)), ..Behavior::NONE }), points: Points::N(-2), ..Def::NONE },
+    Def { name: "Building Industries", cost: 6, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(2), N(0), N(0), N(-1), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Business Contacts", cost: 7, kind: Kind::Event, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { draw: Some(Draw { count: N(4), keep: 2, ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Business Network", cost: 4, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-1), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { draw: Some(Draw { count: N(1), pay: true, ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Callisto Penal Mines", cost: 24, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Caretaker Contract", cost: 3, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: 0, max: false, all: false }], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 0, 8], ..Spend::NONE }), tr: Some(N(1)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Cartel", cost: 8, kind: Kind::Automated, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([Of(&Counter { tags: 16, ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "CEO's Favorite Project", cost: 1, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { add_to_any: &[AddTo { count: N(1), min: 1, must: true, ..AddTo::NONE }], ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Commercial District", cost: 16, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(4), N(0), N(0), N(0), N(-1), N(0)]), tile: Some((4, Place::Land)), ..Behavior::NONE }), points: Points::Of(&Counter { cities: Some(Where::Everywhere), next_to_this: true, ..Counter::NONE }), ..Def::NONE },
+    Def { name: "Corporate Stronghold", cost: 11, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(-1), N(0)]), city: Some(Place::City), ..Behavior::NONE }), points: Points::N(-2), ..Def::NONE },
+    Def { name: "Development Center", cost: 11, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 1, 0], ..Spend::NONE }), draw: Some(Draw { count: N(1), ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Earth Catapult", cost: 23, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], points: Points::N(2), discounts: &[Discount { tag: None, amount: 2, once: false }], ..Def::NONE },
+    Def { name: "Earth Office", cost: 1, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], discounts: &[Discount { tag: Some(4), amount: 3, once: false }], ..Def::NONE },
+    Def { name: "Electro Catapult", cost: 17, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 8, max: true, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { units: [0, 0, 0, 1, 0, 0], ..Spend::NONE }), stock: Some([N(7), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }, Behavior { spend: Some(Spend { units: [0, 1, 0, 0, 0, 0], ..Spend::NONE }), stock: Some([N(7), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Energy Tapping", cost: 3, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(-1), coded: true, ..Def::NONE },
+    Def { name: "Fuel Factory", cost: 6, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(1), N(0), N(1), N(0), N(-1), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Gene Repair", cost: 12, kind: Kind::Automated, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 3, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Great Escarpment Consortium", cost: 6, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Production(1), count: 1, max: false, all: false }], coded: true, ..Def::NONE },
+    Def { name: "Hackers", cost: 3, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(0), N(-1), N(0)]), ..Behavior::NONE }), points: Points::N(-1), coded: true, ..Def::NONE },
+    Def { name: "Hired Raiders", cost: 1, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Indentured Workers", kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(-1), coded: true, ..Def::NONE },
+    Def { name: "Industrial Center", cost: 4, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [7, 0, 0, 0, 0, 0], ..Spend::NONE }), production: Some([N(0), N(1), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Interstellar Colony Ship", cost: 24, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 5, max: false, all: false }], points: Points::N(4), ..Def::NONE },
+    Def { name: "Invention Contest", cost: 2, kind: Kind::Event, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { draw: Some(Draw { count: N(3), keep: 1, ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Inventors' Guild", cost: 9, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { draw: Some(Draw { count: N(1), pay: true, ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Investment Loan", cost: 3, kind: Kind::Event, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-1), N(0), N(0), N(0), N(0), N(0)]), stock: Some([N(10), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Io Mining Industries", cost: 41, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(2), N(0), N(2), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::Of(&Counter { tags: 32, ..Counter::NONE }), ..Def::NONE },
+    Def { name: "Lagrange Observatory", cost: 9, kind: Kind::Automated, tags: [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { draw: Some(Draw { count: N(1), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Land Claim", cost: 1, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Lightning Harvest", cost: 8, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 3, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(1), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Mars University", cost: 8, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Mass Converter", cost: 8, kind: Kind::Active, tags: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 5, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(6), N(0)]), ..Behavior::NONE }), discounts: &[Discount { tag: Some(1), amount: 2, once: true }], ..Def::NONE },
+    Def { name: "Media Archives", cost: 8, kind: Kind::Automated, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([Of(&Counter { events: true, all: Some(true), ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Media Group", cost: 6, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Medical Lab", cost: 13, kind: Kind::Automated, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([Of(&Counter { tags: 1, per: 2, ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Mine", cost: 4, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(1), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Mineral Deposit", cost: 5, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(5), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Mining Area", cost: 4, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Miranda Resort", cost: 12, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([Of(&Counter { tags: 16, ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Olympus Conference", cost: 10, kind: Kind::Active, tags: [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), store: Some(Store::Science), coded: true, ..Def::NONE },
+    Def { name: "Physics Complex", cost: 12, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 6, 0], ..Spend::NONE }), add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, each: 2, ..Counter::NONE }), store: Some(Store::Science), ..Def::NONE },
+    Def { name: "Power Infrastructure", cost: 4, kind: Kind::Active, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Power Supply Consortium", cost: 5, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(3), count: 2, max: false, all: false }], coded: true, ..Def::NONE },
+    Def { name: "Protected Habitats", cost: 5, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ..Def::NONE },
+    Def { name: "Quantum Extractor", cost: 13, kind: Kind::Active, tags: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 4, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(4), N(0)]), ..Behavior::NONE }), discounts: &[Discount { tag: Some(1), amount: 2, once: false }], ..Def::NONE },
+    Def { name: "Rad-Suits", cost: 6, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Cities, count: 2, max: false, all: true }], behavior: Some(&Behavior { production: Some([N(1), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Research", cost: 11, kind: Kind::Automated, tags: [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { draw: Some(Draw { count: N(2), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Restricted Area", cost: 11, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { tile: Some((13, Place::Land)), ..Behavior::NONE }), action: Some(&Behavior { spend: Some(Spend { units: [2, 0, 0, 0, 0, 0], ..Spend::NONE }), draw: Some(Draw { count: N(1), ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Robotic Workforce", cost: 9, kind: Kind::Automated, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Sabotage", cost: 1, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Satellites", cost: 10, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([Of(&Counter { tags: 2, ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Security Fleet", cost: 12, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 1, 0, 0, 0], ..Spend::NONE }), add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Fighter), ..Def::NONE },
+    Def { name: "Space Elevator", cost: 27, kind: Kind::Active, tags: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(1), N(0), N(0), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { spend: Some(Spend { units: [0, 1, 0, 0, 0, 0], ..Spend::NONE }), stock: Some([N(5), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Space Station", cost: 10, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), discounts: &[Discount { tag: Some(1), amount: 2, once: false }], ..Def::NONE },
+    Def { name: "Sponsors", cost: 6, kind: Kind::Automated, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Standard Technology", cost: 6, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Tardigrades", cost: 4, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], action: Some(&Behavior { add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, per: 4, ..Counter::NONE }), store: Some(Store::Microbe), ..Def::NONE },
+    Def { name: "Technology Demonstration", cost: 5, kind: Kind::Event, tags: [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { draw: Some(Draw { count: N(2), ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Terraforming Ganymede", cost: 33, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], points: Points::N(2), coded: true, ..Def::NONE },
+    Def { name: "Titanium Mine", cost: 7, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(1), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Toll Station", cost: 12, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([Of(&Counter { tags: 2, others: true, ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Trans-Neptune Probe", cost: 6, kind: Kind::Automated, tags: [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), ..Def::NONE },
+    Def { name: "Tropical Resort", cost: 13, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(0), N(-2)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Vesta Shipyard", cost: 15, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(1), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Viral Enhancers", cost: 9, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Virus", cost: 1, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "CrediCor", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], start_money: 57, coded: true, ..Def::NONE },
+    Def { name: "Ecoline", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(3), N(0), N(0)]), greenery_discount: 1, ..Behavior::NONE }), start_money: 36, ..Def::NONE },
+    Def { name: "Helion", kind: Kind::Corporation, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(3)]), ..Behavior::NONE }), start_money: 42, coded: true, ..Def::NONE },
+    Def { name: "Interplanetary Cinematics", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(20), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), start_money: 30, coded: true, ..Def::NONE },
+    Def { name: "Inventrix", kind: Kind::Corporation, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], first: Some(&Behavior { draw: Some(Draw { count: N(3), ..Draw::NONE }), ..Behavior::NONE }), easier: 2, start_money: 45, ..Def::NONE },
+    Def { name: "Mining Guild", kind: Kind::Corporation, tags: [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(1), N(0), N(0), N(0), N(0)]), stock: Some([N(0), N(5), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), start_money: 30, coded: true, ..Def::NONE },
+    Def { name: "PhoboLog", kind: Kind::Corporation, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(10), N(0), N(0), N(0)]), titanium_value: 1, ..Behavior::NONE }), start_money: 23, ..Def::NONE },
+    Def { name: "Tharsis Republic", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], first: Some(&Behavior { city: Some(Place::City), ..Behavior::NONE }), start_money: 40, coded: true, ..Def::NONE },
+    Def { name: "ThorGate", kind: Kind::Corporation, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), discounts: &[Discount { tag: Some(3), amount: 3, once: false }], start_money: 48, coded: true, ..Def::NONE },
+    Def { name: "United Nations Mars Initiative", kind: Kind::Corporation, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], start_money: 40, coded: true, ..Def::NONE },
+    Def { name: "Saturn Systems", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(1), N(0), N(0), N(0)]), ..Behavior::NONE }), start_money: 42, coded: true, ..Def::NONE },
+    Def { name: "Teractor", kind: Kind::Corporation, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], discounts: &[Discount { tag: Some(4), amount: 3, once: false }], start_money: 60, ..Def::NONE },
+    Def { name: "Inventrix:tournament", kind: Kind::Corporation, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(2), N(0), N(0), N(0), N(0)]), stock: Some([N(0), N(4), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), first: Some(&Behavior { draw: Some(Draw { count: N(3), ..Draw::NONE }), ..Behavior::NONE }), easier: 2, start_money: 45, ..Def::NONE },
+    Def { name: "Sagitta Frontier Services:tournament", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(4), N(0), N(0), N(1), N(1), N(0)]), ..Behavior::NONE }), start_money: 35, coded: true, ..Def::NONE },
+    Def { name: "PhoboLog:tournament", kind: Kind::Corporation, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), stock: Some([N(0), N(0), N(10), N(0), N(0), N(0)]), tr: Some(N(1)), titanium_value: 1, ..Behavior::NONE }), start_money: 28, ..Def::NONE },
+    Def { name: "CrediCor:tournament", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(1), N(0), N(0), N(0), N(2)]), stock: Some([N(0), N(0), N(0), N(0), N(0), N(2)]), ..Behavior::NONE }), start_money: 57, coded: true, ..Def::NONE },
+    Def { name: "Teractor:tournament", kind: Kind::Corporation, tags: [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), draw: Some(Draw { count: N(3), ..Draw::NONE }), ..Behavior::NONE }), discounts: &[Discount { tag: Some(4), amount: 3, once: false }], start_money: 60, ..Def::NONE },
+    Def { name: "Factorum:tournament", kind: Kind::Corporation, tags: [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(4), N(1), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), start_money: 40, coded: true, ..Def::NONE },
+    Def { name: "Ecoline:tournament", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(1), N(1), N(1), N(2), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(3), N(0), N(0)]), greenery_discount: 1, ..Behavior::NONE }), start_money: 36, ..Def::NONE },
+    Def { name: "Nirgal Enterprises:tournament", kind: Kind::Corporation, tags: [2, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(1), N(0), N(1), N(1), N(3)]), stock: Some([N(0), N(0), N(0), N(0), N(0), N(3)]), ..Behavior::NONE }), start_money: 30, ..Def::NONE },
+    Def { name: "Recyclon:tournament", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-1), N(1), N(0), N(1), N(1), N(1)]), ..Behavior::NONE }), store: Some(Store::Microbe), start_money: 38, coded: true, ..Def::NONE },
+    Def { name: "Interplanetary Cinematics:tournament", kind: Kind::Corporation, tags: [2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(1), N(0)]), stock: Some([N(0), N(20), N(0), N(2), N(0), N(0)]), ..Behavior::NONE }), start_money: 30, coded: true, ..Def::NONE },
+    Def { name: "Manutech:tournament", kind: Kind::Corporation, tags: [2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(1), N(0), N(1), N(0), N(0)]), city: Some(Place::City), ..Behavior::NONE }), start_money: 35, coded: true, ..Def::NONE },
+    Def { name: "Cheung Shing MARS:tournament", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), discounts: &[Discount { tag: Some(0), amount: 2, once: false }], start_money: 65, ..Def::NONE },
+    Def { name: "Palladin Shipping:tournament", kind: Kind::Corporation, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], behavior: Some(&Behavior { production: Some([N(1), N(0), N(0), N(0), N(0), N(0)]), stock: Some([N(0), N(0), N(5), N(0), N(0), N(0)]), draw: Some(Draw { count: N(3), ..Draw::NONE }), ..Behavior::NONE }), action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 2, 0, 0, 0], ..Spend::NONE }), temperature: 1, ..Behavior::NONE }), start_money: 36, coded: true, ..Def::NONE },
+    Def { name: "EcoTec:tournament", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(1), N(0), N(1), N(1), N(0)]), ..Behavior::NONE }), start_money: 48, coded: true, ..Def::NONE },
+    Def { name: "United Nations Mars Initiative:tournament", kind: Kind::Corporation, tags: [0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0], start_money: 40, coded: true, ..Def::NONE },
+    Def { name: "Utopia Invest:tournament", kind: Kind::Corporation, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(1), N(1), N(0), N(2), N(0)]), stock: Some([N(0), N(4), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { or: &[Behavior { production: Some([N(-1), N(0), N(0), N(0), N(0), N(0)]), stock: Some([N(4), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }, Behavior { production: Some([N(0), N(-1), N(0), N(0), N(0), N(0)]), stock: Some([N(0), N(4), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }, Behavior { production: Some([N(0), N(0), N(-1), N(0), N(0), N(0)]), stock: Some([N(0), N(0), N(4), N(0), N(0), N(0)]), ..Behavior::NONE }, Behavior { production: Some([N(0), N(0), N(0), N(-1), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(4), N(0), N(0)]), ..Behavior::NONE }, Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(0)]), stock: Some([N(0), N(0), N(0), N(0), N(4), N(0)]), ..Behavior::NONE }, Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(-1)]), stock: Some([N(0), N(0), N(0), N(0), N(0), N(4)]), ..Behavior::NONE }], ..Behavior::NONE }), start_money: 40, ..Def::NONE },
+    Def { name: "Micro-Mills:rebalanced", cost: 1, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(1)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Carbonate Processing:rebalanced", cost: 4, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(3)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Soletta:rebalanced", cost: 27, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(0), N(7)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Underground Detonations:rebalanced", cost: 6, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [5, 0, 0, 0, 0, 0], ..Spend::NONE }), production: Some([N(0), N(0), N(0), N(0), N(0), N(2)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Black Polar Dust:rebalanced", cost: 13, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-2), N(0), N(0), N(0), N(0), N(3)]), oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Space Mirrors:rebalanced", cost: 3, kind: Kind::Active, tags: [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [5, 0, 0, 0, 0, 0], ..Spend::NONE }), production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Adapted Lichen:rebalanced", cost: 7, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Soil Factory:rebalanced", cost: 7, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(-1), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Hackers:rebalanced", cost: 1, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(0), N(-1), N(0)]), ..Behavior::NONE }), points: Points::N(-1), coded: true, ..Def::NONE },
+    Def { name: "Special Design:rebalanced", cost: 2, kind: Kind::Event, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], easier: 2, easier_next_only: true, ..Def::NONE },
+    Def { name: "Arctic Algae:rebalanced", cost: 16, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -12, max: true, all: false }], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Research Outpost:rebalanced", cost: 22, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { city: Some(Place::Isolated), ..Behavior::NONE }), discounts: &[Discount { tag: None, amount: 1, once: false }], ..Def::NONE },
+    Def { name: "Giant Ice Asteroid:rebalanced", cost: 43, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { remove_plants: 6, temperature: 2, oceans: 2, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Earth Catapult:rebalanced", cost: 30, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], points: Points::N(2), discounts: &[Discount { tag: None, amount: 2, once: false }], ..Def::NONE },
+    Def { name: "Mars University:rebalanced", cost: 10, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Aerobraked Ammonia Asteroid:rebalanced", cost: 22, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(3)]), add_to_any: &[AddTo { store: Some(Store::Microbe), count: N(2), ..AddTo::NONE }], ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Lunar Beam:rebalanced", cost: 10, kind: Kind::Automated, tags: [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(-2), N(0), N(0), N(0), N(2), N(2)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Power Grid:rebalanced", cost: 15, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), Of(&Counter { tags: 8, ..Counter::NONE }), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Solar Power:rebalanced", cost: 9, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(1), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Power Infrastructure:rebalanced", cost: 4, kind: Kind::Active, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Magnetic Field Dome:rebalanced", cost: 3, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(-2), N(0)]), tr: Some(N(1)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Magnetic Field Generators:rebalanced", cost: 16, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(2), N(-4), N(0)]), tr: Some(N(3)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Food Factory:rebalanced", cost: 9, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(4), N(0), N(0), N(-1), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Dust Seals:rebalanced", cost: 2, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 5, max: true, all: false }], points: Points::N(1), ..Def::NONE },
+    Def { name: "Security Fleet:rebalanced", cost: 9, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 1, 0, 0, 0], ..Spend::NONE }), add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Fighter), ..Def::NONE },
+    Def { name: "Greenhouses:rebalanced", cost: 8, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(0), N(0), Of(&Counter { cities: Some(Where::Everywhere), ..Counter::NONE }), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Ecological Zone:rebalanced", cost: 16, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Greeneries, count: 1, max: false, all: false }], points: Points::Of(&Counter { here: true, per: 2, ..Counter::NONE }), store: Some(Store::Animal), coded: true, ..Def::NONE },
+    Def { name: "AI Central:rebalanced", cost: 25, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 3, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { draw: Some(Draw { count: N(2), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Advanced Alloys:rebalanced", cost: 12, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { titanium_value: 1, steel_value: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Media Group:rebalanced", cost: 6, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Optimal Aerobraking:rebalanced", cost: 7, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "GHG Factories:rebalanced", cost: 9, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(4)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Tropical Resort:rebalanced", cost: 12, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(0), N(-2)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Energy Saving:rebalanced", cost: 13, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), Of(&Counter { cities: Some(Where::Everywhere), ..Counter::NONE }), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Fusion Power:rebalanced", cost: 12, kind: Kind::Automated, tags: [1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(3), count: 2, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(3), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Tectonic Stress Power:rebalanced", cost: 17, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 2, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(3), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "ArchaeBacteria:rebalanced", cost: 5, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -18, max: true, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(1), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Worms:rebalanced", cost: 6, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), Of(&Counter { tags: 128, per: 2, ..Counter::NONE }), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Extreme-Cold Fungus:rebalanced", cost: 12, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Temperature, count: -10, max: true, all: false }], coded: true, ..Def::NONE },
+    Def { name: "Aquifer Pumping:rebalanced", cost: 17, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [8, 0, 0, 0, 0, 0], steel_too: true, ..Spend::NONE }), oceans: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Release of Inert Gases:rebalanced", cost: 13, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { tr: Some(N(2)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "GHG Producing Bacteria:rebalanced", cost: 7, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: false, all: false }], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 2, ..Spend::NONE }), temperature: 1, ..Behavior::NONE }, Behavior { add_here: Some(N(1)), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Microbe), ..Def::NONE },
+    Def { name: "Regolith Eaters:rebalanced", cost: 12, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 2, ..Spend::NONE }), oxygen: 1, ..Behavior::NONE }, Behavior { add_here: Some(N(1)), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Microbe), ..Def::NONE },
+    Def { name: "Nitrite Reducing Bacteria:rebalanced", cost: 10, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], behavior: Some(&Behavior { add_here: Some(N(3)), ..Behavior::NONE }), action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 3, ..Spend::NONE }), tr: Some(N(1)), ..Behavior::NONE }, Behavior { add_here: Some(N(1)), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Microbe), ..Def::NONE },
+    Def { name: "Water Splitting Plant:rebalanced", cost: 11, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 2, max: false, all: false }], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 3, 0], ..Spend::NONE }), oxygen: 1, ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Adaptation Technology:rebalanced", cost: 10, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), easier: 2, ..Def::NONE },
+    Def { name: "Rad-Suits:rebalanced", cost: 5, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Cities, count: 2, max: false, all: true }], behavior: Some(&Behavior { production: Some([N(1), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Insects:rebalanced", cost: 10, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 6, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), Of(&Counter { tags: 64, ..Counter::NONE }), N(0), N(0)]), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Kelp Farming:rebalanced", cost: 19, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 6, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(2), N(0), N(0), N(3), N(0), N(0)]), stock: Some([N(0), N(0), N(0), N(2), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Advanced Ecosystems:rebalanced", cost: 12, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(6), count: 1, max: false, all: false }, Requirement { kind: Needs::Tag(8), count: 1, max: false, all: false }, Requirement { kind: Needs::Tag(7), count: 1, max: false, all: false }], points: Points::N(3), ..Def::NONE },
+    Def { name: "Noctis City:rebalanced", cost: 19, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some([N(3), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Nuclear Zone:rebalanced", cost: 11, kind: Kind::Automated, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { temperature: 2, tile: Some((12, Place::Land)), ..Behavior::NONE }), points: Points::N(-2), ..Def::NONE },
+    Def { name: "Deimos Down:rebalanced", cost: 35, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some([N(0), N(4), N(0), N(0), N(0), N(0)]), remove_plants: 8, temperature: 3, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Nitrogen-Rich Asteroid:rebalanced", cost: 34, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { tr: Some(N(2)), temperature: 1, ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Imported Hydrogen:rebalanced", cost: 17, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { oceans: 1, ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Large Convoy:rebalanced", cost: 38, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { oceans: 1, draw: Some(Draw { count: N(2), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(2), coded: true, ..Def::NONE },
+    Def { name: "Electro Catapult:rebalanced", cost: 19, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 8, max: true, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(-1), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { units: [0, 0, 0, 1, 0, 0], ..Spend::NONE }), stock: Some([N(7), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }, Behavior { spend: Some(Spend { units: [0, 1, 0, 0, 0, 0], ..Spend::NONE }), stock: Some([N(7), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Space Elevator:rebalanced", cost: 29, kind: Kind::Active, tags: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(0), N(1), N(0), N(0), N(0)]), ..Behavior::NONE }), action: Some(&Behavior { spend: Some(Spend { units: [0, 1, 0, 0, 0, 0], ..Spend::NONE }), stock: Some([N(5), N(0), N(0), N(0), N(0), N(0)]), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Strip Mine:rebalanced", cost: 26, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some([N(0), N(2), N(1), N(0), N(-2), N(0)]), oxygen: 2, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Anti-Gravity Technology:rebalanced", cost: 18, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 7, max: false, all: false }], points: Points::N(3), discounts: &[Discount { tag: None, amount: 2, once: false }], ..Def::NONE },
+    Def { name: "Olympus Conference:rebalanced", cost: 11, kind: Kind::Active, tags: [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), store: Some(Store::Science), coded: true, ..Def::NONE },
+    Def { name: "Research:rebalanced", cost: 12, kind: Kind::Automated, tags: [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { draw: Some(Draw { count: N(2), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Mass Converter:rebalanced", cost: 10, kind: Kind::Active, tags: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 5, max: false, all: false }], behavior: Some(&Behavior { production: Some([N(0), N(0), N(0), N(0), N(6), N(0)]), ..Behavior::NONE }), discounts: &[Discount { tag: Some(1), amount: 2, once: true }], ..Def::NONE },
+];
+
+/// Which row of `DEFS` a card has in a game with card rebalance 0 to 3.
+pub static ROWS: [[u16; 236]; 4] = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235],
+    [0, 242, 2, 3, 4, 5, 6, 7, 246, 9, 10, 11, 12, 13, 14, 15, 16, 240, 18, 19, 20, 237, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 248, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 236, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 247, 110, 111, 112, 113, 243, 115, 116, 238, 241, 245, 120, 121, 122, 123, 124, 125, 126, 127, 128, 239, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 249, 154, 155, 156, 157, 158, 159, 244, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 250, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235],
+    [0, 242, 2, 251, 4, 5, 6, 7, 246, 9, 10, 11, 12, 13, 14, 15, 16, 240, 18, 19, 20, 237, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 259, 262, 34, 35, 36, 37, 38, 39, 40, 258, 42, 43, 44, 45, 46, 47, 248, 49, 50, 51, 261, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 252, 256, 257, 78, 79, 80, 236, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 266, 96, 97, 98, 99, 100, 101, 253, 103, 104, 105, 106, 107, 108, 247, 110, 111, 112, 113, 243, 254, 116, 238, 241, 245, 120, 121, 122, 123, 124, 125, 126, 127, 128, 239, 130, 131, 132, 133, 134, 135, 136, 137, 264, 263, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 249, 154, 155, 156, 157, 158, 159, 244, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 250, 173, 174, 265, 176, 177, 178, 179, 180, 181, 182, 255, 184, 185, 186, 187, 188, 189, 190, 191, 192, 260, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235],
+    [281, 242, 285, 251, 4, 275, 6, 272, 246, 9, 10, 11, 12, 13, 14, 15, 16, 240, 18, 19, 20, 237, 22, 23, 24, 25, 26, 27, 28, 288, 30, 31, 259, 262, 269, 35, 36, 274, 38, 39, 40, 258, 270, 43, 44, 45, 267, 277, 248, 49, 50, 51, 261, 53, 54, 55, 56, 57, 58, 59, 60, 290, 62, 63, 64, 283, 66, 67, 284, 69, 291, 71, 72, 73, 74, 252, 256, 257, 78, 79, 80, 236, 82, 83, 84, 85, 86, 279, 289, 89, 286, 91, 92, 287, 94, 266, 96, 97, 98, 99, 100, 101, 253, 103, 104, 105, 106, 278, 276, 247, 110, 111, 112, 113, 243, 254, 116, 238, 241, 245, 120, 294, 122, 123, 271, 125, 126, 127, 128, 239, 130, 131, 280, 133, 134, 273, 136, 137, 264, 263, 295, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 249, 154, 292, 156, 157, 158, 159, 244, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 250, 298, 174, 265, 176, 177, 178, 179, 180, 296, 182, 255, 184, 185, 186, 282, 297, 189, 190, 191, 192, 260, 293, 195, 196, 197, 198, 199, 200, 201, 202, 203, 268, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235],
+];
+
+pub static BOARDS: [Board; 3] = [
+    Board {
+        name: "Tharsis",
+        land: 0x3fffe3fc77ffef94,
+        ocean: 0x40001c0388001068,
+        colony: 0x3,
+        volcanic: 0x10102100,
+        south: 0x7fffffe000000000,
+        bottom: 0x7ff0000000000000,
+        noctis: Some(30),
+        costly: 0x0,
+        cost: 0,
+        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 2, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 1, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0]],
+        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000],
+        milestones: [Milestone::Terraformer, Milestone::Mayor, Milestone::Gardener, Milestone::Builder, Milestone::Planner],
+        awards: [Award::Landlord, Award::Scientist, Award::Banker, Award::Thermalist, Award::Miner],
+    },
+    Board {
+        name: "Hellas",
+        land: 0x7fffd3f1f9efdf78,
+        ocean: 0x2c0e06102084,
+        colony: 0x3,
+        volcanic: 0x0,
+        south: 0x7fffffe000000000,
+        bottom: 0x7ff0000000000000,
+        noctis: None,
+        costly: 0x1000000000000000,
+        cost: 6,
+        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 1, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 3, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 2, 0, 0], [0, 0, 0, 2, 0, 0], [0, 1, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 2, 0, 0], [0, 0, 0, 0, 0, 1], [0, 0, 0, 2, 0, 0], [0, 0, 0, 0, 0, 0]],
+        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000],
+        milestones: [Milestone::Diversifier, Milestone::Tactician, Milestone::PolarExplorer, Milestone::Energizer, Milestone::RimSettler],
+        awards: [Award::Cultivator, Award::Magnate, Award::SpaceBaron, Award::Excentric, Award::Contractor],
+    },
+    Board {
+        name: "Elysium",
+        land: 0x7fffffff7979f3c0,
+        ocean: 0x86860c3c,
+        colony: 0x3,
+        volcanic: 0x1000082080,
+        south: 0x7fffffe000000000,
+        bottom: 0x7ff0000000000000,
+        noctis: None,
+        costly: 0x0,
+        cost: 0,
+        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 3, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 3, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 1, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 1, 0], [2, 0, 0, 0, 0, 0]],
+        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000],
+        milestones: [Milestone::Generalist, Milestone::Specialist, Milestone::Ecologist, Milestone::Tycoon, Milestone::Legend],
+        awards: [Award::Celebrity, Award::Industrialist, Award::DesertSettler, Award::EstateDealer, Award::Benefactor],
+    },
+];

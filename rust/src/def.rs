@@ -1,0 +1,403 @@
+//! The words that cards, boards and goals are described with. `data.rs` holds the descriptions, made from the game's code.
+
+/// A card by its number in `data::DEFS`. A changed copy has the number of its printed card.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
+pub struct Card(pub u8);
+
+impl Card {
+    pub const NONE: Card = Card(255);
+
+    pub fn is_corporation(self) -> bool {
+        self.0 as usize >= crate::data::PROJECTS && self != Card::NONE
+    }
+}
+
+pub const MONEY: usize = 0;
+pub const STEEL: usize = 1;
+pub const TITANIUM: usize = 2;
+pub const PLANTS: usize = 3;
+pub const ENERGY: usize = 4;
+pub const HEAT: usize = 5;
+
+/// Tags as places in `Def::tags`.
+pub mod tag {
+    pub const BUILDING: usize = 0;
+    pub const SPACE: usize = 1;
+    pub const SCIENCE: usize = 2;
+    pub const POWER: usize = 3;
+    pub const EARTH: usize = 4;
+    pub const JOVIAN: usize = 5;
+    pub const PLANT: usize = 6;
+    pub const MICROBE: usize = 7;
+    pub const ANIMAL: usize = 8;
+    pub const CITY: usize = 9;
+    pub const WILD: usize = 10;
+    pub const EVENT: usize = 11;
+    pub const COUNT: usize = 12;
+}
+
+/// Tiles with the numbers of the game's own `TileType`.
+pub mod tile {
+    pub const GREENERY: u8 = 0;
+    pub const OCEAN: u8 = 1;
+    pub const CITY: u8 = 2;
+    pub const CAPITAL: u8 = 3;
+    pub const ECOLOGICAL_ZONE: u8 = 5;
+    pub const INDUSTRIAL_CENTER: u8 = 6;
+    pub const MINING_AREA: u8 = 8;
+    pub const MINING_RIGHTS: u8 = 9;
+    pub const NONE: u8 = 255;
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Event,
+    Active,
+    Automated,
+    Corporation,
+}
+
+/// What a card collects on itself.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Store {
+    Microbe,
+    Animal,
+    Science,
+    Fighter,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Place {
+    Land,
+    Ocean,
+    Greenery,
+    City,
+    Isolated,
+    Volcanic,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Where {
+    OnMars,
+    OffMars,
+    Everywhere,
+}
+
+/// Whose cards an effect may take resources from.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Whose {
+    Own,
+    Others,
+    All,
+}
+
+/// A number, or something to count. The game's `Countable`.
+#[derive(Clone, Copy, Debug)]
+pub enum Count {
+    N(i8),
+    Of(&'static Counter),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Counter {
+    /// One bit per tag. More than one: any of them counts.
+    pub tags: u16,
+    pub cities: Option<Where>,
+    pub greeneries: bool,
+    pub oceans: bool,
+    /// Resources on the card itself.
+    pub here: bool,
+    pub events: bool,
+    /// Only tiles beside the tile of this card.
+    pub next_to_this: bool,
+    /// Tiles count for everybody unless this is `Some(false)`, tags and events only with `Some(true)`.
+    pub all: Option<bool>,
+    /// Only the tags of the others.
+    pub others: bool,
+    pub each: u8,
+    pub per: u8,
+}
+
+impl Counter {
+    pub const NONE: Counter = Counter {
+        tags: 0,
+        cities: None,
+        greeneries: false,
+        oceans: false,
+        here: false,
+        events: false,
+        next_to_this: false,
+        all: None,
+        others: false,
+        each: 1,
+        per: 1,
+    };
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Spend {
+    pub units: [u8; 6],
+    /// Resources from the card itself.
+    pub here: u8,
+    pub steel_too: bool,
+    pub titanium_too: bool,
+}
+
+impl Spend {
+    pub const NONE: Spend = Spend { units: [0; 6], here: 0, steel_too: false, titanium_too: false };
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct AddTo {
+    /// `None`: a card that collects anything.
+    pub store: Option<Store>,
+    pub count: Count,
+    /// Only cards that already have so many.
+    pub min: u8,
+    /// Without such a card the effect can't be used.
+    pub must: bool,
+}
+
+impl AddTo {
+    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false };
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Draw {
+    pub count: Count,
+    /// 0: all.
+    pub keep: u8,
+    pub pay: bool,
+}
+
+impl Draw {
+    pub const NONE: Draw = Draw { count: Count::N(0), keep: 0, pay: false };
+}
+
+/// Declared effects. The game's `Behavior`.
+#[derive(Clone, Copy, Debug)]
+pub struct Behavior {
+    pub or: &'static [Behavior],
+    pub or_auto: bool,
+    pub spend: Option<Spend>,
+    pub production: Option<[Count; 6]>,
+    pub stock: Option<[Count; 6]>,
+    pub add_here: Option<Count>,
+    pub add_to_any: &'static [AddTo],
+    pub remove_from_any: Option<(Store, Count, Whose)>,
+    pub decrease_any: Option<(usize, u8)>,
+    pub remove_plants: u8,
+    pub tr: Option<Count>,
+    pub temperature: u8,
+    pub oxygen: u8,
+    pub city: Option<Place>,
+    pub city_at: Option<u8>,
+    pub greenery: Option<Place>,
+    pub oceans: u8,
+    pub ocean_on: Place,
+    pub tile: Option<(u8, Place)>,
+    pub titanium_value: i8,
+    pub steel_value: i8,
+    pub draw: Option<Draw>,
+    pub greenery_discount: u8,
+}
+
+impl Behavior {
+    pub const NONE: Behavior = Behavior {
+        or: &[],
+        or_auto: false,
+        spend: None,
+        production: None,
+        stock: None,
+        add_here: None,
+        add_to_any: &[],
+        remove_from_any: None,
+        decrease_any: None,
+        remove_plants: 0,
+        tr: None,
+        temperature: 0,
+        oxygen: 0,
+        city: None,
+        city_at: None,
+        greenery: None,
+        oceans: 0,
+        ocean_on: Place::Ocean,
+        tile: None,
+        titanium_value: 0,
+        steel_value: 0,
+        draw: None,
+        greenery_discount: 0,
+    };
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Needs {
+    Tag(usize),
+    Oceans,
+    Oxygen,
+    Temperature,
+    Greeneries,
+    Cities,
+    Production(usize),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Requirement {
+    pub kind: Needs,
+    pub count: i8,
+    pub max: bool,
+    pub all: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Points {
+    None,
+    N(i8),
+    Of(&'static Counter),
+    /// The hook `points` of the card's code.
+    Code,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Discount {
+    /// `None`: for every card.
+    pub tag: Option<usize>,
+    pub amount: u8,
+    /// Once per card and not for each of its tags.
+    pub once: bool,
+}
+
+/// Everything that a card declares.
+#[derive(Clone, Copy, Debug)]
+pub struct Def {
+    pub name: &'static str,
+    pub cost: u8,
+    pub kind: Kind,
+    pub tags: [u8; tag::COUNT],
+    pub requirements: &'static [Requirement],
+    pub behavior: Option<&'static Behavior>,
+    pub action: Option<&'static Behavior>,
+    /// The first action of a corporation.
+    pub first: Option<&'static Behavior>,
+    pub points: Points,
+    pub store: Option<Store>,
+    /// Nobody can take the resources on it.
+    pub protected: bool,
+    pub discounts: &'static [Discount],
+    /// Steps by which the requirements for temperature, oxygen and oceans get easier.
+    pub easier: u8,
+    pub easier_next_only: bool,
+    pub reserved_heat: u8,
+    pub start_money: u8,
+    /// Some of its effects are code in the game, so it needs an entry in `cards/`.
+    pub coded: bool,
+}
+
+impl Def {
+    pub const NONE: Def = Def {
+        name: "",
+        cost: 0,
+        kind: Kind::Automated,
+        tags: [0; tag::COUNT],
+        requirements: &[],
+        behavior: None,
+        action: None,
+        first: None,
+        points: Points::None,
+        store: None,
+        protected: false,
+        discounts: &[],
+        easier: 0,
+        easier_next_only: false,
+        reserved_heat: 0,
+        start_money: 0,
+        coded: false,
+    };
+
+    pub fn has(&self, tag: usize) -> bool {
+        self.tags[tag] > 0
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Project {
+    PowerPlant,
+    Asteroid,
+    Aquifer,
+    Greenery,
+    City,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Milestone {
+    Terraformer,
+    Mayor,
+    Gardener,
+    Builder,
+    Planner,
+    Diversifier,
+    Tactician,
+    PolarExplorer,
+    Energizer,
+    RimSettler,
+    Generalist,
+    Specialist,
+    Ecologist,
+    Tycoon,
+    Legend,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Award {
+    Landlord,
+    Scientist,
+    Banker,
+    Thermalist,
+    Miner,
+    Cultivator,
+    Magnate,
+    SpaceBaron,
+    Excentric,
+    Contractor,
+    Celebrity,
+    Industrialist,
+    DesertSettler,
+    EstateDealer,
+    Benefactor,
+}
+
+pub const SPACES: usize = 63;
+
+/// What a space gives, as places in `Board::bonus`. The first four are STEEL, TITANIUM, PLANTS and HEAT.
+pub mod bonus {
+    pub const STEEL: usize = 0;
+    pub const TITANIUM: usize = 1;
+    pub const PLANT: usize = 2;
+    pub const HEAT: usize = 3;
+    pub const CARD: usize = 4;
+    pub const OCEAN: usize = 5;
+}
+
+/// A map. Sets of spaces are bits: 0 and 1 are the two places off Mars, then row by row from the top left.
+#[derive(Debug)]
+pub struct Board {
+    pub name: &'static str,
+    pub land: u64,
+    pub ocean: u64,
+    pub colony: u64,
+    pub volcanic: u64,
+    /// Below the equator.
+    pub south: u64,
+    /// The two bottom rows.
+    pub bottom: u64,
+    /// The space that is kept for Noctis City.
+    pub noctis: Option<u8>,
+    /// Spaces where placing a tile costs `cost` M€ because of an ocean that comes with it.
+    pub costly: u64,
+    pub cost: u8,
+    pub bonus: [[u8; 6]; SPACES],
+    /// The neighbours of each space.
+    pub next: [u64; SPACES],
+    pub milestones: [Milestone; 5],
+    pub awards: [Award; 5],
+}

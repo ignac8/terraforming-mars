@@ -1,0 +1,524 @@
+//! A game as the site tells it to the seat of a bot, made into a state again.
+//!
+//! The words hold only what that seat can see. All other cards get places in the order of their numbers, so how they really lie can't have
+//! an influence. A question in the middle of an effect can't be read from a state: then the last whole question before it is read, and the
+//! answers since then are given again. Every state on the way is still the one that the site tells, only what waits is taken from here.
+
+use std::collections::HashMap;
+
+use crate::ahead::seat::drawn_cards;
+use crate::ahead::{Seat, Sight};
+use crate::data::*;
+use crate::def::*;
+use crate::jobs::*;
+use crate::recall::Recall;
+use crate::rng::Rng;
+use crate::rules::MAX_OCEANS;
+use crate::state::*;
+use crate::words::{numbers, parse_answer};
+
+/// A question to the seat, with what it saw at that moment.
+#[derive(Default, Debug)]
+struct Step<'a> {
+    /// Cards that the seat has drawn since the question before, in that order.
+    drawn: Vec<Card>,
+    state: &'a str,
+    question: &'a str,
+    /// The cards or corporations of the question as the game lists them.
+    offer: Vec<Card>,
+    answer: Option<&'a str>,
+}
+
+/// All that the site tells for one answer.
+#[derive(Debug)]
+pub struct Told<'a> {
+    pub setup: Setup,
+    pub seat: P,
+    /// Seats of bots, as bits.
+    pub bots: u8,
+    banned: CardSet,
+    /// What the seat remembers from the question before.
+    pub memory: Recall,
+    /// Cards that the seat has drawn since then and that were discarded at once.
+    opened: CardSet,
+    steps: Vec<Step<'a>>,
+}
+
+fn cards(text: &str) -> Vec<Card> {
+    numbers(text).into_iter().map(Card).collect()
+}
+
+fn flags(text: &str) -> u8 {
+    text.bytes().enumerate().fold(0, |sum, (i, flag)| sum | ((flag == b'1') as u8) << i)
+}
+
+/// Cards that the seat has drawn or bought and that wait for a choice or a payment.
+fn waiting_cards(g: &Game, p: P) -> CardSet {
+    drawn_cards(g).into_iter().filter(|&(owner, _)| owner == p).map(|(_, card)| card).collect()
+}
+
+/// `Refused` in words.
+fn why<T>(what: &str, result: Result<T, Refused>) -> Result<T, String> {
+    result.map_err(|refused| format!("{what}: {refused:?}"))
+}
+
+impl<'a> Told<'a> {
+    pub fn parse(text: &'a str) -> Result<Told<'a>, String> {
+        let mut told: Option<Told> = None;
+        for line in text.lines() {
+            let (kind, rest) = line.split_once(' ').unwrap_or((line, ""));
+            let Some(told) = &mut told else {
+                told = Some(Told::setup(rest).filter(|_| kind == "setup").ok_or("no setup")?);
+                continue;
+            };
+            match kind {
+                "memory" => told.memory = Recall::parse(rest),
+                "opened" => told.opened = cards(rest).into_iter().collect(),
+                "drawn" => told.steps.push(Step { drawn: cards(rest), ..Step::default() }),
+                "state" => {
+                    if told.steps.last().is_none_or(|step| !step.state.is_empty()) {
+                        told.steps.push(Step::default());
+                    }
+                    told.last()?.state = rest;
+                }
+                "ask" => {
+                    let (question, offer) = rest.split_once(" offer ").ok_or("no offer")?;
+                    let step = told.last()?;
+                    (step.question, step.offer) = (question, cards(offer));
+                }
+                "answer" => told.last()?.answer = Some(rest),
+                _ => return Err(format!("unknown line {kind}")),
+            }
+        }
+        told.filter(|told| told.steps.iter().all(|step| !step.state.is_empty() && !step.question.is_empty()) && !told.steps.is_empty())
+            .ok_or("nothing asked".into())
+    }
+
+    fn setup(text: &str) -> Option<Told<'a>> {
+        let (rules, rest) = text.split_once(" seat ")?;
+        let (seat, rest) = rest.split_once(" bots ")?;
+        let (bots, banned) = rest.split_once(" banned ")?;
+        let &[players, board, rebalance, tournament, draft, initial_draft] = &numbers::<u8>(rules)[..] else { return None };
+        let setup = Setup { players, board, first: 0, rebalance, tournament: tournament == 1, draft: draft == 1, initial_draft: initial_draft == 1 };
+        let seat = seat.parse().ok()?;
+        let fits = (2..=PLAYERS as u8).contains(&players) && (board as usize) < BOARDS.len() && (rebalance as usize) < ROWS.len() && seat < players as usize;
+        fits.then(|| Told {
+            setup,
+            seat,
+            bots: flags(bots),
+            banned: cards(banned).into_iter().collect(),
+            memory: Recall::default(),
+            opened: CardSet::EMPTY,
+            steps: Vec::new(),
+        })
+    }
+
+    fn last(&mut self) -> Result<&mut Step<'a>, String> {
+        self.steps.last_mut().ok_or("a line without a state".into())
+    }
+
+    /// The question that has to be answered now, in the words of the site.
+    pub fn question(&self) -> &str {
+        self.steps.last().map_or("", |step| step.question)
+    }
+
+    /// The card that the seat used in this turn before the question: the options that follow are about it.
+    pub fn used(&self) -> Option<Card> {
+        self.steps.iter().rev().filter_map(|step| parse_answer(step.answer?)).find_map(|answer| match answer {
+            Answer::Play(card, _) | Answer::Action(card) => Some(card),
+            Answer::Project(..) => Some(Card::NONE),
+            _ => None,
+        })
+    }
+
+    /// The game with everything that waits. Its words are the same as those of the site, or this is an error.
+    pub fn game(&self) -> Result<Game, String> {
+        let p = self.seat;
+        let mut game: Option<Game> = None;
+        for (i, step) in self.steps.iter().enumerate() {
+            let answer = if i == 0 { None } else { Some(self.steps[i - 1].answer.and_then(parse_answer).ok_or("no answer between two questions")?) };
+            let now = match (game, answer) {
+                (Some(_), Some(Answer::Start { .. })) => {
+                    let mut now = self.read(step, CardSet::EMPTY)?;
+                    now.wait_for_start(p)?;
+                    now
+                }
+                (Some(mut then), Some(answer)) => {
+                    then.stack(p, &step.drawn);
+                    why("an answer that the site took", then.answer(p, &answer))?;
+                    let mut now = self.read(step, waiting_cards(&then, p))?;
+                    now.wait_like(p, &then)?;
+                    now
+                }
+                _ => {
+                    let mut now = self.read(step, CardSet::EMPTY)?;
+                    now.wait_for_whole(p, step)?;
+                    now
+                }
+            };
+            now.compare(p, step)?;
+            game = Some(now);
+        }
+        game.ok_or("nothing asked".into())
+    }
+
+    /// What the seat remembers at this question, to be kept for the next one.
+    pub fn look(&self, game: &Game) -> Recall {
+        let mut memory = self.memory.clone();
+        memory.look(game, self.seat, waiting_cards(game, self.seat), self.opened);
+        memory
+    }
+
+    /// What the seat sees in this game and remembers, for thinking ahead.
+    pub fn sight(&self, game: &Game, memory: &Recall) -> Sight {
+        let p = self.seat;
+        let with = |seat: Seat| {
+            // In a tournament others can have discarded cards that nobody knows of yet
+            let mut seen = self.seen(game, waiting_cards(game, p));
+            let discarded = seat.discarded;
+            let mut sight = Sight::new(&Seat { discarded: CardSet::EMPTY, ..seat }, game);
+            for card in discarded.iter().filter(|&card| !seen.has(card)).collect::<Vec<_>>() {
+                sight.seat.discarded.add(card);
+                sight.open.discard(card);
+                seen.add(card);
+            }
+            sight.hidden = (0..PROJECTS as u8).map(Card).filter(|&card| !seen.has(card)).collect();
+            sight
+        };
+        let sight = with(memory.seat(game, p, &self.banned));
+        // A memory that can't be right is worse than none
+        if sight.check().is_ok() { sight } else { with(Seat::new(game, p, &self.banned)) }
+    }
+
+    /// The state without what waits. `waiting` are cards of the seat that aren't in its hand yet.
+    fn read(&self, step: &Step, waiting: CardSet) -> Result<Game, String> {
+        let fields: HashMap<&str, &str> = step.state.split(' ').filter_map(|field| field.split_once('=')).collect();
+        let field = |name: &str| fields.get(name).copied().ok_or(format!("no {name}"));
+        let number = |name: &str| field(name)?.parse::<i16>().map_err(|_| format!("{name} is no number"));
+        let mut g = Game::empty(self.setup, Rng::Mulberry(0));
+        g.phase = match field("phase")? {
+            "research" => Phase::Research,
+            "drafting" => Phase::Drafting,
+            "initial_drafting" => Phase::InitialDrafting,
+            "action" => Phase::Action,
+            "production" => Phase::Production,
+            other => return Err(format!("nobody is asked in the phase {other}")),
+        };
+        (g.generation, g.temperature, g.oxygen) = (number("generation")? as u8, number("temperature")? as i8, number("oxygen")? as u8);
+        (g.first, g.active) = (number("first")? as u8, number("active")? as u8);
+        g.setup.first = g.first;
+        g.passed = flags(field("passed")?);
+        let asked = flags(field("asked")?);
+        let &[round, iteration] = &numbers::<u8>(field("draft")?)[..] else { return Err("no draft".into()) };
+        (g.draft_round, g.initial_draft) = (round, iteration);
+        for (name, goals, count) in [("milestones", &mut g.milestones, &mut g.milestones_count), ("awards", &mut g.awards, &mut g.awards_count)] {
+            for goal in field(name)?.split(',').filter(|goal| !goal.is_empty()) {
+                let (which, by) = goal.split_once(':').ok_or("no goal")?;
+                *goals.get_mut(*count as usize).ok_or("too many goals")? = (which.parse().map_err(|_| "no goal")?, by.parse().map_err(|_| "no goal")?);
+                *count += 1;
+            }
+        }
+        for tile in field("tiles")?.split(';').filter(|tile| !tile.is_empty()) {
+            g.read_tile(tile).ok_or(format!("no tile: {tile}"))?;
+        }
+        // Whom others wait for
+        match g.phase {
+            Phase::Research if g.generation > 1 => g.researched = !asked & (1 << g.count()) - 1,
+            Phase::Production => g.done = g.in_order().take_while(|&p| p as u8 != g.active).fold(0, |sum, p| sum | 1 << p),
+            _ => {}
+        }
+
+        let mut hidden = Vec::new();
+        for p in g.seats() {
+            let field = |name: &str| field(&format!("{p}.{name}"));
+            g.read_player(p, &field).map_err(|what| format!("player {p}: {what}"))?;
+            if p == self.seat {
+                let first = if self.setup.tournament { 0 } else { 2 * p };
+                for (i, card) in cards(field("offered")?).into_iter().enumerate() {
+                    *g.offered.get_mut(first + i).ok_or("too many corporations")? = card;
+                }
+            }
+            for (zone, name) in [(Zone::Hand, "hand"), (Zone::Drafted, "drafted"), (Zone::Pack, "pack")] {
+                match field(name)?.strip_prefix('#') {
+                    Some(count) => hidden.push((zone, p, count.parse::<usize>().map_err(|_| "no number of cards")?)),
+                    None => cards(field(name)?).into_iter().for_each(|card| g.put(zone, p, card)),
+                }
+            }
+        }
+        for p in g.seats() {
+            let still = asked >> p & 1 == 1;
+            match g.phase {
+                Phase::Drafting | Phase::InitialDrafting => {
+                    g.players[p].to_draft = still;
+                    g.waiting[p] = if still { Waiting::Draft } else { Waiting::DraftAgain };
+                }
+                Phase::Research if g.generation == 1 && still && g.players[p].corporation == Card::NONE => g.waiting[p] = Waiting::Start,
+                _ => {}
+            }
+        }
+        self.hide(&mut g, waiting, step, &hidden, (number("deck")? as usize, number("discards")? as usize), asked)?;
+        Ok(g)
+    }
+
+    /// Cards that can't be anywhere else, because the seat sees them or this game doesn't have them.
+    fn seen(&self, g: &Game, waiting: CardSet) -> CardSet {
+        let mut seen = self.banned;
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+            g.cards(zone, self.seat).for_each(|card| seen.add(card));
+        }
+        for q in g.seats() {
+            g.players[q].played.iter().for_each(|card| seen.add(card));
+        }
+        waiting.iter().for_each(|card| seen.add(card));
+        seen
+    }
+
+    /// Puts all cards that the seat can't see somewhere, in the order of their numbers.
+    fn hide(
+        &self,
+        g: &mut Game,
+        waiting: CardSet,
+        step: &Step,
+        hidden: &[(Zone, P, usize)],
+        (deck, discards): (usize, usize),
+        asked: u8,
+    ) -> Result<(), String> {
+        let p = self.seat;
+        let mut seen = self.seen(g, waiting);
+        g.corporations(p).iter().chain(&step.offer).filter(|&&card| card != Card::NONE).for_each(|&card| seen.add(card));
+        let mut others = (0..PROJECTS as u8).map(Card).filter(|&card| !seen.has(card));
+        let mut other = || others.next().ok_or(String::from("more cards than there are"));
+        for &(zone, q, count) in hidden {
+            for _ in 0..count {
+                g.put(zone, q, other()?);
+            }
+        }
+        for i in 0..deck {
+            g.deck[i] = other()?;
+        }
+        g.deck_end = deck as u8;
+        for _ in 0..discards {
+            let card = other()?;
+            g.discard(card);
+        }
+        if g.phase == Phase::Research && g.generation > 1 {
+            // What others still have to buy from is what is left. If the deck ran out, the first seats got more.
+            let mut left: Vec<Card> = others.collect();
+            let mut buyers = g.others(p).filter(|&q| asked >> q & 1 == 1).count();
+            for q in g.seats().filter(|&q| asked >> q & 1 == 1) {
+                if q != p {
+                    let count = left.len().div_ceil(buyers).min(4);
+                    buyers -= 1;
+                    let drawn = left.drain(..count).collect::<Vec<_>>();
+                    g.offer_cards(q, &drawn)?;
+                } else if step.question.starts_with("buy") {
+                    g.offer_cards(p, &step.offer)?;
+                }
+            }
+        }
+        // Corporations that others could choose from
+        let corporations = PRINTED_CORPORATIONS as u8;
+        let mut others = (0..corporations).map(|i| Card(PROJECTS as u8 + i)).filter(|card| !seen.has(*card));
+        for q in g.others(p) {
+            if !self.setup.tournament {
+                for i in 0..2 {
+                    g.offered[2 * q + i] = others.next().unwrap_or(Card::NONE);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Game {
+    /// `SPACE:TILE:OWNER:CARD`, each but the first `-` if there is none.
+    fn read_tile(&mut self, text: &str) -> Option<()> {
+        let mut parts = text.split(':');
+        let space: u8 = parts.next()?.parse().ok().filter(|&space| (space as usize) < SPACES)?;
+        let bit = 1u64 << space;
+        let tile = parts.next()?;
+        if tile != "-" {
+            self.tiles |= bit;
+            self.tile[space as usize] = tile.parse().ok()?;
+            match self.tile[space as usize] {
+                tile::OCEAN => self.oceans |= bit,
+                tile::CITY | tile::CAPITAL => self.cities |= bit,
+                tile::GREENERY => self.greeneries |= bit,
+                _ => {}
+            }
+        }
+        let owner = parts.next()?;
+        if owner != "-" {
+            *self.owned.get_mut(owner.parse::<usize>().ok()?)? |= bit;
+        }
+        let card = parts.next()?;
+        if card != "-" {
+            self.tile_card[space as usize] = Card(card.parse().ok()?);
+        }
+        (self.oceans.count_ones() <= MAX_OCEANS).then_some(())
+    }
+
+    fn read_player<'b>(&mut self, p: P, field: &dyn Fn(&str) -> Result<&'b str, String>) -> Result<(), String> {
+        fn exact<const N: usize>(numbers: Vec<i16>) -> Result<[i16; N], String> {
+            numbers.try_into().map_err(|_| "wrong number of numbers".into())
+        }
+        let card = |text: &str| if text == "-" { Ok(Card::NONE) } else { text.parse().map(Card).map_err(|_| String::from("no card")) };
+        let mut player = Player { stock: exact(numbers(field("stock")?))?, production: exact(numbers(field("production")?))?, ..Player::NEW };
+        let [rating, raised] = exact(numbers(field("rating")?))?;
+        (player.rating, player.raised_rating) = (rating, raised == 1);
+        let [steel, titanium, greenery, heat] = exact(numbers(field("values")?))?;
+        (player.steel_value, player.titanium_value, player.greenery_cost) = (steel as u8, titanium as u8, greenery as u8);
+        player.heat_is_money = heat == 1;
+        player.used = cards(field("used")?).into_iter().collect();
+        let tags: [i16; tag::EVENT] = exact(numbers(field("tags")?))?;
+        (0..tag::EVENT).for_each(|tag| player.tags[tag] = tags[tag] as u8);
+        player.events = field("events")?.parse().map_err(|_| "no number of events")?;
+        player.picked = card(field("picked")?)?;
+        player.last_played = card(field("last")?)?;
+        let [actions, first] = exact(numbers(field("actions")?))?;
+        (player.actions, player.first_action) = (actions as u8, first > 0);
+        if field("corporation")? != "-" {
+            let &[corporation, stored] = &numbers::<u8>(&field("corporation")?.replace(':', " "))[..] else { return Err("no corporation".into()) };
+            player.corporation = Card(corporation);
+            player.on_corporation = stored;
+            player.played.add(player.corporation);
+        }
+        for played in field("table")?.split(',').filter(|played| !played.is_empty()) {
+            let &[id, stored] = &numbers::<u8>(&played.replace(':', " "))[..] else { return Err("no played card".into()) };
+            if id as usize >= PROJECTS {
+                return Err("a corporation among the projects".into());
+            }
+            player.played.add(Card(id));
+            self.put(Zone::Table, p, Card(id));
+            self.on_card[id as usize] = stored;
+        }
+        self.players[p] = player;
+        Ok(())
+    }
+
+    /// Cards that this player can buy now.
+    fn offer_cards(&mut self, p: P, cards: &[Card]) -> Result<(), String> {
+        let mut drawn = Drawn { cards: [Card::NONE; 4], count: 0 };
+        for &card in cards {
+            *drawn.cards.get_mut(drawn.count as usize).ok_or("too many cards to buy")? = card;
+            drawn.count += 1;
+        }
+        let question = self.choose(p, drawn, 0, true, Reaction::Research(drawn));
+        self.waiting[p] = Waiting::Question(why("questions", self.keep_question(question))?);
+        self.cont[p] = Cont::Nothing;
+        Ok(())
+    }
+
+    /// The question follows from the state alone.
+    fn wait_for_whole(&mut self, p: P, step: &Step) -> Result<(), String> {
+        let kind = step.question.split([' ', '[']).next().unwrap_or("");
+        self.waiting[p] = match kind {
+            "start" => Waiting::Start,
+            "draft" => Waiting::Draft,
+            "again" => Waiting::DraftAgain,
+            // Already asked along with the others
+            "buy" => self.waiting[p],
+            "first" => Waiting::FirstAction,
+            "menu" => Waiting::Menu,
+            "last" => Waiting::FinalGreenery,
+            _ => return Err("a question in the middle of an effect without what came before".into()),
+        };
+        self.cont[p] = if matches!(kind, "first" | "menu") { Cont::ActionDone(p as u8) } else { Cont::Nothing };
+        Ok(())
+    }
+
+    /// All have chosen their first cards, and the corporation of this player asks something.
+    fn wait_for_start(&mut self, p: P) -> Result<(), String> {
+        let mut scratch = *self;
+        scratch.players[p] = Player { stock: [self.players[p].stock[MONEY].max(0) + 100, 0, 0, 0, 0, 0], ..Player::NEW };
+        scratch.jobs_count = 0;
+        why("the corporation", scratch.start_effects(p, self.players[p].corporation))?;
+        let mut then = *self;
+        then.placer = Some(p as u8);
+        why("the start", then.take_jobs(p, &scratch))?;
+        why("the start", then.go_on(Cont::ResearchDone(p as u8)))?;
+        self.placer = Some(p as u8);
+        self.wait_like(p, &then)
+    }
+
+    /// Takes over what waits for this player from the same game played from the last question on.
+    fn wait_like(&mut self, p: P, then: &Game) -> Result<(), String> {
+        let Waiting::Question(place) = then.waiting[p] else { return Err(format!("no question in the middle, but {:?}", then.waiting[p])) };
+        self.waiting[p] = Waiting::Question(why("questions", self.keep_question(then.questions[place as usize]))?);
+        self.cont[p] = then.cont[p];
+        why("jobs", self.take_jobs(p, then))
+    }
+
+    /// Jobs of this player, or all in a turn: other cards in play react to it too.
+    fn take_jobs(&mut self, p: P, from: &Game) -> Done {
+        for job in &from.jobs[..from.jobs_count as usize] {
+            if job.player as P == p || self.phase == Phase::Action {
+                let act = match job.act {
+                    Act::Ask(place) => Act::Ask(self.keep_question(from.questions[place as usize])?),
+                    act => act,
+                };
+                self.later(job.player as P, job.priority, act)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Puts cards on top of the deck, the first to be drawn uppermost, wherever they are hidden now.
+    fn stack(&mut self, p: P, drawn: &[Card]) {
+        let mut deck: Vec<Card> = self.draw_pile().to_vec();
+        for &card in drawn {
+            if let Some(at) = deck.iter().position(|&other| other == card) {
+                deck.remove(at);
+                continue;
+            }
+            // Another card takes its place
+            let mut instead = |g: &mut Game| {
+                let spare = if deck.is_empty() { None } else { Some(deck.remove(0)) };
+                spare.or_else(|| {
+                    let at = g.discards[..g.discards_count as usize].iter().position(|other| !drawn.contains(other))?;
+                    let card = g.discards[at];
+                    g.discards.copy_within(at + 1..g.discards_count as usize, at);
+                    g.discards_count -= 1;
+                    Some(card)
+                })
+            };
+            if let Some(at) = self.discard_pile().iter().position(|&other| other == card) {
+                self.discards.copy_within(at + 1..self.discards_count as usize, at);
+                self.discards_count -= 1;
+                continue;
+            }
+            for q in self.others(p) {
+                for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+                    if self.take(zone, q, card)
+                        && let Some(other) = instead(self)
+                    {
+                        self.put(zone, q, other);
+                    }
+                }
+            }
+        }
+        deck.extend(drawn.iter().rev());
+        self.deck[..deck.len()].copy_from_slice(&deck);
+        (self.deck_start, self.deck_end) = (0, deck.len() as u8);
+    }
+
+    /// Whether the words of this state and its question are those of the site.
+    fn compare(&self, p: P, step: &Step) -> Result<(), String> {
+        let ours = self.describe(Some(p));
+        if ours != step.state {
+            return Err(difference(step.state, &ours));
+        }
+        let ours = self.describe_question(p).unwrap_or_default();
+        if ours != step.question { Err(format!("question: {}", difference(step.question, &ours))) } else { Ok(()) }
+    }
+}
+
+/// The first word that differs.
+pub fn difference(game: &str, ours: &str) -> String {
+    for (a, b) in game.split(' ').zip(ours.split(' ')) {
+        if a != b {
+            return format!("the game has {a}, we have {b}");
+        }
+    }
+    format!("the game has {game}, we have {ours}")
+}
