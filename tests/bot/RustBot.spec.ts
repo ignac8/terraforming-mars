@@ -21,6 +21,7 @@ describe('RustBot', () => {
     bot = new RustBot(files.slow);
     await bot.answer(QUESTION);
     const start = performance.now();
+    void bot.answer({...QUESTION, ms: 100});
     const times = await Promise.all([1, 2, 3, 4, 5].map(async () => {
       await bot.answer({...QUESTION, ms: 1000});
       return performance.now() - start;
