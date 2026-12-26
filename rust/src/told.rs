@@ -245,6 +245,10 @@ impl<'a> Told<'a> {
                 }
             }
         }
+        if g.phase == Phase::Research && g.generation == 1 && g.players[self.seat].corporation != Card::NONE {
+            // The seat can't see whether others still place or choose something for their corporations: as if they were done
+            g.researched = !(1 << self.seat) & ((1 << g.count()) - 1);
+        }
         for p in g.seats() {
             let still = asked >> p & 1 == 1;
             match g.phase {

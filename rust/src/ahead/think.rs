@@ -29,14 +29,15 @@ pub struct Plan {
     pub deals: usize,
     /// An answer is out as soon as it is behind the best one by so many standard errors.
     pub drop: f64,
+    /// An answer is also out if it can't be better than the best one by more than this, with `drop` standard errors in its favour. That
+    /// saves time where nothing depends on the answer.
+    pub little: f64,
     /// Another answer than the bot's has to be ahead of it by so many standard errors.
     pub trust: f64,
-    /// More deals aren't worth their time as soon as no other answer can be expected to bring so much more than the best one, as a chance to win.
-    pub gain: f64,
 }
 
 impl Plan {
-    pub const USUAL: Plan = Plan { work: 22_000, ideas: 6, deals: 12, drop: 2.5, trust: 1.5, gain: 0.0 };
+    pub const USUAL: Plan = Plan { work: 330_000, ideas: 6, deals: 12, drop: 2.5, little: 0.01, trust: 1.5 };
 }
 
 /// Deals that every answer gets before one can be out, or better than the bot's own.
@@ -87,7 +88,7 @@ impl From<NoAnswer> for Why {
 /// Thinks about the question that the seat is asked. The same input gives the same thought, on every computer.
 ///
 /// `bot` proposes the answers and plays all seats in the play-outs. It has to know which cards were used last (`used`).
-/// `stop` is asked after each deal, with the work done so far, whether time is up. What is known by then decides.
+/// `stop` is asked before each deal, with the work done so far, whether time is up. What is known by then decides.
 pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, stop: &mut dyn FnMut(usize) -> bool) -> Result<Thought, Why> {
     sight.check()?;
     let p = sight.seat.p;
@@ -104,6 +105,9 @@ pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, stop: &mut dyn Fn
     let mut still: Vec<usize> = (0..answers.len()).collect();
     let (mut work, mut deals) = (0, 0);
     while still.len() > 1 && (work < plan.work || deals < 2) {
+        if stop(work) {
+            break;
+        }
         // The same deal for all answers
         let table = sight.imagine(&mut rng);
         still.retain(|&i| match play_out(bot, p, table, &answers[i], &mut work) {
@@ -123,13 +127,7 @@ pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, stop: &mut dyn Fn
         }
         if deals >= FIRST_DEALS && deals % 4 == 0 {
             let Some(best) = best_of(&still, &worths) else { break };
-            still.retain(|&i| i == best || !is_behind(&worths[i], &worths[best], plan.drop));
-            if still.iter().all(|&i| i == best || hope(&worths[i], &worths[best]) < plan.gain) {
-                break;
-            }
-        }
-        if stop(work) {
-            break;
+            still.retain(|&i| i == best || !is_out(&worths[i], &worths[best], plan));
         }
     }
     let best = best_of(&still, &worths).unwrap_or(0);
@@ -152,8 +150,9 @@ fn play_out(bot: &Bot, me: P, mut g: Game, answer: &Answer, work: &mut usize) ->
     let mut bot = bot.for_a_copy();
     used(&mut bot, me, answer);
     g.answer(me, answer).ok()?;
+    *work += 1;
     for _ in 0..MOST_ANSWERS {
-        let Some(p) = g.next_player() else { return Some(worth(&g, me)) };
+        let Some(p) = g.next_player() else { return g.is_over().then(|| worth(&g, me)) };
         let answer = bot.answer(&g, p).ok()?;
         g.answer(p, &answer).ok()?;
         *work += 1;
@@ -187,16 +186,10 @@ fn ahead(one: &[f64], other: &[f64]) -> (f64, f64) {
     (middle, (spread / count.max(1.0)).sqrt())
 }
 
-/// What it is worth to know better whether the first isn't ahead of the second after all: how far it would be ahead, on average over
-/// all cases, those where it stays behind as 0.
-fn hope(one: &[f64], best: &[f64]) -> f64 {
+/// Whether there is no hope that this answer is better than the best one by more than a little.
+fn is_out(one: &[f64], best: &[f64], plan: &Plan) -> bool {
     let (ahead, error) = ahead(one, best);
-    if error == 0.0 {
-        return 0.0;
-    }
-    let behind = -ahead / error;
-    // The mean of what a normal distribution has above `behind`, within 2%
-    error * 0.3989 * (-behind * behind / 2.0).exp() / (1.0 + 1.13 * behind + 0.775 * behind * behind)
+    ahead + plan.drop * error < plan.little
 }
 
 /// Whether the first is behind the second by more than so many standard errors.

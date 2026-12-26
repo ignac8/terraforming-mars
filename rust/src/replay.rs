@@ -229,6 +229,11 @@ impl Reader {
                 if a != b && !secret {
                     return Err(format!("told: {a:?} for the real state, {b:?} for ours IN {text}"));
                 }
+                // Wherever play-outs begin, somebody has to be asked next
+                let mut after = sight.imagine(&mut Rng::Mulberry(1));
+                if b.is_ok_and(|answer| after.answer(p, &answer).is_ok()) && after.next_player().is_none() && !after.is_over() {
+                    return Err(format!("told: nobody is asked after {b:?} IN {text}"));
+                }
             }
             "w" => {
                 let text = rest.replace('\t', "\n");

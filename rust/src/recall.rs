@@ -64,8 +64,10 @@ impl Recall {
         let played = g.seats().fold(CardSet::EMPTY, |all, seat| plus(all, g.players[seat].played));
         let (deck, discards) = (g.draw_pile().len() as u8, g.discard_pile().len() as u8);
 
-        let gone = minus(plus(self.own, opened), plus(plus(own, pack), played));
-        if deck > self.deck || discards < self.discards {
+        let table = plus(plus(own, pack), played);
+        let gone = minus(plus(self.own, opened), table);
+        let is_back = minus(self.discarded, table) != self.discarded;
+        if deck > self.deck || discards < self.discards || is_back {
             // The discarded cards were shuffled. From now on these cards can be anywhere.
             (self.discarded, self.passed) = (CardSet::EMPTY, CardSet::EMPTY);
         } else {

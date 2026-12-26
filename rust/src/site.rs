@@ -52,7 +52,7 @@ fn read_plan(text: &str) -> Result<Plan, String> {
             "deals" => plan.deals = number as usize,
             "drop" => plan.drop = number,
             "trust" => plan.trust = number,
-            "gain" => plan.gain = number,
+            "little" => plan.little = number,
             _ => return Err(format!("no setting is called {name}")),
         }
     }

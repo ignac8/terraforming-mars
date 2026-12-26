@@ -62,3 +62,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 | `ts` | reads the cards, records games |
 
 How long and how hard bots think is set on the server with `BOT_THINKING`, see `.env.sample`. New values need no new build.
+
+## Going back to a version without bots
+
+Finish or remove all games with bots first. Such a version takes the seat of a bot for that of a person whose link anybody may open.
