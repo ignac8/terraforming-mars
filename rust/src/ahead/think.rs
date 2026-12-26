@@ -31,13 +31,15 @@ pub struct Plan {
     pub drop: f64,
     /// Another answer than the bot's has to be ahead of it by so many standard errors.
     pub trust: f64,
+    /// More deals aren't worth their time as soon as no other answer can be expected to bring so much more than the best one, as a chance to win.
+    pub gain: f64,
 }
 
 impl Plan {
-    pub const USUAL: Plan = Plan { work: 22_000, ideas: 6, deals: 12, drop: 2.5, trust: 1.5 };
+    pub const USUAL: Plan = Plan { work: 22_000, ideas: 6, deals: 12, drop: 2.5, trust: 1.5, gain: 0.0 };
 }
 
-/// Deals that every answer gets before one can be out.
+/// Deals that every answer gets before one can be out, or better than the bot's own.
 const FIRST_DEALS: usize = 8;
 
 /// An answer that was tried.
@@ -122,14 +124,18 @@ pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, stop: &mut dyn Fn
         if deals >= FIRST_DEALS && deals % 4 == 0 {
             let Some(best) = best_of(&still, &worths) else { break };
             still.retain(|&i| i == best || !is_behind(&worths[i], &worths[best], plan.drop));
+            if still.iter().all(|&i| i == best || hope(&worths[i], &worths[best]) < plan.gain) {
+                break;
+            }
         }
         if stop(work) {
             break;
         }
     }
     let best = best_of(&still, &worths).unwrap_or(0);
-    // The bot's own answer, unless another one is ahead by enough
-    thought.chosen = if worths[0].is_empty() || is_behind(&worths[0], &worths[best], plan.trust) { best } else { 0 };
+    // The bot's own answer, unless another one is ahead by enough, and not by luck in a few deals
+    let is_better = deals >= FIRST_DEALS && is_behind(&worths[0], &worths[best], plan.trust);
+    thought.chosen = if worths[0].is_empty() || is_better { best } else { 0 };
     thought.work = work;
     for (tried, one) in thought.tried.iter_mut().zip(&worths) {
         (tried.worth, tried.deals) = (mean(one), one.len());
@@ -179,6 +185,18 @@ fn ahead(one: &[f64], other: &[f64]) -> (f64, f64) {
     let middle = mean(&ahead);
     let spread = ahead.iter().map(|value| (value - middle).powi(2)).sum::<f64>() / (count - 1.0).max(1.0);
     (middle, (spread / count.max(1.0)).sqrt())
+}
+
+/// What it is worth to know better whether the first isn't ahead of the second after all: how far it would be ahead, on average over
+/// all cases, those where it stays behind as 0.
+fn hope(one: &[f64], best: &[f64]) -> f64 {
+    let (ahead, error) = ahead(one, best);
+    if error == 0.0 {
+        return 0.0;
+    }
+    let behind = -ahead / error;
+    // The mean of what a normal distribution has above `behind`, within 2%
+    error * 0.3989 * (-behind * behind / 2.0).exp() / (1.0 + 1.13 * behind + 0.775 * behind * behind)
 }
 
 /// Whether the first is behind the second by more than so many standard errors.

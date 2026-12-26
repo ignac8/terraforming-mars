@@ -215,10 +215,9 @@ impl Reader {
                     let plan = Plan { work: 100, ..Plan::USUAL };
                     two[1].seats = told.bots;
                     two[1].used(p, told.used().unwrap_or(Card::NONE));
-                    let [a, b] = [&real, &sight]
-                        .map(|sight| think(&two[1], sight, &plan, 1, &mut |_| false).map(|thought| (thought.tried[thought.chosen].answer, thought.work)));
+                    let [a, b] = [&real, &sight].map(|sight| format!("{:?}", think(&two[1], sight, &plan, 1, &mut |_| false)));
                     if a != b {
-                        return Err(format!("told: thinking gives {a:?} for the real state, {b:?} for ours IN {text}"));
+                        return Err(format!("told: thinking gives {a} for the real state, {b} for ours IN {text}"));
                     }
                 }
                 let [a, b] = [(0, &*g), (1, &ours)].map(|(i, g)| {
