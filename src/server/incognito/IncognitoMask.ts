@@ -42,21 +42,23 @@ function seededRandom(game: IGame, viewerId: ParticipantId): SeededRandom {
  * Builds the mask for a viewer of a live incognito game.
  *
  * Returns `undefined` when nothing is hidden from the viewer: the option is off, the game is over, or the
- * viewer is unknown. A player's own seat is not masked, and the mask of a spectator or the judge covers every seat.
+ * viewer is a bot or unknown. A player's own seat is not masked, and the mask of a spectator or the judge covers every
+ * seat. Everyone sees which seats are bots, so those are never masked and nobody gets their colors as a fake.
  */
 export function incognitoMask(game: IGame, viewerId: ParticipantId): IncognitoMask | undefined {
   if (!game.gameOptions.incognito || game.phase === Phase.END) {
     return undefined;
   }
-  let seats = game.players;
-  let fakes: ReadonlyArray<PlayerColor> = PLAYER_COLORS;
+  let seats = game.players.filter((player) => !player.isBot);
+  const botColors = game.players.filter((player) => player.isBot).map((player) => player.color);
+  let fakes: ReadonlyArray<PlayerColor> = PLAYER_COLORS.filter((color) => !botColors.includes(color));
   if (viewerId !== game.spectatorId && viewerId !== game.judgeId) {
-    const viewer = game.players.find((player) => player.id === viewerId);
+    const viewer = seats.find((player) => player.id === viewerId);
     if (viewer === undefined) {
       return undefined;
     }
-    seats = game.players.filter((player) => player !== viewer);
-    fakes = PLAYER_COLORS.filter((color) => color !== viewer.color);
+    seats = seats.filter((player) => player !== viewer);
+    fakes = fakes.filter((color) => color !== viewer.color);
   }
   fakes = shuffleSeats(fakes, seededRandom(game, viewerId));
 

@@ -189,6 +189,20 @@ describe('VoteService', () => {
     expect(timers.map((t) => t.ms)).deep.eq([VOTE_EXPIRY_MS]);
   });
 
+  it('counts bots as yes, and rewinds at once when nobody else has to agree', async () => {
+    p1.isBot = true;
+    const opened = await service.request(game, p2, saveId, 'same');
+    expect(opened.vote!.votes).deep.eq([{color: p1.color, choice: 'yes'}, {color: p3.color, choice: 'pending'}]);
+    await service.cancel(game, p2, opened.vote!.voteId);
+
+    p3.isBot = true;
+    const poll = await service.request(game, p2, saveId, 'same');
+
+    expect(rewinds).has.length(1);
+    expect(poll.rewindCount).eq(game.rewinds.length + 1);
+    expect(poll.vote!.status).eq('passed');
+  });
+
   it('refuses a second request, also one that started before the first opened', async () => {
     const results = await Promise.allSettled([service.request(game, p2, saveId, 'same'), service.request(game, p2, saveId, 'same')]);
 

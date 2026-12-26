@@ -4,14 +4,17 @@
     <h4><span v-i18n>Instructions: To start the game, separately copy and share the links with all players, and then click on your name.</span><br><span v-i18n>Save this page in case you or one of your opponents loses a link.</span></h4>
     <h4 v-if="game !== undefined && game.gameOptions.playerPasswords"><span v-i18n>The first person to open a player link receives a password. From then on, only the player with that password can use that player page.</span></h4>
     <ul>
-      <li v-for="(player, index) in (game === undefined ? [] : game.players)" :key="player.id">
+      <li v-for="(player, index) in (game === undefined ? [] : game.players)" :key="index">
         <template v-if="!hideSeats">
           <span class="turn-order" v-i18n>{{ getTurnOrder(index) }}</span>
           <span :class="'color-square ' + getPlayerCubeColorClass(player.color)">{{ playerSymbol(player.color) }}</span>
         </template>
-        <span class="player-name"><a :href="getHref(player.id)">{{ player.name }}</a></span>
-        <AppButton title="copy" size="tiny" @click="copyUrl(player.id)" />
-        <span v-if="isPlayerUrlCopied(player.id)" class="copied-notice"><span v-i18n>Copied!</span></span>
+        <span v-if="player.id === undefined" class="player-name bot-name">{{ player.name }}</span>
+        <template v-else>
+          <span class="player-name"><a :href="getHref(player.id)">{{ player.name }}</a></span>
+          <AppButton title="copy" size="tiny" @click="copyUrl(player.id)" />
+          <span v-if="isPlayerUrlCopied(player.id)" class="copied-notice"><span v-i18n>Copied!</span></span>
+        </template>
       </li>
       <li v-if="game !== undefined">
         <p></p>

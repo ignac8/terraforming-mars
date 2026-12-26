@@ -16,6 +16,7 @@ import {INVALID_REQUEST_ID, RESPONDING_TOO_QUICKLY} from '../../common/app/AppEr
 import {RouteError} from './RouteError';
 import {readBody} from './readBody';
 import {stringToNumber} from '../database/utils';
+import {botRunner} from '@/server/bot/BotRunner';
 import {isTableLocked, withTableLock} from '../rewind/tableLock';
 import {IncognitoMask, incognitoMask, maskModel, maskText} from '../incognito/IncognitoMask';
 
@@ -117,6 +118,7 @@ export class PlayerInput extends Handler {
       } else {
         player.process(entity);
         this.writeModel(res, player);
+        botRunner.wake(player.game);
       }
     } catch (e) {
       if (!(e instanceof AppError || e instanceof InputError)) {

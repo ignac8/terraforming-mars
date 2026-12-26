@@ -11,6 +11,7 @@ import {Response} from '../Response';
 import {RouteError} from './RouteError';
 import {Server} from '../models/ServerModel';
 import {incognitoMask, maskModel} from '../incognito/IncognitoMask';
+import {botRunner} from '@/server/bot/BotRunner';
 
 export class ApiWaitingFor extends Handler {
   public static readonly INSTANCE = new ApiWaitingFor();
@@ -91,6 +92,9 @@ export class ApiWaitingFor extends Handler {
     if (game === undefined) {
       throw RouteError.notFound('cannot find game for that player');
     }
+
+    // Every table polls this, so bots go on after a freeze or a failure too.
+    botRunner.wake(game);
 
     if (isSpectatorId(id)) {
       responses.writeJson(res, maskModel(this.getSpectatorWaitingForModel(game, gameAge, undoCount), incognitoMask(game, id)));

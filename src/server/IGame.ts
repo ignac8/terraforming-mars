@@ -46,6 +46,8 @@ import {isObject} from '@/common/utils/utils';
 export interface Score {
   corporation: String;
   playerScore: number;
+  /** Set for a bot, so that statistics about people can leave it out. */
+  bot?: true;
 }
 
 export type ResearchSnapshot = {

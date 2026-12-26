@@ -284,6 +284,51 @@ describe('ApiCreateGame', () => {
     return (await scaffolding.ctx.gameLoader.getGame(model.id))!;
   }
 
+  const PERSON_AND_BOT = [
+    {name: 'a', color: 'red', beginner: false, handicap: 0, first: true},
+    {name: 'b', color: 'blue', beginner: true, handicap: 0, first: false, bot: true},
+  ];
+
+  it('creates a game with a bot, whose name says so and whose link stays secret', async () => {
+    const game = await createGame({...newGameConfigForTest(), players: PERSON_AND_BOT});
+
+    expect(game.players.map(({name, isBot, beginner}) => ({name, isBot, beginner}))).deep.eq([
+      {name: 'a', isBot: false, beginner: false},
+      {name: 'b (bot)', isBot: true, beginner: false},
+    ]);
+    expect(res.content).contains(game.players[0].id);
+    expect(res.content).does.not.contain(game.players[1].id);
+  });
+
+  const EXPANSIONS = newGameConfigForTest().expansions;
+  for (const run of [
+    {change: {}, expected: undefined},
+    {change: {boards: [BoardName.HELLAS, BoardName.ELYSIUM]}, expected: undefined},
+    {change: {cardRebalance: 3, shuffleMapOption: true, bannedCards: [CardName.ANTS]}, expected: undefined},
+    // Tournament rules replace the settings that bots can't play with
+    {change: {expansions: {...EXPANSIONS, tournament: true, venus: true}, solarPhaseOption: true}, expected: undefined},
+    {change: {players: PERSON_AND_BOT.slice(1)}, expected: 'At least one player must be a person.'},
+    {change: {players: PERSON_AND_BOT.map((player) => ({...player, bot: true}))}, expected: 'At least one player must be a person.'},
+    {change: {players: [...FOUR_PLAYERS, {...PERSON_AND_BOT[1], color: 'black'}]}, expected: 'Bots play only in games of 2 to 4 players.'},
+    {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Bots play only on Tharsis, Hellas and Elysium.'},
+    {change: {expansions: {...EXPANSIONS, prelude: true}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
+    {change: {expansions: {...EXPANSIONS, corpera: false}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
+    {change: {expansions: undefined}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
+    {change: {solarPhaseOption: true}, expected: 'Bots cannot play with World Government Terraforming.'},
+    {change: {twoCorpsVariant: true}, expected: 'Bots cannot play with two corporations.'},
+    {change: {randomMA: RandomMAOptionType.LIMITED}, expected: 'Bots play only with the milestones and awards of the board.'},
+    {change: {includedCards: [CardName.VENUS_ALLIES]}, expected: 'Bots cannot play with a custom list of corporations or with added cards.'},
+  ]) {
+    it('decides whether bots can play ' + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), players: PERSON_AND_BOT, ...run.change});
+
+      expect(res.statusCode).eq(run.expected === undefined ? statusCode.ok : statusCode.badRequest);
+      if (run.expected !== undefined) {
+        expect(res.content).contains(run.expected);
+      }
+    });
+  }
+
   it('incognito forces player passwords', async () => {
     const game = await createGame({...newGameConfigForTest(), players: TWO_PLAYERS, incognito: true, playerPasswords: false});
 
@@ -352,6 +397,26 @@ describe('ApiCreateGame', () => {
     const game = await createGame({...newGameConfigForTest(), players: FOUR_PLAYERS, cardRebalance: 3, clonedGamedId: source.id}, source);
 
     expect(game.gameOptions.cardRebalance).eq(1);
+  });
+
+  it('seats the bots of the clone, not those of its source', async () => {
+    const [source, , player2] = testGame(2);
+    player2.isBot = true;
+    storeCloneSource(source);
+
+    const game = await createGame({...newGameConfigForTest(), players: [...PERSON_AND_BOT].reverse(), clonedGamedId: source.id}, source);
+
+    expect(game.players.map((player) => player.isBot)).deep.eq([true, false]);
+  });
+
+  it('refuses bots in a clone of a game that they cannot play', async () => {
+    const [source] = testGame(2, {expansions: {venus: true}});
+    storeCloneSource(source);
+
+    await postConfig({...newGameConfigForTest(), players: PERSON_AND_BOT, clonedGamedId: source.id});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('Bots play only with the base game');
   });
 
   it('refuses to clone an incognito game that is still running', async () => {
@@ -429,6 +494,14 @@ describe('ApiCreateGame', () => {
       expect(res.statusCode, label).eq(statusCode.badRequest);
       expect(res.content, label).contains('Player names must be different in an incognito game');
     }
+  });
+
+  it('rejects an incognito game in which a person has the name of a bot', async () => {
+    const players = [{...PERSON_AND_BOT[0], name: 'b (bot)'}, PERSON_AND_BOT[1]];
+    await postConfig({...newGameConfigForTest(), players, incognito: true});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('Player names must be different in an incognito game');
   });
 
   it('rejects a clone of an incognito game whose players share a name', async () => {

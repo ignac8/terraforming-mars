@@ -17,8 +17,10 @@ export type SimpleGameModel = {
     expectedPurgeTimeMs: number;
 }
 
-type SimplePlayerModel = {
+export type SimplePlayerModel = {
     color: Color;
-    id: PlayerId;
+    /** Absent for a bot, whose page nobody may open. */
+    id?: PlayerId;
     name: string;
+    isBot?: true;
 }

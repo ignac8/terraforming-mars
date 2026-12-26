@@ -3,14 +3,15 @@ import * as constants from '@/common/constants';
 import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
 import {hasNegativeEscapeVelocityOption} from './escapeVelocity';
-import {NewGameConfig} from './NewGameConfig';
-import {Expansion} from '../cards/GameModule';
+import {NewGameConfig, NewPlayerModel} from './NewGameConfig';
+import {EXPANSIONS, Expansion} from '../cards/GameModule';
 import {Message} from '../logs/Message';
 import {LogMessageDataType} from '../logs/LogMessageDataType';
 import {BoardName} from '../boards/BoardName';
 import {validateCustomMA} from '../ma/CustomMA';
 import {MilestoneName} from '../ma/MilestoneName';
 import {AwardName} from '../ma/AwardName';
+import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 
 const REVISED_COUNT_ALGORITHM = false;
 
@@ -34,6 +35,8 @@ export type ValidationErrors = {
   invalidCustomMA: string;
   milestonesMissingExpansions: boolean;
   awardsMissingExpansions: boolean;
+  /** Why the bots can't play this game, or empty when they can. */
+  botsCannotPlay: string;
 };
 
 function mustSelectAtLeast(message: string, required: number): Message {
@@ -116,7 +119,65 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
     blocking: true,
     message: 'Some of the awards you selected need expansions you have not enabled.',
   },
+  // Blocking, because the server rejects these.
+  botsCannotPlay: {
+    blocking: true,
+    message: (errors) => ({message: errors.botsCannotPlay, data: []}),
+  },
 };
+
+/** The parts of a game's setup that decide whether bots can play it. */
+export type BotSetup =
+  Pick<NewGameConfig, 'expansions' | 'boards' | 'solarPhaseOption' | 'twoCorpsVariant' | 'randomMA' | 'customCorporationsList' | 'includedCards'> &
+  {players: ReadonlyArray<Pick<NewPlayerModel, 'bot'>>};
+
+const BOT_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+const BOT_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
+
+/** Returns why bots can't sit at a table with these players, or an empty string when they can or there are none. */
+export function whyBotsCannotSit(players: BotSetup['players']): string {
+  if (!players.some((player) => player.bot)) {
+    return '';
+  }
+  if (players.every((player) => player.bot)) {
+    return 'At least one player must be a person.';
+  }
+  return players.length > 4 ? 'Bots play only in games of 2 to 4 players.' : '';
+}
+
+/**
+ * Returns why the bots in `setup` can't play it, or an empty string when they can or there are none.
+ *
+ * Tournament rules replace most settings, so those aren't checked with them.
+ */
+export function whyBotsCannotPlay(setup: BotSetup): string {
+  const seats = whyBotsCannotSit(setup.players);
+  if (seats !== '' || !setup.players.some((player) => player.bot)) {
+    return seats;
+  }
+  if (setup.boards.some((board) => !BOT_BOARDS.includes(board))) {
+    return 'Bots play only on Tharsis, Hellas and Elysium.';
+  }
+  if (setup.expansions?.tournament) {
+    return '';
+  }
+  if (!setup.expansions?.corpera || EXPANSIONS.some((expansion) => setup.expansions[expansion] && !BOT_EXPANSIONS.includes(expansion))) {
+    return 'Bots play only with the base game and Corporate Era, without other expansions.';
+  }
+  if (setup.solarPhaseOption) {
+    return 'Bots cannot play with World Government Terraforming.';
+  }
+  if (setup.twoCorpsVariant) {
+    return 'Bots cannot play with two corporations.';
+  }
+  if (setup.randomMA !== RandomMAOptionType.NONE) {
+    return 'Bots play only with the milestones and awards of the board.';
+  }
+  if (setup.customCorporationsList?.length > 0 || setup.includedCards?.length > 0) {
+    return 'Bots cannot play with a custom list of corporations or with added cards.';
+  }
+  return '';
+}
 
 export type Helpers = {
   getCardCompatibility: (name: CardName) => ReadonlyArray<Expansion>,
@@ -145,6 +206,8 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     invalidCustomMA: '',
     milestonesMissingExpansions: false,
     awardsMissingExpansions: false,
+    // A cloned game has the options of its source, which only the server knows.
+    botsCannotPlay: config.clonedGamedId === undefined ? whyBotsCannotPlay(config) : whyBotsCannotSit(config.players),
   };
 
   if (config.escapeVelocity && hasNegativeEscapeVelocityOption(config.escapeVelocity)) {

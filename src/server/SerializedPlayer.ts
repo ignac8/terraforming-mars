@@ -86,6 +86,8 @@ export interface SerializedPlayer extends DeprecatedFields{
   victoryPointsByGeneration: Array<number>;
   user?: string;
   password?: Password;
+  /** Absent for a person. */
+  isBot?: boolean;
   warmongerCards: number;
   withinDeflectionZone: boolean;
 }

@@ -1177,5 +1177,14 @@
   "Incorrect judge password. Reopen the judge page from your browser history, or ask the organizer for the judge link with its password.": "Nieprawidłowe hasło sędziego. Otwórz stronę sędziego z historii przeglądarki albo poproś organizatora o link sędziego z hasłem.",
   "The server has restarted. Click OK to refresh this page.": "Serwer został uruchomiony ponownie. Kliknij OK, aby odświeżyć tę stronę.",
   "This game was rewound. Click OK to refresh this page.": "Ta gra została cofnięta. Kliknij OK, aby odświeżyć tę stronę.",
-  "This page is out of date. Click OK to refresh it.": "Ta strona jest nieaktualna. Kliknij OK, aby ją odświeżyć."
+  "This page is out of date. Click OK to refresh it.": "Ta strona jest nieaktualna. Kliknij OK, aby ją odświeżyć.",
+  "Bots:": "Boty:",
+  "At least one player must be a person.": "Co najmniej jeden gracz musi być człowiekiem.",
+  "Bots play only in games of 2 to 4 players.": "Boty grają tylko w grach dla 2–4 graczy.",
+  "Bots play only on Tharsis, Hellas and Elysium.": "Boty grają tylko na planszach Tharsis, Hellas i Elysium.",
+  "Bots play only with the base game and Corporate Era, without other expansions.": "Boty grają tylko w grę podstawową z Erą Korporacyjną, bez innych dodatków.",
+  "Bots cannot play with World Government Terraforming.": "Boty nie potrafią grać z Działaniami Rządu Światowego.",
+  "Bots cannot play with two corporations.": "Boty nie potrafią grać z dwiema korporacjami.",
+  "Bots play only with the milestones and awards of the board.": "Boty grają tylko z tytułami i nagrodami planszy.",
+  "Bots cannot play with a custom list of corporations or with added cards.": "Boty nie potrafią grać z własną listą korporacji ani z dodanymi kartami."
 }

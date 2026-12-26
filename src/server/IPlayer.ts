@@ -211,6 +211,13 @@ export interface IPlayer {
   password?: Password;
 
   /**
+   * True for a player that the server plays, see `BotRunner`.
+   *
+   * Nobody may open its page, claim its seat or answer for it.
+   */
+  readonly isBot: boolean;
+
+  /**
    * When this player was given their current input request. Used to throttle bots.
    *
    * Not serialized: reloading the game asks for input again, which resets it.
@@ -404,6 +411,8 @@ export interface IPlayer {
 
   /** Returns the cost a player must spend to claim a milestone. Public for Briber. */
   milestoneCost(): number;
+  /** What funding an award costs this player now. */
+  awardFundingCost(): number;
 
   /** Shorthand for deferring evaluating a PlayerInput */
   defer(input: PlayerInput | undefined | void | (() => PlayerInput | undefined | void), priority?: Priority): void;

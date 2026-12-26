@@ -20,6 +20,7 @@ import {
 } from './RewindVote';
 import {Clock} from '../../../common/Timer';
 import {GameId, PlayerId} from '../../../common/Types';
+import {toID} from '../../../common/utils/utils';
 import {RewindCards} from '../../../common/replay/ReplayModel';
 import {RewindVotePoll, VOTE_ALREADY_OPEN} from '../../../common/rewind/RewindVoteModel';
 
@@ -111,7 +112,8 @@ export class VoteService {
       moveNumber: index + 1,
       generation,
       cards,
-      yes: [player.id],
+      // A bot agrees to every rewind
+      yes: [player.id, ...game.players.filter((other) => other.isBot).map(toID)],
       status: 'open',
       expiresAt: this.clock.now() + VOTE_EXPIRY_MS,
     };
@@ -120,9 +122,13 @@ export class VoteService {
     this.carried.delete(game.id);
     this.arm(game);
     console.log(`rewind vote ${vote.id} of ${game.id} opened by ${player.id} for save ${saveId}`);
+    const asked = vote.yes.length;
+    if (everyoneAgreed(vote, game)) {
+      return this.pass(game, vote, player);
+    }
     if (!await this.write(game)) {
       // Only a vote still as it was opened is taken back. Later changes to it are being written.
-      if (game.rewindVote === vote && vote.status === 'open' && vote.yes.length === 1) {
+      if (game.rewindVote === vote && vote.status === 'open' && vote.yes.length === asked) {
         game.rewindVote = undefined;
         this.disarm(game);
         throw RouteError.badRequest(TRY_AGAIN);
@@ -160,7 +166,11 @@ export class VoteService {
       await this.write(game);
       return this.poll(game, player);
     }
+    return this.pass(game, vote, player);
+  }
 
+  /** Runs the rewind that everyone agreed to. `player` is the one whose request is answered. */
+  private async pass(game: IGame, vote: SerializedRewindVote, player: IPlayer): Promise<RewindVotePoll> {
     // One step: no input can land between the last yes and the table lock the rewind takes.
     const requester = game.getPlayerById(vote.requester);
     vote.status = 'rewinding';
