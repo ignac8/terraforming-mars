@@ -34,7 +34,7 @@ pub struct Plan {
 }
 
 impl Plan {
-    pub const USUAL: Plan = Plan { work: 20_000, ideas: 6, deals: 0, drop: 2.5, trust: 2.0 };
+    pub const USUAL: Plan = Plan { work: 22_000, ideas: 6, deals: 12, drop: 2.5, trust: 1.5 };
 }
 
 /// Deals that every answer gets before one can be out.

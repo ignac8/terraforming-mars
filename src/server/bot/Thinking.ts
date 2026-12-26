@@ -1,10 +1,10 @@
 /**
- * How bots think, changed by `BOT_THINKING`, for example `work=60000 trust=1.5`.
+ * How bots think, changed by `BOT_THINKING`, for example `work=60000 ms=3000`.
  *
  * All but `ms`, the most milliseconds for a question, are for the Rust bot, see `Plan` there. `work=0`: they don't think ahead.
  */
 export class Thinking {
-  private static readonly USUAL = {work: 20_000, ideas: 6, deals: 0, drop: 2.5, trust: 2, ms: 1000};
+  private static readonly USUAL = {work: 22_000, ideas: 6, deals: 12, drop: 2.5, trust: 1.5, ms: 1000};
 
   public readonly ms: number;
   /** The first line of a question to the Rust bot. */
