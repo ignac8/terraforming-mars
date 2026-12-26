@@ -169,7 +169,7 @@ describe('MarsBotAmazonisBonuses', () => {
       const logs = game.gameLog.map(formatMessage);
       expect(game.getVenusScaleLevel()).eq(16);
       expect(marsBot.megacredits).eq(mc);
-      expect(logs).includes(`MarsBot takes a Failed Action, gains ${marsBot.failedActionMc} M€`);
+      expect(logs).includes(`bronze takes a Failed Action, gains ${marsBot.failedActionMc} M€`);
       const returnedLog = `MarsBot (Government Intervention): returns ${marsBot.failedActionMc}:r:mc:`;
       expect(logs).includes(returnedLog);
     });
