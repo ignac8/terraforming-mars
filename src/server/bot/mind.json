@@ -1,0 +1,905 @@
+{
+"weights": {
+"length": -1.55714,
+"discount": 0.84261,
+"vpEnd": 18.43628,
+"prodMc": 2.24692,
+"steel": 0.73821,
+"titanium": 0.89199,
+"plant": 1.1929,
+"heat": 0.65534,
+"energyExtra": 0.37889,
+"energyLoss": 0.84346,
+"card": 7.41194,
+"cardHalf": 1.62433,
+"keepBonus": 0.74884,
+"hurt": 0.32926,
+"moneyLast": 0.25123,
+"adjacency": 0.63602,
+"greeneryAdj": 0.76524,
+"oceanSpot": 3.6758,
+"milestone": 1.14358,
+"milestoneCurve": 2.24979,
+"awardWeight": 0.78465,
+"awardEdge": 0.45485,
+"awardMargin": 4.26637,
+"awardPush": 0.87492,
+"actionUse": 0.56707,
+"animalUse": 1.0274,
+"tagScience": 0.68821,
+"tagJovian": 0.86348,
+"tagEarth": 0.40063,
+"tagPlant": 0.32855,
+"tagOther": 0.21003,
+"tagPower": 0.37001,
+"tagWait": 1.01977,
+"tagTrust": 0.81184,
+"waitTrust": 0.985,
+"paceCurve": 1.52062,
+"enable": 0.30316,
+"taste": 1.0,
+"corp": 1.0,
+"dearBuy": 2.19874,
+"buyMargin": -0.53494,
+"buyHand": 1.32539,
+"buyRich": 0.03713,
+"buyReserve": 0.46717,
+"buyPressure": 1.27932,
+"metalFit": 0.2706,
+"dearPlay": 1.19229,
+"net": 0.53588,
+"urgent": 0.7695,
+"density": 0.48528,
+"densityBase": 10.40916,
+"passAt": 0.02272,
+"projectShy": 4.45093
+},
+"taste": {
+"AI Central": [
+20.551,
+37.435
+],
+"Acquired Company": [
+15.739,
+1.926
+],
+"Adaptation Technology": [
+11.389,
+3.578
+],
+"Adapted Lichen": [
+4.343,
+-0.334
+],
+"Advanced Alloys": [
+33.644,
+17.747
+],
+"Advanced Ecosystems": [
+22.15,
+15.109
+],
+"Aerobraked Ammonia Asteroid": [
+3.81,
+0.836
+],
+"Algae": [
+14.562,
+15.786
+],
+"Anti-Gravity Technology": [
+21.556,
+30.48
+],
+"Ants": [
+11.731,
+3.442
+],
+"Aquifer Pumping": [
+-2.168,
+-4.42
+],
+"ArchaeBacteria": [
+5.139,
+-1.579
+],
+"Arctic Algae": [
+12.499,
+12.601
+],
+"Artificial Lake": [
+16.331,
+3.797
+],
+"Artificial Photosynthesis": [
+11.014,
+8.93
+],
+"Asteroid": [
+21.264,
+14.908
+],
+"Asteroid Mining": [
+26.96,
+12.382
+],
+"Asteroid Mining Consortium": [
+29.657,
+19.897
+],
+"Beam From A Thorium Asteroid": [
+8.287,
+11.873
+],
+"Big Asteroid": [
+29.309,
+21.421
+],
+"Biomass Combustors": [
+1.109,
+0.872
+],
+"Birds": [
+11.008,
+24.141
+],
+"Black Polar Dust": [
+3.743,
+3.545
+],
+"Breathing Filters": [
+14.159,
+7.791
+],
+"Bribed Committee": [
+13.648,
+0.046
+],
+"Building Industries": [
+20.882,
+5.81
+],
+"Bushes": [
+9.497,
+10.469
+],
+"Business Contacts": [
+20.199,
+15.913
+],
+"Business Network": [
+8.581,
+6.262
+],
+"CEO's Favorite Project": [
+-5.621,
+11.628
+],
+"Callisto Penal Mines": [
+22.619,
+15.071
+],
+"Capital": [
+22.035,
+10.915
+],
+"Carbonate Processing": [
+5.872,
+-1.931
+],
+"Caretaker Contract": [
+-3.342,
+-14.264
+],
+"Cartel": [
+16.237,
+9.187
+],
+"Cloud Seeding": [
+3.53,
+2.119
+],
+"Colonizer Training Camp": [
+7.88,
+6.326
+],
+"Comet": [
+30.146,
+8.568
+],
+"Commercial District": [
+19.444,
+11.58
+],
+"Convoy From Europa": [
+26.722,
+8.788
+],
+"Corporate Stronghold": [
+13.534,
+2.292
+],
+"Cupola City": [
+26.845,
+11.46
+],
+"Decomposers": [
+10.234,
+9.408
+],
+"Deep Well Heating": [
+13.049,
+5.068
+],
+"Deimos Down": [
+28.75,
+25.241
+],
+"Designed Microorganisms": [
+6.431,
+4.892
+],
+"Development Center": [
+13.05,
+17.507
+],
+"Domed Crater": [
+23.571,
+6.332
+],
+"Dust Seals": [
+-4.554,
+-5.629
+],
+"Earth Catapult": [
+36.092,
+19.278
+],
+"Earth Office": [
+10.249,
+10.531
+],
+"Ecological Zone": [
+32.873,
+31.325
+],
+"Electro Catapult": [
+26.057,
+13.349
+],
+"Energy Saving": [
+1.728,
+0.374
+],
+"Energy Tapping": [
+9.212,
+5.784
+],
+"Eos Chasma National Park": [
+16.936,
+10.706
+],
+"Equatorial Magnetizer": [
+6.949,
+-10.714
+],
+"Extreme-Cold Fungus": [
+-2.168,
+-7.818
+],
+"Farming": [
+14.664,
+5.062
+],
+"Fish": [
+8.081,
+7.126
+],
+"Flooding": [
+18.694,
+7.836
+],
+"Food Factory": [
+4.681,
+-4.24
+],
+"Fuel Factory": [
+11.957,
+11.547
+],
+"Fueled Generators": [
+6.679,
+-1.324
+],
+"Fusion Power": [
+-0.667,
+-0.071
+],
+"GHG Factories": [
+9.373,
+0.542
+],
+"GHG Producing Bacteria": [
+-37.841,
+-5.834
+],
+"Ganymede Colony": [
+23.917,
+0.574
+],
+"Gene Repair": [
+19.597,
+8.695
+],
+"Geothermal Power": [
+15.017,
+2.262
+],
+"Giant Ice Asteroid": [
+40.075,
+11.29
+],
+"Giant Space Mirror": [
+4.12,
+-1.741
+],
+"Grass": [
+13.839,
+8.515
+],
+"Great Dam": [
+6.061,
+0.952
+],
+"Great Escarpment Consortium": [
+11.225,
+2.425
+],
+"Greenhouses": [
+12.749,
+15.946
+],
+"Hackers": [
+-3.402,
+-1.774
+],
+"Heat Trappers": [
+5.885,
+6.227
+],
+"Heather": [
+7.626,
+10.98
+],
+"Herbivores": [
+19.169,
+24.06
+],
+"Hired Raiders": [
+14.13,
+16.149
+],
+"Ice Asteroid": [
+35.443,
+8.132
+],
+"Ice Cap Melting": [
+-1.154,
+-11.945
+],
+"Immigrant City": [
+20.786,
+12.477
+],
+"Immigration Shuttles": [
+15.87,
+8.928
+],
+"Import of Advanced GHG": [
+7.557,
+13.043
+],
+"Imported GHG": [
+2.842,
+14.906
+],
+"Imported Hydrogen": [
+28.259,
+11.917
+],
+"Imported Nitrogen": [
+16.97,
+5.794
+],
+"Indentured Workers": [
+14.006,
+12.508
+],
+"Industrial Center": [
+-1.889,
+6.513
+],
+"Industrial Microbes": [
+16.583,
+6.007
+],
+"Insects": [
+23.92,
+23.217
+],
+"Insulation": [
+-1.513,
+-3.928
+],
+"Interstellar Colony Ship": [
+22.099,
+16.915
+],
+"Invention Contest": [
+12.221,
+12.84
+],
+"Inventors' Guild": [
+13.86,
+15.555
+],
+"Investment Loan": [
+15.585,
+18.23
+],
+"Io Mining Industries": [
+30.256,
+16.599
+],
+"Ironworks": [
+-22.96,
+-12.333
+],
+"Kelp Farming": [
+28.138,
+22.201
+],
+"Lagrange Observatory": [
+12.103,
+10.445
+],
+"Lake Marineris": [
+15.473,
+-5.059
+],
+"Land Claim": [
+-7.599,
+2.716
+],
+"Large Convoy": [
+41.995,
+14.756
+],
+"Lava Flows": [
+21.602,
+12.442
+],
+"Lichen": [
+5.596,
+4.367
+],
+"Lightning Harvest": [
+4.138,
+2.192
+],
+"Livestock": [
+19.016,
+10.717
+],
+"Local Heat Trapping": [
+-2.243,
+6.091
+],
+"Lunar Beam": [
+-2.397,
+1.514
+],
+"Magnetic Field Dome": [
+0.096,
+-5.208
+],
+"Magnetic Field Generators": [
+11.755,
+-0.42
+],
+"Mangrove": [
+10.039,
+-8.085
+],
+"Mars University": [
+17.97,
+21.772
+],
+"Martian Rails": [
+14.105,
+8.518
+],
+"Mass Converter": [
+12.531,
+27.037
+],
+"Media Archives": [
+11.83,
+22.158
+],
+"Media Group": [
+26.464,
+9.746
+],
+"Medical Lab": [
+20.583,
+14.599
+],
+"Methane From Titan": [
+4.474,
+5.815
+],
+"Micro-Mills": [
+-9.372,
+-7.347
+],
+"Mine": [
+18.193,
+3.815
+],
+"Mineral Deposit": [
+13.171,
+14.936
+],
+"Mining Area": [
+10.261,
+5.298
+],
+"Mining Expedition": [
+9.575,
+10.133
+],
+"Mining Rights": [
+23.029,
+11.82
+],
+"Miranda Resort": [
+17.295,
+8.809
+],
+"Mohole Area": [
+20.652,
+10.819
+],
+"Moss": [
+4.122,
+9.879
+],
+"Natural Preserve": [
+23.533,
+12.791
+],
+"Nitrite Reducing Bacteria": [
+-21.352,
+-16.14
+],
+"Nitrogen-Rich Asteroid": [
+28.555,
+18.68
+],
+"Nitrophilic Moss": [
+7.402,
+14.178
+],
+"Noctis City": [
+27.35,
+16.438
+],
+"Noctis Farming": [
+14.152,
+4.998
+],
+"Nuclear Power": [
+1.401,
+-2.619
+],
+"Nuclear Zone": [
+23.983,
+20.616
+],
+"Olympus Conference": [
+23.873,
+13.903
+],
+"Open City": [
+29.153,
+9.117
+],
+"Optimal Aerobraking": [
+22.285,
+14.135
+],
+"Ore Processor": [
+-21.098,
+-12.117
+],
+"Permafrost Extraction": [
+6.117,
+0.11
+],
+"Peroxide Power": [
+3.42,
+1.282
+],
+"Pets": [
+20.702,
+9.888
+],
+"Phobos Space Haven": [
+18.02,
+-2.847
+],
+"Physics Complex": [
+-2.996,
+-5.718
+],
+"Plantation": [
+19.662,
+1.155
+],
+"Power Grid": [
+5.316,
+4.062
+],
+"Power Infrastructure": [
+-2.457,
+-9.146
+],
+"Power Plant": [
+10.857,
+3.627
+],
+"Power Supply Consortium": [
+-1.104,
+1.19
+],
+"Predators": [
+19.825,
+19.832
+],
+"Protected Habitats": [
+26.858,
+14.707
+],
+"Protected Valley": [
+25.246,
+6.002
+],
+"Quantum Extractor": [
+19.01,
+27.189
+],
+"Rad-Chem Factory": [
+4.857,
+-1.557
+],
+"Rad-Suits": [
+-4.021,
+0.19
+],
+"Regolith Eaters": [
+-20.999,
+-8.408
+],
+"Release of Inert Gases": [
+2.391,
+2.524
+],
+"Research": [
+25.257,
+20.43
+],
+"Research Outpost": [
+36.224,
+19.214
+],
+"Restricted Area": [
+30.994,
+15.819
+],
+"Robotic Workforce": [
+12.841,
+11.733
+],
+"Rover Construction": [
+15.791,
+7.511
+],
+"Sabotage": [
+8.326,
+12.756
+],
+"Satellites": [
+6.246,
+13.267
+],
+"Search For Life": [
+1.866,
+1.104
+],
+"Security Fleet": [
+-6.926,
+-10.692
+],
+"Shuttles": [
+8.822,
+9.132
+],
+"Small Animals": [
+5.281,
+4.763
+],
+"Soil Factory": [
+-1.187,
+-0.701
+],
+"Solar Power": [
+6.922,
+1.32
+],
+"Solar Wind Power": [
+17.86,
+16.87
+],
+"Soletta": [
+4.535,
+7.998
+],
+"Space Elevator": [
+15.901,
+17.247
+],
+"Space Mirrors": [
+-14.066,
+-9.923
+],
+"Space Station": [
+6.165,
+9.639
+],
+"Special Design": [
+0.043,
+-2.384
+],
+"Sponsors": [
+18.769,
+-1.282
+],
+"Standard Technology": [
+17.379,
+15.022
+],
+"Steelworks": [
+-24.169,
+-0.594
+],
+"Strip Mine": [
+28.543,
+18.879
+],
+"Subterranean Reservoir": [
+20.12,
+5.357
+],
+"Symbiotic Fungus": [
+0.206,
+-2.662
+],
+"Tardigrades": [
+-9.256,
+-17.028
+],
+"Technology Demonstration": [
+16.446,
+19.824
+],
+"Tectonic Stress Power": [
+5.0,
+0.46
+],
+"Terraforming Ganymede": [
+40.653,
+14.573
+],
+"Titanium Mine": [
+14.613,
+5.45
+],
+"Toll Station": [
+12.767,
+8.785
+],
+"Towing A Comet": [
+30.131,
+2.704
+],
+"Trans-Neptune Probe": [
+12.24,
+8.945
+],
+"Trees": [
+13.991,
+6.717
+],
+"Tropical Resort": [
+2.408,
+-3.019
+],
+"Tundra Farming": [
+17.502,
+2.87
+],
+"Underground City": [
+17.286,
+5.433
+],
+"Underground Detonations": [
+-8.34,
+-5.584
+],
+"Urbanized Area": [
+5.674,
+-4.704
+],
+"Vesta Shipyard": [
+15.845,
+7.81
+],
+"Viral Enhancers": [
+26.057,
+15.44
+],
+"Virus": [
+-1.114,
+10.048
+],
+"Water Import From Europa": [
+25.008,
+-1.221
+],
+"Water Splitting Plant": [
+-29.755,
+-16.951
+],
+"Wave Power": [
+-0.411,
+-1.89
+],
+"Windmills": [
+1.49,
+4.093
+],
+"Worms": [
+1.809,
+-0.509
+],
+"Zeppelins": [
+11.747,
+15.626
+]
+},
+"corps": {
+"CrediCor": 0.306,
+"Ecoline": 17.956,
+"Helion": -15.08,
+"Interplanetary Cinematics": 10.023,
+"Inventrix": -21.216,
+"Mining Guild": -28.812,
+"PhoboLog": -19.975,
+"Saturn Systems": 22.723,
+"Teractor": -2.208,
+"Tharsis Republic": -0.877,
+"ThorGate": -22.138,
+"United Nations Mars Initiative": -22.965
+}
+}
