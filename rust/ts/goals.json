@@ -1,0 +1,121 @@
+{
+ "Terraformer": {
+  "canClaim": "8e40f782",
+  "getScore": "60e2dafc"
+ },
+ "Mayor": {
+  "threshold": "3",
+  "canClaim": "5f2a9b94",
+  "getScore": "eb194e37"
+ },
+ "Gardener": {
+  "threshold": "3",
+  "canClaim": "5f2a9b94",
+  "getScore": "65bcdc7e"
+ },
+ "Builder": {
+  "threshold": "8",
+  "canClaim": "5f2a9b94",
+  "getScore": "29da06a0"
+ },
+ "Planner": {
+  "threshold": "16",
+  "canClaim": "5f2a9b94",
+  "getScore": "05e2168a"
+ },
+ "Landlord": {
+  "getScore": "63957d70"
+ },
+ "Scientist": {
+  "getScore": "7740051b"
+ },
+ "Banker": {
+  "getScore": "22e5cb24"
+ },
+ "Thermalist": {
+  "getScore": "94635f2c"
+ },
+ "Miner": {
+  "getScore": "30dca37f"
+ },
+ "Diversifier": {
+  "threshold": "8",
+  "canClaim": "5f2a9b94",
+  "getScore": "6e411d29"
+ },
+ "Tactician": {
+  "threshold": "5",
+  "canClaim": "5f2a9b94",
+  "getScore": "c4e8cb1c"
+ },
+ "Polar Explorer": {
+  "threshold": "3",
+  "canClaim": "5f2a9b94",
+  "getScore": "74538a15"
+ },
+ "Energizer": {
+  "threshold": "6",
+  "canClaim": "5f2a9b94",
+  "getScore": "d6cb0992"
+ },
+ "Rim Settler": {
+  "threshold": "3",
+  "canClaim": "5f2a9b94",
+  "getScore": "01ba56c8"
+ },
+ "Cultivator": {
+  "getScore": "65bcdc7e"
+ },
+ "Magnate": {
+  "getScore": "288c90b1"
+ },
+ "Space Baron": {
+  "getScore": "00b77db3"
+ },
+ "Excentric": {
+  "getScore": "f6cf221c"
+ },
+ "Contractor": {
+  "getScore": "93884a89"
+ },
+ "Generalist": {
+  "threshold": "6",
+  "canClaim": "5f2a9b94",
+  "getScore": "12dac625"
+ },
+ "Specialist": {
+  "threshold": "10",
+  "canClaim": "5f2a9b94",
+  "getScore": "3b9d5e96"
+ },
+ "Ecologist": {
+  "threshold": "4",
+  "canClaim": "5f2a9b94",
+  "getScore": "d74440c4"
+ },
+ "Tycoon": {
+  "threshold": "15",
+  "canClaim": "5f2a9b94",
+  "getScore": "f4049ab0"
+ },
+ "Legend": {
+  "threshold": "5",
+  "canClaim": "5f2a9b94",
+  "getScore": "143f5c1b"
+ },
+ "Celebrity": {
+  "getScore": "23345ee8"
+ },
+ "Industrialist": {
+  "getScore": "db3e2359"
+ },
+ "Desert Settler": {
+  "getScore": "6ccb5280"
+ },
+ "Estate Dealer": {
+  "getScore": "bab7dcc5"
+ },
+ "Benefactor": {
+  "getScore": "60e2dafc"
+ }
+}

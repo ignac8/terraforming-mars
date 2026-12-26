@@ -2,6 +2,7 @@
 //   src/data.rs                  cards, corporations, boards and standard projects
 //   src/bot/data.rs              what the bot reads and the rules don't need
 //   ts/code.json                 a number for each method of a card that is code: src/cards has the same in Rust
+//   ts/goals.json                the same for milestones and awards, and how much a milestone needs: src/rules.rs and src/bot/goals.rs have it in Rust
 //   ../src/server/bot/cards.json the names of the cards by their number
 // It stops at the first thing in the code that src/def.rs has no word for, so nothing is ever left out silently.
 import '../../tests/testing/setup';
@@ -373,10 +374,20 @@ ${bonuses.join('\n')}
 ];
 `;
 
+/** What a player has to do for the milestones and awards of the boards. */
+const goals: typeof coded = {};
+for (const name of BOARDS) {
+  for (const one of [...milestoneManifest.boards[name].map(milestoneManifest.create), ...awardManifest.boards[name].map(awardManifest.create)]) {
+    const {canClaim, getScore} = code(one);
+    goals[one.name] = {...'threshold' in one ? {threshold: String(one.threshold)} : {}, ...canClaim === undefined ? {} : {canClaim}, getScore};
+  }
+}
+
 const files: Record<string, string> = {
   '../src/data.rs': data,
   '../src/bot/data.rs': botData,
   'code.json': JSON.stringify(coded, null, 1) + '\n',
+  'goals.json': JSON.stringify(goals, null, 1) + '\n',
   '../../src/server/bot/cards.json': JSON.stringify(names, null, 1) + '\n',
 };
 if (!process.argv.includes('--check')) {
@@ -384,15 +395,17 @@ if (!process.argv.includes('--check')) {
   console.log(`${names.length} cards, ${rows.length - names.length} changed copies, ${Object.keys(coded).length} with effects that are code`);
 } else {
   const changed: Array<string> = [];
-  const before = JSON.parse(readFileSync(join(__dirname, 'code.json'), 'utf8')) as typeof coded;
-  for (const name of new Set([...Object.keys(before), ...Object.keys(coded)])) {
-    const [then, now] = [before[name] ?? {}, coded[name] ?? {}];
-    const methods = Object.keys({...then, ...now}).filter((method) => then[method] !== now[method]);
-    if (methods.length > 0) {
-      changed.push(`${name}: the code of ${methods.join(', ')}`);
+  for (const [file, after] of [['code.json', coded], ['goals.json', goals]] as const) {
+    const before = JSON.parse(readFileSync(join(__dirname, file), 'utf8')) as typeof coded;
+    for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      const [then, now] = [before[name] ?? {}, after[name] ?? {}];
+      const methods = Object.keys({...then, ...now}).filter((method) => then[method] !== now[method]);
+      if (methods.length > 0) {
+        changed.push(`${name}: ${methods.map((method) => method === 'threshold' ? `now needs ${now[method]}` : `the code of ${method}`).join(', ')}`);
+      }
     }
   }
-  for (const [file, text] of Object.entries(files).filter(([file]) => file !== 'code.json')) {
+  for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json'].includes(file))) {
     const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));
     for (const line of text.split('\n').filter((line) => !then.has(line))) {
       changed.push(`${/name: ("[^"]+")/.exec(line)?.[1] ?? file.replace(/^(\.\.\/)+/, '')}: now ${line.trim().slice(0, 300)}`);
