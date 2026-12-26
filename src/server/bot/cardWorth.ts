@@ -16,26 +16,15 @@ import {CardType} from '@/common/cards/CardType';
 import {CardResource} from '@/common/CardResource';
 import {Tag} from '@/common/cards/Tag';
 import {CardRequirementDescriptor} from '@/common/cards/CardRequirementDescriptor';
-import {PRODUCTION_MINIMUMS} from '@/common/constants';
+import {MAX_OCEAN_TILES, PRODUCTION_MINIMUMS} from '@/common/constants';
 import {printedCardName} from '@/common/cards/CardRebalance';
-import {MilestoneName} from '@/common/ma/MilestoneName';
-import {AwardName} from '@/common/ma/AwardName';
 import {Units} from '@/common/Units';
-import {asArray} from '@/common/utils/utils';
+import {asArray, sum} from '@/common/utils/utils';
 import {CardRequirements} from '@/server/cards/requirements/CardRequirements';
+import {coming, flow, paying, Play, until} from './pace';
 import {Prices, Unit, View} from './View';
 
 const UNITS: ReadonlyArray<Unit> = Units.keys;
-// Cards a strong player plays per generation, by tag and by type, counted in the recorded games
-const PLAYS = 2.83;
-const PLAYS_BY_TAG: Partial<Record<Tag, number>> = {
-  [Tag.BUILDING]: 0.87, [Tag.SPACE]: 0.66, [Tag.EARTH]: 0.39, [Tag.MICROBE]: 0.17, [Tag.SCIENCE]: 0.55, [Tag.JOVIAN]: 0.18, [Tag.CITY]: 0.2,
-  [Tag.PLANT]: 0.33, [Tag.POWER]: 0.28, [Tag.ANIMAL]: 0.13,
-};
-const EVENTS = 0.57;
-const SPACE_EVENTS = 0.29;
-const BIG_CARDS = 0.35; // 20 M€ or more, with standard projects
-const JOVIAN_PER_GENERATION = 0.25; // for a player who collects them
 
 type Situation = {view: View, player: IPlayer, card: ICard, p: Prices};
 
@@ -60,15 +49,29 @@ export function hasPlayed(player: IPlayer, name: CardName): boolean {
   return player.playedCards.some((card) => printedName(card) === name);
 }
 
-/** Expected plays with this tag per generation: usual ones, a little more if the player already has many. */
-function pace(player: IPlayer, tag: Tag): number {
-  const usual = PLAYS_BY_TAG[tag] ?? 0.1;
-  const own = player.tags.count(tag, 'raw') / Math.max(4, player.game.generation);
-  return 0.6 * usual + 0.4 * Math.max(usual, own);
-}
-
+/** How many of `countable` there will be when the card is played. More of them come until then. */
 function countOf(s: Situation, countable: Countable): number {
-  return typeof countable === 'number' ? countable : new Counter(s.player, s.card).count(countable);
+  if (typeof countable === 'number') {
+    return countable;
+  }
+  const {view, player, card, p} = s;
+  const now = new Counter(player, card).count(countable);
+  const {remaining} = view;
+  if (p.n >= remaining) {
+    return now;
+  }
+  const others = player.opponents.length;
+  let more = 0;
+  if (countable.tag !== undefined && !Array.isArray(countable.tag)) {
+    more = countable.others ? others * coming(view, countable.tag, remaining, p.n) : paying(view, countable.tag, remaining, p.n) * (countable.all ? others + 1 : 1);
+  } else if (countable.cities !== undefined) {
+    more = coming(view, Tag.CITY, remaining, p.n) * (countable.all === false ? 1 : others + 1);
+  } else if (countable.greeneries !== undefined) {
+    more = coming(view, 'greenery', remaining, p.n) * (countable.all === false ? 1 : others + 1);
+  } else if (countable.eventsPlayed !== undefined) {
+    more = coming(view, Tag.EVENT, remaining, p.n) * (countable.all === true ? others + 1 : 1);
+  }
+  return now + more * (countable.each ?? 1) / (countable.per ?? 1);
 }
 
 const othersHave = (player: IPlayer, test: (other: IPlayer) => boolean): boolean => player.opponents.some(test);
@@ -96,7 +99,7 @@ export function resourceWorth(view: View, card: ICard, p: Prices): number {
   if (name === CardName.RECYCLON) {
     value = Math.max(value, p.production.plants / 3);
   }
-  return value + view.push('Excentric');
+  return value;
 }
 
 // Cities whose code takes the energy production. The others declare it.
@@ -131,6 +134,39 @@ export function missingWorth(view: View, what: 'energy' | Tag, count: number): n
   return view.w.enable * found.worth * Math.min(count, found.count);
 }
 
+/** What the actions in `needs`, best first, bring in a generation with `made` steps of energy production. */
+function fedBy(needs: ReadonlyArray<{need: number, worth: number}>, made: number): number {
+  let left = Math.max(0, made);
+  let sum = 0;
+  for (const {need, worth} of needs) {
+    // Too little is a part of the way, but no use yet
+    sum += left >= need ? worth : 0.5 * worth * left / need;
+    left = Math.max(0, left - need);
+  }
+  return sum;
+}
+
+/** What `count` more or less energy production changes for the actions of cards in play. */
+export function hungryWorth(view: View, p: Prices, count: number): number {
+  const {player, w} = view;
+  const needs: Array<{need: number, worth: number}> = [];
+  for (const card of player.playedCards) {
+    const need = card.actionBehavior?.spend?.energy;
+    if (need) {
+      const worth = useWorth(view, card, view.prices(view.remaining - p.n / 2)) * (drawsCards(card) ? w.drawUse : w.actionUse);
+      if (worth > 0) {
+        needs.push({need, worth});
+      }
+    }
+  }
+  if (needs.length === 0) {
+    return 0;
+  }
+  needs.sort((a, b) => b.worth / b.need - a.worth / a.need);
+  const made = player.production.energy;
+  return w.hungry * (fedBy(needs, made + count) - fedBy(needs, made)) * p.t / w.prodMc;
+}
+
 /** The best of the player's cards for a resource of this type. */
 function bestHolder(s: Situation, type: CardResource | undefined, least = 0): number {
   let best = 0;
@@ -140,20 +176,6 @@ function bestHolder(s: Situation, type: CardResource | undefined, least = 0): nu
     }
   }
   return best;
-}
-
-function goalOfTr(view: View, steps: number): number {
-  return steps * (view.step('Terraformer') + view.push('Benefactor'));
-}
-
-/** What these changes of production add to milestones and awards that ask for production. */
-export function productionGoals(view: View, change: Partial<Units>): number {
-  const {production} = view.player;
-  const raised = UNITS.filter((unit) => (change[unit] ?? 0) > 0);
-  const highest = Math.max(...UNITS.map((unit) => production[unit]));
-  const higher = Math.max(0, ...raised.map((unit) => production[unit] + (change[unit] ?? 0) - highest));
-  return raised.filter((unit) => production[unit] <= 0).length * view.step('Generalist') + higher * view.step('Specialist') +
-    (change.energy ?? 0) * (view.step('Energizer') + view.push('Industrialist')) + (change.steel ?? 0) * view.push('Industrialist');
 }
 
 /** What the effects of a behavior are worth. */
@@ -174,27 +196,25 @@ export function effects(s: Situation, b: Behavior): number {
     }
   }
   if (b.production !== undefined) {
-    const change: Partial<Units> = {};
     for (const unit of UNITS) {
       const countable = b.production[unit];
       if (countable !== undefined) {
         const count = countOf(s, countable);
-        change[unit] = count;
         value += count * p.production[unit] * (count < 0 && unit === 'energy' ? w.energyLoss : 1);
+        if (count !== 0) {
+          value += view.goals.production(unit, Math.round(count));
+        }
         if (unit === 'energy') {
-          value += missingWorth(view, 'energy', count);
-        } else if (unit === 'megacredits') {
-          value += count * view.push('Banker');
+          value += missingWorth(view, 'energy', count) + hungryWorth(view, p, count);
         }
       }
     }
-    value += productionGoals(view, change);
   }
   if (b.stock !== undefined) {
     for (const unit of UNITS) {
       const countable = b.stock[unit];
       if (countable !== undefined) {
-        value += countOf(s, countable) * (p.stock[unit] + (unit === 'steel' || unit === 'titanium' ? 0.3 * view.push('Miner') : 0));
+        value += countOf(s, countable) * p.stock[unit] * (unit === 'megacredits' ? w.cash : w.goods);
       }
     }
   }
@@ -214,7 +234,8 @@ export function effects(s: Situation, b: Behavior): number {
   }
   if (b.decreaseAnyProduction !== undefined) {
     const {type, count} = b.decreaseAnyProduction;
-    const hit = othersHave(player, (other) => other.production[type] >= count);
+    // Later there will be somebody
+    const hit = p.n < view.remaining || othersHave(player, (other) => other.production[type] >= count);
     value += count * p.production[type] * (hit ? view.hurt : -0.5);
   }
   if (b.removeAnyPlants !== undefined) {
@@ -223,7 +244,7 @@ export function effects(s: Situation, b: Behavior): number {
   }
   if (b.tr !== undefined) {
     const steps = countOf(s, b.tr);
-    value += steps * p.tr + goalOfTr(view, steps);
+    value += steps * p.tr + view.goals.rating(Math.round(steps));
   }
   if (b.global?.temperature !== undefined) {
     value += raise(view, p, 'temperature', b.global.temperature);
@@ -238,18 +259,19 @@ export function effects(s: Situation, b: Behavior): number {
     }
   }
   if (b.city !== undefined) {
-    value += b.city.space !== undefined ? 1 + view.step('Mayor') : view.tile('city', view.remaining - p.n);
+    value += b.city.space !== undefined ? 1 : view.tile('city', view.remaining - p.n);
   }
   if (b.greenery !== undefined) {
     value += view.tile('greenery', view.remaining - p.n);
   }
   if (b.tile !== undefined) {
+    value += w.ownTile;
     const points = s.card.victoryPoints;
     const next = typeof points === 'object' && points !== null && points.nextToThis !== undefined;
     if (next && points.cities !== undefined) {
       value += view.bestSpot('cityNeighbour');
     } else if (next && points.oceans !== undefined) {
-      value += view.bestSpot('oceanNeighbour') + view.step('Mayor');
+      value += view.bestSpot('oceanNeighbour');
     } else {
       value += b.tile.on === 'ocean' ? 1.5 : Math.max(0, 0.7 * view.bestSpot('other'));
     }
@@ -276,15 +298,29 @@ export function effects(s: Situation, b: Behavior): number {
   return value;
 }
 
+/** How many of `wanted` steps will still be open if about `left` are expected to be. Others may be faster or slower. */
+function stillOpen(wanted: number, left: number): number {
+  let sum = 0;
+  let chance = Math.exp(-left);
+  let none = chance; // that at most i are left
+  for (let i = 1; i <= wanted; i++) {
+    sum += 1 - none;
+    chance *= left / i;
+    none += chance;
+  }
+  return sum;
+}
+
 /** Steps of temperature or oxygen, with what the track gives on the way. */
 export function raise(view: View, p: Prices, what: 'temperature' | 'oxygen', wanted: number): number {
   if (wanted < 0) {
     return 0;
   }
   const left = view.left[what];
-  const steps = Math.min(wanted, left);
-  let value = steps * p[what] + goalOfTr(view, steps);
-  if (p === view.prices()) {
+  const now = p === view.prices();
+  const steps = now ? Math.min(wanted, left) : stillOpen(wanted, view.leftLater(what, view.remaining - p.n));
+  let value = steps * p.tr + view.goals.rating(Math.round(steps));
+  if (now) {
     if (what === 'temperature') {
       const from = view.game.getTemperature();
       const passes = (level: number) => from < level && from + 2 * steps >= level;
@@ -298,9 +334,9 @@ export function raise(view: View, p: Prices, what: 'temperature' | 'oxygen', wan
 }
 
 export function oceans(view: View, p: Prices, wanted: number): number {
-  const count = Math.min(wanted, view.left.oceans);
+  const count = p === view.prices() ? Math.min(wanted, view.left.oceans) : stillOpen(wanted, view.leftLater('oceans', view.remaining - p.n));
   const algae = hasPlayed(view.player, CardName.ARCTIC_ALGAE) ? 2 * p.stock.plants : 0;
-  return count * (p.ocean + algae) + goalOfTr(view, count);
+  return count * (p.tr + view.w.oceanSpot + algae) + view.goals.rating(Math.round(count));
 }
 
 /** One use of a card's action, 0 if it isn't worth doing. */
@@ -332,7 +368,8 @@ function fed(s: Situation): number {
       if (need > 0 && unit !== 'megacredits') {
         const declared = own?.[unit];
         const made = production[unit] + (unit === 'heat' ? production.energy : 0) + (typeof declared === 'number' ? declared : 0);
-        share = Math.min(share, (made + (unit === 'energy' ? 0.2 : 0.1) * s.p.n + 0.2) / need);
+        // Energy doesn't pile up: no use before there is enough production, and that grows slowly
+        share = Math.min(share, unit === 'energy' ? 1 - Math.max(0, need - made) / 0.35 / (s.p.n + 0.5) : (made + 0.05 * s.p.n + 0.1) / need);
       } else if (need > 3) {
         share = Math.min(share, 0.6);
       }
@@ -343,10 +380,12 @@ function fed(s: Situation): number {
     }
   }
   if (printedName(s.card) === CardName.ELECTRO_CATAPULT) {
-    share = Math.min(1, 0.3 + 0.5 * production.steel + 0.3 * production.plants);
+    share = Math.min(1, 0.5 + 0.5 * production.steel + 0.5 * production.plants + 0.05 * s.p.n);
   }
   return Math.max(0, Math.min(1, share));
 }
+
+const drawsCards = (card: ICard): boolean => card.actionBehavior?.drawCard !== undefined;
 
 /** An action every generation from the play on. Its later uses are priced as they are worth then. */
 function actionWorth(s: Situation): number {
@@ -358,10 +397,49 @@ function actionWorth(s: Situation): number {
   if (once + middle + last <= 0) {
     return 0;
   }
-  const {discount} = view.w;
-  const mean = (once + 4 * middle * Math.pow(discount, p.n / 2) + last * Math.pow(discount, p.n)) / 6;
-  const points = typeof card.victoryPoints === 'object' && card.victoryPoints?.resourcesHere !== undefined;
-  return (once + p.n * mean) * (points ? view.w.animalUse : view.w.actionUse) * fed(s);
+  const mean = (once + 4 * middle * view.keep(p.n, p.n / 2) + last * view.keep(p.n, 0)) / 6;
+  const points = typeof card.victoryPoints === 'object' && card.victoryPoints?.resourcesHere !== undefined && card.actionBehavior?.spend === undefined;
+  return (once + p.n * mean) * (points ? view.w.animalUse : drawsCards(card) ? view.w.drawUse : view.w.actionUse) * fed(s);
+}
+
+/** Cards that take plants from others, with how many, as printed. */
+const PLANT_ATTACKS: Partial<Record<CardName, number>> = {
+  [CardName.ASTEROID]: 3, [CardName.BIG_ASTEROID]: 4, [CardName.COMET]: 3, [CardName.DEIMOS_DOWN]: 8, [CardName.GIANT_ICE_ASTEROID]: 6,
+  [CardName.MINING_EXPEDITION]: 2, [CardName.VIRUS]: 5,
+};
+const HAND_PLAYED = 0.35; // of the cards in the hands of opponents, in a generation
+const NEW_CARDS = 4; // that an opponent sees in a generation. About half of them are bought.
+
+/** How likely it is that an opponent plays this card in a generation, as far as the player can know from the cards seen so far. */
+function threat(view: View, name: CardName): number {
+  const {player, game} = view;
+  if (game.players.some((one) => hasPlayed(one, name)) || player.cardsInHand.some((card) => printedName(card) === name)) {
+    return 0;
+  }
+  const hands = player.opponents.reduce((sum, other) => sum + other.cardsInHand.length, 0);
+  return (HAND_PLAYED * hands + 0.5 * NEW_CARDS * player.opponents.length) / Math.max(20, hands + game.projectDeck.drawPile.length);
+}
+
+/** Plants that opponents will probably take from the player in a generation, if about `kept` lie around. */
+function plantsLost(view: View, kept: number): number {
+  let lost = 0;
+  for (const [name, amount] of Object.entries(PLANT_ATTACKS)) {
+    lost += threat(view, name as CardName) * Math.min(kept, amount);
+  }
+  // They take from the one who has most
+  const rest = Math.max(0, ...view.player.opponents.map((other) => other.production.plants));
+  return lost * (kept + 1) / (kept + rest + 2);
+}
+
+/** What protection from the attacks of others is worth. */
+function protection({view, player, p}: Situation): number {
+  let each = plantsLost(view, Math.min(7, 1.5 + player.production.plants)) * p.stock.plants;
+  for (const [name, type] of [[CardName.PREDATORS, CardResource.ANIMAL], [CardName.ANTS, CardResource.MICROBE]] as const) {
+    const own = Math.max(0, ...player.playedCards.filter((card) => card.resourceType === type).map((card) => resourceWorth(view, card, p)));
+    const inPlay = othersHave(player, (other) => hasPlayed(other, name));
+    each += own * (inPlay ? 0.6 : threat(view, name) * 0.3 * p.n);
+  }
+  return each * p.t;
 }
 
 type Special = (s: Situation) => number;
@@ -369,7 +447,13 @@ const drain = (unit: Unit, count: number, steal: boolean): Special => ({view, pl
   const hit = othersHave(player, (other) => other.production[unit] >= (unit === 'megacredits' ? count - 5 : count));
   return hit ? count * p.production[unit] * (view.hurt + (steal ? 1 : 0)) : 0;
 };
-const whenPlayed = (tag: Tag, each: (s: Situation) => number): Special => (s) => pace(s.player, tag) * s.p.t * each(s);
+/** Cities that all players will build. */
+const cities = ({view, player, p}: Situation): number => coming(view, Tag.CITY, p.n) * (1 + player.opponents.length);
+const whenPlayed = (tag: Tag, each: (s: Situation) => number): Special => (s) => flow(s.view, tag, s.p.n) * each(s);
+/** Plays of any of these tags that will come after this card. */
+const plays = ({view, p}: Situation, ...tags: Array<Tag>): number => sum(tags.map((tag) => paying(view, tag, p.n)));
+/** M€ that Media Group and Optimal Aerobraking pay. Their rebalanced copies pay less. */
+const eventPay = (card: ICard): number => card.name === CardName.MEDIA_GROUP_REBALANCED || card.name === CardName.OPTIMAL_AEROBRAKING_REBALANCED ? 2 : 3;
 
 /** Uses of actions written as code. */
 const USES: Partial<Record<CardName, Special>> = {
@@ -378,7 +462,9 @@ const USES: Partial<Record<CardName, Special>> = {
   [CardName.POWER_INFRASTRUCTURE]: ({player, p, view}) => (p === view.prices() ? player.energy : player.production.energy + 0.5) * Math.max(0, p.stock.megacredits - p.stock.energy),
   [CardName.POWER_INFRASTRUCTURE_REBALANCED]: ({player, p, view}) => {
     const energy = p === view.prices() ? player.energy : player.production.energy + 0.5;
-    return energy > 0 ? energy * Math.max(0, p.stock.megacredits - p.stock.energy) + 2 * p.stock.megacredits : 0;
+    const each = p.stock.megacredits - p.stock.energy;
+    // If the energy is worth more itself, only one of it is spent for the 2 M€
+    return Math.max(0, (each > 0 ? energy : Math.min(1, energy)) * each + Math.min(1, energy) * 2 * p.stock.megacredits);
   },
   [CardName.UNITED_NATIONS_MARS_INITIATIVE]: ({p}) => p.tr - 3 * p.stock.megacredits,
   [CardName.FACTORUM]: ({player, p}) => Math.max(player.energy === 0 ? p.production.energy : 0, p.card - 3 * p.stock.megacredits),
@@ -391,47 +477,45 @@ const USES: Partial<Record<CardName, Special>> = {
 const SPECIAL: Partial<Record<CardName, Special>> = {
   [CardName.ADAPTATION_TECHNOLOGY]: ({p}) => 0.5 * p.t,
   [CardName.SPECIAL_DESIGN]: () => 1,
-  [CardName.ARCTIC_ALGAE]: ({view, p}) => 2 * p.stock.plants * view.left.oceans * 0.85 * Math.min(1, p.n / 2),
-  [CardName.DECOMPOSERS]: (s) => (1 + (pace(s.player, Tag.PLANT) + pace(s.player, Tag.MICROBE) + pace(s.player, Tag.ANIMAL)) * s.p.n) * resourceWorth(s.view, s.card, s.p),
-  [CardName.ECOLOGICAL_ZONE]: (s) => (2 + (pace(s.player, Tag.PLANT) + pace(s.player, Tag.ANIMAL)) * s.p.n) * resourceWorth(s.view, s.card, s.p),
-  [CardName.HERBIVORES]: (s) => 0.6 * s.p.n * resourceWorth(s.view, s.card, s.p),
-  [CardName.PETS]: (s) => s.view.citiesPerGeneration * s.p.n * resourceWorth(s.view, s.card, s.p),
+  [CardName.ARCTIC_ALGAE]: ({view, p}) => 2 * p.stock.plants * (p.n > 0 ? view.leftLater('oceans', view.remaining - p.n) : 0),
+  [CardName.DECOMPOSERS]: (s) => (1 + plays(s, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL)) * resourceWorth(s.view, s.card, s.p),
+  [CardName.ECOLOGICAL_ZONE]: (s) => (2 + plays(s, Tag.PLANT, Tag.ANIMAL)) * resourceWorth(s.view, s.card, s.p),
+  [CardName.HERBIVORES]: (s) => coming(s.view, 'greenery', s.p.n) * resourceWorth(s.view, s.card, s.p),
+  [CardName.PETS]: (s) => (1 + cities(s)) * resourceWorth(s.view, s.card, s.p),
   [CardName.FLOODING]: (s) => oceans(s.view, s.p, 1) + 4 * s.view.hurt * s.p.stock.megacredits,
   [CardName.IMMIGRANT_CITY]: (s) => s.view.tile('city', s.view.remaining - s.p.n) - s.p.production.energy * s.view.w.energyLoss - 2 * s.p.production.megacredits +
-    (1 + s.view.citiesPerGeneration * s.p.n * 0.5) * s.p.production.megacredits,
-  [CardName.ROVER_CONSTRUCTION]: ({view, p}) => 2 * view.citiesPerGeneration * p.t,
+    (1 + 0.5 * cities(s)) * s.p.production.megacredits,
+  [CardName.ROVER_CONSTRUCTION]: ({view, player, p}) => 2 * flow(view, Tag.CITY, p.n) * (1 + player.opponents.length),
   [CardName.IMPORTED_HYDROGEN]: (s) => Math.max(3 * s.p.stock.plants, 3 * bestHolder(s, CardResource.MICROBE), 2 * bestHolder(s, CardResource.ANIMAL)),
   [CardName.LARGE_CONVOY]: (s) => Math.max(5 * s.p.stock.plants, 4 * bestHolder(s, CardResource.ANIMAL)),
   [CardName.LOCAL_HEAT_TRAPPING]: (s) => Math.max(4 * s.p.stock.plants, 2 * bestHolder(s, CardResource.ANIMAL)) - 5 * s.p.stock.heat,
   [CardName.INSULATION]: ({player, p}) => player.production.heat * Math.max(0, p.production.megacredits - p.production.heat),
-  [CardName.MINING_RIGHTS]: ({p}) => p.production.steel + 0.4 * (p.production.titanium - p.production.steel) + 3,
-  [CardName.MINING_AREA]: ({p}) => p.production.steel + 0.3 * (p.production.titanium - p.production.steel) + 3,
+  [CardName.MINING_RIGHTS]: ({view, p}) => p.production.steel + 0.4 * (p.production.titanium - p.production.steel) + 2 + view.w.ownTile,
+  [CardName.MINING_AREA]: ({view, p}) => p.production.steel + 0.3 * (p.production.titanium - p.production.steel) + 2 + view.w.ownTile,
   [CardName.MOSS]: ({p}) => -p.stock.plants,
   [CardName.NITROPHILIC_MOSS]: ({p}) => -2 * p.stock.plants,
-  [CardName.NITROGEN_RICH_ASTEROID]: ({player, p, view}) => (player.tags.count(Tag.PLANT) + (view.remaining - p.n) * 0.4 >= 3 ? 4 : 1) * p.production.plants,
+  [CardName.NITROGEN_RICH_ASTEROID]: ({player, p, view}) => (player.tags.count(Tag.PLANT) + paying(view, Tag.PLANT, view.remaining, p.n) >= 3 ? 4 : 1) * p.production.plants,
   [CardName.NOCTIS_CITY]: ({view, p}) => view.tile('city', view.remaining - p.n) - p.production.energy * view.w.energyLoss,
   [CardName.URBANIZED_AREA]: ({view, p}) => view.tile('city', view.remaining - p.n) - p.production.energy * view.w.energyLoss,
-  [CardName.OPTIMAL_AEROBRAKING]: ({p}) => SPACE_EVENTS * p.t * (3 + 3 * p.stock.heat),
-  [CardName.OPTIMAL_AEROBRAKING_REBALANCED]: ({p}) => SPACE_EVENTS * p.t * (2 + 3 * p.stock.heat),
-  [CardName.MEDIA_GROUP]: ({p}) => EVENTS * p.t * 3,
-  [CardName.MEDIA_GROUP_REBALANCED]: ({p}) => EVENTS * p.t * 2,
-  [CardName.VIRAL_ENHANCERS]: (s) => (1 + (pace(s.player, Tag.PLANT) + pace(s.player, Tag.MICROBE) + pace(s.player, Tag.ANIMAL)) * s.p.t) * s.p.stock.plants,
+  [CardName.OPTIMAL_AEROBRAKING]: ({view, p, card}) => flow(view, 'spaceEvent', p.n) * (eventPay(card) + 3 * p.stock.heat),
+  [CardName.MEDIA_GROUP]: ({view, p, card}) => flow(view, Tag.EVENT, p.n) * eventPay(card),
+  [CardName.VIRAL_ENHANCERS]: (s) => (1 + plays(s, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL)) * s.p.stock.plants,
   [CardName.MARS_UNIVERSITY]: whenPlayed(Tag.SCIENCE, ({p}) => 0.45 * p.card),
   [CardName.OLYMPUS_CONFERENCE]: whenPlayed(Tag.SCIENCE, ({p}) => 0.5 * p.card),
-  [CardName.STANDARD_TECHNOLOGY]: ({p}) => 0.25 * 3 * p.t,
+  [CardName.STANDARD_TECHNOLOGY]: ({view, p}) => 3 * flow(view, 'project', p.n),
   [CardName.ASTEROID_MINING_CONSORTIUM]: drain('titanium', 1, true),
   [CardName.GREAT_ESCARPMENT_CONSORTIUM]: drain('steel', 1, true),
   [CardName.ENERGY_TAPPING]: drain('energy', 1, true),
   [CardName.POWER_SUPPLY_CONSORTIUM]: drain('energy', 1, true),
   [CardName.HACKERS]: drain('megacredits', 2, false),
-  [CardName.HIRED_RAIDERS]: ({view, player, p}) => 3 * p.stock.megacredits * (1 + view.hurt) + (othersHave(player, (other) => other.steel > 1) ? 0.5 : 0),
+  [CardName.HIRED_RAIDERS]: ({view, player, p}) => 3 * p.stock.megacredits * (view.w.cash + view.hurt) + (othersHave(player, (other) => other.steel > 1) ? 0.5 : 0),
   [CardName.SABOTAGE]: ({view, p}) => 7 * view.hurt * p.stock.megacredits,
   [CardName.VIRUS]: ({view, player, p}) => view.hurt * Math.max(0, ...player.opponents.map((other) => Math.min(5, other.plants))) * p.stock.plants,
-  [CardName.INDENTURED_WORKERS]: ({view, player, p}) => p === view.prices() && !player.cardsInHand.some((card) => card.cost >= 8) ? 0 : 8 * p.stock.megacredits,
+  [CardName.INDENTURED_WORKERS]: ({view, player, p}) => p === view.prices() && !player.cardsInHand.some((card) => card.cost >= 8) ? 0 : 8 * p.stock.megacredits * view.w.cash,
   [CardName.INDUSTRIAL_CENTER]: ({view}) => Math.max(0, view.bestSpot('other')),
   [CardName.LAND_CLAIM]: ({p}) => 0.4 * p.vp,
-  [CardName.PROTECTED_HABITATS]: ({player, p}) => 0.35 * p.t * Math.min(3, 0.5 + 0.5 * player.production.plants),
-  [CardName.TERRAFORMING_GANYMEDE]: ({player, p}) => (player.tags.count(Tag.JOVIAN) + 1) * p.tr,
+  [CardName.PROTECTED_HABITATS]: (s) => s.view.w.guard * protection(s),
+  [CardName.TERRAFORMING_GANYMEDE]: ({view, player, p}) => (player.tags.count(Tag.JOVIAN) + 1 + paying(view, Tag.JOVIAN, view.remaining, p.n)) * p.tr,
   [CardName.ROBOTIC_WORKFORCE]: (s) => {
     let best = s.p === s.view.prices() ? 0 : 1.5 * s.p.production.megacredits;
     for (const card of s.player.playedCards) {
@@ -442,24 +526,24 @@ const SPECIAL: Partial<Record<CardName, Special>> = {
     return best;
   },
   // Corporations
-  [CardName.CREDICOR]: ({p}) => 4 * BIG_CARDS * p.t,
+  [CardName.CREDICOR]: ({view, p}) => 4 * flow(view, 'dear', p.n),
   [CardName.ECOLINE]: ({p}) => 2 * p.t * p.stock.plants / 7,
   [CardName.HELION]: ({p}) => 0.6 * p.t,
-  [CardName.INTERPLANETARY_CINEMATICS]: ({p}) => 2 * EVENTS * p.t,
+  [CardName.INTERPLANETARY_CINEMATICS]: ({view, p}) => 2 * flow(view, Tag.EVENT, p.n),
   [CardName.INVENTRIX]: ({p}) => 0.4 * p.t,
   [CardName.MINING_GUILD]: ({p}) => 0.25 * p.n * p.production.steel * 0.5,
-  [CardName.THARSIS_REPUBLIC]: ({view, p}) => 0.12 * p.n * 3 + view.citiesPerGeneration * p.n * 0.5 * p.production.megacredits,
-  [CardName.SATURN_SYSTEMS]: ({p}) => (1 + 0.4 * p.n * 0.5) * p.production.megacredits,
+  [CardName.THARSIS_REPUBLIC]: (s) => 3 * coming(s.view, Tag.CITY, s.p.n) + 0.5 * cities(s) * s.p.production.megacredits,
+  [CardName.SATURN_SYSTEMS]: ({view, p}) => (1 + coming(view, Tag.JOVIAN, p.n)) * p.production.megacredits,
   // Tournament corporations. Those above that have a tournament copy with the same effect stand for both.
   [CardName.INVENTRIX_TOURNAMENT]: ({p}) => 3 * p.card + 0.4 * p.t,
   [CardName.TERACTOR_TOURNAMENT]: () => 0,
   [CardName.PHOBOLOG_TOURNAMENT]: ({p}) => 10 * p.stock.megacredits, // its own titanium is worth more too
-  [CardName.SAGITTA_FRONTIER_SERVICES_TOURNAMENT]: ({p}) => p.card + PLAYS * (0.08 * 4 + 0.5) * p.t,
+  [CardName.SAGITTA_FRONTIER_SERVICES_TOURNAMENT]: ({view, p}) => p.card + (0.08 * 4 + 0.5) * flow(view, 'card', p.n),
   [CardName.NIRGAL_ENTERPRISES_TOURNAMENT]: ({p}) => 2 * 8 * p.stock.megacredits,
-  [CardName.RECYCLON_TOURNAMENT]: ({player, p}) => (1 + pace(player, Tag.BUILDING) * p.n * 0.5) / 3 * p.production.plants,
+  [CardName.RECYCLON_TOURNAMENT]: (s) => (1 + 0.5 * plays(s, Tag.BUILDING)) / 3 * s.p.production.plants,
   [CardName.MANUTECH_TOURNAMENT]: ({p}) => p.stock.steel + p.stock.plants + 2 * p.t,
-  [CardName.PALLADIN_SHIPPING_TOURNAMENT]: ({p}) => SPACE_EVENTS * p.n * p.stock.titanium,
-  [CardName.ECOTEC_TOURNAMENT]: ({player, p}) => (2 + (pace(player, Tag.PLANT) + pace(player, Tag.MICROBE) + pace(player, Tag.ANIMAL)) * p.n) * p.stock.plants,
+  [CardName.PALLADIN_SHIPPING_TOURNAMENT]: ({view, p}) => paying(view, 'spaceEvent', p.n) * p.stock.titanium,
+  [CardName.ECOTEC_TOURNAMENT]: (s) => (2 + plays(s, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL)) * s.p.stock.plants,
   [CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT]: ({view, p}) => oceans(view, p, 1) + view.tile('city', 0) + view.tile('greenery', 0) - 3 * p.card,
 };
 
@@ -485,8 +569,8 @@ function triggers({view, player, card, p}: Situation): number {
     case CardName.VIRAL_ENHANCERS: value += life * p.stock.plants; break;
     case CardName.DECOMPOSERS: value += life * resourceWorth(view, own, p); break;
     case CardName.ECOLOGICAL_ZONE: value += (count(Tag.PLANT) + count(Tag.ANIMAL)) * resourceWorth(view, own, p); break;
-    case CardName.MEDIA_GROUP: value += event ? own.name === CardName.MEDIA_GROUP_REBALANCED ? 2 : 3 : 0; break;
-    case CardName.OPTIMAL_AEROBRAKING: value += event && count(Tag.SPACE) > 0 ? (own.name === CardName.OPTIMAL_AEROBRAKING_REBALANCED ? 2 : 3) + 3 * p.stock.heat : 0; break;
+    case CardName.MEDIA_GROUP: value += event ? eventPay(own) : 0; break;
+    case CardName.OPTIMAL_AEROBRAKING: value += event && count(Tag.SPACE) > 0 ? eventPay(own) + 3 * p.stock.heat : 0; break;
     case CardName.INTERPLANETARY_CINEMATICS: value += event ? 2 : 0; break;
     case CardName.CREDICOR: value += (card.cost ?? 0) >= 20 ? 4 : 0; break;
     case CardName.SATURN_SYSTEMS: value += count(Tag.JOVIAN) * p.production.megacredits; break;
@@ -516,48 +600,17 @@ function tagWorth({view, card, p}: Situation): number {
     case Tag.SCIENCE: value += w.tagScience; break;
     case Tag.JOVIAN: value += w.tagJovian; break;
     case Tag.EARTH: value += w.tagEarth; break;
-    case Tag.PLANT: case Tag.MICROBE: value += w.tagPlant; break;
+    case Tag.PLANT: value += w.tagPlant; break;
+    case Tag.MICROBE: value += w.tagMicrobe; break;
     case Tag.POWER: value += w.tagPower; break;
-    case Tag.BUILDING: value += view.step('Builder'); break;
+    case Tag.BUILDING: break;
     default: value += w.tagOther;
     }
   }
   value *= Math.min(1, p.n / 6);
   for (const tag of new Set(card.tags)) {
     const count = card.tags.filter((other) => other === tag).length;
-    value += missingWorth(view, tag, count) + (tag === Tag.SCIENCE ? count * view.push('Scientist') : 0);
-  }
-  return value;
-}
-
-type Asks = Partial<Record<MilestoneName | AwardName, (card: ICard, player: IPlayer) => number>>;
-const tagsOf = (card: ICard, ...tags: Array<Tag>) => card.type === CardType.EVENT ? 0 : card.tags.filter((tag) => tags.includes(tag)).length;
-
-/** How many steps a played card is to the milestones that count cards or tags. The others are in `View.step`'s callers. */
-const MILESTONE_CARDS: Asks = {
-  'Ecologist': (card) => tagsOf(card, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL),
-  'Rim Settler': (card) => tagsOf(card, Tag.JOVIAN),
-  'Diversifier': (card, player) => card.type === CardType.EVENT ? 0 : [...new Set(card.tags)].filter((tag) => player.tags.count(tag, 'raw') === 0).length,
-  'Tactician': (card) => card.type !== CardType.EVENT && card.requirements.length > 0 ? 1 : 0,
-  'Tycoon': (card) => card.type === CardType.ACTIVE || card.type === CardType.AUTOMATED ? 1 : 0,
-  'Legend': (card) => card.type === CardType.EVENT ? 1 : 0,
-};
-/** The same for awards. */
-const AWARD_CARDS: Asks = {
-  'Contractor': (card) => tagsOf(card, Tag.BUILDING),
-  'Space Baron': (card) => tagsOf(card, Tag.SPACE),
-  'Magnate': (card) => card.type === CardType.AUTOMATED ? 1 : 0,
-  'Celebrity': (card) => card.type !== CardType.EVENT && (card.cost ?? 0) >= 20 ? 1 : 0,
-};
-
-/** What playing the card adds to milestones and awards that count cards or tags. */
-function cardGoals({view, player, card}: Situation): number {
-  let value = 0;
-  for (const {name} of player.game.milestones) {
-    value += view.step(name) * (MILESTONE_CARDS[name]?.(card, player) ?? 0);
-  }
-  for (const {award} of player.game.fundedAwards) {
-    value += view.push(award.name) * (AWARD_CARDS[award.name]?.(card, player) ?? 0);
+    value += missingWorth(view, tag, count);
   }
   return value;
 }
@@ -573,10 +626,11 @@ function points({view, player, card, p}: Situation): number {
   }
   let count = new Counter(player, card).count({...vp, per: 1, each: 1}, 'vps');
   if (vp.cities !== undefined) {
-    count += view.citiesPerGeneration * p.n;
+    count += coming(view, Tag.CITY, view.remaining) * (1 + player.opponents.length);
   }
   if (vp.tag !== undefined) {
-    count += JOVIAN_PER_GENERATION * p.n + 0.4 * player.cardsInHand.filter((other) => other !== card && other.tags.includes(vp.tag as Tag)).length;
+    count += Array.isArray(vp.tag) ? 0 : paying(view, vp.tag, view.remaining);
+    count += 0.4 * player.cardsInHand.filter((other) => other !== card && other.tags.includes(vp.tag as Tag)).length;
   }
   return Math.max(0, count - (vp.per === undefined || vp.per === 1 ? 0 : (vp.per - 1) / 2)) * (vp.each ?? 1) / (vp.per ?? 1) * p.vp;
 }
@@ -585,14 +639,16 @@ function points({view, player, card, p}: Situation): number {
 export function gain(view: View, card: ICard, delay = 0, tasted = true): number {
   const s: Situation = {view, player: view.player, card, p: view.prices(delay)};
   // Printed corporations have a learned number of their own, which holds their action
-  let value = points(s) + (card.type === CardType.CORPORATION && !isTournament(card) ? 0 : actionWorth(s)) + triggers(s) + tagWorth(s) + cardGoals(s);
+  let value = points(s) + (card.type === CardType.CORPORATION && !isTournament(card) ? 0 : actionWorth(s)) + triggers(s) + tagWorth(s);
   if (card.behavior !== undefined) {
     value += effects(s, card.behavior);
   }
   value += lineOf(SPECIAL, card)?.(s) ?? 0;
+  if (card.type !== CardType.CORPORATION) {
+    value += view.goals.card(card);
+  }
   for (const discount of card.cardDiscount === undefined ? [] : asArray(card.cardDiscount)) {
-    const plays = discount.tag === undefined ? PLAYS : pace(view.player, discount.tag);
-    value += discount.amount * plays * s.p.t * 0.95;
+    value += discount.amount * flow(view, discount.tag ?? 'card', s.p.n) * 0.95;
   }
   return tasted ? value + tasteOf(view, card, s.p.n) : value;
 }
@@ -635,6 +691,9 @@ export function wait(view: View, card: IProjectCard): {delay: number, chance: nu
     delay = Math.max(delay, 0.6 * energy + 0.4);
     chance *= Math.pow(0.9, energy);
   }
+  // A dear card has to wait for the money, and then nothing else can be played
+  const income = player.terraformRating + player.production.megacredits;
+  delay = Math.max(delay, w.saving * (player.getCardCost(card) / Math.max(10, income) - 0.8));
   return {delay, chance: chance * Math.pow(w.waitTrust, delay)};
 }
 
@@ -643,37 +702,43 @@ function waitFor(view: View, card: IProjectCard, need: CardRequirementDescriptor
   const met = CardRequirements.compile([need]).satisfies(player, card);
   const time = view.remaining + 0.7;
   if (need.max === true) {
-    return met ? {delay: 0, chance: 1} : {delay: Infinity, chance: 0};
+    const steps = need.oxygen !== undefined ? need.oxygen - game.getOxygenLevel() :
+      need.temperature !== undefined ? (need.temperature - game.getTemperature()) / 2 :
+        need.oceans !== undefined ? need.oceans - MAX_OCEAN_TILES + view.left.oceans : 9;
+    // Close to the limit others may end it before there is money for the card
+    return met ? {delay: 0, chance: 1 - w.closing / (Math.max(0, steps) + 1)} : {delay: Infinity, chance: 0};
   }
   if (met) {
     return {delay: 0, chance: 1};
   }
   const count = need.count ?? 1;
-  const until = (steps: number, left: number) => {
-    const share = steps / Math.max(1, left);
-    return {delay: time * Math.pow(Math.min(1, share), w.paceCurve), chance: 1};
-  };
+  // Counted in the recorded games: a tenth of the steps takes a third of the time that is left, a half two thirds, nearly all of them 0.9
+  const after = (steps: number, left: number) => ({delay: 0.91 * time * Math.sqrt(Math.min(1, steps / Math.max(1, left))), chance: 1});
   if (need.oxygen !== undefined) {
-    return until(need.oxygen - game.getOxygenLevel(), view.left.oxygen);
+    return after(need.oxygen - game.getOxygenLevel(), view.left.oxygen);
   }
   if (need.temperature !== undefined) {
-    return until((need.temperature - game.getTemperature()) / 2, view.left.temperature);
+    return after((need.temperature - game.getTemperature()) / 2, view.left.temperature);
   }
   if (need.oceans !== undefined) {
-    return until(need.oceans - 9 + view.left.oceans, view.left.oceans);
+    return after(need.oceans - MAX_OCEAN_TILES + view.left.oceans, view.left.oceans);
   }
   if (need.tag !== undefined) {
     const missing = count - player.tags.count(need.tag);
     const inHand = player.cardsInHand.filter((other) => other !== card && other.type !== CardType.EVENT && other.tags.includes(need.tag as Tag)).length;
     const far = Math.max(0, missing - 0.7 * inHand);
-    return {delay: 0.5 + w.tagWait * far, chance: Math.pow(w.tagTrust, missing)};
+    return {delay: far === 0 ? 0.5 : 0.5 + w.tagWait * Math.min(until(view, need.tag as Tag, far), 2 * far), chance: Math.pow(w.tagTrust, missing)};
+  }
+  if (need.greeneries !== undefined || need.cities !== undefined) {
+    const what: Play = need.greeneries !== undefined ? 'greenery' : Tag.CITY;
+    return {delay: 0.3 + 0.7 * until(view, what, need.all ? count / (1 + player.opponents.length) : count), chance: 0.95};
   }
   return {delay: 1.5, chance: 0.7};
 }
 
 /**
  * What having the card is worth in M€ now without the learned part, and how much of the learned part counts.
- * It is played as soon as it can be, or a generation later if that is better. `weight` is 0 if it can't be played any more.
+ * It is played as soon as it can be, or some generations later if that is better. `weight` is 0 if it can't be played any more.
  */
 export function prospect(view: View, card: IProjectCard): {value: number, weight: number, n: number} {
   const {w, player} = view;
@@ -685,15 +750,25 @@ export function prospect(view: View, card: IProjectCard): {value: number, weight
   const metal = card.tags.includes(Tag.BUILDING) ? player.steel + 2 * player.production.steel : card.tags.includes(Tag.SPACE) ? 1.5 * (player.titanium + 2 * player.production.titanium) : 0;
   cost -= w.metalFit * Math.min(cost, 2 * metal);
   const at = (when: number, trust: number) => {
-    const weight = trust * chance * Math.pow(w.discount, when);
+    const weight = trust * chance * view.keep(view.remaining, Math.max(0, view.remaining - when));
     return {value: weight * (gain(view, card, when, false) - w.dearBuy * cost * (when === 0 ? view.money : 1)), weight, n: view.prices(when).n};
   };
-  const first = at(delay, 1);
-  if (delay + 1 <= view.remaining) {
-    const second = at(delay + 1, 0.95);
-    return second.value > first.value && second.value > 0 ? second : first;
+  let best = at(delay, 1);
+  if (delay >= 0.8) {
+    // Nobody knows exactly when. If it is sooner, the card brings more, and if it is much later, it isn't played
+    const sooner = at(0.7 * delay, 1);
+    const later = 1.2 * delay > view.remaining + 0.3 ? {value: 0, weight: 0} : at(1.2 * delay, 1);
+    best = {value: 0.5 * (Math.max(0, sooner.value) + Math.max(0, later.value)), weight: 0.5 * (sooner.weight + later.weight), n: sooner.n};
   }
-  return first;
+  for (const [more, trust] of [[1, 0.95], [3, 0.85], [view.remaining - delay, 0.7]]) {
+    if (delay + more <= view.remaining) {
+      const found = at(delay + more, trust);
+      if (found.value > best.value && found.value > 0) {
+        best = found;
+      }
+    }
+  }
+  return best;
 }
 
 /** What having the card is worth, in M€ now. Never below 0: it doesn't have to be played. */

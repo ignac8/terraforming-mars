@@ -5,9 +5,10 @@ import {Space} from '@/server/boards/Space';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {SpaceType} from '@/common/boards/SpaceType';
 import {HELLAS_BONUS_OCEAN_COST, MAX_OCEAN_TILES, MAX_OXYGEN_LEVEL, MAX_TEMPERATURE} from '@/common/constants';
-import {MilestoneName} from '@/common/ma/MilestoneName';
-import {AwardName} from '@/common/ma/AwardName';
+import {TileType} from '@/common/TileType';
+import {Goals} from './Goals';
 import {Mind, Weights} from './Mind';
+import {Play} from './pace';
 
 export type TileKind = 'greenery' | 'city' | 'ocean' | 'cityNeighbour' | 'oceanNeighbour' | 'other';
 export type Unit = 'megacredits' | 'steel' | 'titanium' | 'plants' | 'energy' | 'heat';
@@ -37,15 +38,24 @@ export type Prices = {
  * left at which it is even, and how fast it falls with more of them. Counted in games of bots against each other.
  */
 const PACE: Record<number, {length: readonly [number, number, number, number, number], end: readonly [number, number]}> = {
-  2: {length: [1.17, 0.437, -0.00325, -0.0338, -0.0209], end: [3.9, 1.95]},
-  3: {length: [0.03, 0.371, -0.00217, -0.017, -0.0204], end: [4.5, 2]},
-  4: {length: [1.03, 0.309, -0.00226, -0.0422, -0.0204], end: [5.2, 2.35]},
+  2: {length: [-0.452, 0.464, -0.00316, 0.0439, -0.0229], end: [3.9, 1.95]},
+  3: {length: [0.197, 0.393, -0.00298, -0.0222, -0.0222], end: [4.5, 2]},
+  4: {length: [-0.766, 0.368, -0.00256, 0.0756, -0.0233], end: [5.2, 2.35]},
+};
+
+/** What stands for each kind when a milestone or award is asked about it. A nuclear zone is neither a city nor a greenery. */
+const TILE_TYPES: Record<Exclude<TileKind, 'ocean'>, TileType> = {
+  greenery: TileType.GREENERY,
+  city: TileType.CITY,
+  oceanNeighbour: TileType.CITY, // the Capital
+  cityNeighbour: TileType.NUCLEAR_ZONE,
+  other: TileType.NUCLEAR_ZONE,
 };
 
 /**
  * The table as `player` sees it, and the prices that follow from it.
  *
- * It is made for one decision and tries nothing out: it reads only what the seat may see.
+ * It is made for one decision, reads only what the seat may see, and changes nothing in the game.
  */
 export class View {
   public readonly game: IGame;
@@ -59,10 +69,11 @@ export class View {
   public readonly money: number;
   /** What it is worth when one opponent loses something, as a part of its price. One of many opponents matters less. */
   public readonly hurt: number;
-  /** Cities that all players together place in a generation. */
-  public readonly citiesPerGeneration: number;
   /** Kept for `missingWorth`. */
   public readonly missing = new Map<string, {worth: number, count: number}>();
+  /** Both kept for `pace.ts`. */
+  public readonly leaning = new Map<Play, number>();
+  public readonly handful = new Map<Play, number>();
   private readonly cache = new Map<number, Prices>();
   private readonly spots = new Map<TileKind, number>();
 
@@ -81,13 +92,21 @@ export class View {
     this.last = steps === 0 ? 1 : 1 / (1 + Math.exp((steps - end[0]) / end[1]));
     this.money = 1 - this.last * (1 - w.moneyLast);
     this.hurt = w.hurt * 2 / player.opponents.length;
-    this.citiesPerGeneration = 0.85 * game.players.length / 3;
   }
 
-  /** The sum of the values of one M€ in each of the next `n` generations. */
+  /** What an M€ with `to` generations left is worth to one with `from` left. */
+  public keep(from: number, to: number): number {
+    return Math.pow(this.w.discount, from - to);
+  }
+
+  /** The sum of the values of one M€ in each of the next `n` generations, when that many are left. */
   private sum(n: number): number {
-    const d = this.w.discount;
-    return n <= 0 ? 0 : this.w.prodMc * d * (1 - Math.pow(d, n)) / (1 - d);
+    let sum = 0;
+    let left = n;
+    for (; left >= 1; left--) {
+      sum += this.keep(n, left - 1);
+    }
+    return this.w.prodMc * (sum + Math.max(0, left) * this.keep(n, 0));
   }
 
   public prices(delay = 0): Prices {
@@ -98,6 +117,11 @@ export class View {
       this.cache.set(key, found);
     }
     return found;
+  }
+
+  /** Steps of a parameter that will probably be left after `delay` generations. */
+  public leftLater(what: 'temperature' | 'oxygen' | 'oceans', delay: number): number {
+    return Math.max(0, this.left[what] * (1 - delay / (this.remaining + 0.7)));
   }
 
   /** The part of a parameter's steps that is still open after `delay` generations, at most 1. */
@@ -113,12 +137,13 @@ export class View {
     const n = Math.max(0, this.remaining - delay);
     const t = this.sum(n);
     const money = delay === 0 ? this.money : 1;
-    const vp = w.vpEnd * Math.pow(w.discount, n);
+    const vp = w.vpEnd * Math.pow(w.vpFade, n);
     const tr = t + vp;
     const temperature = tr * this.open(this.left.temperature, delay);
     const oxygen = tr * this.open(this.left.oxygen, delay);
     const ocean = (tr + w.oceanSpot) * this.open(this.left.oceans, delay);
-    const card = w.card * n / (n + w.cardHalf);
+    // Who holds many cards already can't pay for more of them
+    const card = w.card * n / (n + w.cardHalf) / (1 + w.handFull * player.cardsInHand.length / 10);
     const greenery = vp * (1 + w.greeneryAdj) + 2 + oxygen;
     const later = Math.min(1, n); // things that need another generation are lost in the last one
     const plants = w.plant * greenery / player.plantsNeededForGreenery;
@@ -156,7 +181,7 @@ export class View {
       case SpaceBonus.PLANT: value += p.stock.plants; break;
       case SpaceBonus.DRAW_CARD: value += p.card; break;
       case SpaceBonus.HEAT: value += p.stock.heat; break;
-      case SpaceBonus.OCEAN: value += p.ocean - HELLAS_BONUS_OCEAN_COST * p.stock.megacredits; break; // Hellas asks for M€ there
+      case SpaceBonus.OCEAN: value += Math.max(0, p.ocean - HELLAS_BONUS_OCEAN_COST * p.stock.megacredits); break; // Hellas asks for M€ if there is one left
       default: value += 1;
       }
     }
@@ -197,9 +222,6 @@ export class View {
       }
     }
     value += oceans * player.oceanBonus * this.money;
-    if (kind !== 'ocean') {
-      value += this.placeGoals(space, oceans > 0);
-    }
     const time = Math.min(1, p.n / 4);
     switch (kind) {
     case 'greenery':
@@ -227,6 +249,25 @@ export class View {
     return value;
   }
 
+  /** What plays bring towards milestones and awards. */
+  public get goals(): Goals {
+    return this._goals ??= new Goals(this);
+  }
+  private _goals: Goals | undefined;
+
+  /** The best of these places for a tile of this kind and what it is worth, undefined if there are none. */
+  public choose(spaces: ReadonlyArray<Space>, kind: TileKind): {space: Space, value: number} | undefined {
+    const found = spaces.map((space) => ({space, value: this.spot(space, kind)})).sort((a, b) => b.value - a.value);
+    if (kind !== 'ocean') {
+      // Milestones and awards are only asked about the best few
+      const best = found.slice(0, 5);
+      best.forEach((one) => one.value += this.goals.tile(one.space, TILE_TYPES[kind]));
+      best.sort((a, b) => b.value - a.value);
+      return best[0];
+    }
+    return found[0];
+  }
+
   public bestSpot(kind: TileKind): number {
     let best = this.spots.get(kind);
     if (best === undefined) {
@@ -234,70 +275,21 @@ export class View {
       const spaces = kind === 'greenery' ? board.getAvailableSpacesForGreenery(this.player) :
         kind === 'city' || kind === 'oceanNeighbour' ? board.getAvailableSpacesForCity(this.player) :
           kind === 'ocean' ? board.getAvailableSpacesForOcean(this.player) : board.getAvailableSpacesOnLand(this.player);
-      best = spaces.length === 0 ? -20 : Math.max(...spaces.map((space) => this.spot(space, kind)));
+      best = this.choose(spaces, kind)?.value ?? -20;
       this.spots.set(kind, best);
     }
     return best;
   }
 
-  /** What a tile of the player's own in this place adds to milestones and awards that ask for a place. */
-  private placeGoals(space: Space, nextToOcean: boolean): number {
-    const {board} = this.game;
-    return (space.y >= board.bottomRow - 1 ? this.step('Polar Explorer') : 0) +
-      (space.y > board.equatorRow ? this.push('Desert Settler') : 0) +
-      (nextToOcean ? this.push('Estate Dealer') : 0);
-  }
-
   /** A city on Mars in the best place, or a greenery there with its point and its step of oxygen. */
   public tile(kind: 'city' | 'greenery', delay: number): number {
     const p = this.prices(delay);
-    const best = this.bestSpot(kind) + this.push('Landlord');
-    return kind === 'city' ? best + this.step('Mayor') : best + p.vp + p.oxygen + this.step('Gardener') + this.push('Cultivator');
+    const best = this.bestSpot(kind);
+    return kind === 'city' ? best : best + p.vp + p.oxygen;
   }
-
-  /** Points that one more of what a funded award counts brings, in M€. 0 for an award that isn't funded. */
-  public push(name: AwardName): number {
-    let value = this.pushes.get(name);
-    if (value === undefined) {
-      value = 0;
-      const award = this.game.fundedAwards.find((one) => one.award.name === name)?.award;
-      if (award !== undefined) {
-        const own = award.getScore(this.player);
-        const best = Math.max(...this.player.opponents.map((other) => award.getScore(other)));
-        const spread = this.awardSpread(Math.max(own, best));
-        const chance = 1 / (1 + Math.exp(-2.5 * (own - best) / spread));
-        value = this.w.awardPush * 5 * this.prices().vp * chance * (1 - chance) * 2.5 / spread;
-      }
-      this.pushes.set(name, value);
-    }
-    return value;
-  }
-  private readonly pushes = new Map<AwardName, number>();
 
   /** How far a lead in an award can still turn. */
   public awardSpread(score: number): number {
-    return this.w.awardMargin + this.w.awardEdge * this.remaining * Math.max(2, Math.sqrt(score) * 1.5);
+    return this.w.awardMargin + this.w.awardEdge * this.remaining * Math.max(2, Math.sqrt(Math.max(0, score)) * 1.5);
   }
-
-  /** What one more step to a milestone is worth in M€. 0 if this board doesn't have it, it is taken or the player meets it. */
-  public step(name: MilestoneName): number {
-    let value = this.steps.get(name);
-    if (value === undefined) {
-      value = 0;
-      const {game, player, w} = this;
-      const milestone = game.allMilestonesClaimed() ? undefined : game.milestones.find((one) => one.name === name && !game.milestoneClaimed(one));
-      const missing = milestone?.stepsToMeet?.(player) ?? 0;
-      if (milestone !== undefined && missing > 0) {
-        const have = milestone.getScore(player);
-        const need = have + missing;
-        // The rating doesn't start at 0
-        const curve = w.milestoneCurve * (name === 'Terraformer' ? 6 : 1);
-        const at = (count: number) => Math.pow(Math.max(0, count) / need, curve);
-        value = w.milestone * (5 * this.prices().vp - player.milestoneCost()) * (at(have + 1) - at(have));
-      }
-      this.steps.set(name, value);
-    }
-    return value;
-  }
-  private readonly steps = new Map<MilestoneName, number>();
 }

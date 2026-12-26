@@ -25,7 +25,7 @@ import {payFor, payForCard} from './payment';
 import {tileKindOf} from './tileKind';
 import {Mind} from './Mind';
 import {Prices, TileKind, Unit, View} from './View';
-import {effects, gain, hasPlayed, missingWorth, oceans, potential, productionGoals, raise, resourceWorth, useWorth} from './cardWorth';
+import {effects, gain, hasPlayed, hungryWorth, missingWorth, oceans, potential, raise, resourceWorth, useWorth} from './cardWorth';
 
 type Scored = {score: number, response: InputResponse, card?: ICard};
 
@@ -38,8 +38,8 @@ const dataOf = (input: PlayerInput): ReadonlyArray<string> => typeof input.title
 /**
  * The bot's answer to a question that `player` is asked.
  *
- * It scores every option from the table as it is. Nothing is tried out on a copy of the game, so an answer takes about
- * as long as any other request. Throws an error for a kind of question that it has no rule for.
+ * It scores every option from the table as it is and leaves the game unchanged. No move is played out on a copy of the
+ * game, so an answer takes about as long as any other request. Throws an error for a kind of question that it has no rule for.
  */
 export function chooseAnswer(input: PlayerInput, player: IPlayer, mind: Mind): InputResponse {
   const view = new View(player, mind);
@@ -94,12 +94,16 @@ function rate(view: View, now: number, later: number, bill: number): number {
   if (now - bill <= 0) {
     return -1;
   }
-  const loss = now - w.discount * (1 - view.last) * later;
+  const kept = view.keep(view.remaining, Math.max(0, view.remaining - 1)) * (1 - view.last);
+  if (w.wait * kept * (later - bill) > now - bill) {
+    return -1; // better in the next generation, with its bill
+  }
+  const loss = now - kept * later;
   return (w.net * (now - w.dearPlay * bill) + w.urgent * Math.max(0, loss)) / Math.pow(w.densityBase + bill, w.density);
 }
 
 const PROJECTS: Partial<Record<CardName, (view: View, p: Prices, delay: number) => number>> = {
-  [CardName.POWER_PLANT_STANDARD_PROJECT]: (view, p) => p.production.energy + missingWorth(view, 'energy', 1) + productionGoals(view, {energy: 1}),
+  [CardName.POWER_PLANT_STANDARD_PROJECT]: (view, p) => p.production.energy + missingWorth(view, 'energy', 1) + hungryWorth(view, p, 1),
   [CardName.ASTEROID_STANDARD_PROJECT]: (view, p) => raise(view, p, 'temperature', 1),
   [CardName.AQUIFER_STANDARD_PROJECT]: (view, p) => oceans(view, p, 1),
   [CardName.GREENERY_STANDARD_PROJECT]: (view, _p, delay) => view.tile('greenery', delay),
@@ -170,7 +174,7 @@ function chooseAction(menu: OrOptions, view: View): InputResponse {
         if (worth > 0.05) {
           const spend = card.actionBehavior?.spend?.megacredits ?? 0;
           // Free ones first. One that costs money competes with cards.
-          offer(spend > 4 ? rate(view, worth + spend * p.stock.megacredits, w.discount * 0.5 * worth, spend * p.stock.megacredits) : 50 + worth, index, {type: 'card', cards: [card.name]}, card);
+          offer(spend > 4 ? rate(view, worth + spend * p.stock.megacredits, 0.42 * worth, spend * p.stock.megacredits) : 50 + worth, index, {type: 'card', cards: [card.name]}, card);
         }
       }
     }
@@ -308,17 +312,9 @@ function answer(input: PlayerInput, view: View): Scored {
   }
   if (input instanceof SelectSpace) {
     const kind = kindOf(input, view);
-    let score = -Infinity;
-    let space = input.spaces[0];
-    for (const one of input.spaces) {
-      const value = view.spot(one, kind);
-      if (value > score) {
-        score = value;
-        space = one;
-      }
-    }
+    const {space, value} = view.choose(input.spaces, kind) ?? {space: input.spaces[0], value: 0};
     // The last greeneries cost nothing but plants. A bad place can still give points to others.
-    return {score: score + p.vp, response: {type: 'space', spaceId: space.id}};
+    return {score: value + p.vp, response: {type: 'space', spaceId: space.id}};
   }
   if (input instanceof SelectCard) {
     return cards(input, view);
@@ -329,7 +325,9 @@ function answer(input: PlayerInput, view: View): Scored {
     return {score: others.length > 0 ? 1 : -1, response: {type: 'player', player: target.color}};
   }
   if (input instanceof SelectAmount) {
-    return {score: 1, response: {type: 'amount', amount: input.max}};
+    // The rebalanced Power Infrastructure can be worth using although the energy itself is worth more as heat
+    const least = textOf(input) === 'Select amount of energy to spend' && p.stock.energy > p.stock.megacredits;
+    return {score: 1, response: {type: 'amount', amount: least ? input.min : input.max}};
   }
   if (input instanceof SelectPayment) {
     return {score: 1, response: {type: 'payment', payment: payFor(view, input.amount, input.paymentOptions)}};
@@ -427,7 +425,7 @@ function cards(input: SelectCard<ICard>, view: View): Scored {
   }
   if (buying || phase === Phase.RESEARCH) {
     const useful = player.cardsInHand.filter((card) => potential(view, card) > 2).length;
-    const least = w.dearBuy * player.cardCost * p.stock.megacredits + w.buyMargin + w.buyHand * useful - w.buyRich * Math.max(0, player.megaCredits - 25);
+    const least = w.dearBuy * player.cardCost * p.stock.megacredits + w.buyMargin + w.buyHand * useful - w.buyRich * Math.max(0, player.megaCredits - 25) - w.buyEarly * view.remaining;
     const planned = player.cardsInHand.reduce((sum, card) => sum + (potential(view, card) > 2 ? player.getCardCost(card) : 0), 0);
     const income = player.terraformRating + player.production.megacredits + 2 * player.production.steel + 3 * player.production.titanium;
     const pressure = w.buyPressure * Math.max(0, planned / (player.megaCredits + Math.min(2, view.remaining) * income) - 0.5);
