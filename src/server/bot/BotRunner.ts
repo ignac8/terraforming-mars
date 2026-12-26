@@ -16,10 +16,10 @@ import {fallbackAnswer, passAnswer} from './fallbackAnswer';
 
 const WITHOUT_THINKING = new Thinking('work=0');
 
-/** So that people can follow what a bot does in its turn. */
-const TURN_PAUSE_MS = 1000;
-/** Before any other answer, such as a card to draft. */
-const OTHER_PAUSE_MS = 300;
+/** So that people can follow what a bot does in its turn, it takes at least so long. Thinking counts. */
+const TURN_MS = 1000;
+/** Any other answer, such as a card to draft. */
+const OTHER_MS = 300;
 /** Before looking again at a table where a rewind runs or people vote about one. */
 const HELD_PAUSE_MS = 1000;
 /** After a failure. It doubles with each one up to the longest pause. */
@@ -42,6 +42,11 @@ function waitingBot(game: IGame): IPlayer | undefined {
   });
 }
 
+/** How many bots are asked at the same moment, such as for a card to draft. In the action phase they play one after the other. */
+function askedTogether(game: IGame): number {
+  return game.phase === Phase.ACTION ? 1 : game.players.filter((player) => player.isBot).length;
+}
+
 /** Whether a bot may not move for now. A move would end an open vote about a rewind before people have voted. */
 function isHeld(game: IGame): boolean {
   return isTableLocked(game.id) || game.rewindVote !== undefined;
@@ -50,7 +55,7 @@ function isHeld(game: IGame): boolean {
 /**
  * Plays the seats of the bots in all games on this server.
  *
- * It answers one question at a time, each in its own turn of the event loop and after a pause, through the same
+ * It answers one question at a time, each in its own turn of the event loop and not too fast to follow, through the same
  * `process` call as a person's answer. Nothing about it is saved: a game that is loaded again is woken again.
  */
 export class BotRunner {
@@ -65,6 +70,8 @@ export class BotRunner {
 
   /** Runs `f` once after `ms`. Specs replace it. */
   public schedule = (f: () => Promise<void>, ms: number): void => void setTimeout(f, ms).unref();
+  /** Waits. Specs replace it. */
+  public pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms).unref());
 
   /**
    * Has the bots of `game` answer, if they are asked anything.
@@ -78,8 +85,7 @@ export class BotRunner {
     }
     const failures = this.failures.get(game) ?? 0;
     const pause = failures > 0 ? Math.min(LONGEST_RETRY_PAUSE_MS, RETRY_PAUSE_MS * Math.pow(2, failures - 1)) :
-      isHeld(game) ? HELD_PAUSE_MS :
-        game.phase === Phase.ACTION && game.activePlayer === bot ? TURN_PAUSE_MS : OTHER_PAUSE_MS;
+      isHeld(game) ? HELD_PAUSE_MS : 0;
     this.awake.add(game.id);
     this.schedule(() => this.move(game.id), pause);
   }
@@ -130,6 +136,8 @@ export class BotRunner {
       return true;
     }
     const start = performance.now();
+    const least = start + (game.phase === Phase.ACTION && game.activePlayer === player ? TURN_MS : OTHER_MS);
+    const end = start + this.thinking.ms / askedTogether(game);
     let reported = this.failures.has(game);
     let reason: string | undefined;
     const report = (way: Way, e: unknown) => {
@@ -143,22 +151,24 @@ export class BotRunner {
     this.turns.set(player, turn);
     for (const way of ['rust', 'again', 'without thinking'] as const) {
       try {
-        const {plan, ms} = way === 'without thinking' ? WITHOUT_THINKING : this.thinking;
+        const {plan} = way === 'without thinking' ? WITHOUT_THINKING : this.thinking;
+        const ms = way === 'without thinking' ? 0 : Math.max(0, end - performance.now());
         const reply = await this.rustBot.answer({text: plan + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
         const [answer, memory] = reply.split('\n');
-        if (!await this.isStillAsked(player, input)) {
+        const took = performance.now() - start;
+        if (!await this.isStillAsked(player, input, least)) {
           return true;
         }
         turn.remember(memory);
         player.process(this.words.response(player, input, answer));
         turn.answered(answer);
-        this.answers.taken(way, player, input, performance.now() - start, reason);
+        this.answers.taken(way, player, input, took, reason);
         return true;
       } catch (e) {
         report(way, e);
       }
     }
-    if (!await this.isStillAsked(player, input)) {
+    if (!await this.isStillAsked(player, input, least)) {
       return true;
     }
     for (const plain of [() => passAnswer(input), ...Array(FALLBACK_ANSWERS).fill(() => fallbackAnswer(input, player))]) {
@@ -177,8 +187,9 @@ export class BotRunner {
     return false;
   }
 
-  /** Whether an answer that took time still counts: meanwhile there can have been a rewind, a freeze or a vote. */
-  private async isStillAsked(player: IPlayer, input: PlayerInput): Promise<boolean> {
+  /** Waits until `from` and tells whether an answer still counts: meanwhile there can have been a rewind, a freeze or a vote. */
+  private async isStillAsked(player: IPlayer, input: PlayerInput, from: number): Promise<boolean> {
+    await this.pause(Math.max(0, from - performance.now()));
     const {game} = player;
     const isServed = await GameLoader.getInstance().isServed(game);
     return isServed && player.getWaitingFor() === input && !game.frozen && !game.retired && !isHeld(game);

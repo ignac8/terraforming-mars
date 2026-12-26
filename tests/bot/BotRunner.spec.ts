@@ -35,7 +35,8 @@ describe('BotRunner', () => {
   let db: SnapshotDatabase;
   let loader: GameLoader;
   let scheduled: Array<{f: () => Promise<void>, ms: number}>;
-  const {schedule, rustBot, thinking} = botRunner;
+  let paused: Array<number>;
+  const {schedule, pause, rustBot, thinking} = botRunner;
   const originalError = console.error;
   const originalLog = console.log;
 
@@ -44,12 +45,15 @@ describe('BotRunner', () => {
     setTestDatabase(db);
     restart();
     botRunner.schedule = (f, ms) => scheduled.push({f, ms});
+    botRunner.pause = async (ms) => void paused.push(ms);
+    paused = [];
     botRunner.thinking = new Thinking('work=0');
     console.log = () => {};
   });
 
   afterEach(() => {
     botRunner.schedule = schedule;
+    botRunner.pause = pause;
     botRunner.rustBot = rustBot;
     botRunner.thinking = thinking;
     console.error = originalError;
@@ -281,6 +285,50 @@ describe('BotRunner', () => {
 
     expect(errors.join()).contains('Error: question: the game has play=');
   });
+
+  for (const run of [
+    {thinking: 0, expected: 1000},
+    {thinking: 400, expected: 600},
+    {thinking: 1100, expected: 0},
+  ] as const) {
+    it('a move waits only for what is left of a second after thinking ' + JSON.stringify(run), async () => {
+      const [game, person] = await newGame(2);
+      while (game.phase !== Phase.ACTION) {
+        await answer(person);
+        await runBots();
+      }
+      await answer(person);
+      paused = [];
+      botRunner.rustBot = {answer: async (question) => {
+        const answer = await rustBot.answer(question);
+        await new Promise((resolve) => setTimeout(resolve, run.thinking));
+        return answer;
+      }};
+      await runBots(1);
+      expect(paused[0]).is.within(Math.max(0, run.expected - 200), run.expected);
+    }).timeout(10000);
+  }
+
+  it('bots that are asked together share the time', async () => {
+    botRunner.thinking = Object.assign(new Thinking('work=0'), {ms: 5000});
+    const times: Array<number> = [];
+    botRunner.rustBot = {answer: async (question) => {
+      times.push(question.ms);
+      return await rustBot.answer(question);
+    }};
+    const [game, person, bots] = await newGame(3);
+    await runBots(bots.length);
+    expect(times.every((ms) => ms > 2400 && ms <= 2500)).is.true;
+
+    while (game.phase !== Phase.ACTION) {
+      await answer(person);
+      await runBots();
+    }
+    times.splice(0);
+    await answer(person);
+    await runBots(1);
+    expect(times[0]).is.within(4900, 5000);
+  }).timeout(10000);
 
   it('asks again and then without thinking before it gives a plain answer', async () => {
     botRunner.thinking = new Thinking('work=1000');
