@@ -23,6 +23,7 @@ import {Payment, PaymentOptions} from '@/common/inputs/Payment';
 import {Units} from '@/common/Units';
 
 const PASS_TITLE = 'Pass for this generation';
+const END_TURN_TITLE = 'End Turn';
 
 function pickOne<T>(items: ReadonlyArray<T>): T {
   if (items.length === 0) {
@@ -160,8 +161,17 @@ export function fallbackAnswer(input: PlayerInput, player: IPlayer): InputRespon
   throw new Error('no answer to a question of type ' + input.type);
 }
 
-/** Passes, when the question allows it. */
-export function passAnswer(input: PlayerInput): InputResponse | undefined {
-  const index = input instanceof OrOptions ? input.options.findIndex((option) => option.title === PASS_TITLE) : -1;
+function optionCalled(title: string, input: PlayerInput): InputResponse | undefined {
+  const index = input instanceof OrOptions ? input.options.findIndex((option) => option.title === title) : -1;
   return index === -1 ? undefined : {type: 'or', index, response: {type: 'option'}};
+}
+
+/** Passes for the generation, when the question allows it. */
+export function passAnswer(input: PlayerInput): InputResponse | undefined {
+  return optionCalled(PASS_TITLE, input);
+}
+
+/** Ends the turn and stays in the generation, when the question allows it. */
+export function endTurnAnswer(input: PlayerInput): InputResponse | undefined {
+  return optionCalled(END_TURN_TITLE, input);
 }

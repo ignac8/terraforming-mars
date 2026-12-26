@@ -12,7 +12,7 @@ import {BotWords} from './BotWords';
 import {RustBot} from './RustBot';
 import {Thinking} from './Thinking';
 import cards from './cards.json';
-import {fallbackAnswer, passAnswer} from './fallbackAnswer';
+import {endTurnAnswer, fallbackAnswer, passAnswer} from './fallbackAnswer';
 
 const WITHOUT_THINKING = new Thinking('work=0');
 
@@ -20,6 +20,8 @@ const WITHOUT_THINKING = new Thinking('work=0');
 const TURN_MS = 1000;
 /** Any other answer, such as a card to draft. */
 const OTHER_MS = 300;
+/** When all people have passed, they can only wait until the bots have too. So bots take a smaller part of the time for each move. */
+const SHARES_AFTER_PEOPLE = 3;
 /** Before looking again at a table where a rewind runs or people vote about one. */
 const HELD_PAUSE_MS = 1000;
 /** After a failure. It doubles with each one up to the longest pause. */
@@ -28,6 +30,9 @@ const LONGEST_RETRY_PAUSE_MS = 5 * 60_000;
 /** After so many failures in a row it waits for the next visit to the game, so that an abandoned one can leave the memory. */
 const MOST_FAILURES = 8;
 const FALLBACK_ANSWERS = 10;
+/** After so many attempts in a row that got stuck, bots don't think for a while, since each one holds up the bots of all games. */
+const MOST_STUCK = 3;
+const REST_MS = 10 * 60_000;
 
 /**
  * The bot that has to answer next.
@@ -42,9 +47,13 @@ function waitingBot(game: IGame): IPlayer | undefined {
   });
 }
 
-/** How many bots are asked at the same moment, such as for a card to draft. In the action phase they play one after the other. */
-function askedTogether(game: IGame): number {
-  return game.phase === Phase.ACTION ? 1 : game.players.filter((player) => player.isBot).length;
+/** Among how many questions the time to think about one is shared, because people have to wait for the answers to all of them. */
+function shares(game: IGame): number {
+  if (game.phase !== Phase.ACTION) {
+    // All bots are asked at the same moment, such as for a card to draft
+    return game.players.filter((player) => player.isBot).length;
+  }
+  return game.players.every((player) => player.isBot || game.hasPassedThisActionPhase(player)) ? SHARES_AFTER_PEOPLE : 1;
 }
 
 /** Whether a bot may not move for now. A move would end an open vote about a rewind before people have voted. */
@@ -65,6 +74,8 @@ export class BotRunner {
   private readonly turns = new WeakMap<IPlayer, BotTurn>();
   private readonly words = new BotWords(cards);
   private readonly answers = new BotAnswers();
+  /** Attempts in a row that got stuck, and until when there are no more, with thinking and without. */
+  private readonly stuck = {thinking: {count: 0, until: 0}, quick: {count: 0, until: 0}};
 
   constructor(public rustBot: Pick<RustBot, 'answer'> = new RustBot(), public thinking = new Thinking(process.env.BOT_THINKING ?? '')) {}
 
@@ -90,9 +101,10 @@ export class BotRunner {
     this.schedule(() => this.move(game.id), pause);
   }
 
-  /** Forgets which games are awake, as a server restart does. */
+  /** Forgets which games are awake and what got stuck, as a server restart does. */
   public resetForTesting(): void {
     this.awake.clear();
+    Object.values(this.stuck).forEach((stuck) => Object.assign(stuck, {count: 0, until: 0}));
   }
 
   private async move(gameId: GameId): Promise<void> {
@@ -137,11 +149,13 @@ export class BotRunner {
     }
     const start = performance.now();
     const least = start + (game.phase === Phase.ACTION && game.activePlayer === player ? TURN_MS : OTHER_MS);
-    const end = start + this.thinking.ms / askedTogether(game);
+    const end = start + this.thinking.ms / shares(game);
     let reported = this.failures.has(game);
     let reason: string | undefined;
+    let error: unknown;
     const report = (way: Way, e: unknown) => {
       reason = this.answers.failed(way, e);
+      error = e;
       if (!reported) {
         reported = true;
         console.error(`bot: no good answer (${way}) to ${input.type} for ${player.id} of ${game.id}`, input.title, e);
@@ -150,10 +164,16 @@ export class BotRunner {
     const turn = this.turns.get(player) ?? new BotTurn(this.words, player);
     this.turns.set(player, turn);
     for (const way of ['rust', 'again', 'without thinking'] as const) {
+      const stuck = way === 'without thinking' ? this.stuck.quick : this.stuck.thinking;
+      if (performance.now() < stuck.until) {
+        reason ??= 'stuck';
+        continue;
+      }
       try {
         const {plan} = way === 'without thinking' ? WITHOUT_THINKING : this.thinking;
         const ms = way === 'without thinking' ? 0 : Math.max(0, end - performance.now());
         const reply = await this.rustBot.answer({text: plan + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
+        stuck.count = 0;
         const [answer, memory] = reply.split('\n');
         const took = performance.now() - start;
         if (!await this.isStillAsked(player, input, least)) {
@@ -162,22 +182,27 @@ export class BotRunner {
         turn.remember(memory);
         player.process(this.words.response(player, input, answer));
         turn.answered(answer);
-        this.answers.taken(way, player, input, took, reason);
+        this.answers.taken(way, player, input, took, reason, error);
         return true;
       } catch (e) {
         report(way, e);
+        if (reason === 'stuck' && ++stuck.count >= MOST_STUCK) {
+          stuck.count = 0;
+          stuck.until = performance.now() + REST_MS;
+          console.error(`bot: stuck ${MOST_STUCK} times in a row. No more answers ${way === 'without thinking' ? 'from the Rust bot' : 'with thinking'} for ${REST_MS / 60_000} minutes`);
+        }
       }
     }
     if (!await this.isStillAsked(player, input, least)) {
       return true;
     }
-    for (const plain of [() => passAnswer(input), ...Array(FALLBACK_ANSWERS).fill(() => fallbackAnswer(input, player))]) {
+    for (const plain of [() => endTurnAnswer(input), () => passAnswer(input), ...Array(FALLBACK_ANSWERS).fill(() => fallbackAnswer(input, player))]) {
       try {
         const response = plain();
         if (response !== undefined) {
           player.process(response);
           turn.answered(undefined);
-          this.answers.taken('plain', player, input, performance.now() - start, reason);
+          this.answers.taken('plain', player, input, performance.now() - start, reason, error);
           return true;
         }
       } catch (e) {

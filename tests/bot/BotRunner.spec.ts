@@ -10,6 +10,7 @@ import {IPlayer} from '@/server/IPlayer';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {OrOptions} from '@/server/inputs/OrOptions';
+import {ApiCreateGame} from '@/server/routes/ApiCreateGame';
 import {ApiPlayer} from '@/server/routes/ApiPlayer';
 import {ApiRewindVote} from '@/server/routes/ApiRewindVote';
 import {ApiWaitingFor} from '@/server/routes/ApiWaitingFor';
@@ -17,7 +18,11 @@ import {Handler} from '@/server/routes/Handler';
 import {PlayerInput} from '@/server/routes/PlayerInput';
 import {Server} from '@/server/models/ServerModel';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
+import {NewGameConfig} from '@/common/game/NewGameConfig';
 import {statusCode} from '@/common/http/statusCode';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {Phase} from '@/common/Phase';
 import {cast} from '@/common/utils/utils';
 import {testGame, TestGameOptions} from '../TestGame';
@@ -28,6 +33,18 @@ import {RouteTestScaffolding} from '../routes/RouteTestScaffolding';
 import {restoreTestDatabase, restoreTestGameLoader, setTestDatabase, setTestGameLoader} from '../testing/setup';
 import {SnapshotDatabase} from '../testing/SnapshotDatabase';
 import {writeBrokenBots} from './brokenBots';
+
+/** What the form for a new game sends, with nothing ticked. */
+const FORM: Omit<NewGameConfig, 'players'> = {
+  expansions: DEFAULT_EXPANSIONS, boards: [BoardName.THARSIS], seed: 0, randomFirstPlayer: false, clonedGamedId: undefined,
+  undoOption: false, showTimers: true, fastModeOption: false, showVP: 'yours', playerPasswords: false,
+  aresExtremeVariant: false, politicalAgendasExtension: 'Standard', solarPhaseOption: false, removeNegativeGlobalEventsOption: false, modularMA: false,
+  draftVariant: false, initialDraft: false, preludeDraftVariant: false, ceosDraftVariant: false, startingCorporations: 2, shuffleMapOption: false,
+  randomMA: RandomMAOptionType.NONE, includeFanMA: false, soloTR: false, customCorporationsList: [], bannedCards: [], includedCards: [],
+  customColoniesList: [], customPreludes: [], requiresMoonTrackCompletion: false, requiresVenusTrackCompletion: false,
+  moonStandardProjectVariant: false, moonStandardProjectVariant1: false, altVenusBoard: false, escapeVelocity: undefined, twoCorpsVariant: false,
+  customCeos: [], startingCeos: 0, startingPreludes: 0,
+};
 
 const BASE_GAME: Partial<TestGameOptions> = {skipInitialCardSelection: false, draftVariant: true, showVP: 'yours'};
 
@@ -140,6 +157,63 @@ describe('BotRunner', () => {
       expect(bots.every((bot) => bot.timer.getElapsed() === 0)).is.true;
       expect(scheduled).is.empty;
     }).timeout(30000);
+  }
+
+  for (const change of [
+    {boards: [BoardName.HELLAS]},
+    {boards: [BoardName.ELYSIUM]},
+    {cardRebalance: 1},
+    {cardRebalance: 2},
+    {cardRebalance: 3},
+    {expansions: {...DEFAULT_EXPANSIONS, tournament: true}, startingCorporations: 5},
+    {draftVariant: true, initialDraft: true, preludeDraftVariant: true, ceosDraftVariant: true},
+    {players: {handicap: 5}},
+    {players: {handicap: -5}},
+    {players: {beginner: true}, initialDraft: true},
+    {escapeVelocity: {thresholdMinutes: 1, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 1, penaltyVPPerPeriod: 1}},
+    {bannedCards: [CardName.ANTS, CardName.TREES, CardName.CREDICOR, CardName.EARTH_OFFICE]},
+    {undoOption: true, incognito: true},
+    {modularMA: true, includeFanMA: true, soloTR: true, seed: 0.3, randomFirstPlayer: true, showVP: 'all'},
+    // Nothing of this matters without its expansion
+    {
+      aresExtremeVariant: true, altVenusBoard: true, requiresMoonTrackCompletion: true, requiresVenusTrackCompletion: true,
+      moonStandardProjectVariant: true, moonStandardProjectVariant1: true, removeNegativeGlobalEventsOption: true, politicalAgendasExtension: 'Chairman',
+      startingCeos: 3, startingPreludes: 4, judgeLink: true,
+    },
+  ]) {
+    it('knows the rules of a game with ' + JSON.stringify(change), async () => {
+      const errors: Array<string> = [];
+      console.error = (...args) => errors.push(args.join(' '));
+      const seats = (['red', 'blue', 'green'] as const).map((color, i) => ({name: color, color, beginner: false, handicap: 0, first: i === 0, bot: i > 0}));
+      const players = seats.map((seat) => ({...seat, ...change.players}));
+      const res = await request(new ApiCreateGame([{limit: 1000, perMs: 1}]), '/api/creategame', {...FORM, ...change, players});
+      expect(res.statusCode, res.content).eq(statusCode.ok);
+      const game = await loader.getGame(JSON.parse(res.content).id);
+      const person = game?.players.find((player) => !player.isBot);
+      if (game === undefined || person === undefined) {
+        throw new Error('no game');
+      }
+
+      // The last two change when a game would end
+      const last = change.soloTR === true || change.requiresVenusTrackCompletion === true ? 99 : 5;
+      while (game.phase !== Phase.END && game.generation < last && errors.length === 0) {
+        await runBots();
+        // Somebody slow, who mostly doesn't pass
+        person.timer.resume();
+        Object.assign(person.timer, {sumElapsed: person.timer.getElapsed() + 20_000});
+        const input = person.getWaitingFor();
+        for (let i = 0; i < 10 && input !== undefined && person.getWaitingFor() === input; i++) {
+          try {
+            person.process(i < 9 ? fallbackAnswer(input, person) : passAnswer(input) ?? fallbackAnswer(input, person));
+          } catch (e) {
+            // The game refuses some random answers
+          }
+        }
+        botRunner.wake(game);
+      }
+
+      expect(errors).is.empty;
+    }).timeout(20000);
   }
 
   it('goes on after the server restarts', async () => {
@@ -309,25 +383,34 @@ describe('BotRunner', () => {
     }).timeout(10000);
   }
 
-  it('bots that are asked together share the time', async () => {
-    botRunner.thinking = Object.assign(new Thinking('work=0'), {ms: 5000});
-    const times: Array<number> = [];
+  it('shares the time among questions that people wait for together', async () => {
+    botRunner.thinking = Object.assign(new Thinking('work=0'), {ms: 6000});
+    let times: Array<number> = [];
     botRunner.rustBot = {answer: async (question) => {
       times.push(question.ms);
       return await rustBot.answer(question);
     }};
     const [game, person, bots] = await newGame(3);
+    // Everybody is asked at the same moment
     await runBots(bots.length);
-    expect(times.every((ms) => ms > 2400 && ms <= 2500)).is.true;
+    expect(times[0]).is.within(2900, 3000);
 
     while (game.phase !== Phase.ACTION) {
       await answer(person);
       await runBots();
     }
-    times.splice(0);
+    person.popWaitingFor();
+    game.playerIsFinishedTakingActions();
+    times = [];
+    botRunner.wake(game);
+    await runBots();
+    expect(times[0]).is.within(5900, 6000);
+
     await answer(person);
+    expect(game.hasPassedThisActionPhase(person)).is.true;
+    times = [];
     await runBots(1);
-    expect(times[0]).is.within(4900, 5000);
+    expect(times[0]).is.within(1900, 2000);
   }).timeout(10000);
 
   it('asks again and then without thinking before it gives a plain answer', async () => {
@@ -412,6 +495,88 @@ describe('BotRunner', () => {
     // What went wrong, and that the answer was a plain one
     expect(errors).has.length(2);
     expect(errors[1]).matches(/plain answer to initialCards .* so far: other: 1$/);
+  });
+
+  it('stops asking the Rust bot for a while when it gets stuck again and again', async () => {
+    const errors: Array<string> = [];
+    console.error = (...args) => errors.push(args.join(' '));
+    botRunner.thinking = new Thinking('work=1000');
+    let withThinking = 0;
+    botRunner.rustBot = {answer: (question) => {
+      if (question.text.includes('work=0')) {
+        return rustBot.answer(question);
+      }
+      withThinking++;
+      return Promise.reject(new Error('the bot is stuck'));
+    }};
+    const [game, person] = await newGame(3);
+
+    while (game.phase !== Phase.ACTION) {
+      await answer(person);
+      await runBots();
+    }
+
+    expect(withThinking).eq(3);
+    expect(errors.filter((text) => text.includes('with thinking for 10 minutes'))).has.length(1);
+    expect(errors.filter((text) => text.includes('plain answer'))).is.empty;
+  });
+
+  it('ends the turn instead of the generation when it knows no better', async () => {
+    const [game, person, [bot]] = await newGame(2, {draftVariant: false});
+    while (game.phase !== Phase.ACTION) {
+      await answer(person);
+      await runBots();
+    }
+    person.clearWaitingFor();
+    game.playerIsFinishedTakingActions();
+    // It has taken its first action of the turn
+    bot.clearWaitingFor();
+    bot.actionsTakenThisRound = 1;
+    bot.takeAction();
+    console.error = () => {};
+    botRunner.rustBot = {answer: () => Promise.reject(new Error('no'))};
+
+    botRunner.wake(game);
+    await runBots(1);
+
+    expect(game.hasPassedThisActionPhase(bot)).is.false;
+    expect(game.activePlayer).eq(person);
+  });
+
+  it('says once and loudly that a bot only passes, with the reason', async () => {
+    const errors: Array<string> = [];
+    console.error = (...args) => errors.push(args.join(' '));
+    botRunner.rustBot = {answer: () => Promise.reject(new Error('the game has 63 points'))};
+    const [game, person] = await newGame(3, {draftVariant: false});
+
+    while (game.generation < 8) {
+      await answer(person);
+      await runBots();
+    }
+
+    const loud = errors.filter((text) => text.includes('A BOT ONLY PASSES'));
+    expect(loud).has.length(1);
+    expect(loud[0]).contains(game.id).and.contains('Reason: a card or rule has changed').and.contains('the game has 63 points');
+  });
+
+  it('counts none of the time that bots think for the clock of a person', async () => {
+    const [game, person] = await newGame(2);
+    while (game.phase !== Phase.ACTION) {
+      await answer(person);
+      await runBots();
+    }
+    botRunner.rustBot = {answer: async (question) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return await rustBot.answer(question);
+    }};
+    person.clearWaitingFor();
+    const before = person.timer.getElapsed();
+    game.playerIsFinishedTakingActions();
+    botRunner.wake(game);
+    await runBots();
+
+    expect(person.getWaitingFor()).is.not.undefined;
+    expect(person.timer.getElapsed() - before).is.lessThan(400);
   });
 
   it('tries again later, with a longer pause each time, when the game takes no answer', async () => {

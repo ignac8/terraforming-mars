@@ -37,10 +37,15 @@ const REASONS: ReadonlyArray<[string, RegExp]> = [
   ['not allowed', /isn't allowed/],
 ];
 
+/** So many plain answers in a row mean that whatever is wrong stays wrong. */
+const PLAIN_IN_A_ROW = 4;
+
 /** Counts how answers of bots came about, and logs those that weren't the Rust bot's. */
 export class BotAnswers {
   /** How many plain answers there were for each reason. */
   private readonly plain = new WeakMap<IGame, Map<string, number>>();
+  private readonly plainInARow = new WeakMap<IPlayer, number>();
+  private readonly lost = new WeakSet<IGame>();
 
   /** An attempt failed. Gives the reason in a few words. */
   public failed(way: Way, error: unknown): string {
@@ -50,11 +55,12 @@ export class BotAnswers {
     return reason;
   }
 
-  /** The game has taken an answer after so many milliseconds. `reason`: of the last failure before it. */
-  public taken(way: Way, player: IPlayer, input: PlayerInput, ms: number, reason: string | undefined): void {
+  /** The game has taken an answer after so many milliseconds. `reason` and `error`: the last failure before it. */
+  public taken(way: Way, player: IPlayer, input: PlayerInput, ms: number, reason: string | undefined, error: unknown): void {
     metrics.answers.inc({way});
     metrics.seconds.observe(ms / 1000);
     if (way !== 'plain') {
+      this.plainInARow.delete(player);
       return;
     }
     const {game} = player;
@@ -62,5 +68,11 @@ export class BotAnswers {
     this.plain.set(game, counts.set(reason ?? 'other', (counts.get(reason ?? 'other') ?? 0) + 1));
     const all = Array.from(counts, ([why, count]) => `${why}: ${count}`).join(', ');
     console.error(`bot: plain answer to ${input.type} for ${player.id} of ${game.id}. In this game so far: ${all}`);
+    const inARow = (this.plainInARow.get(player) ?? 0) + 1;
+    this.plainInARow.set(player, inARow);
+    if (inARow >= PLAIN_IN_A_ROW && !this.lost.has(game)) {
+      this.lost.add(game);
+      console.error(`bot: !!!!!!!!!! A BOT ONLY PASSES in ${game.id}: its last ${inARow} answers were plain ones. Reason: ${reason ?? 'other'}`, error);
+    }
   }
 }
