@@ -47,13 +47,18 @@ function waitingBot(game: IGame): IPlayer | undefined {
   });
 }
 
-/** Among how many questions the time to think about one is shared, because people have to wait for the answers to all of them. */
-function shares(game: IGame): number {
+/**
+ * The most milliseconds to think about what a bot of `game` is asked now, when `ms` are the most for any question.
+ *
+ * So far it is the same for every kind of question and in every generation. Questions that people wait for together share the time.
+ */
+function timeToThink(game: IGame, ms: number): number {
   if (game.phase !== Phase.ACTION) {
     // All bots are asked at the same moment, such as for a card to draft
-    return game.players.filter((player) => player.isBot).length;
+    return ms / game.players.filter((player) => player.isBot).length;
   }
-  return game.players.every((player) => player.isBot || game.hasPassedThisActionPhase(player)) ? SHARES_AFTER_PEOPLE : 1;
+  const havePeoplePassed = game.players.every((player) => player.isBot || game.hasPassedThisActionPhase(player));
+  return havePeoplePassed ? ms / SHARES_AFTER_PEOPLE : ms;
 }
 
 /** Whether a bot may not move for now. A move would end an open vote about a rewind before people have voted. */
@@ -149,7 +154,7 @@ export class BotRunner {
     }
     const start = performance.now();
     const least = start + (game.phase === Phase.ACTION && game.activePlayer === player ? TURN_MS : OTHER_MS);
-    const end = start + this.thinking.ms / shares(game);
+    const end = start + timeToThink(game, this.thinking.ms);
     let reported = this.failures.has(game);
     let reason: string | undefined;
     let error: unknown;
