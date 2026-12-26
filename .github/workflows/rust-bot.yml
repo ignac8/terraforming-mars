@@ -1,0 +1,27 @@
+name: Rust bot
+
+# The normal tests compare the rules of the bot with those of the game too, in fewer games. They need no Rust.
+on:
+  push:
+    paths: ['rust/**', 'assets/bot/**', '.github/workflows/rust-bot.yml']
+  pull_request:
+    paths: ['rust/**', 'assets/bot/**', '.github/workflows/rust-bot.yml']
+
+jobs:
+  build-and-compare:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v5
+    - uses: actions/setup-node@v5
+      with:
+        node-version: 26
+    - run: rustup toolchain install
+      working-directory: rust
+    - run: cargo fmt --check && cargo test
+      working-directory: rust
+    - name: The wasm file is made from these sources
+      run: bash rust/build.sh "$RUNNER_TEMP/bot.wasm" && cmp "$RUNNER_TEMP/bot.wasm" assets/bot/bot.wasm
+    - run: npm ci
+    - run: npm run make:static
+    - run: npm run bot:prove
