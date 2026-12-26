@@ -3,7 +3,6 @@
 // fails: the server only warns then.
 import {spawnSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
 import {setPriority} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -25,11 +24,11 @@ class Different extends Error {
 
 /** What a script prints, line by line. */
 function run(script, ...settings) {
-  const tsx = createRequire(import.meta.url).resolve('tsx/cli');
-  const {status, stdout, stderr, error} = spawnSync(process.execPath, [tsx, join('rust', 'ts', script), ...settings],
+  // Not `npx tsx`: that is a process of its own, and ending it would leave this one running
+  const {status, stdout, stderr, error} = spawnSync(process.execPath, ['--import=tsx', join('rust', 'ts', script), ...settings],
     {cwd: root, encoding: 'utf8', maxBuffer: 1e8, timeout: Math.max(1, end - Date.now()), killSignal: 'SIGKILL'});
-  // Without a status something has ended it: this limit, or the computer when it has no more memory. tsx gives 128 and more for its own child.
-  if (status === null || status > 128 || Date.now() >= end) {
+  // Without a status something has ended it: this limit, or the computer when it has no more memory.
+  if (status === null || Date.now() >= end) {
     throw new NotCompared(`${script} was ended${Date.now() >= end ? ` after ${MINUTES} minutes` : ''}: ${error ?? stderr.slice(-300)}`);
   }
   const lines = stdout.split('\n').filter((line) => line !== '' && !/^Preload/.test(line));
