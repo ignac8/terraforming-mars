@@ -179,6 +179,18 @@ describe('BotRunner', () => {
     expect(new Set(names)).has.lengthOf(3);
   });
 
+  it('leaves the corporation of another bot alone in a random answer too', async () => {
+    const [/* game */, /* person */, [bot, other]] = await newGame(3, {expansions: {tournament: true}, initialDraftVariant: false});
+    const [taken, free] = bot.dealtCorporationCards;
+    bot.dealtCorporationCards = [taken, free];
+    other.pickedCorporationCard = taken;
+
+    for (let i = 0; i < 20; i++) {
+      const answer = fallbackAnswer(cast(bot.getWaitingFor(), SelectInitialCards), new View(bot, MIND));
+      expect(JSON.stringify(answer)).includes(`"${free.name}"`).and.does.not.include(`"${taken.name}"`);
+    }
+  });
+
   it('nobody gets the link, the hand or the seat of a bot while the game runs', async () => {
     const [game, person, [bot]] = await newGame(2);
 

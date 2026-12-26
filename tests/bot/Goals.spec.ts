@@ -54,6 +54,24 @@ describe('Goals', () => {
     });
   }
 
+  it('gives the same worth whatever it was asked before', () => {
+    const [game, player] = testGame(3);
+    const [space, other] = game.board.getAvailableSpacesOnLand(player);
+    const questions: ReadonlyArray<(goals: Goals) => number> = [
+      card(CardName.MINE),
+      card(CardName.RESEARCH),
+      (goals) => goals.production('megacredits', 1),
+      (goals) => goals.production('megacredits', 2),
+      (goals) => goals.rating(1),
+      (goals) => goals.rating(2),
+      (goals) => goals.tile(space, TileType.CITY),
+      (goals) => goals.tile(other, TileType.CITY),
+    ];
+    const goals = new Goals(new View(player, MIND));
+
+    expect(questions.map((ask) => ask(goals))).deep.eq(questions.map((ask) => ask(new Goals(new View(player, MIND)))));
+  });
+
   it('counts a step close to a milestone more', () => {
     const [game, player] = testGame(3, {boardName: BoardName.HELLAS});
     game.awards = [];
