@@ -160,6 +160,25 @@ describe('BotRunner', () => {
     expect(loaded?.getPlayerById(bot.id).getWaitingFor()).is.undefined;
   });
 
+  it('gives each bot another corporation, also when the server restarts while they choose', async () => {
+    const [game, person, bots] = await newGame(4, {expansions: {tournament: true}, initialDraftVariant: false});
+    await runBots(1);
+    const [picked, ...others] = bots.map((bot) => bot.pickedCorporationCard?.name).filter((name) => name !== undefined);
+    expect(picked).is.not.undefined;
+    expect(others).is.empty;
+    await game.save();
+    restart();
+
+    await request(ApiWaitingFor.INSTANCE, `/api/waitingfor?id=${person.id}&gameAge=0&undoCount=0`);
+    await runBots();
+
+    const loaded = await loader.getGame(game.id);
+    const names = bots.map((bot) => loaded?.getPlayerById(bot.id).pickedCorporationCard?.name);
+    expect(names).includes(picked);
+    expect(names).does.not.include(undefined);
+    expect(new Set(names)).has.lengthOf(3);
+  });
+
   it('nobody gets the link, the hand or the seat of a bot while the game runs', async () => {
     const [game, person, [bot]] = await newGame(2);
 

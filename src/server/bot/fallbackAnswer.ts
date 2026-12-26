@@ -1,5 +1,7 @@
 /* Taken from the random player of the wrybit fork of this repo (GPL-3.0), cut down to the questions of the base game. */
+import {IPlayer} from '@/server/IPlayer';
 import {PlayerInput} from '@/server/PlayerInput';
+import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
 import {AndOptions} from '@/server/inputs/AndOptions';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
@@ -42,6 +44,17 @@ export function enabledCards<T>(cards: ReadonlyArray<T>, enabled: ReadonlyArray<
   return cards.filter((_card, index) => enabled?.[index] !== false);
 }
 
+/**
+ * The corporations that a bot chooses from: those dealt to it that no other bot of the game has picked, or all when none is left.
+ *
+ * In tournament games everybody is dealt the same ones. What a person has picked is still a secret, so it doesn't count.
+ */
+export function freeCorporations(player: IPlayer): ReadonlyArray<ICorporationCard> {
+  const taken = player.opponents.filter((other) => other.isBot).map((other) => other.pickedCorporationCard?.name);
+  const free = player.dealtCorporationCards.filter((corporation) => !taken.includes(corporation.name));
+  return free.length > 0 ? free : player.dealtCorporationCards;
+}
+
 /** False when nothing can be chosen here, e.g. from standard projects that all cost too much. */
 function hasChoice(option: PlayerInput): boolean {
   if (option instanceof SelectCardToPlay) {
@@ -71,7 +84,7 @@ function loseProduction(input: SelectProductionToLose, view: View): InputRespons
 export function fallbackAnswer(input: PlayerInput, view: View): InputResponse {
   if (input instanceof SelectInitialCards) {
     // A corporation and no cards, which it can always pay for
-    const corporation = pickOne(view.player.dealtCorporationCards).name;
+    const corporation = pickOne(freeCorporations(view.player)).name;
     return {type: 'initialCards', responses: input.options.map((option) => ({type: 'card', cards: option === input.inputs.corp ? [corporation] : []}))};
   }
   if (input instanceof OrOptions) {

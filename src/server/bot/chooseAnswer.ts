@@ -20,7 +20,7 @@ import {SelectResource} from '@/server/inputs/SelectResource';
 import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
 import {asArray} from '@/common/utils/utils';
-import {enabledCards, PASS_TITLE} from './fallbackAnswer';
+import {enabledCards, freeCorporations, PASS_TITLE} from './fallbackAnswer';
 import {copyWithCorporation} from './copyPlayer';
 import {payFor, payForCard} from './payment';
 import {tileKindOf} from './tileKind';
@@ -77,7 +77,7 @@ export function weighCorporation(view: View, corporation: ICorporationCard): {sc
 
 function firstCards(input: SelectInitialCards, view: View): InputResponse {
   let best: {score: number, corporation: ICorporationCard, cards: Array<CardName>} | undefined;
-  for (const corporation of view.player.dealtCorporationCards) {
+  for (const corporation of freeCorporations(view.player)) {
     const found = weighCorporation(view, corporation);
     if (best === undefined || found.score > best.score) {
       best = {...found, corporation};

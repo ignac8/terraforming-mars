@@ -24,9 +24,14 @@ const LONGEST_RETRY_PAUSE_MS = 5 * 60_000;
 const MOST_FAILURES = 8;
 const FALLBACK_ANSWERS = 10;
 
-/** The bot that has to answer next. The question whether to draft another card after all is optional, so it never needs an answer. */
+/**
+ * The bot that has to answer next.
+ *
+ * The first player's turn comes first, so that it isn't always the same seat that picks its corporation before the
+ * other bots. The question whether to draft another card after all is optional, so it never needs an answer.
+ */
 function waitingBot(game: IGame): IPlayer | undefined {
-  return game.players.find((player) => {
+  return game.playersInGenerationOrder.find((player) => {
     const input = player.getWaitingFor();
     return player.isBot && input !== undefined && input.optional !== true;
   });

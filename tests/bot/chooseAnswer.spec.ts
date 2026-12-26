@@ -12,9 +12,11 @@ import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {newCard} from '@/server/createCard';
 import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
+import {SelectInitialCardsResponse} from '@/common/inputs/InputResponse';
 import {cast} from '@/common/utils/utils';
 import {TileType} from '@/common/TileType';
 import {Units} from '@/common/Units';
@@ -116,6 +118,27 @@ describe('chooseAnswer', () => {
     const cards = (name: CardName) => weighCorporation(new View(player, MIND), newCard(name) as ICorporationCard).cards;
     expect(cards(CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT)).is.empty;
     expect(cards(CardName.CREDICOR_TOURNAMENT)).is.not.empty;
+  });
+
+  it('takes the best corporation that no other bot has picked', () => {
+    const [/* game */, player, person, bot] = testGame(3, {expansions: {tournament: true}, skipInitialCardSelection: false, initialDraftVariant: false});
+    const input = cast(player.getWaitingFor(), SelectInitialCards);
+    const dealt = player.dealtCorporationCards;
+    const choose = () => {
+      const {responses} = chooseAnswer(input, player, MIND) as SelectInitialCardsResponse;
+      return dealt.find((corporation) => responses.some((one) => one.type === 'card' && one.cards.includes(corporation.name)));
+    };
+    const best = choose();
+    bot.isBot = true;
+
+    person.pickedCorporationCard = best;
+    expect(choose()).eq(best);
+
+    bot.pickedCorporationCard = best;
+    expect(choose()).is.not.eq(best);
+
+    player.dealtCorporationCards = dealt.filter((corporation) => corporation === best);
+    expect(choose()).eq(best);
   });
 
   it('keeps the metal that leads an award at the end of the game', () => {
