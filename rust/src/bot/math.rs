@@ -1,7 +1,10 @@
 //! Functions that give the same on every computer and as WebAssembly.
 //!
 //! Rust takes the `exp` of the system, and those differ in the last bit now and then, which could decide a tie between two moves. So `exp`
-//! here is fdlibm's (Sun Microsystems, 1993, freely usable).
+//! here is that of fdlibm, translated:
+//!
+//! > Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved.
+//! > Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved.
 
 fn high(x: f64) -> i32 {
     (x.to_bits() >> 32) as i32
