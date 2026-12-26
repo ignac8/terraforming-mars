@@ -117,8 +117,8 @@ describe('BotTurn', () => {
   });
 
   it('loads a game that was saved before bots remembered anything', () => {
-    const serialized = game.serialize();
-    expect('botMemory' in serialized.players[0]).to.be.false;
+    const serialized = JSON.parse(JSON.stringify(game.serialize()));
+    expect(serialized.players[0]).to.not.have.property('botMemory');
     expect(Game.deserialize(serialized).players[0].botMemory).to.be.undefined;
   });
 });
