@@ -1178,6 +1178,8 @@
   "The server has restarted. Click OK to refresh this page.": "Serwer został uruchomiony ponownie. Kliknij OK, aby odświeżyć tę stronę.",
   "This game was rewound. Click OK to refresh this page.": "Ta gra została cofnięta. Kliknij OK, aby odświeżyć tę stronę.",
   "This page is out of date. Click OK to refresh it.": "Ta strona jest nieaktualna. Kliknij OK, aby ją odświeżyć.",
+  "The first person to open a player link receives a password. From then on, only the player with that password can use that player page.": "Pierwsza osoba, która otworzy link gracza, dostaje hasło. Od tej chwili tylko gracz z tym hasłem może korzystać z tej strony gracza.",
+  "player passwords": "hasła graczy",
   "Bots:": "Boty:",
   "At least one player must be a person.": "Co najmniej jeden gracz musi być człowiekiem.",
   "Bots are not available right now. The game has changed, and they have to learn that first.": "Boty są teraz niedostępne. Gra się zmieniła i najpierw muszą się tego nauczyć.",
