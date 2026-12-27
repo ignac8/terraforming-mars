@@ -929,8 +929,9 @@ export class Game implements IGame, Logger {
     this.generation++;
     this.log('Generation ${0}', (b) => b.forNewGeneration().number(this.generation));
 
-    if (this.automaHooks?.marsBot.isInstantWin()) {
-      this.log('MarsBot wins! (Generation limit reached)');
+    const marsBot = this.automaHooks?.marsBot;
+    if (marsBot?.isInstantWin()) {
+      this.log('${0} wins! (Generation limit reached)', (b) => b.player(marsBot.player));
       this.gotoEndGame();
       return;
     }

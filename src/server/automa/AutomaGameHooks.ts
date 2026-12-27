@@ -71,7 +71,7 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.game.log('MarsBot spends 5 floaters for an extra card');
+    this.game.log('${0} spends 5:cr:floater: for an extra card', (b) => b.player(this.marsBot.player));
   }
 
   // ---- Global parameter bonuses ----
@@ -87,9 +87,9 @@ export class AutomaGameHooks {
     }
     if (!this.marsBot.bonusMcBlocked) {
       this.marsBot.gainMc(2);
-      this.game.log('MarsBot gains 2 M€ (card bonus)');
+      this.game.log('${0} gains 2:r:mc: (card bonus)', (b) => b.player(this.marsBot.player));
     } else {
-      this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
+      this.game.log('${0} gains no M€ for the card bonus (Government Intervention)', (b) => b.player(this.marsBot.player));
     }
     return true;
   }
@@ -123,7 +123,7 @@ export class AutomaGameHooks {
       return false;
     }
     this.marsBot.gainMc(2);
-    this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
+    this.game.log('${0} gains 2:r:mc: (temperature heat bonus)', (b) => b.player(this.marsBot.player));
     return true;
   }
 
@@ -143,7 +143,7 @@ export class AutomaGameHooks {
   /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
   public handleUnresolvableTerraformingBonus(player: IPlayer): void {
     if (player.isMarsBot) {
-      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
+      this.game.log('${0} cannot resolve the terraforming bonus, Failed Action', (b) => b.player(this.marsBot.player));
       this.marsBot.turnResolver.failedAction();
     }
   }

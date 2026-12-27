@@ -301,7 +301,7 @@ export class MarsBotTurnResolver {
   private gainFloaters(count: number): void {
     if (this.marsBot.game.gameOptions.expansions.venus) {
       this.marsBot.addFloaters(count);
-      this.marsBot.game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
+      this.marsBot.game.log('${0} gains ${1}:cr:floater:', (b) => b.player(this.marsBot.player).number(count));
     }
   }
 
