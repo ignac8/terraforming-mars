@@ -403,9 +403,9 @@ export class MarsBot implements IMarsBot {
     // A colony cube costs 5 M€ and builds a colony (rulebook C, p.14)
     if (this.colonyCubePositions.delete(MarsBotCorpTrackCubes.key(trackIndex, position))) {
       const lost = this.loseMc(5);
-      this.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(lost));
+      this.game.log('${0} loses ${1}:r:mc: for its colony cube', (b) => b.player(this.player).number(lost));
       if (!this.maybePlaceRandomColony()) {
-        this.game.log('MarsBot: no colony tile to build on, Failed Action');
+        this.game.log('${0}: no colony tile to build on, Failed Action', (b) => b.player(this.player));
         this.turnResolver.failedAction();
       }
     }
@@ -415,7 +415,7 @@ export class MarsBot implements IMarsBot {
     if (this.game.gameOptions.expansions.colonies && colonies.getFleetSize() === 1 &&
         trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === 9) {
       colonies.increaseFleetSize();
-      this.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
+      this.game.log('${0} unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation', (b) => b.player(this.player));
     }
   }
 
