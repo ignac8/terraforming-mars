@@ -6,8 +6,8 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {Phase} from '@/common/Phase';
 import {definedOrThrow, toName} from '@/common/utils/utils';
-import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -120,7 +120,7 @@ describe('MarsBot', () => {
   });
 
   it('restores what it saved', () => {
-    const saved: SerializedAutomaState = {
+    const saved: SerializedMarsBot = {
       trackPositions: [1, 2, 3, 4, 5, 6, 7],
       trackRegressedPositions: [[2], [], [], [], [], [], [8, 9]],
       megacredits: 12,
@@ -137,13 +137,17 @@ describe('MarsBot', () => {
       neuralInstanceSpaceId: '36',
       shippingBoard: {[ColonyName.LUNA]: 3},
       temperatureRaises: 4,
+      corpId: CardName.HELION,
+      triggeredCubePositions: ['0:3'],
       vpByGeneration: [20, 24],
+      beforeActionPhasePending: true,
+      colonyCubePositions: ['0:5'],
+      firstTurnCheckedGeneration: 5,
     };
     const [game] = testGame(1, {automa: true});
     const random = game.rng.serialize();
-    const marsBot = new MarsBot(game, THARSIS_MARSBOT_BOARD, /* restoring= */ true);
 
-    marsBot.restoreState(saved);
+    const marsBot = MarsBot.deserialize(saved, game, THARSIS_MARSBOT_BOARD);
 
     expect(marsBot.serialize()).deep.eq(saved);
     // A loaded game goes on with the random numbers it was saved with.
@@ -495,6 +499,49 @@ describe('MarsBot', () => {
     });
   }
 
+  it('builds for a colony cube only the first time the track reaches it', () => {
+    const marsBot = newMarsBot({expansions: {colonies: true}});
+    marsBot.colonyCubePositions = new Set(['4:8']);
+    setTrack(marsBot, Tag.POWER, 7);
+    marsBot.advanceTrack(4);
+    const before = botColonyCount(marsBot);
+    marsBot.marsBotBoard.tracks[4].regress();
+
+    marsBot.advanceTrack(4);
+
+    expect(botColonyCount(marsBot)).eq(before);
+  });
+
+  // Energy is track 4 on Tharsis
+  for (const run of [
+    {
+      colonies: true,
+      fleetSize: 1,
+      expected: {
+        shippingBoard: {[ColonyName.LUNA]: 2},
+        trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}, {trackIndex: 4, position: 9, cubeType: 'white'}],
+      },
+    },
+    {
+      colonies: true,
+      fleetSize: 2,
+      expected: {shippingBoard: {[ColonyName.LUNA]: 2}, trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}]},
+    },
+    {colonies: false, fleetSize: 1, expected: {shippingBoard: undefined, trackCubes: undefined}},
+  ] as const) {
+    it("sends the client MarsBot's Colonies pieces, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: {colonies: run.colonies}});
+      marsBot.player.colonies.setFleetSize(run.fleetSize);
+      if (run.colonies) {
+        marsBot.shippingBoard.add(ColonyName.LUNA, 2);
+        marsBot.colonyCubePositions = new Set(['4:8']);
+      }
+
+      const model = marsBot.toModel();
+
+      expect({shippingBoard: model.shippingBoard, trackCubes: model.trackCubes}).deep.eq(run.expected);
+    });
+  }
   for (const run of [
     {difficulty: 'easy', expected: 3},
     {difficulty: 'normal', expected: 5},
@@ -552,50 +599,6 @@ describe('MarsBot', () => {
     });
   }
 
-  it('builds for a colony cube only the first time the track reaches it', () => {
-    const marsBot = newMarsBot({expansions: {colonies: true}});
-    marsBot.colonyCubePositions = new Set(['4:8']);
-    setTrack(marsBot, Tag.POWER, 7);
-    marsBot.advanceTrack(4);
-    const before = botColonyCount(marsBot);
-    marsBot.marsBotBoard.tracks[4].regress();
-
-    marsBot.advanceTrack(4);
-
-    expect(botColonyCount(marsBot)).eq(before);
-  });
-
-  // Energy is track 4 on Tharsis
-  for (const run of [
-    {
-      colonies: true,
-      fleetSize: 1,
-      expected: {
-        shippingBoard: {[ColonyName.LUNA]: 2},
-        trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}, {trackIndex: 4, position: 9, cubeType: 'white'}],
-      },
-    },
-    {
-      colonies: true,
-      fleetSize: 2,
-      expected: {shippingBoard: {[ColonyName.LUNA]: 2}, trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}]},
-    },
-    {colonies: false, fleetSize: 1, expected: {shippingBoard: undefined, trackCubes: undefined}},
-  ] as const) {
-    it("sends the client MarsBot's Colonies pieces, " + JSON.stringify(run), () => {
-      const marsBot = newMarsBot({expansions: {colonies: run.colonies}});
-      marsBot.player.colonies.setFleetSize(run.fleetSize);
-      if (run.colonies) {
-        marsBot.shippingBoard.add(ColonyName.LUNA, 2);
-        marsBot.colonyCubePositions = new Set(['4:8']);
-      }
-
-      const model = marsBot.toModel();
-
-      expect({shippingBoard: model.shippingBoard, trackCubes: model.trackCubes}).deep.eq(run.expected);
-    });
-  }
-
   it('claims no second milestone on the first turn when reloaded in the middle of a generation', () => {
     const marsBot = newMarsBot({automaDifficulty: 'hard'});
     const game = marsBot.game;
@@ -609,8 +612,7 @@ describe('MarsBot', () => {
     game.playerIsFinishedTakingActions = () => {};
     marsBot.takeTurn();
     expect(game.claimedMilestones).has.length(2);
-    const reloaded = new MarsBot(game, THARSIS_MARSBOT_BOARD, /* restoring= */ true);
-    reloaded.restoreState(marsBot.serialize());
+    const reloaded = MarsBot.deserialize(marsBot.serialize(), game, THARSIS_MARSBOT_BOARD);
 
     reloaded.takeTurn();
 
