@@ -40,7 +40,7 @@ export function defaultCreateGameModel(): CreateGameModel {
     bannedCards: [],
     includedCards: [],
     boards: [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM],
-    cardRebalance: 3,
+    cardRebalance: 0,
     seed: Math.random(),
     seededGame: false,
     solarPhaseOption: false,
