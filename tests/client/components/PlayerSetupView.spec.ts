@@ -37,4 +37,22 @@ describe('PlayerSetupView', () => {
       }).deep.eq(run.expected);
     });
   }
+
+  for (const run of [
+    {automa: false, expected: true},
+    {automa: true, expected: false},
+  ] as const) {
+    it('shows the turn order, but not against MarsBot, ' + JSON.stringify(run), () => {
+      const game = fakeGameModel();
+      game.gameOptions.automa = run.automa;
+      const wrapper = shallowMount(PlayerSetupView, {
+        ...globalConfig,
+        props: {
+          playerView: fakePlayerViewModel({game, players: [fakePublicPlayerModel(), fakePublicPlayerModel()]}),
+          tileView: 'show',
+        },
+      });
+      expect(wrapper.find('.player-home-block--turnorder').exists()).eq(run.expected);
+    });
+  }
 });
