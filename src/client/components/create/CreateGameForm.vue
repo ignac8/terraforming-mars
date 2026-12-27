@@ -468,7 +468,7 @@
             <div class="create-game-page-column">
               <h4 v-i18n>Players</h4>
               <p v-if="validationErrors.botsCannotPlay !== ''" class="create-game-bots-problem" data-test="bots-problem" v-i18n>{{ validationErrors.botsCannotPlay }}</p>
-              <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-problem" data-test="bots-have-to-learn" v-i18n>The game has been updated. Bots do not know everything new yet and may play badly in places.</p>
+              <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-note" data-test="bots-have-to-learn" v-i18n>The game has been updated. Bots do not know everything new yet and may play badly in places.</p>
             </div>
             <div class="container">
               <div class="columns">
