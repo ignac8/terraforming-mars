@@ -215,7 +215,7 @@ describe('ServerModel', () => {
     {showVP: 'none', phase: Phase.ACTION, expected: {total: 0, vpByGeneration: []}},
     {showVP: 'none', phase: Phase.END, expected: {total: 22, vpByGeneration: [20]}},
   ] as const) {
-    it('sends MarsBot's VP ' + JSON.stringify(run), () => {
+    it("sends MarsBot's VP " + JSON.stringify(run), () => {
       [game, player] = testGame(1, {automa: true, showVP: run.showVP});
       const marsBot = game.automaHooks!.marsBot;
       marsBot.megacredits = 17; // 2 VP
