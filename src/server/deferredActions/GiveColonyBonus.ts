@@ -25,6 +25,10 @@ export class GiveColonyBonus extends DeferredAction {
 
     for (const playerId of this.colony.colonies) {
       if (!this.selfish) {
+        // MarsBot takes its own bonus (rulebook C, p.5)
+        if (this.player.game.automaHooks?.handleColonyBonus(this.colony, playerId) === true) {
+          continue;
+        }
         // Normal behavior; colony owners get their bonuses.
         this.waitingFor.add(playerId);
         this.playersWithBonuses.add(playerId);
@@ -33,6 +37,12 @@ export class GiveColonyBonus extends DeferredAction {
         this.waitingFor.add(this.player.id);
         this.playersWithBonuses.add(this.player.id);
       }
+    }
+
+    if (this.playersWithBonuses.size === 0) {
+      // Every colony here is MarsBot's and was handled above, so there is nobody left to wait for
+      this.cb(undefined);
+      return undefined;
     }
 
     for (const playerId of this.waitingFor.keys()) {
