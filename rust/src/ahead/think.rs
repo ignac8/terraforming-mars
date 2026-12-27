@@ -16,8 +16,21 @@ use crate::state::*;
 fn worth(g: &Game, p: P) -> f64 {
     /// The lead with a chance of 73%.
     const LEAD: f64 = 8.0;
-    let ahead = (g.points(p) - g.others(p).map(|other| g.points(other)).max().unwrap_or(0)) as f64;
-    1.0 / (1.0 + (-ahead / LEAD).exp())
+    1.0 / (1.0 + (-lead(g, p) / LEAD).exp())
+}
+
+/// What decides the place of a player: the points, and the M€ among players with the same points.
+fn standing(g: &Game, p: P) -> (i16, i16) {
+    (g.points(p), g.players[p].stock[MONEY])
+}
+
+/// How many points a player is ahead of the best other one. The M€ decide a tie, so there they are worth up to half a point. Otherwise they are worth next to
+/// nothing, but enough to be kept where nothing else depends on the answer.
+fn lead(g: &Game, p: P) -> f64 {
+    let (points, money) = standing(g, p);
+    let (best, most) = g.others(p).map(|other| standing(g, other)).max().unwrap_or((0, 0));
+    let richer = (money - most) as f64;
+    (points - best) as f64 + if points == best { 0.5 } else { 0.01 } * richer / (richer.abs() + 10.0)
 }
 
 /// What is noted of a game that is over, to tell people what an answer changes: the points by kind as in `Game::points_by_kind`, and then these.
@@ -38,10 +51,8 @@ fn facts(g: &Game, p: P) -> Facts {
     let mut found = [0.0; fact::COUNT];
     let kinds = g.points_by_kind(p);
     found.iter_mut().zip(kinds).for_each(|(fact, points)| *fact = points as f64);
-    let own = kinds.iter().sum::<i16>();
-    let others = || g.others(p).map(|other| g.points(other));
-    found[fact::OPPONENT] = others().max().unwrap_or(0) as f64;
-    found[fact::PLACE] = 1.0 + others().filter(|&points| points > own).count() as f64;
+    found[fact::OPPONENT] = g.others(p).map(|other| g.points(other)).max().unwrap_or(0) as f64;
+    found[fact::PLACE] = 1.0 + g.others(p).filter(|&other| standing(g, other) > standing(g, p)).count() as f64;
     found[fact::GENERATIONS] = g.generation as f64;
     found[fact::INCOME] = g.players[p].production[MONEY] as f64;
     found

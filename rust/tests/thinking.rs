@@ -5,6 +5,8 @@ use std::cell::Cell;
 use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together, why};
 use tm::bot::Bot;
 use tm::bot::learned::MIND;
+use tm::def::{MONEY, Place};
+use tm::jobs::{Answer, Waiting};
 use tm::recall::Recall;
 use tm::rng::Rng;
 use tm::state::*;
@@ -211,4 +213,36 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
 fn a_memory_with_packs_for_four_players_is_still_read() {
     let memory = "3,1,2,100,50|1,2|3|4|5|6|7|8|9";
     assert_eq!(Recall::parse(memory).describe(), memory.to_string() + "|");
+}
+
+/// The last greeneries go where the game ends best: nobody can do better by putting one elsewhere.
+#[test]
+fn the_last_greenery_goes_to_the_best_place() {
+    // Points ahead, and the M€ where the points are the same
+    let end = |mut game: Game, me: P, answer: &Answer| {
+        let mut bot = Bot::new(&MIND, u8::MAX);
+        game.answer(me, answer).ok()?;
+        while let Some(p) = game.next_player() {
+            let answer = bot.answer(&game, p).unwrap();
+            game.answer(p, &answer).unwrap();
+        }
+        let standing = |p: P| (game.points(p), game.players[p].stock[MONEY]);
+        let best = game.others(me).map(standing).max().unwrap();
+        Some((standing(me).0 - best.0, if standing(me).0 == best.0 { standing(me).1 - best.1 } else { 0 }))
+    };
+    let (mut count, mut better) = (0, 0);
+    games(60, |game, p, bot| {
+        if game.waiting[p] != Waiting::FinalGreenery {
+            return;
+        }
+        let (thought, _) = thought(game, p, bot, &Plan::USUAL, usize::MAX);
+        let ends = |answer: &Answer| end(*game, p, answer);
+        let chosen = ends(&thought.tried[thought.chosen].answer);
+        let places = game.spaces_for(p, Place::Greenery, None);
+        assert_eq!(thought.tried.len(), places.count_ones() as usize + 1);
+        assert_eq!(chosen, thought.tried.iter().map(|one| ends(&one.answer)).max().unwrap());
+        count += 1;
+        better += (chosen > ends(&thought.tried[0].answer)) as usize;
+    });
+    assert!(count > 20 && better > 0, "{count} {better}");
 }

@@ -82,6 +82,12 @@ pub fn ideas(bot: &Bot, g: &Game, p: P, most: usize) -> Result<Vec<Answer>, NoAn
                 add(last);
             }
         }
+        (Waiting::FinalGreenery, _) => {
+            // Little is left to play, so there is time for all of them
+            bits(g.spaces_for(p, Place::Greenery, None)).for_each(|space| add(Answer::Space(space)));
+            add(Answer::NoGreenery);
+            return Ok(found);
+        }
         (Waiting::Question(place), _) => {
             let question = &g.questions[place as usize];
             match (question.ask, own) {
