@@ -2,11 +2,10 @@ import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {Resource} from '@/common/Resource';
 import {IGame} from '@/server/IGame';
-import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
-import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
@@ -110,11 +109,6 @@ export class AutomaGameHooks {
 
   // ---- Game end ----
 
-  /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
-  public lastSoloGeneration(): number {
-    return this.marsBot.maxGeneration;
-  }
-
   /** True once Mars is terraformed or the generation limit is reached. */
   public isGameOver(): boolean {
     return this.marsBot.isInstantWin() || this.game.marsIsTerraformed();
@@ -171,19 +165,9 @@ export class AutomaGameHooks {
     player.production.add(Resource.MEGACREDITS, -excess, {log: true});
   }
 
-  // ---- Client model ----
+  // ---- Save ----
 
-  public toModel(): MarsBotModel {
-    return this.marsBot.toModel();
-  }
-
-  // ---- Save and restore ----
-
-  public serialize(): SerializedAutomaState {
+  public serialize(): SerializedMarsBot {
     return this.marsBot.serialize();
-  }
-
-  public restoreState(state: SerializedAutomaState): void {
-    this.marsBot.restoreState(state);
   }
 }
