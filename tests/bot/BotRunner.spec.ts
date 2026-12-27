@@ -33,6 +33,7 @@ import {NewGameConfig} from '@/common/game/NewGameConfig';
 import {statusCode} from '@/common/http/statusCode';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {Phase} from '@/common/Phase';
+import {Timer} from '@/common/Timer';
 import {cast} from '@/common/utils/utils';
 import {testGame, TestGameOptions} from '../TestGame';
 import {setOxygenLevel, setTemperature} from '../TestingUtils';
@@ -175,7 +176,7 @@ describe('BotRunner', () => {
 
       expect(game.generation).greaterThan(5);
       expect(bots.every((bot) => bot.playedCards.length > 5)).is.true;
-      expect(bots.every((bot) => bot.timer.getElapsed() === 0)).is.true;
+      expect(bots.every((bot) => bot.timer.getElapsed() > 0)).is.true;
       expect(scheduled).is.empty;
     }).timeout(30000);
   }
@@ -191,7 +192,6 @@ describe('BotRunner', () => {
     {players: {handicap: 5}},
     {players: {handicap: -5}},
     {players: {beginner: true}, initialDraft: true},
-    {escapeVelocity: {thresholdMinutes: 1, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 1, penaltyVPPerPeriod: 1}},
     {startingCorporations: 1},
     {startingCorporations: 3, bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.CREDICOR]},
     {startingCorporations: 4, initialDraft: true},
@@ -721,6 +721,47 @@ describe('BotRunner', () => {
 
     expect(person.getWaitingFor()).is.not.undefined;
     expect(person.timer.getElapsed() - before).is.lessThan(400);
+  });
+
+  it('counts for a bot what it waits and thinks, and not what others do, while all draft', async () => {
+    const [game, person, [bot]] = await newGame(2, {initialDraftVariant: true});
+    const clock = new FakeClock();
+    clock.millis = Date.now();
+    game.players.forEach((player) => player.timer = Timer.newInstance(clock));
+    // Clocks start with the second card
+    await answer(person);
+    await runBots(1);
+    botRunner.rustBot = {answer: (question) => {
+      clock.millis += 2_000;
+      return rustBot.answer(question);
+    }};
+    botRunner.pause = async () => void (clock.millis += 100);
+
+    await runBots();
+    clock.millis += 60_000;
+
+    expect(bot.timer.getElapsed()).eq(2_100);
+    expect(person.timer.getElapsed()).eq(62_100);
+  });
+
+  it('counts none of the time without a server for the clock of a bot', async () => {
+    const [game, person, [bot]] = await newGame(2, {draftVariant: false});
+    while (game.phase !== Phase.ACTION) {
+      await answer(person);
+      await runBots();
+    }
+    while (person.getWaitingFor() !== undefined) {
+      await answer(person);
+    }
+    const saved = structuredClone(game.serialize());
+    const {sumElapsed} = bot.timer.serialize();
+    Reflect.set(Timer, 'lastStoppedAt', 0);
+    saved.players.forEach((player) => player.timer.lastStoppedAt = Date.now() - 3_600_000);
+
+    const loaded = Game.deserialize(saved).getPlayerById(bot.id);
+
+    expect(loaded.timer.serialize().running).is.true;
+    expect(loaded.timer.getElapsed() - sumElapsed).is.lessThan(1000);
   });
 
   it('tries again later, with a longer pause each time, when the game takes no answer', async () => {
