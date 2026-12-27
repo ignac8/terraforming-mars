@@ -110,7 +110,7 @@ describe('AutomaGameSetup', () => {
       game.milestones = run.goal === 'Pioneer' ? [new Pioneer()] : [];
       game.awards = run.goal === 'Constructor' ? [new Constructor()] : [];
 
-      const marsBot = AutomaGameSetup.setup(game, game.marsBotPlayer!, false).marsBot;
+      const marsBot = AutomaGameSetup.setup(game, game.marsBotPlayer!).marsBot;
 
       expect(Array.from(marsBot.colonyCubePositions)).deep.eq(run.expected);
     });
