@@ -385,7 +385,7 @@ describe('ApiCreateGame', () => {
     const config = newGameConfigForTest();
     const unsupported: Partial<NewGameConfig> = {
       boards: [BoardName.AMAZONIS_PLANITIA, BoardName.ARABIA_TERRA],
-      expansions: {...config.expansions, venus: true, turmoil: true},
+      expansions: {...config.expansions, turmoil: true},
       solarPhaseOption: true,
       altVenusBoard: true,
       politicalAgendasExtension: 'Chairman',
@@ -412,6 +412,29 @@ describe('ApiCreateGame', () => {
 
     const {expansions, twoCorpsVariant} = (await createdGame()).gameOptions;
     expect({prelude: expansions.prelude, prelude2: expansions.prelude2, twoCorpsVariant}).deep.eq({prelude: true, prelude2: true, twoCorpsVariant: true});
+  });
+
+  it('keeps Colonies in a MarsBot game', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({...config, automa: true, expansions: {...config.expansions, colonies: true}});
+
+    expect((await createdGame()).colonies).has.length(5);
+  });
+
+  it('creates a MarsBot game with Venus Next, without World Government, the alternate board or mandatory Venus', async () => {
+    const config = newGameConfigForTest();
+    await postConfig({
+      ...config,
+      automa: true,
+      expansions: {...config.expansions, venus: true},
+      solarPhaseOption: true,
+      altVenusBoard: true,
+      requiresVenusTrackCompletion: true,
+    });
+
+    const {expansions, solarPhaseOption, altVenusBoard, requiresVenusTrackCompletion} = (await createdGame()).gameOptions;
+    const actual = {venus: expansions.venus, solarPhaseOption, altVenusBoard, requiresVenusTrackCompletion};
+    expect(actual).deep.eq({venus: true, solarPhaseOption: false, altVenusBoard: false, requiresVenusTrackCompletion: false});
   });
 
   it('draws the board of a MarsBot game from the chosen ones MarsBot can play', async () => {
@@ -485,6 +508,18 @@ describe('ApiCreateGame', () => {
       });
 
       expect(res.statusCode).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {automa: true, automaColonyVP: true, expected: true},
+    {automa: true, automaColonyVP: undefined, expected: false},
+    {automa: false, automaColonyVP: true, expected: false},
+  ] as const) {
+    it("scores MarsBot's leftover resources only when asked to, " + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: run.automa, automaColonyVP: run.automaColonyVP});
+
+      expect((await createdGame()).gameOptions.automaColonyVP).eq(run.expected);
     });
   }
 
