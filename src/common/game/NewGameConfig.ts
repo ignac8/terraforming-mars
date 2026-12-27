@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import {BoardName} from '../boards/BoardName';
 import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
@@ -93,5 +94,11 @@ export type NewGameConfig = {
   customMA?: CustomMA;
   automa?: boolean;
   automaCorpOption?: boolean;
+  automaFinalGreeneryNoCorpEffects?: boolean;
+  automaColonyVP?: boolean;
+  automaTurmoilTRReduction?: 7 | 10;
+  automaTurmoilSetupDelegates?: 0 | 1 | 2;
+  automaDifficulty?: DifficultyLevel;
+  automaNoGenerationLimit?: boolean;
   experiment?: ExperimentOptions;
 }
