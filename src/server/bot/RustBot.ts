@@ -1,6 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {extname, join} from 'node:path';
 import {Worker} from 'node:worker_threads';
+import {BotAnswers} from './BotAnswers';
 import {Reply, Shared, Task} from './botThread';
 
 /** Thinking stops by itself. A thread gets so much longer for everything else before it counts as stuck. */
@@ -58,8 +59,15 @@ export class RustBot {
   private readonly thoughts: Array<Thought> = [];
   private compiled: Promise<WebAssembly.Module> | undefined;
 
-  /** `count`: the number of threads. `file`: the bot as WebAssembly. */
-  constructor(count = 1, private readonly file = join('assets', 'bot', 'bot.wasm'), private readonly graceMs = GRACE_MS) {
+  /**
+   * `count`: the number of threads. `file`: the bot as WebAssembly.
+   * `onFault`: gets to know what goes wrong in a thread when the question has its answer from another one.
+   */
+  constructor(
+    count = 1,
+    private readonly file = join('assets', 'bot', 'bot.wasm'),
+    private readonly graceMs = GRACE_MS,
+    private readonly onFault: (error: Error) => void = BotAnswers.threadFailed) {
     this.threads = Array.from({length: count}, () => ({isLeaving: false}));
   }
 
@@ -192,7 +200,11 @@ export class RustBot {
   private fail(thread: Thread, error: Error): void {
     const {thought} = thread;
     this.close(thread);
-    if (thought !== undefined && !this.threads.some((other) => other.thought === thought)) {
+    const isLast = thought !== undefined && this.thoughts.includes(thought) && !this.threads.some((other) => other.thought === thought);
+    if (!isLast || thought.spare !== undefined) {
+      this.onFault(error);
+    }
+    if (isLast) {
       const {spare} = thought;
       this.settle(thought, () => spare === undefined ? thought.reject(error) : thought.resolve(spare));
     }

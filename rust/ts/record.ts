@@ -26,6 +26,7 @@ import {SeededRandom, StrongRandom} from '@/common/utils/Random';
 import {TileType} from '@/common/TileType';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {printedCardName} from '@/common/cards/CardRebalance';
+import {GameCards} from '@/server/GameCards';
 import {Game} from '@/server/Game';
 import {applyTournamentPreset, DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
 import {AndOptions} from '@/server/inputs/AndOptions';
@@ -643,6 +644,9 @@ function play(number: number) {
   options.boardName = BOARDS[board];
   options.cardRebalance = rebalance as any;
   options.undoOption = false;
+  // Cards that are new in the game. The bot does without them, and everything else should still be the same
+  const deck = new GameCards(options);
+  options.bannedCards = [...deck.getProjectCards(), ...deck.getCorporationCards()].map((card) => card.name).filter((name) => !ids.has(name));
   const first = dice.below(count);
   const strong = dice.chance(0.3);
   const words = [0, 1, 2, 3].map(() => dice.below(4294967296));

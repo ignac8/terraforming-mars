@@ -16,7 +16,7 @@ const metrics = {
   }),
   failures: new prometheus.Counter({
     name: 'bot_failures',
-    help: 'Attempts to answer that failed.',
+    help: 'Attempts to answer that failed. The way "thread": something went wrong in one thread, but another one had the answer.',
     labelNames: ['way', 'reason'] as const,
     registers: [prometheus.register],
   }),
@@ -49,14 +49,30 @@ export class BotAnswers {
   private readonly plain = new WeakMap<IGame, Map<string, number>>();
   private readonly plainInARow = new WeakMap<IPlayer, number>();
   private readonly lost = new WeakSet<IGame>();
+  /** What has gone wrong in single threads since the server started. */
+  private static readonly threadReasons = new Set<string>();
+
+  private static reasonOf(error: unknown): string {
+    const text = String(error);
+    return REASONS.find(([, pattern]) => pattern.test(text))?.[0] ?? 'other';
+  }
+
+  /** Something went wrong in a thread, but the question has its answer from another one. Logged once for each reason. */
+  public static threadFailed(this: void, error: Error): void {
+    const reason = BotAnswers.reasonOf(error);
+    metrics.failures.inc({way: 'thread', reason});
+    if (!BotAnswers.threadReasons.has(reason)) {
+      BotAnswers.threadReasons.add(reason);
+      console.error('bot: something went wrong in one of its threads, the others go on. More of the same only counts in bot_failures', error);
+    }
+  }
 
   /** An attempt failed. Gives the reason in a few words. */
   public failed(way: Way, error: unknown): string {
-    const text = String(error);
-    const reason = REASONS.find(([, pattern]) => pattern.test(text))?.[0] ?? 'other';
+    const reason = BotAnswers.reasonOf(error);
     metrics.failures.inc({way, reason});
     if (reason === CHANGED) {
-      BotRules.INSTANCE.changed(text);
+      BotRules.INSTANCE.changed(String(error));
     }
     return reason;
   }

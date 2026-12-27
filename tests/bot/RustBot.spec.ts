@@ -50,13 +50,18 @@ describe('RustBot', () => {
     await first;
   });
 
-  for (const file of ['firstCrashes', 'firstEndless'] as const) {
+  for (const {file, expected} of [
+    {file: 'firstCrashes', expected: 'RuntimeError: unreachable: pass'},
+    {file: 'firstEndless', expected: 'the bot is stuck'},
+  ] as const) {
     it('the other threads answer when something goes wrong in one: ' + file, async () => {
-      bot = new RustBot(3, files[file], 300);
+      const faults: Array<string> = [];
+      bot = new RustBot(3, files[file], 300, (error) => faults.push(error.message));
       for (let i = 0; i < 5; i++) {
         expect(await bot.answer({...QUESTION, ms: 5000})).eq('pass');
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      expect(faults).includes(expected);
     });
   }
 
