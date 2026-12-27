@@ -1,0 +1,66 @@
+import {mount} from '@vue/test-utils';
+import {expect} from 'chai';
+import {globalConfig} from '../getLocalVue';
+import {fakeGameModel, fakePublicPlayerModel, fakeViewModel} from '../testHelpers';
+import BotThoughts from '@/client/components/replay/BotThoughts.vue';
+import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
+import {BotThought} from '@/common/bot/BotThought';
+import {CardName} from '@/common/cards/CardName';
+import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
+
+const view = fakeViewModel({players: [fakePublicPlayerModel({color: 'red', name: 'Robot'})], game: fakeGameModel()});
+
+const mohole: BotThought = {
+  ended: 'time', games: 340, tried: 7,
+  moves: [
+    {kind: 'play', cards: [CardName.MOHOLE_AREA], paid: {megacredits: 18, steel: 1}, odds: [41.2, 71.3, 1.6, 50, 0, 0]},
+    {kind: 'pass', odds: [38, 69, 1.71, 50, 3.2, 1.1]},
+  ],
+  apart: {cards: -1.2, rating: 3.1},
+  card: {worth: 31, price: 20, parts: {production: 28}},
+};
+
+describe('BotThoughts', () => {
+  it('shows the moves and what speaks for the first one', () => {
+    const text = mount(BotThoughts, {...globalConfig, props: {viewModel: view, thoughts: [{color: 'red', thought: mohole}]}}).text();
+    for (const words of [
+      'Robot', 'Play Mohole Area for 18 M€, Steel: 1', '41.2%', 'Moves tried: 7. Imagined games: 340. It stopped because the time ran out.',
+      'Lead over the closest other move: 3.2 ± 1.1 percentage points. That is more than luck.', 'points from terraforming: +3.1; points from cards: -1.2',
+      'Mohole Area is worth 31 M€ to the bot and costs 20 M€. Largest parts in M€: production: +28.',
+    ]) {
+      expect(text).includes(words);
+    }
+  });
+
+  for (const run of [
+    {ahead: 3, error: 1, apart: undefined, expected: ['more than luck', 'Nothing else in the imagined games']},
+    {ahead: 1, error: 1, apart: undefined, expected: ['could be luck', 'Nothing else in the imagined games']},
+    {ahead: -1, error: 1, apart: undefined, expected: ['too uncertain to count', 'Nothing else in the imagined games']},
+    {ahead: 0, error: 0, apart: undefined, expected: ['came out the same']},
+  ] as const) {
+    it('invents no reason ' + JSON.stringify(run), () => {
+      const [first, second] = mohole.moves;
+      const reasons = new BotThoughtWords(view).reasons({
+        ...mohole, card: undefined, apart: run.apart, moves: [first, {...second, odds: [38, 69, 1.7, 50, run.ahead, run.error]}],
+      });
+      expect(reasons).has.length(run.expected.length);
+      run.expected.forEach((words, i) => expect(reasons[i]).includes(words));
+    });
+  }
+
+  it('writes the thoughts of a whole game as text', () => {
+    const choice: BotThought = {
+      ended: 'quick', games: 0, tried: 1, about: 'Select an option',
+      moves: [{kind: 'option', name: {message: 'Remove ${0} plants from ${1}', data: [
+        {type: LogMessageDataType.RAW_STRING, value: '3'}, {type: LogMessageDataType.CARD, value: CardName.PETS},
+      ]}}],
+    };
+    const text = new BotThoughtWords(view).wholeGame([
+      {saveId: 1, messages: []},
+      {saveId: 2, messages: [], thoughts: [{color: 'red', thought: mohole}]},
+      {saveId: 3, messages: [], undone: true, thoughts: [{color: 'red', thought: choice}]},
+    ]);
+    expect(text).includes('2. Generation 1, Robot\n> Play Mohole Area for 18 M€, Steel: 1 | chance to win 41.2%, points 71.3, place 1.6, games 50\n  Pass for this');
+    expect(text).includes('3. Generation 1, Robot (undone)\nSelect an option\n> Remove 3 plants from Pets\nIt answered at once');
+  });
+});

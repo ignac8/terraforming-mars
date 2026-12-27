@@ -98,6 +98,13 @@
       <li v-if="moves.length === 0" class="replay-moves-empty" v-i18n>{{ loading ? 'Loading replay...' : 'No moves yet' }}</li>
     </ul>
 
+    <details v-if="!collapsed && hasThoughts" class="replay-thoughts" :open="showThoughts" @toggle="onToggleThoughts">
+      <summary v-i18n>What the bots were thinking</summary>
+      <BotThoughts v-if="selectedThoughts.length > 0" :thoughts="selectedThoughts" :viewModel="viewModel" />
+      <p v-else v-i18n>No bot made this move.</p>
+      <button class="replay-thoughts-save" type="button" @click="saveThoughts" v-i18n>Save the thoughts of the whole game as text</button>
+    </details>
+
     <!-- The key forgets a half-made choice when another move is picked. -->
     <RewindControls
       v-if="(canRewind || votesOnSelected) && index !== undefined && (!selectedUndone || rewindsUndone) && !(live && collapsed)"
@@ -119,10 +126,12 @@
 <script lang="ts">
 import {defineComponent} from 'vue';
 import LogMessageComponent from '@/client/components/logpanel/LogMessageComponent.vue';
+import BotThoughts from '@/client/components/replay/BotThoughts.vue';
 import RewindControls from '@/client/components/replay/RewindControls.vue';
+import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
 import {PublicPlayerModel, ViewModel} from '@/common/models/PlayerModel';
 import {Color, PLAYER_COLORS} from '@/common/Color';
-import {ReplayMove, ReplayPick, ReplayViewAs, RewindCards, RewindClockRow, RewindClocks} from '@/common/replay/ReplayModel';
+import {ReplayMove, ReplayPick, ReplayThought, ReplayViewAs, RewindCards, RewindClockRow, RewindClocks} from '@/common/replay/ReplayModel';
 import {RequestBlock} from '@/common/rewind/RewindVoteModel';
 
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4];
@@ -138,7 +147,7 @@ function isTyping(target: EventTarget | null): boolean {
 // collapsed. It owns nothing but whether the move list is collapsed; the screen decides what every control does.
 export default defineComponent({
   name: 'ReplayPanel',
-  components: {LogMessageComponent, RewindControls},
+  components: {BotThoughts, LogMessageComponent, RewindControls},
   props: {
     moves: {
       type: Array as () => Array<ReplayMove>,
@@ -268,6 +277,7 @@ export default defineComponent({
       confirming: undefined as 'start' | 'end' | undefined,
       /** The space bar went down on a key press that was handled, so its release must not press a focused button too. */
       spaceHandled: false,
+      showThoughts: true,
     };
   },
   computed: {
@@ -289,6 +299,13 @@ export default defineComponent({
     /** The selected move is one that a rewind undid. */
     selectedUndone(): boolean {
       return this.index !== undefined && this.moves[this.index]?.undone === true;
+    },
+    /** The server tells what bots thought once the game has ended. */
+    hasThoughts(): boolean {
+      return this.moves.some((move) => move.thoughts !== undefined);
+    },
+    selectedThoughts(): ReadonlyArray<ReplayThought> {
+      return this.index === undefined ? [] : this.moves[this.index]?.thoughts ?? [];
     },
     /** The viewer can ask for a rewind to the selected move: they are among those who made it. */
     votesOnSelected(): boolean {
@@ -357,6 +374,17 @@ export default defineComponent({
     },
     cardNames(pick: ReplayPick): string {
       return pick.cards.map((name) => this.$t(name.split(':')[0])).join(', ');
+    },
+    onToggleThoughts(event: Event): void {
+      this.showThoughts = (event.target as HTMLDetailsElement).open;
+    },
+    saveThoughts(): void {
+      const link = document.createElement('a');
+      const text = new BotThoughtWords(this.viewModel).wholeGame(this.moves);
+      link.href = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
+      link.download = 'bot-thoughts.txt';
+      link.click();
+      URL.revokeObjectURL(link.href);
     },
     togglePlay(): void {
       if (this.playing) {
