@@ -42,6 +42,7 @@ import {TileType} from '../common/TileType';
 import {Turmoil} from './turmoil/Turmoil';
 import {AutomaGameHooks} from './automa/AutomaGameHooks';
 import {AutomaGameSetup} from './automa/AutomaGameSetup';
+import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {RandomMAOptionType} from '../common/ma/RandomMAOptionType';
 import {AresHandler} from './ares/AresHandler';
 import {AresData} from '../common/ares/AresData';
@@ -373,7 +374,7 @@ export class Game implements IGame, Logger {
 
     if (players.length === 1) {
       if (marsBotPlayer !== undefined) {
-        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ false);
+        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer);
       } else {
         //  Setup solo player's starting tiles
         GameSetup.setupNeutralPlayer(game);
@@ -625,11 +626,11 @@ export class Game implements IGame, Logger {
   }
 
   public lastSoloGeneration(): number {
-    if (this.automaHooks !== undefined) {
-      return this.automaHooks.lastSoloGeneration();
+    const options = this.gameOptions;
+    if (options.automa) {
+      return getAutomaMaxGeneration(options.expansions.prelude);
     }
     let lastGeneration = 14;
-    const options = this.gameOptions;
     if (options.expansions.prelude) {
       lastGeneration -= 2;
     }
@@ -1872,9 +1873,8 @@ export class Game implements IGame, Logger {
     game.undoCount = d.undoCount ?? 0;
     game.temperature = d.temperature;
     game.venusScaleLevel = d.venusScaleLevel;
-    if (marsBotPlayer !== undefined && d.automaState !== undefined) {
-      game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ true);
-      game.automaHooks.restoreState(d.automaState);
+    if (d.automaState !== undefined) {
+      game.automaHooks = AutomaGameSetup.deserialize(d.automaState, game);
     }
     game.activePlayer = game.getPlayerById(d.activePlayer);
     game.draftRound = d.draftRound;
