@@ -39,4 +39,6 @@ export type SerializedMarsBot = {
   /** The corporation MarsBot will play, during the initial draft and until the player has played theirs. */
   revealedCorpId: CardName | undefined;
   firstTurnCheckedGeneration: number;
+  /** The colony cubes the tracks haven't reached, by `MarsBotCorpTrackCubes.key`. */
+  colonyCubePositions: Array<string>;
 };

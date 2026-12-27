@@ -85,6 +85,8 @@ export class MarsBot implements IMarsBot {
   public triggeredCubePositions: Set<string> = new Set();
   /** The last generation whose first turn the bot has started. 0 before its first. */
   public firstTurnCheckedGeneration: number = 0;
+  /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
+  public colonyCubePositions: Set<string> = new Set();
 
   constructor(
     public readonly game: IGame,
@@ -233,6 +235,11 @@ export class MarsBot implements IMarsBot {
     }
   }
 
+  /** The floaters the bot can spend, in its floater pool or in Titan storage. */
+  public get storedFloaters(): number {
+    return this.usesTitanStorageForFloaters() ? this.shippingBoard.get(ColonyName.TITAN) : this.floaters;
+  }
+
   public addFloaters(count: number): void {
     if (this.usesTitanStorageForFloaters()) {
       this.shippingBoard.add(ColonyName.TITAN, count);
@@ -242,13 +249,11 @@ export class MarsBot implements IMarsBot {
   }
 
   public spendFloaters(count: number): void {
-    const titan = this.usesTitanStorageForFloaters();
-    const stored = titan ? this.shippingBoard.get(ColonyName.TITAN) : this.floaters;
-    if (count > stored) {
-      throw new Error(`MarsBot spends ${count} floaters but has ${stored}`);
+    if (count > this.storedFloaters) {
+      throw new Error(`MarsBot spends ${count} floaters but has ${this.storedFloaters}`);
     }
-    if (titan) {
-      this.shippingBoard.storage.set(ColonyName.TITAN, stored - count);
+    if (this.usesTitanStorageForFloaters()) {
+      this.shippingBoard.storage.set(ColonyName.TITAN, this.storedFloaters - count);
     } else {
       this.floaters -= count;
     }
@@ -452,6 +457,26 @@ export class MarsBot implements IMarsBot {
 
   public notifyProjectCardResolved(card: IProjectCard): void {
     this.corp?.onProjectCardResolved?.(this, card);
+  }
+
+  public triggerColoniesCubes(trackIndex: number, position: number): void {
+    // A colony cube costs 5 M€ and builds a colony (rulebook C, p.14)
+    if (this.colonyCubePositions.delete(MarsBotCorpTrackCubes.key(trackIndex, position))) {
+      const lost = this.loseMc(5);
+      this.game.log('MarsBot loses ${0}:r:mc: for its colony cube', (b) => b.number(lost));
+      if (!this.maybePlaceRandomColony()) {
+        this.game.log('MarsBot: no colony tile to build on, Failed Action');
+        this.turnResolver.failedAction();
+      }
+    }
+
+    // The 2nd Trade Fleet sits on space 9 of the Energy track (rulebook C, p.4 and p.6)
+    const {colonies} = this.player;
+    if (this.game.gameOptions.expansions.colonies && colonies.getFleetSize() === 1 &&
+        trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === 9) {
+      colonies.increaseFleetSize();
+      this.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
+    }
   }
 
   public triggerTrackCube(trackIndex: number, position: number): boolean {
@@ -658,6 +683,7 @@ export class MarsBot implements IMarsBot {
       beforeActionPhasePending: this.beforeActionPhasePending,
       revealedCorpId: this.revealedCorp?.name,
       firstTurnCheckedGeneration: this.firstTurnCheckedGeneration,
+      colonyCubePositions: Array.from(this.colonyCubePositions),
     };
   }
 
@@ -692,6 +718,7 @@ export class MarsBot implements IMarsBot {
     marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     marsBot.revealedCorp = d.revealedCorpId === undefined ? undefined : MarsBotCorps.get(d.revealedCorpId);
     marsBot.firstTurnCheckedGeneration = d.firstTurnCheckedGeneration;
+    marsBot.colonyCubePositions = new Set(d.colonyCubePositions);
     return marsBot;
   }
 }
