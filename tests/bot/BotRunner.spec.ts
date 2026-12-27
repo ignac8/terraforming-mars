@@ -20,12 +20,22 @@ import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {ApiCreateGame} from '@/server/routes/ApiCreateGame';
+import {ApiCloneableGame} from '@/server/routes/ApiCloneableGame';
+import {ApiGame} from '@/server/routes/ApiGame';
+import {ApiGameHistory} from '@/server/routes/ApiGameHistory';
+import {ApiGameLogs} from '@/server/routes/ApiGameLogs';
+import {ApiJudge} from '@/server/routes/ApiJudge';
 import {ApiPlayer} from '@/server/routes/ApiPlayer';
+import {ApiReplayMoves} from '@/server/routes/ApiReplayMoves';
+import {ApiReplayView} from '@/server/routes/ApiReplayView';
 import {ApiRewindVote} from '@/server/routes/ApiRewindVote';
+import {ApiSpectator} from '@/server/routes/ApiSpectator';
 import {ApiWaitingFor} from '@/server/routes/ApiWaitingFor';
+import {EndGameLog} from '@/server/routes/EndGameLog';
 import {Handler} from '@/server/routes/Handler';
 import {PlayerInput} from '@/server/routes/PlayerInput';
 import {Server} from '@/server/models/ServerModel';
+import {clearReplayCache} from '@/server/replay/ReplayService';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
@@ -33,6 +43,7 @@ import {NewGameConfig} from '@/common/game/NewGameConfig';
 import {statusCode} from '@/common/http/statusCode';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {Phase} from '@/common/Phase';
+import {ReplayMovesModel} from '@/common/replay/ReplayModel';
 import {cast} from '@/common/utils/utils';
 import {testGame, TestGameOptions} from '../TestGame';
 import {setOxygenLevel, setTemperature} from '../TestingUtils';
@@ -66,6 +77,7 @@ describe('BotRunner', () => {
   const {schedule, pause, rustBot, thinking} = botRunner;
   const originalError = console.error;
   const originalLog = console.log;
+  const originalWarn = console.warn;
 
   beforeEach(() => {
     db = new SnapshotDatabase();
@@ -85,6 +97,8 @@ describe('BotRunner', () => {
     botRunner.thinking = thinking;
     console.error = originalError;
     console.log = originalLog;
+    console.warn = originalWarn;
+    clearReplayCache();
     restoreTestDatabase();
     restoreTestGameLoader();
     BotRules.INSTANCE.resetForTesting();
@@ -315,6 +329,86 @@ describe('BotRunner', () => {
     expect((await request(ApiPlayer.INSTANCE, `/api/player?id=${bot.id}`)).statusCode).eq(statusCode.ok);
     expect((await request(ApiRewindVote.INSTANCE, `/api/rewind/vote?id=${bot.id}`)).statusCode).eq(statusCode.forbidden);
   });
+
+  it('nobody gets what bots think before the game has ended, and then everybody at the table does', async () => {
+    // A number that would show in any answer or line of the log
+    const secret = '98765.4';
+    botRunner.rustBot = {answer: async (question) => (await rustBot.answer(question)).replace(/\ncard .*|$/, `\ncard ${secret} 1`)};
+    const logged: Array<string> = [];
+    console.log = console.error = console.warn = (...args) => logged.push(JSON.stringify(args.map(String)));
+    const [game, person, [bot]] = await newGame(3, {undoOption: true, judgeUndo: true, judgeLink: true, incognito: true, draftVariant: false});
+    const viewers = [person.id, game.spectatorId, game.judgeId];
+    // Who opens the link of the judge first claims the seat
+    const password = (id: string | undefined) => id === game.judgeId && game.judgePassword !== undefined ? `&password=${game.judgePassword}` : '';
+    const askEverything = async () => {
+      const save = game.lastSaveId - 1;
+      const answers: Array<MockResponse> = [];
+      for (const [handler, path] of [
+        [ApiPlayer.INSTANCE, ''], [ApiSpectator.INSTANCE, ''], [ApiJudge.INSTANCE, ''], [ApiWaitingFor.INSTANCE, '&gameAge=0&undoCount=0'],
+        [ApiGameLogs.INSTANCE, ''], [ApiGameLogs.INSTANCE, '&undone=1'], [EndGameLog.INSTANCE, ''], [ApiRewindVote.INSTANCE, ''],
+        [ApiReplayMoves.INSTANCE, ''], [ApiReplayMoves.INSTANCE, '&undone=1'],
+        [ApiReplayView.INSTANCE, `&save=${save}&as=all`], [ApiReplayView.INSTANCE, `&save=${save}&as=${person.color}`],
+        [ApiReplayView.INSTANCE, `&save=${save}&as=${bot.color}`],
+      ] as const) {
+        for (const id of viewers) {
+          answers.push(await request(handler, `/any?id=${id}${path}${password(id)}`));
+        }
+      }
+      for (const handler of [ApiGame.INSTANCE, ApiGameHistory.INSTANCE, ApiCloneableGame.INSTANCE]) {
+        answers.push(await request(handler, `/any?id=${game.id}&serverId=1`));
+      }
+      return answers;
+    };
+
+    const isOver = () => game.phase === Phase.END;
+    while (!isOver()) {
+      await answer(person);
+      await runBots();
+      if (game.generation % 4 === 1 && !isOver()) {
+        const answers = await askEverything();
+        expect(answers.filter((res) => res.statusCode === statusCode.ok)).has.length.greaterThan(12);
+        expect(answers.filter((res) => res.content.includes(secret))).is.empty;
+      }
+    }
+    expect(logged.filter((line) => line.includes(secret))).is.empty;
+    // They were stored all the time
+    expect(JSON.stringify(db.games.get(game.id))).includes(secret);
+
+    restart();
+    for (const id of viewers) {
+      const url = '/api/replay/moves?id=' + id;
+      const found: ReplayMovesModel = JSON.parse((await request(ApiReplayMoves.INSTANCE, url + password(id))).content);
+      const thoughts = found.status === 'available' ? found.moves.flatMap((move) => move.thoughts ?? []) : [];
+      expect(thoughts.filter(({color}) => color === bot.color)).has.length.greaterThan(30);
+      expect(thoughts.every(({color}) => color !== person.color)).is.true;
+    }
+    expect((await request(ApiReplayMoves.INSTANCE, '/api/replay/moves?id=' + game.judgeId)).statusCode).eq(statusCode.unauthorized);
+  }).timeout(30000);
+
+  for (const run of [
+    {what: 'nonsense', words: 'thought ?\nmove 1\nmove 1 2 3 4 5 6 play 999 1 2', expected: undefined},
+    {what: 'a very long thought', words: 'thought time 9 9' + '\nmove 0.5 60 1.5 9 0 0 pass'.repeat(500), expected: 'time'},
+    {what: 'no thought', words: '', expected: 'untold'},
+  ] as const) {
+    it('the game takes the answer of a bot that comes with ' + run.what, async () => {
+      const [game, person, [bot]] = await newGame(2, {draftVariant: false});
+      while (game.phase !== Phase.ACTION) {
+        await answer(person);
+        await runBots();
+      }
+      await answer(person);
+      console.error = () => {};
+      botRunner.rustBot = {answer: async (question) => (await rustBot.answer(question)).replace(/\nthought [^]*$/, '\n' + run.words)};
+      const actions = bot.actionsTakenThisGame;
+
+      await runBots(1);
+
+      expect(bot.actionsTakenThisGame + Number(game.hasPassedThisActionPhase(bot))).greaterThan(actions);
+      const last = db.games.get(game.id)?.flatMap((save) => save?.inputs ?? []).filter((input) => input.playerId === bot.id).at(-1);
+      expect(last?.thought?.ended).eq(run.expected);
+      expect(JSON.stringify(last?.thought ?? '').length).lessThan(1600);
+    });
+  }
 
   it('waits while the game is frozen and while people vote about a rewind', async () => {
     const [game, person, [bot]] = await newGame(2);

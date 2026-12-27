@@ -4,10 +4,13 @@ import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {PlayerInput} from '@/server/PlayerInput';
 import {isTableLocked} from '@/server/rewind/tableLock';
+import {BotThought} from '@/common/bot/BotThought';
+import {InputResponse} from '@/common/inputs/InputResponse';
 import {Phase} from '@/common/Phase';
 import {GameId} from '@/common/Types';
 import {BotAnswers, Way} from './BotAnswers';
 import {BotRules} from './BotRules';
+import {BotThoughts} from './BotThoughts';
 import {BotTurn} from './BotTurn';
 import {BotWords} from './BotWords';
 import {RustBot} from './RustBot';
@@ -81,6 +84,7 @@ export class BotRunner {
   private readonly failures = new WeakMap<IGame, number>();
   private readonly turns = new WeakMap<IPlayer, BotTurn>();
   private readonly words = new BotWords(cards);
+  private readonly thoughts = new BotThoughts(this.words);
   private readonly answers = new BotAnswers();
   /** Attempts in a row that got stuck, and until when there are no more, with thinking and without. */
   private readonly stuck = {thinking: {count: 0, until: 0}, quick: {count: 0, until: 0}};
@@ -182,16 +186,22 @@ export class BotRunner {
       try {
         const {plan} = way === 'without thinking' ? WITHOUT_THINKING : this.thinking;
         const ms = way === 'without thinking' ? 0 : Math.max(0, end - performance.now());
-        const reply = await this.rustBot.answer({text: plan + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
+        // Only the first attempt has to say why, so that nothing that goes wrong with it can cost the answer
+        const why = way === 'rust' ? ' why=1' : '';
+        const reply = await this.rustBot.answer({text: plan + why + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
         stuck.count = 0;
-        const [answer, memory, ...differences] = reply.split('\n');
+        const lines = reply.split('\n');
+        const thought = lines.findIndex((line) => line.startsWith('thought '));
+        const [answer, memory, ...differences] = thought === -1 ? lines : lines.slice(0, thought);
         BotRules.INSTANCE.changed(...differences.map((one) => this.words.difference(one)));
         const took = performance.now() - start;
         if (!await this.isStillAsked(player, input, least)) {
           return true;
         }
         turn.remember(memory);
-        player.process(this.words.response(player, input, answer));
+        const response = this.words.response(player, input, answer);
+        const told = thought === -1 ? [`thought ${way === 'without thinking' ? 'quick' : 'untold'} 0 1`] : lines.slice(thought);
+        this.process(player, response, this.thoughts.of(player, input, response, told));
         turn.answered(answer);
         this.answers.taken(way, player, input, took, reason, error);
         return true;
@@ -212,7 +222,7 @@ export class BotRunner {
       try {
         const response = plain();
         if (response !== undefined) {
-          player.process(response);
+          this.process(player, response, this.thoughts.of(player, input, response, []));
           turn.answered(undefined);
           if (!isUnknown) {
             this.answers.taken('plain', player, input, performance.now() - start, reason, error);
@@ -224,6 +234,16 @@ export class BotRunner {
       }
     }
     return false;
+  }
+
+  /** Gives the answer to the game, which keeps the thought in its next save. */
+  private process(player: IPlayer, response: InputResponse, thought: BotThought | undefined): void {
+    player.botThought = thought;
+    try {
+      player.process(response);
+    } finally {
+      player.botThought = undefined;
+    }
   }
 
   /** Waits until `from` and tells whether an answer still counts: meanwhile there can have been a rewind, a freeze or a vote. */

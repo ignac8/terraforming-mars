@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {LogMessage} from '../../src/common/logs/LogMessage';
 import {LogMessageType} from '../../src/common/logs/LogMessageType';
+import {BotThought} from '../../src/common/bot/BotThought';
 import {CardName} from '../../src/common/cards/CardName';
 import {Color} from '../../src/common/Color';
 import {PlayerId} from '../../src/common/Types';
@@ -50,6 +51,19 @@ describe('buildMoveList', () => {
     // Without the newest answer, its mover is not known.
     expect(buildMoveList(answers, [], log, false, {colors}).map((m) => m.movers)).deep.eq([['blue'], ['red'], undefined, ['blue'], ['red'], undefined, undefined]);
     expect(buildMoveList(saves, [], log).some((m) => m.movers !== undefined)).is.false;
+  });
+
+  it('puts what a bot thought next to the move that it made, and leaves it out with a move that was undone', () => {
+    const colors = new Map<PlayerId, Color>([['p-a' as PlayerId, 'red']]);
+    // `first` undoes saves 2 and 3
+    const thoughtful = saves.map((save, games) => {
+      const thought: BotThought = {ended: 'time', games, tried: 2, moves: [{kind: 'pass'}]};
+      return {...save, thoughts: [{playerId: 'p-a' as PlayerId, thought}]};
+    });
+    const games = (showUndone: boolean) => buildMoveList(thoughtful, [first], log, showUndone, {colors})
+      .map((move) => [move.saveId, move.undone === true, move.thoughts?.[0].thought.games]);
+    expect(games(false)).deep.eq([[0, false, 1], [1, false, 2], [4, false, 5], [5, false, 6], [6, false, undefined]]);
+    expect(games(true).filter(([, undone]) => undone)).deep.eq([[2, true, 3]]);
   });
 
   it('lists a save that logged nothing when the next save recorded an answer, marked silent', () => {

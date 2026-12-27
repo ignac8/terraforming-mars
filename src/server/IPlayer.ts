@@ -36,6 +36,7 @@ import {AuthUserId} from '@/server/server/auth/AuthUser';
 import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
 import {Tag} from '../common/cards/Tag';
+import {BotThought} from '../common/bot/BotThought';
 import {SelectStandardProjectToPlay} from './inputs/SelectStandardProjectToPlay';
 import {isObject} from '@/common/utils/utils';
 
@@ -218,6 +219,12 @@ export interface IPlayer {
   readonly isBot: boolean;
   /** What a bot remembers of the cards it has seen, see `BotTurn`. */
   botMemory?: string;
+  /**
+   * What a bot thought about the answer that is processed right now, for `recordInput`.
+   *
+   * Not serialized with the player. It stays secret until the game has ended.
+   */
+  botThought?: BotThought;
 
   /**
    * When this player was given their current input request. Used to throttle bots.

@@ -2,6 +2,7 @@ import * as constants from '../common/constants';
 import {PlayerId, Password} from '../common/Types';
 import {MILESTONE_COST, PRODUCTION_MINIMUMS, REDS_RULING_POLICY_COST} from '../common/constants';
 import {cardsFromJSON, ceosFromJSON, corporationCardsFromJSON, newCorporationCard, preludesFromJSON} from './createCard';
+import {BotThought} from '../common/bot/BotThought';
 import {CardName} from '../common/cards/CardName';
 import {CardType} from '../common/cards/CardType';
 import {Color} from '../common/Color';
@@ -194,6 +195,7 @@ export class Player implements IPlayer {
   public password?: Password;
   public isBot: boolean = false;
   public botMemory?: string;
+  public botThought?: BotThought;
 
   public get isMarsBot(): boolean {
     return this === this.game.marsBotPlayer;

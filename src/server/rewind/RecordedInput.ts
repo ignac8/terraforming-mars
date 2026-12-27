@@ -1,6 +1,7 @@
 import {PlayerInputType} from '../../common/input/PlayerInputType';
 import {InputResponse} from '../../common/inputs/InputResponse';
 import {PlayerId} from '../../common/Types';
+import {BotThought} from '../../common/bot/BotThought';
 
 export type RecordedInput = {
   playerId: PlayerId;
@@ -12,4 +13,6 @@ export type RecordedInput = {
   stateHash: string;
   /** When the answer was given, in epoch milliseconds. Undefined in saves written before it was recorded. */
   at?: number;
+  /** What the bot thought that gave it. Nobody may get it before the game has ended. */
+  thought?: BotThought;
 };

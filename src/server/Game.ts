@@ -629,6 +629,7 @@ export class Game implements IGame, Logger {
       response: structuredClone(input),
       stateHash: stateHash(this.serialize()),
       at: Date.now(),
+      ...(player.botThought === undefined ? {} : {thought: player.botThought}),
     };
     (this.inputsSinceSave ??= []).push(recorded);
     return recorded;

@@ -1,3 +1,4 @@
+import {BotThought} from '../bot/BotThought';
 import {CardName} from '../cards/CardName';
 import {Color} from '../Color';
 import {LogMessage} from '../logs/LogMessage';
@@ -12,12 +13,13 @@ import {SpectatorModel} from '../models/SpectatorModel';
  * ids, because a running game's public models carry no player ids.
  * `silent`: a player answered but nothing was logged, which only a draft pick does.
  * `picks`: the cards chosen by the answers that left this move, one entry per card answer, in answer order.
+ * `thoughts`: what bots thought about the answers that left this move. Only once the game has ended.
  * `at`: when the answer that left this move was given, in epoch milliseconds. Autoplay in real time waits
  * `at(i) - at(i - 1)` on move i. Undefined when nothing tells.
  */
 export type ReplayMove = {
   saveId: number; messages: Array<LogMessage>; undone?: boolean; silent?: boolean; movers?: Array<Color>;
-  picks?: Array<ReplayPick>; at?: number;
+  picks?: Array<ReplayPick>; at?: number; thoughts?: Array<ReplayThought>;
 };
 
 /**
@@ -25,6 +27,9 @@ export type ReplayMove = {
  * of a hand without asking; it rides on the row of the pick that caused it.
  */
 export type ReplayPick = {color: Color; cards: Array<CardName>; auto?: boolean};
+
+/** What the bot of this colour thought about an answer. */
+export type ReplayThought = {color: Color; thought: BotThought};
 
 export type ReplayViewAs = 'all' | Color;
 

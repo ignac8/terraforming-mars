@@ -160,6 +160,13 @@ function entryOf(saveId: number, save: SerializedGame, previous: SaveEntry | und
   };
 }
 
+// What bots thought about the answers recorded in the save. Only `readGame` may ask, which knows that the game has ended:
+// they tell the hands and the plans of the bots.
+function thoughtsOf(save: SerializedGame): Pick<SaveEntry, 'thoughts'> {
+  const thoughts = (save.inputs ?? []).flatMap(({playerId, thought}) => thought === undefined ? [] : [{playerId, thought}]);
+  return thoughts.length === 0 ? {} : {thoughts};
+}
+
 // Reads the saves one at a time and keeps only what the list needs, so at most one save is in
 // memory at once, besides the newest, which is read first.
 async function readGame(game: IGame): Promise<{result: Built, finished: boolean}> {
@@ -182,7 +189,7 @@ async function readGame(game: IGame): Promise<{result: Built, finished: boolean}
   try {
     for (const saveId of saveIds) {
       const save = saveId === newestId ? newest : await getSave(game, saveId);
-      saves.push(entryOf(saveId, save, saves[saves.length - 1]));
+      saves.push({...entryOf(saveId, save, saves[saves.length - 1]), ...thoughtsOf(save)});
     }
   } catch (e) {
     // Compression can strike while the saves are read. Only the first and last remain then.

@@ -241,12 +241,16 @@ export class BotWords {
       return `start ${BotWords.sorted(corporations)} ${this.sortedIds(project.cards)} offer ${corporations}`;
     }
     if (input instanceof SelectCard) {
-      const kind = input.optional ? 'again' :
-        game.phase === Phase.DRAFTING || game.phase === Phase.INITIALDRAFTING ? 'draft' :
-          game.phase === Phase.RESEARCH && game.generation > 1 ? 'buy' : 'cards';
-      return `${this.cards(kind, input)} offer ${this.ids(BotWords.enabled(input))}`;
+      return `${this.cards(BotWords.kindOfCards(game, input), input)} offer ${this.ids(BotWords.enabled(input))}`;
     }
     return `${BotWords.isMenu(input) ? this.menu(player, input) : this.simple(player, input)} offer `;
+  }
+
+  /** What kind of question about cards this is. */
+  public static kindOfCards(game: IGame, input: SelectCard<ICard>): 'again' | 'draft' | 'buy' | 'cards' {
+    return input.optional ? 'again' :
+      game.phase === Phase.DRAFTING || game.phase === Phase.INITIALDRAFTING ? 'draft' :
+        game.phase === Phase.RESEARCH && game.generation > 1 ? 'buy' : 'cards';
   }
 
   /** Whether these are the words of a question that the state alone explains, not one in the middle of an effect. */
@@ -254,7 +258,7 @@ export class BotWords {
     return /^(start|draft|again|buy|menu|first|last)\b/.test(question);
   }
 
-  private static isMenu(input: PlayerInput): input is OrOptions {
+  public static isMenu(input: PlayerInput): input is OrOptions {
     return input instanceof OrOptions && titleOf(input).startsWith('Take your ');
   }
 
@@ -310,7 +314,7 @@ export class BotWords {
     return unknown(input);
   }
 
-  private static entryOf(option: PlayerInput): Entry {
+  public static entryOf(option: PlayerInput): Entry {
     const title = titleOf(option);
     if (option instanceof OrOptions) {
       return title === 'Claim a milestone' ? 'claim' : title.startsWith('Fund an award') ? 'award' : unknown(option);

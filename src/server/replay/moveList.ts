@@ -1,6 +1,7 @@
+import {BotThought} from '../../common/bot/BotThought';
 import {Color} from '../../common/Color';
 import {LogMessage} from '../../common/logs/LogMessage';
-import {ReplayMove, ReplayPick} from '../../common/replay/ReplayModel';
+import {ReplayMove, ReplayPick, ReplayThought} from '../../common/replay/ReplayModel';
 import {PlayerId} from '../../common/Types';
 import {RecordedInput} from '../rewind/RecordedInput';
 import {abandonedBy, activeRewinds, hiddenBy, RewindRecord} from '../rewind/RewindRecord';
@@ -10,11 +11,14 @@ import {DraftHands, PlayerPick} from './picks';
  * `answeredBy`, `picks` and `at` tell about the answers the save recorded, which were applied to the state of the save
  * before it: who gave them, the cards they chose, and when the first was given (epoch milliseconds).
  * `draft`: the hands of the save, when it is in the middle of a draft round.
+ * `thoughts`: what bots thought about these answers. Only for a game that has ended, as they tell everything.
  */
 export type SaveEntry = {
   saveId: number; logLength: number; answeredBy?: ReadonlyArray<PlayerId>;
-  picks?: ReadonlyArray<PlayerPick>; at?: number; draft?: DraftHands;
+  picks?: ReadonlyArray<PlayerPick>; at?: number; draft?: DraftHands; thoughts?: ReadonlyArray<PlayerThought>;
 };
+
+export type PlayerThought = {playerId: PlayerId; thought: BotThought};
 
 /**
  * What tells who made each move: the players' colours, and, for the newest save, the live game's answers since:
@@ -45,6 +49,13 @@ function picksWithColors(picks: ReadonlyArray<PlayerPick> | undefined, colors: R
   });
 }
 
+function thoughtsWithColors(thoughts: ReadonlyArray<PlayerThought> | undefined, colors: ReadonlyMap<PlayerId, Color> | undefined): Array<ReplayThought> {
+  return (thoughts ?? []).flatMap(({playerId, thought}) => {
+    const color = colors?.get(playerId);
+    return color === undefined ? [] : [{color, thought}];
+  });
+}
+
 /**
  * Turns the saves of a game into its list of moves. `saves` are in ascending id order,
  * and `log` is the game's whole log, of which every save's log is a prefix.
@@ -68,7 +79,7 @@ function picksWithColors(picks: ReadonlyArray<PlayerPick> | undefined, colors: R
  *
  * With `movers`, each move names its players: those who gave the answers recorded in the next save by id,
  * which were applied to the state of this save. The newest save has no next one, so the live game's answers stand.
- * The same answers give the move its `picks`, and its `at`, which is the first line's time when they did not record one.
+ * The same answers give the move its `picks`, its `thoughts`, and its `at`, which is the first line's time when they did not record one.
  */
 export function buildMoveList(saves: ReadonlyArray<SaveEntry>, rewinds: ReadonlyArray<RewindRecord>, log: ReadonlyArray<LogMessage>, showUndone: boolean = false, movers?: Movers): Array<ReplayMove> {
   const active = activeRewinds(rewinds);
@@ -89,9 +100,10 @@ export function buildMoveList(saves: ReadonlyArray<SaveEntry>, rewinds: Readonly
       const colors = (answered ?? []).flatMap((id) => movers?.colors.get(id) ?? []);
       const picks = picksWithColors(next === undefined ? movers?.newestPicks : next.picks, movers?.colors);
       const at = (next === undefined ? movers?.newestAt : next.at) ?? messages.find((m) => typeof m?.timestamp === 'number')?.timestamp;
+      const thoughts = thoughtsWithColors(next?.thoughts, movers?.colors);
       moves.push({
         saveId, messages, ...(undone ? {undone} : {}), ...(silent ? {silent} : {}), ...(colors.length === 0 ? {} : {movers: colors}),
-        ...(picks.length === 0 ? {} : {picks}), ...(at === undefined ? {} : {at}),
+        ...(thoughts.length === 0 ? {} : {thoughts}), ...(picks.length === 0 ? {} : {picks}), ...(at === undefined ? {} : {at}),
       });
     }
   });
