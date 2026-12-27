@@ -29,8 +29,6 @@ import {toName} from '../../common/utils/utils';
 import {MAX_AWARDS, MAX_MILESTONES} from '../../common/constants';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
-import {MarsBotModel} from '@/common/models/MarsBotModel';
-import {VictoryPointsBreakdownBuilder} from '@/server/game/VictoryPointsBreakdownBuilder';
 
 /* Who a player model is for: the player themselves, another player in the game, or a spectator. */
 type Viewer = 'self' | 'opponent' | 'spectator';
@@ -103,24 +101,20 @@ export class Server {
       undoCount: game.undoCount,
       rewindCount: game.rewinds.length,
       venusScaleLevel: game.getVenusScaleLevel(),
-      marsBot: Server.getMarsBotModel(game),
       frozen: game.frozen,
     };
   }
 
-  /* Every viewer gets MarsBot's VP when players get their own, so it is withheld only while nobody's is shown. */
-  private static getMarsBotModel(game: IGame): MarsBotModel | undefined {
-    const model = game.automaHooks?.toModel();
-    if (model === undefined || Server.isVictoryPointsVisible(game, 'self')) {
-      return model;
-    }
-    return {...model, vpBreakdown: new VictoryPointsBreakdownBuilder().build(), vpByGeneration: []};
+  /** The players in generation order, then MarsBot's player if there is one. */
+  private static getViewModelPlayers(game: IGame): ReadonlyArray<IPlayer> {
+    const players = game.playersInGenerationOrder;
+    return game.marsBotPlayer === undefined ? players : [...players, game.marsBotPlayer];
   }
 
   public static getPlayerModel(player: IPlayer): PlayerViewModel {
     const game = player.game;
 
-    const players: Array<PublicPlayerModel> = game.playersInGenerationOrder.map((p) => this.getPlayer(p, p.color === player.color ? 'self' : 'opponent'));
+    const players: Array<PublicPlayerModel> = this.getViewModelPlayers(game).map((p) => this.getPlayer(p, p.color === player.color ? 'self' : 'opponent'));
 
     const thisPlayerIndex = players.findIndex((p) => p.color === player.color);
     const thisPlayer: PublicPlayerModel = players[thisPlayerIndex];
@@ -162,7 +156,7 @@ export class Server {
       color: 'neutral',
       id: game.spectatorId,
       game: this.getGameModel(game),
-      players: game.playersInGenerationOrder.map((p) => this.getPlayer(p, 'spectator')),
+      players: this.getViewModelPlayers(game).map((p) => this.getPlayer(p, 'spectator')),
       thisPlayer: undefined,
     };
   }
@@ -338,7 +332,8 @@ export class Server {
       globalParameterSteps: {},
     };
 
-    if (Server.isVictoryPointsVisible(game, viewer)) {
+    // Every viewer gets MarsBot's VP when players get their own.
+    if (Server.isVictoryPointsVisible(game, player.isMarsBot ? 'self' : viewer)) {
       this.addVictoryPoints(model, player);
     } else {
       // The clock and the action count are public, so the time penalty shows even while the rest of the VP is hidden.
@@ -349,6 +344,10 @@ export class Server {
     }
 
     model.deltaProject = player.deltaProjectData;
+
+    if (player.isMarsBot) {
+      this.addMarsBot(model, game);
+    }
 
     return model;
   }
@@ -370,9 +369,19 @@ export class Server {
 
   /** Fills in the VP of `player`, which a model for anyone else leaves at zero while the game runs. */
   public static addVictoryPoints(model: PublicPlayerModel, player: IPlayer): void {
-    model.victoryPointsBreakdown = player.getVictoryPoints();
+    const marsBot = player.isMarsBot ? player.game.automaHooks?.marsBot : undefined;
+    model.victoryPointsBreakdown = (marsBot ?? player).getVictoryPoints();
     model.victoryPointsByGeneration = player.victoryPointsByGeneration;
     model.globalParameterSteps = player.globalParameterSteps;
+  }
+
+  /** Fills in what MarsBot keeps outside its player: its M€, and what only MarsBot has. */
+  private static addMarsBot(model: PublicPlayerModel, game: IGame): void {
+    const marsBot = game.automaHooks?.marsBot;
+    if (marsBot !== undefined) {
+      model.megacredits = marsBot.megacredits;
+      model.marsBot = marsBot.toModel();
+    }
   }
 
   private static getResourceProtections(player: IPlayer) {

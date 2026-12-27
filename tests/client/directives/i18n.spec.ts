@@ -55,8 +55,7 @@ describe('translateMessage', () => {
 
   it('names MarsBot instead of showing its color', () => {
     setTranslationContext({
-      players: [{color: 'blue', name: 'Alice'}],
-      game: {marsBot: {name: 'MarsBot', color: 'bronze'}},
+      players: [{color: 'blue', name: 'Alice'}, {color: 'bronze', name: 'MarsBot'}],
     } as unknown as PlayerViewModel);
 
     expect(translateMessage(removePlantsFrom())).eq('Remove plants from MarsBot');
@@ -65,7 +64,6 @@ describe('translateMessage', () => {
   it('names human players', () => {
     setTranslationContext({
       players: [{color: 'blue', name: 'Alice'}],
-      game: {marsBot: undefined},
     } as unknown as PlayerViewModel);
 
     expect(translateMessage({

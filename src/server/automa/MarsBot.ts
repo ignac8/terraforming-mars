@@ -651,8 +651,6 @@ export class MarsBot implements IMarsBot {
 
   public toModel(): MarsBotModel {
     const model: MarsBotModel = {
-      name: this.player.name,
-      color: this.player.color,
       difficulty: this.difficulty,
       tracks: this.marsBotBoard.tracks.map((track) => ({
         tags: track.definition.tags,
@@ -660,15 +658,10 @@ export class MarsBot implements IMarsBot {
         position: track.position,
         layout: track.definition.layout,
       })),
-      terraformRating: this.player.terraformRating,
-      megacredits: this.megacredits,
       actionDeckSize: this.actionDeck.cards.length,
       bonusDeckSize: this.bonusDeck.drawPile.length,
-      vpBreakdown: this.getVictoryPoints(),
       instantWin: this.isInstantWin(),
       mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
-      globalParameterSteps: this.player.globalParameterSteps,
-      vpByGeneration: this.player.victoryPointsByGeneration,
     };
     this.addCorpToModel(model);
     this.addColoniesToModel(model);

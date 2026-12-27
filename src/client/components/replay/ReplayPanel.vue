@@ -122,6 +122,7 @@ import {PublicPlayerModel, ViewModel} from '@/common/models/PlayerModel';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {ReplayMove, ReplayPick, ReplayViewAs, RewindCards} from '@/common/replay/ReplayModel';
 import {RequestBlock} from '@/common/rewind/RewindVoteModel';
+import {humanPlayers} from '@/client/utils/modelUtils';
 
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4];
 
@@ -266,7 +267,7 @@ export default defineComponent({
         const index = PLAYER_COLORS.indexOf(player.color as typeof PLAYER_COLORS[number]);
         return index < 0 ? PLAYER_COLORS.length : index;
       };
-      return [...this.players].sort((a, b) => rank(a) - rank(b));
+      return humanPlayers(this.players).sort((a, b) => rank(a) - rank(b));
     },
     /** The selected move is one that a rewind undid. */
     selectedUndone(): boolean {

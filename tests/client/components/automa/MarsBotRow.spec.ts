@@ -1,36 +1,40 @@
 import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from '../getLocalVue';
-import {fakeVictoryPointsBreakdown} from '../testHelpers';
+import {fakePublicPlayerModel, fakeVictoryPointsBreakdown} from '../testHelpers';
 import MarsBotRow from '@/client/components/automa/MarsBotRow.vue';
 import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {CardName} from '@/common/cards/CardName';
+import {Tag} from '@/common/cards/Tag';
+import {Resource} from '@/common/Resource';
 import TagCount from '@/client/components/TagCount.vue';
+
+const player = fakePublicPlayerModel({
+  name: 'MarsBot',
+  color: 'bronze',
+  terraformRating: 29,
+  megacredits: 31,
+  victoryPointsBreakdown: fakeVictoryPointsBreakdown({total: 32}),
+});
 
 function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
   return {
-    name: 'MarsBot',
-    color: 'bronze',
     difficulty: 'normal',
     tracks: [
-      {tags: ['power', 'jovian'], productions: ['energy'], position: 7},
-      {tags: ['venus'], productions: [], position: 8},
+      {tags: [Tag.POWER, Tag.JOVIAN], productions: [Resource.ENERGY], position: 7},
+      {tags: [Tag.VENUS], productions: [], position: 8},
     ],
-    terraformRating: 29,
-    megacredits: 31,
-    mcPerVP: 8,
     actionDeckSize: 9,
     bonusDeckSize: 7,
     instantWin: false,
     corpName: CardName.SAGITTA_FRONTIER_SERVICES,
-    vpBreakdown: fakeVictoryPointsBreakdown({terraformRating: 29, total: 32}),
-    vpByGeneration: [],
+    mcPerVP: 8,
     ...overrides,
-  } as Partial<MarsBotModel> as MarsBotModel;
+  };
 }
 
-function mount(model: MarsBotModel) {
-  return shallowMount(MarsBotRow, {...globalConfig, props: {model, showVp: true}});
+function mount(marsBot: MarsBotModel) {
+  return shallowMount(MarsBotRow, {...globalConfig, props: {player, marsBot, showVp: true}});
 }
 
 describe('MarsBotRow', () => {
@@ -82,7 +86,7 @@ describe('MarsBotRow', () => {
   });
 
   it('shows a question mark for hidden VP, and still the TR', () => {
-    const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {model: fakeMarsBot(), showVp: false}});
+    const wrapper = shallowMount(MarsBotRow, {...globalConfig, props: {player, marsBot: fakeMarsBot(), showVp: false}});
 
     expect(wrapper.findAllComponents(TagCount).map((count) => [count.props('tag'), count.props('count')])).deep.eq([['vp', '?'], ['tr', 29]]);
   });

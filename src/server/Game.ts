@@ -768,8 +768,8 @@ export class Game implements IGame, Logger {
     if (this.automaHooks !== undefined) {
       return this.automaHooks.lastSoloGeneration();
     }
-    let lastGeneration = 14;
     const options = this.gameOptions;
+    let lastGeneration = 14;
     if (options.expansions.prelude) {
       lastGeneration -= 2;
     }

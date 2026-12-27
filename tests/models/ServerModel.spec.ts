@@ -203,6 +203,14 @@ describe('ServerModel', () => {
     expect(Server.getSpectatorModel(game).players.find((p) => p.color === player.color)?.discordId).is.undefined;
   });
 
+  it('sends MarsBot after the other players', () => {
+    [game, player] = testGame(1, {automa: true, showVP: 'all'});
+
+    for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {
+      expect(model.players.map((p) => p.color)).deep.eq([player.color, 'bronze']);
+    }
+  });
+
   for (const run of [
     {showVP: 'all', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20]}},
     {showVP: 'yours', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20]}},
@@ -217,8 +225,9 @@ describe('ServerModel', () => {
       game.phase = run.phase;
 
       for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {
-        const {vpBreakdown, vpByGeneration} = model.game.marsBot!;
-        expect({total: vpBreakdown.total, vpByGeneration}).deep.eq(run.expected);
+        const {megacredits, victoryPointsBreakdown, victoryPointsByGeneration} = model.players.find((p) => p.marsBot !== undefined)!;
+        expect(megacredits).eq(17);
+        expect({total: victoryPointsBreakdown.total, vpByGeneration: victoryPointsByGeneration}).deep.eq(run.expected);
       }
     });
   }

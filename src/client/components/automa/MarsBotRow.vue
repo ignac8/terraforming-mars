@@ -4,15 +4,15 @@
     <div class="player-status-and-res">
       <div class="player-status">
         <div class="player-info-details">
-          <div class="player-info-name">{{ model.name }}</div>
-          <span v-if="model.corpName" v-i18n>
-            <div class="player-info-corp" :title="$t(model.corpName)">{{ model.corpName }}</div>
+          <div class="player-info-name">{{ player.name }}</div>
+          <span v-if="marsBot.corpName" v-i18n>
+            <div class="player-info-corp" :title="$t(marsBot.corpName)">{{ marsBot.corpName }}</div>
           </span>
         </div>
         <div class="player-status">
           <div class="player-status-bottom">
             <div class="player-action-status-container no-timer">
-              <div class="player-action-status"><span v-i18n>{{ model.difficulty }}</span></div>
+              <div class="player-action-status"><span v-i18n>{{ marsBot.difficulty }}</span></div>
             </div>
           </div>
         </div>
@@ -21,7 +21,7 @@
         <div class="resource-item resource-item--megacredits">
           <div class="resource-item-stock">
             <span class="resource-icon resource-icon--megacredits tooltip tooltip-bottom" :data-tooltip="$t('MegaCredits (M€)')"></span>
-            <div class="resource-item-stock-count">{{ model.megacredits }}</div>
+            <div class="resource-item-stock-count">{{ player.megacredits }}</div>
           </div>
           <div class="resource-item-prod">
             <span class="resource-item-prod-count tooltip tooltip-bottom" :data-tooltip="$t('M€ per VP')">{{ mcPerVPLabel }}</span>
@@ -40,11 +40,11 @@
     </div>
     <div class="player-tags">
       <div class="player-tags-main">
-        <TagCount tag="vp" :count="showVp ? model.vpBreakdown.total : '?'" :size="'big'" :type="'main'" />
-        <TagCount tag="tr" :count="model.terraformRating" :size="'big'" :type="'main'" />
+        <TagCount tag="vp" :count="showVp ? player.victoryPointsBreakdown.total : '?'" :size="'big'" :type="'main'" />
+        <TagCount tag="tr" :count="player.terraformRating" :size="'big'" :type="'main'" />
       </div>
       <div class="player-tags-secondary">
-        <div v-for="(track, index) in model.tracks" :key="index" class="tag-display marsbot-track-box tooltip tooltip-bottom" :data-tooltip="trackTooltip(track)">
+        <div v-for="(track, index) in marsBot.tracks" :key="index" class="tag-display marsbot-track-box tooltip tooltip-bottom" :data-tooltip="trackTooltip(track)">
           <div class="marsbot-track-box-tags">
             <div v-for="tag in track.tags" :key="tag" class="tag-count tag-size-big tag-type-secondary" :class="'tag-' + tag"></div>
           </div>
@@ -58,6 +58,7 @@
 <script lang="ts">
 import {defineComponent} from 'vue';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
+import {PublicPlayerModel} from '@/common/models/PlayerModel';
 import {playerColorClass} from '@/common/utils/utils';
 import {translateTextWithParams} from '@/client/directives/i18n';
 import TagCount from '@/client/components/TagCount.vue';
@@ -68,7 +69,11 @@ export default defineComponent({
     TagCount,
   },
   props: {
-    model: {
+    player: {
+      type: Object as () => PublicPlayerModel,
+      required: true,
+    },
+    marsBot: {
       type: Object as () => MarsBotModel,
       required: true,
     },
@@ -79,15 +84,15 @@ export default defineComponent({
   },
   computed: {
     colorClass(): string {
-      return playerColorClass(this.model.color, 'bg_transparent');
+      return playerColorClass(this.player.color, 'bg_transparent');
     },
     mcPerVPLabel(): string {
-      return this.model.mcPerVP ? `${this.model.mcPerVP}/VP` : '';
+      return this.marsBot.mcPerVP ? `${this.marsBot.mcPerVP}/VP` : '';
     },
     decks(): Array<{label: string, tooltip: string, size: number}> {
       return [
-        {label: 'Action', tooltip: 'Action Deck', size: this.model.actionDeckSize},
-        {label: 'Bonus', tooltip: 'Bonus Deck', size: this.model.bonusDeckSize},
+        {label: 'Action', tooltip: 'Action Deck', size: this.marsBot.actionDeckSize},
+        {label: 'Bonus', tooltip: 'Bonus Deck', size: this.marsBot.bonusDeckSize},
       ];
     },
   },

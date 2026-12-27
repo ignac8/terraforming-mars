@@ -83,6 +83,12 @@ describe('ReplayPanel', () => {
     restoreLayout = undefined;
   });
 
+  it('offers no view as MarsBot', () => {
+    const marsBotPlayer = fakePublicPlayerModel({name: 'MarsBot', color: 'bronze', marsBot: {}});
+
+    expect(mountPanel({players: [blue, marsBotPlayer]}).findAll('.replay-view-player').map((b) => b.text())).deep.eq([blue.name]);
+  });
+
   it('lists the view-as players in the same order whatever order the view lists them in', () => {
     const colors = (players: Array<typeof blue>) => mountPanel({players}).findAll('.replay-view-player').map((b) => b.text());
     const expected = ['Red player', 'Green player', 'Blue player'];

@@ -2,12 +2,12 @@
 <template>
   <div class="marsbot-panel">
     <h2 class="marsbot-title" v-i18n>MarsBot tracks</h2>
-    <div v-if="model.corpDescription" class="marsbot-corp-desc" v-i18n>{{ model.corpDescription }}</div>
+    <div v-if="marsBot.corpDescription" class="marsbot-corp-desc" v-i18n>{{ marsBot.corpDescription }}</div>
     <div v-if="showVp" class="marsbot-vp-sources">
       <span v-for="source in vpSources" :key="source.label" class="marsbot-vp-source"><span v-i18n>{{ source.label }}</span> <b>{{ source.vp }}</b></span>
     </div>
     <div class="marsbot-tracks">
-      <div v-for="(track, trackIndex) in model.tracks" :key="trackIndex" class="marsbot-track">
+      <div v-for="(track, trackIndex) in marsBot.tracks" :key="trackIndex" class="marsbot-track">
         <div class="marsbot-track-label">
           <div v-for="tag in track.tags" :key="tag" class="marsbot-tag tooltip tooltip-bottom" :class="'tag-' + tag" :data-tooltip="$t(tag)"></div>
           <div v-for="production in track.productions" :key="production" class="marsbot-prod tooltip tooltip-bottom" :class="'marsbot-prod--' + production" :data-tooltip="$t(production)"></div>
@@ -35,9 +35,9 @@
         </div>
       </div>
     </div>
-    <div v-if="model.shippingBoard" class="marsbot-shipping-board">
+    <div v-if="marsBot.shippingBoard" class="marsbot-shipping-board">
       <div class="marsbot-shipping-board-title" v-i18n>Shipping Board</div>
-      <span v-for="(amount, colony) in model.shippingBoard" :key="colony" class="marsbot-shipping-area">
+      <span v-for="(amount, colony) in marsBot.shippingBoard" :key="colony" class="marsbot-shipping-area">
         <span v-i18n>{{ colony }}</span>: <b>{{ amount }}</b>
       </span>
     </div>
@@ -48,6 +48,7 @@
 import {defineComponent} from 'vue';
 import {CubeType, TrackAction} from '@/common/automa/AutomaTypes';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
+import {PublicPlayerModel} from '@/common/models/PlayerModel';
 import {translateTextWithParams} from '@/client/directives/i18n';
 
 const ACTION_LABELS: Partial<Record<TrackAction, string>> = {
@@ -82,7 +83,11 @@ type ActionIcon = {className: string, text: string, count: string};
 export default defineComponent({
   name: 'MarsBotPanel',
   props: {
-    model: {
+    player: {
+      type: Object as () => PublicPlayerModel,
+      required: true,
+    },
+    marsBot: {
       type: Object as () => MarsBotModel,
       required: true,
     },
@@ -93,7 +98,7 @@ export default defineComponent({
   },
   computed: {
     vpSources(): Array<{label: string, vp: number}> {
-      const breakdown = this.model.vpBreakdown;
+      const breakdown = this.player.victoryPointsBreakdown;
       return [
         {label: 'TR', vp: breakdown.terraformRating},
         {label: 'Milestones', vp: breakdown.milestones},
@@ -106,7 +111,7 @@ export default defineComponent({
   },
   methods: {
     hasCube(trackIndex: number, position: number, cubeType: CubeType): boolean {
-      return this.model.trackCubes?.some((cube) => cube.trackIndex === trackIndex && cube.position === position && cube.cubeType === cubeType) === true;
+      return this.marsBot.trackCubes?.some((cube) => cube.trackIndex === trackIndex && cube.position === position && cube.cubeType === cubeType) === true;
     },
     trackLength(track: MarsBotTrackModel): number {
       return track.layout ? track.layout.length - 1 : 18;

@@ -1282,6 +1282,13 @@ describe('ReplayScreen', () => {
         }
       });
 
+      it('shows no vote banner in a MarsBot game', () => {
+        const view = voteView({undoOption: true}, 1);
+        view.players.push(fakePublicPlayerModel({color: 'bronze', marsBot: {}}));
+
+        expect(mountVote(false, view).findComponent(RewindVoteBanner).exists()).is.false;
+      });
+
       it('lets the player answer a vote on the page', async () => {
         const vote = {voteId: 7, status: 'open', requester: 'red', saveId: 11, moveNumber: 2, generation: 1, cards: 'same', votes: [{color: 'blue', choice: 'pending'}], expiresInMs: 60_000};
         voteAnswer = () => respond({rewindCount: 0, vote});

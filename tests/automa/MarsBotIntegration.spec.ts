@@ -193,23 +193,6 @@ describe('MarsBot Integration', () => {
   });
 
   describe('Game end model', () => {
-    it('model includes vpBreakdown at game end', () => {
-      const {game, marsBot} = createAutomaGame();
-      game.phase = Phase.END;
-
-      const model = marsBot.toModel();
-      expect(model.vpBreakdown).to.not.be.undefined;
-      expect(model.vpBreakdown!.terraformRating).to.eq(20);
-    });
-
-    it('model includes vpBreakdown during play', () => {
-      const {game, marsBot} = createAutomaGame();
-      game.phase = Phase.ACTION;
-
-      const model = marsBot.toModel();
-      expect(model.vpBreakdown).to.not.be.undefined;
-    });
-
     it('instantWin is true at gen 20', () => {
       const {game, marsBot} = createAutomaGame();
       game.generation = 20;
@@ -226,7 +209,7 @@ describe('MarsBot Integration', () => {
       game.claimedMilestones.push({player: marsBot.player, milestone: game.milestones[0]});
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vp.terraformRating).to.eq(30);
       expect(vp.greenery).to.eq(1);
       expect(vp.milestones).to.eq(5);

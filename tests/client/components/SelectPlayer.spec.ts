@@ -95,8 +95,7 @@ describe('SelectPlayer', () => {
         ...globalConfig,
         props: {
           playerView: {
-            players: [{name: 'alpha', color: 'blue'}],
-            game: {marsBot: {name: 'MarsBot', color: 'bronze'}},
+            players: [{name: 'alpha', color: 'blue'}, {name: 'MarsBot', color: 'bronze', marsBot: {}}],
           } as unknown as PlayerViewModel,
           playerinput: {type: 'player', title: '', buttonLabel: '', players: colors} as SelectPlayerModel,
           onsave: (r: InputResponse) => {

@@ -5,6 +5,7 @@ import {Player} from '../../src/server/Player';
 import {IGame} from '../../src/server/IGame';
 import {Game} from '../../src/server/Game';
 import {MarsBot} from '../../src/server/automa/MarsBot';
+import {Server} from '../../src/server/models/ServerModel';
 import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
@@ -143,24 +144,13 @@ describe('MarsBotSessionFixes', () => {
     expect(marsBot.player.victoryPointsByGeneration.length).to.eq(1);
   });
 
-  it('toModel includes vpBreakdown during game', () => {
-    const {marsBot} = createAutomaGame();
-
-    const model = marsBot.toModel();
-
-    expect(model.vpBreakdown).to.not.be.undefined;
-    expect(model.vpBreakdown!.total).to.be.a('number');
-    expect(model.vpBreakdown!.terraformRating).to.eq(20);
-  });
-
-  it('toModel includes globalParameterSteps', () => {
+  it('the player model includes globalParameterSteps', () => {
     const {game, marsBot} = createAutomaGame();
 
     game.increaseTemperature(marsBot.player, 1);
-    const model = marsBot.toModel();
+    const model = Server.getSpectatorModel(game).players.find((p) => p.marsBot !== undefined)!;
 
-    expect(model.globalParameterSteps).to.not.be.undefined;
-    expect(model.globalParameterSteps![GlobalParameter.TEMPERATURE]).to.be.greaterThan(0);
+    expect(model.globalParameterSteps[GlobalParameter.TEMPERATURE]).to.be.greaterThan(0);
   });
 
   it('serialization roundtrip for vpByGeneration', () => {

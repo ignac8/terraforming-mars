@@ -1,6 +1,6 @@
 <template>
   <div class="replay-hands">
-    <div v-for="player in players" :key="player.color" class="replay-hands-player">
+    <div v-for="player in humanPlayers(players)" :key="player.color" class="replay-hands-player">
       <div class="hiding-card-button-row replay-hands-header">
         <DynamicTitle :title="player.name" :color="player.color" />
         <AppButton class="replay-hands-toggle" size="small" :disableOnServerBusy="false" :title="isHidden(player.color) ? 'Show' : 'Hide'" @click="toggle(player.color)" />
@@ -33,6 +33,7 @@ import {shownCardNames} from '@/client/utils/unseenPendingCards';
 import JudgePendingChoice from '@/client/components/judge/JudgePendingChoice.vue';
 import {CardName} from '@/common/cards/CardName';
 import {PendingChoiceModel} from '@/common/models/PendingChoiceModel';
+import {humanPlayers} from '@/client/utils/modelUtils';
 
 // Everything each player holds that the table can't see, and the cards they were choosing among. Read-only.
 // A player's block can be hidden down to the name row, and the screen remembers that per participant link.
@@ -60,6 +61,7 @@ export default defineComponent({
     };
   },
   methods: {
+    humanPlayers,
     isHidden(color: Color): boolean {
       return this.toggled[color] ?? isPanelHidden(this.participantId, color);
     },

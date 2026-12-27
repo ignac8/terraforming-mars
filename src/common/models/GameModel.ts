@@ -13,7 +13,6 @@ import {SpectatorId} from '../Types';
 import {ColonyName} from '../colonies/ColonyName';
 import {GlobalParameter} from '../GlobalParameter';
 import {Tag} from '../cards/Tag';
-import {MarsBotModel} from './MarsBotModel';
 
 export type DeckSizeModel = {
   drawPile: number;
@@ -63,7 +62,6 @@ export type GameModel = {
   /** How often the table was rewound. Unlike `undoCount`, a freeze or an unfreeze leaves it alone. */
   rewindCount: number;
   venusScaleLevel: number;
-  marsBot: MarsBotModel | undefined;
   /** Set while the game is frozen. */
   frozen?: boolean;
 }

@@ -18,34 +18,7 @@ function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'n
 }
 
 describe('MarsBot Game End Model', () => {
-  describe('toModel VP breakdown', () => {
-    it('includes vpBreakdown when game phase is END', () => {
-      const {game, marsBot} = createAutomaGame();
-      game.phase = Phase.END;
-
-      const model = marsBot.toModel();
-      expect(model.vpBreakdown).to.not.be.undefined;
-      expect(model.vpBreakdown!.terraformRating).to.eq(20);
-      expect(model.vpBreakdown!.total).to.be.gte(20);
-    });
-
-    it('includes vpBreakdown during action phase', () => {
-      const {game, marsBot} = createAutomaGame();
-      game.phase = Phase.ACTION;
-
-      const model = marsBot.toModel();
-      expect(model.vpBreakdown).to.not.be.undefined;
-      expect(model.vpBreakdown!.terraformRating).to.eq(20);
-    });
-
-    it('includes vpBreakdown during research phase', () => {
-      const {game, marsBot} = createAutomaGame();
-      game.phase = Phase.RESEARCH;
-
-      const model = marsBot.toModel();
-      expect(model.vpBreakdown).to.not.be.undefined;
-    });
-
+  describe('toModel instant win', () => {
     it('includes instantWin flag', () => {
       const {game, marsBot} = createAutomaGame();
       game.generation = 19;
@@ -62,7 +35,7 @@ describe('MarsBot Game End Model', () => {
       marsBot.player.setTerraformRating(30);
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vp.terraformRating).to.eq(30);
     });
 
@@ -72,7 +45,7 @@ describe('MarsBot Game End Model', () => {
       game.claimedMilestones.push({player: marsBot.player, milestone: game.milestones[1]});
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vp.milestones).to.eq(10);
     });
 
@@ -83,7 +56,7 @@ describe('MarsBot Game End Model', () => {
       game.simpleAddTile(marsBot.player, spaces[10], {tileType: TileType.GREENERY});
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vp.greenery).to.eq(2);
     });
 
@@ -93,7 +66,7 @@ describe('MarsBot Game End Model', () => {
       game.generation = 14;
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vpLine(vp, 'M€ to VP')).to.eq(3); // floor(18/6) = 3
     });
 
@@ -103,7 +76,7 @@ describe('MarsBot Game End Model', () => {
       game.generation = 17;
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vpLine(vp, 'M€ to VP')).to.eq(3); // floor(10/3) = 3
     });
 
@@ -113,7 +86,7 @@ describe('MarsBot Game End Model', () => {
       game.generation = 20;
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vpLine(vp, 'M€ to VP')).to.eq(0);
     });
 
@@ -126,7 +99,7 @@ describe('MarsBot Game End Model', () => {
       game.simpleAddTile(marsBot.player, spaces[10], {tileType: TileType.GREENERY});
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vp.terraformRating).to.eq(25);
       expect(vp.greenery).to.eq(1);
       expect(vpLine(vp, 'M€ to VP')).to.eq(3); // floor(16/5) = 3
@@ -195,12 +168,6 @@ describe('MarsBot Game End Model', () => {
     it('has tracks with correct count', () => {
       const {marsBot} = createAutomaGame();
       expect(marsBot.toModel().tracks.length).to.eq(7);
-    });
-
-    it('has megacredits', () => {
-      const {marsBot} = createAutomaGame();
-      marsBot.megacredits = 42;
-      expect(marsBot.toModel().megacredits).to.eq(42);
     });
 
     it('has deck sizes', () => {

@@ -2,9 +2,8 @@ import {mount, shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from '@tests/client/components/getLocalVue';
 import PlayerInputTitle from '@/client/components/PlayerInputTitle.vue';
-import {fakeGameModel, fakePlayerViewModel} from '@tests/client/components/testHelpers';
+import {fakePlayerViewModel, fakePublicPlayerModel} from '@tests/client/components/testHelpers';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
-import {MarsBotModel} from '@/common/models/MarsBotModel';
 
 describe('PlayerInputTitle', () => {
   it('mounts without errors', () => {
@@ -18,12 +17,12 @@ describe('PlayerInputTitle', () => {
     expect(wrapper.exists()).to.be.true;
   });
 
-  it('names MarsBot, which is not in the player list', () => {
+  it('names MarsBot', () => {
     const wrapper = mount(PlayerInputTitle, {
       ...globalConfig,
       props: {
         title: {message: 'Steal from ${0}', data: [{type: LogMessageDataType.PLAYER, value: 'bronze'}]},
-        playerView: fakePlayerViewModel({game: fakeGameModel({marsBot: {name: 'MarsBot', color: 'bronze'} as MarsBotModel})}),
+        playerView: fakePlayerViewModel({players: [fakePublicPlayerModel({name: 'MarsBot', color: 'bronze', marsBot: {}})]}),
       },
     });
     expect(wrapper.text()).eq('Steal from MarsBot');

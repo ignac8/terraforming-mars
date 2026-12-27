@@ -20,7 +20,7 @@ import SelectPlayerRow from '@/client/components/SelectPlayerRow.vue';
 import {SelectPlayerResponse} from '@/common/inputs/InputResponse';
 import {Color, ColorWithNeutral} from '@/common/Color';
 import {serverColor} from '@/client/utils/localColors';
-import {getPlayerOrMarsBot} from '@/client/utils/modelUtils';
+import {getPlayer} from '@/client/utils/modelUtils';
 import {definedOrThrow} from '@/common/utils/utils';
 
 type DataModel = {
@@ -51,8 +51,9 @@ export default defineComponent({
   },
   data(): DataModel {
     // Defaults to MarsBot, the only opponent
+    const marsBotPlayer = this.playerView.players?.find((player) => player.marsBot !== undefined);
     return {
-      selectedPlayer: this.playerinput.players.find((player) => player === this.playerView.game?.marsBot?.color),
+      selectedPlayer: this.playerinput.players.find((player) => player === marsBotPlayer?.color),
     };
   },
   components: {
@@ -61,7 +62,7 @@ export default defineComponent({
   },
   methods: {
     getPlayer(color: Color) {
-      return definedOrThrow(getPlayerOrMarsBot(this.playerView, color));
+      return definedOrThrow(getPlayer(this.playerView, color));
     },
     saveData() {
       if (this.selectedPlayer === undefined) {
