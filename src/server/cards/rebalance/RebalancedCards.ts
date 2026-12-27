@@ -52,7 +52,7 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.DUST_SEALS_REBALANCED, level: 2, Factory: DustSealsRebalanced},
   {name: CardName.SECURITY_FLEET_REBALANCED, level: 2, cost: 8},
   {name: CardName.GREENHOUSES_REBALANCED, level: 2, cost: 8},
-  {name: CardName.ECOLOGICAL_ZONE_REBALANCED, level: 2, cost: 16},
+  {name: CardName.ECOLOGICAL_ZONE_REBALANCED, level: 2, cost: 14},
   {name: CardName.AI_CENTRAL_REBALANCED, level: 2, cost: 25},
   {name: CardName.ADVANCED_ALLOYS_REBALANCED, level: 2, cost: 12},
   {name: CardName.MEDIA_GROUP_REBALANCED, level: 2, Factory: MediaGroupRebalanced},
