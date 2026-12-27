@@ -27,5 +27,5 @@ export type SerializedMarsBot = {
   shippingBoard: Partial<Record<ColonyName, number>>;
   temperatureRaises: number;
   /** The VP of MarsBot's player at the end of each generation. */
-  victoryPointsByGeneration: Array<number>;
+  vpByGeneration: Array<number>;
 };

@@ -109,7 +109,6 @@ describe('MarsBot', () => {
       shippingBoard: {[ColonyName.LUNA]: 3},
       temperatureRaises: 4,
       vpByGeneration: [20, 24],
-      victoryPointsByGeneration: [20, 24],
     };
     const [game] = testGame(1, {automa: true});
     const random = game.rng.serialize();

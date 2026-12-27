@@ -516,7 +516,7 @@ export class MarsBot implements IMarsBot {
       neuralInstanceSpaceId: this.neuralInstanceSpace?.id,
       shippingBoard: this.shippingBoard.serialize(),
       temperatureRaises: this.temperatureRaises,
-      victoryPointsByGeneration: [...this.player.victoryPointsByGeneration],
+      vpByGeneration: [...this.player.victoryPointsByGeneration],
     };
   }
 
@@ -539,7 +539,7 @@ export class MarsBot implements IMarsBot {
     marsBot.neuralInstanceSpace = game.board.spaces.find((space) => space.id === d.neuralInstanceSpaceId);
     marsBot.shippingBoard = MarsBotShippingBoard.deserialize(d.shippingBoard, marsBot);
     marsBot.temperatureRaises = d.temperatureRaises;
-    marsBot.player.victoryPointsByGeneration = [...d.victoryPointsByGeneration];
+    marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
     return marsBot;
   }
 }
