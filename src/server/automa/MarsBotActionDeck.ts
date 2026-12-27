@@ -21,7 +21,7 @@ const SET_ASIDE_BONUS_CARDS: ReadonlySet<BonusCardName | CardName> = new Set([
 /** The action deck as a save holds it: bonus cards and project cards by name. */
 export type SerializedActionDeck = {
   actionDeckCardNames: Array<BonusCardName | CardName>;
-  destroyedBonusCards?: number;
+  destroyedBonusCards: number;
 };
 
 function isProjectCard(card: MarsBotDeckCard): card is IProjectCard {
@@ -49,10 +49,6 @@ export class MarsBotActionDeck {
     return this.projectCardsPerGeneration() + (this.marsBot.game.gameOptions.expansions.prelude ? 3 : 0);
   }
 
-  private projectCardsPerGeneration(): number {
-    return this.marsBot.difficulty === 'brutal' ? 4 : 3;
-  }
-
   /** Builds the first action deck, without the initial draft. */
   public buildInitialDeck(): void {
     const game = this.marsBot.game;
@@ -62,6 +58,10 @@ export class MarsBotActionDeck {
   /** Builds the first action deck from the cards MarsBot drafted and kept. */
   public buildInitialDeckFromDraft(keptCards: ReadonlyArray<IProjectCard>): void {
     this.build(keptCards);
+  }
+
+  private projectCardsPerGeneration(): number {
+    return this.marsBot.difficulty === 'brutal' ? 4 : 3;
   }
 
   /**
@@ -97,13 +97,13 @@ export class MarsBotActionDeck {
   public buildResearchDeck(): void {
     const game = this.marsBot.game;
     this.build(game.projectDeck.drawN(game, this.projectCardsPerGeneration()));
-    game.log('MarsBot builds action deck with ${0} cards', (b) => b.number(this.cards.length));
+    game.log('${0} builds action deck with ${1} cards', (b) => b.player(this.marsBot.player).number(this.cards.length));
   }
 
   /** Builds the action deck for a new generation from the cards MarsBot drafted and kept. */
   public buildResearchDeckFromDraft(keptCards: ReadonlyArray<IProjectCard>): void {
     this.build(keptCards);
-    this.marsBot.game.log('MarsBot builds action deck from draft with ${0} cards', (b) => b.number(this.cards.length));
+    this.marsBot.game.log('${0} builds action deck from draft with ${1} cards', (b) => b.player(this.marsBot.player).number(this.cards.length));
   }
 
   /**
@@ -117,7 +117,7 @@ export class MarsBotActionDeck {
       return;
     }
     if (card instanceof MarsBotBonusCard) {
-      this.marsBot.game.log('MarsBot plays bonus card: ${0}', (b) => b.bonusCardName(card.name));
+      this.marsBot.game.log('${0} plays bonus card: ${1}', (b) => b.player(this.marsBot.player).bonusCardName(card.name));
     }
     this.playCard(card);
   }
@@ -172,7 +172,7 @@ export class MarsBotActionDeck {
         kept.push(card);
       } else {
         this.marsBot.bonusDeck.addAndShuffle(card);
-        this.marsBot.game.log('MarsBot returns ${0} to its bonus deck', (b) => b.bonusCardName(card.name));
+        this.marsBot.game.log('${0} returns ${1} to its bonus deck', (b) => b.player(this.marsBot.player).bonusCardName(card.name));
       }
     }
     this.cards = kept;
@@ -228,7 +228,7 @@ export class MarsBotActionDeck {
       return;
     }
     this.maybeMoveBonusCardToActionDeck();
-    this.marsBot.game.log('MarsBot replaces the destroyed setup bonus card with one from its bonus deck');
+    this.marsBot.game.log('${0} replaces the destroyed setup bonus card with one from its bonus deck', (b) => b.player(this.marsBot.player));
   }
 
   /**
@@ -240,7 +240,7 @@ export class MarsBotActionDeck {
     const game = this.marsBot.game;
     const cards = game.projectDeck.drawByConditionOrThrow(game, count, (card) => MarsBotTags.cardTagsIncludingEvent(card).includes(tag));
     this.marsBot.bonusDeck.addAndShuffle(...cards);
-    game.log('MarsBot adds ${0} to its bonus deck', (b) => b.cards(cards));
+    game.log('${0} adds ${1} to its bonus deck', (b) => b.player(this.marsBot.player).cards(cards));
   }
 
   /** Shuffles a bonus card into the bonus deck's draw pile. */
@@ -270,19 +270,16 @@ export class MarsBotActionDeck {
   }
 
   public serialize(): SerializedActionDeck {
-    const state: SerializedActionDeck = {
+    return {
       actionDeckCardNames: this.cards.map((card) => card.name),
+      destroyedBonusCards: this.destroyedBonusCards,
     };
-    if (this.destroyedBonusCards > 0) {
-      state.destroyedBonusCards = this.destroyedBonusCards;
-    }
-    return state;
   }
 
   public static deserialize(d: SerializedActionDeck, marsBot: IMarsBot): MarsBotActionDeck {
     const deck = new MarsBotActionDeck(marsBot);
     deck.cards = d.actionDeckCardNames.map(MarsBotBonusCards.deserialize);
-    deck.destroyedBonusCards = d.destroyedBonusCards ?? 0;
+    deck.destroyedBonusCards = d.destroyedBonusCards;
     return deck;
   }
 }

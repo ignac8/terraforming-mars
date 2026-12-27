@@ -2,17 +2,16 @@ import {PlayerId} from '@/common/Types';
 import {Phase} from '@/common/Phase';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {IGame} from '@/server/IGame';
-import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {IColony} from '@/server/colonies/IColony';
 import {IPlayer} from '@/server/IPlayer';
 import {TileType} from '@/common/TileType';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {Space} from '@/server/boards/Space';
-import {SerializedAutomaState} from '@/server/SerializedGame';
 import {copyAndClear, inplaceRemove, toName} from '@/common/utils/utils';
 import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
@@ -101,7 +100,7 @@ export class AutomaGameHooks {
       return;
     }
     for (const card of cards) {
-      this.game.log('MarsBot drafts ${0}', (b) => b.card(card));
+      this.game.log('${0} drafts ${1}', (b) => b.player(this.marsBot.player).card(card));
     }
   }
 
@@ -136,7 +135,7 @@ export class AutomaGameHooks {
   private maybeDiscardAfterDraft(cards: ReadonlyArray<IProjectCard>): void {
     if (cards.length > 0) {
       this.game.projectDeck.discard(...cards);
-      this.game.log('MarsBot discards ${0} after the draft', (b) => b.cards(cards));
+      this.game.log('${0} discards ${1} after the draft', (b) => b.player(this.marsBot.player).cards(cards));
     }
   }
 
@@ -237,7 +236,7 @@ export class AutomaGameHooks {
     const picked = this.rankForInitialDraft(draftHand)[0];
     inplaceRemove(draftHand, picked);
     draftedCards.push(picked);
-    this.game.log('MarsBot drafts ${0}', (b) => b.card(picked));
+    this.game.log('${0} drafts ${1}', (b) => b.player(this.marsBot.player).card(picked));
   }
 
   /** Builds MarsBot's first action deck from the best project cards it drafted, and discards the rest. */
@@ -377,11 +376,6 @@ export class AutomaGameHooks {
 
   // ---- Game end ----
 
-  /** Gets the generation the game can't go past. MarsBot wins when it starts (rulebook A, p.10). */
-  public lastSoloGeneration(): number {
-    return this.marsBot.maxGeneration;
-  }
-
   /** True once Mars is terraformed or the generation limit is reached. */
   public isGameOver(): boolean {
     return this.marsBot.isInstantWin() || this.game.marsIsTerraformed();
@@ -392,19 +386,9 @@ export class AutomaGameHooks {
     this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 
-  // ---- Client model ----
+  // ---- Save ----
 
-  public toModel(): MarsBotModel {
-    return this.marsBot.toModel();
-  }
-
-  // ---- Save and restore ----
-
-  public serialize(): SerializedAutomaState {
+  public serialize(): SerializedMarsBot {
     return this.marsBot.serialize();
-  }
-
-  public restoreState(state: SerializedAutomaState): void {
-    this.marsBot.restoreState(state);
   }
 }
