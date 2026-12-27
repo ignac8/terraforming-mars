@@ -2,8 +2,10 @@ import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from './getLocalVue';
 import GameBoardView from '@/client/components/GameBoardView.vue';
-import {fakeGameModel} from './testHelpers';
+import Awards from '@/client/components/Awards.vue';
+import Milestones from '@/client/components/Milestones.vue';
 import {BoardName} from '@/common/boards/BoardName';
+import {fakeGameModel, fakePublicPlayerModel} from './testHelpers';
 
 describe('GameBoardView', () => {
   it('mounts without errors', () => {
