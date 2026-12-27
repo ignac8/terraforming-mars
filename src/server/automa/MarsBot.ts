@@ -6,6 +6,7 @@ import {TileType} from '@/common/TileType';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
+import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {definedOrThrow, inplaceRemove, toName} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
@@ -20,6 +21,7 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -41,8 +43,8 @@ export class MarsBot implements IMarsBot {
   /** Where the bot's colonies and trades store their resources, and its floaters without Venus Next (rulebook C, p.5). */
   public shippingBoard: MarsBotShippingBoard = new MarsBotShippingBoard(this);
   private readonly milestoneAwardEval: MarsBotMilestoneAwardEval = new MarsBotMilestoneAwardEval(this);
-  private readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
-  private readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
+  public readonly tilePlacer: MarsBotTilePlacer = new MarsBotTilePlacer(this);
+  public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
 
@@ -116,9 +118,14 @@ export class MarsBot implements IMarsBot {
     return calculateVictoryPoints(this.player, this);
   }
 
+  /** The generation the game can't go past. The bot wins when it starts (rulebook A, p.10). */
+  public get maxGeneration(): number {
+    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+  }
+
   /** True once the game reaches its generation limit, 20 or 18 with Prelude, which wins it for the bot. */
   public isInstantWin(): boolean {
-    return this.game.generation >= getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    return this.game.generation >= this.maxGeneration;
   }
 
   public get destroyedBonusCards(): number {
@@ -494,6 +501,21 @@ export class MarsBot implements IMarsBot {
     this.corpSpecificState.set(key, value);
   }
 
+  public toModel(): MarsBotModel {
+    return {
+      difficulty: 'normal',
+      tracks: this.marsBotBoard.tracks.map((track) => ({
+        tags: track.definition.tags,
+        position: track.position,
+        layout: track.definition.layout,
+      })),
+      actionDeckSize: this.actionDeck.cards.length,
+      bonusDeckSize: this.bonusDeck.drawPile.length,
+      instantWin: this.isInstantWin(),
+      mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
+    };
+  }
+
   public serialize(): SerializedMarsBot {
     return {
       trackPositions: this.marsBotBoard.tracks.map((track) => track.position),
@@ -511,6 +533,7 @@ export class MarsBot implements IMarsBot {
       neuralInstanceSpaceId: this.neuralInstanceSpace?.id,
       shippingBoard: this.shippingBoard.serialize(),
       temperatureRaises: this.temperatureRaises,
+      vpByGeneration: [...this.player.victoryPointsByGeneration],
     };
   }
 
@@ -533,6 +556,7 @@ export class MarsBot implements IMarsBot {
     marsBot.neuralInstanceSpace = game.board.spaces.find((space) => space.id === d.neuralInstanceSpaceId);
     marsBot.shippingBoard = MarsBotShippingBoard.deserialize(d.shippingBoard, marsBot);
     marsBot.temperatureRaises = d.temperatureRaises;
+    marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
     return marsBot;
   }
 }
