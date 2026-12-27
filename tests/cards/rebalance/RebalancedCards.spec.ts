@@ -51,7 +51,7 @@ describe('RebalancedCards', () => {
       return {name: printed, level, printedCost: newCard(printed).cost, cost: newCard(name).cost};
     });
 
-    expect(inGame).has.length(62);
+    expect(inGame).has.length(65);
     expect(inGame).to.have.deep.members(onPage);
   });
 
@@ -60,7 +60,7 @@ describe('RebalancedCards', () => {
     const drawn = pageData('drawn-cards').cards;
     const changed = REBALANCED_CARDS.filter((card) => 'Factory' in card);
 
-    expect(changed).has.length(6);
+    expect(changed).has.length(7);
     for (const {name} of changed) {
       const id = cards.find((card) => card.name === printedCardName(name))?.id ?? '';
       const text = drawn[id].proposed.replace(/<[^>]+>/g, '').replaceAll('\u00a0', ' ').match(/\((.*)\)/)[1];
@@ -123,6 +123,16 @@ describe('RebalancedCards', () => {
       maxOutOceans(player, run.oceans);
       expect(card.canPlay(player)).eq(run.expected);
       expect(card.getVictoryPoints(player)).eq(1);
+    });
+  }
+
+  for (const run of [
+    {played: CardName.LUNA_GOVERNOR, expected: 4},
+    {played: CardName.MINE, expected: 0},
+  ] as const) {
+    it('Earth Office ' + JSON.stringify(run), () => {
+      const card = newCard(CardName.EARTH_OFFICE_REBALANCED);
+      expect(card.getCardDiscount?.(player, newProjectCard(run.played)!)).eq(run.expected);
     });
   }
 

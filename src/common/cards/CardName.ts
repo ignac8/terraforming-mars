@@ -1206,4 +1206,7 @@ export enum CardName {
   OLYMPUS_CONFERENCE_REBALANCED = 'Olympus Conference:rebalanced',
   RESEARCH_REBALANCED = 'Research:rebalanced',
   MASS_CONVERTER_REBALANCED = 'Mass Converter:rebalanced',
+  MINING_AREA_REBALANCED = 'Mining Area:rebalanced',
+  EARTH_OFFICE_REBALANCED = 'Earth Office:rebalanced',
+  NATURAL_PRESERVE_REBALANCED = 'Natural Preserve:rebalanced',
 }

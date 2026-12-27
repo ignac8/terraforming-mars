@@ -299,5 +299,14 @@
   "onCardPlayed": "e12a0836",
   "onNonCardTagAdded": "d91741f3",
   "onScienceTagAdded": "59ae0d4b"
+ },
+ "Mining Area:rebalanced": {
+  "getAvailableSpaces": "c19f0f19",
+  "bespokeCanPlay": "1d93143c",
+  "getAdjacencyBonus": "163ab3b7",
+  "getTileType": "1bd84f3c",
+  "productionBox": "0ba20cc6",
+  "bespokePlay": "bf6b6757",
+  "spaceSelected": "15c22155"
  }
 }

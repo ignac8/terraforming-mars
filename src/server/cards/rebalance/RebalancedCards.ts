@@ -4,6 +4,7 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {CardManifest} from '@/server/cards/ModuleManifest';
 import {BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST} from '@/server/cards/StandardCardManifests';
 import {DustSealsRebalanced} from './DustSealsRebalanced';
+import {EarthOfficeRebalanced} from './EarthOfficeRebalanced';
 import {MediaGroupRebalanced} from './MediaGroupRebalanced';
 import {OptimalAerobrakingRebalanced} from './OptimalAerobrakingRebalanced';
 import {PowerInfrastructureRebalanced} from './PowerInfrastructureRebalanced';
@@ -36,7 +37,7 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.HACKERS_REBALANCED, level: 1, cost: 1},
   {name: CardName.SPECIAL_DESIGN_REBALANCED, level: 1, cost: 2},
   {name: CardName.ARCTIC_ALGAE_REBALANCED, level: 1, cost: 16},
-  {name: CardName.RESEARCH_OUTPOST_REBALANCED, level: 1, cost: 22},
+  {name: CardName.RESEARCH_OUTPOST_REBALANCED, level: 1, cost: 24},
   {name: CardName.GIANT_ICE_ASTEROID_REBALANCED, level: 1, cost: 43},
   {name: CardName.EARTH_CATAPULT_REBALANCED, level: 1, cost: 30},
   {name: CardName.MARS_UNIVERSITY_REBALANCED, level: 1, cost: 10},
@@ -75,7 +76,7 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.KELP_FARMING_REBALANCED, level: 3, cost: 22},
   {name: CardName.ADVANCED_ECOSYSTEMS_REBALANCED, level: 3, cost: 12},
   {name: CardName.NOCTIS_CITY_REBALANCED, level: 3, cost: 19},
-  {name: CardName.NUCLEAR_ZONE_REBALANCED, level: 3, cost: 11},
+  {name: CardName.NUCLEAR_ZONE_REBALANCED, level: 3, cost: 13},
   {name: CardName.DEIMOS_DOWN_REBALANCED, level: 3, cost: 35},
   {name: CardName.NITROGEN_RICH_ASTEROID_REBALANCED, level: 3, cost: 34},
   {name: CardName.IMPORTED_HYDROGEN_REBALANCED, level: 3, cost: 17},
@@ -87,6 +88,9 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.OLYMPUS_CONFERENCE_REBALANCED, level: 3, cost: 11},
   {name: CardName.RESEARCH_REBALANCED, level: 3, cost: 12},
   {name: CardName.MASS_CONVERTER_REBALANCED, level: 3, cost: 14},
+  {name: CardName.MINING_AREA_REBALANCED, level: 3, cost: 6},
+  {name: CardName.EARTH_OFFICE_REBALANCED, level: 3, Factory: EarthOfficeRebalanced},
+  {name: CardName.NATURAL_PRESERVE_REBALANCED, level: 3, cost: 11},
 ];
 
 /** Cards that are no longer rebalanced. Games that were dealt one still have to load. */
