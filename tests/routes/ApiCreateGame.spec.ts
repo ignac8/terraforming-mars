@@ -389,22 +389,29 @@ describe('ApiCreateGame', () => {
       solarPhaseOption: true,
       altVenusBoard: true,
       politicalAgendasExtension: 'Chairman',
-      initialDraft: true,
-      preludeDraftVariant: true,
-      twoCorpsVariant: true,
       soloTR: true,
       modularMA: true, // With random milestones and awards off
     };
     const escapeVelocity = {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1};
-    await postConfig({...config, draftVariant: true, automa: true});
+    const drafts = {draftVariant: true, initialDraft: true, preludeDraftVariant: true};
+    await postConfig({...config, ...drafts, automa: true});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, escapeVelocity, draftVariant: true, automa: true});
+    await postConfig({...config, ...unsupported, ...drafts, escapeVelocity, automa: true});
     const corrected = await createdGame();
 
     expect(corrected.automaHooks).is.not.undefined;
     expect(corrected.gameOptions).deep.eq({...plain.gameOptions, escapeVelocity});
-    expect(corrected.gameOptions.draftVariant).is.true;
+    expect(corrected.gameOptions).includes({draftVariant: true, initialDraftVariant: true, preludeDraftVariant: true});
+  });
+
+  it('creates a MarsBot game with Prelude, Prelude 2 and two corporations', async () => {
+    const config = newGameConfigForTest();
+
+    await postConfig({...config, automa: true, expansions: {...config.expansions, prelude: true, prelude2: true}, twoCorpsVariant: true});
+
+    const {expansions, twoCorpsVariant} = (await createdGame()).gameOptions;
+    expect({prelude: expansions.prelude, prelude2: expansions.prelude2, twoCorpsVariant}).deep.eq({prelude: true, prelude2: true, twoCorpsVariant: true});
   });
 
   it('draws the board of a MarsBot game from the chosen ones MarsBot can play', async () => {
