@@ -8,6 +8,10 @@ import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {Banker} from '@/server/awards/Banker';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Space} from '@/server/boards/Space';
+import {Birds} from '@/server/cards/base/Birds';
+import {DustSeals} from '@/server/cards/base/DustSeals';
+import {Mine} from '@/server/cards/base/Mine';
+import {NuclearZone} from '@/server/cards/base/NuclearZone';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {Terraformer} from '@/server/milestones/Terraformer';
 import {Turmoil} from '@/server/turmoil/Turmoil';
@@ -133,6 +137,36 @@ describe('MarsBotScoring', () => {
       marsBot.addFloaters(4);
 
       expect(lineVP(marsBot, 'Leftover resources')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {difficulty: 'easy', expected: undefined},
+    {difficulty: 'normal', expected: undefined},
+    {difficulty: 'hard', expected: 2},
+    {difficulty: 'brutal', expected: 2},
+  ] as const) {
+    it('scores the played cards with a VP icon that is not negative on Hard and Brutal: ' + JSON.stringify(run), () => {
+      // No icon, a negative one, a fixed one and a per-resource one
+      const playedProjectCards = [new Mine(), new NuclearZone(), new DustSeals(), new Birds()];
+      const {marsBot} = setup({difficulty: run.difficulty, playedProjectCards});
+
+      expect(lineVP(marsBot, 'Card VP (hard mode)')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {generation: 12, expected: 2},
+    {generation: 20, expected: 17},
+    {generation: 25, expected: 17},
+  ] as const) {
+    it('keeps turning M€ into VP without a generation limit: ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, automaNoGenerationLimit: true});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.megacredits = 17;
+      game.generation = run.generation;
+
+      expect(lineVP(marsBot, 'M€ to VP')).eq(run.expected);
     });
   }
 

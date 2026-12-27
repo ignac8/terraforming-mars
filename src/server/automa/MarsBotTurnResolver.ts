@@ -180,6 +180,10 @@ export class MarsBotTurnResolver {
 
     switch (action) {
     case 'advance':
+      // Easy ignores the Advance icons
+      if (this.marsBot.difficulty === 'easy') {
+        return;
+      }
       this.advanceTrack(currentTrackIndex);
       return;
 
