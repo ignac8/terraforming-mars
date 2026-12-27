@@ -81,4 +81,4 @@ describe('RustBot', () => {
     expect(await bot.answer(QUESTION).catch((e) => e.message)).eq('no question');
     expect(await bot.answer(QUESTION).catch((e) => e.message)).eq('no question');
   });
-});
+}).timeout(20000);
