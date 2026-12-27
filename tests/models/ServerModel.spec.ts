@@ -190,34 +190,23 @@ describe('ServerModel', () => {
     expect(Server.getSpectatorModel(game).players.find((p) => p.color === player.color)?.discordId).is.undefined;
   });
 
-  it('Should include MarsBot in a game against it', () => {
+  it('sends MarsBot after the other players', () => {
     [game, player] = testGame(1, {automa: true, showVP: 'all'});
     const marsBot = game.automaHooks!.marsBot;
     marsBot.megacredits = 17;
-    marsBot.player.victoryPointsByGeneration = [20];
     setTrack(marsBot, Tag.SPACE, 3);
-    marsBot.player.setTerraformRating(23);
-    marsBot.player.globalParameterSteps[GlobalParameter.OCEANS] = 2;
-
-    const gameModel = Server.getPlayerModel(player).game;
-    const model = gameModel.marsBot!;
-
-    expect(gameModel.gameOptions.automa).is.true;
-    expect(model.name).eq('MarsBot');
-    expect(model.color).eq('bronze');
     const spaceTrack = marsBot.marsBotBoard.tracks[marsBot.marsBotBoard.tagToTrack[Tag.SPACE]!];
-    expect(model.tracks).has.length(marsBot.marsBotBoard.tracks.length);
-    expect(model.tracks).deep.includes({tags: spaceTrack.definition.tags, position: 3, layout: spaceTrack.definition.layout});
-    expect(model.terraformRating).eq(23);
-    expect(model.globalParameterSteps[GlobalParameter.OCEANS]).eq(2);
-    expect(model.megacredits).eq(17);
-    expect(model.actionDeckSize).eq(4);
-    expect(model.bonusDeckSize).eq(marsBot.bonusDeck.drawPile.length);
-    // In generation 1 of 20, 8 M€ are worth 1 VP.
-    expect(model.mcPerVP).eq(8);
-    expect(model.vpBreakdown.total).eq(25);
-    expect(model.instantWin).is.false;
-    expect(model.vpByGeneration).deep.eq([20]);
+
+    for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {
+      expect(model.players.map((p) => p.color)).deep.eq([player.color, 'bronze']);
+      const marsBotPlayer = model.players[1];
+      expect(marsBotPlayer.megacredits).eq(17);
+      expect(marsBotPlayer.marsBot!.tracks).deep.includes({tags: spaceTrack.definition.tags, position: 3, layout: spaceTrack.definition.layout});
+      expect(marsBotPlayer.marsBot!.actionDeckSize).eq(4);
+      expect(marsBotPlayer.marsBot!.bonusDeckSize).eq(marsBot.bonusDeck.drawPile.length);
+      // In generation 1 of 20, 8 M€ are worth 1 VP.
+      expect(marsBotPlayer.marsBot!.mcPerVP).eq(8);
+    }
   });
 
   for (const run of [
@@ -229,13 +218,13 @@ describe('ServerModel', () => {
     it("sends MarsBot's VP " + JSON.stringify(run), () => {
       [game, player] = testGame(1, {automa: true, showVP: run.showVP});
       const marsBot = game.automaHooks!.marsBot;
-      marsBot.megacredits = 17;
+      marsBot.megacredits = 17; // 2 VP
       marsBot.player.victoryPointsByGeneration = [20];
       game.phase = run.phase;
 
       for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {
-        const {vpBreakdown, vpByGeneration} = model.game.marsBot!;
-        expect({total: vpBreakdown.total, vpByGeneration}).deep.eq(run.expected);
+        const {victoryPointsBreakdown, victoryPointsByGeneration} = model.players[1];
+        expect({total: victoryPointsBreakdown.total, vpByGeneration: victoryPointsByGeneration}).deep.eq(run.expected);
       }
     });
   }

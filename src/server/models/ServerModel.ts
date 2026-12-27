@@ -29,8 +29,6 @@ import {toName} from '../../common/utils/utils';
 import {MAX_AWARDS, MAX_MILESTONES} from '../../common/constants';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
-import {MarsBotModel} from '@/common/models/MarsBotModel';
-import {VictoryPointsBreakdownBuilder} from '@/server/game/VictoryPointsBreakdownBuilder';
 
 /* Who a player model is for: the player themselves, another player in the game, or a spectator. */
 type Viewer = 'self' | 'opponent' | 'spectator';
@@ -102,23 +100,19 @@ export class Server {
       turmoil: getTurmoilModel(game),
       undoCount: game.undoCount,
       venusScaleLevel: game.getVenusScaleLevel(),
-      marsBot: Server.getMarsBotModel(game),
     };
   }
 
-  /* Every viewer gets MarsBot's VP when players get their own, so it is withheld only while nobody's is shown. */
-  private static getMarsBotModel(game: IGame): MarsBotModel | undefined {
-    const model = game.automaHooks?.toModel();
-    if (model === undefined || Server.isVictoryPointsVisible(game, 'self')) {
-      return model;
-    }
-    return {...model, vpBreakdown: new VictoryPointsBreakdownBuilder().build(), vpByGeneration: []};
+  /** The players in generation order, then MarsBot's player if there is one. */
+  private static getViewModelPlayers(game: IGame): ReadonlyArray<IPlayer> {
+    const players = game.playersInGenerationOrder;
+    return game.marsBotPlayer === undefined ? players : [...players, game.marsBotPlayer];
   }
 
   public static getPlayerModel(player: IPlayer): PlayerViewModel {
     const game = player.game;
 
-    const players: Array<PublicPlayerModel> = game.playersInGenerationOrder.map((p) => this.getPlayer(p, p.color === player.color ? 'self' : 'opponent'));
+    const players: Array<PublicPlayerModel> = this.getViewModelPlayers(game).map((p) => this.getPlayer(p, p.color === player.color ? 'self' : 'opponent'));
 
     const thisPlayerIndex = players.findIndex((p) => p.color === player.color);
     const thisPlayer: PublicPlayerModel = players[thisPlayerIndex];
@@ -150,7 +144,7 @@ export class Server {
       color: 'neutral',
       id: game.spectatorId,
       game: this.getGameModel(game),
-      players: game.playersInGenerationOrder.map((p) => this.getPlayer(p, 'spectator')),
+      players: this.getViewModelPlayers(game).map((p) => this.getPlayer(p, 'spectator')),
       thisPlayer: undefined,
     };
   }
@@ -314,8 +308,10 @@ export class Server {
       globalParameterSteps: {},
     };
 
-    if (Server.isVictoryPointsVisible(game, viewer)) {
-      model.victoryPointsBreakdown = player.getVictoryPoints();
+    const marsBot = player.isMarsBot ? game.automaHooks?.marsBot : undefined;
+    // Every viewer gets MarsBot's VP when players get their own.
+    if (Server.isVictoryPointsVisible(game, marsBot === undefined ? viewer : 'self')) {
+      model.victoryPointsBreakdown = (marsBot ?? player).getVictoryPoints();
       model.victoryPointsByGeneration = player.victoryPointsByGeneration;
       model.globalParameterSteps = player.globalParameterSteps;
     } else {
@@ -327,6 +323,11 @@ export class Server {
     }
 
     model.deltaProject = player.deltaProjectData;
+
+    if (marsBot !== undefined) {
+      model.megacredits = marsBot.megacredits;
+      model.marsBot = marsBot.toModel();
+    }
 
     return model;
   }
