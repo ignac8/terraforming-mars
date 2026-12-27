@@ -24,13 +24,12 @@ fn standing(g: &Game, p: P) -> (i16, i16) {
     (g.points(p), g.players[p].stock[MONEY])
 }
 
-/// How many points a player is ahead of the best other one. The M€ decide a tie, so there they are worth up to half a point. Otherwise they are worth next to
-/// nothing, but enough to be kept where nothing else depends on the answer.
+/// How many points a player is ahead of the best other one. The M€ decide a tie, so there they are worth up to half a point.
 fn lead(g: &Game, p: P) -> f64 {
     let (points, money) = standing(g, p);
     let (best, most) = g.others(p).map(|other| standing(g, other)).max().unwrap_or((0, 0));
-    let richer = (money - most) as f64;
-    (points - best) as f64 + if points == best { 0.5 } else { 0.01 } * richer / (richer.abs() + 10.0)
+    let richer = if points == best { (money - most) as f64 } else { 0.0 };
+    (points - best) as f64 + 0.5 * richer / (richer.abs() + 10.0)
 }
 
 /// What is noted of a game that is over, to tell people what an answer changes: the points by kind as in `Game::points_by_kind`, and then these.
