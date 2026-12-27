@@ -243,7 +243,7 @@ describe('MarsBot on Amazonis Planitia', () => {
     expect(marsBot.megacredits).eq(0);
     expect(marsBot.player.terraformRating).eq(tr);
     // The raise and the colony's ocean, given back together.
-    const returns = game.gameLog.filter((entry) => entry.message === 'MarsBot (${0}): returns ${1} TR');
+    const returns = game.gameLog.filter((entry) => entry.message === 'MarsBot (${0}): returns ${1}:i:tr:');
     expect(returns.map((entry) => entry.data[1].value)).deep.eq(['2']);
   });
 });
