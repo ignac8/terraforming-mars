@@ -28,4 +28,5 @@ export type SerializedMarsBot = {
   temperatureRaises: number;
   /** The VP of MarsBot's player at the end of each generation. */
   vpByGeneration: Array<number>;
+  firstTurnCheckedGeneration: number;
 };
