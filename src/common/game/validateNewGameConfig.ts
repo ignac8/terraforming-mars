@@ -36,7 +36,7 @@ export type ValidationErrors = {
   milestonesMissingExpansions: boolean;
   awardsMissingExpansions: boolean;
   /** Why the bots can't play this game, or empty when they can. */
-  botsCannotPlay: string;
+  botsCannotPlay: string | Message;
 };
 
 function mustSelectAtLeast(message: string, required: number): Message {
@@ -122,7 +122,7 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
   // Blocking, because the server rejects these.
   botsCannotPlay: {
     blocking: true,
-    message: (errors) => ({message: errors.botsCannotPlay, data: []}),
+    message: ({botsCannotPlay}) => typeof botsCannotPlay === 'string' ? {message: botsCannotPlay, data: []} : {...botsCannotPlay},
   },
 };
 
@@ -157,7 +157,7 @@ export function whyBotsCannotSit(players: BotSetup['players']): string {
  *
  * Tournament rules replace most settings, so those aren't checked with them.
  */
-export function whyBotsCannotPlay(setup: BotSetup): string {
+export function whyBotsCannotPlay(setup: BotSetup): string | Message {
   const seats = whyBotsCannotSit(setup.players);
   if (seats !== '' || !setup.players.some((player) => player.bot)) {
     return seats;
@@ -180,9 +180,6 @@ export function whyBotsCannotPlay(setup: BotSetup): string {
   if (setup.twoCorpsVariant) {
     return 'Bots cannot play with two corporations.';
   }
-  if (Number(setup.startingCorporations) !== constants.CORPORATION_CARDS_DEALT_PER_PLAYER) {
-    return 'Bots play only when everybody chooses from 2 corporations.';
-  }
   // Nobody gets the beginner corporation in a game with an initial draft, and a bot never does.
   if (!setup.initialDraft && setup.players.some((player) => player.beginner && !player.bot)) {
     return 'Bots cannot play when a player has the beginner corporation.';
@@ -196,9 +193,18 @@ export function whyBotsCannotPlay(setup: BotSetup): string {
   if (setup.customCorporationsList?.length > 0 || setup.includedCards?.length > 0) {
     return 'Bots cannot play with a custom list of corporations or with added cards.';
   }
+  // With too few for everybody the game deals another number than the one in the form
   const corporations = BOT_CORPORATIONS.filter((name) => !setup.bannedCards?.includes(name));
-  if (corporations.length < setup.players.length * constants.CORPORATION_CARDS_DEALT_PER_PLAYER) {
-    return 'Bots cannot play when so many corporations are banned that not everybody gets 2 to choose from.';
+  const most = Math.floor(corporations.length / setup.players.length);
+  if (most === 0) {
+    return 'Bots cannot play when so many corporations are banned that not everybody gets one.';
+  }
+  const each = Number(setup.startingCorporations);
+  if (!Number.isInteger(each) || each < 1 || each > most) {
+    return {
+      message: 'With bots, the number of starting corporations in this game can only be from 1 to ${0}.',
+      data: [{type: LogMessageDataType.RAW_STRING, value: String(most)}],
+    };
   }
   return '';
 }

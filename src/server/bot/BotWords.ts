@@ -16,6 +16,7 @@ import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
+import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {Tag} from '@/common/cards/Tag';
 import {InputResponse} from '@/common/inputs/InputResponse';
@@ -141,10 +142,12 @@ export class BotWords {
   /** The rules of the game and whose seat it is. */
   public setup(player: IPlayer): string {
     const {game} = player;
-    const {boardName, cardRebalance, draftVariant, initialDraftVariant, expansions, bannedCards} = game.gameOptions;
+    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, expansions, bannedCards} = game.gameOptions;
     const {players} = game;
     const bots = players.map((one) => flag(one.isBot)).join('');
-    const rules = [players.length, BOARDS.indexOf(boardName), cardRebalance, flag(expansions.tournament), flag(draftVariant), flag(initialDraftVariant)];
+    const rules = [players.length, BOARDS.indexOf(boardName), cardRebalance, flag(expansions.tournament), flag(draftVariant), flag(initialDraftVariant),
+      // In a tournament all choose from the same ones, whatever the option says
+      expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations];
     return `${rules.join(' ')} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
   }
 

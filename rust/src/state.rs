@@ -1,6 +1,6 @@
 //! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
 
-use crate::data::{BOARDS, DEFS, ROWS};
+use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, ROWS};
 use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
 use crate::rng::Rng;
@@ -170,6 +170,18 @@ pub struct Setup {
     pub draft: bool,
     /// A draft of the first ten cards.
     pub initial_draft: bool,
+    /// How many corporations each player chooses from, unless it is a tournament game.
+    pub corporations: u8,
+}
+
+impl Setup {
+    /// Corporations that all players of a tournament game choose from.
+    pub const TOURNAMENT_POOL: usize = 5;
+
+    /// Whether there are enough printed corporations for everybody.
+    pub fn has_enough_corporations(&self) -> bool {
+        self.tournament || self.corporations > 0 && self.players as usize * self.corporations as usize <= PRINTED_CORPORATIONS
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -227,8 +239,8 @@ pub struct Game {
 
     pub players: [Player; PLAYERS],
 
-    /// Corporations to choose from: two for each player, or five for all.
-    pub offered: [Card; 2 * PLAYERS],
+    /// Corporations to choose from, see `offered_to`.
+    pub offered: [Card; PRINTED_CORPORATIONS],
 
     pub waiting: [Waiting; PLAYERS],
     /// How the game goes on after the answer of each player.
@@ -324,7 +336,7 @@ impl Game {
             zone_len: [0; ZONES],
             on_card: [0; CARDS],
             players: [Player::NEW; PLAYERS],
-            offered: [Card::NONE; 2 * PLAYERS],
+            offered: [Card::NONE; PRINTED_CORPORATIONS],
             waiting: [Waiting::No; PLAYERS],
             cont: [Cont::Nothing; PLAYERS],
             jobs: [Job::NONE; JOBS],

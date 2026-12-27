@@ -1,5 +1,7 @@
 //! The course of a game: dealing, drafting, buying, turns, production, the end.
 
+use std::ops::Range;
+
 use crate::cards::code;
 use crate::data::*;
 use crate::def::*;
@@ -11,6 +13,9 @@ use crate::state::*;
 impl Game {
     /// Shuffles and deals like the game does with the same random numbers. `banned` cards aren't in the decks.
     pub fn start(setup: Setup, rng: Rng, banned: &CardSet) -> Result<Game, Refused> {
+        if !setup.has_enough_corporations() {
+            return Err(Refused::Broken("not enough corporations"));
+        }
         let mut g = Game::empty(setup, rng);
         for card in (0..CARDS as u8).map(Card).filter(|&card| !banned.has(card)) {
             g.deck[g.deck_end as usize] = card;
@@ -33,16 +38,14 @@ impl Game {
         if setup.tournament {
             let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((PROJECTS + PRINTED_CORPORATIONS + i) as u8));
             g.rng.shuffle(&mut pool);
-            g.offered[..5].copy_from_slice(&pool[..5]);
+            g.offered[..Setup::TOURNAMENT_POOL].copy_from_slice(&pool[..Setup::TOURNAMENT_POOL]);
         }
         for p in g.in_order() {
             if !setup.tournament {
-                if left < 2 {
-                    return Err(Refused::Broken("not enough corporations"));
+                for place in g.offered_to(p) {
+                    left = left.checked_sub(1).ok_or(Refused::Broken("not enough corporations"))?;
+                    g.offered[place] = corporations[left];
                 }
-                g.offered[2 * p] = corporations[left - 1];
-                g.offered[2 * p + 1] = corporations[left - 2];
-                left -= 2;
             }
             if !setup.initial_draft {
                 for _ in 0..10 {
@@ -62,7 +65,13 @@ impl Game {
 
     /// The corporations that the player can choose from.
     pub fn corporations(&self, p: P) -> &[Card] {
-        if self.setup.tournament { &self.offered[..5] } else { &self.offered[2 * p..2 * p + 2] }
+        &self.offered[self.offered_to(p)]
+    }
+
+    /// The places in `offered` of the corporations that the player can choose from: own ones, or the same for all in a tournament.
+    pub fn offered_to(&self, p: P) -> Range<usize> {
+        let each = self.setup.corporations as usize;
+        if self.setup.tournament { 0..Setup::TOURNAMENT_POOL } else { each * p..each * (p + 1) }
     }
 
     fn choose_first_cards(&mut self) {

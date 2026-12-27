@@ -59,7 +59,7 @@ impl Sight {
         (g.offered, g.barred) = (real.offered, real.barred);
         if !real.setup.tournament {
             for other in real.others(p) {
-                g.offered[2 * other..2 * other + 2].fill(Card::NONE);
+                g.offered[real.offered_to(other)].fill(Card::NONE);
             }
         }
         for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
@@ -237,12 +237,12 @@ impl Sight {
 
         // Corporations: in tournament games all see the same five
         if !g.setup.tournament && g.players[p].corporation == Card::NONE {
-            let own = [g.offered[2 * p], g.offered[2 * p + 1]];
+            let own = g.corporations(p).to_vec();
             let mut others: Vec<Card> = seen.corporations.iter().filter(|card| !own.contains(card)).collect();
             rng.shuffle(&mut others);
             for other in g.others(p) {
-                for i in 0..2 {
-                    g.offered[2 * other + i] = others.pop().unwrap_or(own[i]);
+                for (place, &instead) in g.offered_to(other).zip(&own) {
+                    g.offered[place] = others.pop().unwrap_or(instead);
                 }
             }
         }
@@ -270,6 +270,7 @@ impl Sight {
         sure((2..=PLAYERS).contains(&players), "the number of players")?;
         sure(p < players, "the seat")?;
         sure((g.setup.board as usize) < BOARDS.len() && (g.setup.rebalance as usize) < ROWS.len(), "the board or the changed cards")?;
+        sure(g.setup.has_enough_corporations(), "the number of corporations")?;
         let seats = [g.setup.first, g.first, g.active, g.placer.unwrap_or(0)];
         sure(seats.iter().chain(&g.waiting_placers).all(|&seat| (seat as usize) < players), "a seat")?;
         sure(g.waiting_placers_count as usize <= PLAYERS, "who waits for a tile")?;

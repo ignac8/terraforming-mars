@@ -98,10 +98,12 @@ impl<'a> Told<'a> {
         let (rules, rest) = text.split_once(" seat ")?;
         let (seat, rest) = rest.split_once(" bots ")?;
         let (bots, banned) = rest.split_once(" banned ")?;
-        let &[players, board, rebalance, tournament, draft, initial_draft] = &numbers::<u8>(rules)[..] else { return None };
-        let setup = Setup { players, board, first: 0, rebalance, tournament: tournament == 1, draft: draft == 1, initial_draft: initial_draft == 1 };
+        let &[players, board, rebalance, tournament, draft, initial_draft, corporations] = &numbers::<u8>(rules)[..] else { return None };
+        let (tournament, draft, initial_draft) = (tournament == 1, draft == 1, initial_draft == 1);
+        let setup = Setup { players, board, first: 0, rebalance, tournament, draft, initial_draft, corporations };
         let seat = seat.parse().ok()?;
         let fits = (2..=PLAYERS as u8).contains(&players) && (board as usize) < BOARDS.len() && (rebalance as usize) < ROWS.len() && seat < players as usize;
+        let fits = fits && setup.has_enough_corporations();
         fits.then(|| Told {
             setup,
             seat,
@@ -248,10 +250,12 @@ impl<'a> Told<'a> {
             let field = |name: &str| field(&format!("{p}.{name}"));
             g.read_player(p, &field).map_err(|what| format!("player {p}: {what}"))?;
             if p == self.seat {
-                let first = if self.setup.tournament { 0 } else { 2 * p };
-                for (i, card) in cards(field("offered")?).into_iter().enumerate() {
-                    *g.offered.get_mut(first + i).ok_or("too many corporations")? = card;
+                let places = g.offered_to(p);
+                let offered = cards(field("offered")?);
+                if offered.len() > places.len() {
+                    return Err("too many corporations".into());
                 }
+                places.zip(offered).for_each(|(place, card)| g.offered[place] = card);
             }
             for (zone, name) in [(Zone::Hand, "hand"), (Zone::Drafted, "drafted"), (Zone::Pack, "pack")] {
                 match field(name)?.strip_prefix('#') {
@@ -340,8 +344,8 @@ impl<'a> Told<'a> {
         let mut others = (0..corporations).map(|i| Card(PROJECTS as u8 + i)).filter(|card| !seen.has(*card));
         for q in g.others(p) {
             if !self.setup.tournament {
-                for i in 0..2 {
-                    g.offered[2 * q + i] = others.next().unwrap_or(Card::NONE);
+                for place in g.offered_to(q) {
+                    g.offered[place] = others.next().unwrap_or(Card::NONE);
                 }
             }
         }

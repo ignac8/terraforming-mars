@@ -845,6 +845,30 @@ describe('CreateGameForm', () => {
     });
   }
 
+  it('leaves the number of corporations as somebody has set it, and says how many bots can play with', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.vm.$nextTick();
+    wrapper.vm.expansions.tournament = false;
+    wrapper.vm.playersCount = 2;
+    await wrapper.findAll('[data-test=bot]')[1].setValue(true);
+    await wrapper.find('#startingCorpNum-checkbox').setValue(5);
+    expect(wrapper.vm.startingCorporations).eq(5);
+    expect(wrapper.find('[data-test=bots-problem]').exists()).is.false;
+
+    wrapper.vm.playersCount = 3;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.startingCorporations).eq(5);
+    expect(wrapper.find('[data-test=bots-problem]').text()).eq('With bots, the number of starting corporations in this game can only be from 1 to 4.');
+
+    wrapper.vm.playersCount = 2;
+    PreferencesManager.INSTANCE.set('remember_create_game_settings', true);
+    createGameSettingsStorage.save((await wrapper.vm.serializeSettings())!);
+    const restored = shallowMount(CreateGameForm, {...globalConfig});
+    await restored.vm.$nextTick();
+    await restored.vm.$nextTick();
+    expect(restored.vm.startingCorporations).eq(5);
+  });
+
   it('warns that bots may play badly after an update of the game, and still creates it', async () => {
     const originalFetch = global.fetch;
     global.fetch = (() => Promise.resolve(new Response(JSON.stringify({success: true, botsHaveToLearn: true})))) as typeof fetch;
