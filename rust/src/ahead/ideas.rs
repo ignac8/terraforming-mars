@@ -56,11 +56,7 @@ pub fn ideas(bot: &Bot, g: &Game, p: P, most: usize) -> Result<Vec<Answer>, NoAn
         (Waiting::Start, Answer::Start { corporation, cards }) => {
             for &other in g.corporations(p) {
                 let mut only = *g;
-                if g.setup.tournament {
-                    only.offered[..5].fill(other);
-                } else {
-                    only.offered[2 * p..2 * p + 2].fill(other);
-                }
+                only.offered[g.offered_to(p)].fill(other);
                 add(bot.for_a_copy().answer(&only, p)?);
             }
             let dealt = g.cards(Zone::Drafted, p).collect();

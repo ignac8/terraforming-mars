@@ -500,11 +500,17 @@ pub static MIND: Mind = Mind {
     ],
 };
 
-/// How the generations that are left follow from the steps of the parameters that are left, for 2, 3 and 4 players.
-pub const LENGTH: [[f64; 5]; 3] =
-    [[-0.452, 0.464, -0.00316, 0.0439, -0.0229], [0.197, 0.393, -0.00298, -0.0222, -0.0222], [-0.766, 0.368, -0.00256, 0.0756, -0.0233]];
+/// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.
+///
+/// The last row isn't from games of people: it is the one for 4 players, changed by as much as games of bots with 5 players differ from those with 4.
+pub const LENGTH: [[f64; 5]; 4] = [
+    [-0.452, 0.464, -0.00316, 0.0439, -0.0229],
+    [0.197, 0.393, -0.00298, -0.0222, -0.0222],
+    [-0.766, 0.368, -0.00256, 0.0756, -0.0233],
+    [-0.3486, 0.3162, -0.0021, 0.0154, -0.022],
+];
 /// The steps at which it is even that this generation is the last one, and how fast that falls with more of them.
-pub const END: [[f64; 2]; 3] = [[3.9, 1.95], [4.5, 2.0], [5.2, 2.35]];
+pub const END: [[f64; 2]; 4] = [[3.9, 1.95], [4.5, 2.0], [5.2, 2.35], [5.4, 2.65]];
 
 /// What a player plays in a generation with 0 to 11 more to come.
 pub const USUAL: [[f64; 12]; PLAYS] = [

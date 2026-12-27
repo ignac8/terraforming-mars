@@ -7,7 +7,7 @@
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
-//   game NUMBER PLAYERS BOARD FIRST REBALANCE TOURNAMENT DRAFT INITIAL_DRAFT RNG... : BANNED...
+//   game NUMBER PLAYERS BOARD FIRST REBALANCE TOURNAMENT DRAFT INITIAL_DRAFT CORPORATIONS RNG... : BANNED...
 //   s FIELD=VALUE ...      the state
 //   q PLAYER QUESTION      for everybody who is asked something
 //   v TEXT                 for each of them what the site would tell a bot in that seat, with tabs between the lines, read by src/told.rs
@@ -55,12 +55,13 @@ const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
 const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.only);
 const PROJECTS = names.indexOf('CrediCor');
+const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - PROJECTS;
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
-const COLORS = ['blue', 'red', 'green', 'yellow'] as const;
+const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
 const MOST_GENERATIONS = 40;
 
@@ -629,8 +630,8 @@ function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): 
 
 function play(number: number) {
   const dice = new Dice(((number * 2654435761 + 12345) % 4294967296) / 4294967296);
-  const count = 2 + number % 3;
-  const board = Math.floor(number / 3) % 3;
+  const count = 2 + number % 4;
+  const board = Math.floor(number / 4) % 3;
   const tournament = settings.tournament ?? dice.chance(0.3);
   const rebalance = settings.level ?? dice.one([0, 0, 1, 2, 3]);
   const players = COLORS.slice(0, count).map((color, seat) => new Player('Player ' + seat, color, false, 0, `p-${number}-${seat}` as any));
@@ -647,6 +648,13 @@ function play(number: number) {
   // Cards that are new in the game. The bot does without them, and everything else should still be the same
   const deck = new GameCards(options);
   options.bannedCards = [...deck.getProjectCards(), ...deck.getCorporationCards()].map((card) => card.name).filter((name) => !ids.has(name));
+  // Any number of corporations that there are enough of, with some of them banned
+  const printed = names.slice(PROJECTS, PROJECTS + PRINTED_CORPORATIONS) as Array<CardName>;
+  if (!tournament && dice.chance(0.2)) {
+    options.bannedCards.push(...dice.some(printed, 1 + dice.below(PRINTED_CORPORATIONS - count)));
+  }
+  const most = Math.floor(printed.filter((name) => !options.bannedCards.includes(name)).length / count);
+  options.startingCorporations = dice.chance(0.5) ? Math.min(2, most) : 1 + dice.below(most);
   const first = dice.below(count);
   const strong = dice.chance(0.3);
   const words = [0, 1, 2, 3].map(() => dice.below(4294967296));
@@ -660,11 +668,11 @@ function play(number: number) {
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
   game.log = () => {};
-  const {boardName, expansions, draftVariant, initialDraftVariant} = game.gameOptions as GameOptions;
+  const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
   if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
     throw new Error('wrong options');
   }
-  write(`game ${number} ${count} ${board} ${first} ${rebalance} ${flag(tournament)} ${flag(draftVariant)} ${flag(initialDraftVariant)} ${(strong ? words : words.slice(0, 1)).join(' ')} : `);
+  write(`game ${number} ${count} ${board} ${first} ${rebalance} ${flag(tournament)} ${flag(draftVariant)} ${flag(initialDraftVariant)} ${startingCorporations} ${(strong ? words : words.slice(0, 1)).join(' ')} : ${options.bannedCards.filter((name) => ids.has(name)).map(id).join(',')}`);
   const withBots = dice.chance(settings.bots ?? 0);
   const isBot = players.map(() => withBots && dice.chance(0.7));
   players.forEach((player, p) => player.isBot = isBot[p]);

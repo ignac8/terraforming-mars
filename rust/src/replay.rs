@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, MIND};
 use crate::cards::is_written;
-use crate::data::{DEFS, PROJECTS, STANDARD_PROJECTS};
+use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
@@ -48,8 +48,9 @@ pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
         tournament: n[5] == 1,
         draft: n[6] == 1,
         initial_draft: n[7] == 1,
+        corporations: n[8] as u8,
     };
-    let rng = if n.len() > 9 { Rng::from_words([n[8], n[9], n[10], n[11]]) } else { Rng::Mulberry(n[8]) };
+    let rng = if n.len() > 10 { Rng::from_words([n[9], n[10], n[11], n[12]]) } else { Rng::Mulberry(n[9]) };
     Ok((setup, rng, banned))
 }
 
@@ -93,6 +94,10 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
         _ => return None,
     }
     Some(())
+}
+
+fn corporations_each(count: u8) -> String {
+    format!("setup: everybody chooses from {count} corporations")
 }
 
 const ENDED: &str = "flow: the game ends";
@@ -145,6 +150,9 @@ impl Reader {
                 if setup.tournament { ", tournament" } else { "" },
                 if setup.draft { ", draft" } else { "" }
             ));
+            if !setup.tournament {
+                self.seen.insert(corporations_each(setup.corporations));
+            }
             self.game = Some(Game::start(setup, rng, &banned).map_err(|e| format!("can't start: {e:?}"))?);
             return Ok(());
         }
@@ -469,6 +477,7 @@ fn expected() -> Vec<String> {
             all.extend(bits(board.land & !reserved).map(|space| format!("tile {tile} on {} space {space}", board.name)));
         }
     }
+    all.extend((1..=PRINTED_CORPORATIONS as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
     all.push("flow: the discarded cards become the deck".into());
     all.push("flow: a draft with fewer cards".into());

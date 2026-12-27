@@ -289,6 +289,7 @@ describe('ApiCreateGame', () => {
     {name: 'b', color: 'blue', beginner: true, handicap: 0, first: false, bot: true},
   ];
 
+  const FIFTH_BOT = {...PERSON_AND_BOT[1], color: 'black', first: false};
   const BEGINNER_AND_BOT = PERSON_AND_BOT.map((player) => ({...player, beginner: true}));
 
   const NINE_CORPORATIONS = [
@@ -318,21 +319,31 @@ describe('ApiCreateGame', () => {
     {change: {initialDraft: true, players: BEGINNER_AND_BOT}, expected: undefined},
     {change: {players: PERSON_AND_BOT.slice(1)}, expected: 'At least one player must be a person.'},
     {change: {players: PERSON_AND_BOT.map((player) => ({...player, bot: true}))}, expected: 'At least one player must be a person.'},
-    {change: {players: [...FOUR_PLAYERS, {...PERSON_AND_BOT[1], color: 'black'}]}, expected: 'Bots play only in games of 2 to 4 players.'},
+    {change: {players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: undefined},
+    {change: {players: [...FOUR_PLAYERS, FIFTH_BOT, {...FIFTH_BOT, color: 'purple'}]}, expected: 'Bots play only in games of 2 to 5 players.'},
     {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Bots play only on Tharsis, Hellas and Elysium.'},
     {change: {expansions: {...EXPANSIONS, prelude: true}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
     {change: {expansions: {...EXPANSIONS, corpera: false}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
     {change: {expansions: undefined}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
     {change: {solarPhaseOption: true}, expected: 'Bots cannot play with World Government Terraforming.'},
     {change: {twoCorpsVariant: true}, expected: 'Bots cannot play with two corporations.'},
-    {change: {startingCorporations: 3}, expected: 'Bots play only when everybody chooses from 2 corporations.'},
+    {change: {startingCorporations: 1}, expected: undefined},
+    {change: {startingCorporations: 6}, expected: undefined},
+    {change: {startingCorporations: 7}, expected: 'With bots, the number of starting corporations in this game can only be from 1 to 6.'},
+    {change: {startingCorporations: 0}, expected: 'can only be from 1 to 6.'},
+    {change: {startingCorporations: 1.5}, expected: 'can only be from 1 to 6.'},
+    {change: {startingCorporations: 2, players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: undefined},
+    {change: {startingCorporations: 3, players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: 'can only be from 1 to 2.'},
+    {change: {startingCorporations: 5, bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.PETS]}, expected: undefined},
+    {change: {startingCorporations: 6, bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.PETS]}, expected: 'can only be from 1 to 5.'},
     {change: {players: BEGINNER_AND_BOT}, expected: 'Bots cannot play when a player has the beginner corporation.'},
     {change: {fastModeOption: true}, expected: 'Bots cannot play in fast mode.'},
     {change: {shuffleMapOption: true}, expected: 'Bots cannot play with randomized board tiles.'},
     {change: {randomMA: RandomMAOptionType.LIMITED}, expected: 'Bots play only with the milestones and awards of the board.'},
     {change: {includedCards: [CardName.VENUS_ALLIES]}, expected: 'Bots cannot play with a custom list of corporations or with added cards.'},
     {change: {bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.PETS]}, expected: undefined},
-    {change: {bannedCards: NINE_CORPORATIONS}, expected: 'Bots cannot play when so many corporations are banned that not everybody gets 2 to choose from.'},
+    {change: {bannedCards: NINE_CORPORATIONS}, expected: 'can only be from 1 to 1.'},
+    {change: {bannedCards: [...NINE_CORPORATIONS, CardName.TERACTOR, CardName.SATURN_SYSTEMS]}, expected: 'Bots cannot play when so many corporations are banned that not everybody gets one.'},
   ]) {
     it('decides whether bots can play ' + JSON.stringify(run), async () => {
       await postConfig({...newGameConfigForTest(), players: PERSON_AND_BOT, ...run.change});

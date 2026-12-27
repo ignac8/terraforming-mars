@@ -194,7 +194,7 @@
             <BoardSelector v-model:boards="boards" v-model:shuffleMap="shuffleMapOption" :isBoardDisabled="isBoardDisabledForTournament" :shuffleMapDisabled="expansions.tournament" />
 
             <label for="startingCorpNum-checkbox">
-              <input type="number" class="create-game-corporations-count" value="2" min="1" :max="6" v-model="startingCorporations" id="startingCorpNum-checkbox" :disabled="expansions.tournament">
+              <input type="number" class="create-game-corporations-count" value="2" min="1" :max="6" v-model="startingCorporations" id="startingCorpNum-checkbox" @input="hasChosenCorporations = true" :disabled="expansions.tournament">
               <span v-i18n>Starting Corporations</span>
             </label>
 
@@ -468,7 +468,7 @@
           <div class="create-game-players-cont">
             <div class="create-game-page-column">
               <h4 v-i18n>Players</h4>
-              <p v-if="validationErrors.botsCannotPlay !== ''" class="create-game-bots-problem" data-test="bots-problem" v-i18n>{{ validationErrors.botsCannotPlay }}</p>
+              <p v-if="validationErrors.botsCannotPlay !== ''" class="create-game-bots-problem" data-test="bots-problem">{{ $t(validationErrors.botsCannotPlay) }}</p>
               <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-note" data-test="bots-have-to-learn" v-i18n>The game has been updated. Bots do not know everything new yet and may play badly in places.</p>
             </div>
             <div class="container">
@@ -673,6 +673,8 @@ type FormModel = {
   requireLoginEnabled: boolean;
   /** True when an update of the game has brought something that bots don't know. */
   botsHaveToLearn: boolean;
+  /** True when somebody has set the number of corporations, false when it comes from tournament rules. */
+  hasChosenCorporations: boolean;
 };
 
 const CARD_REBALANCE_OPTIONS: ReadonlyArray<{value: CardRebalance, label: string, tooltip: string}> = [
@@ -700,6 +702,7 @@ export default defineComponent({
       loggedInUser: undefined,
       requireLoginEnabled: false,
       botsHaveToLearn: false,
+      hasChosenCorporations: false,
     };
   },
   components: {
@@ -942,9 +945,9 @@ export default defineComponent({
     hasBots(): boolean {
       return this.getPlayers.some((player) => player.bot);
     },
-    /** True when tournament rules have been switched off and left their number of corporations behind, with which bots can't play. */
+    /** True when tournament rules have been switched off and left their number of corporations behind, which is too many for most games with bots. */
     hasTournamentCorporationsWithBots(): boolean {
-      return !this.expansions.tournament && this.startingCorporations === TOURNAMENT_CORPORATIONS && this.hasBots;
+      return !this.expansions.tournament && !this.hasChosenCorporations && this.startingCorporations === TOURNAMENT_CORPORATIONS && this.hasBots;
     },
     getPlayers(): Array<NewPlayerModel> {
       return this.players.slice(0, this.playersCount);
@@ -988,6 +991,7 @@ export default defineComponent({
       this.shuffleMapOption = false;
       this.aresExtremeVariant = false;
       this.startingCorporations = TOURNAMENT_CORPORATIONS;
+      this.hasChosenCorporations = false;
       this.boards = this.boards.filter((boardName) => this.tournamentBoards.includes(boardName));
       if (this.boards.length === 0) {
         this.boards = [...this.tournamentBoards];
@@ -1038,6 +1042,7 @@ export default defineComponent({
         // A save without this key must restore to the default rather than to the tournament lock.
         this.playerPasswords = defaultCreateGameModel().playerPasswords;
         processor.applyJSON(json);
+        this.hasChosenCorporations = true;
       } catch (e) {
         this.playerPasswords = previousPlayerPasswords;
         this.uploading = false;

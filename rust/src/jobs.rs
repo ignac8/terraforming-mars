@@ -319,7 +319,8 @@ pub enum Reaction {
     DiscardCards,
 }
 
-pub const CHOICES: usize = 10;
+/// Sabotage has the most: three resources of each opponent, or none.
+pub const CHOICES: usize = 3 * (PLAYERS - 1) + 1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Question {

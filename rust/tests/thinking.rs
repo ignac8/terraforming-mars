@@ -12,8 +12,16 @@ use tm::state::*;
 /// Plays games of bots and calls `each` before every answer.
 fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
     for number in 0..count {
-        let setup =
-            Setup { players: 2 + (number % 3) as u8, board: (number % 3) as u8, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false };
+        let setup = Setup {
+            players: 2 + (number % 4) as u8,
+            board: (number % 3) as u8,
+            first: 0,
+            rebalance: 0,
+            tournament: false,
+            draft: true,
+            initial_draft: false,
+            corporations: 2,
+        };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mut bot = Bot::new(&MIND, u8::MAX);
         while let Some(p) = game.next_player() {
@@ -152,7 +160,7 @@ fn thinking_ends_earlier_where_little_depends_on_it() {
 #[test]
 fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
     let mut now = Game::start(
-        Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false },
+        Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2 },
         Rng::from_words([1, 2, 3, 4]),
         &CardSet::EMPTY,
     )
@@ -174,4 +182,10 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
 
     now.put(Zone::Hand, 0, cards[0]);
     assert_eq!(look(&now), CardSet::EMPTY);
+}
+
+#[test]
+fn a_memory_with_packs_for_four_players_is_still_read() {
+    let memory = "3,1,2,100,50|1,2|3|4|5|6|7|8|9";
+    assert_eq!(Recall::parse(memory).describe(), memory.to_string() + "|");
 }

@@ -156,6 +156,8 @@ describe('BotRunner', () => {
     {boardName: BoardName.THARSIS, players: 3, tournament: true},
     {boardName: BoardName.HELLAS, players: 4, tournament: false},
     {boardName: BoardName.ELYSIUM, players: 2, tournament: false},
+    {boardName: BoardName.HELLAS, players: 5, tournament: true},
+    {boardName: BoardName.THARSIS, players: 5, tournament: false},
   ] as const) {
     it('plays a whole game with a person ' + JSON.stringify(run), async () => {
       console.error = (...args) => {
@@ -190,6 +192,9 @@ describe('BotRunner', () => {
     {players: {handicap: -5}},
     {players: {beginner: true}, initialDraft: true},
     {escapeVelocity: {thresholdMinutes: 1, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 1, penaltyVPPerPeriod: 1}},
+    {startingCorporations: 1},
+    {startingCorporations: 3, bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.CREDICOR]},
+    {startingCorporations: 4, initialDraft: true},
     {bannedCards: [CardName.ANTS, CardName.TREES, CardName.CREDICOR, CardName.EARTH_OFFICE]},
     {undoOption: true, incognito: true},
     {modularMA: true, includeFanMA: true, soloTR: true, seed: 0.3, randomFirstPlayer: true, showVP: 'all'},
@@ -262,7 +267,7 @@ describe('BotRunner', () => {
   });
 
   it('gives each bot another corporation, also when the server restarts while they choose', async () => {
-    const [game, person, bots] = await newGame(4, {expansions: {tournament: true}, initialDraftVariant: false});
+    const [game, person, bots] = await newGame(5, {expansions: {tournament: true}, initialDraftVariant: false});
     await runBots(1);
     const [picked, ...others] = bots.map((bot) => bot.pickedCorporationCard?.name).filter((name) => name !== undefined);
     expect(picked).is.not.undefined;
@@ -277,7 +282,7 @@ describe('BotRunner', () => {
     const names = bots.map((bot) => loaded?.getPlayerById(bot.id).pickedCorporationCard?.name);
     expect(names).includes(picked);
     expect(names).does.not.include(undefined);
-    expect(new Set(names)).has.lengthOf(3);
+    expect(new Set(names)).has.lengthOf(4);
   });
 
   it('leaves the corporation of another bot alone in a random answer too', async () => {

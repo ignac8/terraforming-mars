@@ -27,6 +27,7 @@ import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
 import {BotSetup, whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
+import {Log} from '@/common/logs/Log';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -100,7 +101,7 @@ function validateCustomLists(config: NewGameConfig): void {
 function validateBots(setup: BotSetup): void {
   const problem = whyBotsCannotPlay(setup);
   if (problem !== '') {
-    throw RouteError.badRequest(problem);
+    throw RouteError.badRequest(typeof problem === 'string' ? problem : Log.applyData(problem, (datum) => String(datum.value)));
   }
 }
 
