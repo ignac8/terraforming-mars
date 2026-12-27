@@ -62,15 +62,13 @@ export class AutomaGameHooks {
   /**
    * Whether MarsBot can spend floaters for an extra card.
    *
-   * With Colonies and without Venus Next it needs 5 floaters in its Titan storage, and Hoverlord counts
-   * as unavailable because it is not in the game (rulebook C, p.4).
+   * It needs 5 floaters, and Hoverlord unavailable: not in the game, or no longer claimable (rulebook C, p.2).
+   * Without Venus Next Hoverlord is never in the game (rulebook C, p.4).
    */
   private canSpendFloatersForExtraCard(): boolean {
-    const {expansions} = this.game.gameOptions;
-    if (expansions.colonies && !expansions.venus) {
-      return this.marsBot.shippingBoard.get(ColonyName.TITAN) >= 5;
-    }
-    return false;
+    const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
+    return this.marsBot.storedFloaters >= 5 &&
+      (hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord));
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -80,7 +78,9 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.game.log('MarsBot spends 5 floaters for an extra card');
+    this.game.log(this.game.gameOptions.expansions.venus ?
+      'MarsBot spends 5 floaters for an extra card' :
+      'MarsBot spends 5 Titan floaters for an extra card');
   }
 
   // ---- Colonies ----
@@ -104,6 +104,26 @@ export class AutomaGameHooks {
     } else {
       this.marsBot.shippingBoard.add(colony.name, 1);
       this.game.log('MarsBot gains 1 resource to ${0} storage', (b) => b.colony(colony));
+    }
+    return true;
+  }
+
+  // ---- Global parameter bonuses ----
+
+  /**
+   * Pays MarsBot 2 M€ instead of the card on the Venus track (BGG 3358342, 3424237, 3733436).
+   *
+   * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
+   */
+  public handleVenusCardBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    if (!this.marsBot.bonusMcBlocked) {
+      this.marsBot.gainMc(2);
+      this.game.log('MarsBot gains 2 M€ (card bonus)');
+    } else {
+      this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
     }
     return true;
   }

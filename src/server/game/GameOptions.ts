@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import * as constants from '../../common/constants';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
@@ -48,6 +49,16 @@ export type GameOptions = {
   automaCorpOption: boolean;
   /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. */
   automaFinalGreeneryNoCorpEffects: boolean;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
+  automaColonyVP: boolean;
+  /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7) */
+  automaTurmoilTRReduction: 7 | 10;
+  /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7) */
+  automaTurmoilSetupDelegates: 0 | 1 | 2;
+  /** MarsBot's difficulty level in an automa game. */
+  automaDifficulty: DifficultyLevel;
+  /** True when MarsBot doesn't win at the generation limit, a house rule */
+  automaNoGenerationLimit: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -112,6 +123,11 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automa: false,
   automaCorpOption: false,
   automaFinalGreeneryNoCorpEffects: false,
+  automaColonyVP: false,
+  automaTurmoilTRReduction: 10,
+  automaTurmoilSetupDelegates: 0,
+  automaDifficulty: 'normal',
+  automaNoGenerationLimit: false,
   undoOption: false,
   twoCorpsVariant: false,
 };
