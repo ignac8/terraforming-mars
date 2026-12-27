@@ -891,10 +891,8 @@ export class Game implements IGame, Logger {
 
   private playerHasPickedCorporationCard(player: IPlayer, corporationCard: ICorporationCard): void {
     player.pickedCorporationCard = corporationCard;
-    // Timer could be previously enabled, enabling twice is reentrant safe. A bot has no clock.
-    if (!player.isBot) {
-      player.timer.enable();
-    }
+    // Timer could be previously enabled, enabling twice is reentrant safe.
+    player.timer.enable();
     const players = this.playersInGenerationOrder;
     if (players.every((p) => p.pickedCorporationCard !== undefined)) {
       this.revealResearchPurchases();
@@ -2166,6 +2164,13 @@ export class Game implements IGame, Logger {
     } else {
       // We should be in ACTION phase, let's prompt the active player for actions
       game.activePlayer.takeAction();
+    }
+
+    // The prompts above start their clocks at the last stop. A bot didn't think while the game wasn't loaded, so its clock starts now.
+    for (const player of players) {
+      if (player.isBot && player.timer.serialize().running) {
+        player.timer.resume();
+      }
     }
 
     if (game.phase === Phase.END && !game.isSandbox) {

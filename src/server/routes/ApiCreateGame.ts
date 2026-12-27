@@ -257,6 +257,14 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
     applyTournamentPreset(gameOptions);
   }
 
+  // Bots don't play against the clock, so nobody at their table does.
+  if (players.some((player) => player.isBot)) {
+    gameOptions.escapeVelocity = undefined;
+    if (source !== undefined) {
+      source.gameOptions.escapeVelocity = undefined;
+    }
+  }
+
   if (source !== undefined) {
     // Requiring login is a choice about the new game, not a part of the setup being cloned.
     source.gameOptions.experiment = gameOptions.experiment;

@@ -46,6 +46,14 @@ describe('EscapeVelocity', () => {
     expect(player.getVictoryPoints().escapeVelocity).eq(-2);
   });
 
+  it('a bot loses no points', () => {
+    player.isBot = true;
+    timer.start();
+    clock.millis = 60 * 60 * 1000;
+
+    expect(player.getVictoryPoints().escapeVelocity).eq(0);
+  });
+
   it('too many points', () => {
     timer.start();
 

@@ -100,10 +100,14 @@ export function calculateVictoryPoints(player: IPlayer, marsBot?: IMarsBot) {
   return builder.build();
 }
 
-/** Returns the VP `player` loses to Escape Velocity so far, 0 when the game doesn't use it. */
+/**
+ * Returns the VP `player` loses to Escape Velocity so far, 0 when the game doesn't use it.
+ *
+ * A bot never loses any. Only games from before Escape Velocity was off at tables with bots have both.
+ */
 export function escapeVelocityPenalty(player: IPlayer): number {
   const options = player.game.gameOptions.escapeVelocity;
-  if (options === undefined) {
+  if (options === undefined || player.isBot) {
     return 0;
   }
   const elapsedTimeMinutes = player.timer.getElapsedTimeInMinutes();
