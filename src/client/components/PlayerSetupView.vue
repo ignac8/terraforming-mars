@@ -56,7 +56,7 @@
       <Awards :show-scores="false" :awards="game.awards" />
     </div>
 
-    <div class="player-home-block player-home-block--turnorder nofloat" v-if="playerView.players.length>1">
+    <div class="player-home-block player-home-block--turnorder nofloat" v-if="playerView.players.length > 1 && !game.gameOptions.automa">
       <DynamicTitle title="Turn order" :color="thisPlayer.color" />
       <div class="player-item" v-for="(p, idx) in playerView.players" :key="idx">
         <div class="player-name-cont" :class="getPlayerCssForTurnOrder(p, true)">
