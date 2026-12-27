@@ -316,6 +316,7 @@ describe('CreateGameForm', () => {
     await wrapper.find('#incognito-checkbox').setValue(true);
 
     expect(vm.newGameConfig).deep.include({incognito: true, playerPasswords: true});
+    expect(wrapper.find('.create-game-option-note').text()).includes('Hide opponents');
     const box = wrapper.find('#playerPasswords-checkbox');
     expect((box.element as HTMLInputElement).checked).eq(true);
     expect(box.attributes('disabled')).is.not.undefined;

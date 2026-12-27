@@ -452,9 +452,10 @@
             </label>
 
             <input type="checkbox" name="incognito" v-model="incognito" id="incognito-checkbox">
-            <label for="incognito-checkbox">
-              <span v-i18n>Incognito (hide opponents' names and colors until the game ends)</span>
+            <label for="incognito-checkbox" :title="$t('Hide opponents\' names and colors until the game ends.')">
+              <span v-i18n>Incognito</span>
             </label>
+            <div v-if="incognito" class="create-game-option-note" v-i18n>Hide opponents' names and colors until the game ends.</div>
 
             <template v-if="expansions.tournament">
               <input type="checkbox" name="judgeLink" v-model="judgeLink" id="judgeLink-checkbox">
