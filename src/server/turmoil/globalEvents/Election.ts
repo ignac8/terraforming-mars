@@ -27,8 +27,8 @@ export class Election extends GlobalEvent implements IGlobalEvent {
   public override bespokeResolve(game: IGame) {
     const turmoil = Turmoil.getTurmoil(game);
 
-    // Solo
-    if (game.isSoloMode()) {
+    // Solo, or against MarsBot, which takes no part in the ranking (rulebook C, p.7).
+    if (game.players.length === 1) {
       const player = game.players[0];
       const score = this.getScore(player, turmoil, game);
       if (score >= 10) {
