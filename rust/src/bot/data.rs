@@ -11,7 +11,7 @@ pub struct Extra {
 }
 
 /// By the rows of `data::DEFS`.
-pub static EXTRAS: [Extra; 299] = [
+pub static EXTRAS: [Extra; 298] = [
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology
     Extra { tags: &[6], play: &[], action: &[] }, // Adapted Lichen
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems
@@ -295,7 +295,6 @@ pub static EXTRAS: [Extra; 299] = [
     Extra { tags: &[0], play: &[], action: &[] }, // Water Splitting Plant:rebalanced
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology:rebalanced
     Extra { tags: &[], play: &[], action: &[] }, // Rad-Suits:rebalanced
-    Extra { tags: &[7], play: &[], action: &[] }, // Insects:rebalanced
     Extra { tags: &[6], play: &[], action: &[] }, // Kelp Farming:rebalanced
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems:rebalanced
     Extra { tags: &[9, 0], play: &[], action: &[] }, // Noctis City:rebalanced

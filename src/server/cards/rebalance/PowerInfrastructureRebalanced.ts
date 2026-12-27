@@ -20,8 +20,8 @@ export class PowerInfrastructureRebalanced extends Card implements IActionCard, 
       metadata: {
         cardNumber: '194',
         renderData: CardRenderer.builder((b) => {
-          b.action('Spend any amount of energy and gain that amount of M€ and 2 M€ more.', (eb) => {
-            eb.text('x').energy(1).startAction.megacredits(1, {text: 'x+2'});
+          b.action('Spend any amount of energy and gain that amount of M€ and 1 M€ more.', (eb) => {
+            eb.text('x').energy(1).startAction.megacredits(1, {text: 'x+1'});
           });
         }),
       },
@@ -34,7 +34,7 @@ export class PowerInfrastructureRebalanced extends Card implements IActionCard, 
     return new SelectAmount('Select amount of energy to spend', 'Spend energy', 1, player.energy)
       .andThen((amount) => {
         player.stock.deduct(Resource.ENERGY, amount);
-        player.stock.add(Resource.MEGACREDITS, amount + 2, {log: true});
+        player.stock.add(Resource.MEGACREDITS, amount + 1, {log: true});
         return undefined;
       });
   }

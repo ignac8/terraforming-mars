@@ -58,14 +58,14 @@ pub const CARDS: &[Entry] = &[
             ..Code::NONE
         },
     ),
-    // An amount of energy for money, and the changed copy gives 2 more
+    // An amount of energy for money, and the changed copy gives 1 more
     (
         POWER_INFRASTRUCTURE,
         Code {
             can_act: Some(|g, p, _| g.players[p].stock[ENERGY] > 0),
             act: Some(|g, p, this| Ok(Some(Question::amount(1, g.players[p].stock[ENERGY], Reaction::Go(Step::new(this, 0)))))),
             go: Some(|g, p, step, reply| {
-                let more = if g.is_changed(step.card) { 2 } else { 0 };
+                let more = if g.is_changed(step.card) { 1 } else { 0 };
                 g.add_stock(p, ENERGY, -(reply.amount as i16));
                 g.add_stock(p, MONEY, reply.amount as i16 + more);
                 Ok(None)

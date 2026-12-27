@@ -51,7 +51,7 @@ describe('RebalancedCards', () => {
       return {name: printed, level, printedCost: newCard(printed).cost, cost: newCard(name).cost};
     });
 
-    expect(inGame).has.length(63);
+    expect(inGame).has.length(62);
     expect(inGame).to.have.deep.members(onPage);
   });
 
@@ -103,7 +103,7 @@ describe('RebalancedCards', () => {
     });
   }
 
-  it('Power Infrastructure gives 2 M€ more than the energy spent', () => {
+  it('Power Infrastructure gives 1 M€ more than the energy spent', () => {
     const card = newCard(CardName.POWER_INFRASTRUCTURE_REBALANCED) as ICard & IActionCard;
     expect(card.canAct(player)).is.false;
 
@@ -111,7 +111,7 @@ describe('RebalancedCards', () => {
     expect(card.canAct(player)).is.true;
     cast(card.action(player), SelectAmount).cb(3);
 
-    expect(player.stock.asUnits()).deep.eq(Units.of({energy: 1, megacredits: 5}));
+    expect(player.stock.asUnits()).deep.eq(Units.of({energy: 1, megacredits: 4}));
   });
 
   for (const run of [

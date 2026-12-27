@@ -476,9 +476,9 @@ impl View<'_> {
             EXTREME_COLD_FUNGUS => return (2.0 * self.best_holder(card, Some(Store::Microbe), 0, p)).max(p.stock[PLANTS]),
             POWER_INFRASTRUCTURE if self.g.is_changed(card) => {
                 let each = p.stock[MONEY] - p.stock[ENERGY];
-                // If the energy is worth more itself, only one of it is spent for the 2 M€
+                // If the energy is worth more itself, only one of it is spent for the 1 M€ more
                 let spent = if each > 0.0 { energy() } else { energy().min(1.0) };
-                return (spent * each + energy().min(1.0) * 2.0 * p.stock[MONEY]).max(0.0);
+                return (spent * each + energy().min(1.0) * p.stock[MONEY]).max(0.0);
             }
             POWER_INFRASTRUCTURE => return energy() * (p.stock[MONEY] - p.stock[ENERGY]).max(0.0),
             UNITED_NATIONS_MARS_INITIATIVE | UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT => return p.tr - 3.0 * p.stock[MONEY],
