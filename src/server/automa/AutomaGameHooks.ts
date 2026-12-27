@@ -4,6 +4,7 @@ import {TileType} from '@/common/TileType';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {Space} from '@/server/boards/Space';
+import {copyAndClear, inplaceRemove} from '@/common/utils/utils';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 
@@ -49,10 +50,59 @@ export class AutomaGameHooks {
 
   // ---- Phases ----
 
-  /** Runs MarsBot's research phase, from generation 2 on. */
+  /**
+   * Runs MarsBot's research phase, from generation 2 on.
+   *
+   * With the draft variant MarsBot builds its action deck from the cards it drafted.
+   */
   public handleResearchPhase(): void {
     this.marsBot.corp?.roundStart?.(this.marsBot);
-    this.marsBot.actionDeck.buildResearchDeck();
+    if (this.game.gameOptions.draftVariant) {
+      this.buildResearchDeckFromDraft();
+    } else {
+      this.marsBot.actionDeck.buildResearchDeck();
+    }
+  }
+
+  /**
+   * Moves MarsBot's pick from its draft hand to its drafted cards, in the research phase draft.
+   *
+   * It picks by its corp's draft priority, and at random without one (rulebook A, p.4).
+   */
+  public pickResearchDraftCard(): void {
+    const {draftHand, draftedCards} = this.marsBot.player;
+    const priority = this.marsBot.corp?.draftPriority;
+    const picked = priority === undefined ?
+      draftHand[this.game.rng.nextInt(draftHand.length)] :
+      this.marsBot.draftResolver.pickCard(draftHand, priority);
+    inplaceRemove(draftHand, picked);
+    draftedCards.push(picked);
+    this.logResearchDraftPicks([picked]);
+  }
+
+  /** Logs cards MarsBot drafted, which the player sees when a draft priority keeps them (rulebook B, p.2). */
+  public logResearchDraftPicks(cards: ReadonlyArray<IProjectCard>): void {
+    if (this.marsBot.corp?.draftPriority === undefined) {
+      return;
+    }
+    for (const card of cards) {
+      this.game.log('${0} drafts ${1}', (b) => b.player(this.marsBot.player).card(card));
+    }
+  }
+
+  /**
+   * Builds MarsBot's action deck from the cards it drafted in the research phase.
+   *
+   * It discards 1 of its 4 at random (rulebook A, p.4), or the one its corp's draft priority chooses.
+   */
+  private buildResearchDeckFromDraft(): void {
+    const drafted = copyAndClear(this.marsBot.player.draftedCards);
+    const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, this.marsBot.corp?.draftPriority);
+    for (const card of discarded) {
+      this.game.projectDeck.discard(card);
+      this.game.log('${0} discards ${1} after the draft', (b) => b.player(this.marsBot.player).card(card));
+    }
+    this.marsBot.actionDeck.buildResearchDeckFromDraft(kept);
   }
 
   /**

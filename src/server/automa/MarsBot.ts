@@ -37,6 +37,7 @@ import {MarsBotShippingBoard} from '@/server/automa/colonies/MarsBotShippingBoar
 import {MarsBotTrader} from '@/server/automa/colonies/MarsBotTrader';
 import {MarsBotCorpResolver} from '@/server/automa/corps/MarsBotCorpResolver';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
+import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
 
 /**
  * The MarsBot opponent: its board, its M€ and floaters, and its bonus and action decks.
@@ -55,6 +56,7 @@ export class MarsBot implements IMarsBot {
   public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
+  public readonly draftResolver: MarsBotDraftResolver = new MarsBotDraftResolver(this);
 
   public megacredits: number = 0;
   public readonly failedActionMc: number = FAILED_ACTION_MC;
@@ -589,6 +591,8 @@ export class MarsBot implements IMarsBot {
       corpId: this.corp?.name,
       triggeredCubePositions: Array.from(this.triggeredCubePositions),
       vpByGeneration: [...this.player.victoryPointsByGeneration],
+      draftHand: this.player.draftHand.map(toName),
+      draftedCards: this.player.draftedCards.map(toName),
       beforeActionPhasePending: this.beforeActionPhasePending,
     };
   }
@@ -619,6 +623,8 @@ export class MarsBot implements IMarsBot {
     }
     marsBot.triggeredCubePositions = new Set(d.triggeredCubePositions);
     marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
+    marsBot.player.draftHand = cardsFromJSON(d.draftHand);
+    marsBot.player.draftedCards = cardsFromJSON(d.draftedCards);
     marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     return marsBot;
   }

@@ -1,10 +1,13 @@
 import {expect} from 'chai';
-import {MarsBotDraftResolver, Shuffler} from '../../../src/server/automa/corps/MarsBotDraftResolver';
+import {MarsBotDraftResolver} from '../../../src/server/automa/corps/MarsBotDraftResolver';
 import {MarsBotDraftPriority} from '../../../src/server/automa/MarsBotCorpTypes';
 import {Tag} from '../../../src/common/cards/Tag';
+import {ConstRandom, Random} from '../../../src/common/utils/Random';
+import {IGame} from '../../../src/server/IGame';
 import {MarsBotBoard} from '../../../src/server/automa/MarsBotBoard';
 import {THARSIS_MARSBOT_BOARD} from '../../../src/server/automa/boards/TharsisMarsBot';
 import {fakeCard} from '../../TestingUtils';
+import {fakeMarsBot} from '../FakeMarsBot';
 import {CarbonateProcessing} from '../../../src/server/cards/base/CarbonateProcessing';
 import {Asteroid} from '../../../src/server/cards/base/Asteroid';
 import {BigAsteroid} from '../../../src/server/cards/base/BigAsteroid';
@@ -27,14 +30,12 @@ const twoScienceCard = new Research(); // Science and Science, 11 M€
 const scienceAndBuildingCard = new OlympusConference(); // Science, Earth and Building, 10 M€
 
 /** Leaves the order alone, so the test sets it by writing the cards in the order it wants. */
-const keepOrder: Shuffler = () => {};
-/** Reverses the order, to show a choice really does follow the shuffle. */
-const reverseOrder: Shuffler = (items) => {
-  items.reverse();
-};
+const keepOrder = new ConstRandom(0.99);
+/** Moves the first card to the end, to show a choice really does follow the shuffle. */
+const firstToEnd = new ConstRandom(0);
 
-function resolver(shuffler: Shuffler = keepOrder): MarsBotDraftResolver {
-  return new MarsBotDraftResolver(new MarsBotBoard(THARSIS_MARSBOT_BOARD), shuffler);
+function resolver(rng: Random = keepOrder, marsBotBoard: MarsBotBoard = new MarsBotBoard(THARSIS_MARSBOT_BOARD)): MarsBotDraftResolver {
+  return new MarsBotDraftResolver(fakeMarsBot({game: {rng} as unknown as IGame, marsBotBoard}));
 }
 
 describe('MarsBotDraftResolver', () => {
@@ -65,7 +66,7 @@ describe('MarsBotDraftResolver', () => {
       const hand = [twoScienceCard, buildingCard];
 
       expect(resolver(keepOrder).pickCard(hand, buildingThenScience)).to.eq(buildingCard);
-      expect(resolver(reverseOrder).pickCard(hand, buildingThenScience)).to.eq(buildingCard);
+      expect(resolver(firstToEnd).pickCard(hand, buildingThenScience)).to.eq(buildingCard);
     });
 
     it('prefers the first priority tag twice to one of the first and one of the second', () => {
@@ -74,7 +75,7 @@ describe('MarsBotDraftResolver', () => {
       const hand = [scienceAndBuildingCard, twoScienceCard];
 
       expect(resolver(keepOrder).pickCard(hand, scienceThenBuilding)).to.eq(twoScienceCard);
-      expect(resolver(reverseOrder).pickCard(hand, scienceThenBuilding)).to.eq(twoScienceCard);
+      expect(resolver(firstToEnd).pickCard(hand, scienceThenBuilding)).to.eq(twoScienceCard);
     });
 
     it('does not count a wild tag as a match', () => {
@@ -106,7 +107,7 @@ describe('MarsBotDraftResolver', () => {
       const hand = [earthCard, plantCard];
 
       expect(resolver(keepOrder).pickCard(hand, priority)).to.eq(earthCard);
-      expect(resolver(reverseOrder).pickCard(hand, priority)).to.eq(plantCard);
+      expect(resolver(firstToEnd).pickCard(hand, priority)).to.eq(plantCard);
     });
 
     it('throws on an empty hand', () => {
@@ -128,7 +129,7 @@ describe('MarsBotDraftResolver', () => {
       const hand = [expensiveSpaceCard, buildingAndSpaceCard, spaceCard];
 
       expect(resolver(keepOrder).pickCard(hand, priority)).to.eq(expensiveSpaceCard);
-      expect(resolver(reverseOrder).pickCard(hand, priority)).to.eq(buildingAndSpaceCard);
+      expect(resolver(firstToEnd).pickCard(hand, priority)).to.eq(buildingAndSpaceCard);
     });
   });
 
@@ -144,7 +145,7 @@ describe('MarsBotDraftResolver', () => {
       const leastAdvanced = marsBotBoard.definitions[marsBotBoard.getLeastAdvancedTrackIndex()];
       expect(leastAdvanced.tags).to.include(Tag.BUILDING);
 
-      const picked = new MarsBotDraftResolver(marsBotBoard, keepOrder)
+      const picked = resolver(keepOrder, marsBotBoard)
         .pickCard([earthCard, buildingCard, plantCard], priority);
 
       expect(picked).to.eq(buildingCard);
@@ -159,19 +160,19 @@ describe('MarsBotDraftResolver', () => {
     for (const run of [
       {
         name: 'Jovian then Power in the kept order',
-        shuffler: keepOrder,
+        rng: keepOrder,
         hand: [jovianCard, powerCard],
         expected: jovianCard,
       },
       {
-        name: 'Jovian then Power in the reversed order',
-        shuffler: reverseOrder,
+        name: 'Jovian then Power with the first card moved to the end',
+        rng: firstToEnd,
         hand: [jovianCard, powerCard],
         expected: powerCard,
       },
       {
         name: 'Power then two Jovian in the kept order',
-        shuffler: keepOrder,
+        rng: keepOrder,
         hand: [powerCard, twoJovianCard],
         expected: twoJovianCard,
       },
@@ -187,7 +188,7 @@ describe('MarsBotDraftResolver', () => {
         const leastAdvanced = marsBotBoard.definitions[marsBotBoard.getLeastAdvancedTrackIndex()];
         expect(leastAdvanced.tags).deep.eq([Tag.POWER, Tag.JOVIAN]);
 
-        const picked = new MarsBotDraftResolver(marsBotBoard, run.shuffler).pickCard(run.hand, priority);
+        const picked = resolver(run.rng, marsBotBoard).pickCard(run.hand, priority);
 
         expect(picked).to.eq(run.expected);
       });
@@ -237,10 +238,10 @@ describe('MarsBotDraftResolver', () => {
     it('takes the cards in the shuffled order', () => {
       const drafted = [plantCard, earthCard, buildingCard, otherPlantCard];
 
-      const {kept, discarded} = resolver(reverseOrder).discardAfterDraft(drafted, priority);
+      const {kept, discarded} = resolver(firstToEnd).discardAfterDraft(drafted, priority);
 
-      expect(discarded).to.deep.eq([otherPlantCard]);
-      expect(kept).to.deep.eq([buildingCard, earthCard, plantCard]);
+      expect(discarded).to.deep.eq([earthCard]);
+      expect(kept).to.deep.eq([buildingCard, otherPlantCard, plantCard]);
     });
 
     // Nick, BGG 3398289: "it will always end up discarding one card from those drafted", which
@@ -265,7 +266,7 @@ describe('MarsBotDraftResolver', () => {
       it('discards the first of the tied cards in the shuffled order', () => {
         const drafted = [spaceCard, buildingCard, expensiveSpaceCard];
 
-        const {discarded} = resolver(reverseOrder).discardAfterDraft(drafted, priority);
+        const {discarded} = resolver(firstToEnd).discardAfterDraft(drafted, priority);
 
         expect(discarded).to.deep.eq([expensiveSpaceCard]);
       });
@@ -278,7 +279,7 @@ describe('MarsBotDraftResolver', () => {
         }
         const drafted = [fakeCard({tags: [Tag.BUILDING, Tag.BUILDING]}), buildingCard];
 
-        const {discarded} = new MarsBotDraftResolver(marsBotBoard, keepOrder)
+        const {discarded} = resolver(keepOrder, marsBotBoard)
           .discardAfterDraft(drafted, {type: 'leastAdvancedTrack'});
 
         expect(discarded).to.deep.eq([buildingCard]);
@@ -303,7 +304,7 @@ describe('MarsBotDraftResolver', () => {
       // The Building card comes first, so a discard that ignored the track would take it.
       const drafted = [buildingCard, plantCard, earthCard];
 
-      const {kept, discarded} = new MarsBotDraftResolver(marsBotBoard, keepOrder)
+      const {kept, discarded} = resolver(keepOrder, marsBotBoard)
         .discardAfterDraft(drafted, {type: 'leastAdvancedTrack'});
 
       expect(discarded).to.deep.eq([plantCard]);

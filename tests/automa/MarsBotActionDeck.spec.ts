@@ -116,24 +116,14 @@ describe('MarsBotActionDeck', () => {
     });
   }
 
-  for (const run of [
-    {skipDiscard: false, expected: {projectCards: 3, discarded: 1}},
-    {skipDiscard: true, expected: {projectCards: 4, discarded: 0}},
-  ]) {
-    it('builds the next action deck from the drafted cards, less one: ' + JSON.stringify(run), () => {
-      const {game, deck} = setup({expansions: {turmoil: true}});
-      const discarded = game.projectDeck.discardPile.length;
+  it('builds the next action deck from the cards kept after a draft', () => {
+    const {deck} = setup({expansions: {turmoil: true}});
 
-      deck.buildResearchDeckFromDraft([new Mine(), new Algae(), new Asteroid(), new Mine()], run.skipDiscard);
+    deck.buildResearchDeckFromDraft([new Mine(), new Algae(), new Asteroid()]);
 
-      const actual = {
-        projectCards: projectCardCount(deck.cards),
-        discarded: game.projectDeck.discardPile.length - discarded,
-      };
-      expect(actual).deep.eq(run.expected);
-      expect(bonusIds(deck.cards)).deep.eq([BonusCardName.PARTY_POLITICS]);
-    });
-  }
+    expect(projectCardCount(deck.cards)).eq(3);
+    expect(bonusIds(deck.cards)).deep.eq([BonusCardName.PARTY_POLITICS]);
+  });
 
   it('plays a project card from the top of the action deck', () => {
     const {deck, played} = setup();

@@ -360,14 +360,14 @@
 
               <div class="create-game-page-column-row">
                 <div>
-                  <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox" :disabled="automa">
+                  <input type="checkbox" name="draftVariant" v-model="draftVariant" id="draft-checkbox">
                   <label for="draft-checkbox">
                     <span v-i18n>Draft variant</span>
                   </label>
                 </div>
 
                 <div>
-                  <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox" :disabled="automa">
+                  <input type="checkbox" name="initialDraft" v-model="initialDraft" id="initialDraft-checkbox">
                   <label for="initialDraft-checkbox">
                     <span v-i18n>Initial Draft variant</span>&nbsp;<a :href="wikiUrls.initialDraft" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                   </label>
@@ -653,7 +653,7 @@ type FormModel = {
 type BeforeMarsBot = Pick<CreateGameModel,
   'boards' | 'expansions' | 'solarPhaseOption' | 'politicalAgendasExtension' | 'soloTR' |
   'fastModeOption' | 'twoCorpsVariant' | 'altVenusBoard' | 'requiresVenusTrackCompletion' | 'showColoniesList' | 'customColonies' |
-  'draftVariant' | 'initialDraft' | 'preludeDraftVariant' | 'randomFirstPlayer'> & {
+  'randomFirstPlayer'> & {
   /** The boards ticking MarsBot left selected. */
   boardsLeft: ReadonlyArray<BoardName>;
   goalPool: Pool;
@@ -748,9 +748,6 @@ export default defineComponent({
           requiresVenusTrackCompletion: this.requiresVenusTrackCompletion,
           showColoniesList: this.showColoniesList,
           customColonies: [...this.customColonies],
-          draftVariant: this.draftVariant,
-          initialDraft: this.initialDraft,
-          preludeDraftVariant: this.preludeDraftVariant,
           randomFirstPlayer: this.randomFirstPlayer,
           goalPool: this.goals.random.pool,
         };
@@ -1096,13 +1093,10 @@ export default defineComponent({
       }
       this.altVenusBoard = false;
       this.requiresVenusTrackCompletion = false;
+      this.randomFirstPlayer = false;
       this.politicalAgendasExtension = 'Standard';
       this.showColoniesList = false;
       this.customColonies = [];
-      this.draftVariant = false;
-      this.initialDraft = false;
-      this.preludeDraftVariant = false;
-      this.randomFirstPlayer = false;
       // Random milestones and awards in a MarsBot game don't draw from the fan maps.
       if (this.goals.random.pool === 'maps-fan') {
         this.goals = {...this.goals, random: {...this.goals.random, pool: 'maps'}};

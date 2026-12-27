@@ -31,5 +31,9 @@ export type SerializedMarsBot = {
   triggeredCubePositions: Array<string>;
   /** The VP of MarsBot's player at the end of each generation. */
   vpByGeneration: Array<number>;
+  /** The hand MarsBot passes on next in a draft. Empty outside of one. */
+  draftHand: Array<CardName>;
+  /** The cards MarsBot has drafted so far. Empty once its action deck is built from them. */
+  draftedCards: Array<CardName>;
   beforeActionPhasePending: boolean;
 };

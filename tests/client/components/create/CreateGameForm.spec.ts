@@ -103,12 +103,13 @@ describe('CreateGameForm', () => {
       escapeVelocity: {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1},
       soloTR: false,
       fastModeOption: false,
-      twoCorpsVariant: false,
+      // Merger is the player's choice, as MarsBot plays with Prelude.
+      twoCorpsVariant: true,
       altVenusBoard: false,
       requiresVenusTrackCompletion: false,
-      draftVariant: false,
-      initialDraft: false,
-      preludeDraftVariant: false,
+      draftVariant: true,
+      initialDraft: true,
+      preludeDraftVariant: true,
       randomFirstPlayer: false,
       includeFanMA: false,
     });
@@ -126,11 +127,13 @@ describe('CreateGameForm', () => {
     await wrapper.vm.$nextTick();
     for (const id of [
       'venusNext', 'ares', 'themoon', 'WGT',
-      'draft', 'initialDraft', 'randomFirstPlayer', 'fastMode', 'requiresVenusTrackCompletion',
+      'randomFirstPlayer', 'fastMode', 'requiresVenusTrackCompletion',
     ]) {
       expect(wrapper.get<HTMLInputElement>(`#${id}-checkbox`).element.disabled, id).is.true;
     }
     expect(wrapper.get<HTMLInputElement>('#escapevelocity-checkbox').element.disabled).is.false;
+    expect(wrapper.get<HTMLInputElement>('#draft-checkbox').element.disabled).is.false;
+    expect(wrapper.get<HTMLInputElement>('#initialDraft-checkbox').element.disabled).is.false;
     const isBoardDisabled = wrapper.findComponent(BoardSelector).props('isBoardDisabled');
     expect(isBoardDisabled?.(BoardName.ARABIA_TERRA)).is.true;
     expect(isBoardDisabled?.(BoardName.THARSIS)).is.false;
@@ -381,8 +384,8 @@ describe('CreateGameForm', () => {
           expansions: expected,
           solarPhaseOption: false,
           politicalAgendasExtension: 'Standard',
-          // Merger comes with Prelude.
-          twoCorpsVariant: expected.prelude,
+          // Merger is the player's choice, as MarsBot plays with Prelude.
+          twoCorpsVariant: true,
           altVenusBoard: false,
           customColoniesList: [],
         });
