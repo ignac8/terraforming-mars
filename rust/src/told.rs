@@ -193,6 +193,11 @@ impl<'a> Told<'a> {
                 seen.add(card);
             }
             sight.hidden = (0..PROJECTS as u8).map(Card).filter(|&card| !seen.has(card)).collect();
+            // A pack with a card that the bot doesn't know is smaller here than those of others, but a draft needs equal ones
+            for (zone, counts) in [(Zone::Pack, &mut sight.packs), (Zone::Drafted, &mut sight.drafted)] {
+                let own = sight.open.len(zone, p) as u8;
+                counts.iter_mut().for_each(|count| *count = own.min(*count));
+            }
             sight
         };
         let sight = with(memory.seat(game, p, &self.banned));
