@@ -157,10 +157,12 @@ export default defineComponent({
       return this.viewModel.game.generation;
     },
     lastSoloGeneration(): number | undefined {
-      if (this.viewModel.players.length !== 1 || this.viewModel.game.gameOptions.automaNoGenerationLimit) {
+      const {game, players} = this.viewModel;
+      if (game.gameOptions.automaNoGenerationLimit) {
         return undefined;
       }
-      return this.viewModel.game.lastSoloGeneration;
+      const hasLastGeneration = players.length === 1 || players.some((player) => player.marsBot !== undefined);
+      return hasLastGeneration ? game.lastSoloGeneration : undefined;
     },
     titleClasses(): string {
       const classes = ['log-title'];
