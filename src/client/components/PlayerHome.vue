@@ -132,7 +132,7 @@
       <a name="colonies" class="player-home-anchor hotkey-target"></a>
       <DynamicTitle title="Colonies" :color="thisPlayer.color" />
       <div class="colonies-fleets-cont">
-        <div class="colonies-player-fleets" v-for="colonyPlayer in playerView.players" :key="colonyPlayer.color">
+        <div class="colonies-player-fleets" v-for="colonyPlayer in humanPlayers" :key="colonyPlayer.color">
           <div :class="'colonies-fleet colonies-fleet-'+ colonyPlayer.color" v-for="idx in getFleetsCountRange(colonyPlayer)" :key="idx"></div>
         </div>
       </div>
