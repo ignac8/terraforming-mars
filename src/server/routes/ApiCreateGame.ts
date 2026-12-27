@@ -17,7 +17,7 @@ import {QuotaConfig, QuotaHandler} from '../server/QuotaHandler';
 import {durationToMilliseconds} from '../utils/durations';
 import {readBody} from './readBody';
 import {RouteError} from './RouteError';
-import {CEO_CARDS_DEALT_PER_PLAYER, MAX_PLAYER_NAME_LENGTH} from '../../common/constants';
+import {CEO_CARDS_DEALT_PER_PLAYER, COMPUTER_PLAYER_MARK, MAX_PLAYER_NAME_LENGTH} from '../../common/constants';
 import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '../../common/game/escapeVelocity';
 import {UnseededRandom} from '../../common/utils/Random';
 import {shuffleSeats} from '../incognito/shuffleSeats';
@@ -142,7 +142,7 @@ function toPlayers(config: NewGameConfig): Array<Player> {
     const name = requireLogin ? p.color.charAt(0).toUpperCase() + p.color.slice(1) : p.name;
     const isBot = p.bot === true;
     const player = new Player(
-      isBot ? `${name} (bot)` : name,
+      isBot ? name + COMPUTER_PLAYER_MARK : name,
       p.color,
       p.beginner && !isBot,
       tournament || requireLogin ? 0 : Number(p.handicap), // For some reason handicap is coming up a string.
@@ -235,7 +235,10 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
   const incognito = (source === undefined ? config.incognito : source.gameOptions.incognito) === true && config.players.length > 1;
   // A name shared by two players would also hide a viewer's own name, since hidden names are matched as text.
   if (incognito) {
-    const names = config.players.map((p) => p.name.trim().toLowerCase().replace(/ \(bot\)$/, ''));
+    const names = config.players.map((p) => {
+      const name = p.name.trim().toLowerCase();
+      return name.endsWith(COMPUTER_PLAYER_MARK) ? name.slice(0, -COMPUTER_PLAYER_MARK.length) : name;
+    });
     if (new Set(names).size !== names.length) {
       throw RouteError.badRequest('Player names must be different in an incognito game');
     }

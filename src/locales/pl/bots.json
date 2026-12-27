@@ -1,6 +1,7 @@
 {
-  "What the bots were thinking": "Co myślały boty",
-  "No bot made this move.": "Tego ruchu nie wykonał bot.",
+  "computer": "komputer",
+  "What the computer players were thinking": "Myśli graczy komputerowych",
+  "No computer player made this move.": "Tego ruchu nie wykonał gracz komputerowy.",
   "Save the thoughts of the whole game as text": "Zapisz myśli z całej gry jako tekst",
   "Move": "Ruch",
   "Chance to win": "Szansa na wygraną",
@@ -13,7 +14,7 @@
   "It stopped after enough games.": "Koniec myślenia po wystarczającej liczbie gier.",
   "It stopped because the time ran out.": "Koniec myślenia, bo skończył się czas.",
   "It answered at once, without imagined games.": "Odpowiedź od razu, bez wyobrażonych gier.",
-  "The bot had no answer of its own here, so a simple rule moved for it.": "Bot nie znalazł tu własnej odpowiedzi, więc ruch wybrała prosta reguła.",
+  "The computer player had no answer of its own here, so a simple rule moved for it.": "Gracz komputerowy nie ma tu własnej odpowiedzi, więc ruch wybiera prosta reguła.",
   "The first attempt to think failed. What the second one thought is not known.": "Pierwsza próba myślenia się nie udała. Przebieg drugiej nie jest znany.",
   "points from terraforming: ${0}": "punkty za WT: ${0}",
   "points from milestones: ${0}": "punkty za tytuły: ${0}",
@@ -42,7 +43,7 @@
   "So the other one looked better, but too uncertain to count.": "Tamten ruch wyglądał więc lepiej, ale zbyt niepewnie, by to uwzględnić.",
   "Nothing else in the imagined games differs enough to name a reason.": "Nic innego w wyobrażonych grach nie różni się na tyle, by podać powód.",
   "What this move changes, compared with the closest other one: ${0}.": "Co zmienia ten ruch w porównaniu z najbliższym innym: ${0}.",
-  "At first sight ${0} is worth ${1} M€ to the bot and costs ${2} M€.": "Na pierwszy rzut oka karta ${0} jest dla bota warta ${1} M€, a kosztuje ${2} M€.",
+  "At first sight ${0} is worth ${1} M€ to the computer player and costs ${2} M€.": "Na pierwszy rzut oka karta ${0} jest dla gracza komputerowego warta ${1} M€, a kosztuje ${2} M€.",
   "Largest parts in M€: ${0}.": "Największe składniki w M€: ${0}.",
   "Start with ${0}": "Start z kartami: ${0}",
   "Draft ${0}": "Wybór w drafcie: ${0}",
@@ -60,7 +61,7 @@
   "Space ${0}": "Pole ${0}",
   "No card": "Bez karty",
   "chance to win ${0}, points ${1}, place ${2}, games ${3}": "szansa na wygraną ${0}, punkty ${1}, miejsce ${2}, gry ${3}",
-  "Before a move the bot plays the rest of the game many times in its head. It does not know the hidden cards, so it deals them anew each time.": "Przed ruchem bot wiele razy rozgrywa w pamięci resztę gry. Nie zna ukrytych kart, więc za każdym razem rozdaje je na nowo.",
+  "Before a move the computer player plays the rest of the game many times in its head. It does not know the hidden cards, so it deals them anew each time.": "Przed ruchem gracz komputerowy wiele razy rozgrywa w pamięci resztę gry. Nie zna ukrytych kart, więc za każdym razem rozdaje je na nowo.",
   "The chance to win is counted from the lead at the end of these games: no lead counts as 50%, 8 points ahead as 73%, 8 points behind as 27%.": "Szansa na wygraną wynika z przewagi na końcu tych gier: brak przewagi to 50%, 8 punktów przewagi to 73%, 8 punktów straty to 27%.",
-  "The first move is the one that it made. The others are measured on the imagined games that they have in common with it.": "Pierwszy ruch to ten, który bot wykonał. Pozostałe są mierzone na wyobrażonych grach, które mają z nim wspólne."
+  "The first move is the one that it made. The others are measured on the imagined games that they have in common with it.": "Pierwszy ruch na liście to ruch wykonany przez gracza komputerowego. Pozostałe są mierzone na wyobrażonych grach, które mają z nim wspólne."
 }

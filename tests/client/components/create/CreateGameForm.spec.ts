@@ -887,7 +887,7 @@ describe('CreateGameForm', () => {
     wrapper.vm.playersCount = 3;
     await wrapper.vm.$nextTick();
     expect(wrapper.vm.startingCorporations).eq(5);
-    expect(wrapper.find('[data-test=bots-problem]').text()).eq('With bots, the number of starting corporations in this game can only be from 1 to 4.');
+    expect(wrapper.find('[data-test=bots-problem]').text()).eq('With computer players, the number of starting corporations in this game can only be from 1 to 4.');
 
     wrapper.vm.playersCount = 2;
     PreferencesManager.INSTANCE.set('remember_create_game_settings', true);
@@ -922,7 +922,7 @@ describe('CreateGameForm', () => {
     await wrapper.vm.$nextTick();
     wrapper.vm.playersCount = 6;
     await wrapper.findAll('[data-test=bot]')[0].setValue(true);
-    expect(wrapper.find('[data-test=bots-problem]').text()).eq('Bots play only in games of 2 to 5 players.');
+    expect(wrapper.find('[data-test=bots-problem]').text()).eq('Computer players can only join games of 2 to 5 players.');
     expect(wrapper.vm.hasBlockingValidationErrors).is.true;
 
     wrapper.vm.playersCount = 1;

@@ -56,9 +56,9 @@ describe('GameHome', () => {
   });
 
   it('has no link for a bot', () => {
-    const wrapper = mountGameHome({players: [AMY_AND_KIM[0], {color: 'blue', name: 'Kim (bot)', isBot: true}]});
+    const wrapper = mountGameHome({players: [AMY_AND_KIM[0], {color: 'blue', name: 'Kim (computer)', isBot: true}]});
 
-    expect(wrapper.text()).contains('Kim (bot)');
+    expect(wrapper.text()).contains('Kim (computer)');
     expect(wrapper.findAll('a[href^="player"]').map((e) => e.text())).deep.eq(['Amy']);
   });
 

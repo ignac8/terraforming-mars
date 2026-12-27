@@ -99,9 +99,9 @@
     </ul>
 
     <details v-if="!collapsed && hasThoughts" class="replay-thoughts" :open="showThoughts" @toggle="onToggleThoughts">
-      <summary v-i18n>What the bots were thinking</summary>
+      <summary v-i18n>What the computer players were thinking</summary>
       <BotThoughts v-if="selectedThoughts.length > 0" :thoughts="selectedThoughts" :viewModel="viewModel" />
-      <p v-else v-i18n>No bot made this move.</p>
+      <p v-else v-i18n>No computer player made this move.</p>
       <button class="replay-thoughts-save" type="button" @click="saveThoughts" v-i18n>Save the thoughts of the whole game as text</button>
     </details>
 
@@ -382,7 +382,7 @@ export default defineComponent({
       const link = document.createElement('a');
       const text = new BotThoughtWords(this.viewModel).wholeGame(this.moves);
       link.href = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
-      link.download = 'bot-thoughts.txt';
+      link.download = 'computer-player-thoughts.txt';
       link.click();
       URL.revokeObjectURL(link.href);
     },

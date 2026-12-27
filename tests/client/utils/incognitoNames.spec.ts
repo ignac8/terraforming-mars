@@ -51,6 +51,27 @@ describe('incognitoNames', () => {
     expect(view.players[1].name).eq('Red');
   });
 
+  for (const run of [
+    {name: 'Blue (computer)', bots: 1, expected: 'Blue (komputer)'},
+    {name: 'Blue (bot)', bots: 1, expected: 'Blue (komputer)'},
+    {name: 'Blue (computer)', bots: undefined, expected: 'Blue (computer)'},
+  ] as const) {
+    it('translates the mark of a computer player ' + JSON.stringify(run), () => {
+      setTranslationsForTest({computer: 'komputer', Blue: 'Niebieski'});
+      const view = incognitoView({incognito: false});
+      view.game.gameOptions.bots = run.bots;
+      view.players[1].name = run.name;
+      view.game.milestones[0].playerName = run.name;
+      view.players[0].victoryPointsBreakdown.detailsAwards = [{message: '', messageArgs: ['1st', 'Banker', run.name], victoryPoint: 5}];
+
+      const result = translateFakeNames(view);
+
+      expect(result.players.map((p) => p.name)).deep.eq(['Alice', run.expected]);
+      expect(result.game.milestones[0].playerName).eq(run.expected);
+      expect(result.players[0].victoryPointsBreakdown.detailsAwards[0].messageArgs?.[2]).eq(run.expected);
+    });
+  }
+
   it('translates the fake name Clear as the color, not as the Clear button', () => {
     setTranslationsForTest({Transparent: 'Przezroczysty', Clear: 'Wyczyść'});
     const view = incognitoView();

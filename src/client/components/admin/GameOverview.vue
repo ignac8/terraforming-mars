@@ -8,7 +8,7 @@
       <td v-for="player in game.players" :key="player.color">
         <span class="player-name" :class="'player-bg-color-'+ player.color">
           <a v-if="player.id !== undefined" calassc target="blank" :href="'player?id=' + player.id">{{ player.name }}</a>
-          <template v-else>{{ player.name }}</template>
+          <template v-else>{{ translateComputerMark(player.name) }}</template>
         </span>
       </td>
       <td><a target="blank" :href="'spectator?id=' + game.spectatorId" v-i18n class="player-name spectator">Spectator</a></td>
@@ -20,6 +20,7 @@
 import {defineComponent} from 'vue';
 import {SimpleGameModel} from '@/common/models/SimpleGameModel';
 import {Phase} from '@/common/Phase';
+import {translateComputerMark} from '@/client/utils/incognitoNames';
 
 type Status = 'loading' | 'error' | 'done';
 
@@ -59,6 +60,9 @@ export default defineComponent({
     isRunning(): boolean {
       return this.game?.phase !== Phase.END;
     },
+  },
+  methods: {
+    translateComputerMark,
   },
 });
 </script>
