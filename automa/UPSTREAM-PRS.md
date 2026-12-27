@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-26, after #8903 merged and #8901, #8902 and #8904 opened.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-27, after #8904, #8905 and #8907 merged and kberg opened #8910.
 
 ## Merged
 
@@ -99,6 +99,9 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-26, after
 | [#8892](https://github.com/terraforming-mars/terraforming-mars/pull/8892) | `marsbot-overview-row-upstream`: MarsBot's row in the player overview (merged 2026-12-25). Was fork #103. Automa adds the corporation, the difficulty and M€ per VP |
 | [#8898](https://github.com/terraforming-mars/terraforming-mars/pull/8898) | `marsbot-turn-loop-upstream`: MarsBot's turn, final greeneries and score (merged 2026-12-25). Was fork #100. Automa adds Hard mode's milestone, corporation cubes and the no-limit option |
 | [#8903](https://github.com/terraforming-mars/terraforming-mars/pull/8903) | `marsbot-log-name`: MarsBot's name tag in its log lines, and the bonus deck is called "MarsBot bonus" (merged 2026-12-26). Automa's own log lines still name MarsBot in plain text |
+| [#8907](https://github.com/terraforming-mars/terraforming-mars/pull/8907) | `payment-leaves-space-cost`: not MarsBot, a payment that leaves too little M€ for the space is refused (merged 2026-12-27). No automa divergence |
+| [#8905](https://github.com/terraforming-mars/terraforming-mars/pull/8905) | `count-cost-for-spaces`: not MarsBot, the card's cost counts when looking for a space for its tile (merged 2026-12-27). No automa divergence |
+| [#8904](https://github.com/terraforming-mars/terraforming-mars/pull/8904) | `marsbot-log-icons`: icons and named items in MarsBot's log lines (merged 2026-12-27). Automa's own log lines still use words |
 
 ## Open
 
@@ -133,9 +136,10 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 |----|--------|----------|-------------------------------|
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
 | [#8900](https://github.com/terraforming-mars/terraforming-mars/pull/8900) | `marsbot-save-upstream` | Save and restore MarsBot. Was fork #101 | Automa also reads older saves |
-| [#8901](https://github.com/terraforming-mars/terraforming-mars/pull/8901) | `marsbot-tracks-upstream` | Show MarsBot's tracks under its row. Was fork #104 | Automa's styles are still in `marsbot_panel.less` |
-| [#8902](https://github.com/terraforming-mars/terraforming-mars/pull/8902) | `marsbot-pick-player-upstream` | `getPlayer` finds MarsBot's player, and the server selects it by default. Was fork #113 | Automa still has `getPlayerOrMarsBot` and picks the default in the client |
-| [#8904](https://github.com/terraforming-mars/terraforming-mars/pull/8904) | `marsbot-log-icons` | Icons and named items in MarsBot's log lines | None once merged |
+| [#8901](https://github.com/terraforming-mars/terraforming-mars/pull/8901) | `marsbot-tracks-upstream` | Show MarsBot's tracks under its row. Was fork #104. Waits for #8910, then moves to its model | Automa's styles are still in `marsbot_panel.less` |
+| [#8902](https://github.com/terraforming-mars/terraforming-mars/pull/8902) | `marsbot-pick-player-upstream` | Was fork #113. Waits for #8910, which finds MarsBot's player on its own. What's left is an optional default that the caller passes | Automa still has `getPlayerOrMarsBot` and picks the default in the client |
+| [#8906](https://github.com/terraforming-mars/terraforming-mars/pull/8906) | `space-cost-without-steel` | Not MarsBot: steel doesn't count towards the cost of a space | None once merged |
+| [#8910](https://github.com/terraforming-mars/terraforming-mars/pull/8910) | `marsbot-model-in-player` | kberg's own: MarsBot is an entry of `players`, with what only it has in `player.marsBot`, and `game.marsBot` is gone. Our comment lists four things that show in MarsBot games | Automa has `game.marsBot` everywhere and conflicts in 12 files. About 16 fork PRs use it too |
 
 ### Held on the fork
 
