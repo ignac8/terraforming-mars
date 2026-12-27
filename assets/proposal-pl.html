@@ -63,6 +63,11 @@ small { font-size: 14px; }
 .open { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(24px, 4vw, 56px); align-items: center; }
 .said-first p { font-size: 17px; margin-top: 16px; }
 .said-first .note { font-size: 16px; font-weight: 650; }
+.said-first .state { font-weight: 650; }
+.lately summary { padding: 6px 0; }
+.lately .day { font-size: 16px; font-weight: 650; margin-top: 12px; }
+.lately ul { margin-top: 6px; font-size: 16px; gap: 4px; }
+.lately .plainlist li::before { background: currentColor; }
 .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .pair { margin: 0; display: grid; grid-template-rows: auto 1fr; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pair figcaption { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; font-weight: 650; line-height: 1.3; }
@@ -362,6 +367,8 @@ progress { width: 100%; max-width: 380px; height: 10px; accent-color: var(--stro
   <div class="open">
     <div class="said-first">
       <h1>31 z 208 kart projektów wymaga zmiany</h1>
+      <p class="state">Stan na 27 grudnia 2026 r. Nadal testujemy, więc liczby mogą się jeszcze zmienić.</p>
+      <details class="fold lately"><summary>Co się zmieniło</summary><div><p class='day'>27 grudnia</p><ul class='plainlist'><li><a href="#card-ghg-producing-bacteria">Bakterie Produkujące Gazy Cieplarniane</a>: 7 → 6 M€</li><li><a href="#card-anti-gravity-technology">Technologia Antygrawitacji</a>: 18 → 20 M€</li><li><a href="#card-power-infrastructure">Infrastruktura Energetyczna</a>: Akcja: Wydaj dowolną liczbę jednostek energii, aby otrzymać 1 M€ za każdą z nich i jeszcze 2 → 1 M€</li><li><a href="#card-insects">Insekty</a>: 10 → 9 M€, czyli jak na karcie</li><li><a href="#card-mass-converter">Konwerter Masy</a>: 10 → 14 M€</li><li><a href="#card-kelp-farming">Farmy Wodorostów</a>: 19 → 22 M€</li><li><a href="#card-power-grid">Sieć Energetyczna</a>: 15 → 14 M€</li><li><a href="#card-security-fleet">Flota Obronna</a>: 9 → 8 M€</li><li><a href="#card-regolith-eaters">Bakterie Regolitożerne</a>: 12 → 10 M€</li><li><a href="#card-aquifer-pumping">Pompa Warstwy Wodonośnej</a>: 17 → 16 M€</li><li><a href="#card-soil-factory">Fabryka Gleby</a>: 7 → 6 M€</li><li><a href="#card-adaptation-technology">Technologia Adaptacji</a>: 10 → 9 M€</li><li><a href="#card-extreme-cold-fungus">Grzyby Kriofilne</a>: 12 → 11 M€</li></ul><p class='day'>25 grudnia</p><ul class='plainlist'><li>Pierwsza wersja, tego samego dnia dwa razy poprawiona.</li></ul></div></details>
       <p>Nowe liczby dla kart z podstawki z Erą Korporacyjną, żeby te najsłabsze i najmocniejsze zbliżyć do reszty. Liczyliśmy je z myślą o 16 korporacjach z Mistrzostw Polski: to pomysł na takie właśnie turnieje. Organizatorzy o niego nie prosili.</p>
       <p>Porównaliśmy 5 źródeł. Zmianę proponujemy tam, gdzie co najmniej 3 z nich mówią o karcie to samo, a żadne nie mówi czegoś przeciwnego.</p>
       <p>20 kart jest za słabych: tanieje albo daje więcej. 11 jest za mocnych: drożeje albo daje mniej. Do tego 31 kart z dopiskiem „może”.</p>

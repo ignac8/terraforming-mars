@@ -63,6 +63,11 @@ small { font-size: 14px; }
 .open { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(24px, 4vw, 56px); align-items: center; }
 .said-first p { font-size: 17px; margin-top: 16px; }
 .said-first .note { font-size: 16px; font-weight: 650; }
+.said-first .state { font-weight: 650; }
+.lately summary { padding: 6px 0; }
+.lately .day { font-size: 16px; font-weight: 650; margin-top: 12px; }
+.lately ul { margin-top: 6px; font-size: 16px; gap: 4px; }
+.lately .plainlist li::before { background: currentColor; }
 .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .pair { margin: 0; display: grid; grid-template-rows: auto 1fr; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pair figcaption { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; font-weight: 650; line-height: 1.3; }
@@ -361,6 +366,8 @@ progress { width: 100%; max-width: 380px; height: 10px; accent-color: var(--stro
   <div class="open">
     <div class="said-first">
       <h1>31 of the 208 project cards should change</h1>
+      <p class="state">As of 27 December 2026. We are still testing, so numbers can change.</p>
+      <details class="fold lately"><summary>What changed</summary><div><p class='day'>27 December</p><ul class='plainlist'><li><a href="#card-ghg-producing-bacteria">GHG Producing Bacteria</a>: 7 → 6 MC</li><li><a href="#card-anti-gravity-technology">Anti-Gravity Technology</a>: 18 → 20 MC</li><li><a href="#card-power-infrastructure">Power Infrastructure</a>: action: any amount of energy for 1 MC each and 2 → 1 MC more</li><li><a href="#card-insects">Insects</a>: 10 → 9 MC, as printed</li><li><a href="#card-mass-converter">Mass Converter</a>: 10 → 14 MC</li><li><a href="#card-kelp-farming">Kelp Farming</a>: 19 → 22 MC</li><li><a href="#card-power-grid">Power Grid</a>: 15 → 14 MC</li><li><a href="#card-security-fleet">Security Fleet</a>: 9 → 8 MC</li><li><a href="#card-regolith-eaters">Regolith Eaters</a>: 12 → 10 MC</li><li><a href="#card-aquifer-pumping">Aquifer Pumping</a>: 17 → 16 MC</li><li><a href="#card-soil-factory">Soil Factory</a>: 7 → 6 MC</li><li><a href="#card-adaptation-technology">Adaptation Technology</a>: 10 → 9 MC</li><li><a href="#card-extreme-cold-fungus">Extreme-Cold Fungus</a>: 12 → 11 MC</li></ul><p class='day'>25 December</p><ul class='plainlist'><li>First version, corrected twice on the same day.</li></ul></div></details>
       <p>New numbers for cards of the base game with Corporate Era, to bring the outliers closer to the rest. They are worked out with the 16 corporations of the Polish championship in mind: an idea for tournaments like it. Its organisers didn’t ask for it.</p>
       <p>We compared five sources and propose a change where at least three of them say the same about a card and none says the opposite.</p>
       <p>20 cards are too weak: they get cheaper or give more. 11 are too strong: they get dearer or give less. 31 more are a “maybe”.</p>
