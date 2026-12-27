@@ -13,7 +13,6 @@ import {SpectatorId} from '../Types';
 import {ColonyName} from '../colonies/ColonyName';
 import {GlobalParameter} from '../GlobalParameter';
 import {Tag} from '../cards/Tag';
-import {MarsBotModel} from './MarsBotModel';
 
 export type DeckSizeModel = {
   drawPile: number;
@@ -65,5 +64,4 @@ export type GameModel = {
   venusScaleLevel: number;
   /** Set while the judge has frozen the game. */
   frozen?: boolean;
-  marsBot: MarsBotModel | undefined;
 }
