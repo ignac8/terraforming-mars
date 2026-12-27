@@ -1,6 +1,6 @@
 //! When thinking ends, and what a seat remembers of the discard pile.
 
-use tm::ahead::{Plan, Seat, Sight, Thought, think};
+use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together};
 use tm::bot::Bot;
 use tm::bot::learned::MIND;
 use tm::recall::Recall;
@@ -69,6 +69,44 @@ fn fewer_answers_are_tried_when_time_is_short() {
         assert!(think(first_deal.work as f64 * 1.1).work <= first_deal.work * 2);
     });
     assert!(fewer > 5, "{fewer}");
+}
+
+#[test]
+fn threads_add_up_what_they_have_found() {
+    let (mut count, mut apart) = (0, 0);
+    games(3, |game, p, bot| {
+        count += 1;
+        if count % 97 != 0 {
+            return;
+        }
+        let sight = Sight::new(&Seat::new(game, p, &CardSet::EMPTY), game);
+        // Ten deals for each answer
+        let plan = Plan { deals: 0, little: -10.0, ..Plan::USUAL };
+        let think = |number: u32, others: &[Vec<f64>]| {
+            let (mut asked, mut own) = (0, Vec::new());
+            let mut time_left = |_| {
+                asked += 1;
+                if asked > 11 { 0.0 } else { f64::INFINITY }
+            };
+            let mut add_up = |sums: &mut [f64]| {
+                own = sums.to_vec();
+                others.iter().for_each(|other| sums.iter_mut().zip(other).for_each(|(sum, more)| *sum += more));
+            };
+            let mut together = Together { number, count: 3, add_up: &mut add_up };
+            (think_together(bot, &sight, &plan, 7, &mut time_left, &mut together).unwrap(), own)
+        };
+        let ((first, one), (second, two), (third, _)) = (think(0, &[]), think(1, &[]), think(2, &[]));
+        let (all, _) = think(2, &[one, two]);
+        for (i, tried) in all.tried.iter().enumerate() {
+            let alone = [&first, &second, &third].map(|thought| thought.tried[i]);
+            assert!(alone.iter().all(|one| one.answer == tried.answer));
+            assert_eq!(tried.deals, alone.iter().map(|one| one.deals).sum::<usize>());
+            let sum: f64 = alone.iter().map(|one| one.worth * one.deals as f64).sum();
+            assert!((tried.worth * tried.deals as f64 - sum).abs() < 1e-9);
+            apart += (alone[0].worth != alone[1].worth && alone[1].worth != alone[2].worth) as u32;
+        }
+    });
+    assert!(apart > 20, "{apart}");
 }
 
 #[test]

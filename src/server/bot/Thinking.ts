@@ -1,21 +1,29 @@
+import {availableParallelism} from 'node:os';
+
+/** One processor is always left for the server. */
+const THREADS = Math.min(6, Math.max(1, availableParallelism() - 1));
+
 /** What each setting is unless `BOT_THINKING` says something else, and the most that it can be. */
 const SETTINGS = {
   work: [500_000, 1e8],
-  ideas: [6, 100],
+  ideas: [6, 20],
   deals: [12, 1e6],
   drop: [2.5, 100],
   little: [0.003, 1],
   trust: [1.5, 100],
   ms: [5000, 60_000],
+  threads: [THREADS, 16],
 } as const;
 
 /**
  * How bots think, changed by `BOT_THINKING`, for example `work=100000 ms=3000`.
  *
- * All but `ms`, the most milliseconds for a question, are for the Rust bot, see `Plan` there. `work=0`: they don't think ahead.
+ * `ms` are the most milliseconds for a question, `threads` how many threads all questions share. All others are for the Rust bot, see `Plan` there.
+ * `work=0`: they don't think ahead.
  */
 export class Thinking {
   public readonly ms: number;
+  public readonly threads: number;
   /** The first line of a question to the Rust bot. */
   public readonly plan: string;
 
@@ -32,7 +40,9 @@ export class Thinking {
       settings.set(name, Number(value));
     }
     this.ms = settings.get('work') === 0 ? 0 : settings.get('ms') ?? 0;
+    this.threads = Math.max(1, Math.floor(settings.get('threads') ?? 1));
     settings.delete('ms');
+    settings.delete('threads');
     this.plan = 'plan ' + Array.from(settings, ([name, value]) => `${name}=${value}`).join(' ');
   }
 }

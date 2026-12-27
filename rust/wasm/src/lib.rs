@@ -5,6 +5,8 @@
 
 use std::cell::RefCell;
 
+use tm::ahead::Together;
+
 thread_local! {
     static TEXT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
@@ -13,6 +15,8 @@ thread_local! {
 unsafe extern "C" {
     /// The milliseconds that are left to think.
     safe fn time_left() -> f64;
+    /// Takes `count` sums of this thread at `sums` and adds those of the other threads to them.
+    fn add_up(sums: *mut f64, count: usize);
 }
 
 fn put(text: String) {
@@ -51,10 +55,12 @@ fn reply(f: impl FnOnce(&str) -> Result<String, String>) -> i32 {
     is_right as i32
 }
 
-/// Answers a question.
+/// Answers a question, as the thread with this number among about `count` that think about it.
 #[unsafe(no_mangle)]
-pub extern "C" fn answer(seed: u32) -> i32 {
-    reply(|question| tm::site::answer(question, seed, &mut || time_left()))
+pub extern "C" fn answer(seed: u32, number: u32, count: usize) -> i32 {
+    // The other side only touches these sums
+    let mut together = Together { number, count, add_up: &mut |sums| unsafe { add_up(sums.as_mut_ptr(), sums.len()) } };
+    reply(|question| tm::site::answer(question, seed, &mut || time_left(), &mut together))
 }
 
 /// Follows a recording of games, for the test that the rules here are still those of the game.

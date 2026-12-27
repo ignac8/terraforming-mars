@@ -1,6 +1,7 @@
 //! Thinking about one question: play-outs of the best few answers.
 //!
-//! No clock and no threads here. The limit is counted as work, and `time_left` can end it from outside.
+//! No clock and no threads here. The limit is counted as work, and `time_left` can end it from outside. Several threads can think about the same
+//! question: each has its own deals, and what they have found is added up again and again, see `Together`.
 
 use super::ideas::ideas;
 use super::sight::{Odd, Sight};
@@ -42,6 +43,97 @@ impl Plan {
 
 /// Deals that every answer gets before one can be out, or better than the bot's own.
 const FIRST_DEALS: usize = 8;
+
+/// The threads that think about the same question, as one of them sees it.
+pub struct Together<'a> {
+    /// The number of this thread. Each needs another one, from 0.
+    pub number: u32,
+    /// About how many there are.
+    pub count: usize,
+    /// Tells the others what this thread has found so far and adds to it what they have.
+    pub add_up: &'a mut dyn FnMut(&mut [f64]),
+}
+
+/// Sums over deals, so that those of several threads can be added up. In one list, because they go from one thread to the other.
+#[derive(Clone)]
+struct Sums {
+    answers: usize,
+    /// The work and the deals. For each answer its play-outs, their worths and how often it wasn't allowed. For each two answers the deals that
+    /// both have played, and how far the first is ahead there, as it is and squared.
+    all: Vec<f64>,
+}
+
+impl Sums {
+    const WORK: usize = 0;
+    const DEALS: usize = 1;
+
+    fn new(answers: usize) -> Sums {
+        Sums { answers, all: vec![0.0; 2 + 3 * answers + 3 * answers * answers] }
+    }
+
+    fn of(&self, answer: usize) -> usize {
+        2 + 3 * answer
+    }
+
+    fn pair(&self, one: usize, other: usize) -> usize {
+        2 + 3 * self.answers + 3 * (one * self.answers + other)
+    }
+
+    /// Adds a deal: what came of these answers.
+    fn add(&mut self, worths: &[(usize, Option<f64>)]) {
+        self.all[Sums::DEALS] += 1.0;
+        for &(one, worth) in worths {
+            let at = self.of(one);
+            let Some(worth) = worth else {
+                self.all[at + 2] += 1.0;
+                continue;
+            };
+            self.all[at] += 1.0;
+            self.all[at + 1] += worth;
+            for &(other, than) in worths {
+                if let Some(than) = than {
+                    let at = self.pair(one, other);
+                    self.all[at] += 1.0;
+                    self.all[at + 1] += worth - than;
+                    self.all[at + 2] += (worth - than).powi(2);
+                }
+            }
+        }
+    }
+
+    fn play_outs(&self, answer: usize) -> usize {
+        self.all[self.of(answer)] as usize
+    }
+
+    fn mean(&self, answer: usize) -> f64 {
+        self.all[self.of(answer) + 1] / self.all[self.of(answer)].max(1.0)
+    }
+
+    fn is_allowed(&self, answer: usize) -> bool {
+        self.all[self.of(answer) + 2] == 0.0
+    }
+
+    /// The best of these answers, among those with enough deals if there are any.
+    fn best_of(&self, among: &[usize]) -> Option<usize> {
+        let better = |a, b| if self.mean(b) > self.mean(a) { b } else { a };
+        let tried = among.iter().copied().filter(|&one| self.play_outs(one) >= FIRST_DEALS).reduce(better);
+        tried.or_else(|| among.iter().copied().reduce(better))
+    }
+
+    /// How far the first is ahead of the second over the deals that both have played, and the standard error of that. `None` after too few.
+    fn ahead(&self, one: usize, other: usize) -> Option<(f64, f64)> {
+        let (ahead, error, deals) = self.ahead_so_far(one, other);
+        (deals >= FIRST_DEALS as f64).then_some((ahead, error))
+    }
+
+    fn ahead_so_far(&self, one: usize, other: usize) -> (f64, f64, f64) {
+        let at = self.pair(one, other);
+        let (deals, sum, squares) = (self.all[at], self.all[at + 1], self.all[at + 2]);
+        let mean = sum / deals.max(1.0);
+        let spread = (squares - sum * mean).max(0.0) / (deals - 1.0).max(1.0);
+        (mean, (spread / deals.max(1.0)).sqrt(), deals)
+    }
+}
 
 /// An answer that was tried.
 #[derive(Clone, Copy, Debug)]
@@ -92,6 +184,19 @@ impl From<NoAnswer> for Why {
 /// the end decides. When time is short, fewer answers are tried, so that they get their first deals. When it isn't enough for two, the rest of it
 /// isn't used.
 pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, time_left: &mut dyn FnMut(usize) -> f64) -> Result<Thought, Why> {
+    think_together(bot, sight, plan, seed, time_left, &mut Together { number: 0, count: 1, add_up: &mut |_| {} })
+}
+
+/// As `think`, with other threads. All get the same `seed` and `plan`, whose work is for all of them. The thought of the first that ends counts,
+/// and it contains what the others have found until then.
+pub fn think_together(
+    bot: &Bot,
+    sight: &Sight,
+    plan: &Plan,
+    seed: u32,
+    time_left: &mut dyn FnMut(usize) -> f64,
+    together: &mut Together,
+) -> Result<Thought, Why> {
     sight.check()?;
     let p = sight.seat.p;
     let mut rng = Rng::Mulberry(seed);
@@ -103,54 +208,60 @@ pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, time_left: &mut d
         return Ok(thought);
     }
 
-    let mut worths: Vec<Vec<f64>> = vec![Vec::new(); answers.len()];
+    if together.number > 0 {
+        // The answers are the same in all threads, the deals are not
+        rng = Rng::Mulberry(seed ^ together.number.wrapping_mul(0x9e37_79b9));
+    }
+    let threads = together.count.max(1);
+    let mut own = Sums::new(answers.len());
+    let mut all = own.clone();
+    (together.add_up)(&mut all.all);
     let mut still: Vec<usize> = (0..answers.len()).collect();
-    let (mut work, mut deals, mut play_outs) = (0, 0, 0);
+    let (mut work, mut play_outs, mut next_look) = (0, 0, FIRST_DEALS);
     let start = time_left(0);
-    while still.len() > 1 && (work < plan.work || deals < 2) {
+    while still.len() > 1 && (all.all[Sums::WORK] < plan.work as f64 || all.all[Sums::DEALS] < 2.0) {
         let left = time_left(work);
         if left <= 0.0 {
             break;
         }
-        if left.is_finite() && (1..FIRST_DEALS).contains(&deals) {
+        let missing = FIRST_DEALS as f64 - all.all[Sums::DEALS];
+        if left.is_finite() && play_outs > 0 && missing > 0.0 {
             let each = (start - left) / play_outs as f64;
-            let enough_for = left / (each * (FIRST_DEALS - deals) as f64);
+            let enough_for = left * threads as f64 / (each * missing);
             if enough_for < 2.0 {
                 break;
             }
             still.truncate(enough_for as usize);
         }
+        let is_first = play_outs == 0;
         play_outs += still.len();
         // The same deal for all answers
         let table = sight.imagine(&mut rng);
-        still.retain(|&i| match play_out(bot, p, table, &answers[i], &mut work) {
-            Some(worth) => {
-                worths[i].push(worth);
-                true
-            }
-            None => {
-                worths[i].clear();
-                false
-            }
-        });
-        deals += 1;
-        if deals == 1 && plan.deals > 0 {
+        let worths: Vec<_> = still.iter().map(|&i| (i, play_out(bot, p, table, &answers[i], &mut work))).collect();
+        own.add(&worths);
+        own.all[Sums::WORK] = work as f64;
+        all.clone_from(&own);
+        (together.add_up)(&mut all.all);
+        still.retain(|&i| all.is_allowed(i));
+        if is_first && plan.deals > 0 {
             let each = (work / still.len().max(1)).max(1);
             still.truncate((plan.work / (each * plan.deals)).max(2));
         }
-        if deals >= FIRST_DEALS && deals % 4 == 0 {
-            let Some(best) = best_of(&still, &worths) else { break };
-            still.retain(|&i| i == best || !is_out(&worths[i], &worths[best], plan));
+        let deals = all.all[Sums::DEALS] as usize;
+        if deals >= next_look {
+            next_look = deals + 4 * threads;
+            let Some(best) = all.best_of(&still) else { break };
+            still.retain(|&i| i == best || !all.ahead(i, best).is_some_and(|(ahead, error)| ahead + plan.drop * error < plan.little));
         }
     }
-    let best = best_of(&still, &worths).unwrap_or(0);
+    let best = all.best_of(&still).unwrap_or(0);
     // The bot's own answer, unless another one is ahead by enough, and not by luck in a few deals
-    let is_better = deals >= FIRST_DEALS && is_behind(&worths[0], &worths[best], plan.trust);
-    thought.chosen = if worths[0].is_empty() || is_better { best } else { 0 };
-    thought.work = work;
-    for (tried, one) in thought.tried.iter_mut().zip(&worths) {
-        (tried.worth, tried.deals) = (mean(one), one.len());
-        (tried.ahead, tried.error) = ahead(one, &worths[0]);
+    let is_better = all.ahead(best, 0).is_some_and(|(ahead, error)| ahead > plan.trust * error);
+    thought.chosen = if !all.is_allowed(0) || is_better { best } else { 0 };
+    thought.work = all.all[Sums::WORK] as usize;
+    for (i, tried) in thought.tried.iter_mut().enumerate().filter(|&(i, _)| all.is_allowed(i)) {
+        (tried.worth, tried.deals) = (all.mean(i), all.play_outs(i));
+        (tried.ahead, tried.error, _) = all.ahead_so_far(i, 0);
     }
     Ok(thought)
 }
@@ -180,33 +291,4 @@ fn used(bot: &mut Bot, p: P, answer: &Answer) {
         Answer::Project(..) => bot.used(p, crate::def::Card::NONE),
         _ => {}
     }
-}
-
-fn mean(worths: &[f64]) -> f64 {
-    worths.iter().sum::<f64>() / worths.len().max(1) as f64
-}
-
-fn best_of(among: &[usize], worths: &[Vec<f64>]) -> Option<usize> {
-    among.iter().copied().reduce(|a, b| if mean(&worths[b]) > mean(&worths[a]) { b } else { a })
-}
-
-/// How far the first is ahead of the second over the deals that both have played, and the standard error of that.
-fn ahead(one: &[f64], other: &[f64]) -> (f64, f64) {
-    let count = one.len().min(other.len()) as f64;
-    let ahead: Vec<f64> = one.iter().zip(other).map(|(one, other)| one - other).collect();
-    let middle = mean(&ahead);
-    let spread = ahead.iter().map(|value| (value - middle).powi(2)).sum::<f64>() / (count - 1.0).max(1.0);
-    (middle, (spread / count.max(1.0)).sqrt())
-}
-
-/// Whether there is no hope that this answer is better than the best one by more than a little.
-fn is_out(one: &[f64], best: &[f64], plan: &Plan) -> bool {
-    let (ahead, error) = ahead(one, best);
-    ahead + plan.drop * error < plan.little
-}
-
-/// Whether the first is behind the second by more than so many standard errors.
-fn is_behind(one: &[f64], other: &[f64], errors: f64) -> bool {
-    let (ahead, error) = ahead(one, other);
-    -ahead > errors * error
 }

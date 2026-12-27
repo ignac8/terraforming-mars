@@ -1,6 +1,6 @@
 //! One answer for the site: from what it tells about a seat to the words of the answer.
 
-use crate::ahead::{Plan, think};
+use crate::ahead::{Plan, Together, think_together};
 use crate::bot::{Bot, MIND};
 use crate::def::Card;
 use crate::jobs::Waiting;
@@ -12,8 +12,8 @@ use crate::words::describe_answer;
 /// so that the bot does without it. Or why there is no answer.
 ///
 /// The first line is how to think, `plan NAME=VALUE ...` with fields of `Plan`, the rest what the site tells. Without work the bot answers at
-/// once. `time_left` is asked now and then.
-pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64) -> Result<String, String> {
+/// once. `time_left` is asked now and then. Threads that think about the same question get the same `question` and `seed`, see `Together`.
+pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, together: &mut Together) -> Result<String, String> {
     let (plan, text) = question.split_once('\n').ok_or("no question")?;
     let plan = read_plan(plan)?;
     let told = Told::parse(text)?;
@@ -29,7 +29,7 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64) -> 
     } else {
         let mut sight = told.sight(&game, &memory);
         leave_corporations_of_bots(&mut sight.open, &game, told.bots, p);
-        let thought = think(&bot, &sight, &plan, seed, &mut |_| time_left()).map_err(|why| format!("no thought: {why:?}"))?;
+        let thought = think_together(&bot, &sight, &plan, seed, &mut |_| time_left(), together).map_err(|why| format!("no thought: {why:?}"))?;
         thought.tried[thought.chosen].answer
     };
     let mut after = game;

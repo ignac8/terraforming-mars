@@ -21,6 +21,9 @@ const ANSWERS = {
   error: [0, 0x41, 0, 0x0b],
   crash: [0, 0x00, 0x0b],
   endless: [0, 0x03, 0x40, 0x0c, 0, 0x0b, 0x00, 0x0b],
+  /** Something goes wrong in the first thread, the others are as `echo`. */
+  firstCrashes: [0, 0x20, 1, 0x45, 0x04, 0x40, 0x00, 0x0b, 0x41, 1, 0x0b],
+  firstEndless: [0, 0x20, 1, 0x45, 0x04, 0x40, 0x03, 0x40, 0x0c, 0, 0x0b, 0x0b, 0x41, 1, 0x0b],
   /** Takes all the time it gets, then the same as `echo`. */
   slow: [0, 0x03, 0x40, 0x10, 0, 0x44, 0, 0, 0, 0, 0, 0, 0, 0, 0x64, 0x0d, 0, 0x0b, 0x41, 1, 0x0b],
 };
@@ -53,6 +56,8 @@ export function writeBrokenBots(): {files: Record<keyof typeof ANSWERS | 'nonsen
       error: file('error', build(ANSWERS.error)),
       crash: file('crash', build(ANSWERS.crash)),
       endless: file('endless', build(ANSWERS.endless)),
+      firstCrashes: file('first-crashes', build(ANSWERS.firstCrashes)),
+      firstEndless: file('first-endless', build(ANSWERS.firstEndless)),
       slow: file('slow', build(ANSWERS.slow)),
       nonsense: file('nonsense', 'nonsense'),
       missing: file('missing'),

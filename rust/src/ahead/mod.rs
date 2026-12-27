@@ -9,4 +9,4 @@ pub mod think;
 
 pub use seat::Seat;
 pub use sight::{Odd, Sight};
-pub use think::{Plan, Thought, Tried, Why, think};
+pub use think::{Plan, Thought, Together, Tried, Why, think, think_together};

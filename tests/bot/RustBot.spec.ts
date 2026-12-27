@@ -12,13 +12,13 @@ describe('RustBot', () => {
   after(remove);
 
   it('answers questions one after the other', async () => {
-    bot = new RustBot(files.echo);
+    bot = new RustBot(1, files.echo);
     const answers = ['pass', 'heat', 'sell'].map((text) => bot.answer({...QUESTION, text}));
     expect(await Promise.all(answers)).deep.eq(['pass', 'heat', 'sell']);
   });
 
   it('questions that wait share the time, so that the last answer comes when it should', async () => {
-    bot = new RustBot(files.slow);
+    bot = new RustBot(1, files.slow);
     await bot.answer(QUESTION);
     const start = performance.now();
     void bot.answer({...QUESTION, ms: 100});
@@ -30,15 +30,45 @@ describe('RustBot', () => {
     expect(times[4]).is.within(999, 1600);
   });
 
-  for (const run of [
+  it('questions at the same moment have the whole time when there are enough threads', async () => {
+    bot = new RustBot(3, files.slow);
+    await Promise.all([1, 2, 3].map(() => bot.answer(QUESTION)));
+    const start = performance.now();
+    await Promise.all([1, 2, 3].map(async () => {
+      await bot.answer({...QUESTION, ms: 500});
+      expect(performance.now() - start).is.within(499, 1000);
+    }));
+  });
+
+  it('a question that comes later gets threads at once', async () => {
+    bot = new RustBot(3, files.slow);
+    await bot.answer({...QUESTION, ms: 300});
+    let isFirstDone = false;
+    const first = bot.answer({...QUESTION, ms: 1500}).then(() => isFirstDone = true);
+    await bot.answer({...QUESTION, ms: 300});
+    expect(isFirstDone).is.false;
+    await first;
+  });
+
+  for (const file of ['firstCrashes', 'firstEndless'] as const) {
+    it('the other threads answer when something goes wrong in one: ' + file, async () => {
+      bot = new RustBot(3, files[file], 300);
+      for (let i = 0; i < 5; i++) {
+        expect(await bot.answer({...QUESTION, ms: 5000})).eq('pass');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    });
+  }
+
+  for (const run of ([
     {file: 'error', graceMs: 5000, expected: 'pass'},
     {file: 'crash', graceMs: 5000, expected: 'unreachable: pass'},
     {file: 'endless', graceMs: 50, expected: 'the bot is stuck'},
     {file: 'nonsense', graceMs: 5000, expected: 'expected magic word'},
     {file: 'missing', graceMs: 5000, expected: 'no such file'},
-  ] as const) {
+  ] as const).flatMap((run) => [{...run, threads: 1}, {...run, threads: 3}])) {
     it('tells what went wrong, for every question that waits ' + JSON.stringify(run), async () => {
-      bot = new RustBot(files[run.file], run.graceMs);
+      bot = new RustBot(run.threads, files[run.file], run.graceMs);
       const failed = [QUESTION, QUESTION].map((question) => bot.answer(question).catch((e) => e.message));
       const [first, second] = await Promise.all(failed);
       expect(first).contains(run.expected);

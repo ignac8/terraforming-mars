@@ -331,7 +331,7 @@ describe('BotRunner', () => {
       const {files, remove} = writeBrokenBots();
       const errors: Array<unknown> = [];
       console.error = (e) => errors.push(e);
-      const broken = new RustBot(files[run.file], 20);
+      const broken = new RustBot(1, files[run.file], 20);
       botRunner.rustBot = broken;
       const [game, person, [bot]] = await newGame(2, {draftVariant: false});
 

@@ -85,7 +85,7 @@ export class BotRunner {
   /** Attempts in a row that got stuck, and until when there are no more, with thinking and without. */
   private readonly stuck = {thinking: {count: 0, until: 0}, quick: {count: 0, until: 0}};
 
-  constructor(public rustBot: Pick<RustBot, 'answer'> = new RustBot(), public thinking = new Thinking(process.env.BOT_THINKING ?? '')) {}
+  constructor(public thinking = new Thinking(process.env.BOT_THINKING ?? ''), public rustBot: Pick<RustBot, 'answer'> = new RustBot(thinking.threads)) {}
 
   /** Runs `f` once after `ms`. Specs replace it. */
   public schedule = (f: () => Promise<void>, ms: number): void => void setTimeout(f, ms).unref();

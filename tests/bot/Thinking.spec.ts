@@ -15,6 +15,16 @@ describe('Thinking', () => {
   });
 
   for (const run of [
+    {changes: 'threads=1', expected: 1},
+    {changes: 'threads=0', expected: 1},
+    {changes: 'threads=4.5', expected: 4},
+  ]) {
+    it('reads how many threads there are ' + JSON.stringify(run), () => {
+      expect(new Thinking(run.changes).threads).eq(run.expected);
+    });
+  }
+
+  for (const run of [
     {changes: '', plan: 'plan work=500000 ideas=6 deals=12 drop=2.5 little=0.003 trust=1.5', ms: 5000, errors: 0},
     {changes: 'work=60000 trust=2, ms=3000', plan: 'plan work=60000 ideas=6 deals=12 drop=2.5 little=0.003 trust=2', ms: 3000, errors: 0},
     {changes: 'work=0', plan: 'plan work=0 ideas=6 deals=12 drop=2.5 little=0.003 trust=1.5', ms: 0, errors: 0},

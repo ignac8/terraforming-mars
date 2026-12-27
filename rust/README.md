@@ -2,7 +2,7 @@
 
 It plays the seats of bots with the base game and Corporate Era, for 2 to 4 players. To think ahead it plays the game to its end many times, so it
 needs the rules in a form that is much faster than `src/server`: they are written here once more. `assets/bot/bot.wasm` is made from this folder and
-runs in a thread of the server, see `src/server/bot`. **The game itself never uses these rules.** What a bot answers goes through the same `process`
+runs in threads of the server, see `src/server/bot`. **The game itself never uses these rules.** What a bot answers goes through the same `process`
 call as the answer of a person.
 
 Nobody needs Rust to run, build or test the server: the wasm file is in the repository.
