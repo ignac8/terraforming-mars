@@ -33,7 +33,7 @@ impl Recall {
     pub fn parse(text: &str) -> Recall {
         let cards = |text: &str| numbers::<u8>(text).into_iter().filter(|&id| (id as usize) < PROJECTS).map(Card).collect::<CardSet>();
         let parts: Vec<&str> = text.split('|').collect();
-        let &[times, own, discarded, passed, fresh, a, b, c, d] = &parts[..] else { return Recall::default() };
+        let &[times, own, discarded, passed, fresh, ref packs @ ..] = &parts[..] else { return Recall::default() };
         let &[generation, iteration, round, deck, discards] = &numbers::<u8>(times)[..] else { return Recall::default() };
         Recall {
             generation,
@@ -45,7 +45,7 @@ impl Recall {
             discarded: cards(discarded),
             passed: cards(passed),
             fresh: cards(fresh),
-            packs: [a, b, c, d].map(cards),
+            packs: std::array::from_fn(|p| packs.get(p).map_or(CardSet::EMPTY, |pack| cards(pack))),
         }
     }
 

@@ -867,9 +867,9 @@ describe('CreateGameForm', () => {
   it('says why bots cannot play, and has no bots in a solo game', async () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     await wrapper.vm.$nextTick();
-    wrapper.vm.playersCount = 5;
+    wrapper.vm.playersCount = 6;
     await wrapper.findAll('[data-test=bot]')[0].setValue(true);
-    expect(wrapper.find('[data-test=bots-problem]').text()).eq('Bots play only in games of 2 to 4 players.');
+    expect(wrapper.find('[data-test=bots-problem]').text()).eq('Bots play only in games of 2 to 5 players.');
     expect(wrapper.vm.hasBlockingValidationErrors).is.true;
 
     wrapper.vm.playersCount = 1;

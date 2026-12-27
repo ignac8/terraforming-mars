@@ -10,10 +10,10 @@ use tm::state::*;
 
 fn start(number: u32) -> Option<Game> {
     let banned: CardSet = (0..PROJECTS as u8).map(Card).filter(|&card| !is_written(card)).collect();
-    let tournament = number.is_multiple_of(4);
+    let tournament = number.is_multiple_of(3);
     let setup = Setup {
-        players: 2 + (number % 3) as u8,
-        board: (number / 3 % 3) as u8,
+        players: 2 + (number % 4) as u8,
+        board: (number / 4 % 3) as u8,
         first: (number % 2) as u8,
         rebalance: (number / 5 % 4) as u8,
         tournament,
@@ -61,7 +61,7 @@ fn games_end_and_refused_answers_change_nothing() {
         while let Some(p) = game.next_player() {
             let before = game;
             let mut other = game;
-            if other.answer(rng.below(4), &nonsense(&mut rng)).is_err() {
+            if other.answer(rng.below(PLAYERS), &nonsense(&mut rng)).is_err() {
                 assert!(other == before);
             }
             let answer = random_answer(&game, p, &mut rng);

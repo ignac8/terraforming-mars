@@ -5,11 +5,14 @@ use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
 use crate::rng::Rng;
 
-pub const PLAYERS: usize = 4;
+pub const PLAYERS: usize = 5;
 /// Cards that can be in a hand or a deck. Corporations are kept elsewhere.
 pub const CARDS: usize = crate::data::PROJECTS;
 pub const JOBS: usize = 40;
-pub const QUESTIONS: usize = 6;
+/// One for each player and two that wait among the jobs.
+pub const QUESTIONS: usize = PLAYERS + 2;
+/// `Zone` has four, each for every player.
+const ZONES: usize = 4 * PLAYERS;
 
 /// A player by seat.
 pub type P = usize;
@@ -216,9 +219,9 @@ pub struct Game {
 
     /// The next card in the same zone.
     next: [Card; CARDS],
-    zone_first: [Card; 16],
-    zone_last: [Card; 16],
-    zone_len: [u8; 16],
+    zone_first: [Card; ZONES],
+    zone_last: [Card; ZONES],
+    zone_len: [u8; ZONES],
     /// Resources on each played project card. Also free as a memory for cards that need one and collect nothing.
     pub on_card: [u8; CARDS],
 
@@ -316,9 +319,9 @@ impl Game {
             discards: [Card::NONE; CARDS],
             discards_count: 0,
             next: [Card::NONE; CARDS],
-            zone_first: [Card::NONE; 16],
-            zone_last: [Card::NONE; 16],
-            zone_len: [0; 16],
+            zone_first: [Card::NONE; ZONES],
+            zone_last: [Card::NONE; ZONES],
+            zone_len: [0; ZONES],
             on_card: [0; CARDS],
             players: [Player::NEW; PLAYERS],
             offered: [Card::NONE; 2 * PLAYERS],

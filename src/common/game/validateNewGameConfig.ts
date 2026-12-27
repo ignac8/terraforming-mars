@@ -132,6 +132,7 @@ export type BotSetup =
     'customCorporationsList' | 'includedCards' | 'bannedCards' | 'initialDraft' | 'fastModeOption'> &
   {players: ReadonlyArray<Pick<NewPlayerModel, 'bot' | 'beginner'>>};
 
+const MOST_PLAYERS_WITH_BOTS = 5;
 const BOT_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 const BOT_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
 /** Those that are dealt in the games of bots without tournament rules. */
@@ -148,7 +149,7 @@ export function whyBotsCannotSit(players: BotSetup['players']): string {
   if (players.every((player) => player.bot)) {
     return 'At least one player must be a person.';
   }
-  return players.length > 4 ? 'Bots play only in games of 2 to 4 players.' : '';
+  return players.length > MOST_PLAYERS_WITH_BOTS ? 'Bots play only in games of 2 to 5 players.' : '';
 }
 
 /**

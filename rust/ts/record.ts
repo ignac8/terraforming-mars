@@ -60,7 +60,7 @@ REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(ca
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
-const COLORS = ['blue', 'red', 'green', 'yellow'] as const;
+const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
 const MOST_GENERATIONS = 40;
 
@@ -629,8 +629,8 @@ function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): 
 
 function play(number: number) {
   const dice = new Dice(((number * 2654435761 + 12345) % 4294967296) / 4294967296);
-  const count = 2 + number % 3;
-  const board = Math.floor(number / 3) % 3;
+  const count = 2 + number % 4;
+  const board = Math.floor(number / 4) % 3;
   const tournament = settings.tournament ?? dice.chance(0.3);
   const rebalance = settings.level ?? dice.one([0, 0, 1, 2, 3]);
   const players = COLORS.slice(0, count).map((color, seat) => new Player('Player ' + seat, color, false, 0, `p-${number}-${seat}` as any));

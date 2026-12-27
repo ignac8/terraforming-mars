@@ -289,6 +289,7 @@ describe('ApiCreateGame', () => {
     {name: 'b', color: 'blue', beginner: true, handicap: 0, first: false, bot: true},
   ];
 
+  const FIFTH_BOT = {...PERSON_AND_BOT[1], color: 'black', first: false};
   const BEGINNER_AND_BOT = PERSON_AND_BOT.map((player) => ({...player, beginner: true}));
 
   const NINE_CORPORATIONS = [
@@ -318,7 +319,8 @@ describe('ApiCreateGame', () => {
     {change: {initialDraft: true, players: BEGINNER_AND_BOT}, expected: undefined},
     {change: {players: PERSON_AND_BOT.slice(1)}, expected: 'At least one player must be a person.'},
     {change: {players: PERSON_AND_BOT.map((player) => ({...player, bot: true}))}, expected: 'At least one player must be a person.'},
-    {change: {players: [...FOUR_PLAYERS, {...PERSON_AND_BOT[1], color: 'black'}]}, expected: 'Bots play only in games of 2 to 4 players.'},
+    {change: {players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: undefined},
+    {change: {players: [...FOUR_PLAYERS, FIFTH_BOT, {...FIFTH_BOT, color: 'purple'}]}, expected: 'Bots play only in games of 2 to 5 players.'},
     {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Bots play only on Tharsis, Hellas and Elysium.'},
     {change: {expansions: {...EXPANSIONS, prelude: true}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
     {change: {expansions: {...EXPANSIONS, corpera: false}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
