@@ -1,6 +1,6 @@
 import {IPlayer} from '@/server/IPlayer';
-import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
@@ -38,13 +38,9 @@ export class AutomaGameHooks {
     this.marsBot.actionDeck.buildResearchDeck();
   }
 
-  // ---- Save and restore ----
+  // ---- Save ----
 
-  public serialize(): SerializedAutomaState {
+  public serialize(): SerializedMarsBot {
     return this.marsBot.serialize();
-  }
-
-  public restoreState(state: SerializedAutomaState): void {
-    this.marsBot.restoreState(state);
   }
 }
