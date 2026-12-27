@@ -88,7 +88,7 @@ export class AutomaGameHooks {
       return false;
     }
     this.marsBot.gainMc(2);
-    this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
+    this.game.log('${0} gains 2:r:mc: (temperature heat bonus)', (b) => b.player(this.marsBot.player));
     return true;
   }
 
@@ -108,7 +108,7 @@ export class AutomaGameHooks {
   /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
   public handleUnresolvableTerraformingBonus(player: IPlayer): void {
     if (player.isMarsBot) {
-      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
+      this.game.log('${0} cannot resolve the terraforming bonus, Failed Action', (b) => b.player(this.marsBot.player));
       this.marsBot.turnResolver.failedAction();
     }
   }
