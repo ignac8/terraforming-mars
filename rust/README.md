@@ -64,6 +64,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
 | `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs` |
 | `src/ahead` | thinking ahead: tries the best few answers on copies of the game in which the hidden cards are drawn anew |
+| `src/ahead/why.rs` | what the bot thought, for people to read in the replay once the game has ended. `BotThoughts.ts` on the server keeps it with the answer |
 | `src/site.rs`, `src/told.rs`, `src/recall.rs`, `src/words.rs` | how the server asks and what it is told: only what the seat can see |
 | `src/replay.rs` | follows a recorded game and compares |
 | `wasm` | the interface to JavaScript |

@@ -8,8 +8,8 @@ import {Reply, Shared, Task} from './botThread';
 const GRACE_MS = 2000;
 /** A question with less time than this is late already. The others don't hurry for it. */
 const LATE_MS = 50;
-/** What a thread can tell the others: enough for 20 answers to try, the most in `Thinking`. */
-const MOST_SUMS = 2 + 3 * 20 + 3 * 20 * 20;
+/** What a thread can tell the others: enough for 20 answers to try, the most in `Thinking`, and the 10 `Facts` of Rust. */
+const MOST_SUMS = 2 + (3 + 10) * 20 + (3 + 2 * 10) * 20 * 20;
 
 export type Question = {
   /** How to think, and what `BotTurn` tells. */

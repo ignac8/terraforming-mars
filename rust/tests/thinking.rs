@@ -2,12 +2,13 @@
 
 use std::cell::Cell;
 
-use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together};
+use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together, why};
 use tm::bot::Bot;
 use tm::bot::learned::MIND;
 use tm::recall::Recall;
 use tm::rng::Rng;
 use tm::state::*;
+use tm::words::describe_answer;
 
 /// Plays games of bots and calls `each` before every answer.
 fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
@@ -142,6 +143,28 @@ fn threads_add_up_what_they_have_found() {
         }
     });
     assert!(apart > 20, "{apart}");
+}
+
+#[test]
+fn asking_why_changes_nothing_and_tells_the_answer_first() {
+    let (mut count, mut cards) = (0, 0);
+    games(6, |game, p, bot| {
+        count += 1;
+        if count % 29 != 0 {
+            return;
+        }
+        let plan = Plan { work: 5_000, ..Plan::USUAL };
+        let (without, _) = thought(game, p, bot, &plan, usize::MAX);
+        let plan = Plan { why: true, ..plan };
+        let (with, _) = thought(game, p, bot, &plan, usize::MAX);
+        assert_eq!((format!("{:?}", with.tried), with.chosen, with.work), (format!("{:?}", without.tried), without.chosen, without.work));
+
+        let answer = with.tried[with.chosen].answer;
+        let words = why::describe(bot, game, p, &answer, Some(&with), &plan);
+        assert!(words.lines().nth(1).unwrap().ends_with(&describe_answer(&answer)), "{words}");
+        cards += words.contains("\ncard ") as u32;
+    });
+    assert!(cards > 10, "{cards}");
 }
 
 #[test]

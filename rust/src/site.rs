@@ -1,6 +1,6 @@
 //! One answer for the site: from what it tells about a seat to the words of the answer.
 
-use crate::ahead::{Odd, Plan, Together, Why, think_together};
+use crate::ahead::{Odd, Plan, Together, Why, think_together, why};
 use crate::bot::{Bot, MIND};
 use crate::def::Card;
 use crate::jobs::Waiting;
@@ -9,7 +9,7 @@ use crate::told::Told;
 use crate::words::describe_answer;
 
 /// The answer to `question`, in a second line what the seat remembers for the next one, and in further lines what the site has in another way,
-/// so that the bot does without it. Or why there is no answer.
+/// so that the bot does without it. With `why=1` the last lines are `ahead::why::describe`. Or why there is no answer.
 ///
 /// The first line is how to think, `plan NAME=VALUE ...` with fields of `Plan`, the rest what the site tells. Without work the bot answers at
 /// once. `time_left` is asked now and then. Threads that think about the same question get the same `question` and `seed`, see `Together`.
@@ -29,14 +29,14 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, tog
         let mut sight = told.sight(&game, &memory);
         leave_corporations_of_bots(&mut sight.open, &game, told.bots, p);
         match think_together(&bot, &sight, &plan, seed, &mut |_| time_left(), together) {
-            Ok(found) => thought = Some(found.tried[found.chosen].answer),
+            Ok(found) => thought = Some(found),
             // By the rules here no game can be like this, so the site has others
             Err(Why::Odd(Odd(what))) => differences.push(format!("odd: {what}")),
             Err(why) => return Err(format!("no thought: {why:?}")),
         }
     }
-    let answer = match thought {
-        Some(answer) => answer,
+    let answer = match &thought {
+        Some(thought) => thought.tried[thought.chosen].answer,
         None => bot.answer(&game, p).map_err(|why| format!("no answer: {why:?}"))?,
     };
     let mut after = game;
@@ -45,7 +45,8 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, tog
         game.others(p).for_each(|other| after.players[other].picked = Card::NONE);
     }
     after.answer(p, &answer).map_err(|why| format!("{} isn't allowed: {why:?}", describe_answer(&answer)))?;
-    Ok([describe_answer(&answer), memory.describe()].into_iter().chain(differences).collect::<Vec<_>>().join("\n"))
+    let why = plan.why.then(|| why::describe(&bot, &game, p, &answer, thought.as_ref(), &plan));
+    Ok([describe_answer(&answer), memory.describe()].into_iter().chain(differences).chain(why).collect::<Vec<_>>().join("\n"))
 }
 
 fn read_plan(text: &str) -> Result<Plan, String> {
@@ -60,6 +61,7 @@ fn read_plan(text: &str) -> Result<Plan, String> {
             "deals" => plan.deals = number as usize,
             "drop" => plan.drop = number,
             "trust" => plan.trust = number,
+            "why" => plan.why = number > 0.0,
             "little" => plan.little = number,
             _ => return Err(format!("no setting is called {name}")),
         }

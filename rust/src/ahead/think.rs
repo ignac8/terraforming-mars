@@ -6,6 +6,7 @@
 use super::ideas::ideas;
 use super::sight::{Odd, Sight};
 use crate::bot::{Bot, NoAnswer};
+use crate::def::MONEY;
 use crate::jobs::*;
 use crate::rng::Rng;
 use crate::state::*;
@@ -17,6 +18,41 @@ fn worth(g: &Game, p: P) -> f64 {
     const LEAD: f64 = 8.0;
     let ahead = (g.points(p) - g.others(p).map(|other| g.points(other)).max().unwrap_or(0)) as f64;
     1.0 / (1.0 + (-ahead / LEAD).exp())
+}
+
+/// What is noted of a game that is over, to tell people what an answer changes: the points by kind as in `Game::points_by_kind`, and then these.
+/// The answer doesn't depend on it.
+pub type Facts = [f64; fact::COUNT];
+
+pub mod fact {
+    /// The points of the best opponent.
+    pub const OPPONENT: usize = 6;
+    pub const PLACE: usize = 7;
+    pub const GENERATIONS: usize = 8;
+    /// The production of M€ at the end.
+    pub const INCOME: usize = 9;
+    pub const COUNT: usize = 10;
+}
+
+fn facts(g: &Game, p: P) -> Facts {
+    let mut found = [0.0; fact::COUNT];
+    let kinds = g.points_by_kind(p);
+    found.iter_mut().zip(kinds).for_each(|(fact, points)| *fact = points as f64);
+    let own = kinds.iter().sum::<i16>();
+    let others = || g.others(p).map(|other| g.points(other));
+    found[fact::OPPONENT] = others().max().unwrap_or(0) as f64;
+    found[fact::PLACE] = 1.0 + others().filter(|&points| points > own).count() as f64;
+    found[fact::GENERATIONS] = g.generation as f64;
+    found[fact::INCOME] = g.players[p].production[MONEY] as f64;
+    found
+}
+
+/// What came of one play-out.
+#[derive(Clone, Copy)]
+struct Outcome {
+    worth: f64,
+    /// Zeros unless somebody wants to know why.
+    facts: Facts,
 }
 
 /// How a player thinks.
@@ -35,10 +71,12 @@ pub struct Plan {
     pub little: f64,
     /// Another answer than the bot's has to be ahead of it by so many standard errors.
     pub trust: f64,
+    /// Whether to note what the answers differ in. The thought is the same without it.
+    pub why: bool,
 }
 
 impl Plan {
-    pub const USUAL: Plan = Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.0 };
+    pub const USUAL: Plan = Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.0, why: false };
 }
 
 /// Deals that every answer gets before one can be out, or better than the bot's own.
@@ -57,11 +95,13 @@ pub struct Together<'a> {
 }
 
 /// Sums over deals, so that those of several threads can be added up. In one list, because they go from one thread to the other.
-#[derive(Clone)]
+#[derive(Clone, Debug, Default)]
 struct Sums {
     answers: usize,
-    /// The work and the deals. For each answer its play-outs, their worths and how often it wasn't allowed. For each two answers the deals that
-    /// both have played, and how far the first is ahead there, as it is and squared.
+    /// How many `Facts` are in it: all or none.
+    facts: usize,
+    /// The work and the deals. For each answer its play-outs, their worths, how often it wasn't allowed, and its facts. For each two answers the
+    /// deals that both have played, how far the first is ahead there, as it is and squared, and the same two numbers for each fact.
     all: Vec<f64>,
 }
 
@@ -69,35 +109,44 @@ impl Sums {
     const WORK: usize = 0;
     const DEALS: usize = 1;
 
-    fn new(answers: usize) -> Sums {
-        Sums { answers, all: vec![0.0; 2 + 3 * answers + 3 * answers * answers] }
+    fn new(answers: usize, why: bool) -> Sums {
+        let facts = if why { fact::COUNT } else { 0 };
+        Sums { answers, facts, all: vec![0.0; 2 + (3 + facts) * answers + (3 + 2 * facts) * answers * answers] }
     }
 
     fn of(&self, answer: usize) -> usize {
-        2 + 3 * answer
+        2 + (3 + self.facts) * answer
     }
 
     fn pair(&self, one: usize, other: usize) -> usize {
-        2 + 3 * self.answers + 3 * (one * self.answers + other)
+        self.of(self.answers) + (3 + 2 * self.facts) * (one * self.answers + other)
     }
 
     /// Adds a deal: what came of these answers.
-    fn add(&mut self, worths: &[(usize, Option<f64>)]) {
+    fn add(&mut self, outcomes: &[(usize, Option<Outcome>)]) {
         self.all[Sums::DEALS] += 1.0;
-        for &(one, worth) in worths {
+        for &(one, outcome) in outcomes {
             let at = self.of(one);
-            let Some(worth) = worth else {
+            let Some(Outcome { worth, facts }) = outcome else {
                 self.all[at + 2] += 1.0;
                 continue;
             };
             self.all[at] += 1.0;
             self.all[at + 1] += worth;
-            for &(other, than) in worths {
+            for (i, fact) in facts[..self.facts].iter().enumerate() {
+                self.all[at + 3 + i] += fact;
+            }
+            for &(other, than) in outcomes {
                 if let Some(than) = than {
                     let at = self.pair(one, other);
                     self.all[at] += 1.0;
-                    self.all[at + 1] += worth - than;
-                    self.all[at + 2] += (worth - than).powi(2);
+                    self.all[at + 1] += worth - than.worth;
+                    self.all[at + 2] += (worth - than.worth).powi(2);
+                    for i in 0..self.facts {
+                        let more = facts[i] - than.facts[i];
+                        self.all[at + 3 + 2 * i] += more;
+                        self.all[at + 4 + 2 * i] += more * more;
+                    }
                 }
             }
         }
@@ -129,8 +178,17 @@ impl Sums {
     }
 
     fn ahead_so_far(&self, one: usize, other: usize) -> (f64, f64, f64) {
-        let at = self.pair(one, other);
-        let (deals, sum, squares) = (self.all[at], self.all[at + 1], self.all[at + 2]);
+        self.mean_of(self.all[self.pair(one, other)], self.pair(one, other) + 1)
+    }
+
+    /// How much more of a fact the first has than the second, in the same way.
+    fn more_so_far(&self, one: usize, other: usize, fact: usize) -> (f64, f64, f64) {
+        self.mean_of(self.all[self.pair(one, other)], self.pair(one, other) + 3 + 2 * fact)
+    }
+
+    /// The mean over so many deals and its standard error, from a sum and the sum of squares at this place.
+    fn mean_of(&self, deals: f64, at: usize) -> (f64, f64, f64) {
+        let (sum, squares) = (self.all[at], self.all[at + 1]);
         let mean = sum / deals.max(1.0);
         let spread = (squares - sum * mean).max(0.0) / (deals - 1.0).max(1.0);
         (mean, (spread / deals.max(1.0)).sqrt(), deals)
@@ -149,6 +207,18 @@ pub struct Tried {
     pub error: f64,
 }
 
+/// Why thinking has ended.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Ended {
+    /// There was only one answer to try.
+    #[default]
+    Alone,
+    /// All other answers are out: behind, or no better in any way that matters.
+    Sure,
+    Work,
+    Time,
+}
+
 /// What thinking about one question has come to.
 #[derive(Clone, Debug, Default)]
 pub struct Thought {
@@ -156,6 +226,31 @@ pub struct Thought {
     pub tried: Vec<Tried>,
     pub chosen: usize,
     pub work: usize,
+    pub ended: Ended,
+    sums: Sums,
+}
+
+impl Thought {
+    /// How far the first answer is ahead of the second over the deals that both have played, the standard error of that, and how many deals.
+    pub fn ahead(&self, one: usize, other: usize) -> (f64, f64, f64) {
+        self.sums.ahead_so_far(one, other)
+    }
+
+    /// The same for a fact, see `fact`. Only if the plan has asked why.
+    pub fn more(&self, one: usize, other: usize, fact: usize) -> (f64, f64, f64) {
+        self.sums.more_so_far(one, other, fact)
+    }
+
+    /// The means of the facts of an answer. Only if the plan has asked why.
+    pub fn facts(&self, answer: usize) -> Facts {
+        let at = self.sums.of(answer);
+        std::array::from_fn(|i| self.sums.all[at + 3 + i] / self.sums.all[at].max(1.0))
+    }
+
+    /// Whether the rules allowed the answer in all play-outs.
+    pub fn is_allowed(&self, answer: usize) -> bool {
+        self.sums.is_allowed(answer)
+    }
 }
 
 /// Why there is no answer.
@@ -205,7 +300,7 @@ pub fn think_together(
     let copy = sight.imagine(&mut rng);
     let answers = ideas(bot, &copy, p, plan.ideas)?;
     let tried = answers.iter().map(|&answer| Tried { answer, worth: 0.0, deals: 0, ahead: 0.0, error: 0.0 }).collect();
-    let mut thought = Thought { tried, chosen: 0, work: 0 };
+    let mut thought = Thought { tried, ..Thought::default() };
     if answers.len() < 2 {
         return Ok(thought);
     }
@@ -215,15 +310,17 @@ pub fn think_together(
         rng = Rng::Mulberry(seed ^ together.number.wrapping_mul(0x9e37_79b9));
     }
     let threads = together.count.max(1);
-    let mut own = Sums::new(answers.len());
+    let mut own = Sums::new(answers.len(), plan.why);
     let mut all = own.clone();
     (together.add_up)(&mut all.all);
     let mut still: Vec<usize> = (0..answers.len()).collect();
     let (mut work, mut play_outs, mut next_look) = (0, 0, FIRST_DEALS);
     let (start, since) = (time_left(0), together.clock.map(|clock| clock()));
+    thought.ended = Ended::Work;
     while still.len() > 1 && (all.all[Sums::WORK] < plan.work as f64 || all.all[Sums::DEALS] < 2.0) {
         let left = time_left(work);
         if left <= 0.0 {
+            thought.ended = Ended::Time;
             break;
         }
         let missing = FIRST_DEALS as f64 - all.all[Sums::DEALS];
@@ -232,6 +329,7 @@ pub fn think_together(
             let each = spent / play_outs as f64;
             let enough_for = left * threads as f64 / (each * missing);
             if enough_for < 2.0 {
+                thought.ended = Ended::Time;
                 break;
             }
             still.truncate(enough_for as usize);
@@ -240,8 +338,8 @@ pub fn think_together(
         play_outs += still.len();
         // The same deal for all answers
         let table = sight.imagine(&mut rng);
-        let worths: Vec<_> = still.iter().map(|&i| (i, play_out(bot, p, table, &answers[i], &mut work))).collect();
-        own.add(&worths);
+        let outcomes: Vec<_> = still.iter().map(|&i| (i, play_out(bot, p, table, &answers[i], &mut work, plan.why))).collect();
+        own.add(&outcomes);
         own.all[Sums::WORK] = work as f64;
         all.clone_from(&own);
         (together.add_up)(&mut all.all);
@@ -257,6 +355,9 @@ pub fn think_together(
             still.retain(|&i| i == best || !all.ahead(i, best).is_some_and(|(ahead, error)| ahead + plan.drop * error < plan.little));
         }
     }
+    if still.len() < 2 {
+        thought.ended = Ended::Sure;
+    }
     let best = all.best_of(&still).unwrap_or(0);
     // The bot's own answer, unless another one is ahead by enough, and not by luck in a few deals
     let is_better = all.ahead(best, 0).is_some_and(|(ahead, error)| ahead > plan.trust * error);
@@ -266,6 +367,7 @@ pub fn think_together(
         (tried.worth, tried.deals) = (all.mean(i), all.play_outs(i));
         (tried.ahead, tried.error, _) = all.ahead_so_far(i, 0);
     }
+    thought.sums = all;
     Ok(thought)
 }
 
@@ -273,13 +375,15 @@ pub fn think_together(
 const MOST_ANSWERS: usize = 5000;
 
 /// What comes of the game after this answer, with bots in all seats. `None`: the answer isn't allowed, or a bot has none.
-fn play_out(bot: &Bot, me: P, mut g: Game, answer: &Answer, work: &mut usize) -> Option<f64> {
+fn play_out(bot: &Bot, me: P, mut g: Game, answer: &Answer, work: &mut usize, why: bool) -> Option<Outcome> {
     let mut bot = bot.for_a_copy();
     used(&mut bot, me, answer);
     g.answer(me, answer).ok()?;
     *work += 1;
     for _ in 0..MOST_ANSWERS {
-        let Some(p) = g.next_player() else { return g.is_over().then(|| worth(&g, me)) };
+        let Some(p) = g.next_player() else {
+            return g.is_over().then(|| Outcome { worth: worth(&g, me), facts: if why { facts(&g, me) } else { [0.0; fact::COUNT] } });
+        };
         let answer = bot.answer(&g, p).ok()?;
         g.answer(p, &answer).ok()?;
         *work += 1;

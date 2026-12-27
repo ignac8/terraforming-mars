@@ -11,7 +11,7 @@ use super::learned::Mind;
 use super::math::exp;
 use super::notes::Notes;
 use super::view::{Level, Powers, Prices, TileKind, View};
-use super::worth::{Only, is_tournament};
+use super::worth::{Only, PARTS, is_tournament};
 use crate::data::card::*;
 use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
 use crate::def::*;
@@ -270,6 +270,20 @@ impl<'a> Bot<'a> {
                 Ok(if 0.0 > worth + view.now().vp { Answer::NoGreenery } else { Answer::Space(space) })
             }
             Waiting::Question(place) => self.question(view, &g.questions[place as usize]),
+        }
+    }
+
+    /// What the card of this answer is worth to the player, in M€: its price and `View::parts_of_gain`. Only for a card to play and a card picked
+    /// in a draft, for which it is what the card brings when it can be played. Only to tell people.
+    pub fn worth_of_card(&self, g: &Game, p: P, answer: &Answer) -> Option<(Card, f64, [f64; PARTS.len()])> {
+        let view = View::new(g, p, self.mind, &self.powers);
+        match *answer {
+            Answer::Play(card, payment) => Some((card, price_of(&payment, view.now()), view.parts_of_gain(card, 0.0))),
+            Answer::Cards(cards) if matches!(g.waiting[p], Waiting::Draft | Waiting::DraftAgain) => {
+                let card = cards.first()?;
+                Some((card, g.card_cost(p, card) as f64, view.parts_of_gain(card, view.delay(card)?)))
+            }
+            _ => None,
         }
     }
 

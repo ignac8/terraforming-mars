@@ -32,6 +32,9 @@ const HAND_PLAYED: f64 = 0.35;
 /// Cards that an opponent sees in a generation. About half of them are bought.
 const NEW_CARDS: f64 = 4.0;
 
+/// What the worth of a project card is made of, see `View::parts_of_gain`. The last is all that no other part counts.
+pub const PARTS: [&str; 11] = ["points", "production", "terraforming", "tiles", "resources", "action", "effects", "tags", "goals", "learned", "other"];
+
 pub fn is_tournament(card: Card) -> bool {
     card.0 as usize >= PROJECTS + PRINTED_CORPORATIONS
 }
@@ -849,6 +852,34 @@ impl View<'_> {
             value += discount.amount as f64 * self.flow(discount.tag.unwrap_or(CARD), p) * 0.95;
         }
         value
+    }
+
+    /// What `gain` is made of, by the kinds of `PARTS`. Only to tell people: the bot looks at the sum.
+    pub fn parts_of_gain(&self, card: Card, delay: f64) -> [f64; PARTS.len()] {
+        let (p, def) = (self.prices(delay), self.g.def(card));
+        let b = def.behavior.unwrap_or(&Behavior::NONE);
+        let effects = |b: Behavior| self.effects(card, &b, p, Only::All);
+        let mut parts = [
+            self.points(card, p),
+            effects(Behavior { production: b.production, ..Behavior::NONE }),
+            effects(Behavior { tr: b.tr, temperature: b.temperature, oxygen: b.oxygen, oceans: b.oceans, ocean_on: b.ocean_on, ..Behavior::NONE }),
+            effects(Behavior { city: b.city, city_at: b.city_at, greenery: b.greenery, tile: b.tile, ..Behavior::NONE }),
+            effects(Behavior { stock: b.stock, draw: b.draw, add_here: b.add_here, add_to_any: b.add_to_any, ..Behavior::NONE }),
+            self.action_worth(card, p),
+            self.triggers(card, p) + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.unwrap_or(CARD), p) * 0.95),
+            self.tag_worth(card, p),
+            self.goals().card(self, card),
+            self.taste_of(card, p.n),
+            0.0,
+        ];
+        parts[PARTS.len() - 1] = self.gain(card, delay) - parts.iter().sum::<f64>();
+        parts
+    }
+
+    /// Generations until the card can probably be played. `None`: it can't be any more.
+    pub fn delay(&self, card: Card) -> Option<f64> {
+        let (delay, chance) = self.wait(card);
+        (delay <= self.remaining + 0.3 && chance > 0.0).then_some(delay)
     }
 
     /// The learned part: M€ that the card is better than its effects say, for an early and for a late play.
