@@ -158,6 +158,9 @@ export default defineComponent({
     },
     lastSoloGeneration(): number | undefined {
       const {game, players} = this.viewModel;
+      if (game.gameOptions.automaNoGenerationLimit) {
+        return undefined;
+      }
       const hasLastGeneration = players.length === 1 || players.some((player) => player.marsBot !== undefined);
       return hasLastGeneration ? game.lastSoloGeneration : undefined;
     },

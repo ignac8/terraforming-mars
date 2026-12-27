@@ -36,6 +36,7 @@ export type GameOptionsModel = {
   twoCorpsVariant: boolean,
   undoOption: boolean,
   automa: boolean,
+  automaNoGenerationLimit: boolean,
 
   // These are only supplied for the JSON, and
   // some of them can be a bit large.
