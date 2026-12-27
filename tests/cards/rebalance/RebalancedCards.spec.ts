@@ -85,15 +85,15 @@ describe('RebalancedCards', () => {
   });
 
   for (const run of [
-    {name: CardName.UNDERGROUND_DETONATIONS_REBALANCED, expected: {heat: 2}},
-    {name: CardName.SPACE_MIRRORS_REBALANCED, expected: {energy: 1}},
+    {name: CardName.UNDERGROUND_DETONATIONS_REBALANCED, cost: 6, expected: {heat: 2}},
+    {name: CardName.SPACE_MIRRORS_REBALANCED, cost: 4, expected: {energy: 1}},
   ] as const) {
-    it(`${run.name} costs 5 M€ to use`, () => {
+    it(`${run.name} costs ${run.cost} M€ to use`, () => {
       const card = newCard(run.name) as ICard & IActionCard;
-      player.megaCredits = 4;
+      player.megaCredits = run.cost - 1;
       expect(card.canAct(player)).is.false;
 
-      player.megaCredits = 5;
+      player.megaCredits = run.cost;
       expect(card.canAct(player)).is.true;
       cast(card.action(player), undefined);
       runAllActions(game);

@@ -11,18 +11,18 @@ export class UndergroundDetonationsRebalanced extends ActionCard implements IPro
       type: CardType.ACTIVE,
       name: CardName.UNDERGROUND_DETONATIONS_REBALANCED,
       tags: [Tag.BUILDING],
-      cost: 6,
+      cost: 4,
 
       action: {
-        spend: {megacredits: 5},
+        spend: {megacredits: 6},
         production: {heat: 2},
       },
 
       metadata: {
         cardNumber: '202',
         renderData: CardRenderer.builder((b) => {
-          b.action('Spend 5M€ to increase your heat production 2 steps.', (eb) => {
-            eb.megacredits(5).startAction.production((pb)=>pb.heat(2));
+          b.action('Spend 6M€ to increase your heat production 2 steps.', (eb) => {
+            eb.megacredits(6).startAction.production((pb)=>pb.heat(2));
           });
         }),
       },

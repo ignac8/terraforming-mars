@@ -14,15 +14,15 @@ export class SpaceMirrorsRebalanced extends ActionCard implements IProjectCard {
       cost: 3,
 
       action: {
-        spend: {megacredits: 5},
+        spend: {megacredits: 4},
         production: {energy: 1},
       },
 
       metadata: {
         cardNumber: '076',
         renderData: CardRenderer.builder((b) => {
-          b.action('Spend 5 M€ to increase your energy production 1 step.', (eb) => {
-            eb.megacredits(5).startAction.production((pb) => pb.energy(1));
+          b.action('Spend 4 M€ to increase your energy production 1 step.', (eb) => {
+            eb.megacredits(4).startAction.production((pb) => pb.energy(1));
           });
         }),
       },
