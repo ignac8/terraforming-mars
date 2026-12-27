@@ -1,9 +1,9 @@
 <template>
   <div class="player-home-block player-home-block--setup nofloat">
-    <div class="player-home-block" v-if="game.marsBot?.corpName !== undefined">
-      <DynamicTitle title="MarsBot" :color="game.marsBot.color" />
-      <b v-i18n>{{ game.marsBot.corpName }}</b>
-      <div class="marsbot-corp-desc" v-i18n>{{ game.marsBot.corpDescription }}</div>
+    <div class="player-home-block" v-if="marsBotPlayer?.marsBot?.corpName !== undefined">
+      <DynamicTitle title="MarsBot" :color="marsBotPlayer.color" />
+      <b v-i18n>{{ marsBotPlayer.marsBot.corpName }}</b>
+      <div class="marsbot-corp-desc" v-i18n>{{ marsBotPlayer.marsBot.corpDescription }}</div>
     </div>
 
     <template v-if="isInitialDraftingPhase">
@@ -57,7 +57,7 @@
 
     <DynamicTitle title="Game details" :color="thisPlayer.color" />
 
-    <div class="player-home-block" v-if="playerView.players.length > 1 || game.marsBot !== undefined">
+    <div class="player-home-block" v-if="playerView.players.length > 1">
       <Milestones :showScores="false" :milestones="game.milestones" />
       <Awards :show-scores="false" :awards="game.awards" />
     </div>
@@ -143,6 +143,9 @@ export default defineComponent({
     },
     isInitialDraftingPhase(): boolean {
       return (this.game.phase === Phase.INITIALDRAFTING) && this.game.gameOptions.initialDraftVariant;
+    },
+    marsBotPlayer(): PublicPlayerModel | undefined {
+      return this.playerView.players.find((player) => player.marsBot !== undefined);
     },
   },
   components: {

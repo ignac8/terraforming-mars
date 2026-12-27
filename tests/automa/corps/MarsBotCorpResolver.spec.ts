@@ -193,9 +193,8 @@ describe('MarsBotCorpResolver', () => {
     saved.setCorpAndSetup(new HelionMarsBot());
     advance(saved, TRACK.earth, 3); // a black cube on space 3
     expect(saved.game.getTemperature()).eq(-28);
-    const marsBot = newMarsBot();
 
-    marsBot.restoreState(saved.serialize());
+    const marsBot = MarsBot.deserialize(saved.serialize(), newMarsBot().game, THARSIS_MARSBOT_BOARD);
     marsBot.marsBotBoard.tracks[TRACK.earth].regress();
     advance(marsBot, TRACK.earth, 4); // back onto space 3, then on to the black cube on space 6
 
@@ -206,9 +205,8 @@ describe('MarsBotCorpResolver', () => {
     const saved = newMarsBot();
     saved.setCorpAndSetup(new LakefrontResortsMarsBot());
     expect(saved.player.oceanBonus).eq(3);
-    const marsBot = newMarsBot();
 
-    marsBot.restoreState(saved.serialize());
+    const marsBot = MarsBot.deserialize(saved.serialize(), newMarsBot().game, THARSIS_MARSBOT_BOARD);
 
     expect(marsBot.player.oceanBonus).eq(3);
   });
