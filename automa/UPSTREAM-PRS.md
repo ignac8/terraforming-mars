@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-27, after #8910 merged and #8901 and #8902 moved to its model.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-27, after the fork PRs moved to #8910's model.
 
 ## Merged
 
@@ -156,7 +156,7 @@ Each fork PR's body starts with what it waits for. Fork #73 to #81 were folded i
 
 Moved upstream and closed on the fork: #100 as #8898, #101 as #8900, #103 as #8892, #104 as #8901, #113 as #8902, #106 as #8893, #126 as #8894, #94 as #8765, #48 as #8671, #49 and #67 as #8677, #51 as #8662, #56 as #8663, #64 as
 #8675, #65 as #8724, #66 as #8676, #68 as #8689, #69 as #8690, #70 as #8691, #71 as #8692, #72 as #8693. #57 went into #69 and
-#70 (its big-map MarsBot board stays unofficial and unbuilt). #25 closed 2026-11-02: upstream made the same fix in
+#70 (its big-map MarsBot board stays unofficial and unbuilt). #128 closed 2026-12-27: #115 and #8901 cover it. #25 closed 2026-11-02: upstream made the same fix in
 693109c97. #14 (Head Start) merged into automa on 2026-11-02 and went up as #8666.
 
 Checked 2026-11-09: every open upstream and fork PR's changes are on automa, apart from the divergences in the rows
@@ -164,10 +164,11 @@ above.
 
 ### The MarsBot chain on the fork (2026-12-23)
 
-These 47 fork PRs hold everything MarsBot still needs upstream. Base branch: `automa-open-prs` (main plus the open upstream PRs).
-With all of them merged, upstream's MarsBot played the same as automa's in 5150 of 5150 seeded games, and its screens matched.
+These 46 fork PRs hold everything MarsBot still needs upstream. Base branch: `automa-open-prs` (main plus the open upstream PRs).
+With all of them merged on 2026-12-23, upstream's MarsBot played the same as automa's in 5150 of 5150 seeded games, and its screens matched.
+Since 2026-12-27 they follow #8910: MarsBot is an entry of `players`. That round was compared line by line, without the seeded games.
 Differences kept on purpose: the human's own gain and loss lines, the "2nd Trade Fleet cube placed" setup line, Turmoil Points
-first in ordinary games, the form's starting settings, and the fork's own features.
+first in ordinary games, the form's starting settings, no delegate selected at the start for Banned Delegate (#8902), and the fork's own features.
 A PR goes up once everything it waits for is merged, with main merged in and its list of fork PRs taken out of the body.
 Amazonis Planitia (#157, #158) stays on the fork until the user decides otherwise.
 
@@ -190,7 +191,6 @@ Amazonis Planitia (#157, #158) stays on the fork until the user decides otherwis
 | [#120](https://github.com/ignac8/terraforming-mars/pull/120) | `marsbot-corp-events` | fork #109, fork #115 | Trigger MarsBot's corporation effects |
 | [#121](https://github.com/ignac8/terraforming-mars/pull/121) | `marsbot-corp-option` | fork #120 | Add MarsBot's corporation option to create-game requests |
 | [#127](https://github.com/ignac8/terraforming-mars/pull/127) | `marsbot-panel-colonies` | #8901, fork #114 | Show MarsBot's colony cubes and shipping board |
-| [#128](https://github.com/ignac8/terraforming-mars/pull/128) | `marsbot-hidden-vp` | #8901, fork #115 | Withhold MarsBot's VP when the game hides all VP |
 | [#129](https://github.com/ignac8/terraforming-mars/pull/129) | `marsbot-panel-details` | #8901, fork #115 | Show MarsBot's productions and M€ per VP in its panel |
 | [#130](https://github.com/ignac8/terraforming-mars/pull/130) | `marsbot-options` | fork #107, fork #115 | Add the harder Turmoil options against MarsBot |
 | [#131](https://github.com/ignac8/terraforming-mars/pull/131) | `marsbot-corp-panel` | fork #121, fork #127 | Show MarsBot's corporation in the overview and on the end screen |
