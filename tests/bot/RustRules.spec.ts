@@ -39,7 +39,7 @@ describe('RustRules', () => {
 
   it('tells what to do about a difference', async () => {
     // A card that nobody has put into Rust
-    const error = await run('record.ts', JSON.stringify({numbers: [0], only: 'No Such Card'})).then(() => undefined, (e) => e);
+    const error = await run('record.ts', JSON.stringify({numbers: [3], only: 'No Such Card'})).then(() => undefined, (e) => e);
     expect(String(error)).to.contain('rust/README.md').and.to.contain('No Such Card');
   }).timeout(60_000);
 });
