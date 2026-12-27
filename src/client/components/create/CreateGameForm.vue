@@ -236,25 +236,27 @@
               <span v-i18n>Show timers</span>
             </label>
 
-            <input type="checkbox" v-model="escapeVelocityMode" id="escapevelocity-checkbox">
+            <input type="checkbox" v-model="escapeVelocityChecked" id="escapevelocity-checkbox" :disabled="hasBots">
             <label for="escapevelocity-checkbox">
               <div class="create-game-expansion-icon expansion-icon-escape-velocity"></div>
               <span v-i18n>Escape Velocity</span>&nbsp;<a :href="wikiUrls.escapeVelocity" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
 
-            <label for="escapeThreshold-checkbox" v-show="escapeVelocityMode">
+            <div v-if="hasBots" class="create-game-option-note" data-test="escape-velocity-note" v-i18n>Bots never lose points for slow play, so a game with bots has no Escape Velocity.</div>
+
+            <label for="escapeThreshold-checkbox" v-show="escapeVelocityChecked">
               <span v-i18n>After</span><span>&nbsp;</span>
               <input type="number" class="create-game-corporations-count" value="45" step="5" min="0" :max="180" v-model="escapeVelocityThreshold" id="escapeThreshold-checkbox">
               <span v-i18n>min</span>
             </label>
 
-            <label for="escapeBonusSeconds-checkbox" v-show="escapeVelocityMode">
+            <label for="escapeBonusSeconds-checkbox" v-show="escapeVelocityChecked">
               <span v-i18n>Plus</span><span>&nbsp;</span>
               <input type="number" class="create-game-corporations-count" value="2" step="1" min="1" :max="10" v-model="escapeVelocityBonusSeconds" id="escapeBonusSeconds-checkbox">
               <span v-i18n>seconds per action</span>
             </label>
 
-            <label for="escapePeriod-checkbox" v-show="escapeVelocityMode">
+            <label for="escapePeriod-checkbox" v-show="escapeVelocityChecked">
               <span v-i18n>Reduce</span><span>&nbsp;</span>
               <input type="number" class="create-game-corporations-count" value="1" min="1" :max="10" v-model="escapeVelocityPenalty" id="escapePeriod-checkbox">
               <span v-i18n>VP every</span><span>&nbsp;</span>
@@ -638,7 +640,7 @@ import {EXPANSIONS, Expansion} from '@/common/cards/GameModule';
 import {AgendaStyle} from '@/common/turmoil/Types';
 import PreferencesIcon from '@/client/components/PreferencesIcon.vue';
 import {getCard} from '@/client/cards/ClientCardManifest';
-import {NewGameConfig, NewPlayerModel} from '@/common/game/NewGameConfig';
+import {EscapeVelocityOptions, NewGameConfig, NewPlayerModel} from '@/common/game/NewGameConfig';
 import {SimpleGameModel} from '@/common/models/SimpleGameModel';
 import {vueRoot} from '@/client/components/vueRoot';
 import {CreateGameModel} from './CreateGameModel';
@@ -828,6 +830,24 @@ export default defineComponent({
         this.playerPasswords = value;
       },
     },
+    /** The box shows the lock without overwriting the choice, which comes back when the last bot goes. */
+    escapeVelocityChecked: {
+      get(): boolean {
+        return this.escapeVelocityMode && !this.hasBots;
+      },
+      set(value: boolean) {
+        this.escapeVelocityMode = value;
+      },
+    },
+    /** The Escape Velocity that was chosen, also while bots keep it off. Not sanitized, so validation can catch negative values. */
+    chosenEscapeVelocity(): EscapeVelocityOptions | undefined {
+      return this.escapeVelocityMode ? {
+        thresholdMinutes: this.escapeVelocityThreshold,
+        bonusSectionsPerAction: this.escapeVelocityBonusSeconds,
+        penaltyPeriodMinutes: this.escapeVelocityPeriod,
+        penaltyVPPerPeriod: this.escapeVelocityPenalty,
+      } : undefined;
+    },
     rememberSettings: {
       get(): boolean {
         return getPreferences().remember_create_game_settings;
@@ -883,13 +903,7 @@ export default defineComponent({
         moonStandardProjectVariant: this.moonStandardProjectVariant,
         moonStandardProjectVariant1: this.moonStandardProjectVariant1,
         altVenusBoard: this.altVenusBoard,
-        // Not sanitized, so validation can catch negative values.
-        escapeVelocity: this.escapeVelocityMode ? {
-          thresholdMinutes: this.escapeVelocityThreshold,
-          bonusSectionsPerAction: this.escapeVelocityBonusSeconds,
-          penaltyPeriodMinutes: this.escapeVelocityPeriod,
-          penaltyVPPerPeriod: this.escapeVelocityPenalty,
-        } : undefined,
+        escapeVelocity: this.escapeVelocityChecked ? this.chosenEscapeVelocity : undefined,
         twoCorpsVariant: this.twoCorpsVariant,
         startingCeos: this.startingCeos,
         startingPreludes: this.startingPreludes,
@@ -1087,12 +1101,16 @@ export default defineComponent({
         }
       });
     },
+    /** Returns `config` as it is kept for later: with the Escape Velocity that was chosen, also when bots keep it off. */
+    toSettings(config: NewGameConfig): NewGameConfig {
+      return {...config, escapeVelocity: this.hasBots ? this.chosenEscapeVelocity : config.escapeVelocity};
+    },
     async downloadSettings() {
       const newGameConfig = await this.serializeSettings();
 
       if (newGameConfig) {
         const a = document.createElement('a');
-        const blob = new Blob([JSON.stringify(newGameConfig, undefined, 2)], {'type': 'application/json'});
+        const blob = new Blob([JSON.stringify(this.toSettings(newGameConfig), undefined, 2)], {'type': 'application/json'});
         a.href = window.URL.createObjectURL(blob);
         a.download = 'tm_settings.json';
         a.click();
@@ -1304,7 +1322,7 @@ export default defineComponent({
         return;
       }
       if (this.rememberSettings) {
-        createGameSettingsStorage.save(newGameConfig);
+        createGameSettingsStorage.save(this.toSettings(newGameConfig));
       }
       const onSuccess = (json: SimpleGameModel) => {
         if (json.players.length === 1) {

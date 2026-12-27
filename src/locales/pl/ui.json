@@ -1198,5 +1198,6 @@
   "Bots play only with the milestones and awards of the board.": "Boty grają tylko z tytułami i nagrodami planszy.",
   "Bots cannot play with a custom list of corporations or with added cards.": "Boty nie potrafią grać z własną listą korporacji ani z dodanymi kartami.",
   "Bots cannot play when so many corporations are banned that not everybody gets one.": "Boty nie potrafią grać, gdy przez zakazane korporacje nie dla każdego starcza choć jednej.",
-  "With bots, the number of starting corporations in this game can only be from 1 to ${0}.": "Z botami liczba początkowych korporacji w tej grze może wynosić tylko od 1 do ${0}."
+  "With bots, the number of starting corporations in this game can only be from 1 to ${0}.": "Z botami liczba początkowych korporacji w tej grze może wynosić tylko od 1 do ${0}.",
+  "Bots never lose points for slow play, so a game with bots has no Escape Velocity.": "Boty nigdy nie tracą punktów za wolną grę, więc gra z botami nie ma Prędkości ucieczki."
 }

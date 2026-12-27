@@ -740,6 +740,31 @@ describe('ApiCreateGame', () => {
     expect(await createdEscapeVelocity(options)).deep.eq(options);
   });
 
+  const ESCAPE_VELOCITY = {thresholdMinutes: 35, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 3, penaltyVPPerPeriod: 1};
+  for (const run of [
+    {players: 'people', tournament: true, clone: false, expected: ESCAPE_VELOCITY},
+    {players: 'people', tournament: false, clone: true, expected: ESCAPE_VELOCITY},
+    {players: 'bot', tournament: false, clone: false, expected: undefined},
+    {players: 'bot', tournament: true, clone: false, expected: undefined},
+    {players: 'bot', tournament: false, clone: true, expected: undefined},
+  ] as const) {
+    it('has no escape velocity with a bot at the table ' + JSON.stringify(run), async () => {
+      const [source] = testGame(2, {escapeVelocity: ESCAPE_VELOCITY});
+      storeCloneSource(source);
+      const config = newGameConfigForTest();
+
+      const game = await createGame({
+        ...config,
+        players: run.players === 'bot' ? PERSON_AND_BOT : TWO_PLAYERS,
+        expansions: {...config.expansions, tournament: run.tournament},
+        escapeVelocity: ESCAPE_VELOCITY,
+        clonedGamedId: run.clone ? source.id : undefined,
+      }, source);
+
+      expect(game.gameOptions.escapeVelocity).deep.eq(run.expected);
+    });
+  }
+
   it('replaces invalid escape velocity options with defaults', async () => {
     expect(await createdEscapeVelocity({
       thresholdMinutes: '35',

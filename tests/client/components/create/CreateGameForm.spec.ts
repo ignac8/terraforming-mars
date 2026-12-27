@@ -829,6 +829,34 @@ describe('CreateGameForm', () => {
     expect(restored.vm.getPlayers.filter((player) => player.bot).map((player) => player.color)).deep.eq(['green']);
   });
 
+  it('has no Escape Velocity with bots, and brings the choice back when the last one goes', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.vm.$nextTick();
+    wrapper.vm.escapeVelocityThreshold = 35;
+    const box = wrapper.find<HTMLInputElement>('#escapevelocity-checkbox');
+    const note = '[data-test=escape-velocity-note]';
+    expect(box.element.checked).is.true;
+    expect(wrapper.find(note).exists()).is.false;
+
+    await wrapper.findAll('[data-test=bot]')[1].setValue(true);
+    expect(box.element.checked).is.false;
+    expect(box.element.disabled).is.true;
+    expect(wrapper.find(note).exists()).is.true;
+    const config = await wrapper.vm.serializeSettings();
+    expect(config?.escapeVelocity).is.undefined;
+
+    // The next form remembers the choice too
+    PreferencesManager.INSTANCE.set('remember_create_game_settings', true);
+    createGameSettingsStorage.save(wrapper.vm.toSettings(config!));
+    const restored = shallowMount(CreateGameForm, {...globalConfig});
+    await restored.vm.$nextTick();
+    for (const form of [wrapper, restored]) {
+      await form.findAll('[data-test=bot]')[1].setValue(false);
+      expect(form.find<HTMLInputElement>('#escapevelocity-checkbox').element.checked).is.true;
+      expect((await form.vm.serializeSettings())?.escapeVelocity?.thresholdMinutes).eq(35);
+    }
+  });
+
   for (const run of [
     {bot: true, startingCorporations: 5, expected: 2},
     {bot: true, startingCorporations: 3, expected: 3},
