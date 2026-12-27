@@ -111,6 +111,7 @@ describe('MarsBot', () => {
       neuralInstanceSpaceId: '36',
       shippingBoard: {[ColonyName.LUNA]: 3},
       temperatureRaises: 4,
+      firstTurnCheckedGeneration: 5,
     };
     const [game] = testGame(1, {automa: true});
     const random = game.rng.serialize();
