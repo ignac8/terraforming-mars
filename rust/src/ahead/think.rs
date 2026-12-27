@@ -38,7 +38,7 @@ pub struct Plan {
 }
 
 impl Plan {
-    pub const USUAL: Plan = Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.5 };
+    pub const USUAL: Plan = Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.0 };
 }
 
 /// Deals that every answer gets before one can be out, or better than the bot's own.

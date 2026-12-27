@@ -10,7 +10,7 @@ const SETTINGS = {
   deals: [12, 1e6],
   drop: [3.5, 100],
   little: [0.003, 1],
-  trust: [1.5, 100],
+  trust: [1, 100],
   ms: [8000, 60_000],
   threads: [THREADS, 16],
 } as const;
