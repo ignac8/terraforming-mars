@@ -30,7 +30,7 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.CARBONATE_PROCESSING_REBALANCED, level: 1, cost: 4},
   {name: CardName.SOLETTA_REBALANCED, level: 1, cost: 27},
   {name: CardName.UNDERGROUND_DETONATIONS_REBALANCED, level: 1, Factory: UndergroundDetonationsRebalanced},
-  {name: CardName.BLACK_POLAR_DUST_REBALANCED, level: 1, cost: 13},
+  {name: CardName.BLACK_POLAR_DUST_REBALANCED, level: 1, cost: 11},
   {name: CardName.SPACE_MIRRORS_REBALANCED, level: 1, Factory: SpaceMirrorsRebalanced},
   {name: CardName.ADAPTED_LICHEN_REBALANCED, level: 1, cost: 7},
   {name: CardName.SOIL_FACTORY_REBALANCED, level: 1, cost: 6},
@@ -76,8 +76,8 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.KELP_FARMING_REBALANCED, level: 3, cost: 22},
   {name: CardName.ADVANCED_ECOSYSTEMS_REBALANCED, level: 3, cost: 12},
   {name: CardName.NOCTIS_CITY_REBALANCED, level: 3, cost: 19},
-  {name: CardName.NUCLEAR_ZONE_REBALANCED, level: 3, cost: 13},
-  {name: CardName.DEIMOS_DOWN_REBALANCED, level: 3, cost: 35},
+  {name: CardName.NUCLEAR_ZONE_REBALANCED, level: 3, cost: 12},
+  {name: CardName.DEIMOS_DOWN_REBALANCED, level: 3, cost: 33},
   {name: CardName.NITROGEN_RICH_ASTEROID_REBALANCED, level: 3, cost: 34},
   {name: CardName.IMPORTED_HYDROGEN_REBALANCED, level: 3, cost: 17},
   {name: CardName.LARGE_CONVOY_REBALANCED, level: 3, cost: 38},
@@ -91,6 +91,8 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.MINING_AREA_REBALANCED, level: 3, cost: 6},
   {name: CardName.EARTH_OFFICE_REBALANCED, level: 3, Factory: EarthOfficeRebalanced},
   {name: CardName.NATURAL_PRESERVE_REBALANCED, level: 3, cost: 11},
+  {name: CardName.IMPORT_OF_ADVANCED_GHG_REBALANCED, level: 3, cost: 7},
+  {name: CardName.LAVA_FLOWS_REBALANCED, level: 3, cost: 16},
 ];
 
 /** Cards that are no longer rebalanced. Games that were dealt one still have to load. */

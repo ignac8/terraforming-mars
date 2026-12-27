@@ -234,15 +234,15 @@ describe('GameCards', () => {
     {cardRebalance: 0, expected: 0},
     {cardRebalance: 1, expected: 15},
     {cardRebalance: 2, expected: 31},
-    {cardRebalance: 3, expected: 65},
+    {cardRebalance: 3, expected: 67},
     // The printed copy is banned before the rebalance.
-    {cardRebalance: 3, bannedCards: [CardName.MICRO_MILLS], expected: 64},
-    // Ares replaces Ecological Zone, Magnetic Field Generators, Deimos Down, Nuclear Zone, Mining Area and Natural Preserve.
-    {cardRebalance: 3, expansions: {ares: true}, expected: 59},
+    {cardRebalance: 3, bannedCards: [CardName.MICRO_MILLS], expected: 66},
+    // Ares replaces Ecological Zone, Magnetic Field Generators, Deimos Down, Nuclear Zone, Mining Area, Natural Preserve and Lava Flows.
+    {cardRebalance: 3, expansions: {ares: true}, expected: 60},
     // Promo replaces Magnetic Field Generators and Deimos Down.
-    {cardRebalance: 3, expansions: {promo: true}, expected: 63},
+    {cardRebalance: 3, expansions: {promo: true}, expected: 65},
     // The deck already has the printed Micro-Mills.
-    {cardRebalance: 3, includedCards: [CardName.MICRO_MILLS, CardName.MICRO_MILLS_REBALANCED], expected: 65},
+    {cardRebalance: 3, includedCards: [CardName.MICRO_MILLS, CardName.MICRO_MILLS_REBALANCED], expected: 67},
   ] as const) {
     it('rebalances the deck ' + JSON.stringify(run), () => {
       const {expected, expansions, ...options} = run as typeof run & {expansions?: Partial<Expansions>};
