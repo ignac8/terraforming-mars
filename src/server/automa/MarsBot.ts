@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {FAILED_ACTION_MC, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
@@ -59,7 +59,6 @@ export class MarsBot implements IMarsBot {
   public readonly draftResolver: MarsBotDraftResolver = new MarsBotDraftResolver(this);
 
   public megacredits: number = 0;
-  public readonly failedActionMc: number = FAILED_ACTION_MC;
   public mcKeptThroughIntervention: number | undefined = undefined;
   public bonusMcBlocked: boolean = false;
   public floaters: number = 0;
@@ -84,6 +83,8 @@ export class MarsBot implements IMarsBot {
   public revealedCorp: MarsBotCorp | undefined = undefined;
   /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
   public triggeredCubePositions: Set<string> = new Set();
+  /** The last generation whose first turn the bot has started. 0 before its first. */
+  public firstTurnCheckedGeneration: number = 0;
 
   constructor(
     public readonly game: IGame,
@@ -104,8 +105,23 @@ export class MarsBot implements IMarsBot {
     this.player.setProduction(new MarsBotProduction(this));
   }
 
-  /** Plays the bot's next action deck card, or passes when the deck is empty, and ends its turn. */
+  public get difficulty(): DifficultyLevel {
+    return this.game.gameOptions.automaDifficulty;
+  }
+
+  public get failedActionMc(): number {
+    return this.difficulty === 'easy' ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
+  }
+
+  /**
+   * Claims a Hard mode milestone on the generation's first turn, then plays the bot's next action deck
+   * card, or passes when the deck is empty, and ends its turn.
+   */
   public takeTurn(): void {
+    if (this.firstTurnCheckedGeneration !== this.game.generation) {
+      this.firstTurnCheckedGeneration = this.game.generation;
+      this.hardModeFirstTurnMilestone();
+    }
     if (this.actionDeck.cards.length === 0) {
       this.game.playerHasPassed(this.player);
       this.game.log('${0} passed', (b) => b.player(this.player));
@@ -113,6 +129,27 @@ export class MarsBot implements IMarsBot {
       this.actionDeck.playTopCard();
     }
     this.game.playerIsFinishedTakingActions();
+  }
+
+  /**
+   * On Hard and Brutal, claims a milestone for 8 M€ when the claimed milestones and the ones the bot
+   * meets add up to 3 or more (rulebook A p.11).
+   */
+  private hardModeFirstTurnMilestone(): void {
+    if ((this.difficulty !== 'hard' && this.difficulty !== 'brutal') || this.megacredits < 8) {
+      return;
+    }
+    const claimable = this.milestoneAwardEval.getClaimableMilestones();
+    if (this.game.claimedMilestones.length + claimable.length < 3) {
+      return;
+    }
+    const milestone = this.milestoneAwardEval.selectMilestone(claimable);
+    if (milestone === undefined) {
+      return;
+    }
+    this.milestoneAwardEval.claim(milestone);
+    this.loseMc(8);
+    this.game.log('${0} loses 8:r:mc: (Hard mode)', (b) => b.player(this.player));
   }
 
   /**
@@ -381,7 +418,8 @@ export class MarsBot implements IMarsBot {
 
   public awardValue(award: IAward): number {
     const score = award.marsBotScore?.(this) ?? award.getScore(this.player);
-    return score + (this.corp?.awardScoreBonus?.(this) ?? 0);
+    const handicap = this.difficulty === 'easy' ? -5 : 0;
+    return score + handicap + (this.corp?.awardScoreBonus?.(this) ?? 0);
   }
 
   /** Raises the temperature `steps` times. Pristar's cube cancels only the first, as the steps resolve one at a time (BGG 3431297, 3432237). */
@@ -619,6 +657,7 @@ export class MarsBot implements IMarsBot {
       draftedCards: this.player.draftedCards.map(toName),
       beforeActionPhasePending: this.beforeActionPhasePending,
       revealedCorpId: this.revealedCorp?.name,
+      firstTurnCheckedGeneration: this.firstTurnCheckedGeneration,
     };
   }
 
@@ -652,6 +691,7 @@ export class MarsBot implements IMarsBot {
     marsBot.player.draftedCards = cardsFromJSON(d.draftedCards);
     marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     marsBot.revealedCorp = d.revealedCorpId === undefined ? undefined : MarsBotCorps.get(d.revealedCorpId);
+    marsBot.firstTurnCheckedGeneration = d.firstTurnCheckedGeneration;
     return marsBot;
   }
 }

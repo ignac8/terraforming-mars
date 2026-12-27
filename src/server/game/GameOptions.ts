@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import * as constants from '../../common/constants';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
@@ -46,6 +47,10 @@ export type GameOptions = {
   automa: boolean;
   /** MarsBot plays a corporation (rulebook B) */
   automaCorpOption: boolean;
+  /** MarsBot's difficulty level in an automa game. */
+  automaDifficulty: DifficultyLevel;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
+  automaColonyVP: boolean;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -109,6 +114,8 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
   automa: false,
   automaCorpOption: false,
+  automaDifficulty: 'normal',
+  automaColonyVP: false,
   undoOption: false,
   twoCorpsVariant: false,
 };
