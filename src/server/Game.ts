@@ -73,6 +73,7 @@ import {PathfindersData} from './pathfinders/PathfindersData';
 import {DeltaProject} from './cards/delta/DeltaProject';
 import {MiningCard} from './cards/base/MiningCard';
 import {AddResourcesToCard} from './deferredActions/AddResourcesToCard';
+import raw_settings from '../genfiles/settings.json';
 import {ColonyDeserializer} from './colonies/ColonyDeserializer';
 import {GameLoader} from './database/GameLoader';
 import {DEFAULT_GAME_OPTIONS, GameOptions} from './game/GameOptions';
@@ -630,7 +631,7 @@ export class Game implements IGame, Logger {
       response: structuredClone(input),
       stateHash: stateHash(this.serialize()),
       at: Date.now(),
-      ...(player.botThought === undefined ? {} : {thought: player.botThought}),
+      ...(player.botThought === undefined ? {} : {thought: {...player.botThought, version: raw_settings.head}}),
     };
     (this.inputsSinceSave ??= []).push(recorded);
     return recorded;

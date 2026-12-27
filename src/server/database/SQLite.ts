@@ -12,6 +12,7 @@ import {MultiMap} from 'mnemonist';
 import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
+import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 export const IN_MEMORY_SQLITE_PATH = ':memory:';
 
@@ -57,6 +58,16 @@ export class SQLite implements IDatabase {
         data varchar not null,
         expiration_time timestamp not null,
         PRIMARY KEY (session_id)
+      )`);
+
+    await this.asyncRun(
+      `CREATE TABLE IF NOT EXISTS move_mark(
+        game_id varchar not null,
+        save_id integer not null,
+        thought_index integer not null,
+        viewer varchar not null,
+        mark text not null,
+        PRIMARY KEY (game_id, save_id, thought_index, viewer)
       )`);
   }
 
@@ -290,6 +301,24 @@ export class SQLite implements IDatabase {
       result.push({gameId, participantIds});
     });
     return result;
+  }
+
+  public async saveMoveMark(mark: MoveMark): Promise<void> {
+    const json = JSON.stringify(mark);
+    await this.asyncRun(
+      'INSERT INTO move_mark (game_id, save_id, thought_index, viewer, mark) VALUES (?, ?, ?, ?, ?) ON CONFLICT (game_id, save_id, thought_index, viewer) DO UPDATE SET mark = ?',
+      [mark.gameId, mark.saveId, mark.index, mark.viewer, json, json]);
+  }
+
+  public async deleteMoveMark({gameId, saveId, index, viewer}: MoveMarkKey): Promise<void> {
+    await this.asyncRun('DELETE FROM move_mark WHERE game_id = ? AND save_id = ? AND thought_index = ? AND viewer = ?', [gameId, saveId, index, viewer]);
+  }
+
+  public async getMoveMarks(gameId?: GameId): Promise<Array<MoveMark>> {
+    const rows = gameId === undefined ?
+      await this.asyncAll<{mark: string}>('SELECT mark FROM move_mark') :
+      await this.asyncAll<{mark: string}>('SELECT mark FROM move_mark WHERE game_id = ?', [gameId]);
+    return rows.map((row) => JSON.parse(row.mark));
   }
 
   public async createSession(session: Session): Promise<void> {

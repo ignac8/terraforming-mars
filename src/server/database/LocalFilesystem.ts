@@ -7,6 +7,7 @@ import {Dirent, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, wr
 import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
+import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 const path = require('path');
 const defaultDbFolder = path.resolve(process.cwd(), './db/files');
@@ -16,6 +17,7 @@ export class LocalFilesystem implements IDatabase {
   private readonly historyFolder: string;
   private readonly completedFolder: string;
   private readonly sessionsFolder: string;
+  private readonly marksFolder: string;
   public static quiet: boolean = false;
 
   constructor(dbFolder: string = defaultDbFolder) {
@@ -23,11 +25,12 @@ export class LocalFilesystem implements IDatabase {
     this.historyFolder = path.resolve(dbFolder, 'history');
     this.completedFolder = path.resolve(dbFolder, 'completed');
     this.sessionsFolder = path.resolve(dbFolder, 'sessions');
+    this.marksFolder = path.resolve(dbFolder, 'marks');
   }
 
   public initialize(): Promise<void> {
     console.log(`Starting local database at ${this.dbFolder}`);
-    const dirs = [this.dbFolder, this.historyFolder, this.completedFolder, this.sessionsFolder];
+    const dirs = [this.dbFolder, this.historyFolder, this.completedFolder, this.sessionsFolder, this.marksFolder];
     for (const folder of dirs) {
       if (!existsSync(folder)) {
         mkdirSync(folder);
@@ -253,6 +256,39 @@ export class LocalFilesystem implements IDatabase {
       }
     }
     return Promise.resolve(gameIds);
+  }
+
+  private marksFilename(gameId: GameId): string {
+    return path.resolve(this.marksFolder, `${gameId}.json`);
+  }
+
+  private marksWithout({gameId, saveId, index, viewer}: MoveMarkKey): Array<MoveMark> {
+    return this.marksOf(gameId).filter((mark) => mark.saveId !== saveId || mark.index !== index || mark.viewer !== viewer);
+  }
+
+  private marksOf(gameId: GameId): Array<MoveMark> {
+    const filename = this.marksFilename(gameId);
+    return existsSync(filename) ? JSON.parse(readFileSync(filename).toString()) : [];
+  }
+
+  saveMoveMark(mark: MoveMark): Promise<void> {
+    writeFileSync(this.marksFilename(mark.gameId), JSON.stringify([...this.marksWithout(mark), mark], null, 2));
+    return Promise.resolve();
+  }
+
+  deleteMoveMark(key: MoveMarkKey): Promise<void> {
+    if (existsSync(this.marksFilename(key.gameId))) {
+      writeFileSync(this.marksFilename(key.gameId), JSON.stringify(this.marksWithout(key), null, 2));
+    }
+    return Promise.resolve();
+  }
+
+  getMoveMarks(gameId?: GameId): Promise<Array<MoveMark>> {
+    if (gameId !== undefined) {
+      return Promise.resolve(this.marksOf(gameId));
+    }
+    const gameIds = readdirSync(this.marksFolder, {withFileTypes: true}).flatMap((dirent) => this.asGameId(dirent) ?? []);
+    return Promise.resolve(gameIds.flatMap((id) => this.marksOf(id)));
   }
 
   createSession(session: Session): Promise<void> {

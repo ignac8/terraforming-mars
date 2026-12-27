@@ -17,11 +17,12 @@ import {LogMessage} from '@/common/logs/LogMessage';
 import {compressToBrotli, decompressFromBrotli} from './compression';
 import {tx} from '@/server/database/tx';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
+import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 
 type StoredSerializedGame = Omit<SerializedGame, 'gameOptions' | 'gameLog'> & {logLength: number};
 
-export const POSTGRESQL_TABLES = ['game', 'games', 'game_results', 'participants', 'completed_game', 'session'] as const;
+export const POSTGRESQL_TABLES = ['game', 'games', 'game_results', 'participants', 'completed_game', 'session', 'move_mark'] as const;
 
 const POSTGRES_TRIM_COUNT = stringToNumber(process.env.POSTGRES_TRIM_COUNT, 0);
 const DB_COMPRESS_ON_WRITE = stringToBoolean(process.env.DB_COMPRESS_ON_WRITE, false);
@@ -150,6 +151,15 @@ export class PostgreSQL implements IDatabase {
       data varchar not null,
       expiration_time timestamp not null,
       PRIMARY KEY (session_id));
+
+    /* Moves of bots that viewers of a replay find bad. */
+    CREATE TABLE IF NOT EXISTS move_mark(
+      game_id varchar NOT NULL,
+      save_id integer NOT NULL,
+      thought_index integer NOT NULL,
+      viewer varchar NOT NULL,
+      mark text NOT NULL,
+      PRIMARY KEY (game_id, save_id, thought_index, viewer));
 
     CREATE INDEX IF NOT EXISTS games_i1 on games(save_id);
     CREATE INDEX IF NOT EXISTS games_i2 on games(created_time);
@@ -622,6 +632,24 @@ export class PostgreSQL implements IDatabase {
       const dbSizeResult = await this.pool.query('SELECT pg_database_size(current_database()) as db_size');
       metrics.databaseSizeBytes.set(Number(dbSizeResult.rows[0].db_size));
     });
+  }
+
+  public async saveMoveMark(mark: MoveMark): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO move_mark (game_id, save_id, thought_index, viewer, mark) VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (game_id, save_id, thought_index, viewer) DO UPDATE SET mark = $5`,
+      [mark.gameId, mark.saveId, mark.index, mark.viewer, JSON.stringify(mark)]);
+  }
+
+  public async deleteMoveMark({gameId, saveId, index, viewer}: MoveMarkKey): Promise<void> {
+    await this.pool.query('DELETE FROM move_mark WHERE game_id = $1 AND save_id = $2 AND thought_index = $3 AND viewer = $4', [gameId, saveId, index, viewer]);
+  }
+
+  public async getMoveMarks(gameId?: GameId): Promise<Array<MoveMark>> {
+    const res = gameId === undefined ?
+      await this.pool.query('SELECT mark FROM move_mark') :
+      await this.pool.query('SELECT mark FROM move_mark WHERE game_id = $1', [gameId]);
+    return res.rows.map((row) => JSON.parse(row.mark));
   }
 
   public async createSession(session: Session): Promise<void> {

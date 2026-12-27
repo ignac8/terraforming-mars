@@ -100,7 +100,12 @@
 
     <details v-if="!collapsed && hasThoughts" class="replay-thoughts" :open="showThoughts" @toggle="onToggleThoughts">
       <summary v-i18n>What the computer players were thinking</summary>
-      <BotThoughts v-if="selectedThoughts.length > 0" :thoughts="selectedThoughts" :viewModel="viewModel" />
+      <BotThoughts
+        v-if="index !== undefined && selectedThoughts.length > 0"
+        :thoughts="selectedThoughts"
+        :viewModel="viewModel"
+        :saveId="moves[index].saveId"
+        :marks="selectedUndone ? undefined : marks" />
       <p v-else v-i18n>No computer player made this move.</p>
       <button class="replay-thoughts-save" type="button" @click="saveThoughts" v-i18n>Save the thoughts of the whole game as text</button>
     </details>
@@ -129,6 +134,7 @@ import LogMessageComponent from '@/client/components/logpanel/LogMessageComponen
 import BotThoughts from '@/client/components/replay/BotThoughts.vue';
 import RewindControls from '@/client/components/replay/RewindControls.vue';
 import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
+import {MoveMarks} from '@/client/utils/MoveMarks';
 import {PublicPlayerModel, ViewModel} from '@/common/models/PlayerModel';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {ReplayMove, ReplayPick, ReplayThought, ReplayViewAs, RewindCards, RewindClockRow, RewindClocks} from '@/common/replay/ReplayModel';
@@ -183,6 +189,11 @@ export default defineComponent({
     live: {
       type: Boolean,
       default: false,
+    },
+    /** The viewer's marks of bad moves by bots. */
+    marks: {
+      type: Object as () => MoveMarks,
+      default: undefined,
     },
     /** Whether the selected move can be rewound to. */
     canRewind: {

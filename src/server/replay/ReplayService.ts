@@ -325,6 +325,12 @@ export async function historySaveIds(game: IGame, options: {undone?: boolean} = 
   return all.status === 'available' ? all.moves.map((move) => move.saveId) : undefined;
 }
 
+/** The move from the state of save `saveId`, with everything known about it. Undefined unless the game has ended and its replay still shows the move. */
+export async function finishedMove(game: IGame, saveId: number): Promise<ReplayMove | undefined> {
+  const all = await allMoves(game);
+  return all.status === 'available' && all.finished ? all.moves.find((move) => move.saveId === saveId) : undefined;
+}
+
 /**
  * `undone`: the list with the moves that rewinds undid, each marked. Refused unless the viewer
  * is the judge of a Judge undo game or the player of a solo game (see checkMayShowUndone).

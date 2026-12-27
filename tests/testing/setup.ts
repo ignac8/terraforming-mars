@@ -25,6 +25,9 @@ const FAKE_DATABASE: IDatabase = {
 
   storeParticipants: () => Promise.resolve(),
   getParticipants: () => Promise.resolve([]),
+  saveMoveMark: () => Promise.resolve(),
+  deleteMoveMark: () => Promise.resolve(),
+  getMoveMarks: () => Promise.resolve([]),
   createSession: () => Promise.resolve(),
   deleteSession: () => Promise.resolve(),
   getSessions: () => Promise.resolve([]),

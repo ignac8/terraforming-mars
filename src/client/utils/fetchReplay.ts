@@ -1,5 +1,6 @@
 import {paths} from '@/common/app/paths';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
+import {MoveMarkRequest} from '@/common/replay/MoveMark';
 import {ReplayMovesModel, ReplayViewAs, ReplayViewModel, RewindCards, RewindClocks} from '@/common/replay/ReplayModel';
 import {RewindVotePoll} from '@/common/rewind/RewindVoteModel';
 import {isJudgeId, isPlayerId, JudgeId, ParticipantId, PlayerId} from '@/common/Types';
@@ -94,7 +95,7 @@ export async function postRewind(id: PlayerId, saveId: number, cards: RewindCard
   return translateFakeNames(await readJson<PlayerViewModel>(resp));
 }
 
-async function postJudge(path: string, id: JudgeId, body: object, passwordFragment: string | undefined): Promise<void> {
+async function postJson(path: string, id: ParticipantId, body: object, passwordFragment: string | undefined): Promise<void> {
   const resp = await fetch(`${path}?id=${id}${judgeCredentials(id, passwordFragment)}`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -109,12 +110,17 @@ async function postJudge(path: string, id: JudgeId, body: object, passwordFragme
  * `passwordParam` makes it on the judge page. Without it the password comes from the address bar.
  */
 export function postJudgeRewind(id: JudgeId, saveId: number, cards: RewindCards, clocks: RewindClocks, passwordFragment?: string): Promise<void> {
-  return postJudge(paths.API_JUDGE_REWIND, id, {saveId, cards, clocks}, passwordFragment);
+  return postJson(paths.API_JUDGE_REWIND, id, {saveId, cards, clocks}, passwordFragment);
 }
 
 /** Freezes the game, or unfreezes it. `passwordFragment` is as for `postJudgeRewind`. */
 export function postJudgeFreeze(id: JudgeId, frozen: boolean, passwordFragment?: string): Promise<void> {
-  return postJudge(paths.API_JUDGE_FREEZE, id, {frozen}, passwordFragment);
+  return postJson(paths.API_JUDGE_FREEZE, id, {frozen}, passwordFragment);
+}
+
+/** Marks a move of a bot in a finished game as bad, or takes the mark back. `passwordFragment` is as for `fetchReplayMoves`. */
+export function postMoveMark(id: ParticipantId, request: MoveMarkRequest, passwordFragment?: string): Promise<void> {
+  return postJson(paths.API_REPLAY_MARK, id, request, passwordFragment);
 }
 
 /** What a player sends to the vote route: ask for a rewind, or answer the open vote. */

@@ -6,6 +6,7 @@ import {GameId, ParticipantId} from '../../src/common/Types';
 import {Session, SessionId} from '../../src/server/auth/Session';
 import {Clock} from '../../src/common/Timer';
 import {TableStatePatch, withTableState} from '../../src/server/rewind/tableState';
+import {MoveMark, MoveMarkKey} from '@/server/replay/MoveMark';
 
 export class InMemoryDatabase implements IDatabase {
   public games: Map<GameId, Array<SerializedGame | undefined>> = new Map();
@@ -13,6 +14,7 @@ export class InMemoryDatabase implements IDatabase {
   protected finishedGames: Set<GameId> = new Set();
   protected gameResults: Set<GameId> = new Set();
   protected sessions: Map<SessionId, Session> = new Map();
+  protected moveMarks: Map<string, MoveMark> = new Map();
   private clock: Clock;
 
   constructor(clock: Clock = new Clock()) {
@@ -151,6 +153,20 @@ export class InMemoryDatabase implements IDatabase {
       entries.push({gameId, participantIds});
     });
     return entries;
+  }
+  saveMoveMark(mark: MoveMark): Promise<void> {
+    this.moveMarks.set(InMemoryDatabase.markId(mark), JSON.parse(JSON.stringify(mark)));
+    return Promise.resolve();
+  }
+  deleteMoveMark(key: MoveMarkKey): Promise<void> {
+    this.moveMarks.delete(InMemoryDatabase.markId(key));
+    return Promise.resolve();
+  }
+  getMoveMarks(gameId?: GameId): Promise<Array<MoveMark>> {
+    return Promise.resolve(Array.from(this.moveMarks.values()).filter((mark) => gameId === undefined || mark.gameId === gameId));
+  }
+  private static markId({gameId, saveId, index, viewer}: MoveMarkKey): string {
+    return [gameId, saveId, index, viewer].join('/');
   }
   createSession(session: Session): Promise<void> {
     this.sessions.set(session.id, session);

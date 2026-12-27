@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import raw_settings from '@/genfiles/settings.json';
 import {Game} from '../../src/server/Game';
 import {IGame} from '../../src/server/IGame';
 import {OrOptions} from '../../src/server/inputs/OrOptions';
@@ -98,6 +99,13 @@ describe('RecordedInput', () => {
 
     expect(stateHash(later)).eq(stateHash(state));
     expect(stateHash(state)).eq(stateHash({...state, inputs: undefined}));
+  });
+
+  it('records with a bot\'s thought which version of the bot had it', () => {
+    player.takeAction();
+    player.botThought = {ended: 'time', games: 1, tried: 1, moves: [{kind: 'pass'}]};
+    const recorded = game.recordInput(player, player.getWaitingFor()!, {type: 'or', index: 0, response: {type: 'option'}});
+    expect(recorded?.thought).deep.eq({...player.botThought, version: raw_settings.head});
   });
 
   it('round-trips the inputs since the last save, and a save that has none', () => {

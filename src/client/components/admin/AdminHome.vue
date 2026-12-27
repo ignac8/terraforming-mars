@@ -28,6 +28,7 @@ export default defineComponent({
         paths.GAMES_OVERVIEW,
         paths.API_GAMES,
         paths.API_METRICS,
+        paths.API_MOVE_MARKS,
         paths.LOAD,
         paths.API_IPS,
         paths.API_HEAP_SNAPSHOT,
