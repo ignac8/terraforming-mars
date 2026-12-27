@@ -164,7 +164,7 @@ above.
 
 ### The MarsBot chain on the fork (2026-12-23)
 
-These 46 fork PRs hold everything MarsBot still needs upstream. Base branch: `automa-open-prs` (main plus the open upstream PRs).
+These 44 fork PRs hold everything MarsBot still needs upstream. Base branch: `automa-open-prs` (main plus the open upstream PRs).
 With all of them merged on 2026-12-23, upstream's MarsBot played the same as automa's in 5150 of 5150 seeded games, and its screens matched.
 Since 2026-12-27 they follow #8910: MarsBot is an entry of `players`. That round was compared line by line, without the seeded games.
 Differences kept on purpose: the human's own gain and loss lines, the "2nd Trade Fleet cube placed" setup line, Turmoil Points
