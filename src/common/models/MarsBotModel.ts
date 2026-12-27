@@ -1,6 +1,7 @@
 import {DifficultyLevel, TrackAction, CubeType} from '../automa/AutomaTypes';
 import {Tag} from '../cards/Tag';
 import {CardName} from '../cards/CardName';
+import {ColonyName} from '../colonies/ColonyName';
 
 export type MarsBotTrackModel = {
   tags: ReadonlyArray<Tag>;
@@ -19,4 +20,6 @@ export type MarsBotModel = {
   corpDescription?: string;
   trackCubes?: ReadonlyArray<{trackIndex: number, position: number, cubeType: CubeType}>;
   mcPerVP?: number;
+  /** The resources in the Colonies Shipping Board's storage areas (rulebook C, p.5). Undefined without any. */
+  shippingBoard?: Partial<Record<ColonyName, number>>;
 };
