@@ -21,11 +21,11 @@ const MOST = 30;
 type Comparison = {
   /** Each card or rule that differs, in words. */
   differences?: ReadonlyArray<string>,
-  /** The names of the cards among them. */
+  /** The cards, milestones and awards that bots do without, by their names. */
   cards?: ReadonlyArray<string>,
   /** Cards of which only the code has changed, in words. */
   rewritten?: ReadonlyArray<string>,
-  /** Why there is nothing else here. */
+  /** Why the comparison didn't get to its end. */
   notCompared?: string,
 };
 
@@ -44,7 +44,7 @@ export class BotRules {
     return this.found.size > 0;
   }
 
-  /** Whether this card is known to differ. Bots do without it then. */
+  /** Whether this card, milestone or award is known to differ. Bots do without it then. */
   public hasChanged(name: string): boolean {
     return this.cards.has(name);
   }
@@ -53,12 +53,12 @@ export class BotRules {
   public read(file = join('build', 'bot-rules.json')): void {
     try {
       const comparison: Comparison = JSON.parse(readFileSync(file, 'utf8'));
+      rewritten.set(comparison.rewritten?.length ?? 0);
+      comparison.rewritten?.forEach((one) => console.log('bot:', one));
       if (comparison.differences !== undefined) {
         differences.set(0);
         this.changed(...comparison.differences);
         this.cards = new Set(comparison.cards);
-        rewritten.set(comparison.rewritten?.length ?? 0);
-        comparison.rewritten?.forEach((one) => console.log('bot:', one));
         return;
       }
       console.warn('bot:', comparison.notCompared);

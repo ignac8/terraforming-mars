@@ -346,7 +346,8 @@ export class BotWords {
       const entry = BotWords.entryOf(option);
       if (option instanceof OrOptions) {
         const place = entry === 'claim' ? BotWords.milestone : BotWords.award;
-        return `${entry}=${option.options.map((one) => place(game, one)).join(',')}`;
+        const known = option.options.filter((one) => !BotRules.INSTANCE.hasChanged(titleOf(one)));
+        return `${entry}=${known.map((one) => place(game, one)).join(',')}`;
       }
       if (option instanceof SelectSpace) {
         return `${entry}=${BotWords.spaces(option.spaces)}`;
@@ -375,7 +376,7 @@ export class BotWords {
   public difference(text: string): string {
     const [entry, number] = text.split(' ');
     const isCard = entry === 'play' || entry === 'action';
-    return `in a game: ${entry} ${isCard ? Array.from(this.numbers.keys())[Number(number)] : number ?? ''}`.trim();
+    return `in a game: ${isCard ? `${entry} ${Array.from(this.numbers.keys())[Number(number)]}` : text}`;
   }
 
   /** Turns an answer in words into the response that the game expects to `input`. */

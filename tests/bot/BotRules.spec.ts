@@ -25,6 +25,7 @@ describe('BotRules', () => {
     {file: {differences: [], rewritten: ['Pets: 10 games']}, expected: {haveChanged: false, differences: 0, rewritten: 1, log: 'bot: Pets: 10 games'}},
     {file: {differences: ['Pets: now\ncosts 9', 'game 2']}, expected: {haveChanged: true, differences: 2, rewritten: 0, log: 'RULES OF THIS VERSION and may play badly. See rust/README.md. What differs:\n  Pets: now costs 9\n  game 2'}},
     {file: {notCompared: 'too slow'}, expected: {haveChanged: false, differences: -1, rewritten: 0, log: 'bot: too slow\nbot: nobody knows'}},
+    {file: {notCompared: 'too slow', rewritten: ['Pets: its code']}, expected: {haveChanged: false, differences: -1, rewritten: 1, log: 'bot: Pets: its code\nbot: too slow'}},
     {file: 'nonsense', expected: {haveChanged: false, differences: -1, rewritten: 0, log: 'nobody knows'}},
     {file: undefined, expected: {haveChanged: false, differences: -1, rewritten: 0, log: 'nobody knows'}},
   ] as const) {

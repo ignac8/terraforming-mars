@@ -1,5 +1,6 @@
 // Writes what the Rust side needs of the game's own code. With --check it only compares and says what has changed. With --json too it says that
-// for ts/check.mjs: `rewritten` has the cards of which only the code of these methods has changed, `changed` everything else.
+// for ts/check.mjs: `rewritten` has the cards of which only the code of these methods has changed, `changed` everything else. `cards` and
+// `rewrittenCards` are the names of the printed cards, milestones and awards that this is about.
 //   src/data.rs                  cards, corporations, boards and standard projects
 //   src/bot/data.rs              what the bot reads and the rules don't need
 //   ts/code.json                 a number for each method of a card that is code: src/cards has the same in Rust
@@ -35,10 +36,30 @@ const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic'};
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 
-/** Ends with something that the bot doesn't know. On the standard output it is a difference for ts/check.mjs, not a fault. */
+/** Something that the bot has no word for. */
+class Unknown extends Error {}
+
 function stop(what: string): never {
-  process.stdout.write(what + '\n');
-  throw new Error(what);
+  throw new Unknown(what);
+}
+
+// On the standard output it is a difference for ts/check.mjs, not a fault
+process.on('uncaughtExceptionMonitor', (e) => e instanceof Unknown && process.stdout.write(e.message + '\n'));
+
+/** The cards with such things. The comparison goes on after them. */
+const unknown = new Map<string, string>();
+
+/** What `write` says about a card. In the comparison `instead`, if that has something that the bot doesn't know. */
+function row(name: string, write: () => string, instead: string): string {
+  try {
+    return write();
+  } catch (e) {
+    if (!(e instanceof Unknown) || !process.argv.includes('--json')) {
+      throw e;
+    }
+    unknown.set(name, e.message);
+    return instead;
+  }
 }
 
 function fail(where: string, what: unknown): never {
@@ -321,7 +342,7 @@ ${names.map((name, i) => `    pub const ${constant(name)}: Card = Card(${i});`).
 
 /// Every printed card and corporation by its number, then the changed copies.
 pub static DEFS: [Def; ${rows.length}] = [
-${rows.map((name) => `    ${definition(name)},`).join('\n')}
+${rows.map((name) => row(name, () => `    ${definition(name)},`, '')).join('\n')}
 ];
 
 /// Which row of \`DEFS\` a card has in a game with card rebalance 0 to 3.
@@ -348,11 +369,11 @@ function option(title: string): string {
   return `(${titles.indexOf(title)}, ${title.startsWith('Add ') ? '0.1' : '1.0'})`;
 }
 
-const extras = rows.map((name) => {
+const extras = rows.map((name) => row(name, () => {
   const card = newCard(name as any) as any;
   const branches = (behavior: any) => `&[${(behavior?.or?.behaviors ?? []).map((one: any) => option(one.title)).join(', ')}]`;
   return `    Extra { tags: &[${card.tags.map((tag: string) => TAGS.indexOf(tag)).join(', ')}], play: ${branches(card.behavior)}, action: ${branches(card.properties.action)} }, // ${name}`;
-});
+}, ''));
 const bonuses = BOARDS.map((name) => {
   const {spaces} = GameSetup.newBoard(options(false, name), new SeededRandom(0));
   return `    [${spaces.map((space) => `&[${space.bonus.map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}],`;
@@ -401,7 +422,8 @@ if (!process.argv.includes('--check')) {
   Object.entries(files).forEach(([file, text]) => writeFileSync(join(__dirname, file), text));
   console.log(`${names.length} cards, ${rows.length - names.length} changed copies, ${Object.keys(coded).length} with effects that are code`);
 } else {
-  const changed: Array<string> = [];
+  const changed = Array.from(unknown, ([name, what]) => what.startsWith(name) ? what : `${name}: ${what}`);
+  const apart = new Set(unknown.keys());
   const rewritten: Record<string, Array<string>> = {};
   for (const [file, after] of [['code.json', coded], ['goals.json', goals]] as const) {
     const before = JSON.parse(readFileSync(join(__dirname, file), 'utf8')) as typeof coded;
@@ -411,14 +433,19 @@ if (!process.argv.includes('--check')) {
       if (file === 'code.json' && methods.length > 0 && name in before && name in after) {
         rewritten[name] = methods;
       } else if (methods.length > 0) {
+        apart.add(name);
         changed.push(`${name}: ${methods.map((method) => method === 'threshold' ? `now needs ${now[method]}` : `the code of ${method}`).join(', ')}`);
       }
     }
   }
   for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json'].includes(file))) {
     const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));
-    for (const line of text.split('\n').filter((line) => !then.has(line))) {
-      changed.push(`${/name: ("[^"]+")/.exec(line)?.[1] ?? file.replace(/^(\.\.\/)+/, '')}: now ${line.trim().slice(0, 300)}`);
+    for (const line of text.split('\n').filter((line) => line !== '' && !then.has(line))) {
+      const name = /^ +Def { name: "([^"]+)"/.exec(line)?.[1];
+      if (name !== undefined) {
+        apart.add(name);
+      }
+      changed.push(`${name !== undefined ? `"${name}"` : file.replace(/^(\.\.\/)+/, '')}: now ${line.trim().slice(0, 300)}`);
     }
   }
   if (process.argv.includes('--json')) {
@@ -429,8 +456,8 @@ if (!process.argv.includes('--check')) {
     if (others.length > 0) {
       changed.splice(0, Infinity, ...others.filter(isNamed), ...others.filter((line) => !isNamed(line)));
     }
-    const cards = names.filter((name) => changed.some((line) => line.startsWith(`${name}: `) || line.startsWith(`"${name}": `)));
-    process.stdout.write(JSON.stringify({changed, cards, rewritten}) + '\n');
+    const printed = (names: Iterable<string>) => Array.from(new Set(Array.from(names, (name) => printedCardName(name as CardName))));
+    process.stdout.write(JSON.stringify({changed, cards: printed(apart), rewritten, rewrittenCards: printed(Object.keys(rewritten))}) + '\n');
     process.exit(0);
   }
   changed.push(...Object.entries(rewritten).map(([name, methods]) => `${name}: the code of ${methods.join(', ')}`));

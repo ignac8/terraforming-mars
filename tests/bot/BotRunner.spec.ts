@@ -33,6 +33,7 @@ import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {Phase} from '@/common/Phase';
 import {cast} from '@/common/utils/utils';
 import {testGame, TestGameOptions} from '../TestGame';
+import {setOxygenLevel, setTemperature} from '../TestingUtils';
 import {TestPlayer} from '../TestPlayer';
 import {FakeClock} from '../common/FakeClock';
 import {MockRequest, MockResponse} from '../routes/HttpMocks';
@@ -100,6 +101,14 @@ describe('BotRunner', () => {
     for (let i = 0; i < most && scheduled.length > 0; i++) {
       await scheduled.shift()?.f();
     }
+  }
+
+  /** Tells the bots what the build has found. */
+  function rulesFromBuild(found: object) {
+    const file = join(mkdtempSync(join(tmpdir(), 'rules-')), 'rules.json');
+    writeFileSync(file, JSON.stringify(found));
+    BotRules.INSTANCE.read(file);
+    rmSync(dirname(file), {recursive: true});
   }
 
   /** A game of one person, who comes first, and bots. */
@@ -363,10 +372,7 @@ describe('BotRunner', () => {
       const errors: Array<string> = [];
       console.error = (...args) => errors.push(args.join(' '));
       if (run.isFound) {
-        const file = join(mkdtempSync(join(tmpdir(), 'rules-')), 'rules.json');
-        writeFileSync(file, JSON.stringify({differences: ['Pets: costs 1'], cards: [CardName.PETS]}));
-        BotRules.INSTANCE.read(file);
-        rmSync(dirname(file), {recursive: true});
+        rulesFromBuild({differences: ['Pets: costs 1'], cards: [CardName.PETS]});
       }
       const card = new Pets();
       Object.entries(run.change).forEach(([name, value]) => Object.defineProperty(card, name, {value}));
@@ -384,6 +390,71 @@ describe('BotRunner', () => {
       expect(bot.playedCards.asArray()).does.not.contain(card);
     });
   }
+
+  for (const run of [
+    {what: 'a card costs more', change: (bot: TestPlayer) => Object.defineProperty(bot.cardsInHand[0], 'cost', {value: 30})},
+    {what: 'a card needs more', change: (bot: TestPlayer) => Object.defineProperty(bot.cardsInHand[0], 'canPlay', {value: () => false})},
+    {what: 'a standard project costs more', change: (bot: TestPlayer) => {
+      bot.cardsInHand = [];
+      bot.megaCredits = 100;
+      // Points count more than money now
+      bot.game.generation = 9;
+      setTemperature(bot.game, 4);
+      setOxygenLevel(bot.game, 12);
+      bot.game.standardProjects.forEach((card) => Object.defineProperty(card, 'cost', {value: card.cost + 1}));
+    }},
+    {what: 'a greenery costs more plants', change: (bot: TestPlayer) => {
+      bot.plants = 9;
+      bot.plantsNeededForGreenery = 9;
+    }},
+  ] as const) {
+    it('bots think without what differs when ' + run.what, async () => {
+      const [game, person, [bot]] = await newGame(2, {draftVariant: false});
+      while (game.phase !== Phase.ACTION) {
+        await answer(person);
+        await runBots();
+      }
+      const errors: Array<string> = [];
+      console.error = (...args) => errors.push(args.join(' '));
+      bot.cardsInHand = [new Sponsors(), new Pets()];
+      bot.megaCredits = 60;
+      run.change(bot);
+      botRunner.thinking = new Thinking('work=2000');
+      const {generation} = game;
+
+      while (game.generation === generation) {
+        await answer(person);
+        await runBots();
+      }
+
+      expect(errors.filter((error) => error.includes(' answer '))).is.empty;
+      expect(BotRules.INSTANCE.haveChanged).is.true;
+    }).timeout(20000);
+  }
+
+  it('bots do without a milestone that is known from the build to differ', async () => {
+    const [game, person, [bot]] = await newGame(2, {draftVariant: false, expansions: {tournament: true}});
+    while (game.phase !== Phase.ACTION) {
+      await answer(person);
+      await runBots();
+    }
+    const errors: Array<string> = [];
+    console.error = (...args) => errors.push(args.join(' '));
+    game.milestones.filter((milestone) => milestone.name === 'Terraformer').forEach((milestone) => milestone.canClaim = () => false);
+    rulesFromBuild({differences: ['Terraformer: now needs 50'], cards: ['Terraformer']});
+    bot.setTerraformRating(40);
+    bot.megaCredits = 60;
+    // Points count more than production now
+    game.generation = 9;
+    const {generation} = game;
+
+    while (game.generation === generation) {
+      await answer(person);
+      await runBots();
+    }
+
+    expect(errors.filter((error) => error.includes(' answer '))).is.empty;
+  });
 
   it('takes a card that it does not know without a failure when there is no other', async () => {
     const [game, person, [bot]] = await newGame(2);

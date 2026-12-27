@@ -31,44 +31,55 @@ function run(script, ...settings) {
 }
 
 /** What the server reads, see `Comparison` in `src/server/bot/BotRules.ts`. */
-function compare() {
-  const found = run('cards.ts', '--check', '--json');
-  // It stops at a declaration for which the bot has no word
-  const {changed, cards, rewritten} = found.isDifferent ? {changed: found.lines, cards: [], rewritten: {}} : JSON.parse(found.lines.at(-1));
-  const differences = [...changed];
-  try {
-    for (const settings of JSON.parse(readFileSync(join(here, 'games.json'), 'utf8'))) {
-      const {lines, isDifferent} = run('record.ts', JSON.stringify(settings));
-      differences.push(...isDifferent ? lines : []);
-    }
-  } catch (e) {
-    if (changed.length === 0) {
-      throw e;
-    }
-  }
-  // The original project often writes cards in another way without changing what they do
-  const words = Object.entries(rewritten).map(([name, methods]) => `${name}: its code has changed (${methods.join(', ')})`);
-  return {differences: differences.map((line) => line.slice(0, 500)), cards, rewritten: words};
+let result = {};
+
+/** Adds to what is known. It is written at once: nobody knows whether there is time for the rest. */
+function note(more) {
+  result = {...result, ...more};
+  mkdirSync(join(root, 'build'), {recursive: true});
+  writeFileSync(join(root, 'build', 'bot-rules.json'), JSON.stringify(result, null, 1) + '\n');
 }
 
-let result;
+function compare() {
+  note({notCompared: 'the comparison was ended'});
+  const found = run('cards.ts', '--check', '--json');
+  // It stops at something that the bot has no word for, if that isn't about one card
+  const {changed, cards, rewritten, rewrittenCards} = found.isDifferent ?
+    {changed: found.lines, cards: [], rewritten: {}, rewrittenCards: []} : JSON.parse(found.lines.at(-1));
+  let differences = changed.map((line) => line.slice(0, 500));
+  // The original project often writes cards in another way without changing what they do
+  note({rewritten: Object.entries(rewritten).map(([name, methods]) => `${name}: its code has changed (${methods.join(', ')})`)});
+  if (differences.length > 0) {
+    note({differences, cards});
+  }
+  for (const settings of JSON.parse(readFileSync(join(here, 'games.json'), 'utf8'))) {
+    const {lines, isDifferent} = run('record.ts', JSON.stringify(settings));
+    if (isDifferent) {
+      differences = [...differences, ...lines.map((line) => line.slice(0, 500))];
+      // Nobody knows which card it is, so the bots do without all that may be the reason
+      note({differences, cards: Array.from(new Set([...cards, ...rewrittenCards]))});
+    }
+  }
+  note({differences, notCompared: undefined});
+}
+
 try {
   setPriority(19);
 } catch (e) {
   console.warn(String(e));
 }
 try {
-  result = compare();
+  compare();
 } catch (e) {
-  // A fault in the comparison says nothing about the rules either
-  result = {notCompared: String(e.message ?? e)};
+  // A fault in the comparison says nothing about the rules
+  const notCompared = String(e.message ?? e);
+  result = {...result, notCompared};
+  try {
+    note({});
+  } catch (e) {
+    console.error(e);
+  }
 }
-try {
-  mkdirSync(join(root, 'build'), {recursive: true});
-  writeFileSync(join(root, 'build', 'bot-rules.json'), JSON.stringify(result, null, 1) + '\n');
-} catch (e) {
-  console.error(e);
-}
-console.log(result.notCompared !== undefined ? `The rules of the bot were not compared: ${result.notCompared}` :
+console.log(result.differences === undefined ? `The rules of the bot were not compared: ${result.notCompared}` :
   result.differences.length === 0 ? ['The bot has the cards and rules of the game.', ...result.rewritten].join('\n') :
     `THE BOT DOESN'T HAVE THE CARDS AND RULES OF THE GAME ANY MORE, see rust/README.md:\n${result.differences.join('\n')}`);

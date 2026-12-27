@@ -1,6 +1,6 @@
 //! One answer for the site: from what it tells about a seat to the words of the answer.
 
-use crate::ahead::{Plan, Together, think_together};
+use crate::ahead::{Odd, Plan, Together, Why, think_together};
 use crate::bot::{Bot, MIND};
 use crate::def::Card;
 use crate::jobs::Waiting;
@@ -17,20 +17,27 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, tog
     let (plan, text) = question.split_once('\n').ok_or("no question")?;
     let plan = read_plan(plan)?;
     let told = Told::parse(text)?;
-    let (game, differences) = told.game_apart_from()?;
+    let (game, mut differences) = told.game_apart_from()?;
     let memory = told.look(&game);
     let p = told.seat;
     let mut bot = Bot::new(&MIND, told.bots);
     if let Some(card) = told.used() {
         bot.used(p, card);
     }
-    let answer = if plan.work == 0 {
-        bot.answer(&game, p).map_err(|why| format!("no answer: {why:?}"))?
-    } else {
+    let mut thought = None;
+    if plan.work > 0 {
         let mut sight = told.sight(&game, &memory);
         leave_corporations_of_bots(&mut sight.open, &game, told.bots, p);
-        let thought = think_together(&bot, &sight, &plan, seed, &mut |_| time_left(), together).map_err(|why| format!("no thought: {why:?}"))?;
-        thought.tried[thought.chosen].answer
+        match think_together(&bot, &sight, &plan, seed, &mut |_| time_left(), together) {
+            Ok(found) => thought = Some(found.tried[found.chosen].answer),
+            // By the rules here no game can be like this, so the site has others
+            Err(Why::Odd(Odd(what))) => differences.push(format!("odd: {what}")),
+            Err(why) => return Err(format!("no thought: {why:?}")),
+        }
+    }
+    let answer = match thought {
+        Some(answer) => answer,
+        None => bot.answer(&game, p).map_err(|why| format!("no answer: {why:?}"))?,
     };
     let mut after = game;
     if game.waiting[p] == Waiting::Start {

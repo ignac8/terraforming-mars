@@ -56,7 +56,7 @@ impl Sight {
         (g.tiles, g.oceans, g.cities, g.greeneries) = (real.tiles, real.oceans, real.cities, real.greeneries);
         (g.owned, g.tile, g.tile_card) = (real.owned, real.tile, real.tile_card);
         (g.players, g.waiting, g.cont) = (real.players, real.waiting, real.cont);
-        g.offered = real.offered;
+        (g.offered, g.barred) = (real.offered, real.barred);
         if !real.setup.tournament {
             for other in real.others(p) {
                 g.offered[2 * other..2 * other + 2].fill(Card::NONE);
