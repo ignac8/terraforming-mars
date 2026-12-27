@@ -9,6 +9,7 @@ import {PlayerViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
 import {WaitingForModel} from '@/common/models/WaitingForModel';
 import {PlayerInputModel} from '@/common/models/PlayerInputModel';
 import {Phase} from '@/common/Phase';
+import {fakePublicPlayerModel} from './testHelpers';
 
 describe('WaitingFor', () => {
   const thisPlayer: Partial<PublicPlayerModel> = {
@@ -159,6 +160,18 @@ describe('WaitingFor', () => {
     const fetchStub = stubServer([]);
     const playerView = draftingView();
     playerView.game.phase = Phase.ACTION;
+    mountDrafting(playerView);
+
+    await vi.advanceTimersByTimeAsync(3500);
+
+    expect(fetchStub.mock.calls).is.empty;
+  });
+
+  it('does not watch other players against MarsBot', async () => {
+    vi.useFakeTimers();
+    const fetchStub = stubServer([]);
+    const playerView = draftingView();
+    playerView.players = [playerView.players[0], fakePublicPlayerModel({color: 'bronze', marsBot: {}})];
     mountDrafting(playerView);
 
     await vi.advanceTimersByTimeAsync(3500);
