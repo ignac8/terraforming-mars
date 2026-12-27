@@ -37,7 +37,7 @@ describe('MarsBotTurmoil', () => {
     // The last card is revealed first, and a cost of 3 picks the third party, 4 the fourth.
     game.projectDeck.drawPile.push(new Tardigrades(), new MicroMills());
 
-    AutomaGameSetup.setup(game, botPlayer, false);
+    AutomaGameSetup.setup(game, botPlayer);
 
     const parties = Turmoil.getTurmoil(game).parties.filter((party) => party.delegates.has(botPlayer));
     expect(parties.map(toName)).deep.eq([PartyName.UNITY, PartyName.GREENS]);
