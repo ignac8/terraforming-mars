@@ -139,6 +139,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresExtremeVariant: config.aresExtremeVariant,
     automa: config.automa === true,
     automaDifficulty: config.automaDifficulty ?? 'normal',
+    automaCorpOption: config.automaCorpOption === true,
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
