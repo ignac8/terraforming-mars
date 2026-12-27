@@ -628,7 +628,7 @@ export class Game implements IGame, Logger {
   public lastSoloGeneration(): number {
     const options = this.gameOptions;
     if (options.automa) {
-      return getAutomaMaxGeneration(options.expansions.prelude);
+      return getAutomaMaxGeneration(options.expansions.prelude, options.boardName);
     }
     let lastGeneration = 14;
     if (options.expansions.prelude) {
