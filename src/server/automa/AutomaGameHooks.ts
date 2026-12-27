@@ -60,7 +60,7 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.marsBot.game.log('MarsBot spends 5 floaters for an extra card');
+    this.marsBot.game.log('${0} spends 5:cr:floater: for an extra card', (b) => b.player(this.marsBot.player));
   }
 
   // ---- Global parameter bonuses ----
@@ -76,9 +76,9 @@ export class AutomaGameHooks {
     }
     if (!this.marsBot.bonusMcBlocked) {
       this.marsBot.gainMc(2);
-      this.marsBot.game.log('MarsBot gains 2 M€ (card bonus)');
+      this.marsBot.game.log('${0} gains 2:r:mc: (card bonus)', (b) => b.player(this.marsBot.player));
     } else {
-      this.marsBot.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
+      this.marsBot.game.log('${0} gains no M€ for the card bonus (Government Intervention)', (b) => b.player(this.marsBot.player));
     }
     return true;
   }
