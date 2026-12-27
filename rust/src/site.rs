@@ -8,7 +8,8 @@ use crate::state::*;
 use crate::told::Told;
 use crate::words::describe_answer;
 
-/// The answer to `question`, and in a second line what the seat remembers for the next one. Or why there is none.
+/// The answer to `question`, in a second line what the seat remembers for the next one, and in further lines what the site has in another way,
+/// so that the bot does without it. Or why there is no answer.
 ///
 /// The first line is how to think, `plan NAME=VALUE ...` with fields of `Plan`, the rest what the site tells. Without work the bot answers at
 /// once. `time_left` is asked now and then.
@@ -16,7 +17,7 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64) -> 
     let (plan, text) = question.split_once('\n').ok_or("no question")?;
     let plan = read_plan(plan)?;
     let told = Told::parse(text)?;
-    let game = told.game()?;
+    let (game, differences) = told.game_apart_from()?;
     let memory = told.look(&game);
     let p = told.seat;
     let mut bot = Bot::new(&MIND, told.bots);
@@ -37,7 +38,7 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64) -> 
         game.others(p).for_each(|other| after.players[other].picked = Card::NONE);
     }
     after.answer(p, &answer).map_err(|why| format!("{} isn't allowed: {why:?}", describe_answer(&answer)))?;
-    Ok(describe_answer(&answer) + "\n" + &memory.describe())
+    Ok([describe_answer(&answer), memory.describe()].into_iter().chain(differences).collect::<Vec<_>>().join("\n"))
 }
 
 fn read_plan(text: &str) -> Result<Plan, String> {

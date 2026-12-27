@@ -32,7 +32,8 @@ impl Game {
         let player = &self.players[p];
         let set = |test: &dyn Fn(u8) -> bool| (0..5).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
         let can_claim = self.milestones_count < GOALS && (self.setup.tournament || self.can_pay(p, self.milestone_cost(p)));
-        Menu {
+        let barred = &self.barred;
+        let mut menu = Menu {
             milestones: if can_claim { set(&|i| self.may_claim(p, i)) } else { 0 },
             greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
             heat: player.stock[HEAT] >= 8 && !self.is_short(p),
@@ -45,7 +46,17 @@ impl Game {
                 self.can_do_project(p, project, printed)
             }),
             sell: self.len(Zone::Hand, p) > 0 && !self.is_short(p),
+        };
+        if *barred != Barred::default() {
+            barred.cards.iter().for_each(|card| menu.cards.remove(card));
+            barred.actions.iter().for_each(|card| menu.actions.remove(card));
+            menu.projects &= !barred.projects;
+            menu.milestones &= !barred.milestones;
+            menu.awards &= !barred.awards;
+            menu.greenery *= !barred.greenery as u64;
+            menu.heat &= !barred.heat;
         }
+        menu
     }
 
     fn may_claim(&self, p: P, milestone: u8) -> bool {

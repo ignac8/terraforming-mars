@@ -416,7 +416,8 @@ if (!process.argv.includes('--check')) {
     }
   }
   if (process.argv.includes('--json')) {
-    process.stdout.write(JSON.stringify({changed, rewritten}) + '\n');
+    const cards = names.filter((name) => changed.some((line) => line.startsWith(`${name}: `) || line.startsWith(`"${name}": `)));
+    process.stdout.write(JSON.stringify({changed, cards, rewritten}) + '\n');
     process.exit(0);
   }
   changed.push(...Object.entries(rewritten).map(([name, methods]) => `${name}: the code of ${methods.join(', ')}`));

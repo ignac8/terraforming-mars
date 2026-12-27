@@ -16,9 +16,9 @@ const end = Date.now() + MINUTES * 60_000;
 class NotCompared extends Error {}
 /** The two sides differ. */
 class Different extends Error {
-  constructor(lines) {
+  constructor(lines, cards = []) {
     super(lines.join('\n'));
-    this.lines = lines;
+    Object.assign(this, {lines, cards});
   }
 }
 
@@ -41,9 +41,9 @@ function run(script, ...settings) {
 
 /** The cards of which only the code has changed, in words. Throws when something differs. */
 function compare() {
-  const {changed, rewritten} = JSON.parse(run('cards.ts', '--check', '--json').at(-1));
+  const {changed, cards, rewritten} = JSON.parse(run('cards.ts', '--check', '--json').at(-1));
   if (changed.length > 0) {
-    throw new Different(changed.map((line) => line.slice(0, 500)));
+    throw new Different(changed.map((line) => line.slice(0, 500)), cards);
   }
   for (const settings of JSON.parse(readFileSync(join(here, 'games.json'), 'utf8'))) {
     run('record.ts', JSON.stringify(settings));
@@ -61,7 +61,7 @@ try {
 try {
   result = {differences: [], rewritten: compare()};
 } catch (e) {
-  result = e instanceof NotCompared ? {notCompared: e.message} : {differences: e instanceof Different ? e.lines : [String(e)]};
+  result = e instanceof NotCompared ? {notCompared: e.message} : e instanceof Different ? {differences: e.lines, cards: e.cards} : {differences: [String(e)]};
 }
 try {
   mkdirSync(join(root, 'build'), {recursive: true});

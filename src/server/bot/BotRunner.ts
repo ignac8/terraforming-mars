@@ -7,6 +7,7 @@ import {isTableLocked} from '@/server/rewind/tableLock';
 import {Phase} from '@/common/Phase';
 import {GameId} from '@/common/Types';
 import {BotAnswers, Way} from './BotAnswers';
+import {BotRules} from './BotRules';
 import {BotTurn} from './BotTurn';
 import {BotWords} from './BotWords';
 import {RustBot} from './RustBot';
@@ -181,7 +182,8 @@ export class BotRunner {
         const ms = way === 'without thinking' ? 0 : Math.max(0, end - performance.now());
         const reply = await this.rustBot.answer({text: plan + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
         stuck.count = 0;
-        const [answer, memory] = reply.split('\n');
+        const [answer, memory, ...differences] = reply.split('\n');
+        BotRules.INSTANCE.changed(...differences.map((one) => this.words.difference(one)));
         const took = performance.now() - start;
         if (!await this.isStillAsked(player, input, least)) {
           return true;

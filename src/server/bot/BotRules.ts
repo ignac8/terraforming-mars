@@ -21,6 +21,8 @@ const MOST = 30;
 type Comparison = {
   /** Each card or rule that differs, in words. */
   differences?: ReadonlyArray<string>,
+  /** The names of the cards among them. */
+  cards?: ReadonlyArray<string>,
   /** Cards of which only the code has changed, in words. */
   rewritten?: ReadonlyArray<string>,
   /** Why there is nothing else here. */
@@ -35,10 +37,16 @@ type Comparison = {
 export class BotRules {
   public static readonly INSTANCE = new BotRules();
   private readonly found = new Set<string>();
+  private cards: ReadonlySet<string> = new Set();
 
   /** Whether something differs, so that bots may play badly. */
   public get haveChanged(): boolean {
     return this.found.size > 0;
+  }
+
+  /** Whether this card is known to differ. Bots do without it then. */
+  public hasChanged(name: string): boolean {
+    return this.cards.has(name);
   }
 
   /** Reads what the build has found, and logs it. Whatever is wrong with the file, the server goes on. */
@@ -48,6 +56,7 @@ export class BotRules {
       if (comparison.differences !== undefined) {
         differences.set(0);
         this.changed(...comparison.differences);
+        this.cards = new Set(comparison.cards);
         rewritten.set(comparison.rewritten?.length ?? 0);
         comparison.rewritten?.forEach((one) => console.log('bot:', one));
         return;
@@ -72,6 +81,7 @@ export class BotRules {
 
   public resetForTesting(): void {
     this.found.clear();
+    this.cards = new Set();
     differences.set(-1);
     rewritten.set(0);
   }

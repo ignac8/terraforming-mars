@@ -15,7 +15,8 @@ The code here has the same licence as the rest of the repository, see `LICENSE`.
 image does the same with `npm run bot:check`, for 5 minutes at most (`BOT_CHECK_MINUTES`), and writes what differs to `build/bot-rules.json`. The
 server reads that when it starts. Bots can still play, but the form for a new game warns that they may play badly in places, the log says what
 differs, and `bot_rules_differences` in the metrics is more than 0 (-1: not compared). A bot that meets something unknown in a running game does the
-same. A card of which only the code has changed, not what it declares, is just a line in the log and counted in `bot_cards_rewritten`.
+same. Bots do without what differs: cards that the build has named or that are new are left out of all that a bot is told, as if nobody could
+see them, and in a turn a bot leaves out whatever its own rules say in another way than the game. A card of which only the code has changed, not what it declares, is just a line in the log and counted in `bot_cards_rewritten`.
 
 What to do:
 

@@ -23,7 +23,8 @@ import {Payment} from '@/common/inputs/Payment';
 import {Phase} from '@/common/Phase';
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
 import {SpaceId} from '@/common/Types';
-import {cast} from '@/common/utils/utils';
+import {cast, sum} from '@/common/utils/utils';
+import {BotRules} from './BotRules';
 
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
@@ -48,6 +49,8 @@ function unknown(input: PlayerInput): never {
  * The language of the Rust bot: a game as the seat of a bot sees it, what it is asked, and answers.
  *
  * Nothing that people in that seat couldn't see is put into words. Hidden piles are only counted.
+ *
+ * Cards that the Rust bot doesn't have, or has in another way than the game, are left out, as if nobody could see them.
  */
 export class BotWords {
   private readonly numbers: ReadonlyMap<string, number>;
@@ -65,14 +68,66 @@ export class BotWords {
     return id;
   }
 
+  /** Whether the Rust bot has the same card as the game. */
+  private knows(card: Named): boolean {
+    const name = printedCardName(card.name as CardName);
+    return this.numbers.has(name) && !BotRules.INSTANCE.hasChanged(name);
+  }
+
   /** The numbers of these cards. */
   public ids(cards: ReadonlyArray<Named>): string {
-    return cards.map((card) => this.id(card)).join(',');
+    return cards.filter((card) => this.knows(card)).map((card) => this.id(card)).join(',');
   }
 
   /** Each number once: in a tournament two players can have the same corporation, and an answer takes the first. */
   private sortedIds(cards: ReadonlyArray<Named>): string {
-    return Array.from(new Set(cards.map((card) => this.id(card)))).sort((a, b) => a - b).join(',');
+    return BotWords.sorted(this.ids(cards));
+  }
+
+  private static sorted(ids: string): string {
+    return Array.from(new Set(ids.split(','))).sort((a, b) => Number(a) - Number(b)).join(',');
+  }
+
+  private hasNumber(card: Named, number: number): boolean {
+    return this.numbers.get(printedCardName(card.name as CardName)) === number;
+  }
+
+  /** The number of `card`, or `-` for none. */
+  private idOrNone(name: CardName | undefined): string {
+    return name === undefined ? '-' : this.ids([{name}]) || '-';
+  }
+
+  /** The corporations of these that the bot can choose from, as many as before. All, if it knows none of them. */
+  private corporations(cards: ReadonlyArray<Named>): string {
+    const known = cards.filter((card) => this.knows(card));
+    return cards.map((card, i) => this.id(known.length === 0 ? card : known[Math.min(i, known.length - 1)])).join(',');
+  }
+
+  /** How many cards that the Rust bot doesn't have are somewhere where `player` can't see them. */
+  private hiddenForeign(player: IPlayer): number {
+    const {players, phase, projectDeck: {drawPile, discardPile}} = player.game;
+    const elsewhere = players.flatMap((one) => {
+      const input = one.getWaitingFor();
+      const offered = input instanceof SelectCard ? input.cards : [];
+      if (one === player) {
+        // The Rust bot takes a card that it doesn't know for another one when the seat draws some to choose from
+        return phase === Phase.ACTION ? offered : [];
+      }
+      const dealt = one.playedCards.corporations().length === 0 ? one.dealtProjectCards : [];
+      return [...one.cardsInHand, ...one.draftedCards, ...one.draftHand, ...offered, ...dealt];
+    });
+    const hidden = new Set([...drawPile, ...discardPile, ...elsewhere].map((card) => printedCardName(card.name)));
+    // Cards to choose from can be in play or in the hand too
+    [...player.cardsInHand, ...players.flatMap((one) => one.playedCards.asArray())].forEach((card) => hidden.delete(printedCardName(card.name)));
+    return Array.from(hidden).filter((name) => !this.numbers.has(name)).length;
+  }
+
+  /** The points of `one` on the board and from cards that the Rust bot knows. */
+  private points(one: IPlayer): number {
+    const points = one.getVictoryPoints();
+    const unknown = points.detailsCards.filter((card) => !this.knows({name: card.cardName}));
+    // Without what a slow player loses to the clock: Rust has the rules of the board only
+    return points.total + escapeVelocityPenalty(one) - sum(unknown.map((card) => card.victoryPoint));
   }
 
   private static spaceNumber(id: SpaceId): number {
@@ -97,6 +152,7 @@ export class BotWords {
   public state(player: IPlayer): string {
     const {game} = player;
     const {players, board} = game;
+    const deck = game.projectDeck.drawPile.length - this.hiddenForeign(player);
     const seat = (one: IPlayer) => players.indexOf(one);
     const seats = (is: (one: IPlayer) => boolean) => players.map((one) => flag(is(one))).join('');
     const passed = game.getPassedPlayers();
@@ -104,7 +160,7 @@ export class BotWords {
       BotWords.spaceNumber(space.id),
       space.tile?.tileType ?? '-',
       space.player === undefined ? '-' : seat(space.player),
-      space.tile?.card === undefined ? '-' : this.id({name: space.tile.card}),
+      this.idOrNone(space.tile?.card),
     ].join(':'));
     return [
       `phase=${game.phase}`,
@@ -118,8 +174,8 @@ export class BotWords {
       `draft=${game.draftRound},${game.initialDraftIteration}`,
       `milestones=${game.claimedMilestones.map((one) => `${game.milestones.findIndex((milestone) => milestone.name === one.milestone.name)}:${seat(one.player)}`)}`,
       `awards=${game.fundedAwards.map((one) => `${game.awards.findIndex((award) => award.name === one.award.name)}:${seat(one.player)}`)}`,
-      `deck=${game.projectDeck.drawPile.length}`,
-      `discards=${game.researchSnapshot?.discardPileSize ?? game.projectDeck.discardPile.length}`,
+      `deck=${Math.max(0, deck)}`,
+      `discards=${(game.researchSnapshot?.discardPileSize ?? game.projectDeck.discardPile.length) + Math.min(0, deck)}`,
       `tiles=${tiles.join(';')}`,
       ...players.flatMap((one, p) => this.seat(one, player).map((field) => `${p}.${field}`)),
     ].join(' ');
@@ -139,7 +195,7 @@ export class BotWords {
     const own = one === viewer;
     const before = own ? undefined : game.researchSnapshot?.players.get(one.id);
     const corporation = one.playedCards.corporations()[0];
-    const table = one.playedCards.asArray().filter((card) => card !== corporation);
+    const table = one.playedCards.asArray().filter((card) => card !== corporation && this.knows(card));
     const choosing = game.generation === 1 && game.phase === Phase.RESEARCH && corporation === undefined;
     // Bots tell each other which corporation they have picked, so that they pick different ones. People keep it to themselves.
     const picked = own || one.isBot ? one.pickedCorporationCard : undefined;
@@ -154,16 +210,15 @@ export class BotWords {
       `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
       `corporation=${corporation === undefined ? '-' : this.played(corporation)}`,
-      `offered=${corporation === undefined ? pile(one.dealtCorporationCards) : ''}`,
+      `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : pile(one.dealtCorporationCards)}`,
       `picked=${picked === undefined ? '-' : this.id(picked)}`,
-      `last=${one.lastCardPlayed === undefined ? '-' : this.id({name: one.lastCardPlayed})}`,
+      `last=${this.idOrNone(one.lastCardPlayed)}`,
       `actions=${one.actionsTakenThisRound},${one.pendingInitialActions.length}`,
       `hand=${before === undefined ? pile(one.cardsInHand) : `#${before.cards}`}`,
       `table=${table.map((card) => this.played(card)).join(',')}`,
       `drafted=${pile(choosing && one.pickedCorporationCard === undefined ? one.dealtProjectCards : one.draftedCards)}`,
       `pack=${pile(one.draftHand)}`,
-      // Without what a slow player loses to the clock: Rust has the rules of the board only
-      `points=${one.getVictoryPoints().total + escapeVelocityPenalty(one)}`,
+      `points=${this.points(one)}`,
     ];
   }
 
@@ -179,7 +234,8 @@ export class BotWords {
     const {game} = player;
     if (input instanceof SelectInitialCards) {
       const {corp, project} = BotWords.dealt(input);
-      return `start ${this.sortedIds(corp.cards)} ${this.sortedIds(project.cards)} offer ${this.ids(corp.cards)}`;
+      const corporations = this.corporations(corp.cards);
+      return `start ${BotWords.sorted(corporations)} ${this.sortedIds(project.cards)} offer ${corporations}`;
     }
     if (input instanceof SelectCard) {
       const kind = input.optional ? 'again' :
@@ -216,7 +272,8 @@ export class BotWords {
   }
 
   private cards(kind: string, input: SelectCard<ICard>): string {
-    return `${kind}[${input.config.min},${input.config.max}]${this.sortedIds(BotWords.enabled(input))}`;
+    const cards = BotWords.enabled(input).filter((card) => this.knows(card));
+    return `${kind}[${input.config.min},${Math.max(input.config.min, Math.min(input.config.max, cards.length))}]${this.sortedIds(cards)}`;
   }
 
   private simple(player: IPlayer, input: PlayerInput): string {
@@ -285,7 +342,7 @@ export class BotWords {
 
   private menu(player: IPlayer, input: OrOptions): string {
     const {game} = player;
-    return 'menu ' + input.options.map((option) => {
+    return ['menu', ...input.options.flatMap((option) => {
       const entry = BotWords.entryOf(option);
       if (option instanceof OrOptions) {
         const place = entry === 'claim' ? BotWords.milestone : BotWords.award;
@@ -298,14 +355,22 @@ export class BotWords {
         return `${entry}=${option.cards.map((card, i) => option.config?.enabled?.[i] ? card.getAdjustedCost(player) : 'x').join(',')}`;
       }
       if (option instanceof SelectProjectCardToPlay) {
-        const costs = option.cards.map((card, i) => ({id: this.id(card), cost: option.config?.enabled?.[i] ? player.getCardCost(card) : 'x'}));
-        return `${entry}=${costs.sort((a, b) => a.id - b.id).map((one) => `${one.id}:${one.cost}`).join(',')}`;
+        const costs = option.cards.map((card, i) => ({card, cost: option.config?.enabled?.[i] ? player.getCardCost(card) : 'x'})).filter((one) => this.knows(one.card));
+        return `${entry}=${costs.sort((a, b) => this.id(a.card) - this.id(b.card)).map((one) => `${this.id(one.card)}:${one.cost}`).join(',')}`;
       }
       if (option instanceof SelectCard) {
-        return `${entry}=${entry === 'sell' ? option.cards.length : this.sortedIds(option.cards)}`;
+        const known = option.cards.filter((card) => this.knows(card));
+        return known.length === 0 ? [] : `${entry}=${entry === 'sell' ? known.length : this.sortedIds(known)}`;
       }
       return entry;
-    }).join(' ');
+    })].join(' ');
+  }
+
+  /** What the Rust bot has found to be different, and does without in this turn. */
+  public difference(text: string): string {
+    const [entry, number] = text.split(' ');
+    const isCard = entry === 'play' || entry === 'action';
+    return `in a game: ${entry} ${isCard ? Array.from(this.numbers.keys())[Number(number)] : number ?? ''}`.trim();
   }
 
   /** Turns an answer in words into the response that the game expects to `input`. */
@@ -354,7 +419,7 @@ export class BotWords {
       return {type: 'projectCard', card: option.cards[numbers[0]].name, payment: BotWords.payment(numbers.slice(1))};
     }
     if (option instanceof SelectProjectCardToPlay) {
-      const card = option.cards.find((one) => this.id(one) === numbers[0]);
+      const card = option.cards.find((one) => this.hasNumber(one, numbers[0]));
       return {type: 'projectCard', card: card?.name ?? unknown(option), payment: BotWords.payment(numbers.slice(1))};
     }
     return option instanceof SelectCard ? this.chosen(option, numbers) : this.detail(game, option, numbers[0]);
@@ -375,7 +440,7 @@ export class BotWords {
   }
 
   private chosen(input: SelectCard<ICard>, numbers: ReadonlyArray<number>): InputResponse {
-    return {type: 'card', cards: numbers.map((number) => (input.cards.find((card) => this.id(card) === number) ?? unknown(input)).name)};
+    return {type: 'card', cards: numbers.map((number) => (input.cards.find((card) => this.hasNumber(card, number)) ?? unknown(input)).name)};
   }
 
   private static space(number: number): InputResponse {

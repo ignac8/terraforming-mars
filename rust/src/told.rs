@@ -4,9 +4,9 @@
 //! an influence. A question in the middle of an effect can't be read from a state: then the last whole question before it is read, and the
 //! answers since then are given again. Every state on the way is still the one that the site tells, only what waits is taken from here.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use crate::ahead::seat::drawn_cards;
+use crate::ahead::seat::{drawn_cards, drawn_in};
 use crate::ahead::{Seat, Sight};
 use crate::data::*;
 use crate::def::*;
@@ -133,11 +133,18 @@ impl<'a> Told<'a> {
 
     /// The game with everything that waits. Its words are the same as those of the site, or this is an error.
     pub fn game(&self) -> Result<Game, String> {
+        let (game, differences) = self.game_apart_from()?;
+        if differences.is_empty() { Ok(game) } else { Err(differences.join(", ")) }
+    }
+
+    /// As `game`, but parts of a turn that the site has in another way are only left out. They are the second value, in words.
+    pub fn game_apart_from(&self) -> Result<(Game, Vec<String>), String> {
         let p = self.seat;
         let mut game: Option<Game> = None;
+        let mut differences = Vec::new();
         for (i, step) in self.steps.iter().enumerate() {
             let answer = if i == 0 { None } else { Some(self.steps[i - 1].answer.and_then(parse_answer).ok_or("no answer between two questions")?) };
-            let now = match (game, answer) {
+            let mut now = match (game, answer) {
                 (Some(_), Some(Answer::Start { .. })) => {
                     let mut now = self.read(step, CardSet::EMPTY)?;
                     now.wait_for_start(p)?;
@@ -148,6 +155,7 @@ impl<'a> Told<'a> {
                     why("an answer that the site took", then.answer(p, &answer))?;
                     let mut now = self.read(step, waiting_cards(&then, p))?;
                     now.wait_like(p, &then)?;
+                    now.barred = then.barred;
                     now
                 }
                 _ => {
@@ -156,10 +164,12 @@ impl<'a> Told<'a> {
                     now
                 }
             };
-            now.compare(p, step)?;
+            differences.extend(now.compare(p, step)?);
             game = Some(now);
         }
-        game.ok_or("nothing asked".into())
+        differences.sort();
+        differences.dedup();
+        game.map(|game| (game, differences)).ok_or("nothing asked".into())
     }
 
     /// What the seat remembers at this question, to be kept for the next one.
@@ -506,15 +516,102 @@ impl Game {
         (self.deck_start, self.deck_end) = (0, deck.len() as u8);
     }
 
-    /// Whether the words of this state and its question are those of the site.
-    fn compare(&self, p: P, step: &Step) -> Result<(), String> {
+    /// Compares the words of this state and its question with those of the site.
+    ///
+    /// The bot can do without some of it. That is left out from now on and returned in words, all else is an error.
+    fn compare(&mut self, p: P, step: &Step) -> Result<Vec<String>, String> {
+        let mut differences = Vec::new();
         let ours = self.describe(Some(p));
         if ours != step.state {
-            return Err(difference(step.state, &ours));
+            let apart = |(a, b): &(&str, &str)| a != b && !is_points(a);
+            if ours.split(' ').count() != step.state.split(' ').count() || step.state.split(' ').zip(ours.split(' ')).any(|pair| apart(&pair)) {
+                return Err(difference(step.state, &ours));
+            }
+            differences.push("points".into());
         }
         let ours = self.describe_question(p).unwrap_or_default();
-        if ours != step.question { Err(format!("question: {}", difference(step.question, &ours))) } else { Ok(()) }
+        if ours != step.question {
+            match self.waiting[p] {
+                Waiting::Menu => differences.extend(self.bar(step.question, &ours)?),
+                Waiting::Question(place) => {
+                    // The site leaves out cards that the bot doesn't know, but some other card is here in their place
+                    let mut question = self.questions[place as usize];
+                    let there: CardSet = match question.ask {
+                        Ask::Cards => step.offer.iter().copied().collect(),
+                        _ => self.cards(Zone::Hand, p).chain(self.players.iter().flat_map(|player| player.played.iter())).collect(),
+                    };
+                    question.cards = question.cards.iter().filter(|&card| there.has(card)).collect();
+                    if question.ask == Ask::Cards {
+                        question.most = question.most.min(question.cards.len() as u16);
+                        if let Some(drawn) = drawn_in(&mut question.reaction) {
+                            let mut known = Drawn { cards: [Card::NONE; 4], count: 0 };
+                            for card in drawn.iter().filter(|&card| there.has(card)) {
+                                known.cards[known.count as usize] = card;
+                                known.count += 1;
+                            }
+                            *drawn = known;
+                        }
+                    }
+                    self.questions[place as usize] = question;
+                    if self.describe_question(p).unwrap_or_default() != step.question {
+                        return Err(format!("question: {}", difference(step.question, &ours)));
+                    }
+                    differences.push("cards".into());
+                }
+                _ => return Err(format!("question: {}", difference(step.question, &ours))),
+            }
+        }
+        Ok(differences)
     }
+
+    /// Leaves out what differs between the menu of the site and ours, and returns it in words.
+    fn bar(&mut self, site: &str, ours: &str) -> Result<Vec<String>, String> {
+        let entries = |menu| -> BTreeMap<_, _> { str::split(menu, ' ').map(|entry| entry.split_once('=').unwrap_or((entry, ""))).collect() };
+        let (theirs, own) = (entries(site), entries(ours));
+        let names: BTreeSet<&str> = theirs.keys().chain(own.keys()).copied().collect();
+        let mut differences = Vec::new();
+        for name in names.into_iter().filter(|name| theirs.get(name) != own.get(name)) {
+            let [a, b] = [&theirs, &own].map(|entries| entries.get(name).map_or(Vec::new(), |list| list.split(',').collect()));
+            // Cards and what they cost, `x` if they can't be played now
+            let mut cards = || -> Option<CardSet> {
+                let [a, b] = [&a, &b].map(|list| list.iter().filter(|one| !one.is_empty() && !one.ends_with(":x")).collect::<BTreeSet<_>>());
+                let numbers = a.symmetric_difference(&b).map(|one| one.split(':').next()?.parse().ok().map(Card));
+                let cards = numbers.collect::<Option<CardSet>>()?;
+                differences.extend(cards.iter().map(|card| format!("{name} {}", card.0)));
+                Some(cards)
+            };
+            // Milestones and awards by their places
+            let places =
+                || a.iter().chain(&b).filter(|one| a.contains(one) != b.contains(one)).filter_map(|one| one.parse::<u8>().ok()).fold(0, |sum, i| sum | 1 << i);
+            let barred = &mut self.barred;
+            match name {
+                "play" => barred.cards = cards().ok_or("no list of cards")?,
+                "action" => barred.actions = cards().ok_or("no list of actions")?,
+                "project" if a.len() == b.len() => {
+                    let apart = (0..a.len()).filter(|&i| a[i] != b[i]);
+                    apart.for_each(|i| {
+                        barred.projects |= 1 << i;
+                        differences.push(format!("project {i}"));
+                    });
+                    continue;
+                }
+                "claim" => barred.milestones = places(),
+                "award" => barred.awards = places(),
+                "greenery" => barred.greenery = true,
+                "heat" => barred.heat = true,
+                _ => return Err(format!("question: {}", difference(site, ours))),
+            }
+            if !matches!(name, "play" | "action") {
+                differences.push(name.into());
+            }
+        }
+        Ok(differences)
+    }
+}
+
+/// Whether a word of a state tells how many points a player has.
+fn is_points(word: &str) -> bool {
+    word.contains(".points=")
 }
 
 /// The first word that differs.

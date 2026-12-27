@@ -58,7 +58,7 @@ pub(super) fn owners(g: &Game) -> [Option<P>; QUESTIONS] {
     owners
 }
 
-pub(super) fn drawn_in(reaction: &mut Reaction) -> Option<&mut Drawn> {
+pub(crate) fn drawn_in(reaction: &mut Reaction) -> Option<&mut Drawn> {
     match reaction {
         Reaction::Choose(drawn, _) | Reaction::Research(drawn) => Some(drawn),
         Reaction::Pay(Then::Keep(drawn, _)) => Some(drawn),

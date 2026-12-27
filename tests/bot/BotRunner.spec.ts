@@ -1,10 +1,15 @@
 import {expect} from 'chai';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
 import {BotRules} from '@/server/bot/BotRules';
 import {botRunner} from '@/server/bot/BotRunner';
 import {RustBot} from '@/server/bot/RustBot';
 import {Thinking} from '@/server/bot/Thinking';
 import {fallbackAnswer, passAnswer} from '@/server/bot/fallbackAnswer';
 import {GameLoader} from '@/server/database/GameLoader';
+import {Pets} from '@/server/cards/base/Pets';
+import {Sponsors} from '@/server/cards/base/Sponsors';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
@@ -343,25 +348,41 @@ describe('BotRunner', () => {
     }).timeout(10000);
   }
 
-  it('the game goes on when a card has changed that Rust knows as it was', async () => {
-    const errors: Array<unknown> = [];
-    console.error = (...args) => errors.push(String(args[2]));
-    const [game, person, [bot]] = await newGame(2, {draftVariant: false});
-    while (game.phase !== Phase.ACTION) {
-      await answer(person);
-      await runBots();
-    }
-    bot.cardsInHand.forEach((card) => Object.defineProperty(card, 'cost', {value: 0}));
-    const {generation} = game;
+  for (const run of [
+    {what: 'costs less than the bots know', change: {cost: 1}, isFound: false},
+    {what: 'is known from the build to differ', change: {cost: 1}, isFound: true},
+    {what: 'is new', change: {name: 'New Card'}, isFound: false},
+  ] as const) {
+    it('bots play on without a card that ' + run.what, async () => {
+      const [game, person, [bot]] = await newGame(2, {draftVariant: false});
+      while (game.phase !== Phase.ACTION) {
+        await answer(person);
+        await runBots();
+      }
+      const errors: Array<string> = [];
+      console.error = (...args) => errors.push(args.join(' '));
+      if (run.isFound) {
+        const file = join(mkdtempSync(join(tmpdir(), 'rules-')), 'rules.json');
+        writeFileSync(file, JSON.stringify({differences: ['Pets: costs 1'], cards: [CardName.PETS]}));
+        BotRules.INSTANCE.read(file);
+        rmSync(dirname(file), {recursive: true});
+      }
+      const card = new Pets();
+      Object.entries(run.change).forEach(([name, value]) => Object.defineProperty(card, name, {value}));
+      bot.cardsInHand = [card, new Sponsors()];
+      bot.megaCredits = 60;
+      const {generation} = game;
 
-    while (game.generation === generation) {
-      await answer(person);
-      await runBots();
-    }
+      while (game.generation < generation + 2) {
+        await answer(person);
+        await runBots();
+      }
 
-    expect(errors.join()).contains('Error: question: the game has play=');
-    expect(BotRules.INSTANCE.haveChanged).is.true;
-  });
+      expect(errors.filter((error) => error.includes(' answer '))).is.empty;
+      expect(bot.playedCards.has(CardName.SPONSORS)).is.true;
+      expect(bot.playedCards.asArray()).does.not.contain(card);
+    });
+  }
 
   for (const run of [
     {thinking: 0, expected: 1000},

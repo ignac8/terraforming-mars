@@ -235,6 +235,24 @@ pub struct Game {
     pub questions: [Question; QUESTIONS],
     /// Bits of places in `questions` that are taken.
     pub questions_taken: u8,
+    /// What the rules here don't know right, so nobody does it.
+    pub barred: Barred,
+}
+
+/// Parts of a turn that are left out.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub struct Barred {
+    /// Cards that aren't played.
+    pub cards: CardSet,
+    /// Cards whose action isn't used.
+    pub actions: CardSet,
+    /// Bits by the place in `data::STANDARD_PROJECTS`.
+    pub projects: u8,
+    /// Bits by the place on the board.
+    pub milestones: u8,
+    pub awards: u8,
+    pub greenery: bool,
+    pub heat: bool,
 }
 
 impl Player {
@@ -310,6 +328,7 @@ impl Game {
             jobs_count: 0,
             questions: [Question::NONE; QUESTIONS],
             questions_taken: 0,
+            barred: Barred::default(),
         }
     }
 
