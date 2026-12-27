@@ -174,8 +174,8 @@ describe('MarsBotDraft', () => {
 
     const messages = game.gameLog.map(formatMessage);
     // The first pick is made as the draft starts, before the log is cleared.
-    expect(messages.filter((message) => message.startsWith('MarsBot drafts '))).has.length(3);
-    expect(messages).to.include(`MarsBot discards ${game.projectDeck.discardPile.at(-1)!.name} after the draft`);
+    expect(messages.filter((message) => message.startsWith(`${marsBot.player.color} drafts `))).has.length(3);
+    expect(messages).to.include(`${marsBot.player.color} discards ${game.projectDeck.discardPile.at(-1)!.name} after the draft`);
   });
 
   it("keeps MarsBot's picks hidden without a draft priority", () => {
@@ -183,7 +183,7 @@ describe('MarsBotDraft', () => {
 
     draft();
 
-    expect(game.gameLog.map(formatMessage).filter((message) => message.startsWith('MarsBot drafts '))).is.empty;
+    expect(game.gameLog.map(formatMessage).filter((message) => message.startsWith(`${marsBot.player.color} drafts `))).is.empty;
   });
 
   it('keeps all 4 cards when the draft priority protects them all', () => {
