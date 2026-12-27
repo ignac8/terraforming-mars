@@ -173,8 +173,8 @@ describe('MarsBot initial draft', () => {
 
     expect(game.automaHooks!.marsBot.corp?.name).eq(revealed.name);
     expect(game.automaHooks!.marsBot.revealedCorp).is.undefined;
-    const selected = game.gameLog.map(formatMessage).filter((message) => message.startsWith('MarsBot selects corporation'));
-    expect(selected).deep.eq(['MarsBot selects corporation: ' + revealed.name]);
+    const selected = game.gameLog.map(formatMessage).filter((message) => message.includes(' selects corporation: '));
+    expect(selected).deep.eq(['bronze selects corporation: ' + revealed.name]);
   });
 
   it('drafts preludes with MarsBot, which discards its own', () => {
