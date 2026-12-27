@@ -2,9 +2,6 @@ import {DifficultyLevel, TrackAction, CubeType} from '../automa/AutomaTypes';
 import {Tag} from '../cards/Tag';
 import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
-import {Color} from '../Color';
-import {VictoryPointsBreakdown} from '../game/VictoryPointsBreakdown';
-import {GlobalParameter} from '../GlobalParameter';
 
 export type MarsBotTrackModel = {
   tags: ReadonlyArray<Tag>;
@@ -12,23 +9,17 @@ export type MarsBotTrackModel = {
   layout?: ReadonlyArray<TrackAction | undefined>;
 };
 
+/** What MarsBot has beyond the `PublicPlayerModel` that holds it. */
 export type MarsBotModel = {
-  name: string;
-  color: Color;
   difficulty: DifficultyLevel;
   tracks: ReadonlyArray<MarsBotTrackModel>;
-  terraformRating: number;
-  megacredits: number;
   actionDeckSize: number;
   bonusDeckSize: number;
-  vpBreakdown: VictoryPointsBreakdown;
   instantWin: boolean;
   corpName?: CardName;
   corpDescription?: string;
   trackCubes?: ReadonlyArray<{trackIndex: number, position: number, cubeType: CubeType}>;
   mcPerVP?: number;
-  globalParameterSteps: Record<GlobalParameter, number>;
-  vpByGeneration: ReadonlyArray<number>;
   /** The resources in the Colonies Shipping Board's storage areas (rulebook C, p.5). Undefined without any. */
   shippingBoard?: Partial<Record<ColonyName, number>>;
 };
