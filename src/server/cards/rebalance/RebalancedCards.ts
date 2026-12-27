@@ -92,7 +92,6 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.EARTH_OFFICE_REBALANCED, level: 3, Factory: EarthOfficeRebalanced},
   {name: CardName.NATURAL_PRESERVE_REBALANCED, level: 3, cost: 11},
   {name: CardName.IMPORT_OF_ADVANCED_GHG_REBALANCED, level: 3, cost: 7},
-  {name: CardName.LAVA_FLOWS_REBALANCED, level: 3, cost: 16},
 ];
 
 /** Cards that are no longer rebalanced. Games that were dealt one still have to load. */

@@ -1210,5 +1210,4 @@ export enum CardName {
   EARTH_OFFICE_REBALANCED = 'Earth Office:rebalanced',
   NATURAL_PRESERVE_REBALANCED = 'Natural Preserve:rebalanced',
   IMPORT_OF_ADVANCED_GHG_REBALANCED = 'Import of Advanced GHG:rebalanced',
-  LAVA_FLOWS_REBALANCED = 'Lava Flows:rebalanced',
 }

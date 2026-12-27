@@ -11,7 +11,7 @@ pub struct Extra {
 }
 
 /// By the rows of `data::DEFS`.
-pub static EXTRAS: [Extra; 303] = [
+pub static EXTRAS: [Extra; 302] = [
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology
     Extra { tags: &[6], play: &[], action: &[] }, // Adapted Lichen
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems
@@ -314,7 +314,6 @@ pub static EXTRAS: [Extra; 303] = [
     Extra { tags: &[4], play: &[], action: &[] }, // Earth Office:rebalanced
     Extra { tags: &[2, 0], play: &[], action: &[] }, // Natural Preserve:rebalanced
     Extra { tags: &[4, 1], play: &[], action: &[] }, // Import of Advanced GHG:rebalanced
-    Extra { tags: &[], play: &[], action: &[] }, // Lava Flows:rebalanced
 ];
 
 /// What each space gives, in the order of the game's lists.
