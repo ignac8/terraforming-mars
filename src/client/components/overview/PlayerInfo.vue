@@ -3,7 +3,7 @@
     <div class="player-status-and-res">
       <div class="player-status">
         <div class="player-info-details">
-          <div class="player-info-name" @click="togglePlayerDetails">
+          <div class="player-info-name" :class="{'player-info-name--long': hasTranslatedComputerMark(player.name)}" @click="togglePlayerDetails">
             {{ playerSymbol + player.name }}
             <a v-if="discordProfileUrl !== undefined" class="player-info-discord" :href="discordProfileUrl" target="_blank" :title="$t('Discord profile')" @click.stop>
               <DiscordLogo class="player-info-discord-logo" />
@@ -62,6 +62,7 @@ import {Phase} from '@/common/Phase';
 import {ActionLabel} from './ActionLabel';
 import {playerSymbol} from '@/client/utils/playerSymbol';
 import {escapeVelocityAllowanceMs} from '@/client/utils/escapeVelocityClock';
+import {hasTranslatedComputerMark} from '@/client/utils/incognitoNames';
 import DiscordLogo from '@/client/components/auth/DiscordLogo.vue';
 
 export default defineComponent({
@@ -145,6 +146,7 @@ export default defineComponent({
     },
   },
   methods: {
+    hasTranslatedComputerMark,
     isPinned(playerIndex: number): boolean {
       return vueRoot(this).getVisibilityState('pinned_player_' + playerIndex);
     },

@@ -12,6 +12,7 @@ import {asComplete} from '../utils/models';
 describe('PlayerInfo', () => {
   it('Played card count test', () => {
     const thisPlayer: RecursivePartial<PublicPlayerModel> = {
+      name: 'Anna',
       color: 'blue',
       tableau: [
         {name: CardName.HELION},
@@ -57,6 +58,7 @@ describe('PlayerInfo', () => {
 
   it('gives the status box the time the player may use before the Escape Velocity penalty, which grows with every action', () => {
     const thisPlayer: RecursivePartial<PublicPlayerModel> = {
+      name: 'Anna',
       color: 'blue',
       tableau: [],
       timer: fakeTimerModel(),
@@ -103,6 +105,7 @@ describe('PlayerInfo', () => {
   ] as const) {
     it('Discord profile link ' + JSON.stringify(run), () => {
       const thisPlayer: RecursivePartial<PublicPlayerModel> = {
+        name: 'Anna',
         color: 'blue',
         discordId: run.discordId,
         tableau: [],

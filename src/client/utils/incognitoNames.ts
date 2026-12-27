@@ -11,10 +11,19 @@ const FAKE_NAMES: ReadonlyMap<string, PlayerColor> = new Map(PLAYER_COLORS.map((
 /** What the names of computer players end with. Older games have the second one. */
 const COMPUTER_MARKS = [COMPUTER_PLAYER_MARK, ' (bot)'];
 
+function translatedMark(): string {
+  return ` (${translateText('computer')})`;
+}
+
 /** Returns `name` with the mark of a computer player, if it has one, in the language of the viewer. */
 export function translateComputerMark(name: string): string {
   const mark = COMPUTER_MARKS.find((mark) => name.endsWith(mark));
-  return mark === undefined ? name : `${name.slice(0, -mark.length)} (${translateText('computer')})`;
+  return mark === undefined ? name : name.slice(0, -mark.length) + translatedMark();
+}
+
+/** Whether `name` ends with what `translateComputerMark` puts there. */
+export function hasTranslatedComputerMark(name: string): boolean {
+  return name.endsWith(translatedMark());
 }
 
 /**
