@@ -21,7 +21,7 @@
       :turmoil="game.turmoil"
       :moonData="game.moon"
       :gameOptions="game.gameOptions"
-      :playerNumber="playerView.players.length"
+      :playerNumber="humanPlayers.length"
       :lastSoloGeneration="game.lastSoloGeneration"
       :deckSize="game.deckSize"
       :discardPileSize="game.discardPileSize"
@@ -132,7 +132,7 @@
       <a name="colonies" class="player-home-anchor hotkey-target"></a>
       <DynamicTitle title="Colonies" :color="thisPlayer.color" />
       <div class="colonies-fleets-cont">
-        <div class="colonies-player-fleets" v-for="colonyPlayer in playerView.players" :key="colonyPlayer.color">
+        <div class="colonies-player-fleets" v-for="colonyPlayer in humanPlayers" :key="colonyPlayer.color">
           <div :class="'colonies-fleet colonies-fleet-'+ colonyPlayer.color" v-for="idx in getFleetsCountRange(colonyPlayer)" :key="idx"></div>
         </div>
       </div>
@@ -181,6 +181,7 @@ import {CardModel} from '@/common/models/CardModel';
 import {getCardOrThrow} from '../cards/ClientCardManifest';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
+import {humanPlayers} from '@/client/utils/modelUtils';
 
 type PlayerHomeModel = {
   showHand: boolean;
@@ -239,6 +240,9 @@ export default defineComponent({
     },
     game(): GameModel {
       return this.playerView.game;
+    },
+    humanPlayers(): Array<PublicPlayerModel> {
+      return humanPlayers(this.playerView.players);
     },
     CardType(): typeof CardType {
       return CardType;
@@ -304,7 +308,7 @@ export default defineComponent({
   },
   methods: {
     isPlayerActing(playerView: PlayerViewModel) : boolean {
-      return playerView.players.length > 1 && playerView.waitingFor !== undefined && !playerView.waitingFor.optional;
+      return this.humanPlayers.length > 1 && playerView.waitingFor !== undefined && !playerView.waitingFor.optional;
     },
     getFleetsCountRange(player: PublicPlayerModel): Array<number> {
       const fleetsRange = [];
