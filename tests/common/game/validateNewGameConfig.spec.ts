@@ -299,6 +299,22 @@ describe('validateNewGameConfig', () => {
     expect(validate({randomMA: RandomMAOptionType.MANUAL, customMA: {...customMA, awards: ['Banker']}}).invalidCustomMA).eq('You must have between 3 and 8 custom awards');
   });
 
+  for (const run of [
+    {automa: false, expected: {invalidCustomMA: '', milestonesMissingExpansions: false}},
+    {automa: true, expected: {invalidCustomMA: 'You must have between 3 and 8 custom awards', milestonesMissingExpansions: true}},
+  ] as const) {
+    it('checks the hand-picked milestones and awards of a one-player game against MarsBot ' + JSON.stringify(run), () => {
+      const customMA = {milestones: ['Terraformer', 'Gardener', 'Builder'], awards: ['Banker']} as const;
+
+      const errors = validate({players: newGameConfig().players.slice(0, 1), automa: run.automa, randomMA: RandomMAOptionType.MANUAL, customMA});
+
+      expect({
+        invalidCustomMA: errors.invalidCustomMA,
+        milestonesMissingExpansions: errors.milestonesMissingExpansions,
+      }).deep.eq(run.expected);
+    });
+  }
+
   it('milestones and awards missing expansions', () => {
     const customMA = {
       milestones: ['Terraformer', 'Gardener', 'Builder', 'Mayor', 'Planner'],
