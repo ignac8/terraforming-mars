@@ -851,7 +851,8 @@ describe('CreateGameForm', () => {
     const restored = shallowMount(CreateGameForm, {...globalConfig});
     await restored.vm.$nextTick();
     for (const form of [wrapper, restored]) {
-      await form.findAll('[data-test=bot]')[1].setValue(false);
+      // The seats have been shuffled
+      await form.findAll<HTMLInputElement>('[data-test=bot]').find((box) => box.element.checked)?.setValue(false);
       expect(form.find<HTMLInputElement>('#escapevelocity-checkbox').element.checked).is.true;
       expect((await form.vm.serializeSettings())?.escapeVelocity?.thresholdMinutes).eq(35);
     }
