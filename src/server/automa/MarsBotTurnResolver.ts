@@ -294,7 +294,7 @@ export class MarsBotTurnResolver {
     const {expansions} = game.gameOptions;
     if (expansions.colonies && !expansions.venus && game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
       this.marsBot.addFloaters(count);
-      game.log('MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
+      game.log('${0} gains ${1}:cr:floater: in Titan storage', (b) => b.player(this.marsBot.player).number(count));
     }
   }
 

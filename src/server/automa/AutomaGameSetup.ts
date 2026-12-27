@@ -125,6 +125,6 @@ export class AutomaGameSetup {
       MarsBotCorpTrackCubes.key(spaceTrack, 10),
       MarsBotCorpTrackCubes.key(energyTrack, 8),
     ]);
-    game.log('MarsBot: colony cubes placed on tracks');
+    game.log('${0}: colony cubes placed on tracks', (b) => b.player(marsBot.player));
   }
 }
