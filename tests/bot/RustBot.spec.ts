@@ -42,10 +42,10 @@ describe('RustBot', () => {
 
   it('a question that comes later gets threads at once', async () => {
     bot = new RustBot(3, files.slow);
-    await bot.answer({...QUESTION, ms: 300});
+    await bot.answer({...QUESTION, ms: 200});
     let isFirstDone = false;
-    const first = bot.answer({...QUESTION, ms: 1500}).then(() => isFirstDone = true);
-    await bot.answer({...QUESTION, ms: 300});
+    const first = bot.answer({...QUESTION, ms: 800}).then(() => isFirstDone = true);
+    await bot.answer({...QUESTION, ms: 200});
     expect(isFirstDone).is.false;
     await first;
   });
