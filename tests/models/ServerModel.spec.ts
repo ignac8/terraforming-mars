@@ -227,5 +227,5 @@ describe('ServerModel', () => {
         expect({total: victoryPointsBreakdown.total, vpByGeneration: victoryPointsByGeneration}).deep.eq(run.expected);
       }
     });
-  });
+  }
 });
