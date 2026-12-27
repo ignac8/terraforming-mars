@@ -8,6 +8,7 @@ import {Player} from '@/server/Player';
 import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
+import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
 import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
 import {GameOptions} from '@/server/game/GameOptions';
@@ -23,23 +24,24 @@ export class AutomaGameSetup {
     return new Player('MarsBot', 'bronze', false, 0, playerId);
   }
 
-  /**
-   * Builds MarsBot and returns the hooks that let it into `game`.
-   *
-   * `restoring` is true when a save is loaded: then the saved state replaces what a new game deals
-   * MarsBot, its delegates and its first action deck.
-   */
-  public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): AutomaGameHooks {
-    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions), restoring);
-    marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
-
-    if (!restoring) {
-      if (game.turmoil !== undefined) {
-        game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
-        game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
-      }
-      marsBot.actionDeck.buildInitialDeck();
+  /** Builds MarsBot for a new game and returns the hooks that let it into `game`. */
+  public static setup(game: IGame, marsBotPlayer: IPlayer): AutomaGameHooks {
+    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions));
+    if (game.turmoil !== undefined) {
+      game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
+      game.log('${0}: 7 delegates placed in reserve (Turmoil)', (b) => b.player(marsBotPlayer));
     }
+    marsBot.actionDeck.buildInitialDeck();
+    return AutomaGameSetup.createHooks(marsBot);
+  }
+
+  /** Loads MarsBot from a save and returns the hooks that let it into `game`. */
+  public static deserialize(d: SerializedMarsBot, game: IGame): AutomaGameHooks {
+    return AutomaGameSetup.createHooks(MarsBot.deserialize(d, game, AutomaGameSetup.getBoardData(game.gameOptions)));
+  }
+
+  private static createHooks(marsBot: MarsBot): AutomaGameHooks {
+    marsBot.player.tags = new MarsBotTags(marsBot.player, marsBot.marsBotBoard);
     return new AutomaGameHooks(marsBot);
   }
 
