@@ -26,6 +26,13 @@ export type SerializedMarsBot = {
   neuralInstanceSpaceId: SpaceId | undefined;
   shippingBoard: Partial<Record<ColonyName, number>>;
   temperatureRaises: number;
+  corpId: CardName | undefined;
+  /** The cubes the tracks have reached, by `MarsBotCorpTrackCubes.key`. */
+  triggeredCubePositions: Array<string>;
   /** The VP of MarsBot's player at the end of each generation. */
   vpByGeneration: Array<number>;
+  firstTurnCheckedGeneration: number;
+  beforeActionPhasePending: boolean;
+  /** The colony cubes the tracks haven't reached, by `MarsBotCorpTrackCubes.key`. */
+  colonyCubePositions: Array<string>;
 };

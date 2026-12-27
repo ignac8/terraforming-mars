@@ -18,48 +18,48 @@
           <div class="create-game-page-column">
             <h4 v-i18n>Expansions</h4>
 
-            <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" v-model="allOfficialExpansions">
+            <input type="checkbox" name="allOfficialExpansions" id="allOfficialExpansions-checkbox" :disabled="marsBotBlocksOfficialExpansion" v-model="allOfficialExpansions">
             <label for="allOfficialExpansions-checkbox">
               <span v-i18n>All</span>
             </label>
 
-            <input type="checkbox" name="corporateEra" id="corporateEra-checkbox" v-model="expansions.corpera">
+            <input type="checkbox" name="corporateEra" id="corporateEra-checkbox" :disabled="isSetByMarsBot('corpera')" v-model="expansions.corpera">
             <label for="corporateEra-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-CE"></div>
               <span v-i18n>Corporate Era</span>
             </label>
 
-            <input type="checkbox" name="prelude" id="prelude-checkbox" v-model="expansions.prelude">
+            <input type="checkbox" name="prelude" id="prelude-checkbox" :disabled="isSetByMarsBot('prelude')" v-model="expansions.prelude">
             <label for="prelude-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-prelude"></div>
               <span v-i18n>Prelude</span>
             </label>
 
-            <input type="checkbox" name="prelude2" id="prelude2-checkbox" v-model="expansions.prelude2">
+            <input type="checkbox" name="prelude2" id="prelude2-checkbox" :disabled="isSetByMarsBot('prelude2')" v-model="expansions.prelude2">
             <label for="prelude2-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-prelude2"></div>
               <span v-i18n>Prelude 2</span>
             </label>
 
-            <input type="checkbox" name="venusNext" id="venusNext-checkbox" v-model="expansions.venus">
+            <input type="checkbox" name="venusNext" id="venusNext-checkbox" :disabled="isSetByMarsBot('venus')" v-model="expansions.venus">
             <label for="venusNext-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-venus"></div>
               <span v-i18n>Venus Next</span>
             </label>
 
-            <input type="checkbox" name="colonies" id="colonies-checkbox" v-model="expansions.colonies">
+            <input type="checkbox" name="colonies" id="colonies-checkbox" :disabled="isSetByMarsBot('colonies')" v-model="expansions.colonies">
             <label for="colonies-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-colony"></div>
               <span v-i18n>Colonies</span>
             </label>
 
-            <input type="checkbox" name="turmoil" id="turmoil-checkbox" v-model="expansions.turmoil">
+            <input type="checkbox" name="turmoil" id="turmoil-checkbox" :disabled="isSetByMarsBot('turmoil')" v-model="expansions.turmoil">
             <label for="turmoil-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-turmoil"></div>
               <span v-i18n>Turmoil</span>
             </label>
 
-            <input type="checkbox" name="promo" id="promo-checkbox" v-model="expansions.promo">
+            <input type="checkbox" name="promo" id="promo-checkbox" :disabled="isSetByMarsBot('promo')" v-model="expansions.promo">
             <label for="promo-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-promo"></div>
               <span v-i18n>Promos</span>&nbsp;<a :href="wikiUrls.promo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -71,7 +71,7 @@
             </div>
 
             <div class="create-game-fan-expansions" :class="{'create-game-fan-expansions--collapsed': !showFanExpansions}">
-              <input type="checkbox" name="ares" id="ares-checkbox" v-model="expansions.ares">
+              <input type="checkbox" name="ares" id="ares-checkbox" :disabled="isSetByMarsBot('ares')" v-model="expansions.ares">
               <label for="ares-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-ares"></div>
                 <span v-i18n>Ares</span>&nbsp;<a :href="wikiUrls.ares" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -85,13 +85,13 @@
                 </label>
               </template>
 
-              <input type="checkbox" name="community" id="communityCards-checkbox" v-model="expansions.community">
+              <input type="checkbox" name="community" id="communityCards-checkbox" :disabled="isSetByMarsBot('community')" v-model="expansions.community">
               <label for="communityCards-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-community"></div>
                 <span v-i18n>Community</span>&nbsp;<a :href="wikiUrls.community" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="themoon" id="themoon-checkbox" v-model="expansions.moon">
+              <input type="checkbox" name="themoon" id="themoon-checkbox" :disabled="isSetByMarsBot('moon')" v-model="expansions.moon">
               <label for="themoon-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-themoon"></div>
                 <span v-i18n>The Moon</span>&nbsp;<a :href="wikiUrls.moon" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -115,7 +115,7 @@
               </template>
 
               <template v-if="expansions.turmoil">
-                <input type="checkbox" name="politicalAgendas" id="politicalAgendas-checkbox" @change="politicalAgendasExtensionToggle()">
+                <input type="checkbox" name="politicalAgendas" id="politicalAgendas-checkbox" @change="politicalAgendasExtensionToggle()" :checked="politicalAgendasExtension !== 'Standard'" :disabled="automa">
                 <label for="politicalAgendas-checkbox" class="expansion-button">
                   <div class="create-game-expansion-icon expansion-icon-agendas"></div>
                   <span v-i18n>Agendas</span>&nbsp;<a href="https://www.notion.so/Political-Agendas-8c6b0b018a884692be29b3ef44b340a9" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -138,44 +138,44 @@
                 </div>
               </template>
 
-              <input type="checkbox" name="pathfinders" id="pathfinders-checkbox" v-model="expansions.pathfinders">
+              <input type="checkbox" name="pathfinders" id="pathfinders-checkbox" :disabled="isSetByMarsBot('pathfinders')" v-model="expansions.pathfinders">
               <label for="pathfinders-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-pathfinders"></div>
                 <span v-i18n>Pathfinders</span>&nbsp;<a :href="wikiUrls.pathfinders" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
               <template v-if="expansions.venus">
-                <input type="checkbox" v-model="altVenusBoard" id="altVenusBoard-checkbox">
+                <input type="checkbox" v-model="altVenusBoard" id="altVenusBoard-checkbox" :disabled="automa">
                 <label for="altVenusBoard-checkbox">
                   <span v-i18n>Alt. Venus Board</span> &nbsp;<a :href="wikiUrls.alternativeVenusBoard" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
                 </label>
               </template>
 
-              <input type="checkbox" name="ceo" id="ceo-checkbox" v-model="expansions.ceo">
+              <input type="checkbox" name="ceo" id="ceo-checkbox" :disabled="isSetByMarsBot('ceo')" v-model="expansions.ceo">
               <label for="ceo-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-ceo"></div>
                 <span v-i18n>CEOs</span>&nbsp;<a :href="wikiUrls.ceo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="starwars" id="starwars-checkbox" v-model="expansions.starwars">
+              <input type="checkbox" name="starwars" id="starwars-checkbox" :disabled="isSetByMarsBot('starwars')" v-model="expansions.starwars">
               <label for="starwars-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-starwars"></div>
                 <span v-i18n>Star Wars</span><span> </span>&nbsp;<a :href="wikiUrls.starwars" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="ceo" id="underworld-checkbox" v-model="expansions.underworld">
+              <input type="checkbox" name="ceo" id="underworld-checkbox" :disabled="isSetByMarsBot('underworld')" v-model="expansions.underworld">
               <label for="underworld-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-underworld"></div>
                 <span v-i18n>Underworld 2</span><span></span>&nbsp;<a :href="wikiUrls.underworld" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="deltaProject" id="deltaProject-checkbox" v-model="expansions.deltaProject">
+              <input type="checkbox" name="deltaProject" id="deltaProject-checkbox" :disabled="isSetByMarsBot('deltaProject')" v-model="expansions.deltaProject">
               <label for="deltaProject-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-deltaproject"></div>
                 <span v-i18n>Delta Project</span>&nbsp;<span title="Alpha — work in progress">(&#945;)</span><span></span>&nbsp;<a :href="wikiUrls.deltaProject" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
               </label>
 
-              <input type="checkbox" name="extras" id="extras-checkbox" v-model="expansions.extras">
+              <input type="checkbox" name="extras" id="extras-checkbox" :disabled="isSetByMarsBot('extras')" v-model="expansions.extras">
               <label for="extras-checkbox" class="expansion-button">
                 <div class="create-game-expansion-icon expansion-icon-extras"></div>
                 <span v-i18n>Extras</span>&nbsp;<a :href="wikiUrls.extras" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -185,7 +185,7 @@
 
           <div class="create-game-page-column">
             <h4 v-i18n>Options</h4>
-            <BoardSelector v-model:boards="boards" v-model:shuffleMap="shuffleMapOption" />
+            <BoardSelector v-model:boards="boards" v-model:shuffleMap="shuffleMapOption" :isBoardDisabled="isBoardDisabledForAutoma" />
 
             <label for="startingCorpNum-checkbox">
               <input type="number" class="create-game-corporations-count" value="2" min="1" :max="6" v-model="startingCorporations" id="startingCorpNum-checkbox">
@@ -208,12 +208,12 @@
               </label>
             </template>
 
-            <input type="checkbox" v-model="solarPhaseOption" id="WGT-checkbox">
+            <input type="checkbox" v-model="solarPhaseOption" id="WGT-checkbox" :disabled="automa">
             <label for="WGT-checkbox">
               <span v-i18n>World Government Terraforming</span>&nbsp;<a :href="wikiUrls.worldGovernmentTerraforming" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
 
-            <template v-if="playersCount === 1">
+            <template v-if="playersCount === 1 && !automa">
               <input type="checkbox" v-model="soloTR" id="soloTR-checkbox">
               <label for="soloTR-checkbox">
                 <span v-i18n>63 TR solo mode</span>&nbsp;<a :href="wikiUrls.trSoloMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -257,7 +257,7 @@
             </label>
 
             <template v-if="expansions.prelude">
-              <input type="checkbox" v-model="twoCorpsVariant" id="twoCorps-checkbox">
+              <input type="checkbox" v-model="twoCorpsVariant" id="twoCorps-checkbox" :disabled="isSetByMarsBot('prelude')">
               <label for="twoCorps-checkbox" title="Always gain the Merger Prelude card (will be given post-draft)">
                 <div class="create-game-expansion-icon expansion-icon-prelude"></div>
                 <span v-i18n>Merger</span>&nbsp;<a :href="wikiUrls.merger" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
@@ -320,7 +320,7 @@
             </label>
 
             <template v-if="expansions.colonies">
-              <input type="checkbox" v-model="showColoniesList" id="customColonies-checkbox">
+              <input type="checkbox" v-model="showColoniesList" id="customColonies-checkbox" :disabled="automa">
               <label for="customColonies-checkbox">
                 <span v-i18n>Custom Colonies list</span>
                 <span v-if="customColonies.length">&nbsp;({{ customColonies.length }})</span>
@@ -430,6 +430,70 @@
             <label for="fastMode-checkbox">
               <span v-i18n>Fast mode</span>&nbsp;<a :href="wikiUrls.fastMode" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
+          </div>
+
+          <div class="create-game-page-column" v-if="playersCount === 1">
+            <h4 v-i18n>MarsBot Options</h4>
+
+            <input type="checkbox" v-model="automa" id="automa-checkbox">
+            <label for="automa-checkbox">
+              <span v-i18n>MarsBot (Automa)</span>
+            </label>
+
+            <template v-if="automa">
+              <label for="automa-difficulty">
+                <span v-i18n>Difficulty:</span>&nbsp;
+                <select v-model="automaDifficultyChoice" id="automa-difficulty">
+                  <option value="easiest" v-i18n>Easiest</option>
+                  <option value="easy" v-i18n>Easy</option>
+                  <option value="normal" v-i18n>Normal</option>
+                  <option value="hard" v-i18n>Hard</option>
+                  <option value="brutal" v-i18n>Brutal</option>
+                  <option value="hardest" v-i18n>Hardest</option>
+                </select>
+              </label>
+
+              <input type="checkbox" v-model="automaCorpOption" id="automa-corp-checkbox">
+              <label for="automa-corp-checkbox">
+                <span v-i18n>MarsBot Corporation</span>
+              </label>
+
+              <input type="checkbox" v-model="automaNoGenerationLimit" id="automa-no-generation-limit-checkbox">
+              <label for="automa-no-generation-limit-checkbox">
+                <span v-i18n>No generation limit</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="The game goes on until Mars is terraformed. MarsBot no longer wins when the last generation ends.">&#9432;</span>
+              </label>
+
+              <input type="checkbox" v-model="automaFinalGreeneryNoCorpEffects" id="automa-final-greenery-no-corp-checkbox">
+              <label for="automa-final-greenery-no-corp-checkbox">
+                <span v-i18n>Final greeneries skip MarsBot's corporation</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end, MarsBot's tracker moving onto a final greenery doesn't trigger its corporation's cube there, such as Teractor's 2 M€. This makes MarsBot a little weaker. A designer left it up to the players.">&#9432;</span>
+              </label>
+
+              <template v-if="expansions.colonies">
+                <input type="checkbox" v-model="automaColonyVP" id="automa-colony-vp-checkbox">
+                <label for="automa-colony-vp-checkbox">
+                  <span v-i18n>MarsBot's leftover resources score 1/2 VP each</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end MarsBot gets 1 VP for every 2 resources left on its Colonies shipping board and floaters on its Venus board. This is how the designer intended it, but the rulebook leaves it out.">&#9432;</span>
+                </label>
+              </template>
+
+              <template v-if="expansions.turmoil">
+                <label for="automa-turmoil-tr">
+                  <span v-i18n>MarsBot starting TR:</span>&nbsp;
+                  <select v-model.number="automaTurmoilTRReduction" id="automa-turmoil-tr">
+                    <option :value="10" v-i18n>10 (rulebook)</option>
+                    <option :value="7" v-i18n>13 (harder)</option>
+                  </select>
+                </label>
+
+                <label for="automa-turmoil-delegates">
+                  <span v-i18n>MarsBot delegates seeded at setup:</span>&nbsp;
+                  <select v-model.number="automaTurmoilSetupDelegates" id="automa-turmoil-delegates">
+                    <option :value="0">0</option>
+                    <option :value="1">1</option>
+                    <option :value="2">2</option>
+                  </select>
+                </label>
+              </template>
+            </template>
           </div>
 
           <div class="create-game-players-cont">
@@ -579,6 +643,8 @@ import {defineComponent, nextTick} from 'vue';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {CardName} from '@/common/cards/CardName';
 import CeosFilter from '@/client/components/create/CeosFilter.vue';
+import {BoardName} from '@/common/boards/BoardName';
+import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import BoardSelector from '@/client/components/create/BoardSelector.vue';
 import CorporationsFilter from '@/client/components/create/CorporationsFilter.vue';
 import PreludesFilter from '@/client/components/create/PreludesFilter.vue';
@@ -629,6 +695,43 @@ type FormModel = {
   loggedInUser: ProfileUser | undefined;
   /** True when this server has Require Login turned on. */
   requireLoginEnabled: boolean;
+  /** What ticking MarsBot changed, as it was before. Undefined when there is nothing to bring back. */
+  beforeMarsBot: BeforeMarsBot | undefined;
+};
+
+type BeforeMarsBot = Pick<CreateGameModel,
+  'boards' | 'expansions' | 'solarPhaseOption' | 'politicalAgendasExtension' | 'soloTR' |
+  'fastModeOption' | 'twoCorpsVariant' | 'altVenusBoard' | 'requiresVenusTrackCompletion' | 'showColoniesList' | 'customColonies'> & {
+  /** The boards ticking MarsBot left selected. */
+  boardsLeft: ReadonlyArray<BoardName>;
+};
+
+type MarsBotSettings = Pick<CreateGameModel,
+  'automaDifficulty' | 'automaCorpOption' | 'automaNoGenerationLimit' | 'automaFinalGreeneryNoCorpEffects' |
+  'automaColonyVP' | 'automaTurmoilTRReduction' | 'automaTurmoilSetupDelegates'>;
+type MarsBotPreset = 'easiest' | 'hardest';
+type AutomaDifficultyChoice = CreateGameModel['automaDifficulty'] | MarsBotPreset;
+
+// Every MarsBot setting at its easiest or hardest end, picked from the Difficulty dropdown.
+const MARSBOT_PRESETS: Record<MarsBotPreset, MarsBotSettings> = {
+  easiest: {
+    automaDifficulty: 'easy',
+    automaCorpOption: false,
+    automaNoGenerationLimit: true,
+    automaFinalGreeneryNoCorpEffects: true,
+    automaColonyVP: false,
+    automaTurmoilTRReduction: 10,
+    automaTurmoilSetupDelegates: 0,
+  },
+  hardest: {
+    automaDifficulty: 'brutal',
+    automaCorpOption: true,
+    automaNoGenerationLimit: false,
+    automaFinalGreeneryNoCorpEffects: false,
+    automaColonyVP: true,
+    automaTurmoilTRReduction: 7,
+    automaTurmoilSetupDelegates: 2,
+  },
 };
 
 const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
@@ -645,6 +748,7 @@ export default defineComponent({
       showFanExpansions: true,
       loggedInUser: undefined,
       requireLoginEnabled: false,
+      beforeMarsBot: undefined,
     };
   },
   components: {
@@ -668,10 +772,10 @@ export default defineComponent({
       this.expansions.turmoil = value;
       this.expansions.prelude2 = value;
       this.expansions.promo = value;
-      this.solarPhaseOption = value;
+      this.solarPhaseOption = value && !this.automa;
     },
     'expansions.venus': function(value: boolean) {
-      this.solarPhaseOption = value;
+      this.solarPhaseOption = value && !this.automa;
     },
     'expansions.turmoil': function(value: boolean) {
       if (value === false) {
@@ -692,7 +796,7 @@ export default defineComponent({
       }
     },
     'expansions.prelude2': function(value: boolean) {
-      if (value === true && this.preludeToggled === false && this.uploading === false) {
+      if (value === true && this.preludeToggled === false && this.uploading === false && !this.isSetByMarsBot('prelude')) {
         this.expansions.prelude = true;
         this.preludeToggled = true;
       }
@@ -700,6 +804,32 @@ export default defineComponent({
     playersCount(value: number) {
       if (value === 1) {
         this.expansions.corpera = true;
+      } else {
+        this.automa = false;
+      }
+    },
+    automa(value: boolean) {
+      // Loaded settings stand on their own: nothing is remembered or brought back while loading.
+      if (value) {
+        const before = {
+          boards: [...this.boards],
+          expansions: {...this.expansions},
+          solarPhaseOption: this.solarPhaseOption,
+          politicalAgendasExtension: this.politicalAgendasExtension,
+          soloTR: this.soloTR,
+          fastModeOption: this.fastModeOption,
+          twoCorpsVariant: this.twoCorpsVariant,
+          altVenusBoard: this.altVenusBoard,
+          requiresVenusTrackCompletion: this.requiresVenusTrackCompletion,
+          showColoniesList: this.showColoniesList,
+          customColonies: [...this.customColonies],
+        };
+        this.applyMarsBotLimits();
+        if (!this.uploading) {
+          this.beforeMarsBot = {...before, boardsLeft: [...this.boards]};
+        }
+      } else {
+        this.restoreBeforeMarsBot();
       }
     },
     'experiment.auth': function(value: boolean) {
@@ -742,6 +872,24 @@ export default defineComponent({
     },
     wikiUrls(): typeof RULEBOOK_URLS & typeof WIKI_URLS {
       return {...RULEBOOK_URLS, ...WIKI_URLS};
+    },
+    /** True while MarsBot holds some official expansion off. */
+    marsBotBlocksOfficialExpansion(): boolean {
+      return OFFICIAL_EXPANSIONS.some((expansion) => this.isSetByMarsBot(expansion));
+    },
+    automaDifficultyChoice: {
+      get(): AutomaDifficultyChoice {
+        const preset = (['easiest', 'hardest'] as const).find((name) =>
+          (Object.keys(MARSBOT_PRESETS[name]) as Array<keyof MarsBotSettings>).every((key) => this[key] === MARSBOT_PRESETS[name][key]));
+        return preset ?? this.automaDifficulty;
+      },
+      set(choice: AutomaDifficultyChoice) {
+        if (choice === 'easiest' || choice === 'hardest') {
+          Object.assign(this, MARSBOT_PRESETS[choice]);
+        } else {
+          this.automaDifficulty = choice;
+        }
+      },
     },
     /**
      * The game settings, as they'd be sent to the server.
@@ -793,6 +941,14 @@ export default defineComponent({
         twoCorpsVariant: this.twoCorpsVariant,
         startingCeos: this.startingCeos,
         startingPreludes: this.startingPreludes,
+        automa: this.automa,
+        automaDifficulty: this.automaDifficulty,
+        automaCorpOption: this.automaCorpOption,
+        automaTurmoilTRReduction: this.automaTurmoilTRReduction,
+        automaTurmoilSetupDelegates: this.automaTurmoilSetupDelegates,
+        automaNoGenerationLimit: this.automaNoGenerationLimit,
+        automaColonyVP: this.automaColonyVP && this.expansions.colonies,
+        automaFinalGreeneryNoCorpEffects: this.automaFinalGreeneryNoCorpEffects,
         experiment: {...this.experiment},
       };
     },
@@ -880,6 +1036,7 @@ export default defineComponent({
         this.uploading = false;
         throw e;
       }
+      this.beforeMarsBot = undefined;
       if (this.hasFanSettings) {
         this.showFanExpansions = true;
       }
@@ -889,6 +1046,9 @@ export default defineComponent({
             component.seed = Math.random();
           }
           component.solarPhaseOption = Boolean(processor.solarPhaseOption);
+          if (component.automa) {
+            this.applyMarsBotLimits();
+          }
         } finally {
           this.uploading = false;
         }
@@ -909,6 +1069,7 @@ export default defineComponent({
         preludeToggled: false,
         uploading: false,
         showFanExpansions: true,
+        beforeMarsBot: undefined,
       });
     },
     async downloadSettings() {
@@ -1000,6 +1161,74 @@ export default defineComponent({
         this.moonStandardProjectVariant = false;
         this.moonStandardProjectVariant1 = false;
       }
+    },
+    isBoardDisabledForAutoma(boardName: BoardName): boolean {
+      return this.automa && !MARSBOT_BOARD_CHOICES.includes(boardName);
+    },
+    /** Changes every setting MarsBot can't play to one it can. */
+    applyMarsBotLimits() {
+      this.boards = this.boards.filter((board) => MARSBOT_BOARD_CHOICES.includes(board));
+      if (this.boards.length === 0) {
+        this.boards = [MARSBOT_BOARD_CHOICES[0]];
+      }
+      for (const expansion of EXPANSIONS) {
+        if (this.isSetByMarsBot(expansion)) {
+          this.expansions[expansion] = false;
+        }
+      }
+      this.solarPhaseOption = false;
+      this.soloTR = false;
+      this.fastModeOption = false;
+      if (this.isSetByMarsBot('prelude')) {
+        this.twoCorpsVariant = false;
+      }
+      this.altVenusBoard = false;
+      this.requiresVenusTrackCompletion = false;
+      this.politicalAgendasExtension = 'Standard';
+      this.showColoniesList = false;
+      this.customColonies = [];
+    },
+    /**
+     * True when MarsBot is ticked and decides whether `expansion` is in the game.
+     *
+     * An expansion MarsBot can't play with is then off.
+     */
+    isSetByMarsBot(expansion: Expansion): boolean {
+      return this.automa && !MARSBOT_EXPANSIONS.includes(expansion);
+    },
+    /**
+     * Brings back what ticking MarsBot changed.
+     *
+     * Boards and expansions picked since then stay.
+     */
+    restoreBeforeMarsBot() {
+      if (this.beforeMarsBot === undefined) {
+        return;
+      }
+      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, twoCorpsVariant, ...before} = this.beforeMarsBot;
+      this.beforeMarsBot = undefined;
+      // As in `applySettings`, keeps the expansion watchers from changing other settings.
+      this.uploading = true;
+      Object.assign(this, before);
+      // Merger comes with Prelude: it was cleared only if MarsBot held Prelude off.
+      if (!MARSBOT_EXPANSIONS.includes('prelude')) {
+        this.twoCorpsVariant = twoCorpsVariant;
+      }
+      if (this.boards.join() === boardsLeft.join()) {
+        this.boards = boards;
+      }
+      for (const expansion of EXPANSIONS) {
+        if (!MARSBOT_EXPANSIONS.includes(expansion)) {
+          this.expansions[expansion] = expansions[expansion];
+        }
+      }
+      this.politicalAgendasExtension = this.expansions.turmoil ? politicalAgendasExtension : 'Standard';
+      this.requiresVenusTrackCompletion = this.expansions.venus && requiresVenusTrackCompletion;
+      nextTick(() => {
+        // World Government follows Venus Next when that changed since.
+        this.solarPhaseOption = this.expansions.venus === expansions.venus ? solarPhaseOption : this.expansions.venus;
+        this.uploading = false;
+      });
     },
     getPlayerCubeColorClass(color: Color): string {
       return playerColorClass(color, 'bg');

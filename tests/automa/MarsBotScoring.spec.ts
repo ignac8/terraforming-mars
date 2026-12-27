@@ -1,16 +1,23 @@
 import {expect} from 'chai';
 import {SpaceType} from '@/common/boards/SpaceType';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {Phase} from '@/common/Phase';
+import {BeamFromAThoriumAsteroid} from '@/server/cards/base/BeamFromAThoriumAsteroid';
 import {TileType} from '@/common/TileType';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {Banker} from '@/server/awards/Banker';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Space} from '@/server/boards/Space';
+import {Birds} from '@/server/cards/base/Birds';
+import {DustSeals} from '@/server/cards/base/DustSeals';
+import {Mine} from '@/server/cards/base/Mine';
+import {NuclearZone} from '@/server/cards/base/NuclearZone';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {Terraformer} from '@/server/milestones/Terraformer';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {testGame} from '../TestGame';
+import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {fakeMarsBot} from './FakeMarsBot';
 
 /** Builds a fake MarsBot on a 2-player game, scoring each award from `awardValues`. */
@@ -118,6 +125,53 @@ describe('MarsBotScoring', () => {
     });
   }
 
+  for (const run of [
+    {difficulty: 'easy', expected: undefined},
+    {difficulty: 'normal', expected: undefined},
+    {difficulty: 'hard', expected: 2},
+    {difficulty: 'brutal', expected: 2},
+  ] as const) {
+    it('scores the played cards with a VP icon that is not negative on Hard and Brutal: ' + JSON.stringify(run), () => {
+      // No icon, a negative one, a fixed one and a per-resource one
+      const playedProjectCards = [new Mine(), new NuclearZone(), new DustSeals(), new Birds()];
+      const {marsBot} = setup({difficulty: run.difficulty, playedProjectCards});
+
+      expect(lineVP(marsBot, 'Card VP (hard mode)')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {automaColonyVP: true, colonies: true, venus: true, expected: 3},
+    {automaColonyVP: true, colonies: true, venus: false, expected: 3},
+    {automaColonyVP: false, colonies: true, venus: true, expected: undefined},
+    {automaColonyVP: true, colonies: false, venus: true, expected: undefined},
+  ] as const) {
+    it("scores 1 VP for each 2 of MarsBot's leftover resources and floaters with the house rule: " + JSON.stringify(run), () => {
+      const {automaColonyVP, colonies, venus} = run;
+      const [game] = testGame(1, {automa: true, automaColonyVP, expansions: {colonies, venus}});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.shippingBoard.add(ColonyName.CERES, 3);
+      marsBot.addFloaters(4);
+
+      expect(lineVP(marsBot, 'Leftover resources')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {generation: 12, expected: 2},
+    {generation: 20, expected: 17},
+    {generation: 25, expected: 17},
+  ] as const) {
+    it('keeps turning M€ into VP without a generation limit: ' + JSON.stringify(run), () => {
+      const [game] = testGame(1, {automa: true, automaNoGenerationLimit: true});
+      const marsBot = game.automaHooks!.marsBot;
+      marsBot.megacredits = 17;
+      game.generation = run.generation;
+
+      expect(lineVP(marsBot, 'M€ to VP')).eq(run.expected);
+    });
+  }
+
   it('adds its own VP to what every player scores', () => {
     const {game, human, botPlayer, marsBot} = setup({megacredits: 16, corpVictoryPoints: () => 4});
     game.claimedMilestones.push({player: botPlayer, milestone: new Terraformer()});
@@ -130,4 +184,29 @@ describe('MarsBotScoring', () => {
     expect(vp.victoryPoints).eq(2 + 1 + 4);
     expect(vp.total).eq(20 + 5 + 5 + 2 + 1 + 4);
   });
+
+  for (const run of [
+    {automa: true, expected: {human: ['Turmoil Points', 'Beam From A Thorium Asteroid'], other: ['Turmoil Points', 'M€ to VP']}},
+    {automa: false, expected: {human: ['Beam From A Thorium Asteroid', 'Turmoil Points'], other: ['Turmoil Points']}},
+  ] as const) {
+    it('lists Turmoil points first only in a MarsBot game ' + JSON.stringify(run), () => {
+      const [game, human] = testGame(run.automa ? 1 : 2, {automa: run.automa, expansions: {turmoil: true}});
+      const other = game.playersPlusMarsBot[1];
+      human.playedCards.push(new BeamFromAThoriumAsteroid());
+      const turmoil = Turmoil.getTurmoil(game);
+      turmoil.chairman = human;
+      turmoil.parties[0].partyLeader = other;
+      if (game.automaHooks !== undefined) {
+        game.automaHooks.marsBot.megacredits = 100;
+      }
+      game.phase = Phase.END;
+
+      // MarsBot's own list comes from MarsBot, not from its player
+      const otherVP = (game.automaHooks?.marsBot ?? other).getVictoryPoints();
+      const names = (vp: VictoryPointsBreakdown) => vp.detailsCards.map((detail) => detail.cardName);
+
+      expect(names(human.getVictoryPoints())).deep.eq(run.expected.human);
+      expect(names(otherVP)).deep.eq(run.expected.other);
+    });
+  }
 });
