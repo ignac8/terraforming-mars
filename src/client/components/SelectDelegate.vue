@@ -19,7 +19,7 @@ import {SelectDelegateModel} from '@/common/models/PlayerInputModel';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
 import SelectPlayerRow from '@/client/components/SelectPlayerRow.vue';
 import {SelectDelegateResponse} from '@/common/inputs/InputResponse';
-import {getPlayerOrMarsBot} from '@/client/utils/modelUtils';
+import {getPlayer} from '@/client/utils/modelUtils';
 import { definedOrThrow } from '@/common/utils/utils';
 
 interface DataModel {
@@ -49,9 +49,8 @@ export default defineComponent({
     },
   },
   data(): DataModel {
-    // Removing a delegate against MarsBot defaults to one of MarsBot's.
     return {
-      selectedPlayer: this.playerinput.players.find((player) => player === this.playerView.game?.marsBot?.color),
+      selectedPlayer: undefined,
     };
   },
   components: {
@@ -65,7 +64,7 @@ export default defineComponent({
       }
     },
     getPlayer(color: Color) {
-      return definedOrThrow(getPlayerOrMarsBot(this.playerView, color));
+      return definedOrThrow(getPlayer(this.playerView, color));
     },
   },
 });

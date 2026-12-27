@@ -6,8 +6,8 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {Phase} from '@/common/Phase';
 import {definedOrThrow, toName} from '@/common/utils/utils';
-import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -107,7 +107,7 @@ describe('MarsBot', () => {
   });
 
   it('restores what it saved', () => {
-    const saved: SerializedAutomaState = {
+    const saved: SerializedMarsBot = {
       trackPositions: [1, 2, 3, 4, 5, 6, 7],
       trackRegressedPositions: [[2], [], [], [], [], [], [8, 9]],
       megacredits: 12,
@@ -124,13 +124,17 @@ describe('MarsBot', () => {
       neuralInstanceSpaceId: '36',
       shippingBoard: {[ColonyName.LUNA]: 3},
       temperatureRaises: 4,
+      corpId: CardName.HELION,
+      triggeredCubePositions: ['0:3'],
       vpByGeneration: [20, 24],
+      firstTurnCheckedGeneration: 5,
+      beforeActionPhasePending: true,
+      colonyCubePositions: ['0:5'],
     };
     const [game] = testGame(1, {automa: true});
     const random = game.rng.serialize();
-    const marsBot = new MarsBot(game, THARSIS_MARSBOT_BOARD, /* restoring= */ true);
 
-    marsBot.restoreState(saved);
+    const marsBot = MarsBot.deserialize(saved, game, THARSIS_MARSBOT_BOARD);
 
     expect(marsBot.serialize()).deep.eq(saved);
     // A loaded game goes on with the random numbers it was saved with.
@@ -457,7 +461,6 @@ describe('MarsBot', () => {
 
     expect(marsBot.breakTie(['a', 'b', 'c'])).is.oneOf(['a', 'b', 'c']);
   });
-
   for (const run of [
     {difficulty: 'easy', expected: 3},
     {difficulty: 'normal', expected: 5},
@@ -515,30 +518,6 @@ describe('MarsBot', () => {
     });
   }
 
-  // Energy is track 4 on Tharsis
-  for (const run of [
-    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, fleetSize: 1}},
-    // With no tile to build on, the Failed Action pays 5 M€ back
-    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, fleetSize: 1}},
-    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, fleetSize: 2}},
-  ] as const) {
-    it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
-      const marsBot = newMarsBot({expansions: {colonies: true}});
-      marsBot.colonyCubePositions = new Set(['4:8']);
-      marsBot.megacredits = 10;
-      setTrack(marsBot, Tag.POWER, run.from);
-      if (run.full) {
-        marsBot.game.colonies.forEach((colony) => colony.colonies.push(marsBot.player.id));
-      }
-      const before = botColonyCount(marsBot);
-
-      marsBot.advanceTrack(4);
-
-      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, fleetSize: marsBot.player.colonies.getFleetSize()};
-      expect(actual).deep.eq(run.expected);
-    });
-  }
-
   it('claims no second milestone on the first turn when reloaded in the middle of a generation', () => {
     const marsBot = newMarsBot({automaDifficulty: 'hard'});
     const game = marsBot.game;
@@ -552,8 +531,7 @@ describe('MarsBot', () => {
     game.playerIsFinishedTakingActions = () => {};
     marsBot.takeTurn();
     expect(game.claimedMilestones).has.length(2);
-    const reloaded = new MarsBot(game, THARSIS_MARSBOT_BOARD, /* restoring= */ true);
-    reloaded.restoreState(marsBot.serialize());
+    const reloaded = MarsBot.deserialize(marsBot.serialize(), game, THARSIS_MARSBOT_BOARD);
 
     reloaded.takeTurn();
 
@@ -585,6 +563,30 @@ describe('MarsBot', () => {
 
     expect(marsBot.toModel().difficulty).eq('hard');
   });
+
+  // Energy is track 4 on Tharsis
+  for (const run of [
+    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, fleetSize: 1}},
+    // With no tile to build on, the Failed Action pays 5 M€ back
+    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, fleetSize: 1}},
+    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, fleetSize: 2}},
+  ] as const) {
+    it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: {colonies: true}});
+      marsBot.colonyCubePositions = new Set(['4:8']);
+      marsBot.megacredits = 10;
+      setTrack(marsBot, Tag.POWER, run.from);
+      if (run.full) {
+        marsBot.game.colonies.forEach((colony) => colony.colonies.push(marsBot.player.id));
+      }
+      const before = botColonyCount(marsBot);
+
+      marsBot.advanceTrack(4);
+
+      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, fleetSize: marsBot.player.colonies.getFleetSize()};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
 
   it('builds for a colony cube only the first time the track reaches it', () => {
     const marsBot = newMarsBot({expansions: {colonies: true}});
