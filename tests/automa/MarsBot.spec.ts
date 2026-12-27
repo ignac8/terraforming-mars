@@ -110,6 +110,7 @@ describe('MarsBot', () => {
       temperatureRaises: 4,
       corpId: CardName.HELION,
       triggeredCubePositions: ['0:3'],
+      vpByGeneration: [20, 24],
     };
     const [game] = testGame(1, {automa: true});
     const random = game.rng.serialize();

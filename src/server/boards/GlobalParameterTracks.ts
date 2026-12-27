@@ -103,7 +103,7 @@ export function grantGlobalParameterTrackBonuses(
       }
       break;
     case 'heatproduction':
-      if (!solar) {
+      if (!solar && !player.game.automaHooks?.handleTemperatureHeatBonus(player)) {
         player.production.add('heat', 1, {log: true});
       }
       break;
@@ -118,10 +118,16 @@ export function grantGlobalParameterTrackBonuses(
       }
       break;
     case 'ocean':
-      player.game.defer(new PlaceOceanTile(player, {title: 'Select space for ocean from temperature increase'}));
+      if (!player.game.automaHooks?.handleTemperatureOceanBonus(player)) {
+        player.game.defer(new PlaceOceanTile(player, {title: 'Select space for ocean from temperature increase'}));
+      }
       break;
     case 'temperature':
-      player.game.increaseTemperature(player, 1);
+      if (player.game.getTemperature() >= player.game.max.temperature) {
+        player.game.automaHooks?.handleUnresolvableTerraformingBonus(player);
+      } else {
+        player.game.increaseTemperature(player, 1);
+      }
       break;
     case 'tr':
       if (!solar) {
