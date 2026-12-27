@@ -376,6 +376,9 @@ export class BotWords {
   public difference(text: string): string {
     const [entry, number] = text.split(' ');
     const isCard = entry === 'play' || entry === 'action';
+    if (entry === 'odd:') {
+      return `in a game: ${text}. By the rules of the bot no game can be like this: the rules have changed, or BotWords tells something wrong`;
+    }
     return `in a game: ${isCard ? `${entry} ${Array.from(this.numbers.keys())[Number(number)]}` : text}`;
   }
 

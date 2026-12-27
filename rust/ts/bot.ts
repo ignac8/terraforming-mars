@@ -4,7 +4,7 @@ import {join} from 'path';
 /** The bot as the site uses it, but at once and without a limit of time. */
 export function loadBot(file = join(__dirname, '../../assets/bot/bot.wasm')) {
   const compiled = new WebAssembly.Module(readFileSync(file));
-  const bot = new WebAssembly.Instance(compiled, {site: {time_left: () => Infinity, add_up: () => {}}}).exports as any;
+  const bot = new WebAssembly.Instance(compiled, {site: {time_left: () => Infinity, add_up: () => {}, clock: () => performance.now()}}).exports as any;
   const ask = (text: string, f: () => number): string => {
     const bytes = new TextEncoder().encode(text);
     const room = bot.room(bytes.length);

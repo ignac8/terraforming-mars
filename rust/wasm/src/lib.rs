@@ -15,6 +15,8 @@ thread_local! {
 unsafe extern "C" {
     /// The milliseconds that are left to think.
     safe fn time_left() -> f64;
+    /// Milliseconds since some moment.
+    safe fn clock() -> f64;
     /// Takes `count` sums of this thread at `sums` and adds those of the other threads to them.
     fn add_up(sums: *mut f64, count: usize);
 }
@@ -59,7 +61,7 @@ fn reply(f: impl FnOnce(&str) -> Result<String, String>) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn answer(seed: u32, number: u32, count: usize) -> i32 {
     // The other side only touches these sums
-    let mut together = Together { number, count, add_up: &mut |sums| unsafe { add_up(sums.as_mut_ptr(), sums.len()) } };
+    let mut together = Together { number, count, add_up: &mut |sums| unsafe { add_up(sums.as_mut_ptr(), sums.len()) }, clock: Some(&|| clock()) };
     reply(|question| tm::site::answer(question, seed, &mut || time_left(), &mut together))
 }
 

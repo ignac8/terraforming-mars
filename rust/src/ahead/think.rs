@@ -52,6 +52,8 @@ pub struct Together<'a> {
     pub count: usize,
     /// Tells the others what this thread has found so far and adds to it what they have.
     pub add_up: &'a mut dyn FnMut(&mut [f64]),
+    /// What time it is, in the unit of `time_left`. Needed where the end can move while the bot thinks.
+    pub clock: Option<&'a dyn Fn() -> f64>,
 }
 
 /// Sums over deals, so that those of several threads can be added up. In one list, because they go from one thread to the other.
@@ -184,7 +186,7 @@ impl From<NoAnswer> for Why {
 /// the end decides. When time is short, fewer answers are tried, so that they get their first deals. When it isn't enough for two, the rest of it
 /// isn't used.
 pub fn think(bot: &Bot, sight: &Sight, plan: &Plan, seed: u32, time_left: &mut dyn FnMut(usize) -> f64) -> Result<Thought, Why> {
-    think_together(bot, sight, plan, seed, time_left, &mut Together { number: 0, count: 1, add_up: &mut |_| {} })
+    think_together(bot, sight, plan, seed, time_left, &mut Together { number: 0, count: 1, add_up: &mut |_| {}, clock: None })
 }
 
 /// As `think`, with other threads. All get the same `seed` and `plan`, whose work is for all of them. The thought of the first that ends counts,
@@ -218,7 +220,7 @@ pub fn think_together(
     (together.add_up)(&mut all.all);
     let mut still: Vec<usize> = (0..answers.len()).collect();
     let (mut work, mut play_outs, mut next_look) = (0, 0, FIRST_DEALS);
-    let start = time_left(0);
+    let (start, since) = (time_left(0), together.clock.map(|clock| clock()));
     while still.len() > 1 && (all.all[Sums::WORK] < plan.work as f64 || all.all[Sums::DEALS] < 2.0) {
         let left = time_left(work);
         if left <= 0.0 {
@@ -226,7 +228,8 @@ pub fn think_together(
         }
         let missing = FIRST_DEALS as f64 - all.all[Sums::DEALS];
         if left.is_finite() && play_outs > 0 && missing > 0.0 {
-            let each = (start - left) / play_outs as f64;
+            let spent = together.clock.zip(since).map_or(start - left, |(clock, since)| clock() - since);
+            let each = spent / play_outs as f64;
             let enough_for = left * threads as f64 / (each * missing);
             if enough_for < 2.0 {
                 break;

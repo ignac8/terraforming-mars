@@ -80,6 +80,7 @@ function addUp(place: number, length: number) {
 const site = {
   time_left: () => Number(Atomics.load(task.shared.ends, task.number) - process.hrtime.bigint()) / 1e6,
   add_up: addUp,
+  clock: () => performance.now(),
 };
 const bot = new WebAssembly.Instance(workerData as WebAssembly.Module, {site}).exports as Bot;
 

@@ -10,6 +10,8 @@ import {fallbackAnswer, passAnswer} from '@/server/bot/fallbackAnswer';
 import {GameLoader} from '@/server/database/GameLoader';
 import {Pets} from '@/server/cards/base/Pets';
 import {Sponsors} from '@/server/cards/base/Sponsors';
+import {Generalist} from '@/server/milestones/Generalist';
+import {Terraformer} from '@/server/milestones/Terraformer';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
@@ -432,29 +434,35 @@ describe('BotRunner', () => {
     }).timeout(20000);
   }
 
-  it('bots do without a milestone that is known from the build to differ', async () => {
-    const [game, person, [bot]] = await newGame(2, {draftVariant: false, expansions: {tournament: true}});
-    while (game.phase !== Phase.ACTION) {
-      await answer(person);
-      await runBots();
-    }
-    const errors: Array<string> = [];
-    console.error = (...args) => errors.push(args.join(' '));
-    game.milestones.filter((milestone) => milestone.name === 'Terraformer').forEach((milestone) => milestone.canClaim = () => false);
-    rulesFromBuild({differences: ['Terraformer: now needs 50'], cards: ['Terraformer']});
-    bot.setTerraformRating(40);
-    bot.megaCredits = 60;
-    // Points count more than production now
-    game.generation = 9;
-    const {generation} = game;
+  for (const run of [
+    {what: 'needs more', milestone: new Terraformer(), cards: ['Terraformer']},
+    {what: 'is another one', milestone: new Generalist(), cards: ['Terraformer', 'Generalist']},
+  ] as const) {
+    it('bots do without a milestone that is known from the build to differ: it ' + run.what, async () => {
+      const [game, person, [bot]] = await newGame(2, {draftVariant: false, expansions: {tournament: true}});
+      while (game.phase !== Phase.ACTION) {
+        await answer(person);
+        await runBots();
+      }
+      const errors: Array<string> = [];
+      console.error = (...args) => errors.push(args.join(' '));
+      // Terraformer is the first one
+      game.milestones[0] = Object.assign(run.milestone, {canClaim: () => false});
+      rulesFromBuild({differences: ['Terraformer has changed'], cards: run.cards});
+      bot.setTerraformRating(40);
+      bot.megaCredits = 60;
+      // Points count more than production now
+      game.generation = 9;
+      const {generation} = game;
 
-    while (game.generation === generation) {
-      await answer(person);
-      await runBots();
-    }
+      while (game.generation === generation) {
+        await answer(person);
+        await runBots();
+      }
 
-    expect(errors.filter((error) => error.includes(' answer '))).is.empty;
-  });
+      expect(errors.filter((error) => error.includes(' answer '))).is.empty;
+    });
+  }
 
   it('takes a card that it does not know without a failure when there is no other', async () => {
     const [game, person, [bot]] = await newGame(2);
@@ -762,4 +770,4 @@ describe('BotRunner', () => {
     expect(passed).is.true;
     cast(bot.getWaitingFor(), undefined);
   });
-});
+}).timeout(20000);

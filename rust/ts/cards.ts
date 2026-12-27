@@ -434,10 +434,17 @@ if (!process.argv.includes('--check')) {
         rewritten[name] = methods;
       } else if (methods.length > 0) {
         apart.add(name);
-        changed.push(`${name}: ${methods.map((method) => method === 'threshold' ? `now needs ${now[method]}` : `the code of ${method}`).join(', ')}`);
+        changed.push(!(name in after) ? `${name}: isn't there any more` : `${name}: ${methods.map((method) => method === 'threshold' ? `now needs ${now[method]}` : `the code of ${method}`).join(', ')}`);
       }
     }
   }
+  // A board can have a milestone or award of another board, or the same ones at other places
+  const lists = (text: string) => Array.from(text.matchAll(/^ +(?:milestones|awards): \[(.*)\]/gm), ([, list]) => list.split(', '));
+  const listsBefore = lists(readFileSync(join(__dirname, '../src/data.rs'), 'utf8'));
+  lists(data).forEach((list, i) => list.filter((one, place) => one !== listsBefore[i][place]).forEach((one) => {
+    const word = one.replace(/^\w+::/, '');
+    Object.keys(goals).filter((name) => name.replaceAll(' ', '') === word).forEach((name) => apart.add(name));
+  }));
   for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json'].includes(file))) {
     const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));
     for (const line of text.split('\n').filter((line) => line !== '' && !then.has(line))) {

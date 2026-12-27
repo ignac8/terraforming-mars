@@ -1,5 +1,7 @@
 //! When thinking ends, and what a seat remembers of the discard pile.
 
+use std::cell::Cell;
+
 use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together};
 use tm::bot::Bot;
 use tm::bot::learned::MIND;
@@ -72,6 +74,31 @@ fn fewer_answers_are_tried_when_time_is_short() {
 }
 
 #[test]
+fn an_end_that_comes_nearer_is_not_time_that_has_passed() {
+    let (mut count, mut tried) = (0, 0);
+    games(3, |game, p, bot| {
+        count += 1;
+        if count % 97 != 0 {
+            return;
+        }
+        let sight = Sight::new(&Seat::new(game, p, &CardSet::EMPTY), game);
+        let plan = Plan { deals: 0, little: -10.0, drop: 100.0, ..Plan::USUAL };
+        let one_deal = think(bot, &sight, &plan, 7, &mut |work| 1.0 - work as f64).unwrap();
+        // First there is much time, and after the first deal only enough for 30 of them
+        let now = Cell::new(0.0);
+        let mut time_left = |work| {
+            now.set(work as f64);
+            if work == 0 { 1e9 } else { one_deal.work as f64 * 30.0 - work as f64 }
+        };
+        let mut together = Together { number: 0, count: 1, add_up: &mut |_| {}, clock: Some(&|| now.get()) };
+        let thought = think_together(bot, &sight, &plan, 7, &mut time_left, &mut together).unwrap();
+        assert!(thought.tried.iter().all(|one| one.deals >= 8), "{:?}", thought.tried);
+        tried += thought.tried.len();
+    });
+    assert!(tried > 30, "{tried}");
+}
+
+#[test]
 fn threads_add_up_what_they_have_found() {
     let (mut count, mut apart) = (0, 0);
     games(3, |game, p, bot| {
@@ -92,7 +119,7 @@ fn threads_add_up_what_they_have_found() {
                 own = sums.to_vec();
                 others.iter().for_each(|other| sums.iter_mut().zip(other).for_each(|(sum, more)| *sum += more));
             };
-            let mut together = Together { number, count: 3, add_up: &mut add_up };
+            let mut together = Together { number, count: 3, add_up: &mut add_up, clock: None };
             (think_together(bot, &sight, &plan, 7, &mut time_left, &mut together).unwrap(), own)
         };
         let ((first, one), (second, two), (third, _)) = (think(0, &[]), think(1, &[]), think(2, &[]));
