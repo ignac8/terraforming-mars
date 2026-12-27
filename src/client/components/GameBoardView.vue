@@ -33,10 +33,10 @@
 
   <DeltaProjectBoard v-if="game.gameOptions.expansions.deltaProject" :players="players" />
 
-  <div v-if="players.length > 1 || isAutoma" class="player-home-block--milestones-and-awards">
+  <div v-if="players.length > 1" class="player-home-block--milestones-and-awards">
     <a class="hotkey-target"></a>
-    <Milestones :milestones="game.milestones" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
-    <Awards :awards="game.awards" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
+    <Milestones :milestones="game.milestones" :isAutoma="game.gameOptions.automa" :automaMapSet="automaMapSet" />
+    <Awards :awards="game.awards" :isAutoma="game.gameOptions.automa" :automaMapSet="automaMapSet" />
   </div>
 </template>
 
@@ -85,9 +85,6 @@ export default defineComponent({
     PlanetaryTracks,
   },
   computed: {
-    isAutoma(): boolean {
-      return this.game.marsBot !== undefined;
-    },
     automaMapSet(): BoardName | undefined {
       return marsBotMapSet(this.game.gameOptions);
     },

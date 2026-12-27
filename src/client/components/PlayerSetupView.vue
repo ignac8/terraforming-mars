@@ -51,9 +51,9 @@
 
     <DynamicTitle title="Game details" :color="thisPlayer.color" />
 
-    <div class="player-home-block" v-if="playerView.players.length > 1 || isAutoma">
-      <Milestones :showScores="false" :milestones="game.milestones" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
-      <Awards :show-scores="false" :awards="game.awards" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
+    <div class="player-home-block" v-if="playerView.players.length > 1">
+      <Milestones :showScores="false" :milestones="game.milestones" :isAutoma="game.gameOptions.automa" :automaMapSet="automaMapSet" />
+      <Awards :show-scores="false" :awards="game.awards" :isAutoma="game.gameOptions.automa" :automaMapSet="automaMapSet" />
     </div>
 
     <div class="player-home-block player-home-block--turnorder nofloat" v-if="playerView.players.length>1">
@@ -139,9 +139,6 @@ export default defineComponent({
     },
     isInitialDraftingPhase(): boolean {
       return (this.game.phase === Phase.INITIALDRAFTING) && this.game.gameOptions.initialDraftVariant;
-    },
-    isAutoma(): boolean {
-      return this.game.marsBot !== undefined;
     },
     automaMapSet(): BoardName | undefined {
       return marsBotMapSet(this.game.gameOptions);
