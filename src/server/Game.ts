@@ -1100,6 +1100,7 @@ export class Game implements IGame, Logger {
         this.passedPlayers.clear();
         this.potentiallyChangeFirstPlayer();
 
+        this.automaHooks?.handleBeforeActionPhase();
         this.startActionsForPlayer(this.automaHooks?.getFirstPlayerForActionPhase() ?? this.first);
       }
     });
@@ -1316,6 +1317,8 @@ export class Game implements IGame, Logger {
 
     this.venusScaleLevel = newValue;
 
+    this.automaHooks?.handleVenusRaised(steps);
+
     return steps;
   }
 
@@ -1439,7 +1442,7 @@ export class Game implements IGame, Logger {
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
-    this.automaHooks?.handleTilePlaced(player, space);
+    this.automaHooks?.handleTilePlaced(player, tile.tileType, space);
 
     if (initialTileType !== undefined) {
       AresHandler.ifAres(this, () => {
