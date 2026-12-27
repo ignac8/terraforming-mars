@@ -5,13 +5,13 @@ const THREADS = Math.min(6, Math.max(1, availableParallelism() - 1));
 
 /** What each setting is unless `BOT_THINKING` says something else, and the most that it can be. */
 const SETTINGS = {
-  work: [500_000, 1e8],
-  ideas: [6, 20],
+  work: [1_000_000, 1e8],
+  ideas: [12, 20],
   deals: [12, 1e6],
-  drop: [2.5, 100],
+  drop: [3.5, 100],
   little: [0.003, 1],
   trust: [1.5, 100],
-  ms: [5000, 60_000],
+  ms: [8000, 60_000],
   threads: [THREADS, 16],
 } as const;
 
