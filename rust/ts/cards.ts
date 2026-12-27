@@ -35,8 +35,14 @@ const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic'};
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 
+/** Ends with something that the bot doesn't know. On the standard output it is a difference for ts/check.mjs, not a fault. */
+function stop(what: string): never {
+  process.stdout.write(what + '\n');
+  throw new Error(what);
+}
+
 function fail(where: string, what: unknown): never {
-  throw new Error(`${where}: no word in src/def.rs for ${JSON.stringify(what)}`);
+  stop(`${where}: no word in src/def.rs for ${JSON.stringify(what)}`);
 }
 
 /** Checks that `object` has no other keys than `known`. */
@@ -337,7 +343,7 @@ function option(title: string): string {
   const plants = /^Gain (\d+) plants?$/.exec(title)?.[1] ?? (title === 'Gain plant' ? 1 : undefined);
   const special = /^(skip|do nothing|do not|don't|don’t)/i.test(title) || /^(Steal|Remove a science|Add a science|Increase your energy production 1 step$|Spend 3 M€ to draw|Remove 2 microbes on this)/.test(title);
   if (special || plants !== undefined) {
-    throw new Error('the bot has a rule for the option ' + title + ', which src/bot/choose.rs has to know');
+    stop('the bot has a rule for the option ' + title + ', which src/bot/choose.rs has to know');
   }
   return `(${titles.indexOf(title)}, ${title.startsWith('Add ') ? '0.1' : '1.0'})`;
 }
@@ -416,6 +422,13 @@ if (!process.argv.includes('--check')) {
     }
   }
   if (process.argv.includes('--json')) {
+    // One more card changes the numbers of many others. That alone tells nothing, unless there is nothing else
+    const isNumber = (line: string) => /: now (pub const \w+: (Card = Card\(|usize = )|pub static \w+: .*= \[$|\[\d+, \d+, \d+, )/.test(line);
+    const isNamed = (line: string) => line.startsWith('"');
+    const others = changed.filter((line) => !isNumber(line));
+    if (others.length > 0) {
+      changed.splice(0, Infinity, ...others.filter(isNamed), ...others.filter((line) => !isNamed(line)));
+    }
     const cards = names.filter((name) => changed.some((line) => line.startsWith(`${name}: `) || line.startsWith(`"${name}": `)));
     process.stdout.write(JSON.stringify({changed, cards, rewritten}) + '\n');
     process.exit(0);

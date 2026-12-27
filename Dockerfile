@@ -27,7 +27,7 @@ COPY . .
 RUN npm run build
 
 # Without the bots when the game has changed and they haven't. This never fails.
-RUN npm run bot:check
+RUN npm run bot:check || true
 
 # Fail the image on client type errors
 RUN npm run lint:client

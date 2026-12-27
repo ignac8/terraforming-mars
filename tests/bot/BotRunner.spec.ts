@@ -13,6 +13,7 @@ import {Sponsors} from '@/server/cards/base/Sponsors';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
+import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {OrOptions} from '@/server/inputs/OrOptions';
@@ -383,6 +384,22 @@ describe('BotRunner', () => {
       expect(bot.playedCards.asArray()).does.not.contain(card);
     });
   }
+
+  it('takes a card that it does not know without a failure when there is no other', async () => {
+    const [game, person, [bot]] = await newGame(2);
+    while (game.phase !== Phase.DRAFTING) {
+      await answer(person);
+      await runBots();
+    }
+    const errors: Array<string> = [];
+    console.error = (...args) => errors.push(args.join(' '));
+    cast(bot.getWaitingFor(), SelectCard).cards.forEach((card, i) => Object.defineProperty(card, 'name', {value: 'New Card ' + i}));
+
+    await runBots(1);
+
+    expect(bot.draftedCards[0].name).contains('New Card');
+    expect(errors).is.empty;
+  });
 
   for (const run of [
     {thinking: 0, expected: 1000},

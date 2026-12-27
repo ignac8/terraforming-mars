@@ -171,7 +171,9 @@ export class BotRunner {
     };
     const turn = this.turns.get(player) ?? new BotTurn(this.words, player);
     this.turns.set(player, turn);
-    for (const way of ['rust', 'again', 'without thinking'] as const) {
+    // Such as the last card of a pack. Nothing went wrong then, but there is nothing to think about either
+    const isUnknown = this.words.isAboutUnknownCards(input);
+    for (const way of isUnknown ? [] : ['rust', 'again', 'without thinking'] as const) {
       const stuck = way === 'without thinking' ? this.stuck.quick : this.stuck.thinking;
       if (performance.now() < stuck.until) {
         reason ??= 'stuck';
@@ -212,7 +214,9 @@ export class BotRunner {
         if (response !== undefined) {
           player.process(response);
           turn.answered(undefined);
-          this.answers.taken('plain', player, input, performance.now() - start, reason, error);
+          if (!isUnknown) {
+            this.answers.taken('plain', player, input, performance.now() - start, reason, error);
+          }
           return true;
         }
       } catch (e) {

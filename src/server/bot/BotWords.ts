@@ -175,7 +175,7 @@ export class BotWords {
       `milestones=${game.claimedMilestones.map((one) => `${game.milestones.findIndex((milestone) => milestone.name === one.milestone.name)}:${seat(one.player)}`)}`,
       `awards=${game.fundedAwards.map((one) => `${game.awards.findIndex((award) => award.name === one.award.name)}:${seat(one.player)}`)}`,
       `deck=${Math.max(0, deck)}`,
-      `discards=${(game.researchSnapshot?.discardPileSize ?? game.projectDeck.discardPile.length) + Math.min(0, deck)}`,
+      `discards=${Math.max(0, (game.researchSnapshot?.discardPileSize ?? game.projectDeck.discardPile.length) + Math.min(0, deck))}`,
       `tiles=${tiles.join(';')}`,
       ...players.flatMap((one, p) => this.seat(one, player).map((field) => `${p}.${field}`)),
     ].join(' ');
@@ -364,6 +364,11 @@ export class BotWords {
       }
       return entry;
     })].join(' ');
+  }
+
+  /** Whether one of these cards has to be chosen and the Rust bot knows none of them. */
+  public isAboutUnknownCards(input: PlayerInput): boolean {
+    return input instanceof SelectCard && input.config.min > 0 && input.cards.length > 0 && !input.cards.some((card) => this.knows(card));
   }
 
   /** What the Rust bot has found to be different, and does without in this turn. */
