@@ -66,6 +66,10 @@ export default defineComponent({
       type: Boolean,
       default: true,
     },
+    preferences: {
+      type: Object as () => Readonly<Preferences>,
+      default: () => PreferencesManager.INSTANCE.values(),
+    },
     isAutoma: {
       type: Boolean,
       default: false,
@@ -73,10 +77,6 @@ export default defineComponent({
     automaMapSet: {
       type: String as () => BoardName,
       default: undefined,
-    },
-    preferences: {
-      type: Object as () => Readonly<Preferences>,
-      default: () => PreferencesManager.INSTANCE.values(),
     },
   },
   data() {
