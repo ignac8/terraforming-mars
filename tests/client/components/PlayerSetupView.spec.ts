@@ -21,13 +21,12 @@ describe('PlayerSetupView', () => {
     {automa: true, expected: false},
   ] as const) {
     it('shows the turn order, but not against MarsBot, ' + JSON.stringify(run), () => {
+      const game = fakeGameModel();
+      game.gameOptions.automa = run.automa;
       const wrapper = shallowMount(PlayerSetupView, {
         ...globalConfig,
         props: {
-          playerView: fakePlayerViewModel({
-            game: fakeGameModel({gameOptions: {automa: run.automa}}),
-            players: [fakePublicPlayerModel(), fakePublicPlayerModel()],
-          }),
+          playerView: fakePlayerViewModel({game, players: [fakePublicPlayerModel(), fakePublicPlayerModel()]}),
           tileView: 'show',
         },
       });
