@@ -397,14 +397,15 @@ describe('ApiCreateGame', () => {
       twoCorpsVariant: true,
       soloTR: true,
     };
+    const escapeVelocity = {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1};
     await postConfig({...config, automa: true});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, automa: true});
+    await postConfig({...config, ...unsupported, escapeVelocity, automa: true});
     const corrected = await createdGame();
 
     expect(corrected.automaHooks).is.not.undefined;
-    expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+    expect(corrected.gameOptions).deep.eq({...plain.gameOptions, escapeVelocity});
   });
 
   it('creates a MarsBot game with the Extras cards', async () => {
@@ -431,11 +432,29 @@ describe('ApiCreateGame', () => {
     });
   }
 
+  for (const run of [
+    {automaDifficulty: undefined, expected: 'normal'},
+    {automaDifficulty: 'hard', expected: 'hard'},
+  ] as const) {
+    it('creates a MarsBot game at the chosen difficulty, ' + run.expected, async () => {
+      await postConfig({...newGameConfigForTest(), automa: true, automaDifficulty: run.automaDifficulty});
+
+      expect((await createdGame()).gameOptions.automaDifficulty).eq(run.expected);
+    });
+  }
+
   it('rejects MarsBot with more than one player', async () => {
     await postConfig({...twoPlayerConfig, automa: true});
 
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('MarsBot plays against one player only');
+  });
+
+  it('rejects an unknown MarsBot difficulty', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, automaDifficulty: 'bogus'});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot\'s difficulty is easy, normal, hard or brutal');
   });
 
   it('ignores an automa that is not a boolean', async () => {

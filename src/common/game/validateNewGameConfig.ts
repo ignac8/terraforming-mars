@@ -169,7 +169,7 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     });
   }
 
-  if (playerCount === 1 && config.expansions.corpera === false) {
+  if (playerCount === 1 && config.expansions.corpera === false && config.automa !== true) {
     errors.soloWithoutCorporateEra = true;
   }
 

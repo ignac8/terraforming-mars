@@ -167,6 +167,11 @@ describe('validateNewGameConfig', () => {
     expect(validate({players: players(1)}).soloWithoutCorporateEra).is.false;
   });
 
+  it('no solo Corporate Era warning against MarsBot', () => {
+    const expansions = {...newGameConfig().expansions, corpera: false};
+    expect(validate({players: players(1), expansions, automa: true}).soloWithoutCorporateEra).is.false;
+  });
+
   it('infinite energy bug', () => {
     const expansions = {...newGameConfig().expansions, prelude2: true, pathfinders: true};
     expect(validate({expansions}).infiniteEnergyBug).is.true;
