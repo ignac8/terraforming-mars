@@ -79,8 +79,8 @@ export class AutomaGameHooks {
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
     this.game.log(this.game.gameOptions.expansions.venus ?
-      'MarsBot spends 5 floaters for an extra card' :
-      'MarsBot spends 5 Titan floaters for an extra card');
+      '${0} spends 5:cr:floater: for an extra card' :
+      '${0} spends 5:cr:floater: in Titan storage for an extra card', (b) => b.player(this.marsBot.player));
   }
 
   // ---- Colonies ----
@@ -97,13 +97,13 @@ export class AutomaGameHooks {
     }
     if (colony.name === ColonyName.EUROPA) {
       this.marsBot.gainMc(1);
-      this.game.log('MarsBot gains 1 M€ as ${0} colony bonus', (b) => b.colony(colony));
+      this.game.log('${0} gains 1:r:mc: as ${1} colony bonus', (b) => b.player(this.marsBot.player).colony(colony));
     } else if (colony.name === ColonyName.TITAN) {
       this.marsBot.addFloaters(1);
-      this.game.log('MarsBot gains 1 floater as ${0} colony bonus', (b) => b.colony(colony));
+      this.game.log('${0} gains 1:cr:floater: as ${1} colony bonus', (b) => b.player(this.marsBot.player).colony(colony));
     } else {
       this.marsBot.shippingBoard.add(colony.name, 1);
-      this.game.log('MarsBot gains 1 resource to ${0} storage', (b) => b.colony(colony));
+      this.game.log('${0} gains 1 resource to ${1} storage', (b) => b.player(this.marsBot.player).colony(colony));
     }
     return true;
   }
@@ -121,9 +121,9 @@ export class AutomaGameHooks {
     }
     if (!this.marsBot.bonusMcBlocked) {
       this.marsBot.gainMc(2);
-      this.game.log('MarsBot gains 2 M€ (card bonus)');
+      this.game.log('${0} gains 2:r:mc: (card bonus)', (b) => b.player(this.marsBot.player));
     } else {
-      this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
+      this.game.log('${0} gains no M€ for the card bonus (Government Intervention)', (b) => b.player(this.marsBot.player));
     }
     return true;
   }
