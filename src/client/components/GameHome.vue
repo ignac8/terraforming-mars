@@ -9,7 +9,7 @@
           <span class="turn-order" v-i18n>{{ getTurnOrder(index) }}</span>
           <span :class="'color-square ' + getPlayerCubeColorClass(player.color)">{{ playerSymbol(player.color) }}</span>
         </template>
-        <span v-if="player.id === undefined" class="player-name bot-name">{{ player.name }}</span>
+        <span v-if="player.id === undefined" class="player-name bot-name">{{ translateComputerMark(player.name) }}</span>
         <template v-else>
           <span class="player-name"><a :href="getHref(player.id)">{{ player.name }}</a></span>
           <AppButton title="copy" size="tiny" @click="copyUrl(player.id)" />
@@ -66,6 +66,7 @@ import GameSetupDetail from '@/client/components/GameSetupDetail.vue';
 import {ParticipantId} from '@/common/Types';
 import {Color} from '@/common/Color';
 import {Phase} from '@/common/Phase';
+import {translateComputerMark} from '@/client/utils/incognitoNames';
 import {playerSymbol} from '@/client/utils/playerSymbol';
 import {setDocumentTitle} from '../utils/documentTitle';
 
@@ -118,6 +119,7 @@ export default defineComponent({
     },
   },
   methods: {
+    translateComputerMark,
     getTurnOrder(index: number): string {
       if (index === 0) {
         return '1st';

@@ -26,7 +26,7 @@ describe('BotThoughts', () => {
     for (const words of [
       'Robot', 'Play Mohole Area for 18 M€, Steel: 1', '41.2%', 'Moves tried: 7. Imagined games: 340. It stopped because the time ran out.',
       'Lead over the closest other move: 3.2 ± 1.1 percentage points. That is more than luck.', 'points from terraforming: +3.1; points from cards: -1.2',
-      'Mohole Area is worth 31 M€ to the bot and costs 20 M€. Largest parts in M€: production: +28.',
+      'Mohole Area is worth 31 M€ to the computer player and costs 20 M€. Largest parts in M€: production: +28.',
     ]) {
       expect(text).includes(words);
     }

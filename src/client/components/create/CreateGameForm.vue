@@ -242,7 +242,7 @@
               <span v-i18n>Escape Velocity</span>&nbsp;<a :href="wikiUrls.escapeVelocity" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
 
-            <div v-if="hasBots" class="create-game-option-note" data-test="escape-velocity-note" v-i18n>Bots never lose points for slow play, so a game with bots has no Escape Velocity.</div>
+            <div v-if="hasBots" class="create-game-option-note" data-test="escape-velocity-note" v-i18n>Computer players never lose points for slow play, so a game with them has no Escape Velocity.</div>
 
             <label for="escapeThreshold-checkbox" v-show="escapeVelocityChecked">
               <span v-i18n>After</span><span>&nbsp;</span>
@@ -471,7 +471,7 @@
             <div class="create-game-page-column">
               <h4 v-i18n>Players</h4>
               <p v-if="validationErrors.botsCannotPlay !== ''" class="create-game-bots-problem" data-test="bots-problem">{{ $t(validationErrors.botsCannotPlay) }}</p>
-              <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-note" data-test="bots-have-to-learn" v-i18n>The game has been updated. Bots do not know everything new yet and may play badly in places.</p>
+              <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-note" data-test="bots-have-to-learn" v-i18n>The game has been updated. Computer players do not know everything new yet and may play badly in places.</p>
             </div>
             <div class="container">
               <div class="columns">
@@ -494,7 +494,7 @@
                       <div>
                         <label v-if="playersCount > 1" class="form-switch form-inline create-game-beginner-option-label">
                           <input type="checkbox" v-model="newPlayer.bot" data-test="bot">
-                          <i class="form-icon"></i> <span v-i18n>Bot</span>
+                          <i class="form-icon"></i> <span v-i18n>Computer player</span>
                         </label>
 
                         <!-- <template v-if="beginnerOption"> -->

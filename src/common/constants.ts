@@ -118,6 +118,8 @@ export const DEFAULT_REPOSITORY_URL = 'https://github.com/terraforming-mars/terr
 export const DEFAULT_URL_ROOT = 'http://localhost:8080';
 /** The most characters a player's name can have. */
 export const MAX_PLAYER_NAME_LENGTH = 20;
+/** The end of a computer player's name. The client shows it in the viewer's language. */
+export const COMPUTER_PLAYER_MARK = ' (computer)';
 
 export const PRODUCTION_MINIMUMS = {
   megacredits: -5,

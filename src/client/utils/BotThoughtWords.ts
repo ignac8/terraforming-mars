@@ -22,7 +22,7 @@ const ENDED: Record<BotThought['ended'], string> = {
   work: 'It stopped after enough games.',
   time: 'It stopped because the time ran out.',
   quick: 'It answered at once, without imagined games.',
-  plain: 'The bot had no answer of its own here, so a simple rule moved for it.',
+  plain: 'The computer player had no answer of its own here, so a simple rule moved for it.',
   untold: 'The first attempt to think failed. What the second one thought is not known.',
 };
 
@@ -113,7 +113,7 @@ export class BotThoughtWords {
       }
     }
     if (card !== undefined && first.cards?.length === 1) {
-      const worth = say('At first sight ${0} is worth ${1} M€ to the bot and costs ${2} M€.',
+      const worth = say('At first sight ${0} is worth ${1} M€ to the computer player and costs ${2} M€.',
         [this.cards(first.cards), this.numbers.format(card.worth), this.numbers.format(card.price)]);
       const parts = Object.keys(card.parts) as Array<BotPart>;
       reasons.push(parts.length === 0 ? worth : worth + ' ' + say('Largest parts in M€: ${0}.', [this.changed(parts, PARTS, card.parts)]));
@@ -209,7 +209,7 @@ export class BotThoughtWords {
   /** What the numbers mean. */
   public static notes(): ReadonlyArray<string> {
     return [
-      'Before a move the bot plays the rest of the game many times in its head. It does not know the hidden cards, so it deals them anew each time.',
+      'Before a move the computer player plays the rest of the game many times in its head. It does not know the hidden cards, so it deals them anew each time.',
       'The chance to win is counted from the lead at the end of these games: no lead counts as 50%, 8 points ahead as 73%, 8 points behind as 27%.',
       'The first move is the one that it made. The others are measured on the imagined games that they have in common with it.',
     ].map(translateText);

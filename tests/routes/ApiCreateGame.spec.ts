@@ -302,7 +302,7 @@ describe('ApiCreateGame', () => {
 
     expect(game.players.map(({name, isBot, beginner}) => ({name, isBot, beginner}))).deep.eq([
       {name: 'a', isBot: false, beginner: false},
-      {name: 'b (bot)', isBot: true, beginner: false},
+      {name: 'b (computer)', isBot: true, beginner: false},
     ]);
     expect(res.content).contains(game.players[0].id);
     expect(res.content).does.not.contain(game.players[1].id);
@@ -320,30 +320,30 @@ describe('ApiCreateGame', () => {
     {change: {players: PERSON_AND_BOT.slice(1)}, expected: 'At least one player must be a person.'},
     {change: {players: PERSON_AND_BOT.map((player) => ({...player, bot: true}))}, expected: 'At least one player must be a person.'},
     {change: {players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: undefined},
-    {change: {players: [...FOUR_PLAYERS, FIFTH_BOT, {...FIFTH_BOT, color: 'purple'}]}, expected: 'Bots play only in games of 2 to 5 players.'},
-    {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Bots play only on Tharsis, Hellas and Elysium.'},
-    {change: {expansions: {...EXPANSIONS, prelude: true}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
-    {change: {expansions: {...EXPANSIONS, corpera: false}}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
-    {change: {expansions: undefined}, expected: 'Bots play only with the base game and Corporate Era, without other expansions.'},
-    {change: {solarPhaseOption: true}, expected: 'Bots cannot play with World Government Terraforming.'},
-    {change: {twoCorpsVariant: true}, expected: 'Bots cannot play with two corporations.'},
+    {change: {players: [...FOUR_PLAYERS, FIFTH_BOT, {...FIFTH_BOT, color: 'purple'}]}, expected: 'Computer players can only join games of 2 to 5 players.'},
+    {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Computer players can only play on Tharsis, Hellas and Elysium.'},
+    {change: {expansions: {...EXPANSIONS, prelude: true}}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
+    {change: {expansions: {...EXPANSIONS, corpera: false}}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
+    {change: {expansions: undefined}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
+    {change: {solarPhaseOption: true}, expected: 'Computer players cannot play with World Government Terraforming.'},
+    {change: {twoCorpsVariant: true}, expected: 'Computer players cannot play with two corporations.'},
     {change: {startingCorporations: 1}, expected: undefined},
     {change: {startingCorporations: 6}, expected: undefined},
-    {change: {startingCorporations: 7}, expected: 'With bots, the number of starting corporations in this game can only be from 1 to 6.'},
+    {change: {startingCorporations: 7}, expected: 'With computer players, the number of starting corporations in this game can only be from 1 to 6.'},
     {change: {startingCorporations: 0}, expected: 'can only be from 1 to 6.'},
     {change: {startingCorporations: 1.5}, expected: 'can only be from 1 to 6.'},
     {change: {startingCorporations: 2, players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: undefined},
     {change: {startingCorporations: 3, players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: 'can only be from 1 to 2.'},
     {change: {startingCorporations: 5, bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.PETS]}, expected: undefined},
     {change: {startingCorporations: 6, bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.PETS]}, expected: 'can only be from 1 to 5.'},
-    {change: {players: BEGINNER_AND_BOT}, expected: 'Bots cannot play when a player has the beginner corporation.'},
-    {change: {fastModeOption: true}, expected: 'Bots cannot play in fast mode.'},
-    {change: {shuffleMapOption: true}, expected: 'Bots cannot play with randomized board tiles.'},
-    {change: {randomMA: RandomMAOptionType.LIMITED}, expected: 'Bots play only with the milestones and awards of the board.'},
-    {change: {includedCards: [CardName.VENUS_ALLIES]}, expected: 'Bots cannot play with a custom list of corporations or with added cards.'},
+    {change: {players: BEGINNER_AND_BOT}, expected: 'Computer players cannot play when somebody has the beginner corporation.'},
+    {change: {fastModeOption: true}, expected: 'Computer players cannot play in fast mode.'},
+    {change: {shuffleMapOption: true}, expected: 'Computer players cannot play with randomized board tiles.'},
+    {change: {randomMA: RandomMAOptionType.LIMITED}, expected: 'Computer players can only play with the milestones and awards of the board.'},
+    {change: {includedCards: [CardName.VENUS_ALLIES]}, expected: 'Computer players cannot play with a custom list of corporations or with added cards.'},
     {change: {bannedCards: [CardName.HELION, CardName.TERACTOR, CardName.PETS]}, expected: undefined},
     {change: {bannedCards: NINE_CORPORATIONS}, expected: 'can only be from 1 to 1.'},
-    {change: {bannedCards: [...NINE_CORPORATIONS, CardName.TERACTOR, CardName.SATURN_SYSTEMS]}, expected: 'Bots cannot play when so many corporations are banned that not everybody gets one.'},
+    {change: {bannedCards: [...NINE_CORPORATIONS, CardName.TERACTOR, CardName.SATURN_SYSTEMS]}, expected: 'Computer players cannot play when so many corporations are banned that not everybody gets one.'},
   ]) {
     it('decides whether bots can play ' + JSON.stringify(run), async () => {
       await postConfig({...newGameConfigForTest(), players: PERSON_AND_BOT, ...run.change});
@@ -436,7 +436,7 @@ describe('ApiCreateGame', () => {
   });
 
   for (const run of [
-    {source: 'other expansions', options: {expansions: {venus: true}}, beginner: false, expected: 'Bots play only with the base game'},
+    {source: 'other expansions', options: {expansions: {venus: true}}, beginner: false, expected: 'Computer players can only play the base game'},
     {source: 'fast mode', options: {fastModeOption: true}, beginner: false, expected: 'fast mode'},
     {source: 'beginner corporation', options: {}, beginner: true, expected: 'the beginner corporation'},
     {source: 'beginner with an initial draft', options: {initialDraftVariant: true}, beginner: true, expected: undefined},
@@ -533,7 +533,7 @@ describe('ApiCreateGame', () => {
   });
 
   it('rejects an incognito game in which a person has the name of a bot', async () => {
-    const players = [{...PERSON_AND_BOT[0], name: 'b (bot)'}, PERSON_AND_BOT[1]];
+    const players = [{...PERSON_AND_BOT[0], name: 'b (computer)'}, PERSON_AND_BOT[1]];
     await postConfig({...newGameConfigForTest(), players, incognito: true});
 
     expect(res.statusCode).eq(statusCode.badRequest);

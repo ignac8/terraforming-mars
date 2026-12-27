@@ -149,7 +149,7 @@ export function whyBotsCannotSit(players: BotSetup['players']): string {
   if (players.every((player) => player.bot)) {
     return 'At least one player must be a person.';
   }
-  return players.length > MOST_PLAYERS_WITH_BOTS ? 'Bots play only in games of 2 to 5 players.' : '';
+  return players.length > MOST_PLAYERS_WITH_BOTS ? 'Computer players can only join games of 2 to 5 players.' : '';
 }
 
 /**
@@ -163,46 +163,46 @@ export function whyBotsCannotPlay(setup: BotSetup): string | Message {
     return seats;
   }
   if (setup.boards.some((board) => !BOT_BOARDS.includes(board))) {
-    return 'Bots play only on Tharsis, Hellas and Elysium.';
+    return 'Computer players can only play on Tharsis, Hellas and Elysium.';
   }
   if (setup.expansions?.tournament) {
     return '';
   }
   if (!setup.expansions?.corpera || EXPANSIONS.some((expansion) => setup.expansions[expansion] && !BOT_EXPANSIONS.includes(expansion))) {
-    return 'Bots play only with the base game and Corporate Era, without other expansions.';
+    return 'Computer players can only play the base game with Corporate Era, without other expansions.';
   }
   if (setup.shuffleMapOption) {
-    return 'Bots cannot play with randomized board tiles.';
+    return 'Computer players cannot play with randomized board tiles.';
   }
   if (setup.solarPhaseOption) {
-    return 'Bots cannot play with World Government Terraforming.';
+    return 'Computer players cannot play with World Government Terraforming.';
   }
   if (setup.twoCorpsVariant) {
-    return 'Bots cannot play with two corporations.';
+    return 'Computer players cannot play with two corporations.';
   }
   // Nobody gets the beginner corporation in a game with an initial draft, and a bot never does.
   if (!setup.initialDraft && setup.players.some((player) => player.beginner && !player.bot)) {
-    return 'Bots cannot play when a player has the beginner corporation.';
+    return 'Computer players cannot play when somebody has the beginner corporation.';
   }
   if (setup.fastModeOption) {
-    return 'Bots cannot play in fast mode.';
+    return 'Computer players cannot play in fast mode.';
   }
   if (setup.randomMA !== RandomMAOptionType.NONE) {
-    return 'Bots play only with the milestones and awards of the board.';
+    return 'Computer players can only play with the milestones and awards of the board.';
   }
   if (setup.customCorporationsList?.length > 0 || setup.includedCards?.length > 0) {
-    return 'Bots cannot play with a custom list of corporations or with added cards.';
+    return 'Computer players cannot play with a custom list of corporations or with added cards.';
   }
   // With too few for everybody the game deals another number than the one in the form
   const corporations = BOT_CORPORATIONS.filter((name) => !setup.bannedCards?.includes(name));
   const most = Math.floor(corporations.length / setup.players.length);
   if (most === 0) {
-    return 'Bots cannot play when so many corporations are banned that not everybody gets one.';
+    return 'Computer players cannot play when so many corporations are banned that not everybody gets one.';
   }
   const each = Number(setup.startingCorporations);
   if (!Number.isInteger(each) || each < 1 || each > most) {
     return {
-      message: 'With bots, the number of starting corporations in this game can only be from 1 to ${0}.',
+      message: 'With computer players, the number of starting corporations in this game can only be from 1 to ${0}.',
       data: [{type: LogMessageDataType.RAW_STRING, value: String(most)}],
     };
   }
