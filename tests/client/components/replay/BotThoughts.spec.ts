@@ -4,6 +4,7 @@ import {globalConfig} from '../getLocalVue';
 import {fakeGameModel, fakePublicPlayerModel, fakeViewModel} from '../testHelpers';
 import BotThoughts from '@/client/components/replay/BotThoughts.vue';
 import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
+import {Color} from '@/common/Color';
 import {BotThought} from '@/common/bot/BotThought';
 import {CardName} from '@/common/cards/CardName';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
@@ -43,6 +44,19 @@ describe('BotThoughts', () => {
     const words = new BotThoughtWords(view);
     const [old, now] = [mohole, {...mohole, bot: 2}].map((thought) => [words.rows(thought), words.effort(thought), words.reasons(thought)]);
     expect(old).deep.eq(now);
+  });
+
+  it('shows the part of games that such bots win, where that is known', () => {
+    const two = fakeViewModel({players: ['red', 'blue'].map((color) => fakePublicPlayerModel({color: color as Color})), game: fakeGameModel()});
+    two.game.gameOptions.botLevels = [{name: 'one', level: 5}, {name: 'two', level: 5}];
+    const words = new BotThoughtWords(two);
+    const thought = {...mohole, bot: 2};
+    expect(words.rows(thought).map(({win}) => win)).deep.eq(['26.8%', '23.4%']);
+    expect(words.reasons(thought)[0]).includes('3.4 ± 1.2 percentage points. That is more than luck.');
+    expect(words.wholeGame([{saveId: 1, messages: [], thoughts: [{color: 'red', thought}]}])).includes('corrected by how often');
+    expect(words.rows(mohole).map(({win}) => win)).deep.eq(['41.2%', '38%']);
+    two.game.gameOptions.botLevels = [{name: 'one', level: 5}, {name: 'two', level: 6}];
+    expect(words.rows(thought).map(({win}) => win)).deep.eq(['41.2%', '38%']);
   });
 
   for (const run of [
