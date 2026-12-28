@@ -20,6 +20,7 @@ import {ArcticAlgae} from '../src/server/cards/base/ArcticAlgae';
 import {Ecologist} from '../src/server/milestones/Ecologist';
 import {OrOptions} from '../src/server/inputs/OrOptions';
 import {BoardName} from '../src/common/boards/BoardName';
+import {RETIRED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {CardName} from '../src/common/cards/CardName';
 import {newProjectCard} from '@/server/createCard';
 import {Player} from '../src/server/Player';
@@ -1190,9 +1191,8 @@ describe('Game', () => {
   it('loads a game with cards that are no longer rebalanced', () => {
     const player = TestPlayer.BLUE.newPlayer();
     const saved = Game.newInstance('gameid', [player], player.id, 'spectatorid', {cardRebalance: 3}).serialize();
-    const retired = [CardName.LICHEN_REBALANCED, CardName.INSECTS_REBALANCED, CardName.ENERGY_SAVING_REBALANCED];
-    saved.players[0].cardsInHand = retired;
-    expect(Game.deserialize(saved).players[0].cardsInHand.map(toName)).deep.eq(retired);
+    saved.players[0].cardsInHand = [...RETIRED_CARDS];
+    expect(Game.deserialize(saved).players[0].cardsInHand.map(toName)).deep.eq(RETIRED_CARDS);
   });
 
   it('keeps rebalanced cards in the deck, the hand and play through serialization', () => {

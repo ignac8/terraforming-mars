@@ -93,15 +93,19 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.IMPORT_OF_ADVANCED_GHG_REBALANCED, level: 3, cost: 7},
 ];
 
-/** Cards that are no longer rebalanced. Games that were dealt one still have to load. */
-const RETIRED_CARDS: ReadonlyArray<RebalancedCard> = [
-  {name: CardName.LICHEN_REBALANCED, level: 2, cost: 6},
-  {name: CardName.INSECTS_REBALANCED, level: 3, cost: 10},
-  {name: CardName.ENERGY_SAVING_REBALANCED, level: 3, cost: 13},
+/**
+ * Cards that are no longer rebalanced. Games that were dealt one still have to load.
+ *
+ * They are as printed, also the cost: the rules of the bots know no other copy of them.
+ */
+export const RETIRED_CARDS: ReadonlyArray<CardName> = [
+  CardName.LICHEN_REBALANCED,
+  CardName.INSECTS_REBALANCED,
+  CardName.ENERGY_SAVING_REBALANCED,
 ];
 
-/** The printed card that `name` is a copy of, with another name and cost. */
-function withCost(name: CardName, cost: number): ProjectCardFactory {
+/** The printed card that `name` is a copy of, with another name and perhaps another cost. */
+function copyOfPrinted(name: CardName, cost?: number): ProjectCardFactory {
   const printed = printedCardName(name);
   const spec = BASE_CARD_MANIFEST.projectCards[printed] ?? CORP_ERA_CARD_MANIFEST.projectCards[printed];
   if (spec === undefined) {
@@ -112,14 +116,16 @@ function withCost(name: CardName, cost: number): ProjectCardFactory {
       return name;
     }
     public override get cost() {
-      return cost;
+      return cost ?? super.cost;
     }
   };
 }
 
 /** The rebalanced cards. No deck includes them by itself: `GameCards` puts them in place of the printed cards. */
-export const REBALANCED_PROJECT_CARDS: CardManifest<IProjectCard> = Object.fromEntries(
-  [...REBALANCED_CARDS, ...RETIRED_CARDS].map((card) => [
+export const REBALANCED_PROJECT_CARDS: CardManifest<IProjectCard> = Object.fromEntries([
+  ...REBALANCED_CARDS.map((card) => [
     card.name,
-    {Factory: 'Factory' in card ? card.Factory : withCost(card.name, card.cost), instantiate: false},
-  ]));
+    {Factory: 'Factory' in card ? card.Factory : copyOfPrinted(card.name, card.cost), instantiate: false},
+  ]),
+  ...RETIRED_CARDS.map((name) => [name, {Factory: copyOfPrinted(name), instantiate: false}]),
+]);
