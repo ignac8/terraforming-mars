@@ -613,22 +613,32 @@ export class BotWords {
   /** Turns a response to `input` into the words of the answer, as the Rust bot writes it. */
   public answer(player: IPlayer, input: PlayerInput, response: InputResponse): string {
     if (input instanceof SelectInitialCards && response.type === 'initialCards') {
-      const [corporation, cards] = response.responses.map((one) => this.sortedIds(BotWords.named(one)));
-      return `start ${corporation} ${cards}`;
+      // The preludes, if there are any, come before the other cards
+      const [corporation, ...cards] = response.responses.map(BotWords.named);
+      return `start ${this.sortedIds(corporation)} ${this.sortedIds(cards.flat())}`;
     }
     if (input instanceof OrOptions && response.type === 'or') {
-      const option = input.options[response.index];
+      const {options} = input;
+      const option = options[response.index];
       const inner = response.response;
       if (BotWords.isMenu(input)) {
         return this.entryAnswer(player, option, inner);
       }
       if (BotWords.isFirstAction(input)) {
-        return response.index === 0 ? 'first' : 'pass';
+        return response.index < player.pendingInitialActions.length ? `first ${response.index}` : 'pass';
       }
       if (BotWords.isFinalGreenery(input)) {
         return inner.type === 'space' ? `space ${BotWords.spaceNumber(inner.spaceId)}` : 'nogreenery';
       }
-      return `option ${response.index} ${inner.type === 'option' ? 0 : this.detailOf(player, inner)}`;
+      const before = options.slice(0, response.index).flatMap((one) => this.choices(player, one)).length;
+      const [which, detail] = this.choiceOf(player, option, inner);
+      return `option ${before + which} ${detail}`;
+    }
+    if (input instanceof SelectResource || input instanceof AndOptions) {
+      return `option ${this.choiceOf(player, input, response).join(' ')}`;
+    }
+    if (input instanceof SelectStandardProjectToPlay || input instanceof SelectProjectCardToPlay) {
+      return this.projectAnswer(input instanceof SelectStandardProjectToPlay ? 'project' : 'play', input, response);
     }
     switch (response.type) {
     case 'card': return `cards ${this.sortedIds(BotWords.named(response))}`;
@@ -645,10 +655,31 @@ export class BotWords {
       return `${entry} ${place(player.game, option.options[response.index])}`;
     }
     if (response.type === 'projectCard') {
-      const card = option instanceof SelectStandardProjectToPlay ? option.cards.findIndex(({name}) => name === response.card) : this.id({name: response.card});
-      return `${entry} ${card} ${BotWords.paid(response.payment)}`;
+      return this.projectAnswer(entry, option, response);
     }
     return response.type === 'option' ? entry : `${entry} ${this.detailOf(player, response)}`;
+  }
+
+  /** A card or a standard project with what is paid for it. */
+  private projectAnswer(entry: string, option: PlayerInput, response: InputResponse): string {
+    if (response.type !== 'projectCard') {
+      return unknown(option);
+    }
+    const card = option instanceof SelectStandardProjectToPlay ? option.cards.findIndex(({name}) => name === response.card) : this.id({name: response.card});
+    return `${entry} ${card} ${BotWords.paid(response.payment)}`;
+  }
+
+  /** Which of the `choices` of an option the response takes, and what it names besides: what `choice` turns into the response again. */
+  private choiceOf(player: IPlayer, option: PlayerInput, response: InputResponse): [number, string | number] {
+    const both = BotWords.resourceAnd(option);
+    if (both !== undefined && response.type === 'and') {
+      const [resource, other] = both.isFirst ? response.responses : [...response.responses].reverse();
+      return [this.choiceOf(player, both.resource, resource)[0], this.detailOf(player, other)];
+    }
+    if (option instanceof SelectResource && response.type === 'resource') {
+      return [option.include.indexOf(response.resource), 0];
+    }
+    return [0, response.type === 'option' ? 0 : this.detailOf(player, response)];
   }
 
   /** The things that a response names, as numbers. */
@@ -670,8 +701,8 @@ export class BotWords {
     return response.type === 'card' ? response.cards.map((name) => ({name})) : [];
   }
 
-  private static paid({megacredits, steel, titanium, heat, plants}: Payment): string {
-    return [megacredits, steel, titanium, heat, plants].join(' ');
+  private static paid({megacredits, steel, titanium, heat, plants, microbes, spireScience}: Payment): string {
+    return [megacredits, steel, titanium, heat, plants, microbes, spireScience].join(' ');
   }
 
   private static space(number: number): InputResponse {
