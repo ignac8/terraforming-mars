@@ -47,6 +47,11 @@ A new project card or corporation of the base game, Corporate Era or the tournam
 draft, once for games of 2 and once for larger ones. Zeros are a fair start. Bots can't play with other expansions, and the form for a new game
 doesn't offer them there.
 
+The rules of the project cards and corporations of the promo cards are here too, but not the preludes, nor cards that need another expansion. Bots
+haven't learned these cards: they answer their questions in a simple way (`src/bot/promo.rs`), see no worth in most of their actions, and have zeros
+in `learned.rs`. So the form doesn't offer bots with promo cards yet. `npm run bot:prove '{"first": 0, "last": 60, "promo": 1, "only": "promo"}'`
+proves them. What only promo cards need in a state is left out of the words for other games.
+
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
 - When the game does something at once, do it at once. For `player.defer(...)` and `game.defer(new X(...))` there is `g.defer(p, Act::X { .. })`, or
@@ -63,7 +68,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 | --- | --- |
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
-| `src/cards` | effects of cards that are code |
+| `src/cards` | effects of cards that are code, those of the promo cards in `src/cards/promo` |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
 | `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |
 | `src/bot/touch.rs` | what a card changes and what milestones, awards and paying cards look at, so that a worth that can't change isn't worked out again. A new one of these needs its line there; `cargo test` stops where one is missing |

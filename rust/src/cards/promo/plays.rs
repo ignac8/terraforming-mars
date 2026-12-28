@@ -76,7 +76,7 @@ pub const CARDS: &[Entry] = &[
             ..Code::NONE
         },
     ),
-    // The plants are taken directly, so they can go below zero. The game doesn't know the case of Manutech that Moss has.
+    // The plants are taken directly, so they can go below zero
     (
         POTATOES,
         Code {
@@ -217,7 +217,6 @@ pub const CARDS: &[Entry] = &[
             ..Code::NONE
         },
     ),
-    // The game doesn't keep the steel and the plants back, so steel that pays for the card is given twice
     (
         SHIPMENT_TO_EARTH,
         Code {
