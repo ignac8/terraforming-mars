@@ -107,6 +107,10 @@ export default defineComponent({
 .marsbot-row .player-info-details .player-info-name {
   cursor: default;
 }
+// MarsBot's row in the player overview (MarsBotRow.vue).
+.marsbot-row .resource-item-prod-count {
+  font-size: 11px;
+}
 // A player's row has the card buttons here, which keep the VP off the last resource box.
 .marsbot-row .resource-items-cont {
   margin-right: 10px;
