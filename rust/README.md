@@ -75,6 +75,8 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 `src/common/game/validateNewGameConfig.ts`.
 
 - A new map goes into `BOARDS` in `ts/cards.ts` and `ts/record.ts`. `ts/cards.ts` stops at a bonus that the rules don't know.
+- `ALL_MAPS` in `src/def.rs` says whether a program plays on more than Tharsis, Hellas and Elysium with their own goals. What only the others need asks
+  it first, so that a program without them is as fast as before.
 - A new option of a game is a word in `BotWords.rules` on the server and in `Named::setup` in `src/words.rs`. The bot refuses a word that it doesn't know.
 - A new milestone or award needs a name in `src/def.rs` and lines in `src/aims.rs` and `src/bot/touch.rs`, where the compiler asks for them.
 - `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals.

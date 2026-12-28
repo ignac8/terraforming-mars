@@ -5,7 +5,7 @@
 // `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
-// `each`: with `goals`, how many milestones and how many awards a game has. 5 if it isn't there.
+// `each`: with `goals`, how many milestones and how many awards a game has, for the larger program. 5 if it isn't there.
 // `preludes`: 0 leaves them out, 1 has them in every game, and in between in a part of them. Tournament games have none.
 // `without`: card names: these are banned.
 // `government`: the part of the games with World Government Terraforming, 0 if it isn't there. Changes from outside then often bring Mars near its end. Tournament games have none.
@@ -376,6 +376,18 @@ function answerOf(game: any, player: any, input: PlayerInput, response: any): st
   case 'resource': return `option ${(input as SelectResource).include.indexOf(response.resource)} 0`;
   }
   return bad(input);
+}
+
+/** What is wrong with the words that the analysis of moves has for what a person answered. They have to give the same response again. */
+function whyNotWorded(site: BotWords, player: any, input: PlayerInput, response: InputResponse): string | undefined {
+  try {
+    const words = site.answer(player, input, response);
+    const again = site.response(player, input, words);
+    inOrder(input, again);
+    return JSON.stringify(plain(again)) === JSON.stringify(plain(response)) ? undefined : `the words ${words} give ${JSON.stringify(again)}`;
+  } catch (error) {
+    return String(error);
+  }
 }
 
 /** Selected cards in the order of the question: the Rust side answers with sets. */
@@ -977,6 +989,10 @@ function play(number: number) {
     write(`a ${p} ${answered}`);
     if (JSON.stringify(plain(site.response(player, input, answered))) !== JSON.stringify(plain(response))) {
       write(`leak the answer ${answered} gives ${JSON.stringify(site.response(player, input, answered))}, not ${JSON.stringify(response)}`);
+    }
+    const why = whyNotWorded(site, player, input, response);
+    if (why !== undefined) {
+      write(`leak ${why}, not ${JSON.stringify(response)}`);
     }
     let refused: Error | undefined;
     try {
