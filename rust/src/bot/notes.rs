@@ -98,6 +98,7 @@ struct Table {
     owned: [Spaces; PLAYERS],
     tile: [u8; SPACES],
     tile_card: [Card; SPACES],
+    off_mars: [Option<u8>; OFF_MARS_CITIES],
     on_card: [u8; CARDS],
     players: [Player; PLAYERS],
     /// The order in which cards were played, made one number.
@@ -132,6 +133,7 @@ impl Table {
             owned: g.owned,
             tile: g.tile,
             tile_card: g.tile_card,
+            off_mars: g.off_mars,
             on_card: g.on_card,
             players,
             order,

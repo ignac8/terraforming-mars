@@ -139,6 +139,20 @@ impl Game {
             self.gain_space(p, space)?;
         }
         self.add_stock(p, MONEY, 2 * (board.next[space as usize] & self.oceans).count_ones() as i16);
+        self.tell_tile_placed(p, space)
+    }
+
+    /// `place`: see `data::CITIES_OFF_MARS`.
+    fn add_city_off_mars(&mut self, p: P, place: u8) -> Done {
+        let owner = &mut self.off_mars[place as usize];
+        if owner.is_some() {
+            return Err(Refused::NoSpace);
+        }
+        *owner = Some(p as u8);
+        self.tell_tile_placed(p, OFF_MARS + place)
+    }
+
+    fn tell_tile_placed(&mut self, p: P, space: u8) -> Done {
         for owner in self.in_order() {
             for card in self.listeners_in_order(owner, &listeners().tile_placed) {
                 if let Some(on_tile_placed) = code(card).on_tile_placed {
@@ -356,9 +370,8 @@ impl Game {
         for _ in 0..b.oceans {
             self.defer(p, Act::Ocean { on: b.ocean_on, bonuses: true, then: Then::Nothing })?;
         }
-        if let Some(space) = b.city_at {
-            self.add_tile(p, space, tile::CITY, Card::NONE, true)?;
-            self.tile_card[space as usize] = card;
+        if let Some(place) = b.city_at {
+            self.add_city_off_mars(p, place)?;
         }
         if let Some(place) = b.city {
             self.defer(p, Act::City { on: On::Place(place), bonuses: true, then: Then::Nothing })?;

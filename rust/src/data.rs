@@ -252,6 +252,9 @@ pub mod card {
     pub const UTOPIA_INVEST_TOURNAMENT: Card = Card(235);
 }
 
+/// The cards that place a city off Mars, in the order of `OFF_MARS` in src/server/bot/BotWords.ts.
+pub const CITIES_OFF_MARS: [Card; 2] = [card::GANYMEDE_COLONY, card::PHOBOS_SPACE_HAVEN];
+
 /// Every printed card and corporation by its number, then the changed copies.
 pub static DEFS: [Def; 301] = [
     Def { name: "Adaptation Technology", cost: 12, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), easier: 2, ..Def::NONE },
@@ -570,7 +573,6 @@ pub static BOARDS: [Board; 3] = [
         name: "Tharsis",
         land: 0x3fffe3fc77ffef94,
         ocean: 0x40001c0388001068,
-        colony: 0x3,
         volcanic: 0x10102100,
         south: 0x7fffffe000000000,
         bottom: 0x7ff0000000000000,
@@ -586,7 +588,6 @@ pub static BOARDS: [Board; 3] = [
         name: "Hellas",
         land: 0x7fffd3f1f9efdf78,
         ocean: 0x2c0e06102084,
-        colony: 0x3,
         volcanic: 0x0,
         south: 0x7fffffe000000000,
         bottom: 0x7ff0000000000000,
@@ -602,7 +603,6 @@ pub static BOARDS: [Board; 3] = [
         name: "Elysium",
         land: 0x7fffffff7979f3c0,
         ocean: 0x86860c3c,
-        colony: 0x3,
         volcanic: 0x1000082080,
         south: 0x7fffffe000000000,
         bottom: 0x7ff0000000000000,

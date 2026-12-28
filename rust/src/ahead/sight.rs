@@ -54,7 +54,7 @@ impl Sight {
         (g.placer, g.waiting_placers, g.waiting_placers_count) = (real.placer, real.waiting_placers, real.waiting_placers_count);
         (g.milestones, g.milestones_count, g.awards, g.awards_count) = (real.milestones, real.milestones_count, real.awards, real.awards_count);
         (g.tiles, g.oceans, g.cities, g.greeneries) = (real.tiles, real.oceans, real.cities, real.greeneries);
-        (g.owned, g.tile, g.tile_card) = (real.owned, real.tile, real.tile_card);
+        (g.owned, g.tile, g.tile_card, g.off_mars) = (real.owned, real.tile, real.tile_card, real.off_mars);
         (g.players, g.waiting, g.cont) = (real.players, real.waiting, real.cont);
         (g.offered, g.barred) = (real.offered, real.barred);
         if !real.setup.tournament {
@@ -289,6 +289,7 @@ impl Sight {
             let card = g.tile_card[i];
             sure(card == Card::NONE || (card.0 as usize) < ROWS[0].len(), "the card of a tile")?;
         }
+        sure(g.off_mars.iter().flatten().all(|&owner| (owner as usize) < players), "a city off Mars")?;
         for (goals, count) in [(&g.milestones, g.milestones_count), (&g.awards, g.awards_count)] {
             sure(count <= 3 && goals.iter().all(|&(which, by)| which < 5 && (by as usize) < players), "a milestone or an award")?;
         }

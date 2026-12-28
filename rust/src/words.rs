@@ -90,7 +90,9 @@ impl Game {
             let owner = self.seats().find(|&p| self.owned[p] >> space & 1 == 1).map_or("-".into(), |p| p.to_string());
             format!("{space}:{tile}:{owner}:{}", or_dash(self.tile_card[space as usize]))
         });
-        add("tiles", join(tiles, ";"));
+        let cities = (0u8..).zip(self.off_mars).zip(crate::data::CITIES_OFF_MARS);
+        let off_mars = cities.filter_map(|((place, owner), card)| Some(format!("{}:{}:{}:{}", OFF_MARS + place, tile::CITY, owner?, card.0)));
+        add("tiles", join(tiles.chain(off_mars), ";"));
         for p in self.seats() {
             let player = &self.players[p];
             let mut add = |name: &str, value: String| {

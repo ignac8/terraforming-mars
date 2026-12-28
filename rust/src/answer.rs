@@ -257,7 +257,3 @@ impl Game {
 fn allow(allowed: bool) -> Done {
     if allowed { Ok(()) } else { Err(Refused::NotAllowed) }
 }
-
-fn has(set: Spaces, bit: u8) -> bool {
-    (bit as u32) < Spaces::BITS && set >> bit & 1 == 1
-}

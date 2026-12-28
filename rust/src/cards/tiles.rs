@@ -11,7 +11,7 @@ pub const CARDS: &[Entry] = &[
         ARCTIC_ALGAE,
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
-                if g.oceans >> space & 1 == 1 {
+                if has(g.oceans, space) {
                     g.later(owner, trigger(owner, by), Act::Stock { unit: PLANTS as u8, count: 2 })?;
                 }
                 Ok(())
@@ -24,7 +24,7 @@ pub const CARDS: &[Entry] = &[
         HERBIVORES,
         Code {
             on_tile_placed: Some(|g, owner, this, by, space| {
-                if owner == by && g.greeneries >> space & 1 == 1 {
+                if owner == by && has(g.greeneries, space) {
                     g.later(owner, Priority::Gain, Act::AddHere { card: this, count: 1 })?;
                 }
                 Ok(())
@@ -37,7 +37,7 @@ pub const CARDS: &[Entry] = &[
         ROVER_CONSTRUCTION,
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
-                if g.cities >> space & 1 == 1 {
+                if g.is_city(space) {
                     g.later(owner, trigger(owner, by), Act::Stock { unit: MONEY as u8, count: 2 })?;
                 }
                 Ok(())
@@ -50,8 +50,8 @@ pub const CARDS: &[Entry] = &[
         MINING_GUILD,
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
-                let bonus = &g.board().bonus[space as usize];
-                if owner == by && (bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0) {
+                let has_metal = g.board().bonus.get(space as usize).is_some_and(|bonus| bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0);
+                if owner == by && has_metal {
                     g.defer(owner, Act::Production { unit: STEEL as u8, count: 1, then: Then::Nothing })?;
                 }
                 Ok(())
@@ -74,7 +74,7 @@ pub const CARDS: &[Entry] = &[
                 Ok(None)
             }),
             on_tile_placed: Some(|g, owner, _, by, space| {
-                if g.cities >> space & 1 == 1 {
+                if g.is_city(space) {
                     g.later(owner, trigger(owner, by), Act::Production { unit: MONEY as u8, count: 1, then: Then::Nothing })?;
                 }
                 Ok(())

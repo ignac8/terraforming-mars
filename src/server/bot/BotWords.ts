@@ -24,13 +24,17 @@ import {Payment} from '@/common/inputs/Payment';
 import {Phase} from '@/common/Phase';
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
 import {SpaceId} from '@/common/Types';
+import {SpaceName} from '@/common/boards/SpaceName';
 import {cast, sum} from '@/common/utils/utils';
 import {BotRules} from './BotRules';
 
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
-const COLONIES = ['c01', 'c02'];
+/** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
+export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN];
+/** The number of the first of them. */
+const FIRST_OFF_MARS = 200;
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
@@ -131,8 +135,10 @@ export class BotWords {
     return points.total + escapeVelocityPenalty(one) - sum(unknown.map((card) => card.victoryPoint));
   }
 
-  private static spaceNumber(id: SpaceId): number {
-    return COLONIES.includes(id) ? COLONIES.indexOf(id) : Number(id) - 1;
+  /** The number of a space or a place off Mars on the Rust side. */
+  public static spaceNumber(id: SpaceId): number {
+    const place = OFF_MARS.indexOf(id);
+    return place === -1 ? Number(id) - 1 : FIRST_OFF_MARS + place;
   }
 
   private static spaces(spaces: ReadonlyArray<Space>): string {
@@ -167,12 +173,13 @@ export class BotWords {
     const seat = (one: IPlayer) => players.indexOf(one);
     const seats = (is: (one: IPlayer) => boolean) => players.map((one) => flag(is(one))).join('');
     const passed = game.getPassedPlayers();
-    const tiles = board.spaces.filter((space) => space.tile !== undefined || space.player !== undefined).map((space) => [
-      BotWords.spaceNumber(space.id),
-      space.tile?.tileType ?? '-',
-      space.player === undefined ? '-' : seat(space.player),
-      this.idOrNone(space.tile?.card),
-    ].join(':'));
+    const tiles = board.spaces.filter((space) => space.tile !== undefined || space.player !== undefined)
+      .toSorted((a, b) => BotWords.spaceNumber(a.id) - BotWords.spaceNumber(b.id)).map((space) => [
+        BotWords.spaceNumber(space.id),
+        space.tile?.tileType ?? '-',
+        space.player === undefined ? '-' : seat(space.player),
+        this.idOrNone(space.tile?.card),
+      ].join(':'));
     return [
       `phase=${game.phase}`,
       `generation=${game.generation}`,
@@ -469,7 +476,7 @@ export class BotWords {
   }
 
   private static space(number: number): InputResponse {
-    return {type: 'space', spaceId: number < COLONIES.length ? COLONIES[number] as SpaceId : String(number + 1).padStart(2, '0') as SpaceId};
+    return {type: 'space', spaceId: String(number + 1).padStart(2, '0') as SpaceId};
   }
 
   private static payment([megacredits, steel, titanium, heat, plants]: ReadonlyArray<number>): Payment {
