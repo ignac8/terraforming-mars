@@ -1,0 +1,313 @@
+import {expect} from 'chai';
+import {MoveAnalyzer} from '@/server/analysis/MoveAnalyzer';
+import {SeatWalk} from '@/server/analysis/SeatWalk';
+import {botRunner} from '@/server/bot/BotRunner';
+import {BotTurn} from '@/server/bot/BotTurn';
+import {BotWords} from '@/server/bot/BotWords';
+import cards from '@/server/bot/cards.json';
+import {Question, RustBot} from '@/server/bot/RustBot';
+import {Thinking} from '@/server/bot/Thinking';
+import {Game} from '@/server/Game';
+import {IGame} from '@/server/IGame';
+import {IPlayer} from '@/server/IPlayer';
+import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectCard} from '@/server/inputs/SelectCard';
+import {SerializedGame} from '@/server/SerializedGame';
+import {GameLoader} from '@/server/database/GameLoader';
+import {clearReplayCache} from '@/server/replay/ReplayService';
+import {stateHash} from '@/server/rewind/stateHash';
+import {MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
+import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {Phase} from '@/common/Phase';
+import {GameId} from '@/common/Types';
+import {FakeClock} from '../common/FakeClock';
+import {testGame} from '../TestGame';
+import {restoreTestDatabase, restoreTestGameLoader, setTestDatabase, setTestGameLoader} from '../testing/setup';
+import {SnapshotDatabase} from '../testing/SnapshotDatabase';
+
+/** What a seat was asked in a running game, and what it did, in the words of the bot. */
+type Asked = {player: IPlayer, saveId: number, title: string, text: string, answer: string};
+
+/** Tells what the test wants about the move that was played and about passing. Quick answers come from the Rust bot. */
+class FakeBot {
+  public readonly thoughts: Array<Question> = [];
+  /** Takes the place of the next thought. */
+  public next: (() => Promise<string>) | undefined;
+  public onStop = () => {};
+
+  /** `choice`: what it wants to do. `again`: the better one of the two when they are measured again, and by how much. */
+  constructor(private readonly quick: RustBot, private readonly choice: 'played' | 'pass', private readonly again: {first: 'played' | 'pass', ahead: number, error: number}) {}
+
+  public answer(question: Question): Promise<string> {
+    if (question.text.startsWith('plan work=0')) {
+      return this.quick.answer(question);
+    }
+    this.thoughts.push(question);
+    const {next} = this;
+    this.next = undefined;
+    return next?.() ?? Promise.resolve(this.thought(question.text));
+  }
+
+  public stop(): void {
+    this.onStop();
+  }
+
+  private thought(text: string): string {
+    const played = (/ given=(\S+)\n/.exec(text)?.[1] ?? '').replaceAll(':', ' ');
+    const {first, ahead, error} = text.includes(' ideas=0 ') ? this.again : {first: this.choice, ahead: 0.2, error: 0.01};
+    const moves = first === 'played' ? [played, 'pass'] : ['pass', played];
+    return [moves[0], '', 'thought sure 40 2', `move 0.6 90 1.4 20 0 0 ${moves[0]}`, `move ${0.6 - ahead} 80 1.6 20 ${ahead} ${error} ${moves[1]}`].join('\n');
+  }
+}
+
+describe('MoveAnalyzer', () => {
+  const quick = new RustBot(1);
+  const words = new BotWords(cards, {picksOfBots: false});
+  const asked: Array<Asked> = [];
+  let played: ReadonlyArray<SerializedGame | undefined>;
+  let db: SnapshotDatabase;
+  let game: IGame;
+  /** An action in the middle of the game. */
+  let action: Asked;
+  const originalLog = console.log;
+  const originalWarn = console.warn;
+
+  function useDatabase() {
+    db = new SnapshotDatabase();
+    setTestDatabase(db);
+    setTestGameLoader(GameLoader.newTestInstance({sleepMillis: 0, evictMillis: 1e9, idleMillis: 1e9, recentAccessMillis: 0, sweep: 'manual'}, new FakeClock()));
+    clearReplayCache();
+  }
+
+  // Plays the first generations of a game with quick answers for the people at the table
+  before(async () => {
+    console.log = () => {};
+    useDatabase();
+    const [live, ...people] = testGame(2, {
+      skipInitialCardSelection: false, draftVariant: true, initialDraftVariant: true, boardName: BoardName.HELLAS, expansions: {tournament: true},
+    });
+    // Its action shows a card that is discarded
+    const {drawPile} = live.projectDeck;
+    people[0].playedCards.push(...drawPile.splice(drawPile.findIndex((card) => card.name === CardName.SEARCH_FOR_LIFE), 1));
+    await live.save();
+    await GameLoader.getInstance().add(live);
+    const turns = new Map(people.map((person) => [person.id, new BotTurn(words, person)]));
+    while (live.generation < 5) {
+      // Who picks a card in a draft can still change it while others are asked
+      const player = people.find((person) => person.getWaitingFor() !== undefined);
+      people.push(...people.splice(0, player === undefined ? 0 : people.indexOf(player) + 1));
+      const input = player?.getWaitingFor();
+      const turn = player && turns.get(player.id);
+      if (player === undefined || input === undefined || turn === undefined) {
+        throw new Error('nobody is asked');
+      }
+      const text = turn.ask(input);
+      const [quickAnswer, memory] = (await quick.answer({text: 'plan work=0\n' + text, ms: 0, seed: 0})).split('\n');
+      const canSearch = input instanceof OrOptions && input.options.some((option) =>
+        option instanceof SelectCard && option.title === 'Perform an action from a played card' && option.cards.some(({name}) => name === CardName.SEARCH_FOR_LIFE));
+      const answer = canSearch ? `action ${cards.indexOf(CardName.SEARCH_FOR_LIFE)}` : quickAnswer;
+      asked.push({player, saveId: live.lastSaveId - 1, title: typeof input.title === 'string' ? input.title : input.title.message, text, answer});
+      turn.remember(memory);
+      player.process(words.response(player, input, answer));
+      turn.answered(answer);
+    }
+    live.phase = Phase.END;
+    await live.save();
+    played = db.games.get(live.id) ?? [];
+    // Nobody keeps what people remember
+    played.forEach((save) => save?.players.forEach((player) => delete player.botMemory));
+    action = asked.filter(({title, answer, saveId}) =>
+      title === 'Take your first action' && answer !== 'pass' && asked.filter((one) => one.saveId === saveId).length === 1)[5];
+  }).timeout(20_000);
+
+  beforeEach(() => {
+    console.log = () => {};
+    useDatabase();
+    const saves = [...played];
+    const newest = saves[saves.length - 1];
+    if (newest === undefined) {
+      throw new Error('the game has no saves');
+    }
+    db.games.set(newest.id, saves);
+    game = Game.deserialize(structuredClone(newest));
+  });
+
+  afterEach(() => {
+    console.log = originalLog;
+    console.warn = originalWarn;
+    clearReplayCache();
+    restoreTestDatabase();
+    restoreTestGameLoader();
+  });
+
+  after(() => quick.stop());
+
+  /** A save of the game, which the test may change. */
+  function save(id: number): SerializedGame {
+    const saves = db.games.get(game.id);
+    const found = structuredClone(saves?.[id]);
+    if (saves === undefined || found === undefined) {
+      throw new Error(`there is no save ${id}`);
+    }
+    saves[id] = found;
+    return found;
+  }
+
+  function newAnalyzer(bot: FakeBot): MoveAnalyzer {
+    return new MoveAnalyzer(new Thinking('work=1000'), bot, () => true);
+  }
+
+  const PASS_IS_BETTER = ['pass', {first: 'pass', ahead: 0.05, error: 0.01}] as const;
+
+  async function analyse(analyzer: MoveAnalyzer, one: Asked = action): Promise<MoveAnalysisReply> {
+    const request = {saveId: one.saveId, color: one.player.color};
+    expect((await analyzer.ask(game, request)).status).eq('thinking');
+    await analyzer.whenDone();
+    return analyzer.ask(game, request);
+  }
+
+  it('asks the bot the same as a bot in that seat would have been asked, with all that it remembers', async () => {
+    expect(asked.some(({text}) => text.includes('\nmemory ') && text.includes('\nopened '))).is.true;
+    for (const {color, id} of game.players) {
+      const walk = new SeatWalk(game, color, words, (text) => quick.answer({text: 'plan work=0\n' + text, ms: 0, seed: 0}));
+      const found: Array<[string, string]> = [];
+      const own = asked.filter(({player}) => player.id === id);
+      for (const saveId of new Set(own.map((one) => one.saveId))) {
+        expect(await walk.visit(saveId, async ({text, played}) => void found.push([text, played]))).is.true;
+      }
+      expect(found).deep.eq(own.map(({text, answer}) => [text, answer]));
+    }
+  }).timeout(20_000);
+
+  it('knows the state of games from before an option was added', async () => {
+    const {saveId} = action;
+    const {cardRebalance: _, ...old} = save(saveId).gameOptions;
+    const [first] = save(saveId + 1).inputs ?? [];
+    first.stateHash = stateHash(Object.assign(save(saveId), {gameOptions: old}));
+    expect((await analyse(newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)))).status).eq('done');
+  });
+
+  it('says nothing about a state that is not the recorded one', async () => {
+    console.warn = () => {};
+    save(action.saveId).players[0].megaCredits++;
+    expect((await analyse(newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)))).status).eq('cannot');
+  });
+
+  for (const run of [
+    {what: 'the same move', choice: 'played', again: {first: 'pass', ahead: 0.2, error: 0.01}, expected: ['same', 0, 1]},
+    {what: 'another one that is clearly better', choice: 'pass', again: {first: 'pass', ahead: 0.05, error: 0.01}, expected: ['better', 1, 2]},
+    {what: 'another one that could be better by luck', choice: 'pass', again: {first: 'pass', ahead: 0.05, error: 0.02}, expected: ['equal', 1, 2]},
+    {what: 'another one that is hardly better', choice: 'pass', again: {first: 'pass', ahead: 0.009, error: 0.001}, expected: ['equal', 1, 2]},
+    {what: 'another one that is worse when it is measured again', choice: 'pass', again: {first: 'played', ahead: 0.2, error: 0.01}, expected: ['equal', 0, 2]},
+  ] as const) {
+    it('tells about ' + run.what, async () => {
+      const bot = new FakeBot(quick, run.choice, run.again);
+      const reply = await analyse(newAnalyzer(bot));
+      if (reply.status !== 'done') {
+        throw new Error(reply.status);
+      }
+      const [{verdict, played, thought}] = reply.analyses;
+      expect([verdict, played, bot.thoughts.length]).deep.eq(run.expected);
+      expect(thought.moves[1 - played].kind).eq('pass');
+      expect(thought.moves[played].kind).not.eq('pass');
+    });
+  }
+
+  it('measures the two moves again on other games', async () => {
+    const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+    await analyse(newAnalyzer(bot));
+    const [first, second] = bot.thoughts;
+    expect(first.seed).not.eq(second.seed);
+    expect(second.text).includes(' given=pass given=');
+  });
+
+  it('works nothing out twice, not even after a restart', async () => {
+    const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+    const reply = await analyse(newAnalyzer(bot));
+    expect(await newAnalyzer(bot).ask(game, {saveId: action.saveId, color: action.player.color})).deep.eq(reply);
+    expect(bot.thoughts).has.length(2);
+  });
+
+  it('still tells what it found when that cannot be stored', async () => {
+    console.warn = () => {};
+    db.saveMoveAnalysis = () => Promise.reject(new Error('full'));
+    expect((await analyse(newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)))).status).eq('done');
+  });
+
+  it('stops when a bot of a running game begins to think, and waits until it has finished', async () => {
+    const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+    const analyzer = newAnalyzer(bot);
+    let isBusy = false;
+    let waited = 0;
+    Object.defineProperty(botRunner, 'isThinking', {configurable: true, get: () => {
+      waited += isBusy ? 1 : 0;
+      isBusy = isBusy && waited < 2;
+      return isBusy;
+    }});
+    bot.next = () => new Promise((_, reject) => {
+      bot.onStop = () => reject(new Error('stopped'));
+      isBusy = true;
+      botRunner.onThinking();
+    });
+    expect((await analyse(analyzer)).status).eq('done');
+    Reflect.deleteProperty(botRunner, 'isThinking');
+    expect(waited).eq(2);
+    expect(bot.thoughts).has.length(3);
+  });
+
+  it('refuses a game that has not ended', async () => {
+    const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+    const analyzer = newAnalyzer(bot);
+    await analyse(analyzer);
+    game.phase = Phase.ACTION;
+    db.games.get(game.id)?.pop();
+    clearReplayCache();
+    // Not even what is known already
+    expect(await analyzer.ask(game, {saveId: action.saveId, color: action.player.color})).deep.eq({status: 'cannot', reason: 'The game has not ended.'});
+  });
+
+  for (const copies of [1, 2]) {
+    it(`refuses while the original still runs, through ${copies} copies`, async () => {
+      const [original] = testGame(2, {}, 'original');
+      await GameLoader.getInstance().add(original);
+      const between: GameId = 'g-between';
+      const saveOf = (id: GameId): SerializedGame => ({...save(0), clonedGamedId: '#' + id});
+      db.games.set(between, [{...saveOf(original.id), id: between}, {...save(0), id: between, phase: Phase.END}]);
+      db.games.get(game.id)?.splice(0, 1, saveOf(copies === 1 ? original.id : between));
+
+      const analyzer = newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER));
+      expect(await analyzer.offer(game)).deep.eq({status: 'cannot', reason: 'The game that this one was copied from is still running.'});
+      original.phase = Phase.END;
+      expect((await analyzer.offer(game)).status).eq('ready');
+    });
+  }
+
+  it('is for the moves of people', async () => {
+    const [bot, ...people] = game.players;
+    Object.assign(bot, {isBot: true});
+    const analyzer = newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER));
+    expect(await analyzer.offer(game)).deep.eq({status: 'ready', movers: people.map(({color}) => color)});
+    expect((await analyzer.ask(game, {saveId: action.saveId, color: bot.color})).status).eq('cannot');
+  });
+
+  it('says why it cannot judge a game', async () => {
+    Object.assign(game.gameOptions, {boardName: BoardName.HOLLANDIA});
+    expect(await newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)).offer(game))
+      .deep.eq({status: 'cannot', reason: 'Computer players can only play on Tharsis, Hellas and Elysium.'});
+  });
+
+  it('takes a limited number of moves at a time', async () => {
+    const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+    const analyzer = newAnalyzer(bot);
+    bot.next = () => new Promise((_, reject) => bot.onStop = () => reject(new Error('stopped')));
+    const own = asked.filter(({player}) => player.id === action.player.id).map(({saveId}) => saveId);
+    const replies: Array<MoveAnalysisReply> = [];
+    for (const saveId of Array.from(new Set(own)).slice(0, 11)) {
+      replies.push(await analyzer.ask(game, {saveId, color: action.player.color}));
+    }
+    expect(replies.map(({status}) => status)).deep.eq([...Array(10).fill('thinking'), 'cannot']);
+    analyzer.resetForTesting();
+    bot.onStop();
+  });
+});
