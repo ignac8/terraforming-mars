@@ -160,6 +160,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         menu.sell as usize,
         menu.pass as usize,
         4 * menu.delegate as usize,
+        4 * menu.policy as usize,
     ];
     let mut at = rng.below(weights.iter().sum());
     let kind = weights.iter().position(|&weight| {
@@ -177,6 +178,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(6) => Answer::Award(one_of(rng, menu.awards as Spaces)),
         Some(7) => do_one_project(g, p, rng, menu.projects),
         Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
+        Some(11) => Answer::Policy,
         Some(10) => Answer::Delegate(Party::ALL[rng.below(Party::COUNT)]),
         _ => Answer::Pass,
     }

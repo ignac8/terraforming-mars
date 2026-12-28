@@ -266,6 +266,9 @@ impl Game {
         if menu.heat {
             parts.push("heat".into());
         }
+        if menu.policy {
+            parts.push("policy".into());
+        }
         if !menu.actions.is_empty() {
             parts.push(format!("action={}", ids(menu.actions.iter())));
         }
@@ -385,6 +388,7 @@ pub fn describe_answer(answer: &Answer) -> String {
         Answer::Start { corporation, cards } => format!("start {} {}", corporation.0, ids(cards.iter())),
         Answer::Greenery(space) => format!("greenery {space}"),
         Answer::Heat => "heat".into(),
+        Answer::Policy => "policy".into(),
         Answer::Action(card) => format!("action {}", card.0),
         Answer::Play(card, payment) => format!("play {} {}", card.0, paid(payment)),
         Answer::Milestone(which) => format!("claim {which}"),
@@ -421,6 +425,7 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "start" => Answer::Start { corporation: Card(at(0)?), cards: cards(1) },
         "greenery" => Answer::Greenery(small(0)?),
         "heat" => Answer::Heat,
+        "policy" => Answer::Policy,
         "action" => Answer::Action(Card(at(0)?)),
         "play" => Answer::Play(Card(at(0)?), payment(1)?),
         "delegate" => Answer::Delegate(*Party::ALL.get(at(0)? as usize)?),

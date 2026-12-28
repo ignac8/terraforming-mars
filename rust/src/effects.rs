@@ -195,6 +195,9 @@ impl Game {
         if gains {
             self.add_stock(p, MONEY, 2 * (board.next[space as usize] & self.oceans).count_ones() as i16);
         }
+        if self.is_policy(Party::MarsFirst) {
+            self.add_stock(p, STEEL, 1);
+        }
         self.tell_tile_placed(p, space)
     }
 
@@ -255,6 +258,9 @@ impl Game {
 
     pub fn add_greenery(&mut self, p: P, space: u8, bonuses: bool, oxygen: bool) -> Done {
         self.add_tile(p, space, tile::GREENERY, Card::NONE, bonuses)?;
+        if self.is_policy(Party::Greens) {
+            self.add_stock(p, MONEY, 4);
+        }
         if oxygen { self.change_level(Cause::Player(p), Parameter::Oxygen, 1) } else { Ok(()) }
     }
 
@@ -490,6 +496,7 @@ impl Game {
             }
             Then::BonusOcean => self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing }),
             Then::BonusTemperature => self.change_level(Cause::Player(p), Parameter::Temperature, 1),
+            Then::Policy => self.gain_from_policy(p),
             Then::Tiles(left, step) => self.defer(p, Act::Tiles { left, then: step }),
         }
     }

@@ -21,7 +21,7 @@ use crate::preludes::PRELUDES_EACH;
 use crate::random::simple_payment;
 use crate::rules::{Budget, CARD_COST, ON_CARD_VALUE};
 use crate::state::*;
-use crate::turmoil::DELEGATE_COST;
+use crate::turmoil::{DELEGATE_COST, POLICY_COST};
 
 /// Hired Raiders and Sabotage word an option as the victim times this plus the resource.
 const UNITS: usize = 6;
@@ -485,6 +485,19 @@ impl<'a> Bot<'a> {
                 best.offer(score, Answer::Project(i, payment), PROJECT_CARD);
             } else {
                 self.idea(Answer::Project(i, payment), Card::NONE, worth - bill, false);
+            }
+        }
+        if menu.policy
+            && let Some(government) = g.turmoil()
+        {
+            let bill = POLICY_COST as f64 * money;
+            let gain = |then: &Prices| if government.ruling == Party::Scientists { 3.0 * then.card } else { then.production[ENERGY] + then.production[HEAT] };
+            let worth = gain(now);
+            let score = rate(view, worth, gain(next), bill);
+            let wanted = worth > bill && score > w.pass_at;
+            self.idea(Answer::Policy, Card::NONE, if wanted { score } else { worth - bill }, wanted);
+            if wanted {
+                best.offer(score, Answer::Policy, Card::NONE);
             }
         }
         if menu.delegate

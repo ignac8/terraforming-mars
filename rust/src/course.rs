@@ -473,6 +473,7 @@ impl Game {
     fn produce(&mut self) -> Result<Cont, Refused> {
         self.phase = Phase::Production;
         self.passed = 0;
+        self.governments.iter_mut().for_each(|government| government.policy_used = 0);
         for player in &mut self.players[..self.setup.players as usize] {
             player.used = CardSet::EMPTY;
             let energy = std::mem::take(&mut player.stock[ENERGY]);

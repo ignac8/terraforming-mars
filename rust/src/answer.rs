@@ -28,13 +28,22 @@ pub struct Menu {
     pub sell: bool,
     /// Whether a delegate can be sent to any party.
     pub delegate: bool,
+    /// Whether the policy of the ruling party can be used.
+    pub policy: bool,
 }
 
 impl Menu {
     /// Whether there is nothing to do but to pass.
     pub fn is_empty(&self) -> bool {
         let goals = self.milestones | self.awards;
-        goals | self.projects == 0 && self.greenery == 0 && !self.heat && !self.sell && !self.delegate && self.actions.is_empty() && self.cards.is_empty()
+        goals | self.projects == 0
+            && self.greenery == 0
+            && !self.heat
+            && !self.sell
+            && !self.delegate
+            && !self.policy
+            && self.actions.is_empty()
+            && self.cards.is_empty()
     }
 }
 
@@ -58,6 +67,7 @@ impl Game {
             projects: self.usable_projects(p),
             sell: self.len(Zone::Hand, p) > 0 && !self.is_short(p),
             delegate: self.can_send_delegate(p),
+            policy: self.can_use_policy(p),
         };
         if *barred != Barred::default() {
             barred.cards.iter().for_each(|card| menu.cards.remove(card));
@@ -207,6 +217,10 @@ impl Game {
                 allow(!cards.is_empty() && cards.is_within(&hand) && !self.is_short(p))?;
                 self.add_stock(p, MONEY, cards.len() as i16);
                 self.discard_from_hand(p, |card| cards.has(card));
+            }
+            Answer::Policy => {
+                allow(self.can_use_policy(p))?;
+                self.use_policy(p)?;
             }
             Answer::Delegate(party) => {
                 allow(self.can_send_delegate(p))?;

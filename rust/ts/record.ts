@@ -205,8 +205,8 @@ function stateOf(game: any): string {
 const textOf = (input: PlayerInput) => typeof input.title === 'string' ? input.title : input.title.message;
 const isMenu = (input: PlayerInput) => input instanceof OrOptions && textOf(input).startsWith('Take your ');
 
-type Kind = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'delegate' | 'end' | 'award' | 'project' | 'tournament' | 'pass' | 'sell';
-const ORDER: ReadonlyArray<Kind> = ['claim', 'greenery', 'heat', 'action', 'play', 'delegate', 'end', 'award', 'project', 'tournament', 'pass', 'sell'];
+type Kind = 'claim' | 'greenery' | 'heat' | 'policy' | 'action' | 'play' | 'delegate' | 'end' | 'award' | 'project' | 'tournament' | 'pass' | 'sell';
+const ORDER: ReadonlyArray<Kind> = ['claim', 'greenery', 'heat', 'policy', 'action', 'play', 'delegate', 'end', 'award', 'project', 'tournament', 'pass', 'sell'];
 /** Which entry of the menu this is. */
 function kindOf(game: any, option: PlayerInput): Kind {
   const text = textOf(option);
@@ -227,6 +227,9 @@ function kindOf(game: any, option: PlayerInput): Kind {
   }
   if (option instanceof SelectCard) {
     return text === 'Sell patents' ? 'sell' : 'action';
+  }
+  if (text === '${0} (Turmoil ${1})') {
+    return 'policy';
   }
   return text === 'Convert 8 heat into temperature' ? 'heat' : text === 'End Turn' ? 'end' : text === 'Pass for this generation' ? 'pass' : bad(option);
 }
@@ -474,7 +477,7 @@ class RandomPlayer {
     this.party = settings.turmoil === undefined ? PartyName.MARS : dice.one(PARTIES as Array<PartyName>);
     // Everybody likes something else
     const weights = Object.fromEntries(Object.entries(often).map(([kind, weight]) => [kind, weight * dice.one([0.3, 1, 1, 1, 3])]));
-    this.weights = {...weights, delegate: 3} as Record<Kind, number>; // Without a random number, so that games without Turmoil stay the same
+    this.weights = {...weights, policy: 3, delegate: 3} as Record<Kind, number>; // Without a random number, so that games without Turmoil stay the same
   }
 
   private pay(cost: number, can: {steel?: boolean, titanium?: boolean, microbes?: boolean, spireScience?: boolean}, reservedHeat = 0): Payment {

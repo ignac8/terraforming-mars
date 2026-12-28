@@ -20,6 +20,8 @@ pub const DELEGATES_EACH: u8 = 7;
 const NEUTRAL_DELEGATES: u8 = 14;
 /// What every delegate costs after the first one in a generation.
 pub const DELEGATE_COST: i16 = 5;
+/// What the Scientists ask for three cards, and the Kelvinists for energy and heat production.
+pub const POLICY_COST: i16 = 10;
 
 /// The government and the global events.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -343,6 +345,32 @@ impl Game {
         if party == Party::Unity {
             self.seats().for_each(|p| self.players[p].titanium_value -= 1);
         }
+    }
+
+    /// Whether the player can use the policy of the ruling party from the menu. That of the Scientists can be used once a generation.
+    pub fn can_use_policy(&self, p: P) -> bool {
+        let Some(government) = self.turmoil() else { return false };
+        let is_left = match government.ruling {
+            Party::Scientists => government.policy_used >> p & 1 == 0,
+            Party::Kelvinists => true,
+            _ => false,
+        };
+        is_left && self.can_pay(p, POLICY_COST)
+    }
+
+    pub(crate) fn use_policy(&mut self, p: P) -> Done {
+        self.defer(p, Act::Pay { amount: POLICY_COST as u8, steel: false, titanium: false, then: Then::Policy })
+    }
+
+    pub(crate) fn gain_from_policy(&mut self, p: P) -> Done {
+        let government = self.turmoil_mut()?;
+        if government.ruling == Party::Scientists {
+            government.policy_used |= 1 << p;
+            self.draw_cards(p, 3);
+            return Ok(());
+        }
+        self.add_production(p, ENERGY, 1)?;
+        self.add_production(p, HEAT, 1)
     }
 
     /// Whether the policy of the party holds now. It does only in the phase of actions.

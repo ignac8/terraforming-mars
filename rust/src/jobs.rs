@@ -87,6 +87,8 @@ pub enum Then {
     BonusOcean,
     /// The step of temperature on Vastitas Borealis.
     BonusTemperature,
+    /// What the player gets for the policy of the ruling party.
+    Policy,
     /// Other tiles of `Act::Tiles`.
     Tiles(u8, Step),
 }
@@ -568,6 +570,8 @@ pub enum Answer {
     /// By the place in `data::STANDARD_PROJECTS`.
     Project(u8, Payment),
     Sell(CardSet),
+    /// The policy of the ruling party.
+    Policy,
     /// A delegate to this party.
     Delegate(Party),
     EndTurn,

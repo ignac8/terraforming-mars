@@ -53,7 +53,7 @@ const EVENTS: ReadonlyArray<string> = Object.keys(TURMOIL_CARD_MANIFEST.globalEv
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
-type Entry = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'delegate' | 'end' | 'award' | 'project' | 'pass' | 'sell';
+type Entry = 'claim' | 'greenery' | 'heat' | 'policy' | 'action' | 'play' | 'delegate' | 'end' | 'award' | 'project' | 'pass' | 'sell';
 
 const flag = (value: boolean): string => value ? '1' : '0';
 
@@ -498,6 +498,7 @@ export class BotWords {
     }
     switch (title) {
     case 'Convert 8 heat into temperature': return 'heat';
+    case '${0} (Turmoil ${1})': return 'policy';
     case 'End Turn': return 'end';
     case 'Pass for this generation': return 'pass';
     default: return unknown(option);

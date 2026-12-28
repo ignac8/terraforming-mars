@@ -407,6 +407,7 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         Answer::Award(i) => see(format!("award: {:?}", before.goals().awards[i as usize])),
         Answer::Project(i, _) => see(format!("project: {:?}", STANDARD_PROJECTS[i as usize].0)),
         Answer::Delegate(party) => see(format!("sent a delegate: {party:?}")),
+        Answer::Policy => see(format!("used the policy: {:?}", before.turmoil().map_or(Party::Greens, |government| government.ruling))),
         Answer::Heat => see("heat for temperature".into()),
         Answer::Greenery(_) => see("plants for a greenery".into()),
         Answer::Sell(_) => see("sold cards".into()),
@@ -546,6 +547,7 @@ fn expected() -> Vec<String> {
         }
     }
     all.extend(Party::ALL.iter().flat_map(|party| [format!("ruling: {party:?}"), format!("sent a delegate: {party:?}")]));
+    all.extend([Party::Scientists, Party::Kelvinists].iter().map(|&party| format!("used the policy: {party:?}")));
     all.extend(EVENTS.iter().filter(|event| event.needs & module::UNKNOWN == 0).map(|event| format!("event: {}", event.name)));
     all.extend((1..=PRINTED_CORPORATIONS as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
