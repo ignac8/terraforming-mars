@@ -437,6 +437,44 @@ pub const fn for_spaces<T: Copy, const COUNT: usize>(rows: [T; COUNT], none: T) 
     all
 }
 
+/// A global parameter, by its place in `Game::levels`, `Board::max`, `Board::track` and `Player::steps`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Parameter {
+    Temperature,
+    Oxygen,
+    Oceans,
+    /// Nothing raises it without that expansion.
+    Venus,
+}
+
+impl Parameter {
+    pub const COUNT: usize = 4;
+    /// Where they begin, and how much one step is.
+    pub const START: [i8; Parameter::COUNT] = [-30, 0, 0, 0];
+    pub const STEP: [i8; Parameter::COUNT] = [2, 1, 1, 2];
+}
+
+/// What a parameter gives when it is raised to a certain level.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TrackBonus {
+    HeatProduction,
+    PlantProduction,
+    Card,
+    Rating,
+    Colony,
+    Ocean,
+    Temperature,
+}
+
+/// Who raises or lowers a parameter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Cause {
+    /// A player, who gains the rating and all bonuses.
+    Player(usize),
+    /// Nobody, as the World Government. This player only chooses the space if an ocean comes with it.
+    Nobody(usize),
+}
+
 /// What a space gives, as places in `Board::bonus`. The first four are STEEL, TITANIUM, PLANTS and HEAT.
 pub mod bonus {
     pub const STEEL: usize = 0;
@@ -476,6 +514,10 @@ pub struct Board {
     pub bonus: [[u8; bonus::COUNT]; SPACES],
     /// The neighbours of each space.
     pub next: [Spaces; SPACES],
+    /// The highest level of each parameter.
+    pub max: [i8; Parameter::COUNT],
+    /// The levels at which each parameter gives something.
+    pub track: [&'static [(i8, TrackBonus)]; Parameter::COUNT],
     /// Those of a game without random milestones and awards.
     pub goals: GoalSet,
 }

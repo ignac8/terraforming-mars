@@ -178,8 +178,8 @@ pub struct Player {
     /// Tags of all played cards but events.
     pub tags: [u8; tag::COUNT],
     pub events: u8,
-    /// Steps of temperature and oceans that the player has raised.
-    pub steps: [u8; 2],
+    /// Steps of each parameter that the player has raised.
+    pub steps: [u8; Parameter::COUNT],
     pub steel_value: u8,
     pub titanium_value: u8,
     /// Plants for a greenery.
@@ -235,8 +235,8 @@ pub struct Game {
     pub rng: Rng,
     pub phase: Phase,
     pub generation: u8,
-    pub temperature: i8,
-    pub oxygen: u8,
+    /// Each parameter but the oceans, whose place stays 0: `level` counts their tiles.
+    pub levels: [i8; Parameter::COUNT],
     pub first: u8,
     pub active: u8,
     /// Bits of players.
@@ -326,7 +326,7 @@ impl Player {
         played: CardSet::EMPTY,
         tags: [0; tag::COUNT],
         events: 0,
-        steps: [0; 2],
+        steps: [0; Parameter::COUNT],
         steel_value: 2,
         titanium_value: 3,
         greenery_cost: 8,
@@ -350,8 +350,7 @@ impl Game {
             rng,
             phase: Phase::Research,
             generation: 1,
-            temperature: -30,
-            oxygen: 0,
+            levels: Parameter::START,
             first: setup.first,
             active: setup.first,
             passed: 0,
@@ -402,6 +401,15 @@ impl Game {
 
     pub fn goals(&self) -> &GoalSet {
         &self.setup.goals
+    }
+
+    pub fn level(&self, what: Parameter) -> i8 {
+        if what == Parameter::Oceans { self.oceans.count_ones() as i8 } else { self.levels[what as usize] }
+    }
+
+    /// How many steps are left until the parameter is at its highest level.
+    pub fn steps_left(&self, what: Parameter) -> i8 {
+        (self.board().max[what as usize] - self.level(what)) / Parameter::STEP[what as usize]
     }
 
     /// What the card declares under the rules of this game.

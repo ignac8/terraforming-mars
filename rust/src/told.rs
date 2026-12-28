@@ -13,7 +13,6 @@ use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
 use crate::rng::Rng;
-use crate::rules::MAX_OCEANS;
 use crate::state::*;
 use crate::words::{Named, numbers, parse_answer};
 
@@ -220,7 +219,9 @@ impl<'a> Told<'a> {
             "production" => Phase::Production,
             other => return Err(format!("nobody is asked in the phase {other}")),
         };
-        (g.generation, g.temperature, g.oxygen) = (number("generation")? as u8, number("temperature")? as i8, number("oxygen")? as u8);
+        g.generation = number("generation")? as u8;
+        g.levels[Parameter::Temperature as usize] = number("temperature")? as i8;
+        g.levels[Parameter::Oxygen as usize] = number("oxygen")? as i8;
         (g.first, g.active) = (number("first")? as u8, number("active")? as u8);
         g.setup.first = g.first;
         g.passed = flags(field("passed")?);
@@ -385,7 +386,7 @@ impl Game {
         if card != "-" {
             self.tile_card[space as usize] = Card(card.parse().ok()?);
         }
-        (self.oceans.count_ones() <= MAX_OCEANS).then_some(())
+        (self.steps_left(Parameter::Oceans) >= 0).then_some(())
     }
 
     fn read_player<'b>(&mut self, p: P, field: &dyn Fn(&str) -> Result<&'b str, String>) -> Result<(), String> {

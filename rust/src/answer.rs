@@ -148,7 +148,7 @@ impl Game {
             Answer::Heat => {
                 allow(self.players[p].stock[HEAT] >= 8 && !self.is_short(p))?;
                 self.add_stock(p, HEAT, -8);
-                self.raise_temperature(p, 1)?;
+                self.change_level(Cause::Player(p), Parameter::Temperature, 1)?;
             }
             Answer::Action(card) => {
                 allow(card != Card::NONE && self.can_use(p, card))?;

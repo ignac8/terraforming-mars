@@ -10,7 +10,7 @@ use super::handover::Handover;
 use super::learned::Mind;
 use super::math::exp;
 use super::notes::Notes;
-use super::view::{Level, Powers, Prices, TileKind, View};
+use super::view::{Powers, Prices, TileKind, View};
 use super::worth::{IN_DRAFT, Only, PARTS, is_tournament};
 use crate::data::card::*;
 use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
@@ -390,7 +390,7 @@ impl<'a> Bot<'a> {
         }
         if menu.heat {
             let bill = if me.heat_is_money { 8.0 * money } else { 0.0 };
-            let worth = view.raise(now, Level::Temperature, 1.0);
+            let worth = view.raise(now, Parameter::Temperature, 1.0);
             let wanted = worth > bill + 1.0;
             let score = if !wanted {
                 worth - bill
@@ -857,7 +857,7 @@ const PROJECT_CARD: Card = Card(u16::MAX - 1);
 fn project_worth(view: &View, project: Project, p: &Prices, delay: f64) -> f64 {
     match project {
         Project::PowerPlant => p.production[ENERGY] + view.gained_too(p, ENERGY, 1.0) + view.missing_energy(1.0) + view.hungry_worth(p, 1.0),
-        Project::Asteroid => view.raise(p, Level::Temperature, 1.0),
+        Project::Asteroid => view.raise(p, Parameter::Temperature, 1.0),
         Project::Aquifer => view.oceans(p, 1.0),
         Project::Greenery => view.greenery(delay),
         Project::City => view.city() + p.production[MONEY] + view.gained_too(p, MONEY, 1.0),

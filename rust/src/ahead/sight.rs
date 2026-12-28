@@ -48,7 +48,7 @@ impl Sight {
     pub fn new(seat: &Seat, real: &Game) -> Sight {
         let p = seat.p;
         let mut g = Game::empty(real.setup, Rng::Mulberry(0));
-        (g.phase, g.generation, g.temperature, g.oxygen) = (real.phase, real.generation, real.temperature, real.oxygen);
+        (g.phase, g.generation, g.levels) = (real.phase, real.generation, real.levels);
         (g.first, g.active, g.passed, g.done, g.researched) = (real.first, real.active, real.passed, real.done, real.researched);
         (g.draft_round, g.initial_draft) = (real.draft_round, real.initial_draft);
         (g.placer, g.waiting_placers, g.waiting_placers_count) = (real.placer, real.waiting_placers, real.waiting_placers_count);
@@ -276,8 +276,12 @@ impl Sight {
         sure(g.waiting_placers_count as usize <= PLAYERS, "who waits for a tile")?;
         sure([g.passed, g.done, g.researched].iter().all(|&seats| seats >> players == 0), "who has passed")?;
         sure((1..=100).contains(&g.generation), "the generation")?;
-        sure((-30..=8).contains(&g.temperature) && g.temperature % 2 == 0 && g.oxygen <= 14, "the temperature or the oxygen")?;
-        sure(g.oceans.count_ones() <= 9 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=3).contains(&g.initial_draft), "oceans or drafts")?;
+        let is_on_track = |what: usize| {
+            let (start, step) = (Parameter::START[what], Parameter::STEP[what]);
+            (start..=g.board().max[what]).contains(&g.levels[what]) && (g.levels[what] - start) % step == 0
+        };
+        sure((0..Parameter::COUNT).all(is_on_track), "the temperature or the oxygen")?;
+        sure(g.steps_left(Parameter::Oceans) >= 0 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=3).contains(&g.initial_draft), "oceans or drafts")?;
 
         // The board
         let all: Spaces = (1 << SPACES) - 1;

@@ -49,8 +49,8 @@ impl Game {
         let mut text = format!(
             "phase={phase} generation={} temperature={} oxygen={} first={} active={} passed={}",
             self.generation,
-            self.temperature,
-            self.oxygen,
+            self.level(Parameter::Temperature),
+            self.level(Parameter::Oxygen),
             self.first,
             self.active,
             seats(self.passed)
