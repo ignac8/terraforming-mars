@@ -308,3 +308,28 @@ fn only_who_misjudges_cards_tells_of_it() {
     });
     assert!(told > 50, "{told}");
 }
+
+#[test]
+fn a_given_answer_is_tried_and_told_even_if_the_bot_would_not_think_of_it() {
+    let mut count = 0;
+    games(6, |game, p, bot| {
+        let sells = game.waiting[p] == Waiting::Menu && game.cards(tm::state::Zone::Hand, p).next().is_some();
+        count += sells as u32;
+        if !sells || count % 13 != 0 {
+            return;
+        }
+        let given = Answer::Sell(game.cards(tm::state::Zone::Hand, p).collect());
+        let usual = thought(game, p, bot, &Plan::USUAL, 12).0;
+        let plan = Plan { why: true, given: [Some(given), None], ..Plan::USUAL };
+        let more = thought(game, p, bot, &plan, 12).0;
+        assert_eq!(more.tried[0].answer, usual.tried[0].answer);
+        let told = why::describe(bot, game, p, &more.tried[more.chosen].answer, Some(&more), &plan);
+        assert!(told.contains(&describe_answer(&given)), "{told}");
+
+        let own = usual.tried[0].answer;
+        let only = Plan { ideas: 0, given: [Some(own), Some(given)], ..Plan::USUAL };
+        let two: Vec<_> = thought(game, p, bot, &only, 12).0.tried.iter().map(|one| one.answer).collect();
+        assert_eq!(two, if own == given { vec![own] } else { vec![own, given] });
+    });
+    assert!(count > 100, "{count}");
+}
