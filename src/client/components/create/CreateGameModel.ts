@@ -1,4 +1,3 @@
-import {BotLevel} from '@/common/bot/BotLevel';
 import {CardName} from '@/common/cards/CardName';
 import {CardRebalance} from '@/common/cards/CardRebalance';
 import {ColonyName} from '@/common/colonies/ColonyName';
@@ -17,8 +16,6 @@ export type CreateGameModel = {
   aresExtremeVariant: boolean;
   bannedCards: Array<CardName>;
   boards: Array<BoardName>;
-  /** How well the computer players play. Kept while there are none. */
-  botLevel: BotLevel;
   cardRebalance: CardRebalance;
   ceosDraftVariant: boolean | undefined;
   clonedGameId: GameId | undefined;

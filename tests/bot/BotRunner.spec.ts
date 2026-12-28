@@ -674,7 +674,7 @@ describe('BotRunner', () => {
     expect(bot.pickedCorporationCard).is.not.undefined;
   });
 
-  it('misjudges the same cards in a whole game, also after a restart of the server and when the first attempt fails', async () => {
+  it('plays each bot at its own level and misjudges the same cards in a whole game, also after a restart of the server and when the first attempt fails', async () => {
     console.error = () => {};
     const plans: Array<string> = [];
     botRunner.rustBot = {answer: async (question) => {
@@ -684,7 +684,10 @@ describe('BotRunner', () => {
       }
       return await rustBot.answer(question);
     }};
-    let [game] = await newGame(3, {botLevel: 2, draftVariant: false});
+    const [created, , bots] = await newGame(3, {draftVariant: false});
+    bots[0].botLevel = 1;
+    bots[1].botLevel = 2;
+    let game: IGame = created;
     for (const generation of [1, 2]) {
       while (game.generation === generation) {
         await answer(game.players[0]);
@@ -695,10 +698,10 @@ describe('BotRunner', () => {
       game = await loader.getGame(game.id) ?? game;
     }
 
-    const persons = new Set(plans.map((plan) => /^plan work=0 .* misjudge=43 person=(\d+)$/.exec(plan)?.[1]));
+    const persons = new Set(plans.map((plan) => /^plan work=0 .* (misjudge=\d+ person=\d+)$/.exec(plan)?.[1]));
     expect(plans).has.length.greaterThan(20);
-    expect(persons).has.lengthOf(2);
-    expect(persons).does.not.include(undefined);
+    expect([...persons].map((person) => person?.split(' ')[0])).has.members(['misjudge=78', 'misjudge=43']);
+    expect(new Set([...persons].map((person) => person?.split(' ')[1]))).has.lengthOf(2);
   });
 
   for (const run of [

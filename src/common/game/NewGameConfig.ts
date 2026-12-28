@@ -19,6 +19,8 @@ export interface NewPlayerModel {
   first: boolean;
   /** True when the server plays this seat. */
   bot?: boolean;
+  /** How well the bot plays. The `botLevel` of the game when it is absent. Without a bot it means nothing. */
+  botLevel?: BotLevel;
 }
 
 export type EscapeVelocityOptions = {
@@ -87,7 +89,7 @@ export type NewGameConfig = {
   bannedCards: ReadonlyArray<CardName>;
   /** Absent when no card is changed. */
   cardRebalance?: CardRebalance;
-  /** How well the computer players play. The hardest level when it is absent. Without computer players it means nothing. */
+  /** The level of the computer players that have none of their own, from before each had one. The hardest when it is absent. */
   botLevel?: BotLevel;
   includedCards: ReadonlyArray<CardName>;
   customColoniesList: ReadonlyArray<ColonyName>;

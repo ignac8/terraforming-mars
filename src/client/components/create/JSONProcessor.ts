@@ -4,7 +4,7 @@ import {JSONObject, JSONValue} from '../../../common/Types';
 import {CreateGameModel} from './CreateGameModel';
 import {PLAYER_COLORS} from '@/common/Color';
 import {NewPlayerModel} from '@/common/game/NewGameConfig';
-import {isBotLevel} from '@/common/bot/BotLevel';
+import {BotLevel, HARDEST_BOT_LEVEL, isBotLevel} from '@/common/bot/BotLevel';
 import {CardName} from '@/common/cards/CardName';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
 import {cast, isObject} from '@/common/utils/utils';
@@ -81,10 +81,10 @@ export class JSONProcessor {
       throw new Error('Unknown cardRebalance value: ' + json.cardRebalance);
     }
 
-    if (json.botLevel !== undefined && !isBotLevel(json.botLevel)) {
-      // There may have been more levels when these settings were saved
-      this.warnings.push('Unknown level of the computer players: ' + json.botLevel);
-      delete json.botLevel;
+    // Older settings have one level for all bots.
+    const gameLevel = this.botLevel(json.botLevel) ?? HARDEST_BOT_LEVEL;
+    for (const player of players) {
+      player.botLevel = this.botLevel(player.botLevel) ?? gameLevel;
     }
 
     if (json.corporationsDraft !== undefined) {
@@ -193,6 +193,7 @@ export class JSONProcessor {
       json_constants.OLD_CUSTOM_CORPORATIONS,
       ...Object.values(oldExpansionFields),
       'board',
+      'botLevel',
       'escapeVelocity',
       'judgeUndo', // Saved while Judge undo was a separate option
       'players',
@@ -234,6 +235,15 @@ export class JSONProcessor {
     this.validateCardNames('customCeos', this.model.customCeos);
     this.validateCardNames('bannedCards', this.bannedCards);
     this.validateCardNames('includedCards', this.includedCards);
+  }
+
+  /** Returns `val` if it is a level. There may have been more levels when the settings were saved. */
+  private botLevel(val: unknown): BotLevel | undefined {
+    if (val === undefined || isBotLevel(val)) {
+      return val;
+    }
+    this.warnings.push('Unknown level of the computer players: ' + val);
+    return undefined;
   }
 
   private validateCardNames(fieldLabel: string, names: ReadonlyArray<CardName>): void {

@@ -11,6 +11,7 @@ import {inplaceShuffle} from './utils/shuffle';
 import {ClaimedMilestone, serializeClaimedMilestones, deserializeClaimedMilestones} from './milestones/ClaimedMilestone';
 import {ColonyDealer} from './colonies/ColonyDealer';
 import {IColony} from './colonies/IColony';
+import {BotLevel} from '@/common/bot/BotLevel';
 import {Color} from '../common/Color';
 import {ICorporationCard, isICorporationCard} from './cards/corporation/ICorporationCard';
 import {Database} from './database/Database';
@@ -2016,12 +2017,17 @@ export class Game implements IGame, Logger {
     }
     // TODO(kberg): Remove after 2027-02-01
     // Older games store the boolean showOtherPlayersVP instead of showVP.
-    const legacyOptions: GameOptions & {showOtherPlayersVP?: boolean} = gameOptions;
+    const legacyOptions: GameOptions & {showOtherPlayersVP?: boolean, botLevel?: BotLevel} = gameOptions;
     if (!isShowVP(legacyOptions.showVP)) {
       gameOptions.showVP = showVPFromLegacy(legacyOptions.showOtherPlayersVP);
     }
     delete legacyOptions.showOtherPlayersVP;
     const players = d.players.map((element) => Player.deserialize(element));
+    // Older games have one level for all bots.
+    for (const player of players.filter(({isBot}) => isBot)) {
+      player.botLevel ??= legacyOptions.botLevel;
+    }
+    delete legacyOptions.botLevel;
     // MarsBot isn't serialized with the players, so it is recreated from the game id.
     const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
     const board = GameSetup.deserializeBoard(marsBotPlayer === undefined ? players : [...players, marsBotPlayer], gameOptions, d);

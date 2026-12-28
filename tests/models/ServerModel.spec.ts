@@ -9,6 +9,7 @@ import {testGame} from '../TestGame';
 import {Server} from '../../src/server/models/ServerModel';
 import {GlobalParameter} from '../../src/common/GlobalParameter';
 import {Phase} from '../../src/common/Phase';
+import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {CardName} from '../../src/common/cards/CardName';
 import {toName, cast} from '../../src/common/utils/utils';
 import {cardsFromJSON} from '../../src/server/createCard';
@@ -268,6 +269,20 @@ describe('ServerModel', () => {
       }
     });
   }
+
+  it('tells the level of each bot in an incognito game, but nothing about people or the order of seats', () => {
+    const zed = TestPlayer.RED.newPlayer({name: 'Zed (computer)'});
+    const kim = TestPlayer.BLUE.newPlayer({name: 'Kim'});
+    const amy = TestPlayer.GREEN.newPlayer({name: 'Amy (computer)'});
+    zed.isBot = true;
+    zed.botLevel = 1;
+    amy.isBot = true;
+    game = Game.newInstance('game-id', [zed, kim, amy], zed.id, 'spectator-id', {incognito: true});
+
+    const expected = [{name: 'Amy (computer)', level: HARDEST_BOT_LEVEL}, {name: 'Zed (computer)', level: 1}];
+    expect(Server.getSimpleGameModel(game).gameOptions.botLevels).deep.eq(expected);
+    expect(Server.getSpectatorModel(game).game.gameOptions.botLevels).deep.eq(expected);
+  });
 
   it('reports the sizes of the decks in the game', () => {
     [game] = testGame(2, {expansions: {prelude: true, turmoil: true}});

@@ -5,7 +5,8 @@ import CreateGameForm from '@/client/components/create/CreateGameForm.vue';
 import {createGameSettingsStorage} from '@/client/components/create/createGameSettingsStorage';
 import {useFakeLocalStorage} from '../FakeLocalStorage';
 import {BoardName} from '@/common/boards/BoardName';
-import {BOT_LEVELS, HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
+import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
+import BotLevelSelect from '@/client/components/create/BotLevelSelect.vue';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
 import {JSONObject} from '@/common/Types';
 import {defineComponent} from 'vue';
@@ -820,21 +821,40 @@ describe('CreateGameForm', () => {
     await wrapper.vm.$nextTick();
     expect((await wrapper.vm.serializeSettings())?.players.some((player) => player.bot)).is.false;
 
-    expect(wrapper.find('[name=botLevel]').exists()).is.false;
-
     await wrapper.findAll('[data-test=bot]')[1].setValue(true);
-    expect(wrapper.vm.botLevel).eq(HARDEST_BOT_LEVEL);
-    await wrapper.find('#botLevel-2-radio').setValue();
-    expect(wrapper.find('[data-test=bot-level-description]').text()).eq(BOT_LEVELS[1].description);
     const config = await wrapper.vm.serializeSettings();
-    expect(config?.botLevel).eq(2);
     expect(config?.players.filter((player) => player.bot).map((player) => player.color)).deep.eq(['green']);
 
     createGameSettingsStorage.save(config!);
     const restored = shallowMount(CreateGameForm, {...globalConfig});
     await restored.vm.$nextTick();
     expect(restored.vm.getPlayers.filter((player) => player.bot).map((player) => player.color)).deep.eq(['green']);
-    expect(restored.vm.botLevel).eq(2);
+  });
+
+  it('has a level for each bot, the hardest at first, and restores them with the last settings', async () => {
+    PreferencesManager.INSTANCE.set('remember_create_game_settings', true);
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.vm.$nextTick();
+    const levels = () => wrapper.findAllComponents(BotLevelSelect).map((select) => select.props('modelValue'));
+    expect(levels()).deep.eq([]);
+
+    await wrapper.findAll('[data-test=bot]')[1].setValue(true);
+    wrapper.findComponent(BotLevelSelect).vm.$emit('update:modelValue', 2);
+    await wrapper.findAll('[data-test=bot]')[2].setValue(true);
+    expect(levels()).deep.eq([2, HARDEST_BOT_LEVEL]);
+
+    const config = await wrapper.vm.serializeSettings();
+    const sent = config?.players.filter((player) => player.bot).map(({color, botLevel}) => ({color, botLevel}));
+    expect(sent).has.deep.members([{color: 'green', botLevel: 2}, {color: 'yellow', botLevel: HARDEST_BOT_LEVEL}]);
+
+    createGameSettingsStorage.save(config!);
+    const restored = shallowMount(CreateGameForm, {...globalConfig});
+    await restored.vm.$nextTick();
+    expect(restored.findAllComponents(BotLevelSelect).map((select) => select.props('modelValue'))).has.members([2, HARDEST_BOT_LEVEL]);
+
+    wrapper.findComponent(BotLevelSelect).vm.$emit('set-all', 4);
+    await wrapper.vm.$nextTick();
+    expect(levels()).deep.eq([4, 4]);
   });
 
   it('has no Escape Velocity with bots, and brings the choice back when the last one goes', async () => {

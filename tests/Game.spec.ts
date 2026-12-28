@@ -1252,6 +1252,26 @@ describe('Game', () => {
     });
   });
 
+  for (const run of [
+    {gameLevel: undefined, levels: [2, 5], expected: [2, 5]},
+    // From before each bot had a level
+    {gameLevel: 3, levels: [undefined, undefined], expected: [3, 3]},
+  ]) {
+    it('loads the levels of the bots ' + JSON.stringify(run), () => {
+      const [game, , ...bots] = testGame(3);
+      bots.forEach((bot, i) => {
+        bot.isBot = true;
+        bot.botLevel = run.levels[i];
+      });
+      const serialized: SerializedGame = JSON.parse(JSON.stringify(game.serialize()));
+      Reflect.set(serialized.gameOptions, 'botLevel', run.gameLevel);
+
+      const loaded = Game.deserialize(serialized);
+
+      expect(loaded.players.map((player) => player.botLevel)).deep.eq([undefined, ...run.expected]);
+    });
+  }
+
   const legacyShowVPCases = [
     {showOtherPlayersVP: true, expected: 'all'},
     {showOtherPlayersVP: false, expected: 'yours'},

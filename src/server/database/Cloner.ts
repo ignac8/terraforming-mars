@@ -78,6 +78,7 @@ export class Cloner {
     to.color = from.color;
     to.name = from.name;
     to.isBot = from.isBot || undefined;
+    to.botLevel = from.botLevel;
 
     // Handicap updates are only done during game set-up. So when cloning, adjust the
     // terraforming rating to the difference between the two handicaps.

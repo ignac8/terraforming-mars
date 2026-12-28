@@ -159,14 +159,13 @@ export class BotRunner {
 
   /** Answers what `player` is asked, if it still is when the answer is there. False when the game took none of the answers. */
   private async answer(player: IPlayer): Promise<boolean> {
-    const {game} = player;
+    const {game, botLevel} = player;
     const input = player.getWaitingFor();
     if (input === undefined) {
       return true;
     }
     const start = performance.now();
     const least = start + (game.phase === Phase.ACTION && game.activePlayer === player ? TURN_MS : OTHER_MS);
-    const {botLevel} = game.gameOptions;
     const {plan, ms: most} = this.thinking.at(botLevel, personOf(player));
     const end = start + timeToThink(game, most);
     let reported = this.failures.has(game);

@@ -37,6 +37,7 @@ import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
 import {Tag} from '../common/cards/Tag';
 import {BotThought} from '../common/bot/BotThought';
+import {BotLevel} from '@/common/bot/BotLevel';
 import {SelectStandardProjectToPlay} from './inputs/SelectStandardProjectToPlay';
 import {isObject} from '@/common/utils/utils';
 
@@ -217,6 +218,8 @@ export interface IPlayer {
    * Nobody may open its page, claim its seat or answer for it.
    */
   readonly isBot: boolean;
+  /** How well a bot plays. The hardest level when it is absent. */
+  botLevel?: BotLevel;
   /** What a bot remembers of the cards it has seen, see `BotTurn`. */
   botMemory?: string;
   /**

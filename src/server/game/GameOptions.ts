@@ -10,7 +10,6 @@ import {EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGam
 import {CardRebalance} from '../../common/cards/CardRebalance';
 import {CustomMA} from '../../common/ma/CustomMA';
 import {ShowVP} from '../../common/game/ShowVP';
-import {BotLevel} from '@/common/bot/BotLevel';
 
 export type GameOptions = {
   boardName: BoardName;
@@ -69,8 +68,6 @@ export type GameOptions = {
   bannedCards: ReadonlyArray<CardName>;
   /** Which project cards have their proposed new cost or text instead of the printed one. */
   cardRebalance: CardRebalance;
-  /** How well the bots play. Absent in games without bots and in those from before there were levels, which have the hardest. */
-  botLevel?: BotLevel;
   includedCards: ReadonlyArray<CardName>;
   customColoniesList: ReadonlyArray<ColonyName>;
   customPreludes: ReadonlyArray<CardName>;

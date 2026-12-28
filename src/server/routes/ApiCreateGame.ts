@@ -118,7 +118,7 @@ function validate(config: NewGameConfig): void {
   if (config.cardRebalance !== undefined && !isCardRebalance(config.cardRebalance)) {
     throw RouteError.badRequest('Card rebalance must be 0, 1, 2 or 3');
   }
-  if (config.botLevel !== undefined && !isBotLevel(config.botLevel)) {
+  if ([config, ...config.players].some(({botLevel}) => botLevel !== undefined && !isBotLevel(botLevel))) {
     throw RouteError.badRequest(`The level of computer players must be from 1 to ${BOT_LEVELS.length}`);
   }
   if (config.boards.length === 0) {
@@ -153,6 +153,7 @@ function toPlayers(config: NewGameConfig): Array<Player> {
       safeCast(generateRandomId('p'), isPlayerId),
     );
     player.isBot = isBot;
+    player.botLevel = isBot ? p.botLevel ?? config.botLevel ?? HARDEST_BOT_LEVEL : undefined;
     return player;
   });
 }
@@ -266,7 +267,6 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
 
   // Bots don't play against the clock, so nobody at their table does.
   if (players.some((player) => player.isBot)) {
-    gameOptions.botLevel = config.botLevel ?? HARDEST_BOT_LEVEL;
     gameOptions.escapeVelocity = undefined;
     if (source !== undefined) {
       source.gameOptions.escapeVelocity = undefined;
@@ -276,16 +276,16 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
   if (source !== undefined) {
     // Requiring login is a choice about the new game, not a part of the setup being cloned.
     source.gameOptions.experiment = gameOptions.experiment;
-    // So is how well its bots play.
-    source.gameOptions.botLevel = gameOptions.botLevel;
   }
   const game = source !== undefined ?
     Cloner.clone(gameId, spectatorId, players, firstPlayerId, source) :
     Game.newInstance(gameId, players, firstPlayerId, spectatorId, gameOptions, StrongRandom.newInstance());
-  if (gameOptions.botLevel !== undefined) {
-    const {botLevel} = gameOptions;
-    // Not in the first save, so that a clone doesn't have the line of its source
-    game.log('Level of the computer players: ${0}. ${1}', (b) => b.number(botLevel).string(BOT_LEVELS[botLevel - 1].name));
+  // Not in the first save, so that a clone doesn't have the lines of its source
+  for (const player of game.players) {
+    const {botLevel} = player;
+    if (botLevel !== undefined) {
+      game.log('Level of ${0}: ${1}. ${2}', (b) => b.player(player).number(botLevel).string(BOT_LEVELS[botLevel - 1].name));
+    }
   }
   return game;
 }

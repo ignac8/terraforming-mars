@@ -3,6 +3,7 @@ import {PlayerId, Password} from '../common/Types';
 import {MILESTONE_COST, PRODUCTION_MINIMUMS, REDS_RULING_POLICY_COST} from '../common/constants';
 import {cardsFromJSON, ceosFromJSON, corporationCardsFromJSON, newCorporationCard, preludesFromJSON} from './createCard';
 import {BotThought} from '../common/bot/BotThought';
+import {BotLevel} from '@/common/bot/BotLevel';
 import {CardName} from '../common/cards/CardName';
 import {CardType} from '../common/cards/CardType';
 import {Color} from '../common/Color';
@@ -194,6 +195,7 @@ export class Player implements IPlayer {
 
   public password?: Password;
   public isBot: boolean = false;
+  public botLevel?: BotLevel;
   public botMemory?: string;
   public botThought?: BotThought;
 
@@ -1863,6 +1865,7 @@ export class Player implements IPlayer {
       user: this.user,
       password: this.password,
       isBot: this.isBot || undefined,
+      botLevel: this.botLevel,
       botMemory: this.botMemory,
       // Used only during set-up
       pickedCorporationCard: this.pickedCorporationCard?.name,
@@ -2014,6 +2017,7 @@ export class Player implements IPlayer {
     player.user = d.user === undefined ? undefined : toAuthUserId(d.user);
     player.password = d.password;
     player.isBot = d.isBot ?? false;
+    player.botLevel = d.botLevel;
     player.botMemory = d.botMemory;
 
     // Rebuild removed from play cards (Playwrights, Odyssey)
