@@ -63,7 +63,7 @@ export class BotAnswers {
     metrics.failures.inc({way: 'thread', reason});
     if (!BotAnswers.threadReasons.has(reason)) {
       BotAnswers.threadReasons.add(reason);
-      console.error('bot: something went wrong in one of its threads, the others go on. More of the same only counts in bot_failures', error);
+      console.error('bot: something went wrong in one of its threads. More of the same only counts in bot_failures', error);
     }
   }
 

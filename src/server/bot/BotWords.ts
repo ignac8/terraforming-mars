@@ -156,6 +156,14 @@ export class BotWords {
     const {game} = player;
     const {players, board} = game;
     const deck = game.projectDeck.drawPile.length - this.hiddenForeign(player);
+    const discards = (game.researchSnapshot?.discardPileSize ?? game.projectDeck.discardPile.length) + Math.min(0, deck);
+    // What both piles are too small for is with the other players
+    let foreign = Math.max(0, -discards);
+    const countHidden = (count: number) => {
+      const known = Math.max(0, count - foreign);
+      foreign -= count - known;
+      return known;
+    };
     const seat = (one: IPlayer) => players.indexOf(one);
     const seats = (is: (one: IPlayer) => boolean) => players.map((one) => flag(is(one))).join('');
     const passed = game.getPassedPlayers();
@@ -178,9 +186,9 @@ export class BotWords {
       `milestones=${game.claimedMilestones.map((one) => `${game.milestones.findIndex((milestone) => milestone.name === one.milestone.name)}:${seat(one.player)}`)}`,
       `awards=${game.fundedAwards.map((one) => `${game.awards.findIndex((award) => award.name === one.award.name)}:${seat(one.player)}`)}`,
       `deck=${Math.max(0, deck)}`,
-      `discards=${Math.max(0, (game.researchSnapshot?.discardPileSize ?? game.projectDeck.discardPile.length) + Math.min(0, deck))}`,
+      `discards=${Math.max(0, discards)}`,
       `tiles=${tiles.join(';')}`,
-      ...players.flatMap((one, p) => this.seat(one, player).map((field) => `${p}.${field}`)),
+      ...players.flatMap((one, p) => this.seat(one, player, countHidden).map((field) => `${p}.${field}`)),
     ].join(' ');
   }
 
@@ -193,7 +201,8 @@ export class BotWords {
     return input !== undefined && input.optional !== true;
   }
 
-  private seat(one: IPlayer, viewer: IPlayer): Array<string> {
+  /** `countHidden`: how many of so many hidden project cards the Rust bot has. */
+  private seat(one: IPlayer, viewer: IPlayer, countHidden: (count: number) => number): Array<string> {
     const {game} = one;
     const own = one === viewer;
     const before = own ? undefined : game.researchSnapshot?.players.get(one.id);
@@ -202,7 +211,7 @@ export class BotWords {
     const choosing = game.generation === 1 && game.phase === Phase.RESEARCH && corporation === undefined;
     // Bots tell each other which corporation they have picked, so that they pick different ones. People keep it to themselves.
     const picked = own || one.isBot ? one.pickedCorporationCard : undefined;
-    const pile = (cards: ReadonlyArray<Named>) => own ? this.ids(cards) : `#${cards.length}`;
+    const pile = (cards: ReadonlyArray<Named>) => own ? this.ids(cards) : `#${countHidden(cards.length)}`;
     const units = (amount: (unit: Resource) => number) => ALL_RESOURCES.map(amount).join(',');
     return [
       `stock=${units((unit) => unit === Resource.MEGACREDITS && before !== undefined ? before.megacredits : one.stock[unit])}`,
@@ -213,11 +222,11 @@ export class BotWords {
       `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
       `corporation=${corporation === undefined ? '-' : this.played(corporation)}`,
-      `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : pile(one.dealtCorporationCards)}`,
+      `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : `#${one.dealtCorporationCards.length}`}`,
       `picked=${picked === undefined ? '-' : this.id(picked)}`,
       `last=${this.idOrNone(one.lastCardPlayed)}`,
       `actions=${one.actionsTakenThisRound},${one.pendingInitialActions.length}`,
-      `hand=${before === undefined ? pile(one.cardsInHand) : `#${before.cards}`}`,
+      `hand=${before === undefined ? pile(one.cardsInHand) : `#${countHidden(before.cards)}`}`,
       `table=${table.map((card) => this.played(card)).join(',')}`,
       `drafted=${pile(choosing && one.pickedCorporationCard === undefined ? one.dealtProjectCards : one.draftedCards)}`,
       `pack=${pile(one.draftHand)}`,
