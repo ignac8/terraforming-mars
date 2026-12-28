@@ -2,14 +2,16 @@
 //   record.ts '{"first": 0, "last": 100, "bots": 0.5}'
 // `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
-// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas that costs 6 M€.
+// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€.
+// `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
+// `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
 // `preludes`: 0 leaves them out, 1 has them in every game, and in between in a part of them. Tournament games have none.
 // `without`: card names: these are banned.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
-//   game NUMBER PLAYERS BOARD FIRST REBALANCE TOURNAMENT DRAFT INITIAL_DRAFT CORPORATIONS MODULES PRELUDES PRELUDE_DRAFT RNG... : BANNED...
+//   game NUMBER NAME=VALUE ...  who begins, the words of BotWords.rules, random numbers and banned cards. In older recordings all go by their places
 //   s FIELD=VALUE ...      the state
 //   q PLAYER QUESTION      for everybody who is asked something
 //   v TEXT                 for each of them what the site would tell a bot in that seat, with tabs between the lines, read by src/told.rs
@@ -25,6 +27,7 @@ import {CardName} from '@/common/cards/CardName';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Payment} from '@/common/inputs/Payment';
 import {SeededRandom, StrongRandom} from '@/common/utils/Random';
+import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {printedCardName} from '@/common/cards/CardRebalance';
@@ -45,14 +48,22 @@ import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {Player} from '@/server/Player';
 import {BotTurn} from '@/server/bot/BotTurn';
-import {BotWords} from '@/server/bot/BotWords';
+import {BotWords, PARAMETERS} from '@/server/bot/BotWords';
 import cards from '@/server/bot/cards.json';
 import {loadBot} from './bot';
 import coded from './code.json';
+import goals from './goals.json';
 import {PlayerInput} from '@/server/PlayerInput';
+import {SpaceBonus} from '@/common/boards/SpaceBonus';
+import {awardNames} from '@/common/ma/AwardName';
+import {milestoneNames} from '@/common/ma/MilestoneName';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {awardManifest} from '@/server/awards/Awards';
+import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
+import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, preludes?: number, without?: string};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, preludes?: number, without?: string};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -60,12 +71,12 @@ const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.on
 const PROJECTS = names.indexOf('Allied Bank');
 const CORPORATIONS = names.indexOf('CrediCor');
 const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - CORPORATIONS;
-const MODULES = ['prelude', 'prelude2', 'promo'] as const;
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
+const boards = settings.boards === undefined ? BOARDS.slice(0, 3) : settings.boards === 'all' ? BOARDS : list(settings.boards) as Array<BoardName>;
 const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
 const MOST_GENERATIONS = 40;
@@ -85,7 +96,7 @@ function id(name: string): number {
 }
 const idOf = (card: {name: string}) => id(card.name);
 const sorted = (numbers: Array<number>) => [...new Set(numbers)].sort((a, b) => a - b).join(',');
-const spaceAt = (space: {id: string}) => space.id === 'c01' ? 0 : space.id === 'c02' ? 1 : Number(space.id) - 1;
+const spaceAt = (space: {id: string}) => BotWords.spaceNumber(space.id as SpaceId);
 const mask = (spaces: ReadonlyArray<{id: string}>) => spaces.reduce((sum, space) => sum | 1n << BigInt(spaceAt(space)), 0n).toString(16);
 const flag = (value: unknown) => value ? 1 : 0;
 
@@ -122,7 +133,7 @@ function stateOf(game: any): string {
     `waiting=${game.deferredActions.length}`,
   ];
   const tiles = [];
-  for (const space of board.spaces) {
+  for (const space of board.spaces.toSorted((a: any, b: any) => spaceAt(a) - spaceAt(b))) {
     if (space.tile !== undefined || space.player !== undefined) {
       const {tile, player} = space;
       tiles.push(`${spaceAt(space)}:${tile === undefined ? '-' : tile.tileType}:${player === undefined ? '-' : seat(player)}:${tile?.card === undefined ? '-' : id(tile.card)}`);
@@ -142,6 +153,7 @@ function stateOf(game: any): string {
     add('used', sorted([...player.actionsThisGeneration].map((name) => id(name as string))));
     add('tags', TAGS.map((tag) => player.playedCards.tags[tag]).join(','));
     add('events', player.playedCards.eventCount);
+    add('steps', PARAMETERS.map((parameter) => player.globalParameterSteps[parameter]).join(','));
     add('corporation', corporation === undefined ? '-' : `${idOf(corporation)}:${corporation.resourceType === undefined ? 0 : corporation.resourceCount}`);
     add('picked', player.pickedCorporationCard === undefined ? '-' : idOf(player.pickedCorporationCard));
     add('last', player.lastCardPlayed === undefined ? '-' : id(player.lastCardPlayed));
@@ -583,14 +595,53 @@ class Tweaker {
     write(`t tile ${p} ${tile} ${spaceAt(space)}`);
   }
 
+  /** Something that milestones and awards count. */
+  private helpTowardsGoals(p: number) {
+    const {dice, game} = this;
+    const player = game.players[p];
+    switch (dice.below(7)) {
+    case 0:
+      return dice.some([0, 1, 2, 3, 4, 5], 3).forEach((unit) => this.production(p, unit, 1 + dice.below(unit === 0 ? 14 : 7)));
+    case 1:
+      player.globalParameterSteps.temperature = dice.below(8);
+      player.globalParameterSteps.oceans = dice.below(6);
+      return write(`t steps ${p} ${PARAMETERS.map((parameter) => player.globalParameterSteps[parameter]).join(' ')}`);
+    case 2:
+      return dice.some([TileType.NUCLEAR_ZONE, TileType.LAVA_FLOWS, TileType.NATURAL_PRESERVE], 1 + dice.below(3)).forEach((tile) => this.place(tile, p));
+    case 3:
+      return dice.some([TileType.GREENERY, TileType.GREENERY, TileType.CITY, TileType.OCEAN], 3).forEach((tile) => this.place(tile, p));
+    case 4:
+      for (const card of player.playedCards.asArray().filter((card: any) => card.resourceType !== undefined)) {
+        card.resourceCount = 1 + dice.below(4);
+        write(`t on ${p} ${idOf(card)} ${card.resourceCount}`);
+      }
+      return;
+    case 5:
+      return [0, 1, 2, 3, 4, 5].forEach((unit) => this.stock(p, unit, unit === 0 ? 8 + dice.below(16) : 1 + dice.below(4)));
+    default: {
+      // Cards of one kind
+      const kind = dice.one<(card: any) => boolean>([
+        (card) => card.cost >= 20, (card) => card.cost <= 10, (card) => card.tags.length === 0, (card) => card.requirements.length > 0, (card) => card.type === 'event',
+        (card) => card.metadata.victoryPoints !== undefined, (card) => card.resourceType !== undefined, ...TAGS.map((tag) => (card: any) => card.tags.includes(tag))]);
+      const cards = dice.some((game.projectDeck.drawPile as ReadonlyArray<any>).filter(kind), 4);
+      cards.forEach((card) => this.hand(p, idOf(card)));
+      return this.stock(p, 0, 30 + dice.below(80));
+    }
+    }
+  }
+
   /** For the player whose turn it is and sometimes for others. */
   now(turn: number) {
     const {dice, game} = this;
-    // The last free land on Hellas is the space that costs 6 M€
-    if (settings.edge && game.gameOptions.boardName === BoardName.HELLAS && dice.chance(0.5)) {
+    if ((settings.boards !== undefined || settings.goals) && dice.chance(0.6)) {
+      return this.helpTowardsGoals(dice.chance(0.8) ? turn : dice.below(game.players.length));
+    }
+    // The last free land on Hellas is the space that costs 6 M€, on Vastitas Borealis that for 4 M€
+    const isVastitas = game.gameOptions.boardName === BoardName.VASTITAS_BOREALIS;
+    if (settings.edge && (isVastitas || game.gameOptions.boardName === BoardName.HELLAS) && dice.chance(0.5)) {
       const name = dice.one(wanted);
       if (this.hand(turn, id(name))) {
-        const spot = (game.board.spaces as ReadonlyArray<any>).find((space) => space.spaceType === 'land' && space.bonus.includes(5 as any));
+        const spot = (game.board.spaces as ReadonlyArray<any>).find((space) => space.spaceType === 'land' && space.bonus.includes(isVastitas ? SpaceBonus.TEMPERATURE : SpaceBonus.OCEAN));
         const besideSpot = game.board.getAdjacentSpaces(spot).map((space: any) => space.id);
         const cities = name === 'Urbanized Area' || name === 'Industrial Center';
         // Sometimes all oceans are placed and nothing is free
@@ -614,7 +665,7 @@ class Tweaker {
         this.stock(turn, 2, 0);
         this.production(turn, 4, 1 + dice.below(3));
         this.production(turn, 0, dice.below(6) - 3);
-        game.temperature = Math.max(game.temperature, -6);
+        game.temperature = Math.max(game.temperature, isVastitas ? dice.one([-26, -22, -2, 6, 8]) : -6);
         write(`t levels ${game.temperature} ${game.oxygenLevel}`);
         return;
       }
@@ -744,8 +795,8 @@ function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): 
 function play(number: number) {
   const dice = new Dice(((number * 2654435761 + 12345) % 4294967296) / 4294967296);
   const count = 2 + number % 4;
-  const board = Math.floor(number / 4) % 3;
-  const tournament = settings.tournament ?? dice.chance(0.3);
+  const board = BOARDS.indexOf(boards[Math.floor(number / 4) % boards.length]);
+  const tournament = settings.goals ? false : settings.tournament ?? dice.chance(0.3);
   const rebalance = settings.level ?? dice.one([0, 0, 1, 2, 3]);
   const players = COLORS.slice(0, count).map((color, seat) => new Player('Player ' + seat, color, false, 0, `p-${number}-${seat}` as any));
   const withPreludes = settings.preludes !== undefined && !tournament && dice.chance(settings.preludes);
@@ -782,6 +833,18 @@ function play(number: number) {
   options.bannedCards = bannedCards;
   const most = Math.floor(printed.filter((name) => !options.bannedCards.includes(name)).length / count);
   options.startingCorporations = dice.chance(0.5) ? Math.min(2, most) : 1 + dice.below(most);
+  if (settings.goals) {
+    // Those of the maps and those that come up at random in modular games, on every map
+    const all = new Set(Object.keys(goals));
+    const known = <T extends string>(names: ReadonlyArray<T>, manifest: MAManifest<T, unknown>) => names.filter((name) => all.has(name) && isCompatible(name, manifest, options));
+    options.randomMA = RandomMAOptionType.MANUAL;
+    const always = typeof settings.goals === 'string' ? list(settings.goals) : [];
+    const deal = <T extends string>(names: ReadonlyArray<T>): Array<T> => {
+      const first = dice.some(names.filter((name) => always.includes(name)), 5);
+      return [...first, ...dice.some(names.filter((name) => !first.includes(name)), 5 - first.length)];
+    };
+    options.customMA = {milestones: deal(known(milestoneNames, milestoneManifest)), awards: deal(known(awardNames, awardManifest))};
+  }
   const first = dice.below(count);
   const strong = dice.chance(0.3);
   const words = [0, 1, 2, 3].map(() => dice.below(4294967296));
@@ -795,12 +858,12 @@ function play(number: number) {
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
   game.log = () => {};
-  const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations, startingPreludes, preludeDraftVariant} = game.gameOptions as GameOptions;
+  const {boardName, expansions} = game.gameOptions as GameOptions;
   if (boardName !== BOARDS[board] || expansions.prelude !== withPreludes || expansions.venus) {
     throw new Error('wrong options');
   }
-  const modules = MODULES.reduce((sum, module, i) => sum | (expansions[module] ? 1 << i : 0), 0);
-  write(`game ${number} ${count} ${board} ${first} ${rebalance} ${flag(tournament)} ${flag(draftVariant)} ${flag(initialDraftVariant)} ${startingCorporations} ${modules} ${withPreludes ? startingPreludes : 0} ${flag(withPreludes && preludeDraftVariant)} ${(strong ? words : words.slice(0, 1)).join(' ')} : ${options.bannedCards.filter((name) => ids.has(name)).map(id).join(',')}`);
+  const banned = options.bannedCards.filter((name) => ids.has(name)).map(id).join(',');
+  write(`game ${number} first=${first} ${BotWords.rules(game)} rng=${(strong ? words : words.slice(0, 1)).join(',')} banned=${banned}`);
   const withBots = dice.chance(settings.bots ?? 0);
   const isBot = players.map(() => withBots && dice.chance(0.7));
   players.forEach((player, p) => player.isBot = isBot[p]);

@@ -14,6 +14,7 @@ import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
 import {MarkedPosition} from '../replay/MarkedPosition';
+import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 export const IN_MEMORY_SQLITE_PATH = ':memory:';
@@ -72,6 +73,8 @@ export class SQLite implements IDatabase {
         position blob,
         PRIMARY KEY (game_id, save_id, thought_index, viewer)
       )`);
+    // What the computer player would have done instead of moves of people. Only a cache.
+    await this.asyncRun('CREATE TABLE IF NOT EXISTS move_analysis(game_id varchar not null, save_id integer not null, color varchar not null, analysis text not null, PRIMARY KEY (game_id, save_id, color))');
     // For databases where the table already existed without it.
     if (await this.asyncGet('SELECT 1 FROM pragma_table_info(\'move_mark\') WHERE name = \'position\'') === undefined) {
       await this.asyncRun('ALTER TABLE move_mark ADD COLUMN position blob');
@@ -212,7 +215,8 @@ export class SQLite implements IDatabase {
     return this.asyncRun('DELETE FROM games WHERE game_id = ? AND save_id < ? AND save_id > 0', [gameId, maxSaveId])
       .then(() => {
         return this.asyncRun('DELETE FROM completed_game where game_id = ?', [gameId]);
-      });
+      })
+      .then((result) => this.deleteMoveAnalyses(gameId).then(() => result));
   }
 
   async saveGame(game: IGame): Promise<void> {
@@ -343,6 +347,20 @@ export class SQLite implements IDatabase {
   public async getMarksWithoutPosition(): Promise<Array<MoveMark>> {
     const rows = await this.asyncAll<{mark: string}>('SELECT mark FROM move_mark WHERE position IS NULL');
     return rows.map((row) => JSON.parse(row.mark));
+  }
+
+  public async saveMoveAnalysis(analysis: StoredAnalysis): Promise<void> {
+    await this.asyncRun('INSERT OR REPLACE INTO move_analysis (game_id, save_id, color, analysis) VALUES (?, ?, ?, ?)',
+      [analysis.gameId, analysis.saveId, analysis.color, JSON.stringify(analysis)]);
+  }
+
+  public async getMoveAnalyses(gameId: GameId): Promise<Array<StoredAnalysis>> {
+    const rows = await this.asyncAll<{analysis: string}>('SELECT analysis FROM move_analysis WHERE game_id = ?', [gameId]);
+    return rows.map((row) => JSON.parse(row.analysis));
+  }
+
+  public async deleteMoveAnalyses(gameId: GameId): Promise<void> {
+    await this.asyncRun('DELETE FROM move_analysis WHERE game_id = ?', [gameId]);
   }
 
   public async createSession(session: Session): Promise<void> {

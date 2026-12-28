@@ -21,6 +21,7 @@ import {ApiJudge} from '../routes/ApiJudge';
 import {ApiJudgeFreeze} from '../routes/ApiJudgeFreeze';
 import {ApiJudgeRewind} from '../routes/ApiJudgeRewind';
 import {ApiMarkMove} from '../routes/ApiMarkMove';
+import {ApiMoveAnalysis} from '../routes/ApiMoveAnalysis';
 import {ApiMoveMarks} from '../routes/ApiMoveMarks';
 import {ApiReplayMoves} from '../routes/ApiReplayMoves';
 import {ApiReplayView} from '../routes/ApiReplayView';
@@ -116,6 +117,7 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_IPS, ApiIPs.INSTANCE],
     [paths.API_METRICS, ApiMetrics.INSTANCE],
     [paths.API_MOVE_MARKS, ApiMoveMarks.INSTANCE],
+    [paths.API_MOVE_ANALYSIS, ApiMoveAnalysis.INSTANCE],
     [paths.API_PLAYER, ApiPlayer.INSTANCE],
     [paths.API_STATS, ApiStats.INSTANCE],
     [paths.API_JUDGE, ApiJudge.INSTANCE],

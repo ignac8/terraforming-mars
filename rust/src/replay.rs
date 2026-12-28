@@ -6,14 +6,14 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
-use crate::data::{DEFS, PRINTED_CORPORATIONS, STANDARD_PROJECTS};
+use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
 use crate::told::{Told, difference};
-use crate::words::{numbers, parse_answer};
+use crate::words::{Named, numbers, parse_answer};
 
 /// Follows the recording of a game. What happened in it, or the first difference. Without a recording: everything that can happen.
 pub fn follow(recording: &str) -> Result<String, String> {
@@ -35,29 +35,41 @@ pub fn follow(recording: &str) -> Result<String, String> {
     Ok(Vec::from_iter(reader.seen).join("\n"))
 }
 
-/// Reads the line that starts a game: its number, setup, random numbers and banned cards.
+/// Reads the line that starts a game: its number, who begins, the words of `Named::setup`, random numbers and banned cards.
 pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
-    let (setup, banned) = rest.split_once(':').ok_or("no list of banned cards")?;
-    let n: Vec<u32> = numbers(setup);
-    let banned: CardSet = numbers(banned).into_iter().map(Card).collect();
-    let setup = Setup {
-        players: n[1] as u8,
-        board: n[2] as u8,
-        first: n[3] as u8,
-        rebalance: n[4] as u8,
-        tournament: n[5] == 1,
-        draft: n[6] == 1,
-        initial_draft: n[7] == 1,
-        corporations: n[8] as u8,
-        modules: n[9] as u8,
-        preludes: n[10] as u8,
-        prelude_draft: n[11] == 1,
+    let (_, text) = rest.split_once(' ').ok_or("no game")?;
+    let old = if text.contains('=') { None } else { Some(in_words(text)?) };
+    let mut words = Named::parse(old.as_deref().unwrap_or(text))?;
+    let setup = Setup { first: words.number("first")?, ..words.setup()? };
+    let rng = match numbers(words.take("rng")?)[..] {
+        [one] => Rng::Mulberry(one),
+        [a, b, c, d] => Rng::from_words([a, b, c, d]),
+        _ => return Err("no random numbers".into()),
     };
-    let rng = if n.len() > 13 { Rng::from_words([n[12], n[13], n[14], n[15]]) } else { Rng::Mulberry(n[12]) };
+    let banned = numbers(words.take("banned")?).into_iter().map(Card).collect();
+    words.end()?;
     Ok((setup, rng, banned))
 }
 
-/// A change from outside that the recording has.
+/// The line of a recording from before 28 December 2026 with a name for each word. There all numbers went by their places, and the oldest ones don't
+/// have that of the corporations.
+fn in_words(text: &str) -> Result<String, String> {
+    let (setup, banned) = text.split_once(':').ok_or("no list of banned cards")?;
+    let mut n: Vec<u32> = numbers(setup);
+    if matches!(n.len(), 8 | 11) {
+        n.insert(7, 2);
+    }
+    let &[players, board, first, rebalance, tournament, draft, initial_draft, corporations, ref rng @ ..] = &n[..] else { return Err("no setup".into()) };
+    let board = BOARDS.get(board as usize).ok_or("no board")?.name.replace(' ', "");
+    let list = |numbers: &[u32]| numbers.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+    Ok(format!(
+        "players={players} board={board} first={first} rebalance={rebalance} tournament={tournament} draft={draft} initialDraft={initial_draft} \
+         corporations={corporations} rng={} banned={}",
+        list(rng),
+        list(&numbers(banned))
+    ))
+}
+
 fn tweak(g: &mut Game, text: &str) -> Option<()> {
     let (kind, rest) = text.split_once(' ')?;
     let n: Vec<i16> = numbers(rest);
@@ -65,7 +77,8 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
     match kind {
         "stock" => g.players[p].stock[n[1] as usize] = n[2],
         "production" => g.players[p].production[n[1] as usize] = n[2],
-        "levels" => (g.temperature, g.oxygen) = (n[0] as i8, n[1] as u8),
+        "levels" => (0..2).for_each(|what| g.levels[what] = n[what] as i8),
+        "steps" => g.players[p].steps = std::array::from_fn(|what| n[1 + what] as u8),
         "on" => *g.stored_mut(p, Card(n[1] as u16)) = n[2] as u8,
         "hand" => {
             let card = Card(n[1] as u16);
@@ -96,7 +109,8 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
             match tile {
                 tile::OCEAN => g.oceans |= 1 << space,
                 tile::CITY => g.cities |= 1 << space,
-                _ => g.greeneries |= 1 << space,
+                tile::GREENERY => g.greeneries |= 1 << space,
+                _ => {}
             }
             if tile == tile::OCEAN {
                 g.owned[p] &= !(1 << space);
@@ -325,8 +339,8 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
             return Some(format!("{}: the game has {:?}, we have {:?}", stringify!($what), real.$what, ours.$what));
         })* };
     }
-    same!(phase generation temperature oxygen first active passed draft_round initial_draft milestones milestones_count awards awards_count);
-    same!(tiles oceans cities greeneries owned tile tile_card);
+    same!(phase generation levels first active passed draft_round initial_draft milestones milestones_count awards awards_count);
+    same!(tiles oceans cities greeneries owned tile tile_card off_mars);
     if !secret {
         same!(researched done);
         if real.discard_pile().len() != ours.discard_pile().len() {
@@ -388,8 +402,8 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         Answer::Start { .. } => {}
         Answer::Action(card) => see(format!("action: {}{}", name(card), version(card))),
         Answer::Play(card, _) => see(format!("played: {}{}", name(card), version(card))),
-        Answer::Milestone(i) => see(format!("milestone: {:?}", before.board().milestones[i as usize])),
-        Answer::Award(i) => see(format!("award: {:?}", before.board().awards[i as usize])),
+        Answer::Milestone(i) => see(format!("milestone: {:?}", before.goals().milestones[i as usize])),
+        Answer::Award(i) => see(format!("award: {:?}", before.goals().awards[i as usize])),
         Answer::Project(i, _) => see(format!("project: {:?}", STANDARD_PROJECTS[i as usize].0)),
         Answer::Heat => see("heat for temperature".into()),
         Answer::Greenery(_) => see("plants for a greenery".into()),
@@ -461,7 +475,7 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     if after.is_over() {
         for p in after.seats() {
             for &(award, _) in &after.awards[..after.awards_count as usize] {
-                let award = after.board().awards[award as usize];
+                let award = after.goals().awards[award as usize];
                 if after.award_score(p, award) > 0 {
                     see(format!("award counted at the end: {award:?}"));
                 }
@@ -505,10 +519,11 @@ fn expected() -> Vec<String> {
             all.extend((0..behavior.or.len()).map(|tag| format!("option: {}{version}, tag {tag}", name(card))));
         }
     }
+    // Nobody can claim these without Colonies and Venus
+    let can_be = |milestone: &Milestone| !matches!(milestone, Milestone::Pioneer | Milestone::Planetologist);
+    all.extend(Milestone::ALL.iter().filter(|(milestone, _)| can_be(milestone)).map(|(_, name)| format!("milestone: {name}")));
+    all.extend(Award::ALL.iter().flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]));
     for board in &crate::data::BOARDS {
-        all.extend(board.milestones.iter().map(|milestone| format!("milestone: {milestone:?}")));
-        all.extend(board.awards.iter().map(|award| format!("award: {award:?}")));
-        all.extend(board.awards.iter().map(|award| format!("award counted at the end: {award:?}")));
         let reserved = board.noctis.map_or(0, |space| 1 << space);
         all.extend(bits(board.ocean).map(|space| format!("tile 1 on {} space {space}", board.name)));
         for tile in [tile::CITY, tile::GREENERY] {

@@ -79,12 +79,14 @@ pub enum Then {
     Go(Step),
     /// The rest of declared effects.
     Rest(Part),
-    /// The milestone at this place on the board is claimed.
+    /// The milestone at this place in `Setup::goals` is claimed.
     Milestone(u8),
     /// Bought cards go into the hand: those with a bit in `bought`, the others are discarded.
     Keep(Drawn, u8),
     /// The ocean on Hellas.
     BonusOcean,
+    /// The step of temperature on Vastitas Borealis.
+    BonusTemperature,
     /// Other tiles of `Act::Tiles`.
     Tiles(u8, Step),
 }
@@ -159,8 +161,8 @@ impl std::fmt::Debug for Drawn {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum On {
     Place(Place),
-    /// These, as two halves of the bits.
-    These([u32; 2]),
+    /// These, as words of the bits.
+    These([u32; SPACES.div_ceil(32)]),
     /// Those that `Code::spaces` of the card finds when the tile is placed.
     Own(Card),
 }
@@ -168,8 +170,8 @@ pub enum On {
 impl On {
     pub const OCEAN: On = On::Place(Place::Ocean);
 
-    pub fn these(spaces: u64) -> On {
-        On::These([spaces as u32, (spaces >> 32) as u32])
+    pub fn these(spaces: Spaces) -> On {
+        On::These(std::array::from_fn(|word| (spaces >> (32 * word)) as u32))
     }
 }
 
@@ -412,7 +414,7 @@ pub struct Question {
     pub choices_count: u8,
     pub choices: [Choice; CHOICES],
     pub cards: CardSet,
-    pub spaces: u64,
+    pub spaces: Spaces,
     pub players: u8,
     /// Bits by the place in `data::STANDARD_PROJECTS`.
     pub projects: u8,
@@ -438,7 +440,7 @@ impl Question {
     };
 
     /// One of these spaces. Without any the whole answer is refused, as in the game.
-    pub fn space(spaces: u64, reaction: Reaction) -> Result<Question, Refused> {
+    pub fn space(spaces: Spaces, reaction: Reaction) -> Result<Question, Refused> {
         if spaces == 0 {
             return Err(Refused::NoSpace);
         }

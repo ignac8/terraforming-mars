@@ -52,7 +52,7 @@ pub(super) fn option_of_prelude(view: &View, q: &Question, choice: &Choice) -> O
         (ROBINSON_INDUSTRIES, _) => (p.production[tag], 0),
         // Where the player is ahead by most
         (VITOR, _) => {
-            let award = g.board().awards[tag];
+            let award = g.goals().awards[tag];
             let best = g.others(view.p).map(|other| g.award_score(other, award)).max().unwrap_or(0);
             ((g.award_score(view.p, award) - best) as f64 / view.award_spread(g.award_score(view.p, award).max(best) as f64), 0)
         }

@@ -84,7 +84,7 @@ fn drawn_by_directors(step: &Step) -> Option<Card> {
 pub(crate) fn drawn_cards(g: &Game) -> Vec<(P, Card)> {
     let mut found = Vec::new();
     let owners = owners(g);
-    for place in bits(g.questions_taken as u64) {
+    for place in bits(g.questions_taken) {
         let mut question = g.questions[place as usize];
         if let (Some(owner), Some(drawn)) = (owners[place as usize], drawn_in(&mut question.reaction)) {
             found.extend(drawn.iter().map(|card| (owner, card)));

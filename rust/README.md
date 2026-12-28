@@ -26,7 +26,7 @@ What to do:
 2. In the main folder, `npm run bot:cards` reads all that cards declare (costs, tags, requirements, `behavior`, `action`, points) and the boards from
    the game again. `git diff rust` shows what has changed.
 3. If the test names the *code* of a card, or a game differs, change the Rust side by hand: `src/cards` has the methods of cards, `src/rules.rs` and
-   `src/effects.rs` the rules, `src/course.rs` the order of play. If only the way it is written has changed in the game, there is nothing to do here.
+   `src/effects.rs` the rules, `src/aims.rs` what milestones and awards count, `src/course.rs` the order of play. If only the way it is written has changed in the game, there is nothing to do here.
 4. `npm run bot:build` makes the wasm file again.
 5. `npm run bot:prove` plays 300 games on both sides and compares the whole state after every answer. It takes some minutes. `npm run bot:prove
    '{"first": 0, "last": 60, "only": "Pets,Moss"}'` brings the named cards into the hands as often as possible: use it for each card that you change.
@@ -61,6 +61,20 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 - Options come in the order of the game. A resource together with an amount of it or a card for it is one option for each resource.
 - If the game makes a mistake, make the same one here and say so in a comment.
 
+## Maps, milestones and awards
+
+The rules know the official maps but Amazonis Planitia, which has more spaces than fit here, and all milestones and awards of these maps, together with
+those that come up at random as long as goals of fans are off. A game has any 5 of each. The form for a new game may allow bots less than that, see
+`src/common/game/validateNewGameConfig.ts`.
+
+- A new map goes into `BOARDS` in `ts/cards.ts` and `ts/record.ts`. `ts/cards.ts` stops at a bonus that the rules don't know.
+- A new option of a game is a word in `BotWords.rules` on the server and in `Named::setup` in `src/words.rs`. The bot refuses a word that it doesn't know.
+- A new milestone or award needs a name in `src/def.rs` and lines in `src/aims.rs` and `src/bot/touch.rs`, where the compiler asks for them.
+- `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals.
+
+What the bot thinks a goal is worth was learned with the maps Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned
+about them yet.
+
 ## What is where
 
 | | |
@@ -68,6 +82,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/preludes.rs` | how preludes are dealt, drafted and played, Head Start and Merger |
+| `src/aims.rs` | what milestones and awards count, for the rules and for the bot |
 | `src/cards` | effects of cards that are code |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
 | `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |

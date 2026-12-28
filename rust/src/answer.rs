@@ -4,23 +4,23 @@ use crate::cards::code;
 use crate::data::STANDARD_PROJECTS;
 use crate::def::*;
 use crate::jobs::*;
-use crate::rules::{Budget, GOALS};
+use crate::rules::GOALS;
 use crate::state::*;
 
 /// What a player can do in a turn.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Menu {
-    /// Bits by the place on the board. In a tournament game all that nobody has, whether or not the player can claim them.
+    /// Bits by the place in `Setup::goals`. In a tournament game all that nobody has, whether or not the player can claim them.
     pub milestones: u8,
     /// Spaces for a greenery from plants.
-    pub greenery: u64,
+    pub greenery: Spaces,
     pub heat: bool,
     pub actions: CardSet,
     pub cards: CardSet,
     pub end_turn: bool,
     /// Not with an action that Head Start gives.
     pub pass: bool,
-    /// Bits by the place on the board.
+    /// Bits by the place in `Setup::goals`.
     pub awards: u8,
     /// Bits by the place in `data::STANDARD_PROJECTS`.
     pub projects: u8,
@@ -40,7 +40,7 @@ impl Game {
     /// What the player whose turn it is can do.
     pub fn menu(&self, p: P) -> Menu {
         let player = &self.players[p];
-        let set = |test: &dyn Fn(u8) -> bool| (0..5).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
+        let set = |test: &dyn Fn(u8) -> bool| (0..GOALS_EACH as u8).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
         let can_claim = self.milestones_count < GOALS && (self.setup.tournament || self.can_pay(p, self.milestone_cost(p)));
         let barred = &self.barred;
         let must_act = self.has_head_start(p);
@@ -62,14 +62,14 @@ impl Game {
             menu.projects &= !barred.projects;
             menu.milestones &= !barred.milestones;
             menu.awards &= !barred.awards;
-            menu.greenery *= !barred.greenery as u64;
+            menu.greenery *= !barred.greenery as Spaces;
             menu.heat &= !barred.heat;
         }
         menu
     }
 
     fn may_claim(&self, p: P, milestone: u8) -> bool {
-        !self.is_claimed(milestone) && (self.setup.tournament || self.reaches(p, self.board().milestones[milestone as usize]))
+        !self.is_claimed(milestone) && (self.setup.tournament || self.reaches(p, self.goals().milestones[milestone as usize]))
     }
 
     /// The first player in the order of this generation who has to answer. Another pick in a draft isn't necessary.
@@ -163,7 +163,7 @@ impl Game {
             Answer::Heat => {
                 allow(self.players[p].stock[HEAT] >= 8 && !self.is_short(p))?;
                 self.add_stock(p, HEAT, -8);
-                self.raise_temperature(p, 1)?;
+                self.change_level(Cause::Player(p), Parameter::Temperature, 1)?;
             }
             Answer::Action(card) => {
                 allow(card != Card::NONE && self.can_use(p, card))?;
@@ -178,14 +178,14 @@ impl Game {
                 self.pay_and_play(p, card, &payment)?;
             }
             Answer::Milestone(milestone) => {
-                let cost = self.milestone_cost(p);
-                allow(milestone < 5 && self.milestones_count < GOALS && !self.is_claimed(milestone))?;
-                allow(self.reaches(p, self.board().milestones[milestone as usize]) && self.can_pay(p, cost))?;
-                self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Milestone(milestone) })?;
+                allow((milestone as usize) < GOALS_EACH && self.milestones_count < GOALS && !self.is_claimed(milestone))?;
+                let which = self.goals().milestones[milestone as usize];
+                allow(self.reaches(p, which) && self.can_pay(p, self.milestone_cost(p)))?;
+                self.defer(p, Act::Pay { amount: self.claim_cost(p, which) as u8, steel: false, titanium: false, then: Then::Milestone(milestone) })?;
             }
             Answer::Award(award) => {
                 let cost = self.award_cost(p);
-                allow(award < 5 && self.awards_count < GOALS && !self.is_funded(award) && self.can_pay(p, cost))?;
+                allow((award as usize) < GOALS_EACH && self.awards_count < GOALS && !self.is_funded(award) && self.can_pay(p, cost))?;
                 self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Nothing })?;
                 self.awards[self.awards_count as usize] = (award, p as u8);
                 self.awards_count += 1;
@@ -233,12 +233,12 @@ impl Game {
                 reply.amount = amount;
             }
             (Ask::Player, &Answer::Player(player)) => {
-                allow(has(q.players as u64, player))?;
+                allow(has(q.players as Spaces, player))?;
                 reply.player = player;
             }
             (Ask::Pay, Answer::Pay(paid)) => {
                 allow(paid.microbes == 0 && paid.science == 0)?;
-                if !self.is_enough(p, paid, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() }) {
+                if !self.is_enough(p, paid, &self.bill(q)) {
                     return Err(Refused::Payment);
                 }
                 payment = *paid;
@@ -255,7 +255,7 @@ impl Game {
                     }
                     Pick::Player => {
                         reply.player = u8::try_from(detail).unwrap_or(u8::MAX);
-                        allow(has(q.players as u64, reply.player))?;
+                        allow(has(q.players as Spaces, reply.player))?;
                     }
                     Pick::Space => {
                         reply.space = u8::try_from(detail).unwrap_or(u8::MAX);
@@ -290,8 +290,4 @@ impl Game {
 
 fn allow(allowed: bool) -> Done {
     if allowed { Ok(()) } else { Err(Refused::NotAllowed) }
-}
-
-fn has(set: u64, bit: u8) -> bool {
-    bit < 64 && set >> bit & 1 == 1
 }

@@ -281,6 +281,24 @@ describe('BotRunner', () => {
     expect(loaded?.getPlayerById(bot.id).getWaitingFor()).is.undefined;
   });
 
+  it('says when a bot begins to think and when none does any longer', async () => {
+    const [game] = await newGame(2);
+    const {onThinking} = botRunner;
+    const seen: Array<boolean> = [];
+    botRunner.onThinking = () => seen.push(botRunner.isThinking);
+    botRunner.rustBot = {answer: () => {
+      seen.push(botRunner.isThinking);
+      return Promise.reject(new Error('broken'));
+    }};
+    console.error = () => {};
+    botRunner.wake(game);
+    await runBots(1);
+    botRunner.onThinking = onThinking;
+    expect(seen.length).is.greaterThan(1);
+    expect(seen).does.not.include(false);
+    expect(botRunner.isThinking).is.false;
+  });
+
   it('gives each bot another corporation, also when the server restarts while they choose', async () => {
     const [game, person, bots] = await newGame(5, {expansions: {tournament: true}, initialDraftVariant: false});
     await runBots(1);

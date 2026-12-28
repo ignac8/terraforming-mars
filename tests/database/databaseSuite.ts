@@ -15,6 +15,7 @@ import {AuthUser} from '@/server/server/auth/AuthUser';
 import {IGame} from '../../src/server/IGame';
 import {TableStatePatch} from '../../src/server/rewind/tableState';
 import {MarkedPositions} from '@/server/replay/MarkedPosition';
+import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark} from '@/server/replay/MoveMark';
 import {GameLoader} from '@/server/database/GameLoader';
 import {SerializedGame} from '../../src/server/SerializedGame';
@@ -647,6 +648,22 @@ export function describeDatabaseSuite<T extends ITestDatabase>(dtor: DatabaseTes
       expect(await db.getMoveMarks()).has.deep.members([...others, elsewhere]);
     });
 
+    it('keeps the analyses of moves until its game is forgotten', async () => {
+      const analysis: StoredAnalysis = {
+        gameId: 'g1', saveId: 7, color: 'red', analyses: [{verdict: 'same', played: 0, thought: {ended: 'alone', games: 0, tried: 1, moves: [{kind: 'pass'}]}}],
+      };
+      const others: ReadonlyArray<StoredAnalysis> = [{...analysis, saveId: 8}, {...analysis, color: 'blue'}];
+      const elsewhere: StoredAnalysis = {...analysis, gameId: 'g2'};
+      for (const one of [{...analysis, analyses: []}, ...others, elsewhere, analysis]) {
+        await db.saveMoveAnalysis(one);
+      }
+      expect(await db.getMoveAnalyses('g1')).has.deep.members([analysis, ...others]);
+
+      await db.deleteMoveAnalyses('g1');
+      expect(await db.getMoveAnalyses('g1')).is.empty;
+      expect(await db.getMoveAnalyses('g2')).deep.eq([elsewhere]);
+    });
+
     it('deletes the positions with their marks, and keeps them when a mark changes', async () => {
       await saveGameWithThought(db, PASS_MARK.gameId);
       await db.saveMoveMark(PASS_MARK);
@@ -673,6 +690,7 @@ export function describeDatabaseSuite<T extends ITestDatabase>(dtor: DatabaseTes
         await MarkedPositions.keep(db, PASS_MARK);
         await db.saveMoveMark(old);
         await db.saveMoveMark(broken);
+        await db.saveMoveAnalysis({gameId: PASS_MARK.gameId, saveId: 1, color: 'red', analyses: []});
 
         for (let run = 1; run <= 2; run++) {
           await GameLoader.getInstance().maintenance();
@@ -684,6 +702,7 @@ export function describeDatabaseSuite<T extends ITestDatabase>(dtor: DatabaseTes
           expect(await db.getMarkedPosition(PASS_MARK)).deep.eq(position);
           expect(await db.getMarkedPosition(old)).deep.eq(position);
           expect(await db.getMarksWithoutPosition()).deep.eq([broken]);
+          expect(await db.getMoveAnalyses(PASS_MARK.gameId)).is.empty;
         }
         expect(position.save.players[0].megaCredits).eq(2);
         expect(position.answers.map(({thought}) => thought)).deep.eq([PASS_MARK.thought]);

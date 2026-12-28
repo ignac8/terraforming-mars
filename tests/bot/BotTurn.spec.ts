@@ -9,7 +9,9 @@ import {Comet} from '@/server/cards/base/Comet';
 import {Helion} from '@/server/cards/corporation/Helion';
 import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
+import {incognitoMask} from '@/server/incognito/IncognitoMask';
 import {SelectCard} from '@/server/inputs/SelectCard';
+import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
 import {Timer} from '@/common/Timer';
@@ -116,6 +118,29 @@ describe('BotTurn', () => {
 
     expect(player.cardsInHand).to.deep.eq([lake, ants]);
     expect(ask()).to.contain('\ndrawn 1\n');
+  });
+
+  it('tells people nothing about the corporation that a bot has picked', () => {
+    Object.assign(player2, {isBot: true});
+    player2.pickedCorporationCard = new Helion();
+    const input = player.getWaitingFor();
+    const [forBots, forPeople] = [words, new BotWords(NAMES, {picksOfBots: false})].map((one) => input && new BotTurn(one, player).ask(input));
+    const toldBefore = forPeople;
+
+    player2.pickedCorporationCard = undefined;
+    expect(input && new BotTurn(new BotWords(NAMES, {picksOfBots: false}), player).ask(input)).to.eq(toldBefore);
+    expect(input && new BotTurn(words, player).ask(input)).to.not.eq(forBots);
+  });
+
+  it('knows whom a person chose by the color that was shown in an incognito game', () => {
+    Object.assign(game.gameOptions, {incognito: true});
+    const shown = incognitoMask(game, player.id)?.colors.get(player2.color);
+    if (shown === undefined) {
+      throw new Error('nothing is hidden');
+    }
+    expect(shown).to.not.eq(player2.color);
+    const input = new SelectPlayer([player, player2], 'Whom?');
+    expect(words.answer(player, input, {type: 'player', player: shown})).to.eq('player 1');
   });
 
   it('keeps what the bot remembers with the game', () => {

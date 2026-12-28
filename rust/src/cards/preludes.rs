@@ -6,7 +6,7 @@ use super::*;
 use crate::data::card::*;
 use crate::jobs::{Act, Ask, Drawn, On, Pick, Priority, Reaction, Then};
 use crate::preludes::MERGER_COST;
-use crate::rules::{ANY_REQUIREMENT, MAX_OXYGEN, MAX_TEMPERATURE};
+use crate::rules::ANY_REQUIREMENT;
 
 pub const CARDS: &[Entry] = &[
     // Preludes with a price
@@ -220,10 +220,10 @@ pub const CARDS: &[Entry] = &[
         Code {
             act: Some(|g, p, this| {
                 let mut question = Question { spaces: g.spaces_for(p, Place::Ocean, None), ..Question::options(Reaction::Go(Step::new(this, 0))) };
-                if g.temperature < MAX_TEMPERATURE {
+                if g.steps_left(Parameter::Temperature) > 0 {
                     question = question.option(TEMPERATURE);
                 }
-                if g.oxygen < MAX_OXYGEN {
+                if g.steps_left(Parameter::Oxygen) > 0 {
                     question = question.option(OXYGEN);
                 }
                 if g.can_add_ocean() {
@@ -238,8 +238,8 @@ pub const CARDS: &[Entry] = &[
             }),
             go: Some(|g, p, _, reply| {
                 match reply.tag {
-                    TEMPERATURE => g.raise_temperature(p, 1)?,
-                    OXYGEN => g.raise_oxygen(p, 1)?,
+                    TEMPERATURE => g.change_level(g.cause(p), Parameter::Temperature, 1)?,
+                    OXYGEN => g.change_level(g.cause(p), Parameter::Oxygen, 1)?,
                     _ => g.add_ocean(p, reply.space, true)?,
                 }
                 Ok(None)
@@ -366,7 +366,7 @@ pub const CARDS: &[Entry] = &[
         VITOR,
         Code {
             first: Some(|g, _, this| {
-                let awards = (0..g.board().awards.len() as u8).filter(|&award| !g.is_funded(award));
+                let awards = (0..g.goals().awards.len() as u8).filter(|&award| !g.is_funded(award));
                 Ok(Some(awards.fold(Question::options(Reaction::Go(Step::new(this, 0))), Question::option)))
             }),
             go: Some(|g, p, _, reply| {

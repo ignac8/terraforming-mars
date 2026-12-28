@@ -5,7 +5,7 @@ use crate::data::STANDARD_PROJECTS;
 use crate::data::card::{PSYCHROPHILES, SPIRE, TERRAFORMING_DEAL};
 use crate::def::*;
 use crate::jobs::*;
-use crate::rules::{CARD_COST, MAX_OXYGEN, MAX_TEMPERATURE};
+use crate::rules::CARD_COST;
 use crate::state::*;
 
 impl Game {
@@ -106,48 +106,69 @@ impl Game {
 
     // Parameters
 
-    pub fn raise_temperature(&mut self, p: P, steps: u8) -> Done {
-        if self.temperature >= MAX_TEMPERATURE {
+    /// Raises a parameter by this many steps or lowers it, but not above its highest level or below its first one.
+    ///
+    /// Only for those without tiles: see `add_ocean`. Whoever raises it gains the rating and what the track gives, see `Cause`.
+    /// The game doesn't lower a parameter any more that has reached the highest level.
+    pub fn change_level(&mut self, cause: Cause, what: Parameter, steps: i8) -> Done {
+        let left = self.steps_left(what);
+        if left <= 0 {
             return Ok(());
         }
-        let steps = (steps as i8).min((MAX_TEMPERATURE - self.temperature) / 2);
-        let (from, to) = (self.temperature, self.temperature + steps * 2);
-        let gains = self.phase != Phase::Solar;
-        if gains {
-            self.raise_rating(p, steps as i16);
+        let (at, step) = (what as usize, Parameter::STEP[what as usize]);
+        let from = self.levels[at];
+        if steps < 0 {
+            self.levels[at] = (from + steps * step).max(Parameter::START[at]);
+            return Ok(());
         }
-        for bonus in [-24, -20] {
-            if gains && from < bonus && to >= bonus {
-                self.add_production(p, HEAT, 1)?;
+        let steps = steps.min(left);
+        let to = from + steps * step;
+        self.count_steps(cause, what, steps);
+        for &(level, bonus) in self.board().track[at] {
+            if from < level && to >= level {
+                self.gain_from_track(cause, bonus)?;
             }
         }
-        if from < 0 && to >= 0 {
-            self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing })?;
-        }
-        self.temperature = to;
+        self.levels[at] = to;
         Ok(())
     }
 
-    pub fn raise_oxygen(&mut self, p: P, steps: u8) -> Done {
-        if self.oxygen >= MAX_OXYGEN {
-            return Ok(());
-        }
-        let steps = steps.min(MAX_OXYGEN - self.oxygen);
-        if self.phase != Phase::Solar {
+    /// Who raises a parameter when this player does it: in the phase of the World Government nobody gains from it.
+    pub fn cause(&self, p: P) -> Cause {
+        if self.phase == Phase::Solar { Cause::Nobody(p) } else { Cause::Player(p) }
+    }
+
+    fn count_steps(&mut self, cause: Cause, what: Parameter, steps: i8) {
+        if let Cause::Player(p) = cause {
             self.raise_rating(p, steps as i16);
+            self.players[p].steps[what as usize] += steps as u8;
         }
-        if self.oxygen < 8 && self.oxygen + steps >= 8 {
-            self.raise_temperature(p, 1)?;
+    }
+
+    fn gain_from_track(&mut self, cause: Cause, bonus: TrackBonus) -> Done {
+        match (bonus, cause) {
+            (TrackBonus::Ocean, Cause::Player(p) | Cause::Nobody(p)) => self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing }),
+            (TrackBonus::Temperature, _) => self.change_level(cause, Parameter::Temperature, 1),
+            (_, Cause::Nobody(_)) => Ok(()),
+            (TrackBonus::HeatProduction, Cause::Player(p)) => self.add_production(p, HEAT, 1),
+            (TrackBonus::PlantProduction, Cause::Player(p)) => self.add_production(p, PLANTS, 1),
+            (TrackBonus::Card, Cause::Player(p)) => {
+                self.draw_cards(p, 1);
+                Ok(())
+            }
+            (TrackBonus::Rating, Cause::Player(p)) => {
+                self.raise_rating(p, 1);
+                Ok(())
+            }
+            (TrackBonus::Colony, Cause::Player(_)) => Err(Refused::Broken("no colonies in these rules")),
         }
-        self.oxygen += steps;
-        Ok(())
     }
 
     // Tiles
 
     /// `card`: the card whose tile it is, where the game remembers it. `bonuses`: whether what is printed on the space is gained.
     pub fn add_tile(&mut self, p: P, space: u8, tile: u8, card: Card, bonuses: bool) -> Done {
-        let bit = 1u64 << space;
+        let bit: Spaces = 1 << space;
         if self.unclaimed(p) & bit == 0 {
             return Err(Refused::NoSpace);
         }
@@ -173,6 +194,20 @@ impl Game {
         if gains {
             self.add_stock(p, MONEY, 2 * (board.next[space as usize] & self.oceans).count_ones() as i16);
         }
+        self.tell_tile_placed(p, space)
+    }
+
+    /// `place`: see `data::CITIES_OFF_MARS`.
+    fn add_city_off_mars(&mut self, p: P, place: u8) -> Done {
+        let owner = &mut self.off_mars[place as usize];
+        if owner.is_some() {
+            return Err(Refused::NoSpace);
+        }
+        *owner = Some(p as u8);
+        self.tell_tile_placed(p, OFF_MARS + place)
+    }
+
+    fn tell_tile_placed(&mut self, p: P, space: u8) -> Done {
         for owner in self.in_order() {
             for card in self.listeners_in_order(owner, &listeners().tile_placed) {
                 if let Some(on_tile_placed) = code(card).on_tile_placed {
@@ -185,7 +220,7 @@ impl Game {
 
     fn gain_space(&mut self, p: P, space: u8) -> Done {
         let bonus = &self.board().bonus[space as usize];
-        for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT)] {
+        for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT), (bonus::ENERGY, ENERGY)] {
             self.add_stock(p, unit, bonus[kind] as i16);
         }
         if bonus[bonus::CARD] > 0 {
@@ -194,22 +229,23 @@ impl Game {
         if bonus[bonus::OCEAN] > 0 && self.can_add_ocean() {
             self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusOcean })?;
         }
+        if bonus[bonus::TEMPERATURE] > 0 && self.steps_left(Parameter::Temperature) > 0 {
+            self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusTemperature })?;
+        }
         Ok(())
     }
 
     pub fn add_ocean(&mut self, p: P, space: u8, bonuses: bool) -> Done {
         if self.can_add_ocean() {
             self.add_tile(p, space, tile::OCEAN, Card::NONE, bonuses)?;
-            if self.phase != Phase::Solar {
-                self.raise_rating(p, 1);
-            }
+            self.count_steps(self.cause(p), Parameter::Oceans, 1);
         }
         Ok(())
     }
 
     pub fn add_greenery(&mut self, p: P, space: u8, bonuses: bool, oxygen: bool) -> Done {
         self.add_tile(p, space, tile::GREENERY, Card::NONE, bonuses)?;
-        if oxygen { self.raise_oxygen(p, 1) } else { Ok(()) }
+        if oxygen { self.change_level(Cause::Player(p), Parameter::Oxygen, 1) } else { Ok(()) }
     }
 
     // Cards
@@ -289,7 +325,7 @@ impl Game {
         }
         match project {
             Project::PowerPlant => self.add_production(p, ENERGY, 1),
-            Project::Asteroid => self.raise_temperature(p, 1),
+            Project::Asteroid => self.change_level(Cause::Player(p), Parameter::Temperature, 1),
             Project::Aquifer => self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing }),
             Project::Greenery => self.defer(p, Act::Greenery { on: Place::Greenery, bonuses: true, then: Then::Nothing }),
             Project::City => {
@@ -381,10 +417,10 @@ impl Game {
             }
         }
         if b.temperature > 0 {
-            self.raise_temperature(p, b.temperature)?;
+            self.change_level(Cause::Player(p), Parameter::Temperature, b.temperature as i8)?;
         }
         if b.oxygen > 0 {
-            self.raise_oxygen(p, b.oxygen)?;
+            self.change_level(Cause::Player(p), Parameter::Oxygen, b.oxygen as i8)?;
         }
         if let Some(tr) = &b.tr {
             let steps = self.count_for(p, card, tr, false);
@@ -411,9 +447,8 @@ impl Game {
         for _ in 0..b.oceans {
             self.defer(p, Act::Ocean { on: On::Place(b.ocean_on), bonuses: true, then: Then::Nothing })?;
         }
-        if let Some(space) = b.city_at {
-            self.add_tile(p, space, tile::CITY, Card::NONE, true)?;
-            self.tile_card[space as usize] = card;
+        if let Some(place) = b.city_at {
+            self.add_city_off_mars(p, place)?;
         }
         if let Some(place) = b.city {
             self.defer(p, Act::City { on: On::Place(place), bonuses: true, then: Then::Nothing })?;
@@ -444,6 +479,7 @@ impl Game {
                 Ok(())
             }
             Then::BonusOcean => self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing }),
+            Then::BonusTemperature => self.change_level(Cause::Player(p), Parameter::Temperature, 1),
             Then::Tiles(left, step) => self.defer(p, Act::Tiles { left, then: step }),
         }
     }
@@ -514,7 +550,7 @@ impl Game {
             Act::Tiles { left, then } => match left.count_ones() {
                 0 => return self.go(p, then, &Reply::NONE),
                 1 => self.place_any(p, left, left, then)?,
-                _ => return Ok(Some(bits(left as u64).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
+                _ => return Ok(Some(bits(left).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
             },
             Act::AddTo { store, count, min } => {
                 let cards = self.cards_to_add(p, store, min);
@@ -604,10 +640,10 @@ impl Game {
         Ok(None)
     }
 
-    fn spaces_on(&self, p: P, on: On) -> u64 {
+    fn spaces_on(&self, p: P, on: On) -> Spaces {
         match on {
             On::Place(place) => self.spaces_for(p, place, None),
-            On::These([low, high]) => low as u64 | (high as u64) << 32,
+            On::These(words) => words.iter().rev().fold(0, |sum: Spaces, &word| sum << 32 | word as Spaces),
             On::Own(card) => code(card).spaces.map_or(0, |spaces| spaces(self, p, card)),
         }
     }

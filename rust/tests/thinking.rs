@@ -6,6 +6,7 @@ use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together, why
 use tm::bot::Bot;
 use tm::bot::Mind;
 use tm::bot::worth::PARTS;
+use tm::data::BOARDS;
 use tm::def::{MONEY, Place};
 use tm::jobs::{Answer, Waiting};
 use tm::recall::Recall;
@@ -16,7 +17,7 @@ use tm::words::describe_answer;
 /// Plays games of bots and calls `each` before every answer.
 fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
     for number in 0..count {
-        let setup = Setup { players: 2 + (number % 4) as u8, board: (number % 3) as u8, draft: true, ..Setup::USUAL };
+        let setup = Setup { players: 2 + (number % 4) as u8, board: (number % 3) as u8, draft: true, goals: BOARDS[number as usize % 3].goals, ..Setup::USUAL };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
         while let Some(p) = game.next_player() {
@@ -240,7 +241,7 @@ fn who_misjudges_cards_buys_more_and_loses() {
     let mut lead = 0;
     let mut played = [0, 0];
     for number in 0..200 {
-        let setup = Setup { board: (number % 3) as u8, draft: true, ..Setup::USUAL };
+        let setup = Setup { board: (number % 3) as u8, draft: true, goals: BOARDS[number as usize % 3].goals, ..Setup::USUAL };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mind = Mind::of(&setup);
         let misjudging = mind.misjudging(40.0, number);
@@ -292,4 +293,29 @@ fn only_who_misjudges_cards_tells_of_it() {
         told += Bot::new(&misjudging, u8::MAX).worth_of_card(game, p, &answer).is_some_and(|(_, _, parts)| parts[part] > 0.0) as usize;
     });
     assert!(told > 50, "{told}");
+}
+
+#[test]
+fn a_given_answer_is_tried_and_told_even_if_the_bot_would_not_think_of_it() {
+    let mut count = 0;
+    games(6, |game, p, bot| {
+        let sells = game.waiting[p] == Waiting::Menu && game.cards(tm::state::Zone::Hand, p).next().is_some();
+        count += sells as u32;
+        if !sells || count % 13 != 0 {
+            return;
+        }
+        let given = Answer::Sell(game.cards(tm::state::Zone::Hand, p).collect());
+        let usual = thought(game, p, bot, &Plan::USUAL, 12).0;
+        let plan = Plan { why: true, given: [Some(given), None], ..Plan::USUAL };
+        let more = thought(game, p, bot, &plan, 12).0;
+        assert_eq!(more.tried[0].answer, usual.tried[0].answer);
+        let told = why::describe(bot, game, p, &more.tried[more.chosen].answer, Some(&more), &plan);
+        assert!(told.contains(&describe_answer(&given)), "{told}");
+
+        let own = usual.tried[0].answer;
+        let only = Plan { ideas: 0, given: [Some(own), Some(given)], ..Plan::USUAL };
+        let two: Vec<_> = thought(game, p, bot, &only, 12).0.tried.iter().map(|one| one.answer).collect();
+        assert_eq!(two, if own == given { vec![own] } else { vec![own, given] });
+    });
+    assert!(count > 100, "{count}");
 }
