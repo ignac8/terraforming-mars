@@ -11,7 +11,7 @@ pub struct Extra {
 }
 
 /// By the rows of `data::DEFS`.
-pub static EXTRAS: [Extra; 302] = [
+pub static EXTRAS: [Extra; 301] = [
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology
     Extra { tags: &[6], play: &[], action: &[] }, // Adapted Lichen
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems
@@ -281,7 +281,6 @@ pub static EXTRAS: [Extra; 302] = [
     Extra { tags: &[1], play: &[], action: &[] }, // Optimal Aerobraking:rebalanced
     Extra { tags: &[0], play: &[], action: &[] }, // GHG Factories:rebalanced
     Extra { tags: &[0], play: &[], action: &[] }, // Tropical Resort:rebalanced
-    Extra { tags: &[3], play: &[], action: &[] }, // Energy Saving:rebalanced
     Extra { tags: &[2, 3, 0], play: &[], action: &[] }, // Fusion Power:rebalanced
     Extra { tags: &[3, 0], play: &[], action: &[] }, // Tectonic Stress Power:rebalanced
     Extra { tags: &[7], play: &[], action: &[] }, // ArchaeBacteria:rebalanced

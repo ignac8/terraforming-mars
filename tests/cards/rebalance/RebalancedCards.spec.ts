@@ -6,7 +6,7 @@ import {Payment} from '@/common/inputs/Payment';
 import {Units} from '@/common/Units';
 import {cast} from '@/common/utils/utils';
 import {IActionCard, ICard} from '@/server/cards/ICard';
-import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
+import {REBALANCED_CARDS, RETIRED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {newCard, newProjectCard} from '@/server/createCard';
 import {IGame} from '@/server/IGame';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
@@ -51,7 +51,7 @@ describe('RebalancedCards', () => {
       return {name: printed, level, printedCost: newCard(printed).cost, cost: newCard(name).cost};
     });
 
-    expect(inGame).has.length(66);
+    expect(inGame).has.length(65);
     expect(inGame).to.have.deep.members(onPage);
   });
 
@@ -67,6 +67,13 @@ describe('RebalancedCards', () => {
       expect(JSON.stringify(newCard(name).metadata), name).contains(text);
     }
   });
+
+  for (const name of RETIRED_CARDS) {
+    it(`${name} is no longer rebalanced and costs what is printed`, () => {
+      expect(REBALANCED_CARDS.map((card) => card.name)).does.not.include(name);
+      expect(newCard(name).cost).eq(newCard(printedCardName(name)).cost);
+    });
+  }
 
   it('cost what the rebalance says when played', () => {
     const soletta = newProjectCard(CardName.SOLETTA_REBALANCED)!;
