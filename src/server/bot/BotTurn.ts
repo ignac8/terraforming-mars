@@ -101,6 +101,9 @@ export class BotTurn {
 
   private isOwnTurn(): boolean {
     const {game} = this.player;
+    if (game.inTurmoil) {
+      return false; // The last active player is still noted, but what others discard now is none of theirs
+    }
     return (game.phase === Phase.ACTION || game.phase === Phase.PRELUDES || game.phase === Phase.SOLAR) && game.activePlayer === this.player;
   }
 

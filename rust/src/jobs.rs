@@ -274,6 +274,20 @@ pub enum Act {
     },
     /// A prelude that couldn't be played leaves the game.
     Fizzled(Card),
+    /// Steps of the rating.
+    Rating {
+        steps: i8,
+    },
+    /// So many delegates from the reserve go to one party.
+    Delegates {
+        count: u8,
+    },
+    /// An ocean leaves the board.
+    RemoveOcean,
+    /// So many resources of any kinds.
+    Split {
+        count: u8,
+    },
     /// The game goes on in this phase.
     Phase(Phase),
 }
@@ -316,11 +330,15 @@ pub enum Cont {
 pub enum Between {
     /// The end of the game instead of all others, if Mars is terraformed.
     FinalGreeneries,
+    /// The rating falls and the current event takes place. Without Turmoil nothing happens in these three.
+    GlobalEvent,
+    NewGovernment,
+    EndOfTurmoil,
     NextGeneration,
 }
 
-/// In the order of the game. The World Government, colonies and Turmoil have their places before the last one.
-pub const BETWEEN: [Between; 2] = [Between::FinalGreeneries, Between::NextGeneration];
+/// In the order of the game. The World Government and then colonies have their places before the global event.
+pub const BETWEEN: [Between; 5] = [Between::FinalGreeneries, Between::GlobalEvent, Between::NewGovernment, Between::EndOfTurmoil, Between::NextGeneration];
 
 /// What a player is asked. Everything but `Question` follows from the state.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -385,6 +403,8 @@ pub enum Ask {
     Play,
     /// A standard project. `projects` are those that the player can use, but all are shown.
     Project,
+    /// Resources of any kinds, `most` together.
+    Split,
 }
 
 /// What to do with the answer.
@@ -415,6 +435,10 @@ pub enum Reaction {
     Prelude(Drawn, bool),
     /// Merger: one of these corporations comes into play and the others are discarded.
     Merge(Drawn),
+    /// So many delegates. The tag of the choice is a party.
+    Delegates(u8),
+    RemoveOcean,
+    Split,
 }
 
 /// Sabotage has the most: three resources of each opponent, or none.
@@ -544,6 +568,8 @@ pub enum Answer {
     /// By the place in `data::STANDARD_PROJECTS`.
     Project(u8, Payment),
     Sell(CardSet),
+    /// A delegate to this party.
+    Delegate(Party),
     EndTurn,
     // Also `Waiting::FirstAction`
     Pass,
@@ -557,6 +583,8 @@ pub enum Answer {
     Pay(Payment),
     /// By its place in `Question::choices`, with the card, player, space or number that it needs.
     Option(u8, u16),
+    /// How many of each resource.
+    Split([u8; 6]),
     // `Waiting::FinalGreenery` has `Space` and this
     NoGreenery,
 }
@@ -572,10 +600,11 @@ pub struct Reply {
     pub space: u8,
     pub amount: u16,
     pub cards: CardSet,
+    pub units: [u8; 6],
 }
 
 impl Reply {
-    pub const NONE: Reply = Reply { tag: 0, card: Card::NONE, player: 255, space: 255, amount: 0, cards: CardSet::EMPTY };
+    pub const NONE: Reply = Reply { tag: 0, card: Card::NONE, player: 255, space: 255, amount: 0, cards: CardSet::EMPTY, units: [0; 6] };
 }
 
 impl Game {
@@ -664,7 +693,11 @@ impl Act {
             | Act::Tile { .. }
             | Act::Tiles { .. }
             | Act::AddHere { .. }
-            | Act::Fizzled(_) => Priority::Default,
+            | Act::Fizzled(_)
+            | Act::Rating { .. }
+            | Act::Delegates { .. }
+            | Act::RemoveOcean
+            | Act::Split { .. } => Priority::Default,
             Act::Phase(_) => Priority::BackOfTheLine,
         }
     }

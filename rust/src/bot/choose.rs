@@ -21,6 +21,7 @@ use crate::preludes::PRELUDES_EACH;
 use crate::random::simple_payment;
 use crate::rules::{Budget, CARD_COST, ON_CARD_VALUE};
 use crate::state::*;
+use crate::turmoil::DELEGATE_COST;
 
 /// Hired Raiders and Sabotage word an option as the victim times this plus the resource.
 const UNITS: usize = 6;
@@ -486,6 +487,19 @@ impl<'a> Bot<'a> {
                 self.idea(Answer::Project(i, payment), Card::NONE, worth - bill, false);
             }
         }
+        if menu.delegate
+            && let (Some((worth, party)), Some(government)) = (view.best_party(), g.turmoil())
+        {
+            // The free one always goes somewhere
+            let is_free = government.sent >> p & 1 == 0;
+            let bill = DELEGATE_COST as f64 * money;
+            let score = if is_free { 50.0 + worth } else { rate(view, worth, 0.5 * worth, bill) };
+            let wanted = (is_free || worth > bill) && score > w.pass_at;
+            self.idea(Answer::Delegate(party), Card::NONE, if wanted { score } else { worth - bill }, wanted);
+            if wanted {
+                best.offer(score, Answer::Delegate(party), Card::NONE);
+            }
+        }
         if self.ideas.is_some() && menu.sell && !sellable(view).is_empty() {
             self.idea(Answer::Sell(sellable(view)), Card::NONE, 0.0, best.answer.is_none());
         }
@@ -589,6 +603,13 @@ impl<'a> Bot<'a> {
                 bills.max_by(|a, b| score(a).total_cmp(&score(b))).ok_or(NoAnswer::Nothing)?.0
             }
             Ask::Project => self.best_project(view, q.projects).ok_or(NoAnswer::Nothing)?.1,
+            Ask::Split => {
+                let stock = &view.now().stock;
+                let best = (MONEY..=HEAT).max_by(|&a, &b| stock[a].total_cmp(&stock[b])).unwrap_or(MONEY);
+                let mut units = [0; 6];
+                units[best] = q.most as u8;
+                Answer::Split(units)
+            }
         })
     }
 
@@ -723,6 +744,7 @@ impl<'a> Bot<'a> {
                 (card, _) => return option_of_prelude(view, q, choice).ok_or(NoAnswer::NoRule(card)),
             },
             Reaction::Gain(count) => (count as f64 * p.stock[tag as usize], 0),
+            Reaction::Delegates(_) => (g.turmoil().map_or(0.0, |government| view.party(government, Party::ALL[tag as usize])), 0),
             _ => return Err(NoAnswer::Nothing),
         })
     }

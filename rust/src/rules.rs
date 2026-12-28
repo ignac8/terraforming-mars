@@ -616,10 +616,10 @@ impl Game {
 
     /// The points that the player would have if the game ended now.
     pub fn points(&self, p: P) -> i16 {
-        self.points_by_kind(p).iter().sum()
+        self.points_by_kind(p).iter().sum::<i16>() + self.government_points(p)
     }
 
-    /// The points for the rating, milestones, awards, greeneries, cities and cards.
+    /// The points for the rating, milestones, awards, greeneries, cities and cards. Those for the government aren't here.
     pub fn points_by_kind(&self, p: P) -> [i16; 6] {
         let own = self.owned[p];
         let count = |spaces: Spaces| spaces.count_ones() as i16;

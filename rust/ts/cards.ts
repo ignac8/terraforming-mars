@@ -5,6 +5,7 @@
 //   src/bot/data.rs              what the bot reads and the rules don't need
 //   ts/code.json                 a number for each method of a card that is code: src/cards has the same in Rust
 //   ts/goals.json                the same for milestones and awards, and how much a milestone needs: src/aims.rs has it in Rust
+//   ts/turmoil.json              the same for the government, parties and global events: src/turmoil.rs and src/events.rs have them in Rust
 //   ../src/server/bot/cards.json the names of the cards by their number
 // It stops at the first thing in the code that src/def.rs has no word for, so nothing is ever left out silently.
 import './setup';
@@ -18,8 +19,13 @@ import {Card} from '@/server/cards/Card';
 import {CorporationCard, ActiveCorporationCard} from '@/server/cards/corporation/CorporationCard';
 import {PreludeCard} from '@/server/cards/prelude/PreludeCard';
 import {PRELUDE_CARD_MANIFEST} from '@/server/cards/prelude/PreludeCardManifest';
+import {TURMOIL_CARD_MANIFEST} from '@/server/cards/turmoil/TurmoilCardManifest';
 import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
+import {PartyName} from '@/common/turmoil/PartyName';
+import {ALL_PARTIES, Turmoil} from '@/server/turmoil/Turmoil';
+import {GlobalEvent} from '@/server/turmoil/globalEvents/GlobalEvent';
+import {PartyHooks} from '@/server/turmoil/parties/PartyHooks';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {GameCards} from '@/server/GameCards';
 import {GameSetup} from '@/server/GameSetup';
@@ -219,16 +225,19 @@ function requirement(where: string, r: any): string {
   return `Requirement { kind: Needs::${kind}, count: ${r.count ?? 1}, max: ${r.max === true}, all: ${r.all === true} }`;
 }
 
-const BORING = new Set<object>([Card.prototype, ActionCard.prototype, CorporationCard.prototype, ActiveCorporationCard.prototype, PreludeCard.prototype, ActivePreludeCard.prototype, Object.prototype]);
+/** A number made of some code. How it is written doesn't matter. */
+function numberOf(text: string): string {
+  return createHash('sha1').update(text.replace(/__name\(|[\s'"`;,(){}]/g, '')).digest('hex').slice(0, 8);
+}
+
+const BORING = new Set<object>([Card.prototype, ActionCard.prototype, CorporationCard.prototype, ActiveCorporationCard.prototype, PreludeCard.prototype, ActivePreludeCard.prototype, GlobalEvent.prototype, Object.prototype]);
 /** The methods that the card's own class or a class between it and `Card` defines: effects that are code. Each with a number made of its code. */
 function code(card: object): Record<string, string> {
   const found: Record<string, string> = {};
   for (let level = Object.getPrototypeOf(card); !BORING.has(level); level = Object.getPrototypeOf(level)) {
     for (const [name, {value, get}] of Object.entries(Object.getOwnPropertyDescriptors(level))) {
       if (!['constructor', 'name', 'cost'].includes(name)) {
-        // How it is written doesn't matter
-        const text = String(value ?? get).replace(/__name\(|[\s'"`;,(){}]/g, '');
-        found[name] ??= createHash('sha1').update(text).digest('hex').slice(0, 8);
+        found[name] ??= numberOf(String(value ?? get));
       }
     }
   }
@@ -284,8 +293,9 @@ function definition(name: string): string {
 }
 
 /** The expansions that Rust knows besides Corporate Era, in the order of the bits of `module` in src/def.rs. */
-const MODULES = ['prelude', 'prelude2', 'promo'] as const;
-const EVERY_MODULE = (1 << MODULES.length) - 1;
+const MODULES = ['prelude', 'prelude2', 'promo', 'turmoil'] as const;
+/** Turmoil has only its rules here, not its cards yet. */
+const EVERY_MODULE = (1 << MODULES.indexOf('turmoil')) - 1;
 const options = (tournament: boolean, boardName = BoardName.THARSIS, modules = 0): GameOptions => ({
   ...DEFAULT_GAME_OPTIONS, boardName, expansions: {
     ...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament,
@@ -383,6 +393,15 @@ function standardProjects(): string {
   return cards.map((card) => `(Project::${wanted[card.name]}, ${card.cost})`).join(', ');
 }
 
+/** Global events in the order of the deck before it is shuffled. */
+const events = Object.values(TURMOIL_CARD_MANIFEST.globalEvents).map(({Factory, compatibility}) => ({event: new Factory(), needs: compatibility === undefined ? [] : [compatibility].flat()}));
+const parties = Object.values(ALL_PARTIES).map((Party) => new Party());
+const party = (name: PartyName) => `Party::${BotWords.oneWord(name)}`;
+const eventRows = events.map(({event, needs}) => {
+  const bits = needs.map((module) => (MODULES as ReadonlyArray<string>).includes(module) ? `module::${module.toUpperCase()}` : 'module::UNKNOWN');
+  return `EventDef { name: ${JSON.stringify(event.name)}, revealed: ${party(event.revealedDelegate)}, current: ${party(event.currentDelegate)}, needs: ${[...new Set(bits)].join(' | ') || 0} },`;
+});
+
 const rows = [...names, ...REBALANCED_CARDS.map((card) => card.name)];
 const levels = [0, 1, 2, 3].map((level) => names.map((name, i) => {
   const at = REBALANCED_CARDS.findIndex((card) => printedCardName(card.name) === name && card.level <= level);
@@ -440,6 +459,17 @@ ${levels.map((level) => `    [${level.join(', ')}],`).join('\n')}
 
 /// The modules that a game needs to have a card, and those that take it out again, as bits of \`module\`.
 pub static MODULES: [(u8, u8); ${names.length}] = [${modulesOfNames.map((both) => `(${both.join(', ')})`).join(', ')}];
+
+/// The global events of Turmoil in the order of the deck before it is shuffled.
+pub static EVENTS: [EventDef; ${events.length}] = [
+${eventRows.map((row) => `    ${row}`).join('\n')}
+];
+
+/// The numbers of the events.
+pub mod event {
+    use crate::def::Event;
+${events.map(({event}, i) => `    pub const ${constant(event.name)}: Event = Event(${i});`).join('\n')}
+}
 
 pub static BOARDS: [Board; ${BOARDS.length}] = [
     ${BOARDS.map(board).join(',\n    ')},
@@ -509,11 +539,23 @@ function methodsOf(one: object): Record<string, string> {
   return Object.fromEntries(Object.entries(code(one)).filter(([name]) => !['marsBotScore', 'marsBotCanClaim', 'stepsToMeet'].includes(name)));
 }
 
+/** The same as in `coded` for the global events, the first bonus and policy of each party, and the government. */
+const turmoil: typeof coded = {
+  ...Object.fromEntries(events.map(({event}) => [event.name, {...code(event), behavior: numberOf(JSON.stringify(event.behavior ?? {}))}])),
+  ...Object.fromEntries(parties.map(({name, bonuses, policies}) => [name, {...code(bonuses[0]), ...code(policies[0])}])),
+  'Turmoil': {...code(Object.create(Turmoil.prototype)), ...code(parties[0]), ...code(Object.create({...statics(PartyHooks), resolve: GlobalEvent.prototype.resolve}))},
+};
+/** The static methods of a class. */
+function statics(from: object): Record<string, unknown> {
+  return Object.fromEntries(Object.getOwnPropertyNames(from).filter((name) => typeof (from as any)[name] === 'function').map((name) => [name, (from as any)[name]]));
+}
+
 const files: Record<string, string> = {
   '../src/data.rs': data,
   '../src/bot/data.rs': botData,
   'code.json': JSON.stringify(coded, null, 1) + '\n',
   'goals.json': JSON.stringify(goals, null, 1) + '\n',
+  'turmoil.json': JSON.stringify(turmoil, null, 1) + '\n',
   '../../src/server/bot/cards.json': JSON.stringify(names, null, 1) + '\n',
 };
 if (!process.argv.includes('--check')) {
@@ -525,7 +567,7 @@ if (!process.argv.includes('--check')) {
   const changed = Array.from(unknown, ([name, what]) => what.startsWith(name) ? what : `${name}: ${what}`);
   const apart = new Set(unknown.keys());
   const rewritten: Record<string, Array<string>> = {};
-  for (const [file, after] of [['code.json', coded], ['goals.json', goals]] as const) {
+  for (const [file, after] of [['code.json', coded], ['goals.json', goals], ['turmoil.json', turmoil]] as const) {
     const before = JSON.parse(readFileSync(join(__dirname, file), 'utf8')) as typeof coded;
     for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const [then, now] = [before[name] ?? {}, after[name] ?? {}];
@@ -545,7 +587,7 @@ if (!process.argv.includes('--check')) {
     const word = one.replace(/^\w+::/, '');
     Object.keys(goals).filter((name) => BotWords.oneWord(name) === word).forEach((name) => apart.add(name));
   }));
-  for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json'].includes(file))) {
+  for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json', 'turmoil.json'].includes(file))) {
     const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));
     for (const line of text.split('\n').filter((line) => line !== '' && !then.has(line))) {
       const name = /^ +Def { name: "([^"]+)"/.exec(line)?.[1];

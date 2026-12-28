@@ -5,6 +5,7 @@ use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
 use crate::preludes::Pile;
 use crate::rng::Rng;
+use crate::turmoil::{HAS_TURMOIL, Turmoil};
 
 pub const PLAYERS: usize = 5;
 /// Cards of the project deck.
@@ -338,6 +339,9 @@ pub struct Game {
     /// Corporations to choose from, see `offered_to`.
     pub offered: [Card; PRINTED_CORPORATIONS],
 
+    /// Read it with `turmoil`.
+    pub(crate) governments: [Turmoil; HAS_TURMOIL as usize],
+
     pub waiting: [Waiting; PLAYERS],
     /// How the game goes on after the answer of each player.
     pub cont: [Cont; PLAYERS],
@@ -447,6 +451,7 @@ impl Game {
             preludes: Pile::new(),
             corporation_pile: Pile::new(),
             offered: [Card::NONE; PRINTED_CORPORATIONS],
+            governments: [Turmoil::START; HAS_TURMOIL as usize],
             waiting: [Waiting::No; PLAYERS],
             cont: [Cont::Nothing; PLAYERS],
             jobs: [Job::NONE; JOBS],

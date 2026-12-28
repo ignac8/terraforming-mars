@@ -30,7 +30,7 @@ impl Game {
     }
 
     /// Played cards that are in this set, in the order they were played.
-    fn listeners_in_order(&self, p: P, set: &CardSet) -> impl Iterator<Item = Card> + use<> {
+    pub(crate) fn listeners_in_order(&self, p: P, set: &CardSet) -> impl Iterator<Item = Card> + use<> {
         let mut found = [Card::NONE; 24];
         let mut count = 0;
         let left = self.listening(p, set).count();
@@ -241,6 +241,15 @@ impl Game {
             self.count_steps(self.cause(p), Parameter::Oceans, 1);
         }
         Ok(())
+    }
+
+    fn remove_ocean(&mut self, space: u8) {
+        let bit: Spaces = 1 << space;
+        self.oceans &= !bit;
+        self.tiles &= !bit;
+        self.tile[space as usize] = tile::NONE;
+        self.tile_card[space as usize] = Card::NONE;
+        self.owned.iter_mut().for_each(|spaces| *spaces &= !bit);
     }
 
     pub fn add_greenery(&mut self, p: P, space: u8, bonuses: bool, oxygen: bool) -> Done {
@@ -635,6 +644,10 @@ impl Game {
                 self.then(p, then, &Reply::NONE)?;
             }
             Act::Fizzled(card) => self.remove_prelude(p, card)?,
+            Act::Rating { steps } => self.raise_rating(p, steps as i16),
+            Act::Delegates { count } => return Ok(self.ask_party(p, count)),
+            Act::RemoveOcean => return Ok(if self.oceans == 0 { None } else { Some(Question::space(self.oceans, Reaction::RemoveOcean)?) }),
+            Act::Split { count } => return Ok(Some(Question { ask: Ask::Split, most: count as u16, reaction: Reaction::Split, ..Question::NONE })),
             Act::Phase(phase) => self.phase = phase,
         }
         Ok(None)
@@ -745,6 +758,15 @@ impl Game {
             }
             Reaction::Prelude(drawn, again) => self.chose_prelude(p, &drawn, reply.card, again),
             Reaction::Merge(drawn) => self.merge(p, &drawn, reply.card),
+            Reaction::Delegates(count) => (0..count).try_for_each(|_| self.send_delegate(p as u8, Party::ALL[reply.tag as usize])),
+            Reaction::RemoveOcean => {
+                self.remove_ocean(reply.space);
+                Ok(())
+            }
+            Reaction::Split => {
+                (0..6).for_each(|unit| self.add_stock(p, unit, reply.units[unit] as i16));
+                Ok(())
+            }
         }
     }
 

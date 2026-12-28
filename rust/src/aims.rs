@@ -11,6 +11,8 @@ use crate::state::*;
 const MERCHANT: i16 = 2;
 /// M€ that the milestone Briber costs more than others.
 const BRIBE: i16 = 12;
+/// What Terraformer needs in a game with Turmoil.
+const TERRAFORMER_WITH_TURMOIL: i16 = 26;
 
 fn count(spaces: Spaces) -> i16 {
     spaces.count_ones() as i16
@@ -203,8 +205,8 @@ impl Counts for Now<'_> {
 }
 
 impl Milestone {
-    /// The score that reaches it. For Merchant and Briber see `Game::reaches`.
-    pub fn needs(self) -> i16 {
+    /// The score that reaches it in a game without Turmoil, see `Game::needed`. For Merchant and Briber see `Game::reaches`.
+    fn needs(self) -> i16 {
         match self {
             Milestone::Briber => 1,
             Milestone::Planetologist => 2,
@@ -228,12 +230,17 @@ impl Milestone {
 }
 
 impl Game {
+    /// The score that reaches the milestone in this game. Ratings are lower with Turmoil.
+    pub fn needed(&self, milestone: Milestone) -> i16 {
+        if milestone == Milestone::Terraformer && self.turmoil().is_some() { TERRAFORMER_WITH_TURMOIL } else { milestone.needs() }
+    }
+
     /// Whether the player has what the milestone asks for.
     pub fn reaches(&self, p: P, milestone: Milestone) -> bool {
         match milestone {
             Milestone::Briber => self.can_pay(p, self.claim_cost(p, milestone)),
             Milestone::Merchant => self.can_afford(p, &Budget { cost: self.milestone_cost(p), reserved: [MERCHANT; 6], ..Budget::default() }),
-            _ => Now { g: self, p }.milestone(milestone) >= milestone.needs(),
+            _ => Now { g: self, p }.milestone(milestone) >= self.needed(milestone),
         }
     }
 

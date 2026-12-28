@@ -6,13 +6,14 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
-use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, STANDARD_PROJECTS};
+use crate::data::{BOARDS, DEFS, EVENTS, PRINTED_CORPORATIONS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
 use crate::told::{Told, difference};
+use crate::turmoil::NEUTRAL;
 use crate::words::{Named, numbers, parse_answer};
 
 /// Follows the recording of a game. What happened in it, or the first difference. Without a recording: everything that can happen.
@@ -405,6 +406,7 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         Answer::Milestone(i) => see(format!("milestone: {:?}", before.goals().milestones[i as usize])),
         Answer::Award(i) => see(format!("award: {:?}", before.goals().awards[i as usize])),
         Answer::Project(i, _) => see(format!("project: {:?}", STANDARD_PROJECTS[i as usize].0)),
+        Answer::Delegate(party) => see(format!("sent a delegate: {party:?}")),
         Answer::Heat => see("heat for temperature".into()),
         Answer::Greenery(_) => see("plants for a greenery".into()),
         Answer::Sell(_) => see("sold cards".into()),
@@ -469,6 +471,19 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     if after.phase == Phase::Research && after.generation > before.generation && after.setup.draft {
         see("flow: no cards for a draft".into());
     }
+    if let (Some(old), Some(new)) = (before.turmoil(), after.turmoil()) {
+        // Also when it follows itself
+        if old.current != new.current {
+            see(format!("ruling: {:?}", new.ruling));
+            see(format!("chairman: {}", if new.chairman == NEUTRAL { "neutral" } else { "a player" }));
+            if let Some(event) = EVENTS.get(old.current.0 as usize) {
+                see(format!("event: {}", event.name));
+            }
+        }
+        if new.dominant != old.dominant && new.is_phase == old.is_phase && old.current == new.current {
+            see("another party is dominant".into());
+        }
+    }
     if after.waiting_placers_count > 0 {
         see("flow: a player waits until another has placed the first tiles".into());
     }
@@ -530,6 +545,8 @@ fn expected() -> Vec<String> {
             all.extend(bits(board.land & !reserved).map(|space| format!("tile {tile} on {} space {space}", board.name)));
         }
     }
+    all.extend(Party::ALL.iter().flat_map(|party| [format!("ruling: {party:?}"), format!("sent a delegate: {party:?}")]));
+    all.extend(EVENTS.iter().filter(|event| event.needs & module::UNKNOWN == 0).map(|event| format!("event: {}", event.name)));
     all.extend((1..=PRINTED_CORPORATIONS as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
     all.push("flow: the discarded cards become the deck".into());

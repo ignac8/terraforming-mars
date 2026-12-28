@@ -133,6 +133,11 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                 }
                 Ask::Play => play_one(g, p, rng, &q.cards),
                 Ask::Project => do_one_project(g, p, rng, q.projects),
+                Ask::Split => {
+                    let mut units = [0; 6];
+                    (0..q.most).for_each(|_| units[rng.below(6)] += 1);
+                    Answer::Split(units)
+                }
             }
         }
     }
@@ -154,6 +159,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         3 * (menu.projects != 0) as usize,
         menu.sell as usize,
         menu.pass as usize,
+        4 * menu.delegate as usize,
     ];
     let mut at = rng.below(weights.iter().sum());
     let kind = weights.iter().position(|&weight| {
@@ -171,6 +177,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(6) => Answer::Award(one_of(rng, menu.awards as Spaces)),
         Some(7) => do_one_project(g, p, rng, menu.projects),
         Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
+        Some(10) => Answer::Delegate(Party::ALL[rng.below(Party::COUNT)]),
         _ => Answer::Pass,
     }
 }

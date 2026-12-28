@@ -11,9 +11,11 @@ use crate::ahead::{Seat, Sight};
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
+use crate::preludes::Pile;
 use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
+use crate::turmoil::{NEUTRAL, NOBODY, SIDES, Turmoil};
 use crate::words::{Named, numbers, parse_answer};
 
 /// A question to the seat, with what it saw at that moment.
@@ -248,6 +250,9 @@ impl<'a> Told<'a> {
         for tile in field("tiles")?.split(';').filter(|tile| !tile.is_empty()) {
             g.read_tile(tile).ok_or(format!("no tile: {tile}"))?;
         }
+        if self.setup.modules & module::TURMOIL != 0 {
+            g.read_government(&field).ok_or("no government")?;
+        }
         // Whom others wait for
         match g.phase {
             Phase::Research if g.generation > 1 => g.researched = !asked & (1 << g.count()) - 1,
@@ -464,9 +469,58 @@ impl Game {
         Ok(())
     }
 
+    /// The words of `describe_government`. Events that aren't open or over are in the deck in the order of their numbers.
+    fn read_government<'b>(&mut self, field: &dyn Fn(&str) -> Result<&'b str, String>) -> Option<()> {
+        let players = self.count();
+        let side = |text: &str| match text {
+            "n" => Some(NEUTRAL),
+            "-" => Some(NOBODY),
+            seat => seat.parse().ok().filter(|&seat: &u8| (seat as usize) < players),
+        };
+        let counts = |text: &str| -> Option<[u8; SIDES]> {
+            let found: Vec<u8> = numbers(text);
+            let mut sides = [0; SIDES];
+            sides[..players].copy_from_slice(found.get(..players)?);
+            sides[NEUTRAL as usize] = *found.get(players)?;
+            Some(sides)
+        };
+        let party = |text: &str| Party::ALL.get(text.parse::<usize>().ok()?).copied();
+        let mut government = Turmoil::START;
+        let words = field("government").ok()?.split(',').collect::<Vec<_>>();
+        let &[ruling, dominant, chairman] = &words[..] else { return None };
+        (government.ruling, government.dominant) = (party(ruling)?, party(dominant)?);
+        government.chairman = side(chairman).filter(|&side| side != NOBODY)?;
+        let parties = field("parties").ok()?.split(';').collect::<Vec<_>>();
+        for (i, words) in <[&str; Party::COUNT]>::try_from(parties).ok()?.into_iter().enumerate() {
+            let (leader, delegates) = words.split_once(':')?;
+            (government.leaders[i], government.delegates[i]) = (side(leader)?, counts(delegates)?);
+        }
+        government.reserve = counts(field("reserve").ok()?)?;
+        (government.sent, government.policy_used) = (flags(field("sent").ok()?), flags(field("policy").ok()?));
+        government.is_phase = field("turmoil").ok()? == "1";
+        let event =
+            |text: &str| if text == "-" { Some(Event::NONE) } else { text.parse().ok().filter(|&event: &u8| (event as usize) < EVENTS.len()).map(Event) };
+        let open = field("events").ok()?.split(',').map(event).collect::<Option<Vec<_>>>()?;
+        let &[current, coming, distant] = &open[..] else { return None };
+        (government.current, government.coming, government.distant) = (current, coming, distant);
+        let past: Vec<u8> = numbers(field("past").ok()?);
+        let hidden: Vec<u8> =
+            Turmoil::events_of(self.setup.modules).filter(|event| !open.contains(event) && !past.contains(&event.0)).map(|event| event.0).collect();
+        let deck = hidden.len() as u8;
+        government.events = Pile::of(hidden.into_iter().chain(past), deck);
+        *self.governments.first_mut()? = government;
+        Some(())
+    }
+
     /// The question follows from the state alone.
     fn wait_for_whole(&mut self, p: P, step: &Step) -> Result<(), String> {
         let kind = step.question.split([' ', '[']).next().unwrap_or("");
+        if kind == "event" {
+            let kind = step.question["event ".len()..].split([' ', '[']).next().unwrap_or("");
+            why("an event", self.wait_for_event(p, kind))?;
+            let place = BETWEEN.iter().position(|&step| step == Between::NewGovernment).ok_or("no government")?;
+            return why("an event", self.go_on(Cont::Between(place as u8)));
+        }
         self.waiting[p] = match kind {
             "start" => Waiting::Start,
             "draft" => Waiting::Draft,

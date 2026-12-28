@@ -64,6 +64,9 @@ impl Sight {
         (g.owned, g.tile, g.tile_card, g.off_mars) = (real.owned, real.tile, real.tile_card, real.off_mars);
         (g.players, g.waiting, g.cont) = (real.players, real.waiting, real.cont);
         (g.offered, g.barred) = (real.offered, real.barred);
+        if let Some(government) = real.turmoil() {
+            g.governments.fill(government.without_secrets());
+        }
         if !real.setup.tournament {
             for other in real.others(p) {
                 g.offered[real.offered_to(other)].fill(Card::NONE);
@@ -259,6 +262,9 @@ impl Sight {
         if g.setup.preludes > 0 {
             self.imagine_preludes(&mut g, rng);
         }
+        if g.turmoil().is_some() {
+            g.governments.iter_mut().for_each(|government| government.events.shuffle(rng));
+        }
         // Corporations: in tournament games all see the same five
         if !g.setup.tournament && g.players[p].corporation == Card::NONE {
             let own = g.corporations(p).to_vec();
@@ -327,6 +333,8 @@ impl Sight {
         };
         sure((0..Parameter::COUNT).all(is_on_track), "the temperature or the oxygen")?;
         sure(g.steps_left(Parameter::Oceans) >= 0 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=4).contains(&g.initial_draft), "oceans or drafts")?;
+
+        sure(g.turmoil().is_none_or(|government| government.is_possible(g.setup.players)), "the government")?;
 
         // The board
         let all: Spaces = (1 << SPACES) - 1;

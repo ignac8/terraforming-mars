@@ -26,13 +26,15 @@ pub struct Menu {
     pub projects: u8,
     /// Whether there is something to sell.
     pub sell: bool,
+    /// Whether a delegate can be sent to any party.
+    pub delegate: bool,
 }
 
 impl Menu {
     /// Whether there is nothing to do but to pass.
     pub fn is_empty(&self) -> bool {
         let goals = self.milestones | self.awards;
-        goals | self.projects == 0 && self.greenery == 0 && !self.heat && !self.sell && self.actions.is_empty() && self.cards.is_empty()
+        goals | self.projects == 0 && self.greenery == 0 && !self.heat && !self.sell && !self.delegate && self.actions.is_empty() && self.cards.is_empty()
     }
 }
 
@@ -55,6 +57,7 @@ impl Game {
             awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(self.goals().awards.len(), &|i| !self.is_funded(i)) } else { 0 },
             projects: self.usable_projects(p),
             sell: self.len(Zone::Hand, p) > 0 && !self.is_short(p),
+            delegate: self.can_send_delegate(p),
         };
         if *barred != Barred::default() {
             barred.cards.iter().for_each(|card| menu.cards.remove(card));
@@ -205,6 +208,10 @@ impl Game {
                 self.add_stock(p, MONEY, cards.len() as i16);
                 self.discard_from_hand(p, |card| cards.has(card));
             }
+            Answer::Delegate(party) => {
+                allow(self.can_send_delegate(p))?;
+                self.send_from_menu(p, party)?;
+            }
             Answer::EndTurn => {
                 allow(self.players[p].actions > 0 && !self.others_have_passed(p) && !self.has_head_start(p))?;
                 self.players[p].actions = 2;
@@ -235,6 +242,10 @@ impl Game {
             (Ask::Player, &Answer::Player(player)) => {
                 allow(has(q.players as Spaces, player))?;
                 reply.player = player;
+            }
+            (Ask::Split, &Answer::Split(units)) => {
+                allow(units.iter().map(|&count| count as u16).sum::<u16>() == q.most)?;
+                reply.units = units;
             }
             (Ask::Pay, Answer::Pay(paid)) => {
                 allow(paid.microbes == 0 && paid.science == 0)?;

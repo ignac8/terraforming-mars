@@ -204,6 +204,7 @@ export class BotThoughtWords {
     case 'heat': return translateText('Heat into temperature');
     case 'action': return say('Use the action of ${0}', [cards]);
     case 'play': return say('Play ${0} for ${1}', [cards, paid]);
+    case 'delegate': return say('Send a delegate to ${0}', [named]);
     case 'project': return say('Standard project ${0} for ${1}', [cards, paid]);
     case 'sell': return say('Sell patents: ${0}', [cards]);
     case 'pass': return translateText('Pass for this generation');

@@ -155,14 +155,14 @@ impl Goals {
                 let what = What::Milestone(milestone);
                 let worth = w.milestone * (5.0 * vp - g.claim_cost(p, milestone) as f64);
                 let before = goals.score(view, what, &goals.facts);
-                if before < milestone.needs() && !g.is_claimed(i as u8) {
+                if before < g.needed(milestone) && !g.is_claimed(i as u8) {
                     goals.add(Goal {
                         what,
                         looks_at: touch::of_milestone(milestone),
                         before,
                         near: Default::default(),
                         worth,
-                        other: milestone.needs() as f64,
+                        other: g.needed(milestone) as f64,
                     });
                 }
             }

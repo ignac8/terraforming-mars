@@ -7,6 +7,7 @@
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
 // `each`: with `goals`, how many milestones and how many awards a game has. 5 if it isn't there.
 // `preludes`: 0 leaves them out, 1 has them in every game, and in between in a part of them. Tournament games have none.
+// `turmoil`: 0 leaves it out, 1 has it in every game, and in between in a part of them. Tournament games have none.
 // `without`: card names: these are banned.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
@@ -31,16 +32,19 @@ import {SeededRandom, StrongRandom} from '@/common/utils/Random';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
+import {PartyName} from '@/common/turmoil/PartyName';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {GameCards} from '@/server/GameCards';
 import {Game} from '@/server/Game';
 import {applyTournamentPreset, DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
 import {AndOptions} from '@/server/inputs/AndOptions';
+import {GainResources} from '@/server/inputs/GainResources';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
+import {SelectParty} from '@/server/inputs/SelectParty';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
@@ -55,6 +59,7 @@ import {loadBot} from './bot';
 import coded from './code.json';
 import goals from './goals.json';
 import {PlayerInput} from '@/server/PlayerInput';
+import {TURMOIL_CARD_MANIFEST} from '@/server/cards/turmoil/TurmoilCardManifest';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {awardNames} from '@/common/ma/AwardName';
 import {milestoneNames} from '@/common/ma/MilestoneName';
@@ -64,7 +69,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, turmoil?: number, without?: string};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -78,6 +83,8 @@ const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
 const boards = settings.boards === undefined ? BOARDS.slice(0, 3) : settings.boards === 'all' ? BOARDS : list(settings.boards) as Array<BoardName>;
+const PARTIES = ['Mars First', 'Scientists', 'Unity', 'Greens', 'Reds', 'Kelvinists'];
+const EVENTS: ReadonlyArray<string> = Object.keys(TURMOIL_CARD_MANIFEST.globalEvents);
 const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
 const MOST_GENERATIONS = 40;
@@ -102,12 +109,34 @@ const mask = (spaces: ReadonlyArray<{id: string}>) => spaces.reduce((sum, space)
 const flag = (value: unknown) => value ? 1 : 0;
 
 /** A pile as its size, a number made of all its cards, and the last three. */
-function pile(cards: ReadonlyArray<{name: string}>): string {
+function pile(cards: ReadonlyArray<{name: string}>, numberOf = idOf): string {
   let hash = 0x811c9dc5;
   for (const card of cards) {
-    hash = Math.imul(hash ^ idOf(card), 16777619);
+    hash = Math.imul(hash ^ numberOf(card), 16777619);
   }
-  return `${cards.length}:${(hash >>> 0).toString(16)}:${cards.slice(-3).map(idOf).join(',')}`;
+  return `${cards.length}:${(hash >>> 0).toString(16)}:${cards.slice(-3).map(numberOf).join(',')}`;
+}
+
+/** The government and the global events. */
+function governmentOf(game: any): Array<string> {
+  const {turmoil, players} = game;
+  if (turmoil === undefined) {
+    return [];
+  }
+  const sides = [...players, 'NEUTRAL'];
+  const side = (one: any) => one === undefined ? '-' : one === 'NEUTRAL' ? 'n' : players.indexOf(one);
+  const counts = (delegates: any) => sides.map((one) => delegates.get(one)).join(',');
+  const eventOf = (one: {name: string}) => EVENTS.indexOf(one.name);
+  const {drawPile, discardPile} = turmoil.globalEventDealer.deck;
+  return [
+    `government=${[turmoil.rulingParty, turmoil.dominantParty].map((party) => PARTIES.indexOf(party.name)).join(',')},${side(turmoil.chairman)}`,
+    `parties=${PARTIES.map((name) => turmoil.getPartyByName(name)).map((party) => `${side(party.partyLeader)}:${counts(party.delegates)}`).join(';')}`,
+    `reserve=${counts(turmoil.delegateReserve)}`,
+    `sent=${players.map((player: any) => flag(turmoil.usedFreeDelegateAction.has(player))).join('')}`,
+    `policy=${players.map((player: any) => flag(player.turmoilPolicyActionUsed)).join('')}`,
+    `events=${[turmoil.currentGlobalEvent, turmoil.comingGlobalEvent, turmoil.distantGlobalEvent].map((one) => one === undefined ? '-' : eventOf(one)).join(',')}`,
+    `eventDeck=${pile(drawPile, eventOf)}/${pile(discardPile, eventOf)}`,
+  ];
 }
 
 /** Whether the players draft their preludes. */
@@ -132,6 +161,7 @@ function stateOf(game: any): string {
     ...game.gameOptions.expansions.prelude ? [`preludes=${pile(game.preludeDeck.drawPile)}/${pile(game.preludeDeck.discardPile)}`] : [],
     ...game.gameOptions.expansions.tournament ? [] : [`corporations=${pile(game.corporationDeck.drawPile)}/${pile(game.corporationDeck.discardPile)}`],
     `waiting=${game.deferredActions.length}`,
+    ...governmentOf(game),
   ];
   const tiles = [];
   for (const space of board.spaces.toSorted((a: any, b: any) => spaceAt(a) - spaceAt(b))) {
@@ -175,8 +205,8 @@ function stateOf(game: any): string {
 const textOf = (input: PlayerInput) => typeof input.title === 'string' ? input.title : input.title.message;
 const isMenu = (input: PlayerInput) => input instanceof OrOptions && textOf(input).startsWith('Take your ');
 
-type Kind = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'end' | 'award' | 'project' | 'tournament' | 'pass' | 'sell';
-const ORDER: ReadonlyArray<Kind> = ['claim', 'greenery', 'heat', 'action', 'play', 'end', 'award', 'project', 'tournament', 'pass', 'sell'];
+type Kind = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'delegate' | 'end' | 'award' | 'project' | 'tournament' | 'pass' | 'sell';
+const ORDER: ReadonlyArray<Kind> = ['claim', 'greenery', 'heat', 'action', 'play', 'delegate', 'end', 'award', 'project', 'tournament', 'pass', 'sell'];
 /** Which entry of the menu this is. */
 function kindOf(game: any, option: PlayerInput): Kind {
   const text = textOf(option);
@@ -185,6 +215,9 @@ function kindOf(game: any, option: PlayerInput): Kind {
   }
   if (option instanceof SelectSpace) {
     return 'greenery';
+  }
+  if (option instanceof SelectParty) {
+    return option.parties.join() === PARTIES.join() ? 'delegate' : bad(option);
   }
   if (option instanceof SelectStandardProjectToPlay) {
     return 'project';
@@ -229,11 +262,20 @@ function choicesOf(game: any, player: any, option: PlayerInput): Array<string> {
   if (both !== undefined) {
     return both.resource.include.map(() => questionOf(game, player, both.other, true));
   }
+  if (option instanceof SelectParty) {
+    return option.parties.map(() => 'o');
+  }
   return option instanceof SelectResource ? option.include.map(() => 'o') : [option instanceof SelectOption ? 'o' : questionOf(game, player, option, true)];
 }
 
 /** A question in the words that src/replay.rs uses too. */
 function questionOf(game: any, player: any, input: PlayerInput, inside = false): string {
+  if (game.inTurmoil && !inside) {
+    return 'event ' + questionOf(game, player, input, true);
+  }
+  if (input instanceof GainResources) {
+    return `split ${input.count}`;
+  }
   if (input instanceof SelectInitialCards) {
     const {corp, project, prelude} = input.inputs as any as {[key: string]: SelectCard<any>};
     return ['start', ...[corp, project, prelude].filter((one) => one !== undefined).map((one) => sorted(one.cards.map(idOf)))].join(' ');
@@ -277,7 +319,7 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
     return `or(${input.options.flatMap((option) => choicesOf(game, player, option)).join('|')})`;
   }
   // An action with one thing to do can ask for it all the same: Factorum. The Rust side words it as options with one entry.
-  if (input instanceof SelectOption || input instanceof SelectResource || input instanceof AndOptions) {
+  if (input instanceof SelectOption || input instanceof SelectResource || input instanceof SelectParty || input instanceof AndOptions) {
     return `or(${choicesOf(game, player, input).join('|')})`;
   }
   if (input instanceof SelectProjectCardToPlay || input instanceof SelectStandardProjectToPlay) {
@@ -316,6 +358,9 @@ function choiceOf(game: any, option: PlayerInput, response: any): [number, numbe
     const [resource, other] = [both.resource, both.other].map((one) => response.responses[options.indexOf(one)]);
     return [both.resource.include.indexOf(resource.resource), choiceOf(game, both.other, other)[1]];
   }
+  if (option instanceof SelectParty) {
+    return [option.parties.indexOf(response.partyName), 0];
+  }
   switch (response.type) {
   case 'card': return [0, id(response.cards[0])];
   case 'space': return [0, spaceAt({id: response.spaceId})];
@@ -343,6 +388,7 @@ function answerOf(game: any, player: any, input: PlayerInput, response: any): st
     case 'action': return `action ${id(inner.cards[0])}`;
     case 'play': return `play ${id(inner.card)} ${paid(inner.payment)}`;
     case 'project': return `project ${(option as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === inner.card)} ${paid(inner.payment)}`;
+    case 'delegate': return `delegate ${PARTIES.indexOf(inner.partyName)}`;
     case 'sell': return `sell ${inner.cards.map(id).join(',')}`;
     default: return kind;
     }
@@ -358,7 +404,10 @@ function answerOf(game: any, player: any, input: PlayerInput, response: any): st
     const [which, detail] = choiceOf(game, input.options[response.index], response.response);
     return `option ${before + which} ${detail}`;
   }
-  if (input instanceof AndOptions) {
+  if (input instanceof GainResources) {
+    return `split ${response.responses.map((one: any) => one.amount).join(' ')}`;
+  }
+  if (input instanceof AndOptions || input instanceof SelectParty) {
     return `option ${choiceOf(game, input, response).join(' ')}`;
   }
   switch (response.type) {
@@ -419,10 +468,13 @@ class Dice {
 /** Answers at random, and now and then with something that isn't allowed. */
 class RandomPlayer {
   private readonly weights: Record<Kind, number>;
+  private readonly party: PartyName;
   constructor(private readonly dice: Dice, private readonly player: any, private readonly wrong: number) {
     const often = {claim: 6, greenery: 5, heat: 3, action: 6, play: 9, end: 0.4, award: 0.8, project: 1.5, tournament: 0.3, pass: 0.35, sell: 0.25};
+    this.party = settings.turmoil === undefined ? PartyName.MARS : dice.one(PARTIES as Array<PartyName>);
     // Everybody likes something else
-    this.weights = Object.fromEntries(Object.entries(often).map(([kind, weight]) => [kind, weight * dice.one([0.3, 1, 1, 1, 3])])) as Record<Kind, number>;
+    const weights = Object.fromEntries(Object.entries(often).map(([kind, weight]) => [kind, weight * dice.one([0.3, 1, 1, 1, 3])]));
+    this.weights = {...weights, delegate: 3} as Record<Kind, number>; // Without a random number, so that games without Turmoil stay the same
   }
 
   private pay(cost: number, can: {steel?: boolean, titanium?: boolean, microbes?: boolean, spireScience?: boolean}, reservedHeat = 0): Payment {
@@ -510,8 +562,19 @@ class RandomPlayer {
       }
       return {type: 'card', cards: dice.some(dice.chance(wrong / 4) ? input.cards : enabled, count).map((card) => card.name)};
     }
+    if (input instanceof GainResources) {
+      const amounts = input.options.map(() => 0);
+      for (let left = dice.chance(wrong) ? input.count + 1 : input.count; left > 0; left--) {
+        amounts[dice.below(amounts.length)]++;
+      }
+      return {type: 'and', responses: amounts.map((amount) => ({type: 'amount', amount}))};
+    }
     if (input instanceof AndOptions) {
       return {type: 'and', responses: input.options.map((option) => this.answer(option))};
+    }
+    if (input instanceof SelectParty) {
+      // Everybody has a party that they like best, so that there are leaders with several delegates
+      return {type: 'party', partyName: dice.chance(0.5) && input.parties.includes(this.party) ? this.party : dice.one(input.parties)};
     }
     if (input instanceof SelectResource) {
       return {type: 'resource', resource: dice.one(input.include)};
@@ -774,6 +837,10 @@ function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): 
   if (!own && !game.gameOptions.expansions.tournament) {
     set(game.corporationDeck, 'drawPile', dice.some(game.corporationDeck.drawPile, game.corporationDeck.drawPile.length));
   }
+  if (game.turmoil !== undefined) {
+    const {deck} = game.turmoil.globalEventDealer;
+    set(deck, 'drawPile', dice.some(deck.drawPile, deck.drawPile.length));
+  }
   for (const other of others) {
     set(other, 'dealtCorporationCards', other.dealtCorporationCards.map(() => viewer.dealtCorporationCards[0]));
     if (!other.isBot && other.pickedCorporationCard !== undefined && other.playedCards.corporations().length === 0) {
@@ -814,6 +881,8 @@ function play(number: number) {
     options.startingPreludes = dice.one([4, 4, 4, 5, 6]);
     options.preludeDraftVariant = dice.chance(0.6);
   }
+  const withTurmoil = settings.turmoil !== undefined && !tournament && dice.chance(settings.turmoil);
+  options.expansions.turmoil = withTurmoil;
   options.cardRebalance = rebalance as any;
   options.undoOption = false;
   // Cards that are new in the game. The bot does without them, and everything else should still be the same
@@ -861,7 +930,7 @@ function play(number: number) {
   game.save = () => Promise.resolve();
   game.log = () => {};
   const {boardName, expansions} = game.gameOptions as GameOptions;
-  if (boardName !== BOARDS[board] || expansions.prelude !== withPreludes || expansions.venus) {
+  if (boardName !== BOARDS[board] || expansions.prelude !== withPreludes || expansions.turmoil !== withTurmoil || expansions.venus) {
     throw new Error('wrong options');
   }
   const banned = options.bannedCards.filter((name) => ids.has(name)).map(id).join(',');

@@ -32,8 +32,47 @@ pub mod module {
     pub const PRELUDE: u8 = 1;
     pub const PRELUDE_2: u8 = 2;
     pub const PROMO: u8 = 4;
+    pub const TURMOIL: u8 = 8;
     /// The game's names for them, in the order of the bits.
-    pub const NAMES: [&str; 3] = ["prelude", "prelude2", "promo"];
+    pub const NAMES: [&str; 4] = ["prelude", "prelude2", "promo", "turmoil"];
+    /// Stands for an expansion that these rules don't know yet, so no game has it.
+    pub const UNKNOWN: u8 = 128;
+}
+
+/// The parties of Turmoil in the order of their board.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum Party {
+    MarsFirst,
+    Scientists,
+    Unity,
+    Greens,
+    Reds,
+    Kelvinists,
+}
+
+impl Party {
+    pub const COUNT: usize = 6;
+    pub const ALL: [Party; Party::COUNT] = [Party::MarsFirst, Party::Scientists, Party::Unity, Party::Greens, Party::Reds, Party::Kelvinists];
+}
+
+/// A global event of Turmoil by its number in `data::EVENTS`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Event(pub u8);
+
+impl Event {
+    pub const NONE: Event = Event(u8::MAX);
+}
+
+/// What is printed on a global event besides its effect.
+pub struct EventDef {
+    pub name: &'static str,
+    /// The party that gets a neutral delegate when the event is revealed.
+    pub revealed: Party,
+    /// The one that gets a neutral delegate when it becomes the current event.
+    pub current: Party,
+    /// The modules that a game needs to have it, as bits of `module`.
+    pub needs: u8,
 }
 
 /// Tags as places in `Def::tags`.

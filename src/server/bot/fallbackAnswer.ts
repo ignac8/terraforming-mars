@@ -5,12 +5,14 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {IStandardProjectCard, isIStandardProjectCard} from '@/server/cards/IStandardProjectCard';
 import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
 import {AndOptions} from '@/server/inputs/AndOptions';
+import {GainResources} from '@/server/inputs/GainResources';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectCardToPlay} from '@/server/inputs/SelectCardToPlay';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
+import {SelectParty} from '@/server/inputs/SelectParty';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {SelectProductionToLose} from '@/server/inputs/SelectProductionToLose';
@@ -124,6 +126,9 @@ export function fallbackAnswer(input: PlayerInput, player: IPlayer): InputRespon
     const option = pickOne(others.length > 0 ? others : possible);
     return {type: 'or', index: input.options.indexOf(option), response: fallbackAnswer(option, player)};
   }
+  if (input instanceof GainResources) {
+    return {type: 'and', responses: input.options.map((_option, i) => ({type: 'amount', amount: i === 0 ? input.count : 0}))};
+  }
   if (input instanceof AndOptions) {
     return {type: 'and', responses: input.options.map((option) => fallbackAnswer(option, player))};
   }
@@ -142,6 +147,9 @@ export function fallbackAnswer(input: PlayerInput, player: IPlayer): InputRespon
   }
   if (input instanceof SelectPlayer) {
     return {type: 'player', player: pickOne(input.players).color};
+  }
+  if (input instanceof SelectParty) {
+    return {type: 'party', partyName: pickOne(input.parties)};
   }
   if (input instanceof SelectAmount) {
     return {type: 'amount', amount: input.min};

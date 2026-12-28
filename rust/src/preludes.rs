@@ -31,7 +31,7 @@ impl<const N: usize> Pile<N> {
     }
 
     /// The first so many of the cards to draw, the others discarded. What has no room is left out.
-    fn of(cards: impl Iterator<Item = u8>, deck: u8) -> Pile<N> {
+    pub(crate) fn of(cards: impl Iterator<Item = u8>, deck: u8) -> Pile<N> {
         let mut pile = Pile::new();
         for card in cards {
             let _ = if pile.left < deck { pile.put_on_top(card) } else { pile.discard(card) };

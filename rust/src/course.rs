@@ -38,6 +38,7 @@ impl Game {
         for _ in 0..OTHER_SHUFFLED {
             g.rng.word();
         }
+        g.start_turmoil()?;
         if setup.tournament {
             let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((CORPORATIONS + PRINTED_CORPORATIONS + i) as u16));
             g.rng.shuffle(&mut pool);
@@ -373,8 +374,16 @@ impl Game {
             }
             Cont::Between(at) => match BETWEEN[at as usize] {
                 Between::FinalGreeneries if self.is_terraformed() => return Ok(self.next_final_greenery()),
-                Between::FinalGreeneries => return Ok(Cont::Between(at + 1)),
                 Between::NextGeneration => self.start_generation()?,
+                step => {
+                    match step {
+                        Between::GlobalEvent => self.turmoil_phase()?,
+                        Between::NewGovernment => self.new_government()?,
+                        Between::EndOfTurmoil => self.end_turmoil_phase(),
+                        Between::FinalGreeneries | Between::NextGeneration => {}
+                    }
+                    return Ok(Cont::Between(at + 1));
+                }
             },
             Cont::PartDone(p) => {
                 if self.placer == Some(p) {

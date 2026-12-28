@@ -728,6 +728,87 @@ pub static ROWS: [[u16; 312]; 4] = [
 /// The modules that a game needs to have a card, and those that take it out again, as bits of `module`.
 pub static MODULES: [(u8, u8); 312] = [(0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 4), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 4), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 4), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (4, 0), (4, 0), (4, 0), (5, 0), (4, 0), (4, 0), (4, 0), (4, 0), (4, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (2, 0), (2, 0), (2, 0), (2, 0), (2, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)];
 
+/// The global events of Turmoil in the order of the deck before it is shuffled.
+pub static EVENTS: [EventDef; 36] = [
+    EventDef { name: "Jovian Tax Rights", revealed: Party::Scientists, current: Party::Unity, needs: module::UNKNOWN },
+    EventDef { name: "Microgravity Health Problems", revealed: Party::MarsFirst, current: Party::Scientists, needs: module::UNKNOWN },
+    EventDef { name: "Cloud Societies", revealed: Party::Unity, current: Party::Reds, needs: module::UNKNOWN },
+    EventDef { name: "Corrosive Rain", revealed: Party::Kelvinists, current: Party::Greens, needs: module::UNKNOWN },
+    EventDef { name: "Venus Infrastructure", revealed: Party::MarsFirst, current: Party::Unity, needs: module::UNKNOWN },
+    EventDef { name: "Sponsored Projects", revealed: Party::Scientists, current: Party::Greens, needs: 0 },
+    EventDef { name: "Asteroid Mining", revealed: Party::Reds, current: Party::Unity, needs: 0 },
+    EventDef { name: "Generous Funding", revealed: Party::Kelvinists, current: Party::Unity, needs: 0 },
+    EventDef { name: "Successful Organisms", revealed: Party::MarsFirst, current: Party::Scientists, needs: 0 },
+    EventDef { name: "Productivity", revealed: Party::Scientists, current: Party::MarsFirst, needs: 0 },
+    EventDef { name: "Homeworld Support", revealed: Party::Reds, current: Party::Unity, needs: 0 },
+    EventDef { name: "Volcanic Eruptions", revealed: Party::Scientists, current: Party::Kelvinists, needs: 0 },
+    EventDef { name: "Diversity", revealed: Party::Scientists, current: Party::Scientists, needs: 0 },
+    EventDef { name: "Improved Energy Templates", revealed: Party::Scientists, current: Party::Kelvinists, needs: 0 },
+    EventDef { name: "Interplanetary Trade", revealed: Party::Unity, current: Party::Unity, needs: 0 },
+    EventDef { name: "Celebrity Leaders", revealed: Party::Unity, current: Party::Greens, needs: 0 },
+    EventDef { name: "Spin-Off Products", revealed: Party::Greens, current: Party::Scientists, needs: 0 },
+    EventDef { name: "Election", revealed: Party::Greens, current: Party::MarsFirst, needs: 0 },
+    EventDef { name: "Aquifer Released by Public Council", revealed: Party::MarsFirst, current: Party::Greens, needs: 0 },
+    EventDef { name: "Scientific Community", revealed: Party::Reds, current: Party::Scientists, needs: 0 },
+    EventDef { name: "Strong Society", revealed: Party::Reds, current: Party::MarsFirst, needs: 0 },
+    EventDef { name: "Global Dust Storm", revealed: Party::Kelvinists, current: Party::Greens, needs: 0 },
+    EventDef { name: "Eco Sabotage", revealed: Party::Greens, current: Party::Reds, needs: 0 },
+    EventDef { name: "Miners On Strike", revealed: Party::MarsFirst, current: Party::Greens, needs: 0 },
+    EventDef { name: "Mud Slides", revealed: Party::Kelvinists, current: Party::Greens, needs: 0 },
+    EventDef { name: "Revolution", revealed: Party::Unity, current: Party::MarsFirst, needs: 0 },
+    EventDef { name: "Riots", revealed: Party::MarsFirst, current: Party::Reds, needs: 0 },
+    EventDef { name: "Sabotage", revealed: Party::Unity, current: Party::Reds, needs: 0 },
+    EventDef { name: "Snow Cover", revealed: Party::Kelvinists, current: Party::Kelvinists, needs: 0 },
+    EventDef { name: "Pandemic", revealed: Party::Greens, current: Party::MarsFirst, needs: 0 },
+    EventDef { name: "War on Earth", revealed: Party::MarsFirst, current: Party::Kelvinists, needs: 0 },
+    EventDef { name: "Paradigm Breakdown", revealed: Party::Kelvinists, current: Party::Reds, needs: 0 },
+    EventDef { name: "Dry Deserts", revealed: Party::Reds, current: Party::Unity, needs: 0 },
+    EventDef { name: "Red Influence", revealed: Party::Kelvinists, current: Party::Reds, needs: 0 },
+    EventDef { name: "Solarnet Shutdown", revealed: Party::Scientists, current: Party::MarsFirst, needs: 0 },
+    EventDef { name: "Solar Flare", revealed: Party::Unity, current: Party::Kelvinists, needs: 0 },
+];
+
+/// The numbers of the events.
+pub mod event {
+    use crate::def::Event;
+    pub const JOVIAN_TAX_RIGHTS: Event = Event(0);
+    pub const MICROGRAVITY_HEALTH_PROBLEMS: Event = Event(1);
+    pub const CLOUD_SOCIETIES: Event = Event(2);
+    pub const CORROSIVE_RAIN: Event = Event(3);
+    pub const VENUS_INFRASTRUCTURE: Event = Event(4);
+    pub const SPONSORED_PROJECTS: Event = Event(5);
+    pub const ASTEROID_MINING: Event = Event(6);
+    pub const GENEROUS_FUNDING: Event = Event(7);
+    pub const SUCCESSFUL_ORGANISMS: Event = Event(8);
+    pub const PRODUCTIVITY: Event = Event(9);
+    pub const HOMEWORLD_SUPPORT: Event = Event(10);
+    pub const VOLCANIC_ERUPTIONS: Event = Event(11);
+    pub const DIVERSITY: Event = Event(12);
+    pub const IMPROVED_ENERGY_TEMPLATES: Event = Event(13);
+    pub const INTERPLANETARY_TRADE: Event = Event(14);
+    pub const CELEBRITY_LEADERS: Event = Event(15);
+    pub const SPIN_OFF_PRODUCTS: Event = Event(16);
+    pub const ELECTION: Event = Event(17);
+    pub const AQUIFER_RELEASED_BY_PUBLIC_COUNCIL: Event = Event(18);
+    pub const SCIENTIFIC_COMMUNITY: Event = Event(19);
+    pub const STRONG_SOCIETY: Event = Event(20);
+    pub const GLOBAL_DUST_STORM: Event = Event(21);
+    pub const ECO_SABOTAGE: Event = Event(22);
+    pub const MINERS_ON_STRIKE: Event = Event(23);
+    pub const MUD_SLIDES: Event = Event(24);
+    pub const REVOLUTION: Event = Event(25);
+    pub const RIOTS: Event = Event(26);
+    pub const SABOTAGE: Event = Event(27);
+    pub const SNOW_COVER: Event = Event(28);
+    pub const PANDEMIC: Event = Event(29);
+    pub const WAR_ON_EARTH: Event = Event(30);
+    pub const PARADIGM_BREAKDOWN: Event = Event(31);
+    pub const DRY_DESERTS: Event = Event(32);
+    pub const RED_INFLUENCE: Event = Event(33);
+    pub const SOLARNET_SHUTDOWN: Event = Event(34);
+    pub const SOLAR_FLARE: Event = Event(35);
+}
+
 pub static BOARDS: [Board; 6] = [
     Board {
         name: "Tharsis",
