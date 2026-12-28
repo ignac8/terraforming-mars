@@ -1,17 +1,15 @@
 //! Whole games of random players: they end, and no answer, however wrong, breaks the state. Whether they are right is what `ts/record.ts` is for.
 
-use tm::cards::is_written;
-use tm::data::CORPORATIONS;
+use tm::bot::{Bot, Mind};
 use tm::def::{Card, module};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::rng::Rng;
 use tm::state::*;
 
-fn start(number: u32) -> Option<Game> {
-    let banned: CardSet = (0..CORPORATIONS as u16).map(Card).filter(|&card| !is_written(card)).collect();
+fn start(number: u32) -> Game {
     let tournament = number.is_multiple_of(3);
-    let with_preludes = !tournament && number % 4 > 1;
+    let with_preludes = !tournament && number % 7 > 2;
     let players = 2 + (number % 4) as u8;
     let setup = Setup {
         players,
@@ -26,9 +24,7 @@ fn start(number: u32) -> Option<Game> {
         preludes: if with_preludes { 4 } else { 0 },
         prelude_draft: with_preludes && number.is_multiple_of(5),
     };
-    let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
-    // Nobody can choose a corporation that isn't written yet
-    game.seats().all(|p| game.corporations(p).iter().any(|&card| is_written(card))).then_some(game)
+    Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap()
 }
 
 fn nonsense(rng: &mut Rng) -> Answer {
@@ -60,9 +56,8 @@ fn nonsense(rng: &mut Rng) -> Answer {
 
 #[test]
 fn games_end_and_refused_answers_change_nothing() {
-    let mut played = 0;
     for number in 0..400 {
-        let Some(mut game) = start(number) else { continue };
+        let mut game = start(number);
         let mut rng = Rng::from_words([number, 5, 6, 7]);
         while let Some(p) = game.next_player() {
             let before = game;
@@ -74,15 +69,27 @@ fn games_end_and_refused_answers_change_nothing() {
             game.answer(p, &answer).unwrap_or_else(|why| panic!("game {number}: {answer:?} is refused: {why:?}"));
         }
         assert!(game.is_over());
-        played += 1;
     }
-    assert!(played > 200);
+}
+
+/// Without `--release` this also checks that `bot/touch.rs` names all that the estimates look at.
+#[test]
+fn bots_play_with_every_module() {
+    for number in 0..40 {
+        let mut game = start(number);
+        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+        while let Some(p) = game.next_player() {
+            let answer = bot.answer(&game, p).unwrap_or_else(|why| panic!("game {number}: no answer: {why:?}"));
+            game.answer(p, &answer).unwrap_or_else(|why| panic!("game {number}: {answer:?} is refused: {why:?}"));
+        }
+        assert!(game.is_over());
+    }
 }
 
 #[test]
 fn every_card_lies_in_one_place() {
     for number in 0..60 {
-        let Some(mut game) = start(number) else { continue };
+        let mut game = start(number);
         let all = game.draw_pile().len() + game.seats().map(|p| game.len(Zone::Drafted, p) + game.len(Zone::Pack, p)).sum::<usize>();
         let mut rng = Rng::from_words([number, 8, 9, 10]);
         while let Some(p) = game.next_player() {
