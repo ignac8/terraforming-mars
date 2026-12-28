@@ -181,6 +181,7 @@ import {CardModel} from '@/common/models/CardModel';
 import {getCardOrThrow} from '../cards/ClientCardManifest';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
+import {humanPlayers} from '@/client/utils/modelUtils';
 
 type PlayerHomeModel = {
   showHand: boolean;
@@ -239,6 +240,9 @@ export default defineComponent({
     },
     game(): GameModel {
       return this.playerView.game;
+    },
+    humanPlayers(): Array<PublicPlayerModel> {
+      return humanPlayers(this.playerView.players);
     },
     CardType(): typeof CardType {
       return CardType;
