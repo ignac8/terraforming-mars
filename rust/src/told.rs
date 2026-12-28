@@ -358,7 +358,7 @@ impl Game {
     fn read_tile(&mut self, text: &str) -> Option<()> {
         let mut parts = text.split(':');
         let space: u8 = parts.next()?.parse().ok().filter(|&space| (space as usize) < SPACES)?;
-        let bit = 1u64 << space;
+        let bit: Spaces = 1 << space;
         let tile = parts.next()?;
         if tile != "-" {
             self.tiles |= bit;

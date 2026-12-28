@@ -13,7 +13,7 @@ pub struct Menu {
     /// Bits by the place on the board. In a tournament game all that nobody has, whether or not the player can claim them.
     pub milestones: u8,
     /// Spaces for a greenery from plants.
-    pub greenery: u64,
+    pub greenery: Spaces,
     pub heat: bool,
     pub actions: CardSet,
     pub cards: CardSet,
@@ -53,7 +53,7 @@ impl Game {
             menu.projects &= !barred.projects;
             menu.milestones &= !barred.milestones;
             menu.awards &= !barred.awards;
-            menu.greenery *= !barred.greenery as u64;
+            menu.greenery *= !barred.greenery as Spaces;
             menu.heat &= !barred.heat;
         }
         menu
@@ -219,7 +219,7 @@ impl Game {
                 reply.amount = amount;
             }
             (Ask::Player, &Answer::Player(player)) => {
-                allow(has(q.players as u64, player))?;
+                allow(has(q.players as Spaces, player))?;
                 reply.player = player;
             }
             (Ask::Pay, Answer::Pay(paid)) => {
@@ -240,7 +240,7 @@ impl Game {
                     }
                     Pick::Player => {
                         reply.player = u8::try_from(detail).unwrap_or(u8::MAX);
-                        allow(has(q.players as u64, reply.player))?;
+                        allow(has(q.players as Spaces, reply.player))?;
                     }
                     Pick::Space => {
                         reply.space = u8::try_from(detail).unwrap_or(u8::MAX);
@@ -258,6 +258,6 @@ fn allow(allowed: bool) -> Done {
     if allowed { Ok(()) } else { Err(Refused::NotAllowed) }
 }
 
-fn has(set: u64, bit: u8) -> bool {
-    bit < 64 && set >> bit & 1 == 1
+fn has(set: Spaces, bit: u8) -> bool {
+    (bit as u32) < Spaces::BITS && set >> bit & 1 == 1
 }

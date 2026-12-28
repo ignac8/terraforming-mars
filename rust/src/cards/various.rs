@@ -246,7 +246,7 @@ fn tharsis_republic(g: &mut Game, owner: P, _: Card, by: P, space: u8) -> Done {
 }
 
 /// Land without a tile or a marker, also of the player's own.
-fn free_land(g: &Game) -> u64 {
+fn free_land(g: &Game) -> Spaces {
     let taken = g.owned.iter().fold(g.tiles, |sum, spaces| sum | spaces);
     g.board().land & !taken & !g.board().noctis.map_or(0, |space| 1 << space)
 }
@@ -265,7 +265,7 @@ const MINING: Code = Code {
     ..Code::NONE
 };
 
-fn mining_spaces(g: &Game, p: P, this: Card, budget: Option<&Budget>) -> u64 {
+fn mining_spaces(g: &Game, p: P, this: Card, budget: Option<&Budget>) -> Spaces {
     let bonus = &g.board().bonus;
     let metal = bits(g.land_for(p, budget)).filter(|&space| bonus[space as usize][bonus::STEEL] + bonus[space as usize][bonus::TITANIUM] > 0);
     let spaces = metal.fold(0, |sum, space| sum | 1 << space);

@@ -29,9 +29,9 @@ struct Facts {
     stock: [i16; 6],
     stored: i16,
     /// Own tiles, and which of them are cities and greeneries.
-    tiles: u64,
-    cities: u64,
-    greeneries: u64,
+    tiles: Spaces,
+    cities: Spaces,
+    greeneries: Spaces,
 }
 
 impl Facts {
@@ -108,7 +108,7 @@ const OF_PRODUCTION: usize = PROJECTS;
 const STEPS: usize = 17;
 const OF_RATING: usize = OF_PRODUCTION + 6 * STEPS;
 const OF_TILES: usize = OF_RATING + STEPS;
-pub const KNOWN: usize = OF_TILES + 3 * 64;
+pub const KNOWN: usize = OF_TILES + 3 * SPACES;
 
 /// The place for this many steps, if it has one.
 fn place_of(first: usize, steps: i16) -> Option<usize> {
@@ -166,7 +166,7 @@ impl Goals {
     }
 
     fn score(&self, g: &Game, what: What, facts: &Facts) -> i16 {
-        let count = |spaces: u64| spaces.count_ones() as i16;
+        let count = |spaces: Spaces| spaces.count_ones() as i16;
         let coming = |unit: usize| if self.last { 0 } else { facts.production[unit] };
         let tags = &facts.tags;
         match what {
@@ -290,7 +290,7 @@ impl Goals {
             TileKind::City | TileKind::OceanNeighbour => (1, TileKind::City),
             _ => (2, TileKind::Other), // a nuclear zone is neither
         };
-        self.worth_of(view, Some(OF_TILES + slot * 64 + space as usize), touch::TILES, |facts| {
+        self.worth_of(view, Some(OF_TILES + slot * SPACES + space as usize), touch::TILES, |facts| {
             let bit = 1 << space;
             facts.tiles |= bit;
             match kind {

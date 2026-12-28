@@ -154,17 +154,17 @@ fn trigger(owner: P, by: P) -> Priority {
 }
 
 /// Land for the player's tile next to one of `of`.
-fn beside(g: &Game, p: P, of: u64, budget: Option<&Budget>) -> u64 {
+fn beside(g: &Game, p: P, of: Spaces, budget: Option<&Budget>) -> Spaces {
     g.land_for(p, budget) & around(g.board(), of)
 }
 
-fn beside_two_cities(g: &Game, p: P, budget: Option<&Budget>) -> u64 {
+fn beside_two_cities(g: &Game, p: P, budget: Option<&Budget>) -> Spaces {
     let two = |&space: &u8| (g.board().next[space as usize] & g.cities).count_ones() >= 2;
     bits(g.land_for(p, budget)).filter(two).fold(0, |sum, space| sum | 1 << space)
 }
 
 /// A city on one of `spaces`, as they are now, and then step 0 of the card. Without any space the step comes all the same.
-fn city_then_step(g: &mut Game, p: P, this: Card, spaces: u64) -> Asks {
+fn city_then_step(g: &mut Game, p: P, this: Card, spaces: Spaces) -> Asks {
     g.defer(p, Act::City { on: On::these(spaces), bonuses: true, then: Then::Go(Step::new(this, 0)) })?;
     Ok(None)
 }

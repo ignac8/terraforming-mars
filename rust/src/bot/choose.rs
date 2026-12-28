@@ -358,10 +358,10 @@ impl<'a> Bot<'a> {
         let money = now.stock[MONEY];
         let mut best = Best { score: w.pass_at, answer: None, card: Card::NONE };
 
-        let claimable = bits(menu.milestones as u64).find(|&i| g.reaches(p, g.board().milestones[i as usize]));
+        let claimable = bits(menu.milestones).find(|&i| g.reaches(p, g.board().milestones[i as usize]));
         let claim = claimable.filter(|_| g.can_pay(p, g.milestone_cost(p)) && 5.0 * now.vp > g.milestone_cost(p) as f64 * money);
         if self.ideas.is_some() {
-            for i in bits(menu.milestones as u64).filter(|&i| g.reaches(p, g.board().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p))) {
+            for i in bits(menu.milestones).filter(|&i| g.reaches(p, g.board().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p))) {
                 self.idea(Answer::Milestone(i), Card::NONE, if claim == Some(i) { 1000.0 } else { 0.0 }, claim == Some(i));
             }
         }
@@ -432,7 +432,7 @@ impl<'a> Bot<'a> {
         {
             best.offer(score, Answer::Award(award), Card::NONE);
         }
-        for i in bits(menu.projects as u64) {
+        for i in bits(menu.projects) {
             let (project, printed) = STANDARD_PROJECTS[i as usize];
             let payment = pay_for(view, &Budget { cost: g.project_cost(p, project, printed), ..Budget::default() });
             let bill = price_of(&payment, now) + w.project_shy;
@@ -474,7 +474,7 @@ impl<'a> Bot<'a> {
         let second_points = if g.count() == 2 { 0.0 } else { 2.0 };
         let others = 2.0 / view.opponents;
         let mut best: Option<(f64, u8)> = None;
-        for i in bits(offered as u64) {
+        for i in bits(offered) {
             let award = g.board().awards[i as usize];
             let own = g.award_score(view.p, award) as f64;
             let mut scores = [f64::NEG_INFINITY; PLAYERS];
@@ -509,9 +509,9 @@ impl<'a> Bot<'a> {
                 Answer::Space(view.choose(q.spaces, kind).ok_or(NoAnswer::Nothing)?.0)
             }
             Ask::Player => {
-                let others = bits(q.players as u64).map(|other| other as P).filter(|&other| other != view.p);
+                let others = bits(q.players).map(|other| other as P).filter(|&other| other != view.p);
                 let ahead = others.reduce(|a, b| if rival(&view.g.players[b]) > rival(&view.g.players[a]) { b } else { a });
-                Answer::Player(ahead.or(bits(q.players as u64).next().map(|p| p as P)).ok_or(NoAnswer::Nothing)? as u8)
+                Answer::Player(ahead.or(bits(q.players).next().map(|p| p as P)).ok_or(NoAnswer::Nothing)? as u8)
             }
             Ask::Amount => {
                 let stock = &view.now().stock;
@@ -645,7 +645,7 @@ impl<'a> Bot<'a> {
                     (p.card + (0.0 + value), card.0)
                 }
                 (FLOODING, Pick::Player) => {
-                    let others = bits(q.players as u64).map(|other| other as P);
+                    let others = bits(q.players).map(|other| other as P);
                     let ahead = others.reduce(|a, b| if rival(&g.players[b]) > rival(&g.players[a]) { b } else { a });
                     (1.0, ahead.ok_or(NoAnswer::Nothing)? as u16)
                 }

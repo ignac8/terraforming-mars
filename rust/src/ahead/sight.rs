@@ -99,7 +99,7 @@ impl Sight {
         }
         g.questions_taken = real.questions_taken;
         let owners = owners(real);
-        for place in bits(real.questions_taken as u64) {
+        for place in bits(real.questions_taken) {
             let question = &mut g.questions[place as usize];
             *question = real.questions[place as usize];
             if owners[place as usize] != Some(p) {
@@ -112,7 +112,7 @@ impl Sight {
             }
         }
         // Whatever else others are asked, it may only name cards that lie open
-        for place in bits(real.questions_taken as u64).filter(|&place| owners[place as usize] != Some(p)) {
+        for place in bits(real.questions_taken).filter(|&place| owners[place as usize] != Some(p)) {
             let question = &mut g.questions[place as usize];
             question.cards = minus(question.cards, hidden);
         }
@@ -227,7 +227,7 @@ impl Sight {
             }
         }
         let owners = owners(&g);
-        for place in bits(g.questions_taken as u64).map(|place| place as usize) {
+        for place in bits(g.questions_taken).map(|place| place as usize) {
             if let Some(owner) = owners[place].filter(|&owner| owner != p)
                 && is_about_the_hand(&g.questions[place].reaction)
             {
@@ -280,7 +280,7 @@ impl Sight {
         sure(g.oceans.count_ones() <= 9 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=3).contains(&g.initial_draft), "oceans or drafts")?;
 
         // The board
-        let all = (1u64 << SPACES) - 1;
+        let all: Spaces = (1 << SPACES) - 1;
         let spaces = g.owned.iter().fold(g.tiles, |sum, owned| sum | owned);
         sure(spaces & !all == 0 && (g.oceans | g.cities | g.greeneries) & !g.tiles == 0, "a space")?;
         for i in 0..SPACES {
@@ -319,7 +319,7 @@ impl Sight {
         sure(g.discard_pile().iter().all(|&card| once(card)), "a discarded card")?;
         let own_drawn = |reaction: &mut Reaction| drawn_in(reaction).map_or(CardSet::EMPTY, |drawn| drawn.iter().filter(|&card| card != Card::NONE).collect());
         let mut own = CardSet::EMPTY;
-        for place in bits(g.questions_taken as u64) {
+        for place in bits(g.questions_taken) {
             sure((place as usize) < QUESTIONS, "a question")?;
             own_drawn(&mut g.questions[place as usize].reaction.clone()).iter().for_each(|card| own.add(card));
         }

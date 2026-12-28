@@ -297,8 +297,8 @@ function board(name: BoardName): string {
         noctis: ${b.noctisCitySpaceId === undefined ? 'None' : `Some(${spaceIds.indexOf(b.noctisCitySpaceId)})`},
         costly: ${mask((space) => (b as any).spaceCosts(space).megacredits > 0)},
         cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
-        bonus: [${b.spaces.map((space) => `[${known.map((bonus) => space.bonus.filter((s) => s === bonus).length).join(', ')}]`).join(', ')}],
-        next: [${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}],
+        bonus: for_spaces([${b.spaces.map((space) => `[${known.map((bonus) => space.bonus.filter((s) => s === bonus).length).join(', ')}]`).join(', ')}], [0; 6]),
+        next: for_spaces([${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}], 0),
         milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${m.replaceAll(' ', '')}`).join(', ')}],
         awards: [${awardManifest.boards[name].map((a) => `Award::${a.replaceAll(' ', '')}`).join(', ')}],
     }`;
@@ -376,12 +376,12 @@ const extras = rows.map((name) => row(name, () => {
 }, ''));
 const bonuses = BOARDS.map((name) => {
   const {spaces} = GameSetup.newBoard(options(false, name), new SeededRandom(0));
-  return `    [${spaces.map((space) => `&[${space.bonus.map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}],`;
+  return `    for_spaces([${spaces.map((space) => `&[${space.bonus.map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}], &[]),`;
 });
 
 const botData = `// Made by ts/cards.ts from the code of the game. Don't edit it.
 #![cfg_attr(rustfmt, rustfmt_skip)]
-use crate::def::SPACES;
+use crate::def::{SPACES, for_spaces};
 
 pub struct Extra {
     /// The tags in the order of the card. Sums of numbers with many digits depend on it.
