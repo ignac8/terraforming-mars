@@ -569,7 +569,7 @@ pub static ROWS: [[u16; 236]; 4] = [
 ];
 
 /// How many maps this program knows.
-pub const MAPS: usize = if cfg!(feature = "big") { 7 } else { 6 };
+pub const MAPS: usize = if cfg!(feature = "big") { 7 } else { 3 };
 
 pub static BOARDS: [Board; MAPS] = [
     Board {
@@ -632,6 +632,7 @@ pub static BOARDS: [Board; MAPS] = [
             awards: Few::of([Award::Celebrity, Award::Industrialist, Award::DesertSettler, Award::EstateDealer, Award::Benefactor]),
         },
     },
+    #[cfg(feature = "big")]
     Board {
         name: "Utopia Planitia",
         land: 0x5f3e7f77f8efdffc,
@@ -652,6 +653,7 @@ pub static BOARDS: [Board; MAPS] = [
             awards: Few::of([Award::Suburbian, Award::Investor, Award::Botanist, Award::Incorporator, Award::Metropolist]),
         },
     },
+    #[cfg(feature = "big")]
     Board {
         name: "Vastitas Borealis",
         land: 0x7ffe78f1bfbf3ffc,
@@ -672,6 +674,7 @@ pub static BOARDS: [Board; MAPS] = [
             awards: Few::of([Award::Traveller, Award::Landscaper, Award::Highlander, Award::Promoter, Award::Blacksmith]),
         },
     },
+    #[cfg(feature = "big")]
     Board {
         name: "Terra Cimmeria",
         land: 0x21e7ffefffffef38,

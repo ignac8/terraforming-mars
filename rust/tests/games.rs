@@ -3,7 +3,7 @@
 use tm::bot::{Bot, Mind};
 use tm::cards::is_written;
 use tm::data::{BOARDS, PROJECTS};
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, USUAL_MAPS};
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -16,7 +16,7 @@ fn start(number: u32) -> Option<Game> {
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
     // The goals of the map or any others, each at most once, and not always as many
-    let board = number as usize / 4 % if ALL_MAPS { BOARDS.len() } else { USUAL_MAPS };
+    let board = number as usize / 4 % BOARDS.len();
     let mut goals = BOARDS[board].goals;
     if ALL_MAPS && number % 7 > 2 {
         let (mut milestones, mut awards) = (Milestone::ALL.to_vec(), Award::ALL.to_vec());

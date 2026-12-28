@@ -41,8 +41,8 @@ const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat
 const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter'};
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic'};
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
-/** Those of them that only the program with room for larger games has. They come last. */
-const LARGE = [BoardName.AMAZONIS_PLANITIA];
+/** Those of them that only the larger program has. They come last. */
+const LARGE = BOARDS.filter((name) => !BotWords.USUAL_BOARDS.includes(name));
 /** Places in `Board::bonus`. */
 const BONUSES = [SpaceBonus.STEEL, SpaceBonus.TITANIUM, SpaceBonus.PLANT, SpaceBonus.HEAT, SpaceBonus.DRAW_CARD, SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE, SpaceBonus.ENERGY, SpaceBonus.STANDARD_RESOURCE];
 

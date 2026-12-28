@@ -64,13 +64,14 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 `src/common/game/validateNewGameConfig.ts`.
 
 - A new map goes into `BOARDS` in `ts/cards.ts` and `ts/record.ts`. `ts/cards.ts` stops at a bonus that the rules don't know.
-- `ALL_MAPS` in `src/def.rs` says whether a program plays on more than Tharsis, Hellas and Elysium with their own goals. What only the others need asks
-  it first, so that a program without them is as fast as before.
+- There are two programs. The smaller one only has Tharsis, Hellas and Elysium with their own goals, and it refuses all else. `BotWords.program` sends
+  only games to it that it knows. Every option that it doesn't know has to be added there.
+- What only the larger program needs asks `ALL_MAPS` in `src/def.rs` first, so that the smaller one stays as fast as it was.
 - A new option of a game is a word in `BotWords.rules` on the server and in `Named::setup` in `src/words.rs`. The bot refuses a word that it doesn't know.
 - A new milestone or award needs a name in `src/def.rs` and lines in `src/aims.rs` and `src/bot/touch.rs`, where the compiler asks for them.
-- `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals.
-- Amazonis Planitia has more spaces than fit into the usual program, so `BotWords.program` sends its games to the one for larger games, and the proof
-  needs `"big": true`: `npm run bot:prove '{"first": 0, "last": 60, "boards": "Amazonis Planitia", "big": true}'`. Nothing was learned on that map.
+- `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals. Each game goes to the program that
+  the server would choose. With `"big": true` the larger one plays all of them.
+- `cargo test` only tests the smaller program, `cargo test --features big` the larger one.
 
 What the bot thinks a goal is worth was learned with the maps Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned
 about them yet.
@@ -91,7 +92,7 @@ about them yet.
 | `src/site.rs`, `src/told.rs`, `src/recall.rs`, `src/words.rs` | how the server asks and what it is told: only what the seat can see |
 | `src/replay.rs` | follows a recorded game and compares |
 | `wasm` | the interface to JavaScript |
-| `big` | the same sources as a second program with room for larger games, in the same wasm file. It is slower, so games that fit into the other one use that. A text for it begins with a line `big` |
+| `big` | the same sources as a second program with room for larger games, in the same wasm file. It is slower, so it only gets the games that the other one does not know. A text for it begins with a line `big` |
 | `ts` | reads the cards, records games |
 
 How long and how hard bots think is set on the server with `BOT_THINKING`, see `.env.sample`. New values need no new build. The levels that people choose from are in `src/common/bot/BotLevel.ts`. They think less than the server allows, or don't think ahead and misjudge cards: `Mind::misjudging`.

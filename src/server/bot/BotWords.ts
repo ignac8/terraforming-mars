@@ -11,6 +11,8 @@ import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
+import {awardManifest} from '@/server/awards/Awards';
+import {milestoneManifest} from '@/server/milestones/Milestones';
 import {incognitoMask, unmaskColor} from '@/server/incognito/IncognitoMask';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
 import {SelectResource} from '@/server/inputs/SelectResource';
@@ -177,9 +179,17 @@ export class BotWords {
     ].join(' ');
   }
 
-  /** What a question about this game begins with: the Rust bot has a slower program of its own for maps with more spaces, see `rust/big`. */
-  public static program({gameOptions}: IGame): string {
-    return gameOptions.boardName === BoardName.AMAZONIS_PLANITIA ? 'big\n' : '';
+  /** The first line of a question for the larger one of the two programs of the Rust bot, see `rust/big`. */
+  public static readonly BIG = 'big\n';
+  /** The maps that the smaller one knows, with their own milestones and awards. */
+  public static readonly USUAL_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+
+  /** What a question about this game begins with. The larger program is slower, so it only gets what the smaller one doesn't know. */
+  public static program({gameOptions, milestones, awards}: IGame): string {
+    const isUsual = (goals: ReadonlyArray<Named>, {boards}: {boards: Readonly<Record<BoardName, ReadonlyArray<string>>>}) =>
+      goals.length === 5 && goals.every(({name}) => BotWords.USUAL_BOARDS.some((board) => boards[board].includes(name)));
+    const isSmall = BotWords.USUAL_BOARDS.includes(gameOptions.boardName) && isUsual(milestones, milestoneManifest) && isUsual(awards, awardManifest);
+    return isSmall ? '' : BotWords.BIG;
   }
 
   /** A name of a board, milestone or award without spaces and dots, as in `rust/src/def.rs`. */

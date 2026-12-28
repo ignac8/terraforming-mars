@@ -6,9 +6,9 @@
 // Planitia it leaves those that give any resource, for a mine and the tiles after it.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
-// `each`: with `goals`, how many milestones and how many awards a game has, for the larger program. 5 if it isn't there.
+// `each`: with `goals`, how many milestones and how many awards a game has, 5 if it isn't there.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
-// `big`: with the program that has room for larger games.
+// `big`: always with the larger program. Without it each game goes to the one that the server would choose.
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
@@ -69,8 +69,9 @@ const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 3
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
 const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.only);
-/** The first line for that program. */
-const program = settings.big ? 'big\n' : '';
+/** The first line for the program that plays this game, and all of them so far. */
+let program = '';
+const programs = new Set<string>();
 const PROJECTS = names.indexOf('CrediCor');
 const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - PROJECTS;
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
@@ -78,7 +79,7 @@ REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(ca
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
-const boards = settings.boards === undefined ? BOARDS.slice(0, 3) : settings.boards === 'all' ? BOARDS.filter((name) => settings.big || name !== BoardName.AMAZONIS_PLANITIA) : list(settings.boards) as Array<BoardName>;
+const boards = settings.boards === undefined ? BOARDS.slice(0, 3) : settings.boards === 'all' ? BOARDS : list(settings.boards) as Array<BoardName>;
 const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
 const MOST_GENERATIONS = 40;
@@ -758,6 +759,8 @@ function play(number: number) {
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
   game.log = () => {};
+  program = settings.big ? BotWords.BIG : BotWords.program(game);
+  programs.add(program);
   const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
   if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
     throw new Error('wrong options');
@@ -873,7 +876,6 @@ function play(number: number) {
 }
 
 let bot = loadBot();
-const expected = bot.follow(program);
 const seen = new Set<string>();
 const different: Array<string> = [];
 const numbers = settings.numbers ?? Array.from({length: settings.last - settings.first}, (_, i) => settings.first + i);
@@ -905,6 +907,7 @@ for (const number of numbers) {
     }
   }
 }
+const expected = Array.from(new Set(Array.from(programs).flatMap((one) => bot.follow(one))));
 const never = expected.filter((what) => !seen.has(what));
 process.stdout.write([
   ...different,

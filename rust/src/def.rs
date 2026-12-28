@@ -411,11 +411,8 @@ named! {
 
 /// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
 ///
-/// What only the others need asks this first, so that it isn't even there in a program without them. It can follow the switch for the larger program
-/// once the server chooses between the two.
-pub const ALL_MAPS: bool = true;
-/// How many maps in `data::BOARDS` every program knows: the first ones.
-pub const USUAL_MAPS: usize = 3;
+/// What only the others need asks this first, so that it isn't even there in a program without them. `BotWords.program` chooses between the two.
+pub const ALL_MAPS: bool = cfg!(feature = "big");
 
 impl Milestone {
     /// Whether it belongs to Tharsis, Hellas or Elysium.
