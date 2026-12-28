@@ -345,7 +345,8 @@ impl Game {
                         return Ok(Cont::TurnDone);
                     }
                 }
-                if self.awards_count == GOALS {
+                // With fewer awards than that the game would ask for one without any left, but it deals at least five
+                if self.awards_count == GOALS.min(self.goals().awards.len() as u8) {
                     self.players[p].drop_first_action(VITOR);
                 }
                 if self.first_actions(p).next().is_some() {
