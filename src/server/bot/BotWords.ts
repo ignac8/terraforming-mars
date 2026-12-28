@@ -634,7 +634,7 @@ export class BotWords {
         return this.entryAnswer(player, option, inner);
       }
       if (BotWords.isFirstAction(input)) {
-        return response.index === 0 ? 'first' : 'pass';
+        return response.index < player.pendingInitialActions.length ? `first ${response.index}` : 'pass';
       }
       if (BotWords.isFinalGreenery(input)) {
         return inner.type === 'space' ? `space ${BotWords.spaceNumber(inner.spaceId)}` : 'nogreenery';
@@ -681,8 +681,8 @@ export class BotWords {
     return response.type === 'card' ? response.cards.map((name) => ({name})) : [];
   }
 
-  private static paid({megacredits, steel, titanium, heat, plants}: Payment): string {
-    return [megacredits, steel, titanium, heat, plants].join(' ');
+  private static paid({megacredits, steel, titanium, heat, plants, microbes, spireScience}: Payment): string {
+    return [megacredits, steel, titanium, heat, plants, microbes, spireScience].join(' ');
   }
 
   private static space(number: number): InputResponse {
