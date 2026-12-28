@@ -6,6 +6,7 @@ use crate::def::*;
 use crate::jobs::{Question, Reaction, Then};
 use crate::rules::{Budget, around};
 use crate::state::*;
+use crate::turmoil::DELEGATES_EACH;
 
 /// What a player has to have of each resource after paying for the milestone Merchant.
 const MERCHANT: i16 = 2;
@@ -110,6 +111,7 @@ pub(crate) trait Counts {
             Milestone::Sponsor => self.cards(Sort::Dear),
             Milestone::Terran => with_wild(tag::EARTH),
             Milestone::Thawer => me.steps[Parameter::Temperature as usize] as i16,
+            Milestone::Lobbyist => g.turmoil().map_or(0, |government| DELEGATES_EACH as i16 - government.reserve[p] as i16),
         }
     }
 
@@ -155,6 +157,7 @@ pub(crate) trait Counts {
             Award::Collector => me.stock.iter().filter(|&&amount| amount > 0).count() as i16 + g.kinds_stored(p),
             Award::Manufacturer => self.production(STEEL) + self.production(HEAT),
             Award::Visionary => g.len(Zone::Hand, p) as i16,
+            Award::Politician => g.led_parties(p) + g.influence(p),
         }
     }
 }
@@ -218,6 +221,7 @@ impl Milestone {
             Milestone::Tactician | Milestone::Legend | Milestone::Farmer | Milestone::Philantropist | Milestone::Terran | Milestone::Thawer => 5,
             Milestone::Energizer | Milestone::Generalist | Milestone::Smith | Milestone::Metallurgist | Milestone::Merchant => 6,
             Milestone::Builder7 => 7,
+            Milestone::Lobbyist => DELEGATES_EACH as i16,
             Milestone::Builder | Milestone::Diversifier => 8,
             Milestone::Specialist | Milestone::Engineer | Milestone::Tycoon10 => 10,
             Milestone::Fundraiser => 12,

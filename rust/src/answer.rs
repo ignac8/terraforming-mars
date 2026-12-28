@@ -6,6 +6,7 @@ use crate::def::*;
 use crate::jobs::*;
 use crate::rules::{Budget, GOALS};
 use crate::state::*;
+use crate::turmoil::SIDES;
 
 /// What a player can do in a turn.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -273,6 +274,10 @@ impl Game {
             (Ask::Split, &Answer::Split(units)) => {
                 allow(units.iter().map(|&count| count as u16).sum::<u16>() == q.most)?;
                 reply.units = units;
+            }
+            (Ask::Delegate, &Answer::Remove(party, side)) => {
+                reply.tag = party as u8 * SIDES as u8 + side;
+                allow((side as usize) < SIDES && has(q.spaces, reply.tag))?;
             }
             (Ask::Pay, Answer::Pay(paid)) => {
                 allow(paid.microbes == 0 && paid.science == 0)?;

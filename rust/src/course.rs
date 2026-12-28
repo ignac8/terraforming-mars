@@ -3,13 +3,13 @@
 use std::ops::Range;
 
 use crate::cards::code;
-use crate::data::card::{PRESERVATION_PROGRAM, SUITABLE_INFRASTRUCTURE, VITOR};
+use crate::data::card::{PRESERVATION_PROGRAM, PRISTAR, SUITABLE_INFRASTRUCTURE, VITOR};
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
-use crate::rules::{CARD_COST, GOALS};
+use crate::rules::GOALS;
 use crate::state::*;
 
 impl Game {
@@ -92,7 +92,7 @@ impl Game {
 
     pub(crate) fn chose_first_cards(&mut self, p: P, corporation: Card, cards: &CardSet) -> Done {
         let bought = cards.iter().filter(|card| card.is_project()).count();
-        if bought as i16 * CARD_COST > self.def(corporation).start_money as i16 {
+        if bought as i16 * self.def(corporation).card_price as i16 > self.def(corporation).start_money as i16 {
             return Err(Refused::NoMoney);
         }
         if self.setup.preludes > 0 && cards.len() - bought != PRELUDES_EACH {
@@ -147,7 +147,7 @@ impl Game {
             *count += more;
         }
         // Merger comes when the cards in the hand are paid already
-        let bought = if is_first { self.len(Zone::Hand, p) as i16 * CARD_COST } else { 0 };
+        let bought = if is_first { self.len(Zone::Hand, p) as i16 * def.card_price as i16 } else { 0 };
         self.add_stock(p, MONEY, def.start_money as i16);
         self.add_stock(p, MONEY, -bought);
         if def.behavior.is_some() {
@@ -483,6 +483,12 @@ impl Game {
                 player.stock[unit] = player.stock[unit].saturating_add(player.production[unit]);
             }
             player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
+        }
+        if let Some(p) = self.seats().find(|&p| self.has(p, PRISTAR))
+            && !self.players[p].raised_rating
+        {
+            self.add_stock(p, MONEY, 6);
+            self.add_to_card(p, PRISTAR, 1);
         }
         Ok(Cont::Between(0))
     }

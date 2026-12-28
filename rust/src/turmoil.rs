@@ -2,6 +2,7 @@
 
 use crate::cards::code;
 use crate::data::EVENTS;
+use crate::data::card::EVENT_ANALYSTS;
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::Pile;
@@ -73,6 +74,14 @@ impl Turmoil {
     /// What it would be with one more delegate of this side, wherever that comes from.
     pub(crate) fn with_delegate(mut self, side: u8, party: Party, active: u8, players: u8) -> Turmoil {
         self.delegates[party as usize][side as usize] += 1;
+        self.check_leader(party, side, active, players);
+        self.check_dominant();
+        self
+    }
+
+    /// What it would be with one delegate of this side less.
+    pub(crate) fn without_delegate(mut self, side: u8, party: Party, active: u8, players: u8) -> Turmoil {
+        self.delegates[party as usize][side as usize] -= 1;
         self.check_leader(party, side, active, players);
         self.check_dominant();
         self
@@ -238,6 +247,39 @@ impl Game {
         Ok(())
     }
 
+    /// The delegate goes back to its reserve. Another party can become the dominant one.
+    pub(crate) fn remove_delegate(&mut self, party: Party, side: u8) -> Done {
+        self.take_delegate(party, side)?;
+        self.turmoil_mut()?.check_dominant();
+        Ok(())
+    }
+
+    /// A delegate of `new` comes for one of `old`. Nothing in between counts but the leader.
+    pub(crate) fn replace_delegate(&mut self, party: Party, old: u8, new: u8) -> Done {
+        self.take_delegate(party, old)?;
+        self.send_delegate(new, party)
+    }
+
+    fn take_delegate(&mut self, party: Party, side: u8) -> Done {
+        let (active, players) = (self.active, self.setup.players);
+        let government = self.turmoil_mut()?;
+        let count = &mut government.delegates[party as usize][side as usize];
+        *count = count.checked_sub(1).ok_or(Refused::NotAllowed)?;
+        government.reserve[side as usize] += 1;
+        government.check_leader(party, side, active, players);
+        Ok(())
+    }
+
+    /// A delegate from the reserve comes for the chairman, and the rating of the player rises.
+    pub(crate) fn become_chairman(&mut self, p: P) -> Done {
+        let government = self.turmoil_mut()?;
+        let left = &mut government.reserve[p];
+        *left = left.checked_sub(1).ok_or(Refused::NotAllowed)?;
+        government.reserve[government.chairman as usize] += 1;
+        government.chairman = p as u8;
+        self.later(p, Priority::Default, Act::Rating { steps: 1 })
+    }
+
     // Power
 
     pub fn is_chairman(&self, p: P) -> bool {
@@ -250,7 +292,7 @@ impl Game {
     }
 
     pub fn influence(&self, p: P) -> i16 {
-        self.turmoil().map_or(0, |government| government.influence(p))
+        self.turmoil().map_or(0, |government| government.influence(p) + self.has(p, EVENT_ANALYSTS) as i16)
     }
 
     /// The points for the chairman and for the leaders of parties. They count from the moment when Mars is terraformed.

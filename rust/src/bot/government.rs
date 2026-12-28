@@ -4,7 +4,8 @@
 
 use super::view::View;
 use crate::def::*;
-use crate::turmoil::Turmoil;
+use crate::state::*;
+use crate::turmoil::{SIDES, Turmoil};
 
 /// A party leader who may still lose the place before the end, in points.
 const LEADER: f64 = 0.4;
@@ -25,6 +26,16 @@ impl View<'_> {
     /// What a government with one more delegate of the player in this party is worth.
     pub(super) fn party(&self, government: &Turmoil, party: Party) -> f64 {
         self.standing(&government.with_delegate(self.p as u8, party, self.g.active, self.g.setup.players))
+    }
+
+    /// Whose delegate the player likes best to see gone, as a bit of `Ask::Delegate`.
+    pub(super) fn best_delegate_to_remove(&self, offered: Spaces) -> Option<u8> {
+        let government = self.g.turmoil()?;
+        let worth = |bit: u8| {
+            let party = Party::ALL[bit as usize / SIDES];
+            self.standing(&government.without_delegate(bit % SIDES as u8, party, self.g.active, self.g.setup.players))
+        };
+        bits(offered).max_by(|&a, &b| worth(a).total_cmp(&worth(b)))
     }
 
     fn standing(&self, government: &Turmoil) -> f64 {

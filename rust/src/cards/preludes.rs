@@ -420,7 +420,7 @@ fn aquifer_spaces(g: &Game, p: P) -> Spaces {
         return 0; // They are paid before what the ocean brings
     }
     let oceans = |space: u8| (g.board().next[space as usize] & g.oceans).count_ones() as i16;
-    let enough = |&space: &u8| money + 2 * oceans(space) >= AQUIFER_COST + reds;
+    let enough = |&space: &u8| money + g.ocean_bonus(p) * oceans(space) >= AQUIFER_COST + reds;
     bits(g.spaces_for(p, Place::Ocean, None)).filter(enough).fold(0, |sum, space| sum | 1 << space)
 }
 

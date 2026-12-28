@@ -8,7 +8,7 @@ use crate::data::card::ECOLOGY_EXPERTS;
 use crate::data::{DEFS, ROWS};
 use crate::def::*;
 use crate::jobs::{Question, Reply, Step};
-use crate::rules::Budget;
+use crate::rules::{Budget, CARD_COST};
 use crate::state::*;
 
 mod actions;
@@ -16,6 +16,7 @@ mod attacks;
 mod preludes;
 mod tags;
 mod tiles;
+mod turmoil;
 mod various;
 
 /// A question that a card asks when its turn comes, or nothing.
@@ -109,6 +110,7 @@ pub(crate) struct Listeners {
     pub points: CardSet,
     pub easier: CardSet,
     pub store: CardSet,
+    pub card_price: CardSet,
 }
 
 /// What goals and the bot count of the played cards. None of it are events.
@@ -173,7 +175,7 @@ struct Tables {
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     let mut codes = [Code::NONE; ROWS[0].len()];
     let mut written = CardSet::EMPTY;
-    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS, preludes::CARDS].concat() {
+    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS, preludes::CARDS, turmoil::CARDS].concat() {
         assert!(!written.has(card), "{} is written twice", DEFS[card.0 as usize].name);
         written.add(card);
         codes[card.0 as usize] = code;
@@ -194,6 +196,7 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
         points: all(&|_, def| !matches!(def.points, Points::None)),
         easier: all(&|_, def| def.easier.is_some()),
         store: all(&|_, def| def.store.is_some()),
+        card_price: all(&|_, def| def.card_price as i16 != CARD_COST),
     };
     Tables { codes, written, listeners }
 });

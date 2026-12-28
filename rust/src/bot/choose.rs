@@ -19,9 +19,9 @@ use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::random::simple_payment;
-use crate::rules::{Budget, CARD_COST, ON_CARD_VALUE};
+use crate::rules::{Budget, ON_CARD_VALUE};
 use crate::state::*;
-use crate::turmoil::{DELEGATE_COST, POLICY_COST};
+use crate::turmoil::{DELEGATE_COST, POLICY_COST, SIDES};
 
 /// Hired Raiders and Sabotage word an option as the victim times this plus the resource.
 const UNITS: usize = 6;
@@ -337,7 +337,7 @@ impl<'a> Bot<'a> {
     fn weigh_corporation(&mut self, view: &View, before: &Before, corporation: Card) -> (f64, CardSet) {
         let (g, w) = (view.g, view.w);
         let def = g.def(corporation);
-        let price = CARD_COST as f64;
+        let price = def.card_price as f64;
         let worth = with(view, before, corporation, |worth_of| {
             let cards = g.cards(Zone::Drafted, view.p).map(|card| (card, worth_of(card) - w.dear_buy * price - w.buy_margin));
             cards.filter(|one| one.1 > 0.0).collect()
@@ -616,6 +616,10 @@ impl<'a> Bot<'a> {
                 bills.max_by(|a, b| score(a).total_cmp(&score(b))).ok_or(NoAnswer::Nothing)?.0
             }
             Ask::Project => self.best_project(view, q.projects).ok_or(NoAnswer::Nothing)?.1,
+            Ask::Delegate => {
+                let bit = view.best_delegate_to_remove(q.spaces).ok_or(NoAnswer::Nothing)?;
+                Answer::Remove(Party::ALL[bit as usize / SIDES], bit % SIDES as u8)
+            }
             Ask::Split => {
                 let stock = &view.now().stock;
                 let best = (MONEY..=HEAT).max_by(|&a, &b| stock[a].total_cmp(&stock[b])).unwrap_or(MONEY);
@@ -754,6 +758,7 @@ impl<'a> Bot<'a> {
                     (worth + front, 0)
                 }
                 (MARS_UNIVERSITY | FLOODING | HIRED_RAIDERS | SABOTAGE, _) => (0.0, 0),
+                (RECRUITMENT, _) => (g.turmoil().map_or(0.0, |government| view.party(government, Party::ALL[tag as usize])), 0),
                 (card, _) => return option_of_prelude(view, q, choice).ok_or(NoAnswer::NoRule(card)),
             },
             Reaction::Gain(count) => (count as f64 * p.stock[tag as usize], 0),
@@ -861,7 +866,7 @@ impl<'a> Bot<'a> {
 
     fn buy(&mut self, view: &View, cards: &[Card], most: u16) -> Vec<(Card, f64)> {
         let (g, w, me, p) = (view.g, view.w, view.me(), view.now());
-        let price = CARD_COST as f64;
+        let price = g.card_price(view.p) as f64;
         let hand = view.hand();
         let useful = hand.iter().filter(|&&card| view.potential(card) > 2.0).count() as f64;
         let owned = me.stock[MONEY] as f64;

@@ -178,6 +178,11 @@
   "canClaim": "5f2a9b94",
   "getScore": "143f5c1b"
  },
+ "Lobbyist": {
+  "threshold": "7",
+  "canClaim": "5f2a9b94",
+  "getScore": "36fa414f"
+ },
  "Merchant": {
   "quantity": "2",
   "canClaim": "b8d7fe65",
@@ -334,5 +339,8 @@
  },
  "Collector": {
   "getScore": "4a89bdc8"
+ },
+ "Politician": {
+  "getScore": "ea691c21"
  }
 }

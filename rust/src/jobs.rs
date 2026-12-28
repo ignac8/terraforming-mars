@@ -409,6 +409,8 @@ pub enum Ask {
     Project,
     /// Resources of any kinds, `most` together.
     Split,
+    /// A delegate of some side in some party: `spaces` has a bit for each, `turmoil::SIDES` in a row for each party.
+    Delegate,
 }
 
 /// What to do with the answer.
@@ -576,6 +578,8 @@ pub enum Answer {
     Policy,
     /// A delegate to this party.
     Delegate(Party),
+    /// The delegate of this side in this party.
+    Remove(Party, u8),
     EndTurn,
     // Also `Waiting::FirstAction`
     Pass,

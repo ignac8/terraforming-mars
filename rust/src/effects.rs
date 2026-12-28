@@ -5,7 +5,6 @@ use crate::data::STANDARD_PROJECTS;
 use crate::data::card::{PSYCHROPHILES, SPIRE, TERRAFORMING_DEAL};
 use crate::def::*;
 use crate::jobs::*;
-use crate::rules::CARD_COST;
 use crate::state::*;
 
 impl Game {
@@ -204,7 +203,7 @@ impl Game {
             self.gain_space(p, space)?;
         }
         if gains {
-            self.add_stock(p, MONEY, 2 * (board.next[space as usize] & self.oceans).count_ones() as i16);
+            self.add_stock(p, MONEY, self.ocean_bonus(p) * (board.next[space as usize] & self.oceans).count_ones() as i16);
         }
         if self.is_policy(Party::MarsFirst) {
             self.add_stock(p, STEEL, 1);
@@ -456,7 +455,14 @@ impl Game {
         }
         if let Some(tr) = &b.tr {
             let steps = self.count_for(p, card, tr, false);
-            self.raise_rating(p, steps)?;
+            if steps < 0 {
+                self.players[p].rating += steps;
+            } else {
+                self.raise_rating(p, steps)?;
+            }
+        }
+        if b.delegates > 0 {
+            self.defer(p, Act::Delegates { count: b.delegates })?;
         }
         if let Some(count) = &b.add_here
             && part.which != Which::Again
@@ -546,7 +552,7 @@ impl Game {
     pub(crate) fn choose(&self, p: P, drawn: Drawn, keep: u8, pay: bool, reaction: Reaction) -> Question {
         let mut most = if keep == 0 { drawn.len() } else { keep as usize } as i16;
         if pay {
-            most = most.min(self.spendable_money(p) / CARD_COST);
+            most = most.min(self.spendable_money(p) / self.card_price(p));
         }
         Question::cards(drawn.iter().collect(), if pay { 0 } else { keep as usize }, most as usize, reaction)
     }
@@ -801,7 +807,7 @@ impl Game {
     fn chosen(&mut self, p: P, drawn: Drawn, pay: bool, cards: &CardSet) -> Done {
         let chosen: u8 = drawn.iter().enumerate().filter(|&(_, card)| cards.has(card)).fold(0, |sum, (i, _)| sum | 1 << i);
         if pay && chosen != 0 {
-            let amount = chosen.count_ones() as u8 * CARD_COST as u8;
+            let amount = chosen.count_ones() as u8 * self.card_price(p) as u8;
             return self.defer(p, Act::Pay { amount, steel: false, titanium: false, then: Then::Keep(drawn, chosen) });
         }
         self.keep(p, &drawn, chosen);

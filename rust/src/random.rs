@@ -6,8 +6,9 @@ use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
-use crate::rules::{Budget, CARD_COST, ON_CARD_VALUE};
+use crate::rules::{Budget, ON_CARD_VALUE};
 use crate::state::*;
+use crate::turmoil::SIDES;
 
 fn one_of(rng: &mut Rng, set: Spaces) -> u8 {
     let at = rng.below(set.count_ones() as usize);
@@ -93,7 +94,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
             let corporations = g.corporations(p);
             let written: CardSet = corporations.iter().copied().filter(|&card| crate::cards::is_written(card)).collect();
             let corporation = if written.is_empty() { corporations[0] } else { one_card(rng, &written) };
-            let most = (g.def(corporation).start_money as i16 / CARD_COST).min(10) as usize;
+            let most = (g.def(corporation).start_money as i16 / g.def(corporation).card_price as i16).min(10) as usize;
             let count = rng.below(most + 1);
             let mut cards = some_cards(rng, g.cards(Zone::Drafted, p).collect(), count);
             some_cards(rng, g.cards(Zone::Preludes, p).filter(|&card| crate::cards::is_written(card)).collect(), PRELUDES_EACH)
@@ -133,6 +134,10 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                 }
                 Ask::Play => play_one(g, p, rng, &q.cards),
                 Ask::Project => do_one_project(g, p, rng, q.projects),
+                Ask::Delegate => {
+                    let bit = one_of(rng, q.spaces);
+                    Answer::Remove(Party::ALL[bit as usize / SIDES], bit % SIDES as u8)
+                }
                 Ask::Split => {
                     let mut units = [0; 6];
                     (0..q.most).for_each(|_| units[rng.below(6)] += 1);

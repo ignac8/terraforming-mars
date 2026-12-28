@@ -239,6 +239,16 @@ impl Game {
             }
     }
 
+    /// What the player pays for each card they buy. With two corporations both change it.
+    pub fn card_price(&self, p: P) -> i16 {
+        CARD_COST + self.listening(p, &listeners().card_price).map(|card| self.def(card).card_price as i16 - CARD_COST).sum::<i16>()
+    }
+
+    /// M€ for each ocean beside a tile that the player places.
+    pub fn ocean_bonus(&self, p: P) -> i16 {
+        if self.has(p, LAKEFRONT_RESORTS) { 3 } else { 2 }
+    }
+
     pub fn milestone_cost(&self, p: P) -> i16 {
         if self.has(p, NIRGAL_ENTERPRISES) || self.has(p, NIRGAL_ENTERPRISES_TOURNAMENT) { 0 } else { MILESTONE_COST }
     }
@@ -437,6 +447,9 @@ impl Game {
             Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
             Needs::Rating => self.players[p].rating,
+            Needs::Party(party) => self.turmoil().map_or(0, |government| (government.ruling == party || government.delegates[party as usize][p] >= 2) as i16),
+            Needs::PartyLeaders => self.led_parties(p),
+            Needs::Chairman => self.is_chairman(p) as i16,
             Needs::Stored(store) => {
                 self.listening(p, &listeners().store).filter(|&card| self.def(card).store == Some(store)).map(|card| self.stored(p, card) as i16).sum()
             }
@@ -575,6 +588,9 @@ impl Game {
         if let Some((unit, count)) = b.decrease_any
             && self.who_can_lose_production(unit, count) == 0
         {
+            return false;
+        }
+        if b.delegates > 0 && self.turmoil().is_none_or(|government| government.reserve[p] < b.delegates) {
             return false;
         }
         if let Some(place) = b.city

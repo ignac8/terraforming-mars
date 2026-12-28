@@ -184,6 +184,29 @@
   "bespokeCanPlay": "534872e6",
   "bespokePlay": "cca73f60"
  },
+ "Banned Delegate": {
+  "bespokePlay": "52a1a4bb",
+  "log": "b897aed5"
+ },
+ "Cultural Metropolis": {
+  "bespokeCanPlay": "6cad86bb",
+  "bespokePlay": "e419ee56"
+ },
+ "GMO Contract": {
+  "onNonCardTagAdded": "63b7d6fc",
+  "onCardPlayed": "2069456c"
+ },
+ "Recruitment": {
+  "bespokeCanPlay": "95506eaf",
+  "bespokePlay": "82659425"
+ },
+ "Red Tourism Wave": {
+  "bespokePlay": "5a9b5265"
+ },
+ "Vote Of No Confidence": {
+  "bespokeCanPlay": "5d73e7ae",
+  "bespokePlay": "c674cbb7"
+ },
  "Aquifer Turbines": {
   "availableSpaces": "276298fc",
   "megacreditsFromCards": "ab5d1b10",
@@ -357,6 +380,19 @@
  "Spire": {
   "initialAction": "dd41fe58",
   "onCardPlayed": "6e7832b2"
+ },
+ "Lakefront Resorts": {
+  "bespokePlay": "138b1691",
+  "onDiscard": "7252ab69",
+  "gainsFromTilePlacement": "2d972969",
+  "onTilePlaced": "50e63deb"
+ },
+ "Pristar": {
+  "onProductionPhase": "d86d8929"
+ },
+ "Septem Tribus": {
+  "canAct": "357f5e71",
+  "action": "6c0e96a0"
  },
  "Sagitta Frontier Services:tournament": {
   "onCardPlayed": "267d545b",

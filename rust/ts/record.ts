@@ -44,6 +44,7 @@ import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
+import {SelectDelegate} from '@/server/inputs/SelectDelegate';
 import {SelectParty} from '@/server/inputs/SelectParty';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
@@ -271,6 +272,13 @@ function choicesOf(game: any, player: any, option: PlayerInput): Array<string> {
   return option instanceof SelectResource ? option.include.map(() => 'o') : [option instanceof SelectOption ? 'o' : questionOf(game, player, option, true)];
 }
 
+/** The questions of Banned Delegate, one for each party. */
+function aboutDelegates(input: PlayerInput): Array<SelectDelegate> | undefined {
+  const all = input instanceof OrOptions ? input.options : [input];
+  return all[0] instanceof SelectDelegate ? all as Array<SelectDelegate> : undefined;
+}
+const partyOf = (input: any): number => PARTIES.indexOf(input.title.data[0].value);
+
 /** A question in the words that src/replay.rs uses too. */
 function questionOf(game: any, player: any, input: PlayerInput, inside = false): string {
   if (game.inTurmoil && !inside) {
@@ -278,6 +286,11 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
   }
   if (input instanceof GainResources) {
     return `split ${input.count}`;
+  }
+  const delegates = aboutDelegates(input);
+  if (delegates !== undefined) {
+    const sides = (one: any) => one.players.map((player: any) => player === 'NEUTRAL' ? 'n' : game.players.indexOf(player)).sort();
+    return `delegates ${delegates.flatMap((one) => sides(one).map((side: any) => `${partyOf(one)}:${side}`)).join(',')}`;
   }
   if (input instanceof SelectInitialCards) {
     const {corp, project, prelude} = input.inputs as any as {[key: string]: SelectCard<any>};
@@ -378,6 +391,11 @@ function answerOf(game: any, player: any, input: PlayerInput, response: any): st
   if (input instanceof SelectInitialCards) {
     const [corporation, ...others] = response.responses;
     return `start ${id(corporation.cards[0])} ${others.flatMap((one: any) => one.cards.map(id)).join(',')}`;
+  }
+  const delegates = aboutDelegates(input);
+  if (delegates !== undefined) {
+    const [one, inner] = response.type === 'or' ? [delegates[response.index], response.response] : [delegates[0], response];
+    return `remove ${partyOf(one)} ${inner.player === 'NEUTRAL' ? 'n' : game.players.findIndex((p: any) => p.color === inner.player)}`;
   }
   if (isMenu(input)) {
     const option = (input as OrOptions).options[response.index];
@@ -574,6 +592,10 @@ class RandomPlayer {
     }
     if (input instanceof AndOptions) {
       return {type: 'and', responses: input.options.map((option) => this.answer(option))};
+    }
+    if (input instanceof SelectDelegate) {
+      const delegate = dice.one(input.players as Array<any>);
+      return {type: 'delegate', player: delegate === 'NEUTRAL' ? delegate : delegate.color};
     }
     if (input instanceof SelectParty) {
       // Everybody has a party that they like best, so that there are leaders with several delegates

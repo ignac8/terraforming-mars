@@ -109,6 +109,8 @@ pub fn of_milestone(milestone: Milestone) -> Touch {
         // Resources of the player and on cards, and who raised a parameter
         Milestone::Briber | Milestone::Merchant | Milestone::Trader | Milestone::Farmer | Milestone::Hydrologist | Milestone::Thawer => 0,
         Milestone::Pioneer => 0,
+        // Delegates
+        Milestone::Lobbyist => 0,
     }
 }
 
@@ -139,7 +141,7 @@ pub fn of_award(award: Award) -> Touch {
         Award::Administrator => UNTAGGED,
         Award::Forecaster => DEMANDING,
         Award::Promoter => EVENT,
-        // Resources on cards, and cards in the hand
-        Award::Excentric | Award::AZoologist | Award::Collector | Award::Visionary => 0,
+        // Resources on cards, cards in the hand and delegates
+        Award::Excentric | Award::AZoologist | Award::Collector | Award::Visionary | Award::Politician => 0,
     }
 }

@@ -12,6 +12,7 @@ import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectCardToPlay} from '@/server/inputs/SelectCardToPlay';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
+import {SelectDelegate} from '@/server/inputs/SelectDelegate';
 import {SelectParty} from '@/server/inputs/SelectParty';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
@@ -147,6 +148,10 @@ export function fallbackAnswer(input: PlayerInput, player: IPlayer): InputRespon
   }
   if (input instanceof SelectPlayer) {
     return {type: 'player', player: pickOne(input.players).color};
+  }
+  if (input instanceof SelectDelegate) {
+    const delegate = pickOne(input.players);
+    return {type: 'delegate', player: delegate === 'NEUTRAL' ? 'NEUTRAL' : delegate.color};
   }
   if (input instanceof SelectParty) {
     return {type: 'party', partyName: pickOne(input.parties)};

@@ -528,6 +528,23 @@ const MIND: Mind = Mind {
         [0.0, 0.0], // Research Coordination
         [0.0, 0.0], // Lava Tube Settlement
         [0.0, 0.0], // Psychrophiles
+        [0.0, 0.0], // Aerial Lenses
+        [0.0, 0.0], // Banned Delegate
+        [0.0, 0.0], // Cultural Metropolis
+        [0.0, 0.0], // Diaspora Movement
+        [0.0, 0.0], // Event Analysts
+        [0.0, 0.0], // GMO Contract
+        [0.0, 0.0], // Martian Media Center
+        [0.0, 0.0], // Parliament Hall
+        [0.0, 0.0], // PR Office
+        [0.0, 0.0], // Political Alliance
+        [0.0, 0.0], // Public Celebrations
+        [0.0, 0.0], // Recruitment
+        [0.0, 0.0], // Red Tourism Wave
+        [0.0, 0.0], // Sponsored Mohole
+        [0.0, 0.0], // Supported Research
+        [0.0, 0.0], // Wildlife Dome
+        [0.0, 0.0], // Vote Of No Confidence
     ],
     corps: [
         5.042, // CrediCor
@@ -552,6 +569,11 @@ const MIND: Mind = Mind {
         0.0, // Sagitta Frontier Services
         0.0, // EcoTec
         0.0, // Spire
+        0.0, // Lakefront Resorts
+        0.0, // Pristar
+        0.0, // TerraLabs Research
+        0.0, // Utopia Invest
+        0.0, // Septem Tribus
         25.739, // Inventrix:tournament
         -4.9, // Sagitta Frontier Services:tournament
         -38.722, // PhoboLog:tournament
@@ -947,6 +969,23 @@ const DRAFT: [[f64; 3]; PROJECTS] = [
     [0.0, 0.0, 0.0], // Research Coordination
     [0.0, 0.0, 0.0], // Lava Tube Settlement
     [0.0, 0.0, 0.0], // Psychrophiles
+    [0.0, 0.0, 0.0], // Aerial Lenses
+    [0.0, 0.0, 0.0], // Banned Delegate
+    [0.0, 0.0, 0.0], // Cultural Metropolis
+    [0.0, 0.0, 0.0], // Diaspora Movement
+    [0.0, 0.0, 0.0], // Event Analysts
+    [0.0, 0.0, 0.0], // GMO Contract
+    [0.0, 0.0, 0.0], // Martian Media Center
+    [0.0, 0.0, 0.0], // Parliament Hall
+    [0.0, 0.0, 0.0], // PR Office
+    [0.0, 0.0, 0.0], // Political Alliance
+    [0.0, 0.0, 0.0], // Public Celebrations
+    [0.0, 0.0, 0.0], // Recruitment
+    [0.0, 0.0, 0.0], // Red Tourism Wave
+    [0.0, 0.0, 0.0], // Sponsored Mohole
+    [0.0, 0.0, 0.0], // Supported Research
+    [0.0, 0.0, 0.0], // Wildlife Dome
+    [0.0, 0.0, 0.0], // Vote Of No Confidence
 ];
 
 /// `Mind::draft` for games of 2.
@@ -1166,6 +1205,23 @@ const DUEL_DRAFT: [[f64; 3]; PROJECTS] = [
     [0.0, 0.0, 0.0], // Research Coordination
     [0.0, 0.0, 0.0], // Lava Tube Settlement
     [0.0, 0.0, 0.0], // Psychrophiles
+    [0.0, 0.0, 0.0], // Aerial Lenses
+    [0.0, 0.0, 0.0], // Banned Delegate
+    [0.0, 0.0, 0.0], // Cultural Metropolis
+    [0.0, 0.0, 0.0], // Diaspora Movement
+    [0.0, 0.0, 0.0], // Event Analysts
+    [0.0, 0.0, 0.0], // GMO Contract
+    [0.0, 0.0, 0.0], // Martian Media Center
+    [0.0, 0.0, 0.0], // Parliament Hall
+    [0.0, 0.0, 0.0], // PR Office
+    [0.0, 0.0, 0.0], // Political Alliance
+    [0.0, 0.0, 0.0], // Public Celebrations
+    [0.0, 0.0, 0.0], // Recruitment
+    [0.0, 0.0, 0.0], // Red Tourism Wave
+    [0.0, 0.0, 0.0], // Sponsored Mohole
+    [0.0, 0.0, 0.0], // Supported Research
+    [0.0, 0.0, 0.0], // Wildlife Dome
+    [0.0, 0.0, 0.0], // Vote Of No Confidence
 ];
 
 /// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.

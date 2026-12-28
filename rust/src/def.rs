@@ -124,6 +124,7 @@ pub enum Store {
     Asteroid,
     Floater,
     Director,
+    Preservation,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -298,6 +299,8 @@ pub struct Behavior {
     pub greenery_discount: u8,
     /// So many of one resource that the player chooses.
     pub any_resource: u8,
+    /// So many delegates to one party.
+    pub delegates: u8,
 }
 
 impl Behavior {
@@ -326,6 +329,7 @@ impl Behavior {
         draw: None,
         greenery_discount: 0,
         any_resource: 0,
+        delegates: 0,
     };
 }
 
@@ -339,6 +343,11 @@ pub enum Needs {
     Rating,
     /// On all cards of the player together.
     Stored(Store),
+    /// The party rules, or two delegates of the player are there.
+    Party(Party),
+    /// How many parties the player leads.
+    PartyLeaders,
+    Chairman,
 }
 
 /// Makes requirements for the levels of parameters easier.
@@ -397,6 +406,8 @@ pub struct Def {
     pub easier: Option<Easier>,
     pub reserved_heat: u8,
     pub start_money: u8,
+    /// What the player of a corporation pays for each card they buy.
+    pub card_price: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
     pub coded: bool,
     /// What the game checks before it is played, where that isn't what `behavior` raises.
@@ -422,6 +433,7 @@ impl Def {
         easier: None,
         reserved_heat: 0,
         start_money: 0,
+        card_price: 3,
         coded: false,
         raises: None,
         shows_points: false,
@@ -469,6 +481,7 @@ named! {
     Planetologist Architect Coastguard CForester Fundraiser
     Briber Builder7 Hydrologist Landshaper Legend4 Merchant Metallurgist Philantropist
     Producer Spacefarer Sponsor Tactician4 Terraformer29 Terran Thawer Tycoon10
+    Lobbyist
 }
 
 named! {
@@ -481,6 +494,7 @@ named! {
     Traveller Landscaper Highlander Promoter Blacksmith
     Electrician Founder Mogul AZoologist Forecaster
     Administrator Biologist Collector Manufacturer Visionary
+    Politician
 }
 
 /// The most milestones and the most awards of a game. It is 5 of each, and one more with Venus. Only three of each can be claimed and funded.

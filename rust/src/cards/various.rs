@@ -228,7 +228,7 @@ fn unmi(g: &mut Game, p: P, step: Step, _: &Reply) -> Asks {
 }
 
 /// When a gain from something that `by` did takes place.
-fn trigger(owner: P, by: P) -> Priority {
+pub(super) fn trigger(owner: P, by: P) -> Priority {
     if owner == by { Priority::Gain } else { Priority::OpponentTrigger }
 }
 

@@ -15,6 +15,7 @@ import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
+import {SelectDelegate} from '@/server/inputs/SelectDelegate';
 import {SelectParty} from '@/server/inputs/SelectParty';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
@@ -414,6 +415,10 @@ export class BotWords {
     if (BotWords.isFinalGreenery(input)) {
       return `last ${this.simple(player, input.options[0]).replace('space ', '')}`;
     }
+    const removable = BotWords.removable(player.game, input);
+    if (removable !== undefined) {
+      return `delegates ${removable.map((one) => `${one.party}:${one.side}`).join(',')}`;
+    }
     if (input instanceof OrOptions) {
       return `or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
     }
@@ -454,6 +459,26 @@ export class BotWords {
       return option.parties.map(() => 'o');
     }
     return option instanceof SelectResource ? option.include.map(() => 'o') : [option instanceof SelectOption ? 'o' : this.simple(player, option)];
+  }
+
+  /**
+   * The delegates that a question offers to remove, each with its party by its place and its side: a seat or `n`.
+   *
+   * Undefined when the question is about something else. `index`: which option of the question it belongs to.
+   */
+  private static removable(game: IGame, input: PlayerInput): ReadonlyArray<{party: number, side: string, index: number, delegate: Delegate}> | undefined {
+    const options = input instanceof OrOptions ? input.options : [input];
+    if (!(options[0] instanceof SelectDelegate)) {
+      return undefined;
+    }
+    return options.flatMap((option, index) => {
+      if (!(option instanceof SelectDelegate) || typeof option.title === 'string') {
+        return unknown(option);
+      }
+      const party = PARTIES.indexOf(option.title.data[0].value as PartyName);
+      const offered = [...game.players, 'NEUTRAL' as const].filter((one) => option.players.includes(one));
+      return offered.map((delegate) => ({party, side: delegate === 'NEUTRAL' ? 'n' : String(game.players.indexOf(delegate)), index, delegate}));
+    });
   }
 
   /** The two parts of a question about a resource and an amount of it or a card for it. */
@@ -578,6 +603,11 @@ export class BotWords {
         {type: 'or', index: 0, response: BotWords.space(numbers[0])} :
         {type: 'or', index: 1, response: {type: 'option'}};
     }
+    const removed = BotWords.removable(game, input)?.find((one) => one.party === numbers[0] && one.side === rest[1]);
+    if (removed !== undefined) {
+      const response = {type: 'delegate', player: removed.delegate === 'NEUTRAL' ? 'NEUTRAL' : removed.delegate.color} as const;
+      return input instanceof OrOptions ? {type: 'or', index: removed.index, response} : response;
+    }
     if (input instanceof OrOptions) {
       let which = numbers[0];
       for (const [index, option] of input.options.entries()) {
@@ -667,6 +697,14 @@ export class BotWords {
     if (input instanceof SelectInitialCards && response.type === 'initialCards') {
       const [corporation, cards] = response.responses.map((one) => this.sortedIds(BotWords.named(one)));
       return `start ${corporation} ${cards}`;
+    }
+    const removed = response.type === 'or' ? response.response : response;
+    if (removed.type === 'delegate') {
+      const {game} = player;
+      const color = removed.player === 'NEUTRAL' ? undefined : unmaskColor(removed.player, incognitoMask(game, player.id));
+      const index = response.type === 'or' ? response.index : 0;
+      const found = BotWords.removable(game, input)?.find((one) => one.index === index && (one.delegate === 'NEUTRAL' ? undefined : one.delegate.color) === color);
+      return found === undefined ? unknown(input) : `remove ${found.party} ${found.side}`;
     }
     if (input instanceof OrOptions && response.type === 'or') {
       const option = input.options[response.index];

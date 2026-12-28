@@ -11,7 +11,7 @@ pub struct Extra {
 }
 
 /// By the rows of `data::DEFS`.
-pub static EXTRAS: [Extra; 377] = [
+pub static EXTRAS: [Extra; 399] = [
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology
     Extra { tags: &[6], play: &[], action: &[] }, // Adapted Lichen
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems
@@ -227,6 +227,23 @@ pub static EXTRAS: [Extra; 377] = [
     Extra { tags: &[10], play: &[], action: &[] }, // Research Coordination
     Extra { tags: &[0, 9], play: &[], action: &[] }, // Lava Tube Settlement
     Extra { tags: &[7], play: &[], action: &[] }, // Psychrophiles
+    Extra { tags: &[], play: &[], action: &[] }, // Aerial Lenses
+    Extra { tags: &[], play: &[], action: &[] }, // Banned Delegate
+    Extra { tags: &[9, 0], play: &[], action: &[] }, // Cultural Metropolis
+    Extra { tags: &[5], play: &[], action: &[] }, // Diaspora Movement
+    Extra { tags: &[2], play: &[], action: &[] }, // Event Analysts
+    Extra { tags: &[7, 2], play: &[], action: &[] }, // GMO Contract
+    Extra { tags: &[0], play: &[], action: &[] }, // Martian Media Center
+    Extra { tags: &[0], play: &[], action: &[] }, // Parliament Hall
+    Extra { tags: &[4], play: &[], action: &[] }, // PR Office
+    Extra { tags: &[], play: &[], action: &[] }, // Political Alliance
+    Extra { tags: &[], play: &[], action: &[] }, // Public Celebrations
+    Extra { tags: &[], play: &[], action: &[] }, // Recruitment
+    Extra { tags: &[4], play: &[], action: &[] }, // Red Tourism Wave
+    Extra { tags: &[0], play: &[], action: &[] }, // Sponsored Mohole
+    Extra { tags: &[2], play: &[], action: &[] }, // Supported Research
+    Extra { tags: &[8, 6, 0], play: &[], action: &[] }, // Wildlife Dome
+    Extra { tags: &[], play: &[], action: &[] }, // Vote Of No Confidence
     Extra { tags: &[4], play: &[], action: &[] }, // Allied Bank
     Extra { tags: &[6], play: &[], action: &[] }, // Biosphere Support
     Extra { tags: &[3], play: &[], action: &[] }, // Aquifer Turbines
@@ -308,6 +325,11 @@ pub static EXTRAS: [Extra; 377] = [
     Extra { tags: &[], play: &[], action: &[] }, // Sagitta Frontier Services
     Extra { tags: &[7, 6], play: &[], action: &[] }, // EcoTec
     Extra { tags: &[9, 4], play: &[], action: &[] }, // Spire
+    Extra { tags: &[0], play: &[], action: &[] }, // Lakefront Resorts
+    Extra { tags: &[], play: &[], action: &[] }, // Pristar
+    Extra { tags: &[2, 4], play: &[], action: &[] }, // TerraLabs Research
+    Extra { tags: &[0], play: &[], action: &[(10, 1.0), (11, 1.0), (12, 1.0), (13, 1.0), (14, 1.0), (15, 1.0)] }, // Utopia Invest
+    Extra { tags: &[10], play: &[], action: &[] }, // Septem Tribus
     Extra { tags: &[0, 2], play: &[], action: &[] }, // Inventrix:tournament
     Extra { tags: &[6, 0], play: &[], action: &[] }, // Sagitta Frontier Services:tournament
     Extra { tags: &[1], play: &[], action: &[] }, // PhoboLog:tournament

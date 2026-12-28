@@ -7,7 +7,7 @@ use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
 use crate::state::*;
-use crate::turmoil::{NEUTRAL, NOBODY};
+use crate::turmoil::{NEUTRAL, NOBODY, SIDES};
 
 pub(crate) fn join<T: std::fmt::Display>(items: impl IntoIterator<Item = T>, between: &str) -> String {
     let mut text = String::new();
@@ -148,11 +148,6 @@ impl Game {
     /// their numbers. A seat isn't told which events are still in the deck.
     fn describe_government(&self, seat: Option<P>) -> Vec<(&'static str, String)> {
         let Some(government) = self.turmoil() else { return Vec::new() };
-        let side = |side: u8| match side {
-            NEUTRAL => "n".to_string(),
-            NOBODY => "-".to_string(),
-            seat => seat.to_string(),
-        };
         let counts = |counts: &[u8; PLAYERS + 1]| join(self.seats().chain([NEUTRAL as usize]).map(|side| counts[side]), ",");
         let seats = |set: u8| join(self.seats().map(|p| set >> p & 1), "");
         let event = |event: Event| if event == Event::NONE { "-".to_string() } else { event.0.to_string() };
@@ -233,6 +228,10 @@ impl Game {
                     Ask::Play => format!("play={}", self.prices(p, &q.cards, &q.cards)),
                     Ask::Project => format!("project={}", self.project_prices(p, q.projects)),
                     Ask::Split => format!("split {}", q.most),
+                    Ask::Delegate => {
+                        let delegate = |bit: u8| format!("{}:{}", bit as usize / SIDES, side(bit % SIDES as u8));
+                        format!("delegates {}", join(bits(q.spaces).map(delegate), ","))
+                    }
                 };
                 format!("{of_event}{text}")
             }
@@ -389,6 +388,7 @@ pub fn describe_answer(answer: &Answer) -> String {
         Answer::Greenery(space) => format!("greenery {space}"),
         Answer::Heat => "heat".into(),
         Answer::Policy => "policy".into(),
+        Answer::Remove(party, of) => format!("remove {} {}", *party as u8, side(*of)),
         Answer::Action(card) => format!("action {}", card.0),
         Answer::Play(card, payment) => format!("play {} {}", card.0, paid(payment)),
         Answer::Milestone(which) => format!("claim {which}"),
@@ -410,6 +410,15 @@ pub fn describe_answer(answer: &Answer) -> String {
     }
 }
 
+/// A side of the government: a seat, `n` for the neutral delegates or `-` for nobody.
+fn side(side: u8) -> String {
+    match side {
+        NEUTRAL => "n".into(),
+        NOBODY => "-".into(),
+        seat => seat.to_string(),
+    }
+}
+
 /// Reads an answer.
 pub fn parse_answer(text: &str) -> Option<Answer> {
     let (kind, rest) = text.split_once(' ').unwrap_or((text, ""));
@@ -426,6 +435,11 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "greenery" => Answer::Greenery(small(0)?),
         "heat" => Answer::Heat,
         "policy" => Answer::Policy,
+        "remove" => {
+            let (party, of) = rest.split_once(' ')?;
+            let of = if of == "n" { NEUTRAL } else { of.parse().ok()? };
+            Answer::Remove(*Party::ALL.get(party.parse::<usize>().ok()?)?, of)
+        }
         "action" => Answer::Action(Card(at(0)?)),
         "play" => Answer::Play(Card(at(0)?), payment(1)?),
         "delegate" => Answer::Delegate(*Party::ALL.get(at(0)? as usize)?),
