@@ -15,6 +15,7 @@ import {SelectCard} from '@/server/inputs/SelectCard';
 import {SerializedGame} from '@/server/SerializedGame';
 import {GameLoader} from '@/server/database/GameLoader';
 import {clearReplayCache} from '@/server/replay/ReplayService';
+import {loadSandboxGame} from '@/server/replay/sandbox';
 import {stateHash} from '@/server/rewind/stateHash';
 import {MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
 import {BoardName} from '@/common/boards/BoardName';
@@ -188,6 +189,21 @@ describe('MoveAnalyzer', () => {
     expect((await analyse(newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)))).status).eq('done');
   });
 
+  for (const recorded of ['before it was loaded', 'after it was loaded'] as const) {
+    it(`knows the state of games from when all bots had one level, recorded ${recorded}`, async () => {
+      const {saveId, player} = action;
+      const old = save(saveId);
+      Object.assign(old.gameOptions, {botLevel: 5});
+      const bot = old.players.find(({id}) => id !== player.id);
+      Object.assign(bot ?? {}, {isBot: true});
+      const loaded = loadSandboxGame(old).serialize();
+      expect(loaded.players.map(({botLevel}) => botLevel)).includes(5);
+      const [first] = save(saveId + 1).inputs ?? [];
+      first.stateHash = stateHash(recorded === 'before it was loaded' ? old : loaded);
+      expect((await analyse(newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)))).status).eq('done');
+    });
+  }
+
   it('says nothing about a state that is not the recorded one', async () => {
     console.warn = () => {};
     save(action.saveId).players[0].megaCredits++;
@@ -254,6 +270,17 @@ describe('MoveAnalyzer', () => {
     Reflect.deleteProperty(botRunner, 'isThinking');
     expect(waited).eq(2);
     expect(bot.thoughts).has.length(3);
+  });
+
+  it('can be asked again after bots of running games took all the time', async () => {
+    let isBusy = true;
+    Object.defineProperty(botRunner, 'isThinking', {configurable: true, get: () => isBusy});
+    const analyzer = new MoveAnalyzer(new Thinking('work=1000'), new FakeBot(quick, ...PASS_IS_BETTER), () => true, -1);
+    const refused = await analyse(analyzer);
+    isBusy = false;
+    const reply = await analyse(analyzer);
+    Reflect.deleteProperty(botRunner, 'isThinking');
+    expect([refused.status, reply.status]).deep.eq(['busy', 'done']);
   });
 
   it('refuses a game that has not ended', async () => {

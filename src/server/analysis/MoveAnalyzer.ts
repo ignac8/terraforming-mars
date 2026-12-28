@@ -15,7 +15,7 @@ import {Database} from '@/server/database/Database';
 import {GameLoader} from '@/server/database/GameLoader';
 import {IGame} from '@/server/IGame';
 import {isFinished} from '@/server/replay/ReplayService';
-import {AnsweredQuestion, SeatWalk} from './SeatWalk';
+import {AnsweredQuestion, Busy, SeatWalk} from './SeatWalk';
 
 const THREADS = 2;
 /** Fewer threads than those of a bot in a game need more time for the same work. */
@@ -67,7 +67,8 @@ export class MoveAnalyzer {
   constructor(
     public thinking = new Thinking(process.env.BOT_THINKING ?? ''),
     public rustBot: Pick<RustBot, 'answer' | 'stop'> = new RustBot(THREADS, undefined, undefined, () => {}),
-    private readonly isOn: () => boolean = () => process.env.MOVE_ANALYSIS !== 'off') {
+    private readonly isOn: () => boolean = () => process.env.MOVE_ANALYSIS !== 'off',
+    private readonly giveUpMs = GIVE_UP_MS) {
     botRunner.onThinking = () => this.makeWay();
   }
 
@@ -106,6 +107,10 @@ export class MoveAnalyzer {
     }
     const reply = this.replies.get(key);
     if (reply !== undefined) {
+      if (reply.status === 'busy') {
+        // Told once. Who asks after that starts it again
+        this.replies.delete(key);
+      }
       return reply;
     }
     if (stored.length + this.jobs.filter((job) => job.game.id === game.id).length >= MOST_FOR_A_GAME) {
@@ -194,7 +199,7 @@ export class MoveAnalyzer {
   }
 
   private async analyse({game, request}: Job): Promise<MoveAnalysisReply> {
-    this.until = Date.now() + GIVE_UP_MS;
+    this.until = Date.now() + this.giveUpMs;
     const analyses: Array<MoveAnalysis> = [];
     try {
       const isThere = await this.walk(game, request).visit(request.saveId, async (question) => {
@@ -209,6 +214,9 @@ export class MoveAnalyzer {
       }
       return {status: 'done', analyses};
     } catch (e) {
+      if (e instanceof Busy) {
+        return {status: 'busy', reason: 'Computer players in running games need all the time now. Try again later.'};
+      }
       console.warn(`analysis: nothing to tell about save ${request.saveId} of ${game.id}`, e);
       return {status: 'cannot', reason: CANNOT_TELL};
     }
@@ -272,7 +280,7 @@ export class MoveAnalyzer {
     for (;;) {
       while (botRunner.isThinking) {
         if (Date.now() > this.until) {
-          throw new Error('bots of running games take all the time');
+          throw new Busy('bots of running games take all the time');
         }
         await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
       }
