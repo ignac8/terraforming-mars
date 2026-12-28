@@ -6,6 +6,7 @@
 // Planitia it leaves those that give any resource, for a mine and the tiles after it.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
+// `each`: with `goals`, how many milestones and how many awards a game has. 5 if it isn't there.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `big`: with the program that has room for larger games.
 // `only`: "coded" stands for all cards with effects that are code.
@@ -63,7 +64,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, big?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, big?: boolean};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -738,8 +739,9 @@ function play(number: number) {
     options.randomMA = RandomMAOptionType.MANUAL;
     const always = typeof settings.goals === 'string' ? list(settings.goals) : [];
     const deal = <T extends string>(names: ReadonlyArray<T>): Array<T> => {
-      const first = dice.some(names.filter((name) => always.includes(name)), 5);
-      return [...first, ...dice.some(names.filter((name) => !first.includes(name)), 5 - first.length)];
+      const each = settings.each ?? 5;
+      const first = dice.some(names.filter((name) => always.includes(name)), each);
+      return [...first, ...dice.some(names.filter((name) => !first.includes(name)), each - first.length)];
     };
     options.customMA = {milestones: deal(known(milestoneNames, milestoneManifest)), awards: deal(known(awardNames, awardManifest))};
   }

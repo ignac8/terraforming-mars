@@ -409,14 +409,51 @@ named! {
     Administrator Biologist Visionary
 }
 
-/// How many milestones and how many awards a game has. Only three of each can be claimed and funded.
-pub const GOALS_EACH: usize = 5;
+/// The most milestones and the most awards of a game. It is 5 of each, and one more with Venus. Only three of each can be claimed and funded.
+///
+/// The program for smaller games has no room for the sixth, since each place takes time.
+pub const MOST_GOALS: usize = if cfg!(feature = "big") { 6 } else { 5 };
+
+/// The milestones or the awards of a game, from 1 to `MOST_GOALS`. It is read as a slice.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Few<T> {
+    /// Beyond `count` the first one again.
+    all: [T; MOST_GOALS],
+    count: u8,
+}
+
+impl<T: Copy> Few<T> {
+    /// It doesn't compile with too many of them, nor with none.
+    pub const fn of<const COUNT: usize>(goals: [T; COUNT]) -> Few<T> {
+        const { assert!(COUNT > 0 && COUNT <= MOST_GOALS) };
+        let mut all = [goals[0]; MOST_GOALS];
+        let mut place = 0;
+        while place < COUNT {
+            all[place] = goals[place];
+            place += 1;
+        }
+        Few { all, count: COUNT as u8 }
+    }
+
+    pub fn from_slice(goals: &[T]) -> Option<Few<T>> {
+        let mut all = [*goals.first()?; MOST_GOALS];
+        all.get_mut(..goals.len())?.copy_from_slice(goals);
+        Some(Few { all, count: goals.len() as u8 })
+    }
+}
+
+impl<T> std::ops::Deref for Few<T> {
+    type Target = [T];
+    fn deref(&self) -> &[T] {
+        &self.all[..self.count as usize]
+    }
+}
 
 /// The milestones and awards of a game: those of its map, or random ones.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct GoalSet {
-    pub milestones: [Milestone; GOALS_EACH],
-    pub awards: [Award; GOALS_EACH],
+    pub milestones: Few<Milestone>,
+    pub awards: Few<Award>,
 }
 
 /// How many spaces a map can have. Those of a smaller one come first.
