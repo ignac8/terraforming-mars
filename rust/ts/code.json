@@ -22,7 +22,7 @@
   "action": "16f7ec74"
  },
  "Flooding": {
-  "bespokePlay": "f3f83c71"
+  "bespokePlay": "edd7ccff"
  },
  "Herbivores": {
   "onTilePlaced": "d2208736"
@@ -109,7 +109,7 @@
   "bespokePlay": "eb000aec"
  },
  "Hired Raiders": {
-  "bespokePlay": "8c5466d9"
+  "bespokePlay": "bae06143"
  },
  "Indentured Workers": {
   "getCardDiscount": "e99600d6"
@@ -162,7 +162,7 @@
  },
  "Sabotage": {
   "title": "e2deea8c",
-  "bespokePlay": "4dd215fc"
+  "bespokePlay": "8d538cb4"
  },
  "Standard Technology": {
   "onStandardProject": "bc393f51"
@@ -177,7 +177,7 @@
   "onNonCardTagAdded": "32c90c9c"
  },
  "Virus": {
-  "bespokePlay": "9dba5e55"
+  "bespokePlay": "24516434"
  },
  "CrediCor": {
   "effect": "4beaa6d3",
@@ -198,7 +198,7 @@
  },
  "Tharsis Republic": {
   "onTilePlaced": "3fbd21e7",
-  "bespokePlay": "1ac35cbb"
+  "bespokePlay": "133dc13a"
  },
  "ThorGate": {
   "getStandardProjectDiscount": "8507d48a"
