@@ -38,7 +38,16 @@ export type WholeGameSummary = {
   /** Moves that the computer player can't judge. */
   unread: number,
   /** The moves with the clearest leads of another one, the largest first. */
-  differences: ReadonlyArray<{saveId: number, analyses: ReadonlyArray<MoveAnalysis>}>,
+  differences: ReadonlyArray<Difference>,
+};
+
+export type Difference = {
+  saveId: number,
+  analyses: ReadonlyArray<MoveAnalysis>,
+  /** The place of the clearest one in `analyses`. */
+  clearest: number,
+  /** At how many other moves of the same generation the computer player would have done the same, also clearly better. They aren't listed. */
+  more: number,
 };
 
 export type WholeGameReply =

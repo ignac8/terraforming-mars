@@ -125,5 +125,6 @@
   "The computer player is still going through another game. Try again later.": "Gracz komputerowy przegląda jeszcze inną grę. Spróbuj ponownie później.",
   "Looked at ${0} of ${1} moves.": "Sprawdzone ruchy: ${0} z ${1}.",
   "Go on with the other moves": "Przejdź przez pozostałe ruchy",
-  "The computer player had to stop, because games that are being played need all the time. What it has done is kept, and asking again goes on from there.": "Sprawdzanie zostało przerwane, bo trwające gry potrzebują całego czasu. Dotychczasowe wyniki są zachowane, a ponowne kliknięcie zaczyna od tego miejsca."
+  "The computer player had to stop, because games that are being played need all the time. What it has done is kept, and asking again goes on from there.": "Sprawdzanie zostało przerwane, bo trwające gry potrzebują całego czasu. Dotychczasowe wyniki są zachowane, a ponowne kliknięcie zaczyna od tego miejsca.",
+  "Also at other moves of this generation: ${0}.": "Także przy innych ruchach w tym pokoleniu: ${0}."
 }

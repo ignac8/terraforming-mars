@@ -192,7 +192,7 @@ export class MoveAnalyzer {
   }
 
   private static async stored(game: IGame, color: Color, asker?: ParticipantId): Promise<WholeGame> {
-    const wholeGame = new WholeGame(game, color, await SeatWalk.saveIds(game, color), asker);
+    const wholeGame = new WholeGame(game, color, await SeatWalk.generations(game, color), asker);
     const stored = await Database.getInstance().getMoveAnalyses(game.id).catch(() => []);
     stored.filter((one) => one.color === color).forEach(({saveId, analyses}) => wholeGame.add(saveId, analyses));
     return wholeGame;
