@@ -427,15 +427,15 @@ describe('ApiCreateGame', () => {
   });
 
   it('seats the bots of the clone, not those of its source', async () => {
-    const [source, , player2] = testGame(2, {botLevel: 3});
+    const [source, , player2] = testGame(2);
     player2.isBot = true;
+    player2.botLevel = 3;
     storeCloneSource(source);
 
-    const game = await createGame({...newGameConfigForTest(), players: [...PERSON_AND_BOT].reverse(), clonedGamedId: source.id, botLevel: 1}, source);
-
-    expect(game.gameOptions.botLevel).eq(1);
+    const game = await createGame({...newGameConfigForTest(), players: [{...PERSON_AND_BOT[1], botLevel: 1}, PERSON_AND_BOT[0]], clonedGamedId: source.id}, source);
 
     expect(game.players.map((player) => player.isBot)).deep.eq([true, false]);
+    expect(game.players.map((player) => player.botLevel)).deep.eq([1, undefined]);
   });
 
   for (const run of [
@@ -936,25 +936,35 @@ describe('ApiCreateGame', () => {
   }
 
   for (const run of [
-    {players: PERSON_AND_BOT, botLevel: 2, expected: 2},
-    {players: PERSON_AND_BOT, botLevel: undefined, expected: HARDEST_BOT_LEVEL},
-    {players: TWO_PLAYERS, botLevel: 2, expected: undefined},
+    {seats: [2, 5], botLevel: undefined, expected: [2, 5]},
+    {seats: [undefined, undefined], botLevel: undefined, expected: [HARDEST_BOT_LEVEL, HARDEST_BOT_LEVEL]},
+    // An older page sends one level for all
+    {seats: [undefined, undefined], botLevel: 3, expected: [3, 3]},
+    {seats: [undefined, 5], botLevel: 3, expected: [3, 5]},
   ]) {
-    it('level of the bots ' + JSON.stringify(run), async () => {
-      const game = await createGame({...newGameConfigForTest(), players: run.players, botLevel: run.botLevel});
+    it('levels of the bots ' + JSON.stringify(run), async () => {
+      const players = [
+        {...PERSON_AND_BOT[0], botLevel: 1},
+        {...PERSON_AND_BOT[1], botLevel: run.seats[0]},
+        {...FIFTH_BOT, name: 'c', botLevel: run.seats[1]},
+      ];
+      const game = await createGame({...newGameConfigForTest(), players, botLevel: run.botLevel});
 
-      expect(game.gameOptions.botLevel).eq(run.expected);
-      const line = game.gameLog.filter(({message}) => message === 'Level of the computer players: ${0}. ${1}').map(({data}) => data.map(({value}) => value));
-      expect(line).deep.eq(run.expected === undefined ? [] : [[String(run.expected), BOT_LEVELS[run.expected - 1].name]]);
+      expect(game.players.map((player) => player.botLevel)).deep.eq([undefined, ...run.expected]);
+      const lines = game.gameLog.filter(({message}) => message === 'Level of ${0}: ${1}. ${2}').map(({data}) => data.map(({value}) => value));
+      expect(lines).deep.eq(run.expected.map((level, i) => [['blue', 'black'][i], String(level), BOT_LEVELS[level - 1].name]));
     });
   }
 
   for (const botLevel of [0, BOT_LEVELS.length + 1, 1.5, '3', null]) {
-    it('rejects the level of bots ' + JSON.stringify(botLevel), async () => {
-      await postConfig({...newGameConfigForTest(), players: PERSON_AND_BOT, botLevel});
-      expect(res.statusCode).eq(statusCode.badRequest);
-      expect(res.content).contains('The level of computer players must be from 1 to');
-    });
+    for (const seat of ['one bot', 'all bots']) {
+      it(`rejects the level of ${seat} ${JSON.stringify(botLevel)}`, async () => {
+        const [person, bot] = PERSON_AND_BOT;
+        await postConfig({...newGameConfigForTest(), ...(seat === 'one bot' ? {players: [person, {...bot, botLevel}]} : {players: PERSON_AND_BOT, botLevel})});
+        expect(res.statusCode).eq(statusCode.badRequest);
+        expect(res.content).contains('The level of computer players must be from 1 to');
+      });
+    }
   }
 
   it('login required, refuses a creator who is not logged in', async () => {

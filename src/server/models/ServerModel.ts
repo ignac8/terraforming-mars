@@ -597,13 +597,16 @@ export class Server {
 
   public static getGameOptionsAsModel(game: IGame): GameOptionsModel {
     const options = game.gameOptions;
-    const bots = game.players.filter((player) => player.isBot).length;
+    const bots = game.players.filter((player) => player.isBot);
     return {
       altVenusBoard: options.altVenusBoard,
       aresExtremeVariant: options.aresExtremeVariant,
       boardName: options.boardName,
-      bots: bots || undefined,
-      botLevel: bots > 0 ? options.botLevel ?? HARDEST_BOT_LEVEL : undefined,
+      bots: bots.length || undefined,
+      // By name, since the order of seats is not for everybody who sees an incognito game
+      botLevels: bots.length === 0 ? undefined : bots
+        .map(({name, botLevel}) => ({name, level: botLevel ?? HARDEST_BOT_LEVEL}))
+        .sort((a, b) => a.name.localeCompare(b.name)),
       bannedCards: options.bannedCards,
       cardRebalance: options.cardRebalance,
       draftVariant: options.draftVariant,

@@ -59,10 +59,9 @@
         <div v-if="gameOptions.preludeDraftVariant">Prelude</div>
       </li>
 
-      <li v-if="gameOptions.bots !== undefined">
+      <li v-if="gameOptions.botLevels !== undefined">
         <div class="setup-item" v-i18n>Computer players:</div>
-        <div class="game-config generic">{{ gameOptions.bots }}</div>
-        <div v-if="botLevel !== undefined" class="game-config generic" :title="$t(botLevel.description)" data-test="bot-level">{{ gameOptions.botLevel }}. {{ $t(botLevel.name) }}</div>
+        <div v-for="({name, level}, i) in gameOptions.botLevels" :key="i" class="game-config generic" :title="$t(BOT_LEVELS[level - 1].description)" data-test="bot-level">{{ translateComputerMark(name) }}: {{ level }}. {{ $t(BOT_LEVELS[level - 1].name) }}</div>
       </li>
 
       <li v-if="gameOptions.escapeVelocity !== undefined">
@@ -107,6 +106,7 @@ import {boardNameToString} from '@/common/boards/BoardName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {translateTextWithParams} from '@/client/directives/i18n';
 import {proposalUrl, RULEBOOK_URLS} from '@/client/utils/WikiLinks';
+import {translateComputerMark} from '@/client/utils/incognitoNames';
 import {gameSetupBoardClass} from '@/client/utils/boardColorClass';
 
 export default defineComponent({
@@ -153,14 +153,15 @@ export default defineComponent({
           ev.bonusSectionsPerAction.toString(),
         ]);
     },
-    /** How well the computer players play, if there are any. */
-    botLevel(): typeof BOT_LEVELS[number] | undefined {
-      const {botLevel} = this.gameOptions;
-      return botLevel === undefined ? undefined : BOT_LEVELS[botLevel - 1];
+    BOT_LEVELS(): typeof BOT_LEVELS {
+      return BOT_LEVELS;
     },
     RandomMAOptionType(): typeof RandomMAOptionType {
       return RandomMAOptionType;
     },
+  },
+  methods: {
+    translateComputerMark,
   },
 });
 

@@ -86,14 +86,14 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   firstIndex: 1,
   playersCount: 1,
   players: [
-    {name: 'You', color: 'red', beginner: false, handicap: 0, first: false},
-    {name: '', color: 'green', beginner: false, handicap: 0, first: false},
-    {name: '', color: 'yellow', beginner: false, handicap: 0, first: false},
-    {name: '', color: 'blue', beginner: false, handicap: 0, first: false},
-    {name: '', color: 'black', beginner: false, handicap: 0, first: false},
-    {name: '', color: 'purple', beginner: false, handicap: 0, first: false},
-    {name: '', color: 'orange', beginner: false, handicap: 0, first: false},
-    {name: '', color: 'pink', beginner: false, handicap: 0, first: false},
+    {name: 'You', color: 'red', beginner: false, handicap: 0, first: false, botLevel: HARDEST_BOT_LEVEL},
+    {name: '', color: 'green', beginner: false, handicap: 0, first: false, botLevel: HARDEST_BOT_LEVEL},
+    {name: '', color: 'yellow', beginner: false, handicap: 0, first: false, botLevel: HARDEST_BOT_LEVEL},
+    {name: '', color: 'blue', beginner: false, handicap: 0, first: false, botLevel: HARDEST_BOT_LEVEL},
+    {name: '', color: 'black', beginner: false, handicap: 0, first: false, botLevel: HARDEST_BOT_LEVEL},
+    {name: '', color: 'purple', beginner: false, handicap: 0, first: false, botLevel: HARDEST_BOT_LEVEL},
+    {name: '', color: 'orange', beginner: false, handicap: 0, first: false, botLevel: HARDEST_BOT_LEVEL},
+    {name: '', color: 'pink', beginner: false, handicap: 0, first: false, botLevel: HARDEST_BOT_LEVEL},
   ],
   expansions: {
     corpera: true,
@@ -135,7 +135,6 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   bannedCards: [],
   includedCards: [],
   boards: [BoardName.THARSIS],
-  botLevel: HARDEST_BOT_LEVEL,
   cardRebalance: 0,
   seed: 0.40189423667985547,
   seededGame: false,
@@ -344,14 +343,28 @@ describe('JSONProcessor', () => {
     expect(model).deep.eq({...TEMPLATE_EXPECTED, showVP: 'all'});
   });
 
-  it('has the usual level of the computer players instead of one that there is not', () => {
-    const model = defaultCreateGameModel();
-    const processor = new JSONProcessor(model);
-    processor.applyJSON({...TEMPLATE_INPUT, botLevel: 100});
+  for (const run of [
+    {botLevel: undefined, seats: [2, 5], expected: [2, 5], warnings: []},
+    // Settings from before each computer player had a level
+    {botLevel: 3, seats: [undefined, undefined], expected: [3, 3], warnings: []},
+    {botLevel: undefined, seats: [undefined, undefined], expected: [HARDEST_BOT_LEVEL, HARDEST_BOT_LEVEL], warnings: []},
+    {botLevel: 100, seats: [undefined, 2], expected: [HARDEST_BOT_LEVEL, 2], warnings: ['Unknown level of the computer players: 100']},
+    {botLevel: 3, seats: [2, 100], expected: [2, 3], warnings: ['Unknown level of the computer players: 100']},
+  ]) {
+    it('levels of the computer players ' + JSON.stringify(run), () => {
+      const model = defaultCreateGameModel();
+      const processor = new JSONProcessor(model);
+      const input: JSONObject = JSON.parse(JSON.stringify({
+        ...TEMPLATE_INPUT,
+        botLevel: run.botLevel,
+        players: run.seats.map((botLevel, i) => ({name: '', color: ['red', 'blue'][i], beginner: false, handicap: 0, first: false, bot: true, botLevel})),
+      }));
+      processor.applyJSON(input);
 
-    expect(processor.warnings).deep.eq(['Unknown level of the computer players: 100']);
-    expect(model.botLevel).eq(HARDEST_BOT_LEVEL);
-  });
+      expect(processor.warnings).deep.eq(run.warnings);
+      expect(model.players.slice(0, 2).map((player) => player.botLevel)).deep.eq(run.expected);
+    });
+  }
 
   it('rejects an unknown showVP', () => {
     const processor = new JSONProcessor(defaultCreateGameModel());

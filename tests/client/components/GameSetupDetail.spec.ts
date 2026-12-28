@@ -36,11 +36,14 @@ describe('GameSetupDetail', () => {
     });
   }
 
-  it('shows how many computer players there are and how well they play', () => {
+  it('shows how well each computer player plays', () => {
     const wrapper = shallowMount(GameSetupDetail, {
       ...globalConfig,
-      props: {gameMode: 'multiplayer', gameOptions: fakeGameOptionsModel({bots: 2, botLevel: 4}), lastSoloGeneration: 14},
+      props: {gameMode: 'multiplayer', gameOptions: fakeGameOptionsModel({bots: 2, botLevels: [{name: 'Blue (computer)', level: 4}, {name: 'Red (computer)', level: 1}]}), lastSoloGeneration: 14},
     });
-    expect(wrapper.find('[data-test=bot-level]').text()).eq('4. ' + BOT_LEVELS[3].name);
+    expect(wrapper.findAll('[data-test=bot-level]').map((one) => one.text())).deep.eq([
+      'Blue (computer): 4. ' + BOT_LEVELS[3].name,
+      'Red (computer): 1. ' + BOT_LEVELS[0].name,
+    ]);
   });
 });

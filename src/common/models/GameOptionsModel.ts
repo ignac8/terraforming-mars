@@ -16,8 +16,8 @@ export type GameOptionsModel = {
   boardName: BoardName,
   /** How many players are bots. Absent when there are none. */
   bots?: number,
-  /** How well they play. Absent when there are none. */
-  botLevel?: BotLevel,
+  /** How well each of them plays, by name. Absent when there are none. */
+  botLevels?: ReadonlyArray<{name: string, level: BotLevel}>,
   bannedCards: ReadonlyArray<CardName>;
   cardRebalance: CardRebalance,
   expansions: Expansions,

@@ -1,5 +1,6 @@
 import {PlayerId, Password} from '../common/Types';
 import {CardName} from '../common/cards/CardName';
+import {BotLevel} from '@/common/bot/BotLevel';
 import {Color} from '../common/Color';
 import {SerializedCard} from './SerializedCard';
 import {SerializedTimer} from '../common/SerializedTimer';
@@ -88,6 +89,8 @@ export interface SerializedPlayer extends DeprecatedFields{
   password?: Password;
   /** Absent for a person. */
   isBot?: boolean;
+  /** Absent for a person, and for a bot from before each had its own: `Game.deserialize` gives it the level of its game. */
+  botLevel?: BotLevel;
   /** Absent for a person, and for a bot until its first answer. */
   botMemory?: string;
   warmongerCards: number;

@@ -472,19 +472,9 @@
               <h4 v-i18n>Players</h4>
               <p v-if="validationErrors.botsCannotPlay !== ''" class="create-game-bots-problem" data-test="bots-problem">{{ $t(validationErrors.botsCannotPlay) }}</p>
               <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-note" data-test="bots-have-to-learn" v-i18n>The game has been updated. Computer players do not know everything new yet and may play badly in places.</p>
-              <template v-if="hasBots">
-                <div class="create-game-subsection-label" v-i18n>Level of the computer players</div>
-                <div class="create-game-option-note" v-i18n="[String(BOT_LEVELS.length)]">1 is the easiest and ${0} the hardest.</div>
-                <div class="create-game-bot-levels">
-                  <div v-for="(level, i) in BOT_LEVELS" :key="i">
-                    <input type="radio" name="botLevel" v-model="botLevel" :value="i + 1" :id="`botLevel-${i + 1}-radio`">
-                    <label class="label-showVP" :for="`botLevel-${i + 1}-radio`" :title="$t(level.description)">
-                      <span>{{ i + 1 }}. {{ $t(level.name) }}</span>
-                    </label>
-                  </div>
-                </div>
-                <div class="create-game-option-note" data-test="bot-level-description">{{ $t(BOT_LEVELS[botLevel - 1].description) }}</div>
-              </template>
+              <div v-if="hasBots" class="create-game-option-note" data-test="bot-levels-note">
+                <span v-i18n>Level of the computer players</span>: <span v-i18n="[String(HARDEST_BOT_LEVEL)]">1 is the easiest and ${0} the hardest.</span>
+              </div>
             </div>
             <div class="container">
               <div class="columns">
@@ -509,6 +499,11 @@
                           <input type="checkbox" v-model="newPlayer.bot" data-test="bot">
                           <i class="form-icon"></i> <span v-i18n>Computer player</span>
                         </label>
+                        <BotLevelSelect
+                          v-if="playersCount > 1 && newPlayer.bot"
+                          v-model="newPlayer.botLevel"
+                          :levels="botLevels"
+                          @set-all="setBotLevels" />
 
                         <!-- <template v-if="beginnerOption"> -->
                         <label v-if="isBeginnerToggleEnabled && !newPlayer.bot" class="form-switch form-inline create-game-beginner-option-label">
@@ -633,10 +628,11 @@ import * as constants from '@/common/constants';
 import {defineComponent, nextTick} from 'vue';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {CardName} from '@/common/cards/CardName';
-import {BOT_LEVELS} from '@/common/bot/BotLevel';
+import {BotLevel, HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {CardRebalance} from '@/common/cards/CardRebalance';
 import CeosFilter from '@/client/components/create/CeosFilter.vue';
 import {BoardName} from '@/common/boards/BoardName';
+import BotLevelSelect from '@/client/components/create/BotLevelSelect.vue';
 import BoardSelector from '@/client/components/create/BoardSelector.vue';
 import CorporationsFilter from '@/client/components/create/CorporationsFilter.vue';
 import PreludesFilter from '@/client/components/create/PreludesFilter.vue';
@@ -727,6 +723,7 @@ export default defineComponent({
     CeosFilter,
     ColoniesFilter,
     BoardSelector,
+    BotLevelSelect,
     GoalButton,
     CorporationsFilter,
     PreludesFilter,
@@ -895,7 +892,6 @@ export default defineComponent({
         bannedCards: this.bannedCards,
         includedCards: this.includedCards,
         boards: this.boards,
-        botLevel: this.botLevel,
         cardRebalance: this.cardRebalance,
         seed: this.seed,
         solarPhaseOption: this.solarPhaseOption,
@@ -948,9 +944,6 @@ export default defineComponent({
     CARD_REBALANCE_OPTIONS(): typeof CARD_REBALANCE_OPTIONS {
       return CARD_REBALANCE_OPTIONS;
     },
-    BOT_LEVELS(): typeof BOT_LEVELS {
-      return BOT_LEVELS;
-    },
     typedRefs(): Refs {
       return this.$refs as Refs;
     },
@@ -973,6 +966,13 @@ export default defineComponent({
     },
     tournamentBoards(): Array<BoardName> {
       return [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+    },
+    HARDEST_BOT_LEVEL(): typeof HARDEST_BOT_LEVEL {
+      return HARDEST_BOT_LEVEL;
+    },
+    /** The levels that the computer players have now. */
+    botLevels(): ReadonlyArray<BotLevel | undefined> {
+      return this.getPlayers.filter((player) => player.bot).map((player) => player.botLevel);
     },
     hasBots(): boolean {
       return this.getPlayers.some((player) => player.bot);
@@ -998,6 +998,11 @@ export default defineComponent({
     },
   },
   methods: {
+    setBotLevels(level: BotLevel): void {
+      for (const player of this.getPlayers.filter((player) => player.bot)) {
+        player.botLevel = level;
+      }
+    },
     applyTournamentLocks(): void {
       this.allOfficialExpansions = false;
       this.expansions.corpera = true;

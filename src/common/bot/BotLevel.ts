@@ -1,4 +1,4 @@
-/** How well the computer players of a game play: a place in `BOT_LEVELS`, from 1. */
+/** How well a computer player plays: a place in `BOT_LEVELS`, from 1. */
 export type BotLevel = number;
 
 type Level = {
@@ -34,7 +34,7 @@ export const BOT_LEVELS: ReadonlyArray<Level> = [
   {name: 'All Worked Out', description: 'Thinks ahead as hard as it can, sometimes for several seconds.', play: {}},
 ];
 
-/** The level of games that don't say one, such as all from before there were levels. */
+/** The level of bots that have none of their own, such as all from before there were levels. */
 export const HARDEST_BOT_LEVEL: BotLevel = BOT_LEVELS.length;
 
 export function isBotLevel(val: unknown): val is BotLevel {
