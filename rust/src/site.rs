@@ -6,7 +6,7 @@ use crate::def::Card;
 use crate::jobs::Waiting;
 use crate::state::*;
 use crate::told::Told;
-use crate::words::describe_answer;
+use crate::words::{describe_answer, parse_answer};
 
 /// The answer to `question`, in a second line what the seat remembers for the next one, and in further lines what the site has in another way,
 /// so that the bot does without it. With `why=1` the last lines are `ahead::why::describe`. Or why there is no answer.
@@ -60,6 +60,12 @@ fn read_plan(text: &str) -> Result<Plan, String> {
     let settings = text.strip_prefix("plan").ok_or("no plan")?;
     for setting in settings.split_whitespace() {
         let (name, value) = setting.split_once('=').ok_or(format!("{setting} isn't NAME=VALUE"))?;
+        if name == "given" {
+            // In the words of an answer, with : for the spaces
+            let answer = parse_answer(&value.replace(':', " ")).ok_or(format!("{value} isn't an answer"))?;
+            *plan.given.iter_mut().find(|place| place.is_none()).ok_or("too many answers are given")? = Some(answer);
+            continue;
+        }
         let number: f64 = value.parse().ok().filter(|number: &f64| (0.0..=1e9).contains(number)).ok_or(format!("{name} can't be {value}"))?;
         match name {
             "work" => plan.work = number as usize,

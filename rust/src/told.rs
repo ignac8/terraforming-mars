@@ -15,7 +15,7 @@ use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::rules::MAX_OCEANS;
 use crate::state::*;
-use crate::words::{numbers, parse_answer};
+use crate::words::{Named, numbers, parse_answer};
 
 /// A question to the seat, with what it saw at that moment.
 #[derive(Default, Debug)]
@@ -68,7 +68,10 @@ impl<'a> Told<'a> {
         for line in text.lines() {
             let (kind, rest) = line.split_once(' ').unwrap_or((line, ""));
             let Some(told) = &mut told else {
-                told = Some(Told::setup(rest).filter(|_| kind == "setup").ok_or("no setup")?);
+                if kind != "setup" {
+                    return Err("no setup".into());
+                }
+                told = Some(Told::setup(rest)?);
                 continue;
             };
             match kind {
@@ -94,25 +97,21 @@ impl<'a> Told<'a> {
             .ok_or("nothing asked".into())
     }
 
-    fn setup(text: &str) -> Option<Told<'a>> {
-        let (rules, rest) = text.split_once(" seat ")?;
-        let (seat, rest) = rest.split_once(" bots ")?;
-        let (bots, banned) = rest.split_once(" banned ")?;
-        let &[players, board, rebalance, tournament, draft, initial_draft, corporations] = &numbers::<u8>(rules)[..] else { return None };
-        let (tournament, draft, initial_draft) = (tournament == 1, draft == 1, initial_draft == 1);
-        let setup = Setup { players, board, first: 0, rebalance, tournament, draft, initial_draft, corporations };
-        let seat = seat.parse().ok()?;
-        let fits = (2..=PLAYERS as u8).contains(&players) && (board as usize) < BOARDS.len() && (rebalance as usize) < ROWS.len() && seat < players as usize;
-        let fits = fits && setup.has_enough_corporations();
-        fits.then(|| Told {
+    fn setup(text: &str) -> Result<Told<'a>, String> {
+        let mut words = Named::parse(text)?;
+        let setup = words.setup()?;
+        let seat = words.number("seat")?;
+        let told = Told {
             setup,
             seat,
-            bots: flags(bots),
-            banned: cards(banned).into_iter().collect(),
+            bots: flags(words.take("bots")?),
+            banned: cards(words.take("banned")?).into_iter().collect(),
             memory: Recall::default(),
             opened: CardSet::EMPTY,
             steps: Vec::new(),
-        })
+        };
+        words.end()?;
+        if seat < setup.players as usize { Ok(told) } else { Err(format!("no seat {seat}")) }
     }
 
     fn last(&mut self) -> Result<&mut Step<'a>, String> {
@@ -404,6 +403,7 @@ impl Game {
         let tags: [i16; tag::EVENT] = exact(numbers(field("tags")?))?;
         (0..tag::EVENT).for_each(|tag| player.tags[tag] = tags[tag] as u8);
         player.events = field("events")?.parse().map_err(|_| "no number of events")?;
+        player.steps = exact(numbers(field("steps")?))?.map(|steps: i16| steps as u8);
         player.picked = card(field("picked")?)?;
         player.last_played = card(field("last")?)?;
         let [actions, first] = exact(numbers(field("actions")?))?;

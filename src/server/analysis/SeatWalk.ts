@@ -1,0 +1,143 @@
+import {isDeepStrictEqual} from 'node:util';
+import {Color} from '@/common/Color';
+import {InputResponse} from '@/common/inputs/InputResponse';
+import {Timer} from '@/common/Timer';
+import {BotTurn} from '@/server/bot/BotTurn';
+import {BotWords} from '@/server/bot/BotWords';
+import {IProjectCard} from '@/server/cards/IProjectCard';
+import {Database} from '@/server/database/Database';
+import {IGame} from '@/server/IGame';
+import {IPlayer} from '@/server/IPlayer';
+import {PlayerInput} from '@/server/PlayerInput';
+import {finishedMoves} from '@/server/replay/ReplayService';
+import {loadSandboxGame} from '@/server/replay/sandbox';
+import {RecordedInput} from '@/server/rewind/RecordedInput';
+import {stateHash} from '@/server/rewind/stateHash';
+import {SerializedGame} from '@/server/SerializedGame';
+
+/** What a seat remembers of the cards, as `BotTurn` keeps it. */
+type Memory = {words?: string, opened: ReadonlyArray<IProjectCard>};
+
+/** Thrown when bots of running games leave no time. */
+export class Busy extends Error {}
+
+/** A question that a person has answered, in a copy of the game that waits for the answer. */
+export type AnsweredQuestion = {
+  player: IPlayer;
+  input: PlayerInput;
+  response: InputResponse;
+  /** The question for the Rust bot, and the answer in its words. */
+  text: string;
+  played: string;
+};
+
+/**
+ * One seat of a finished game, followed from save to save.
+ *
+ * It asks the bot everything that the person was asked, with what could be seen from the seat then. That makes the memory that a
+ * bot would have, as nobody has kept one for people.
+ */
+export class SeatWalk {
+  /** The memory before the answers from the state of each save. */
+  private readonly memories = new Map<number, Memory>();
+
+  /** `quick` gives the answer of the bot without thinking ahead. */
+  constructor(
+    public readonly game: IGame,
+    private readonly color: Color,
+    private readonly words: BotWords,
+    private readonly quick: (text: string) => Promise<string>) {}
+
+  /**
+   * Calls `each` with every answer that the person gave from the state of save `saveId`. False when there is none.
+   *
+   * Rejects when that state can't be built again just as it was. Answers after the first one are left out then.
+   */
+  public async visit(saveId: number, each: (question: AnsweredQuestion) => Promise<void>): Promise<boolean> {
+    const own = (await finishedMoves(this.game) ?? []).filter(({movers}) => movers?.includes(this.color)).map((move) => move.saveId);
+    const last = own.indexOf(saveId);
+    if (last === -1) {
+      return false;
+    }
+    let memory: Memory = {opened: []};
+    for (const id of own.slice(0, last)) {
+      const known = this.memories.get(id) ?? memory;
+      this.memories.set(id, known);
+      const next = own[own.indexOf(id) + 1];
+      memory = this.memories.get(next) ?? await this.step(id, known);
+      this.memories.set(next, memory);
+    }
+    await this.step(saveId, memory, each);
+    return true;
+  }
+
+  /** Gives the answers from the state of a save again, and returns what the seat remembers then. */
+  private async step(saveId: number, memory: Memory, each?: (question: AnsweredQuestion) => Promise<void>): Promise<Memory> {
+    const database = Database.getInstance();
+    const next = Math.min(...(await database.getSaveIds(this.game.id)).filter((id) => id > saveId));
+    const save = await database.getGameVersion(this.game.id, saveId);
+    const inputs = (await database.getGameVersion(this.game.id, next)).inputs ?? [];
+    const sandbox = Timer.keepingLastStop(() => loadSandboxGame(save));
+    const player = sandbox.players.find(({color}) => color === this.color);
+    if (player === undefined) {
+      throw new Error('there is no such player');
+    }
+    player.botMemory = memory.words;
+    const isRecorded = SeatWalk.stateCheck(save, sandbox);
+    const turn = new BotTurn(this.words, player, memory.opened);
+    for (const recorded of inputs) {
+      const actor = sandbox.players.find(({id}) => id === recorded.playerId);
+      const input = actor?.getWaitingFor();
+      if (actor === undefined || input === undefined || !isRecorded(recorded)) {
+        if (each !== undefined && recorded === inputs[0]) {
+          throw new Error(`the state after save ${saveId} isn't the recorded one`);
+        }
+        // The seat just remembers less
+        break;
+      }
+      const played = actor === player ? await this.ask(turn, player, input, recorded, each) : undefined;
+      Timer.keepingLastStop(() => actor.process(structuredClone(recorded.response)));
+      if (actor === player) {
+        turn.answered(played);
+      }
+    }
+    return {words: player.botMemory, opened: turn.unremembered};
+  }
+
+  /**
+   * Returns a check whether `sandbox`, just loaded from `save`, is now in the state in which an answer was recorded.
+   *
+   * Loading an older game adds what has come to games and players since. A game that was loaded while it ran was recorded with that,
+   * and any other one without it.
+   */
+  private static stateCheck(save: SerializedGame, sandbox: IGame): (recorded: RecordedInput) => boolean {
+    const added = <T extends object>(before: T, after: T) => (Object.keys(after) as Array<keyof T>).filter((key) => after[key] !== undefined && (before[key] ?? undefined) === undefined);
+    // Only what is still as it was added: a change since then is one of the game
+    const without = <T extends object>(now: T, before: T, keys: ReadonlyArray<keyof T>): T =>
+      ({...now, ...Object.fromEntries(keys.filter((key) => isDeepStrictEqual(now[key], before[key])).map((key) => [key, undefined]))});
+    const loaded = structuredClone(sandbox.serialize());
+    const ofGame = added(save, loaded);
+    const ofPlayers = loaded.players.map((player, i) => added(save.players[i], player));
+    return ({stateHash: hash}) => {
+      const now = sandbox.serialize();
+      const asSaved = {...without(now, loaded, ofGame), gameOptions: save.gameOptions, players: now.players.map((player, i) => without(player, loaded.players[i], ofPlayers[i]))};
+      return stateHash(asSaved) === hash || stateHash(now) === hash;
+    };
+  }
+
+  private async ask(turn: BotTurn, player: IPlayer, input: PlayerInput, {response}: RecordedInput, each?: (question: AnsweredQuestion) => Promise<void>): Promise<string | undefined> {
+    try {
+      const text = turn.ask(input);
+      const played = this.words.answer(player, input, response);
+      await each?.({player, input, response, text, played});
+      turn.remember((await this.quick(text)).split('\n')[1]);
+      return played;
+    } catch (e) {
+      if (each !== undefined || e instanceof Busy) {
+        throw e;
+      }
+      // Such as a card that the bot doesn't know
+      return undefined;
+    }
+  }
+}

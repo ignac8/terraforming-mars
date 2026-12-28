@@ -5,7 +5,9 @@ import {gameLocaleToIntlLocale} from '@/client/utils/LocaleUtils';
 import {getPlayerName} from '@/client/utils/modelUtils';
 import {getPreferences} from '@/client/utils/PreferencesManager';
 import {spacesById} from '@/client/utils/spacesById';
+import {BotLevel} from '@/common/bot/BotLevel';
 import {BOT_FACTS, BotFact, BotMove, BotPart, BotThought} from '@/common/bot/BotThought';
+import {MoveAnalysis} from '@/common/bot/MoveAnalysis';
 import {CardName} from '@/common/cards/CardName';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {Payment} from '@/common/inputs/Payment';
@@ -73,8 +75,11 @@ export class BotThoughtWords {
   private readonly numbers: Intl.NumberFormat;
   private readonly changes: Intl.NumberFormat;
 
-  /** `view`: the replayed game, for the names of players and spaces. */
-  constructor(private readonly view: ViewModel) {
+  /**
+   * `view`: the replayed game, for the names of players and spaces.
+   * `levels`: those of the bots that thought, if they aren't the ones at the table.
+   */
+  constructor(private readonly view: ViewModel, private readonly levels?: ReadonlyArray<BotLevel>) {
     const locale = gameLocaleToIntlLocale(getPreferences().lang || 'en');
     this.numbers = new Intl.NumberFormat(locale, {maximumFractionDigits: 1});
     this.changes = new Intl.NumberFormat(locale, {maximumFractionDigits: 1, signDisplay: 'exceptZero'});
@@ -133,7 +138,42 @@ export class BotThoughtWords {
   /** The stored thought keeps the chance as the bot told it. Only what people read is corrected. */
   private honest(bot: number | undefined): HonestChance | undefined {
     const {players, game} = this.view;
-    return HonestChance.for(bot, players.length, game.gameOptions.botLevels?.map(({level}) => level) ?? []);
+    return HonestChance.for(bot, players.length, this.levels ?? game.gameOptions.botLevels?.map(({level}) => level) ?? []);
+  }
+
+  /** Whether it was measured how often a bot really wins where it tells a chance. */
+  public knowsChance({bot}: BotThought): boolean {
+    return this.honest(bot) !== undefined;
+  }
+
+  /** Whether the computer player would have done what a person did. */
+  public verdict({verdict, played, thought}: MoveAnalysis): string {
+    if (verdict === 'same') {
+      return say('The computer player would have done the same: ${0}.', [this.move(thought.moves[0])]);
+    }
+    const other = this.move(thought.moves[1 - played]);
+    return verdict === 'better' ?
+      say('The computer player would have chosen this instead: ${0}.', [other]) :
+      say('About equal. The computer player leaned towards this, but cannot tell which move is better: ${0}.', [other]);
+  }
+
+  /** How far the first move is ahead of the second, and what it changes. Undefined when there is nothing to tell. */
+  public difference({moves, apart, bot}: BotThought): string | undefined {
+    const [first, second] = moves;
+    if (first.odds === undefined || second?.odds === undefined) {
+      return undefined;
+    }
+    const [win, , , , ahead, error] = second.odds;
+    const honest = this.honest(bot);
+    const stretch = honest?.stretch(first.odds[0], win) ?? 1;
+    const facts = BOT_FACTS.filter((fact) => apart?.[fact] !== undefined);
+    const parts = [
+      ...(honest === undefined ? [] :
+        [say('Lead of the first move over the second: ${0} ± ${1} percentage points.', [this.numbers.format(ahead * stretch), this.numbers.format(error * stretch)]),
+          ...(ahead < 0 ? [translateText('So the other one looked better, but too uncertain to count.')] : [])]),
+      ...(facts.length === 0 ? [] : [say('What the first move changes: ${0}.', [this.changed(facts, FACTS, apart ?? {})])]),
+    ];
+    return parts.length === 0 ? undefined : parts.join(' ');
   }
 
   /** What the chance to win means. */

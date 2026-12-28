@@ -1,10 +1,12 @@
 //! Whole games of random players: they end, and no answer, however wrong, breaks the state. Whether they are right is what `ts/record.ts` is for.
 
+use tm::bot::{Bot, Mind};
 use tm::cards::is_written;
-use tm::data::PROJECTS;
-use tm::def::Card;
+use tm::data::{BOARDS, PROJECTS};
+use tm::def::{Award, Card, Milestone};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
+use tm::replay::parse_game;
 use tm::rng::Rng;
 use tm::state::*;
 
@@ -12,15 +14,24 @@ fn start(number: u32) -> Option<Game> {
     let banned: CardSet = (0..PROJECTS as u16).map(Card).filter(|&card| !is_written(card)).collect();
     let tournament = number.is_multiple_of(3);
     let players = 2 + (number % 4) as u8;
+    let mut dice = Rng::from_words([number, 1, 1, 1]);
+    // The goals of the map or any others, each at most once
+    let mut goals = BOARDS[number as usize / 4 % BOARDS.len()].goals;
+    if number % 7 > 2 {
+        let (mut milestones, mut awards) = (Milestone::ALL.to_vec(), Award::ALL.to_vec());
+        goals.milestones = std::array::from_fn(|_| milestones.swap_remove(dice.below(milestones.len())).0);
+        goals.awards = std::array::from_fn(|_| awards.swap_remove(dice.below(awards.len())).0);
+    }
     let setup = Setup {
         players,
-        board: (number / 4 % 3) as u8,
+        board: (number as usize / 4 % BOARDS.len()) as u8,
         first: (number % 2) as u8,
         rebalance: (number / 5 % 4) as u8,
         tournament,
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
+        goals,
     };
     let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
     // Nobody can choose a corporation that isn't written yet
@@ -113,4 +124,42 @@ fn random_numbers_are_those_of_the_game() {
     assert_eq!([seeded.word(), seeded.word()], [3524353788, 1924613307]);
     let mut strong = Rng::from_words([1, 2, 3, 4]);
     assert_eq!([strong.word(), strong.word()], [800524041, 903873393]);
+}
+
+/// With assertions on, this also stops where `bot/touch.rs` does not know that a card changes a goal.
+#[test]
+fn what_a_bot_remembers_does_not_change_its_answers() {
+    for game in (0..300).filter_map(start) {
+        let mut game = game;
+        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+        let mut used = [Card::NONE; PLAYERS];
+        while let Some(p) = game.next_player() {
+            let answer = bot.answer(&game, p).unwrap();
+            let mut fresh = Bot::new(Mind::of(&game.setup), u8::MAX);
+            fresh.used(p, used[p]);
+            assert_eq!(answer, fresh.answer(&game, p).unwrap(), "{:?}", game.goals());
+            match answer {
+                Answer::Play(card, _) | Answer::Action(card) => used[p] = card,
+                Answer::Project(..) => used[p] = Card::NONE,
+                _ => {}
+            }
+            game.answer(p, &answer).unwrap();
+        }
+    }
+}
+
+#[test]
+fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
+    let line = "7 first=1 players=3 board=Elysium rebalance=2 tournament=0 draft=1 initialDraft=0 corporations=2 rng=5 banned=8,9";
+    let (setup, rng, banned) = parse_game(line).unwrap();
+    assert_eq!((setup.first, setup.players, setup.board, setup.rebalance), (1, 3, 2, 2));
+    assert_eq!((setup.tournament, setup.draft, setup.initial_draft, setup.corporations), (false, true, false, 2));
+    for old in ["7 3 2 1 2 0 1 0 5 : 8 9", "7 3 2 1 2 0 1 0 2 5 : 8,9"] {
+        let same = parse_game(old).unwrap();
+        assert_eq!((same.0, format!("{:?}", same.1), same.2), (setup, format!("{rng:?}"), banned), "{old}");
+    }
+    let refused = |line: &str| parse_game(line).map(|_| ()).unwrap_err();
+    assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
+    assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
+    assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
 }

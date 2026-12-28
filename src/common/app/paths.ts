@@ -10,6 +10,7 @@ export const paths = {
   API_IPS: 'api/ips',
   API_METRICS: 'api/metrics',
   API_MOVE_MARKS: 'api/move-marks',
+  API_MOVE_ANALYSIS: 'api/move-analysis',
   API_LOGOUT: 'api/logout',
   API_PLAYER: 'api/player',
   API_PROFILE: 'api/profile',
