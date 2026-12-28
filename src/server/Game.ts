@@ -43,6 +43,7 @@ import {Turmoil} from './turmoil/Turmoil';
 import {AutomaGameHooks} from './automa/AutomaGameHooks';
 import {AutomaGameSetup} from './automa/AutomaGameSetup';
 import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {GameMode} from '@/common/game/GameMode';
 import {RandomMAOptionType} from '../common/ma/RandomMAOptionType';
 import {AresHandler} from './ares/AresHandler';
 import {AresData} from '../common/ares/AresData';
@@ -108,6 +109,7 @@ export class Game implements IGame, Logger {
   public readonly id: GameId;
   public readonly name: string;
   public readonly gameOptions: Readonly<GameOptions>;
+  public readonly gameMode: GameMode;
   public readonly players: ReadonlyArray<IPlayer>;
   public readonly marsBotPlayer: IPlayer | undefined;
   public readonly playersPlusMarsBot: ReadonlyArray<IPlayer>;
@@ -225,6 +227,11 @@ export class Game implements IGame, Logger {
     this.name = name;
     this.gameOptions = {...gameOptions};
     this.players = players;
+    if (gameOptions.automa) {
+      this.gameMode = 'automa';
+    } else {
+      this.gameMode = players.length === 1 ? 'solo' : 'multiplayer';
+    }
     // Set first: `getPlayerById` and `Player.setup` read them.
     this.marsBotPlayer = marsBotPlayer;
     this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
@@ -270,7 +277,7 @@ export class Game implements IGame, Logger {
   }
 
   private setFirstPlayer(first: IPlayer) {
-    if (!this.isSoloMode()) {
+    if (this.gameMode !== 'solo') {
       const opener = this.automaHooks?.getFirstPlayerForActionPhase() ?? first;
       this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
@@ -556,10 +563,6 @@ export class Game implements IGame, Logger {
     return result;
   }
 
-  public isSoloMode() :boolean {
-    return this.players.length === 1 && !this.gameOptions.automa;
-  }
-
   // Function to retrieve a player by it's id
   public getPlayerById(id: PlayerId): IPlayer {
     const player = this.playersPlusMarsBot.find((p) => p.id === id);
@@ -707,7 +710,7 @@ export class Game implements IGame, Logger {
 
   public allAwardsFunded(): boolean {
     // Awards are disabled for solo games, but not for a game against MarsBot.
-    if (this.isSoloMode()) {
+    if (this.gameMode === 'solo') {
       return true;
     }
 
@@ -716,7 +719,7 @@ export class Game implements IGame, Logger {
 
   public allMilestonesClaimed(): boolean {
     // Milestones are disabled for solo games, but not for a game against MarsBot.
-    if (this.isSoloMode()) {
+    if (this.gameMode === 'solo') {
       return true;
     }
 
@@ -817,7 +820,7 @@ export class Game implements IGame, Logger {
     if (this.automaHooks !== undefined) {
       return this.automaHooks.isGameOver();
     }
-    if (this.isSoloMode()) {
+    if (this.gameMode === 'solo') {
       // Solo games continue until the designated generation end even if Mars is already terraformed
       return this.generation === this.lastSoloGeneration();
     }
@@ -1011,7 +1014,7 @@ export class Game implements IGame, Logger {
       );
     }
 
-    if (this.gameOptions.expansions.ares && this.gameOptions.aresExtremeVariant && this.isSoloMode()) {
+    if (this.gameOptions.expansions.ares && this.gameOptions.aresExtremeVariant && this.gameMode === 'solo') {
       const unprotectedHazardSpaces = this.board.getUnprotectedHazards();
 
       if (unprotectedHazardSpaces.length > 0) {
@@ -1210,7 +1213,7 @@ export class Game implements IGame, Logger {
 
       // You many not place greeneries in solo mode unless you have already won the game
       // (e.g. completed global parameters, reached TR63.)
-      if (this.isSoloMode() && !this.isSoloModeWin()) {
+      if (this.gameMode === 'solo' && !this.isSoloModeWin()) {
         this.log('Final greenery phase is skipped since you did not complete the win condition.', (b) => b.forNotice());
         continue;
       }
@@ -1722,7 +1725,7 @@ export class Game implements IGame, Logger {
           return false;
           // For buffer gas, show ONLY IF in solo AND 63TR mode
         case CardName.BUFFER_GAS_STANDARD_PROJECT:
-          return this.isSoloMode() && gameOptions.soloTR;
+          return this.gameMode === 'solo' && gameOptions.soloTR;
         case CardName.AIR_SCRAPPING_STANDARD_PROJECT:
           return gameOptions.altVenusBoard === false;
         case CardName.AIR_SCRAPPING_STANDARD_PROJECT_VARIANT:

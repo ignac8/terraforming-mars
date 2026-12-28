@@ -9,8 +9,3 @@ export function getPlayer(model: ViewModel, color: Color): PublicPlayerModel | u
 export function getPlayerName(model: ViewModel, color: Color): string | undefined {
   return getPlayer(model, color)?.name;
 }
-
-/** The players without MarsBot. */
-export function humanPlayers(players: ReadonlyArray<PublicPlayerModel>): Array<PublicPlayerModel> {
-  return players.filter((player) => player.marsBot === undefined);
-}
