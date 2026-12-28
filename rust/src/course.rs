@@ -16,8 +16,10 @@ impl Game {
         if !setup.has_enough_corporations() {
             return Err(Refused::Broken("not enough corporations"));
         }
+        let missing = setup.missing();
+        let is_there = |card: &Card| !banned.has(*card) && !missing.has(*card);
         let mut g = Game::empty(setup, rng);
-        for card in (0..CARDS as u16).map(Card).filter(|&card| !banned.has(card)) {
+        for card in (0..CARDS as u16).map(Card).filter(is_there) {
             g.deck[g.deck_end as usize] = card;
             g.deck_end += 1;
         }
@@ -25,14 +27,14 @@ impl Game {
         g.rng.shuffle(&mut g.deck[..count]);
 
         let mut corporations = [Card::NONE; PRINTED_CORPORATIONS + TOURNAMENT_CORPORATIONS];
-        let in_deck = if setup.tournament { corporations.len() } else { PRINTED_CORPORATIONS };
         let mut left = 0;
-        for card in (0..in_deck).map(|i| Card((PROJECTS + i) as u16)).filter(|&card| !banned.has(card)) {
+        let of_tournament = (PROJECTS + PRINTED_CORPORATIONS..ROWS[0].len()).filter(|_| setup.tournament).map(|i| Card(i as u16));
+        for card in setup.printed_corporations().chain(of_tournament).filter(is_there) {
             corporations[left] = card;
             left += 1;
         }
         g.rng.shuffle(&mut corporations[..left]);
-        for _ in 0..OTHER_SHUFFLED {
+        for _ in 0..OTHER_SHUFFLED[setup.expansions as usize] {
             g.rng.word();
         }
         if setup.tournament {

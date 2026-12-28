@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use crate::ahead::seat::{drawn_cards, drawn_in};
+use crate::ahead::seat::{drawn_cards, drawn_in, plus};
 use crate::ahead::{Seat, Sight};
 use crate::data::*;
 use crate::def::*;
@@ -98,17 +98,22 @@ impl<'a> Told<'a> {
         let (rules, rest) = text.split_once(" seat ")?;
         let (seat, rest) = rest.split_once(" bots ")?;
         let (bots, banned) = rest.split_once(" banned ")?;
-        let &[players, board, rebalance, tournament, draft, initial_draft, corporations] = &numbers::<u8>(rules)[..] else { return None };
+        let &[players, board, rebalance, tournament, draft, initial_draft, corporations, expansions] = &numbers::<u8>(rules)[..] else { return None };
         let (tournament, draft, initial_draft) = (tournament == 1, draft == 1, initial_draft == 1);
-        let setup = Setup { players, board, first: 0, rebalance, tournament, draft, initial_draft, corporations };
+        let setup = Setup { players, board, first: 0, rebalance, tournament, draft, initial_draft, corporations, expansions };
         let seat = seat.parse().ok()?;
-        let fits = (2..=PLAYERS as u8).contains(&players) && (board as usize) < BOARDS.len() && (rebalance as usize) < ROWS.len() && seat < players as usize;
+        let fits = (2..=PLAYERS as u8).contains(&players)
+            && (board as usize) < BOARDS.len()
+            && (rebalance as usize) < ROWS.len()
+            && seat < players as usize
+            && (expansions as usize) < 1 << EXPANSIONS.len();
         let fits = fits && setup.has_enough_corporations();
         fits.then(|| Told {
             setup,
             seat,
             bots: flags(bots),
-            banned: cards(banned).into_iter().collect(),
+            // Also those that such games don't have
+            banned: plus(cards(banned).into_iter().collect(), *setup.missing()),
             memory: Recall::default(),
             opened: CardSet::EMPTY,
             steps: Vec::new(),
@@ -340,8 +345,7 @@ impl<'a> Told<'a> {
             }
         }
         // Corporations that others could choose from
-        let corporations = PRINTED_CORPORATIONS as u16;
-        let mut others = (0..corporations).map(|i| Card(PROJECTS as u16 + i)).filter(|card| !seen.has(*card));
+        let mut others = self.setup.printed_corporations().filter(|card| !seen.has(*card));
         for q in g.others(p) {
             if !self.setup.tournament {
                 for place in g.offered_to(q) {

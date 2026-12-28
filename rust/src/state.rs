@@ -1,6 +1,8 @@
 //! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
 
-use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, ROWS};
+use std::sync::LazyLock;
+
+use crate::data::{BOARDS, DEFS, EXPANSIONS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
 use crate::rng::Rng;
@@ -207,15 +209,42 @@ pub struct Setup {
     pub initial_draft: bool,
     /// How many corporations each player chooses from, unless it is a tournament game.
     pub corporations: u8,
+    /// Bits by the place in `data::EXPANSIONS`.
+    pub expansions: u8,
 }
+
+/// For each value of `Setup::expansions` the cards that such games don't have.
+static MISSING: LazyLock<[CardSet; 1 << EXPANSIONS.len()]> = LazyLock::new(|| {
+    std::array::from_fn(|set| {
+        let mut missing = CardSet::EMPTY;
+        for (i, expansion) in EXPANSIONS.iter().enumerate() {
+            let new = expansion.projects.clone().chain(expansion.corporations.clone()).map(Card);
+            if set >> i & 1 == 1 { expansion.removes.iter().for_each(|&card| missing.add(card)) } else { new.for_each(|card| missing.add(card)) }
+        }
+        missing
+    })
+});
 
 impl Setup {
     /// Corporations that all players of a tournament game choose from.
     pub const TOURNAMENT_POOL: usize = 5;
 
+    pub const PROMO: u8 = 1;
+
+    /// Cards and printed corporations that these games don't have.
+    pub fn missing(&self) -> &'static CardSet {
+        &MISSING[self.expansions as usize]
+    }
+
+    /// The printed corporations of these games in the order of their deck.
+    pub fn printed_corporations(&self) -> impl Iterator<Item = Card> + use<> {
+        let missing = self.missing();
+        (PROJECTS..PROJECTS + PRINTED_CORPORATIONS).map(|i| Card(i as u16)).filter(|&card| !missing.has(card))
+    }
+
     /// Whether there are enough printed corporations for everybody.
     pub fn has_enough_corporations(&self) -> bool {
-        self.tournament || self.corporations > 0 && self.players as usize * self.corporations as usize <= PRINTED_CORPORATIONS
+        self.tournament || self.corporations > 0 && self.players as usize * self.corporations as usize <= self.printed_corporations().count()
     }
 }
 
@@ -245,6 +274,8 @@ pub struct Game {
     pub milestones_count: u8,
     pub awards: [(u8, u8); 3],
     pub awards_count: u8,
+    /// Whether somebody has lost plants to another player in this generation.
+    pub plants_removed: bool,
 
     // Sets of spaces
     pub tiles: u64,
@@ -353,6 +384,7 @@ impl Game {
             milestones_count: 0,
             awards: [(0, 0); 3],
             awards_count: 0,
+            plants_removed: false,
             tiles: 0,
             oceans: 0,
             cities: 0,

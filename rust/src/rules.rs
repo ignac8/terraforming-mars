@@ -203,7 +203,7 @@ impl Game {
     pub fn different_tags(&self, p: P) -> i16 {
         let counts = &self.players[p].tags;
         let different = (0..tag::WILD).filter(|&tag| counts[tag] > 0).count() as i16;
-        (different + counts[tag::WILD] as i16).min(TAGS_IN_GAME)
+        (different + counts[tag::WILD] as i16).min(TAGS_IN_GAME[self.setup.expansions as usize])
     }
 
     pub fn is_protected(&self, p: P, unit: usize) -> bool {
@@ -320,6 +320,7 @@ impl Game {
         match place {
             Place::Land | Place::Ocean => land,
             Place::City => land & !around(board, self.cities),
+            Place::AwayFromCities => land & !around(board, self.cities),
             Place::Isolated => land & !around(board, self.tiles),
             Place::Volcanic => {
                 if board.volcanic == 0 {
@@ -378,8 +379,17 @@ impl Game {
             Needs::Greeneries => (self.greeneries & mine).count_ones() as i16,
             Needs::Cities => (self.cities & mine).count_ones() as i16,
             Needs::Production(unit) => self.players[p].production[unit],
+            Needs::ResourceTypes => self.resource_types(p),
+            Needs::PlantsRemoved => self.plants_removed as i16,
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
+    }
+
+    /// How many different resources the player has, on cards too.
+    fn resource_types(&self, p: P) -> i16 {
+        let stores = self.listening(p, &listeners().store).filter(|&card| self.stored(p, card) > 0).filter_map(|card| self.def(card).store);
+        let kinds = stores.fold(0u16, |sum, store| sum | 1 << store as u16);
+        (self.players[p].stock.iter().filter(|&&amount| amount > 0).count() + kinds.count_ones() as usize) as i16
     }
 
     fn easier(&self, p: P) -> i16 {

@@ -29,7 +29,7 @@ function run(script: string, setting: string): Promise<void> {
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: 'b6702d2fbb07390443076560cb52c68d96a0253c454ac40dfdb3e92e00605d60'};
+const KNOWN = {bot: 2, hash: '033c37c44b24320802ffb66381796eec334d3deb12739f3d9e92caa8900ff7b1'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

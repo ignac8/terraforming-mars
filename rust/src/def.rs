@@ -64,6 +64,11 @@ pub enum Store {
     Animal,
     Science,
     Fighter,
+    Asteroid,
+    Floater,
+    Disease,
+    Graphene,
+    Hydroelectric,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -74,6 +79,8 @@ pub enum Place {
     City,
     Isolated,
     Volcanic,
+    /// Land without a city next to it.
+    AwayFromCities,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -172,12 +179,14 @@ pub struct Spend {
     pub units: [u8; 6],
     /// Resources from the card itself.
     pub here: u8,
+    /// One such resource from a card of the player.
+    pub from_any: Option<Store>,
     pub steel_too: bool,
     pub titanium_too: bool,
 }
 
 impl Spend {
-    pub const NONE: Spend = Spend { units: [0; 6], here: 0, steel_too: false, titanium_too: false };
+    pub const NONE: Spend = Spend { units: [0; 6], here: 0, from_any: None, steel_too: false, titanium_too: false };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -201,10 +210,12 @@ pub struct Draw {
     /// 0: all.
     pub keep: u8,
     pub pay: bool,
+    /// Only cards with this tag. The others are discarded.
+    pub tag: Option<usize>,
 }
 
 impl Draw {
-    pub const NONE: Draw = Draw { count: Count::N(0), keep: 0, pay: false };
+    pub const NONE: Draw = Draw { count: Count::N(0), keep: 0, pay: false, tag: None };
 }
 
 /// Declared effects. The game's `Behavior`.
@@ -228,6 +239,8 @@ pub struct Behavior {
     pub greenery: Option<Place>,
     pub oceans: u8,
     pub ocean_on: Place,
+    /// The first player chooses the space, and everything else is for the player of the card.
+    pub ocean_by_first: bool,
     pub tile: Option<(u8, Place)>,
     pub titanium_value: i8,
     pub steel_value: i8,
@@ -255,6 +268,7 @@ impl Behavior {
         greenery: None,
         oceans: 0,
         ocean_on: Place::Ocean,
+        ocean_by_first: false,
         tile: None,
         titanium_value: 0,
         steel_value: 0,
@@ -272,6 +286,10 @@ pub enum Needs {
     Greeneries,
     Cities,
     Production(usize),
+    /// Different resources that the player has, also those on cards.
+    ResourceTypes,
+    /// Somebody has lost plants to another player in this generation.
+    PlantsRemoved,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -399,7 +417,7 @@ pub enum Award {
     Benefactor,
 }
 
-pub const SPACES: usize = 63;
+pub const SPACES: usize = 64;
 
 /// What a space gives, as places in `Board::bonus`. The first four are STEEL, TITANIUM, PLANTS and HEAT.
 pub mod bonus {
@@ -411,7 +429,16 @@ pub mod bonus {
     pub const OCEAN: usize = 5;
 }
 
-/// A map. Sets of spaces are bits: 0 and 1 are the two places off Mars, then row by row from the top left.
+/// What an expansion adds to the decks, as numbers of cards, and what it takes out of them.
+#[derive(Clone, Debug)]
+pub struct Expansion {
+    pub name: &'static str,
+    pub projects: std::ops::Range<u16>,
+    pub corporations: std::ops::Range<u16>,
+    pub removes: &'static [Card],
+}
+
+/// A map. Sets of spaces are bits: 0 and 1 are places off Mars, then row by row from the top left, and last the place of Stanford Torus.
 #[derive(Debug)]
 pub struct Board {
     pub name: &'static str,

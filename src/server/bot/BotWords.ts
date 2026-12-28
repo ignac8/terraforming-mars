@@ -30,7 +30,8 @@ import {BotRules} from './BotRules';
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
-const COLONIES = ['c01', 'c02'];
+/** The numbers of the spaces off Mars. */
+const COLONIES = new Map([['c01', 0], ['c02', 1], ['c69', 63]]);
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
@@ -132,7 +133,7 @@ export class BotWords {
   }
 
   private static spaceNumber(id: SpaceId): number {
-    return COLONIES.includes(id) ? COLONIES.indexOf(id) : Number(id) - 1;
+    return COLONIES.get(id) ?? Number(id) - 1;
   }
 
   private static spaces(spaces: ReadonlyArray<Space>): string {
@@ -147,7 +148,7 @@ export class BotWords {
     const bots = players.map((one) => flag(one.isBot)).join('');
     const rules = [players.length, BOARDS.indexOf(boardName), cardRebalance, flag(expansions.tournament), flag(draftVariant), flag(initialDraftVariant),
       // In a tournament all choose from the same ones, whatever the option says
-      expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations];
+      expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations, flag(expansions.promo)];
     return `${rules.join(' ')} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
   }
 
@@ -469,7 +470,8 @@ export class BotWords {
   }
 
   private static space(number: number): InputResponse {
-    return {type: 'space', spaceId: number < COLONIES.length ? COLONIES[number] as SpaceId : String(number + 1).padStart(2, '0') as SpaceId};
+    const [colony] = Array.from(COLONIES).find(([_id, other]) => other === number) ?? [];
+    return {type: 'space', spaceId: (colony ?? String(number + 1).padStart(2, '0')) as SpaceId};
   }
 
   private static payment([megacredits, steel, titanium, heat, plants]: ReadonlyArray<number>): Payment {

@@ -25,6 +25,7 @@ fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
             draft: true,
             initial_draft: false,
             corporations: 2,
+            expansions: 0,
         };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
@@ -186,7 +187,7 @@ fn thinking_ends_earlier_where_little_depends_on_it() {
 #[test]
 fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
     let mut now = Game::start(
-        Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2 },
+        Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2, expansions: 0 },
         Rng::from_words([1, 2, 3, 4]),
         &CardSet::EMPTY,
     )
@@ -254,8 +255,17 @@ fn who_misjudges_cards_buys_more_and_loses() {
     let mut lead = 0;
     let mut played = [0, 0];
     for number in 0..200 {
-        let setup =
-            Setup { players: 2, board: (number % 3) as u8, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
+        let setup = Setup {
+            players: 2,
+            board: (number % 3) as u8,
+            first: 0,
+            rebalance: 0,
+            tournament: false,
+            draft: true,
+            initial_draft: false,
+            corporations: 2,
+            expansions: 0,
+        };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mind = Mind::of(&setup);
         let misjudging = mind.misjudging(40.0, number);

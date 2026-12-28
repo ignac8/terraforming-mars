@@ -176,7 +176,9 @@ impl Goals {
                 Milestone::Gardener => count(facts.greeneries),
                 Milestone::Builder => tags[tag::BUILDING] + tags[tag::WILD],
                 Milestone::Planner => facts.hand,
-                Milestone::Diversifier => (tags[..tag::WILD].iter().filter(|&&count| count > 0).count() as i16 + tags[tag::WILD]).min(TAGS_IN_GAME),
+                Milestone::Diversifier => {
+                    (tags[..tag::WILD].iter().filter(|&&count| count > 0).count() as i16 + tags[tag::WILD]).min(TAGS_IN_GAME[g.setup.expansions as usize])
+                }
                 Milestone::Tactician => facts.demanding,
                 Milestone::PolarExplorer => count(facts.tiles & g.board().bottom),
                 Milestone::Energizer => facts.production[ENERGY],

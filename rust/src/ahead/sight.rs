@@ -6,7 +6,7 @@
 use super::seat::{Seat, both, drawn_for, drawn_in, is_draft, minus, owners};
 use crate::cards::is_written;
 use crate::data::card::MARS_UNIVERSITY;
-use crate::data::{BOARDS, PROJECTS, ROWS};
+use crate::data::{BOARDS, EXPANSIONS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -270,6 +270,7 @@ impl Sight {
         sure((2..=PLAYERS).contains(&players), "the number of players")?;
         sure(p < players, "the seat")?;
         sure((g.setup.board as usize) < BOARDS.len() && (g.setup.rebalance as usize) < ROWS.len(), "the board or the changed cards")?;
+        sure((g.setup.expansions as usize) < 1 << EXPANSIONS.len(), "the expansions")?;
         sure(g.setup.has_enough_corporations(), "the number of corporations")?;
         let seats = [g.setup.first, g.first, g.active, g.placer.unwrap_or(0)];
         sure(seats.iter().chain(&g.waiting_placers).all(|&seat| (seat as usize) < players), "a seat")?;
@@ -280,7 +281,7 @@ impl Sight {
         sure(g.oceans.count_ones() <= 9 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=3).contains(&g.initial_draft), "oceans or drafts")?;
 
         // The board
-        let all = (1u64 << SPACES) - 1;
+        let all = u64::MAX >> (64 - SPACES);
         let spaces = g.owned.iter().fold(g.tiles, |sum, owned| sum | owned);
         sure(spaces & !all == 0 && (g.oceans | g.cities | g.greeneries) & !g.tiles == 0, "a space")?;
         for i in 0..SPACES {

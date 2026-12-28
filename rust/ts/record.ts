@@ -3,11 +3,12 @@
 // `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
 // `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas that costs 6 M€.
+// `promo`: the part of the games with promo cards, all of them or none if it is left out. `only`: "promo" stands for all these cards.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
-//   game NUMBER PLAYERS BOARD FIRST REBALANCE TOURNAMENT DRAFT INITIAL_DRAFT CORPORATIONS RNG... : BANNED...
+//   game NUMBER PLAYERS BOARD FIRST REBALANCE TOURNAMENT DRAFT INITIAL_DRAFT CORPORATIONS EXPANSIONS RNG... : BANNED...
 //   s FIELD=VALUE ...      the state
 //   q PLAYER QUESTION      for everybody who is asked something
 //   v TEXT                 for each of them what the site would tell a bot in that seat, with tabs between the lines, read by src/told.rs
@@ -27,6 +28,7 @@ import {TileType} from '@/common/TileType';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {GameCards} from '@/server/GameCards';
+import {PROMO_CARD_MANIFEST} from '@/server/cards/promo/PromoCardManifest';
 import {Game} from '@/server/Game';
 import {applyTournamentPreset, DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
 import {AndOptions} from '@/server/inputs/AndOptions';
@@ -49,11 +51,12 @@ import coded from './code.json';
 import {PlayerInput} from '@/server/PlayerInput';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, promo?: number};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
-const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.only);
+const promoCards = Object.keys(PROMO_CARD_MANIFEST.projectCards).filter((name) => names.includes(name));
+const wanted = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : list(settings.only);
 const PROJECTS = names.indexOf('CrediCor');
 const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - PROJECTS;
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
@@ -80,7 +83,8 @@ function id(name: string): number {
 }
 const idOf = (card: {name: string}) => id(card.name);
 const sorted = (numbers: Array<number>) => [...new Set(numbers)].sort((a, b) => a - b).join(',');
-const spaceAt = (space: {id: string}) => space.id === 'c01' ? 0 : space.id === 'c02' ? 1 : Number(space.id) - 1;
+const COLONIES = new Map([['c01', 0], ['c02', 1], ['c69', 63]]);
+const spaceAt = (space: {id: string}) => COLONIES.get(space.id) ?? Number(space.id) - 1;
 const mask = (spaces: ReadonlyArray<{id: string}>) => spaces.reduce((sum, space) => sum | 1n << BigInt(spaceAt(space)), 0n).toString(16);
 const flag = (value: unknown) => value ? 1 : 0;
 
@@ -452,7 +456,8 @@ class RandomPlayer {
 
 /** Changes from outside, so that rare things happen. Each is also a line for the Rust side. */
 class Tweaker {
-  constructor(private readonly dice: Dice, private readonly game: any) {}
+  /** `projects`: the numbers of the project cards of this game. */
+  constructor(private readonly dice: Dice, private readonly game: any, private readonly projects: ReadonlyArray<number>) {}
 
   private stock(p: number, unit: number, amount: number) {
     this.game.players[p].stock[RESOURCES[unit]] = amount;
@@ -540,7 +545,7 @@ class Tweaker {
     const what = dice.below(10);
     if (what < 4) {
       for (let i = 0; i < 3; i++) {
-        this.hand(turn, dice.below(PROJECTS));
+        this.hand(turn, dice.one(this.projects));
       }
       this.stock(turn, 0, 20 + dice.below(80));
     } else if (what < 6) {
@@ -639,9 +644,11 @@ function play(number: number) {
     ...DEFAULT_GAME_OPTIONS, boardName: BOARDS[board], expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true},
     draftVariant: dice.chance(0.7), initialDraftVariant: dice.chance(0.3),
   };
+  const promo = settings.promo !== undefined && dice.chance(settings.promo);
   if (tournament) {
     applyTournamentPreset(options);
   }
+  options.expansions.promo = promo;
   options.boardName = BOARDS[board];
   options.cardRebalance = rebalance as any;
   options.undoOption = false;
@@ -649,9 +656,10 @@ function play(number: number) {
   const deck = new GameCards(options);
   options.bannedCards = [...deck.getProjectCards(), ...deck.getCorporationCards()].map((card) => card.name).filter((name) => !ids.has(name));
   // Any number of corporations that there are enough of, with some of them banned
-  const printed = names.slice(PROJECTS, PROJECTS + PRINTED_CORPORATIONS) as Array<CardName>;
+  const corporations = deck.getCorporationCards().map((card) => card.name);
+  const printed = (names.slice(PROJECTS, PROJECTS + PRINTED_CORPORATIONS) as Array<CardName>).filter((name) => corporations.includes(name));
   if (!tournament && dice.chance(0.2)) {
-    options.bannedCards.push(...dice.some(printed, 1 + dice.below(PRINTED_CORPORATIONS - count)));
+    options.bannedCards.push(...dice.some(printed, 1 + dice.below(printed.length - count)));
   }
   const most = Math.floor(printed.filter((name) => !options.bannedCards.includes(name)).length / count);
   options.startingCorporations = dice.chance(0.5) ? Math.min(2, most) : 1 + dice.below(most);
@@ -669,16 +677,16 @@ function play(number: number) {
   game.save = () => Promise.resolve();
   game.log = () => {};
   const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
-  if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
+  if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus || expansions.promo !== promo) {
     throw new Error('wrong options');
   }
-  write(`game ${number} ${count} ${board} ${first} ${rebalance} ${flag(tournament)} ${flag(draftVariant)} ${flag(initialDraftVariant)} ${startingCorporations} ${(strong ? words : words.slice(0, 1)).join(' ')} : ${options.bannedCards.filter((name) => ids.has(name)).map(id).join(',')}`);
+  write(`game ${number} ${count} ${board} ${first} ${rebalance} ${flag(tournament)} ${flag(draftVariant)} ${flag(initialDraftVariant)} ${startingCorporations} ${flag(promo)} ${(strong ? words : words.slice(0, 1)).join(' ')} : ${options.bannedCards.filter((name) => ids.has(name)).map(id).join(',')}`);
   const withBots = dice.chance(settings.bots ?? 0);
   const isBot = players.map(() => withBots && dice.chance(0.7));
   players.forEach((player, p) => player.isBot = isBot[p]);
   const wrong = dice.one([0, 0.02, 0.06]);
   const randoms = players.map((player) => new RandomPlayer(dice, player, wrong));
-  const tweaker = new Tweaker(dice, game);
+  const tweaker = new Tweaker(dice, game, deck.getProjectCards().map((card) => ids.get(card.name)).filter((card) => card !== undefined).sort((a, b) => a - b));
   const tweaks = settings.tweak === false || withBots && dice.chance(0.5) ? 0 : dice.one([0, 0.03, 0.1]);
 
   let state = stateOf(game);

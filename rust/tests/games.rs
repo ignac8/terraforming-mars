@@ -21,6 +21,7 @@ fn start(number: u32) -> Option<Game> {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
+        expansions: 0,
     };
     let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
     // Nobody can choose a corporation that isn't written yet

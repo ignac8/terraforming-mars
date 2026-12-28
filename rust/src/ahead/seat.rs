@@ -1,6 +1,5 @@
 //! What a player remembers of the cards.
 
-use crate::data::{PRINTED_CORPORATIONS, PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::state::*;
@@ -95,7 +94,7 @@ pub(crate) fn drawn_cards(g: &Game) -> Vec<(P, Card)> {
 impl Seat {
     /// The seat at the start of a game. `banned` are the cards and corporations that these games don't have.
     pub fn new(g: &Game, p: P, banned: &CardSet) -> Seat {
-        let corporations = (PROJECTS..PROJECTS + PRINTED_CORPORATIONS).map(|i| Card(i as u16)).filter(|&card| !banned.has(card)).collect();
+        let corporations = g.setup.printed_corporations().filter(|&card| !banned.has(card)).collect();
         let mut seat = Seat { p, corporations, discarded: CardSet::EMPTY, passed: CardSet::EMPTY, fresh: CardSet::EMPTY, packs: [CardSet::EMPTY; PLAYERS] };
         seat.packs[p] = cards_of(g, Zone::Pack, p);
         seat.fresh = seat.packs[p];

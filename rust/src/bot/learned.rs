@@ -4,7 +4,7 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 
 use super::pace::PLAYS;
-use crate::data::{PROJECTS, ROWS};
+use crate::data::{EXPANSIONS, PROJECTS, ROWS};
 use crate::def::{Card, tag};
 use crate::rng::Rng;
 use crate::state::Setup;
@@ -219,12 +219,18 @@ impl Mind {
         let mut mind = self.clone();
         let mut rng = Rng::Mulberry(person);
         let mut more = || misjudge * rng.below(1000) as f64 / 1000.0;
-        for (taste, misjudged) in mind.taste.iter_mut().zip(&mut mind.misjudged) {
-            let more = more();
-            *misjudged = [more, more / 3.0];
-            *taste = [taste[0] + misjudged[0], taste[1] + misjudged[1]];
+        // An expansion doesn't change what the player thinks of the other cards
+        let is_new = |number: usize| EXPANSIONS.iter().any(|one| one.projects.contains(&(number as u16)) || one.corporations.contains(&(number as u16)));
+        for new in [false, true] {
+            for card in (0..PROJECTS).filter(|&card| is_new(card) == new) {
+                let more = more();
+                let (taste, misjudged) = (&mut mind.taste[card], &mut mind.misjudged[card]);
+                *misjudged = [more, more / 3.0];
+                *taste = [taste[0] + misjudged[0], taste[1] + misjudged[1]];
+            }
+            let corporations = mind.corps.iter_mut().enumerate().filter(|(i, _)| is_new(PROJECTS + i) == new);
+            corporations.for_each(|(_, corp)| *corp += more());
         }
-        mind.corps.iter_mut().for_each(|corp| *corp += more());
         mind
     }
 }
@@ -517,6 +523,79 @@ const MIND: Mind = Mind {
         [-1.973, -1.04], // Vesta Shipyard
         [-5.81, -1.464], // Viral Enhancers
         [-3.31, 3.588], // Virus
+        [0.0, 0.0], // Penguins
+        [0.0, 0.0], // Self-replicating Robots
+        [0.0, 0.0], // Small Asteroid
+        [0.0, 0.0], // Snow Algae
+        [0.0, 0.0], // Dusk Laser Mining
+        [0.0, 0.0], // Mercurian Alloys
+        [0.0, 0.0], // Rego Plastics
+        [0.0, 0.0], // Interplanetary Trade
+        [0.0, 0.0], // Orbital Cleanup
+        [0.0, 0.0], // Project Inspection
+        [0.0, 0.0], // Hi-Tech Lab
+        [0.0, 0.0], // Energy Market
+        [0.0, 0.0], // Law Suit
+        [0.0, 0.0], // Stanford Torus
+        [0.0, 0.0], // Asteroid Hollowing
+        [0.0, 0.0], // Asteroid Rights
+        [0.0, 0.0], // Comet Aiming
+        [0.0, 0.0], // Cutting Edge Technology
+        [0.0, 0.0], // Crash Site Cleanup
+        [0.0, 0.0], // Directed Impactors
+        [0.0, 0.0], // Field-Capped City
+        [0.0, 0.0], // Magnetic Shield
+        [0.0, 0.0], // Meltworks
+        [0.0, 0.0], // Mohole Lake
+        [0.0, 0.0], // Diversity Support
+        [0.0, 0.0], // Jovian Embassy
+        [0.0, 0.0], // Topsoil Contract
+        [0.0, 0.0], // Imported Nutrients
+        [0.0, 0.0], // Asteroid Deflection System
+        [0.0, 0.0], // Sub-Crust Measurements
+        [0.0, 0.0], // Potatoes
+        [0.0, 0.0], // Meat Industry
+        [0.0, 0.0], // Advertising
+        [0.0, 0.0], // Deimos Down:promo
+        [0.0, 0.0], // Great Dam:promo
+        [0.0, 0.0], // Magnetic Field Generators:promo
+        [0.0, 0.0], // Saturn Surfing
+        [0.0, 0.0], // Bio Printing Facility
+        [0.0, 0.0], // Bactoviral Research
+        [0.0, 0.0], // Harvest
+        [0.0, 0.0], // Outdoor Sports
+        [0.0, 0.0], // 16 Psyche
+        [0.0, 0.0], // Robot Pollinators
+        [0.0, 0.0], // Supercapacitors
+        [0.0, 0.0], // Aqueduct Systems
+        [0.0, 0.0], // Astra Mechanica
+        [0.0, 0.0], // St. Joseph of Cupertino Mission
+        [0.0, 0.0], // Carbon Nanosystems
+        [0.0, 0.0], // Cyberia Systems
+        [0.0, 0.0], // Hermetic Order of Mars
+        [0.0, 0.0], // Homeostasis Bureau
+        [0.0, 0.0], // Kaguya Tech
+        [0.0, 0.0], // Mars Nomads
+        [0.0, 0.0], // Neptunian Power Consultants
+        [0.0, 0.0], // Martian Lumber Corp
+        [0.0, 0.0], // Red Ships
+        [0.0, 0.0], // Solar Logistics
+        [0.0, 0.0], // Teslaract
+        [0.0, 0.0], // Directed Heat Usage
+        [0.0, 0.0], // Icy Impactors
+        [0.0, 0.0], // Soil Enrichment
+        [0.0, 0.0], // City Parks
+        [0.0, 0.0], // Supermarkets
+        [0.0, 0.0], // Hospitals
+        [0.0, 0.0], // Casinos
+        [0.0, 0.0], // Public Baths
+        [0.0, 0.0], // Protected Growth
+        [0.0, 0.0], // Vermin
+        [0.0, 0.0], // Public Plans
+        [0.0, 0.0], // Static Harvesting
+        [0.0, 0.0], // Weather Balloons
+        [0.0, 0.0], // Sterling Vents
+        [0.0, 0.0], // Shipment to Earth
     ],
     corps: [
         5.042, // CrediCor
@@ -531,6 +610,16 @@ const MIND: Mind = Mind {
         -21.056, // United Nations Mars Initiative
         24.24, // Saturn Systems
         -3.22, // Teractor
+        0.0, // Arcadian Communities
+        0.0, // AstroDrill
+        0.0, // Factorum
+        0.0, // Pharmacy Union
+        0.0, // Philares
+        0.0, // Mons Insurance
+        0.0, // Recyclon
+        0.0, // Splice
+        0.0, // Tycho Magnetics
+        0.0, // Kuiper Cooperative
         25.739, // Inventrix:tournament
         -4.9, // Sagitta Frontier Services:tournament
         -38.722, // PhoboLog:tournament
@@ -919,6 +1008,79 @@ const DRAFT: [[f64; 3]; PROJECTS] = [
     [1.3, -0.96, -5.39], // Vesta Shipyard
     [-5.03, 9.03, 5.3], // Viral Enhancers
     [-21.0, -8.54, 3.91], // Virus
+    [0.0, 0.0, 0.0], // Penguins
+    [0.0, 0.0, 0.0], // Self-replicating Robots
+    [0.0, 0.0, 0.0], // Small Asteroid
+    [0.0, 0.0, 0.0], // Snow Algae
+    [0.0, 0.0, 0.0], // Dusk Laser Mining
+    [0.0, 0.0, 0.0], // Mercurian Alloys
+    [0.0, 0.0, 0.0], // Rego Plastics
+    [0.0, 0.0, 0.0], // Interplanetary Trade
+    [0.0, 0.0, 0.0], // Orbital Cleanup
+    [0.0, 0.0, 0.0], // Project Inspection
+    [0.0, 0.0, 0.0], // Hi-Tech Lab
+    [0.0, 0.0, 0.0], // Energy Market
+    [0.0, 0.0, 0.0], // Law Suit
+    [0.0, 0.0, 0.0], // Stanford Torus
+    [0.0, 0.0, 0.0], // Asteroid Hollowing
+    [0.0, 0.0, 0.0], // Asteroid Rights
+    [0.0, 0.0, 0.0], // Comet Aiming
+    [0.0, 0.0, 0.0], // Cutting Edge Technology
+    [0.0, 0.0, 0.0], // Crash Site Cleanup
+    [0.0, 0.0, 0.0], // Directed Impactors
+    [0.0, 0.0, 0.0], // Field-Capped City
+    [0.0, 0.0, 0.0], // Magnetic Shield
+    [0.0, 0.0, 0.0], // Meltworks
+    [0.0, 0.0, 0.0], // Mohole Lake
+    [0.0, 0.0, 0.0], // Diversity Support
+    [0.0, 0.0, 0.0], // Jovian Embassy
+    [0.0, 0.0, 0.0], // Topsoil Contract
+    [0.0, 0.0, 0.0], // Imported Nutrients
+    [0.0, 0.0, 0.0], // Asteroid Deflection System
+    [0.0, 0.0, 0.0], // Sub-Crust Measurements
+    [0.0, 0.0, 0.0], // Potatoes
+    [0.0, 0.0, 0.0], // Meat Industry
+    [0.0, 0.0, 0.0], // Advertising
+    [0.0, 0.0, 0.0], // Deimos Down:promo
+    [0.0, 0.0, 0.0], // Great Dam:promo
+    [0.0, 0.0, 0.0], // Magnetic Field Generators:promo
+    [0.0, 0.0, 0.0], // Saturn Surfing
+    [0.0, 0.0, 0.0], // Bio Printing Facility
+    [0.0, 0.0, 0.0], // Bactoviral Research
+    [0.0, 0.0, 0.0], // Harvest
+    [0.0, 0.0, 0.0], // Outdoor Sports
+    [0.0, 0.0, 0.0], // 16 Psyche
+    [0.0, 0.0, 0.0], // Robot Pollinators
+    [0.0, 0.0, 0.0], // Supercapacitors
+    [0.0, 0.0, 0.0], // Aqueduct Systems
+    [0.0, 0.0, 0.0], // Astra Mechanica
+    [0.0, 0.0, 0.0], // St. Joseph of Cupertino Mission
+    [0.0, 0.0, 0.0], // Carbon Nanosystems
+    [0.0, 0.0, 0.0], // Cyberia Systems
+    [0.0, 0.0, 0.0], // Hermetic Order of Mars
+    [0.0, 0.0, 0.0], // Homeostasis Bureau
+    [0.0, 0.0, 0.0], // Kaguya Tech
+    [0.0, 0.0, 0.0], // Mars Nomads
+    [0.0, 0.0, 0.0], // Neptunian Power Consultants
+    [0.0, 0.0, 0.0], // Martian Lumber Corp
+    [0.0, 0.0, 0.0], // Red Ships
+    [0.0, 0.0, 0.0], // Solar Logistics
+    [0.0, 0.0, 0.0], // Teslaract
+    [0.0, 0.0, 0.0], // Directed Heat Usage
+    [0.0, 0.0, 0.0], // Icy Impactors
+    [0.0, 0.0, 0.0], // Soil Enrichment
+    [0.0, 0.0, 0.0], // City Parks
+    [0.0, 0.0, 0.0], // Supermarkets
+    [0.0, 0.0, 0.0], // Hospitals
+    [0.0, 0.0, 0.0], // Casinos
+    [0.0, 0.0, 0.0], // Public Baths
+    [0.0, 0.0, 0.0], // Protected Growth
+    [0.0, 0.0, 0.0], // Vermin
+    [0.0, 0.0, 0.0], // Public Plans
+    [0.0, 0.0, 0.0], // Static Harvesting
+    [0.0, 0.0, 0.0], // Weather Balloons
+    [0.0, 0.0, 0.0], // Sterling Vents
+    [0.0, 0.0, 0.0], // Shipment to Earth
 ];
 
 /// `Mind::draft` for games of 2.
@@ -1131,6 +1293,79 @@ const DUEL_DRAFT: [[f64; 3]; PROJECTS] = [
     [6.44, -0.42, -2.73], // Vesta Shipyard
     [-7.49, 20.73, 3.95], // Viral Enhancers
     [-43.18, -20.21, 1.34], // Virus
+    [0.0, 0.0, 0.0], // Penguins
+    [0.0, 0.0, 0.0], // Self-replicating Robots
+    [0.0, 0.0, 0.0], // Small Asteroid
+    [0.0, 0.0, 0.0], // Snow Algae
+    [0.0, 0.0, 0.0], // Dusk Laser Mining
+    [0.0, 0.0, 0.0], // Mercurian Alloys
+    [0.0, 0.0, 0.0], // Rego Plastics
+    [0.0, 0.0, 0.0], // Interplanetary Trade
+    [0.0, 0.0, 0.0], // Orbital Cleanup
+    [0.0, 0.0, 0.0], // Project Inspection
+    [0.0, 0.0, 0.0], // Hi-Tech Lab
+    [0.0, 0.0, 0.0], // Energy Market
+    [0.0, 0.0, 0.0], // Law Suit
+    [0.0, 0.0, 0.0], // Stanford Torus
+    [0.0, 0.0, 0.0], // Asteroid Hollowing
+    [0.0, 0.0, 0.0], // Asteroid Rights
+    [0.0, 0.0, 0.0], // Comet Aiming
+    [0.0, 0.0, 0.0], // Cutting Edge Technology
+    [0.0, 0.0, 0.0], // Crash Site Cleanup
+    [0.0, 0.0, 0.0], // Directed Impactors
+    [0.0, 0.0, 0.0], // Field-Capped City
+    [0.0, 0.0, 0.0], // Magnetic Shield
+    [0.0, 0.0, 0.0], // Meltworks
+    [0.0, 0.0, 0.0], // Mohole Lake
+    [0.0, 0.0, 0.0], // Diversity Support
+    [0.0, 0.0, 0.0], // Jovian Embassy
+    [0.0, 0.0, 0.0], // Topsoil Contract
+    [0.0, 0.0, 0.0], // Imported Nutrients
+    [0.0, 0.0, 0.0], // Asteroid Deflection System
+    [0.0, 0.0, 0.0], // Sub-Crust Measurements
+    [0.0, 0.0, 0.0], // Potatoes
+    [0.0, 0.0, 0.0], // Meat Industry
+    [0.0, 0.0, 0.0], // Advertising
+    [0.0, 0.0, 0.0], // Deimos Down:promo
+    [0.0, 0.0, 0.0], // Great Dam:promo
+    [0.0, 0.0, 0.0], // Magnetic Field Generators:promo
+    [0.0, 0.0, 0.0], // Saturn Surfing
+    [0.0, 0.0, 0.0], // Bio Printing Facility
+    [0.0, 0.0, 0.0], // Bactoviral Research
+    [0.0, 0.0, 0.0], // Harvest
+    [0.0, 0.0, 0.0], // Outdoor Sports
+    [0.0, 0.0, 0.0], // 16 Psyche
+    [0.0, 0.0, 0.0], // Robot Pollinators
+    [0.0, 0.0, 0.0], // Supercapacitors
+    [0.0, 0.0, 0.0], // Aqueduct Systems
+    [0.0, 0.0, 0.0], // Astra Mechanica
+    [0.0, 0.0, 0.0], // St. Joseph of Cupertino Mission
+    [0.0, 0.0, 0.0], // Carbon Nanosystems
+    [0.0, 0.0, 0.0], // Cyberia Systems
+    [0.0, 0.0, 0.0], // Hermetic Order of Mars
+    [0.0, 0.0, 0.0], // Homeostasis Bureau
+    [0.0, 0.0, 0.0], // Kaguya Tech
+    [0.0, 0.0, 0.0], // Mars Nomads
+    [0.0, 0.0, 0.0], // Neptunian Power Consultants
+    [0.0, 0.0, 0.0], // Martian Lumber Corp
+    [0.0, 0.0, 0.0], // Red Ships
+    [0.0, 0.0, 0.0], // Solar Logistics
+    [0.0, 0.0, 0.0], // Teslaract
+    [0.0, 0.0, 0.0], // Directed Heat Usage
+    [0.0, 0.0, 0.0], // Icy Impactors
+    [0.0, 0.0, 0.0], // Soil Enrichment
+    [0.0, 0.0, 0.0], // City Parks
+    [0.0, 0.0, 0.0], // Supermarkets
+    [0.0, 0.0, 0.0], // Hospitals
+    [0.0, 0.0, 0.0], // Casinos
+    [0.0, 0.0, 0.0], // Public Baths
+    [0.0, 0.0, 0.0], // Protected Growth
+    [0.0, 0.0, 0.0], // Vermin
+    [0.0, 0.0, 0.0], // Public Plans
+    [0.0, 0.0, 0.0], // Static Harvesting
+    [0.0, 0.0, 0.0], // Weather Balloons
+    [0.0, 0.0, 0.0], // Sterling Vents
+    [0.0, 0.0, 0.0], // Shipment to Earth
 ];
 
 /// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.

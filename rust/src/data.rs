@@ -2,13 +2,15 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 use crate::def::{Count::*, *};
 
-pub const PROJECTS: usize = 208;
-pub const PRINTED_CORPORATIONS: usize = 12;
+pub const PROJECTS: usize = 281;
+pub const PRINTED_CORPORATIONS: usize = 22;
 pub const TOURNAMENT_CORPORATIONS: usize = 16;
-/// Cards of decks that these games shuffle but never use. Each takes one random number.
-pub const OTHER_SHUFFLED: usize = 35;
-/// Kinds of tags on the cards of the decks, without wild and event tags.
-pub const TAGS_IN_GAME: i16 = 10;
+/// Expansions by their bit in `Setup::expansions`.
+pub static EXPANSIONS: [Expansion; 1] = [Expansion { name: "promo", projects: 208..281, corporations: 293..303, removes: &[Card(29), Card(51), Card(77)] }];
+/// Cards of decks that these games shuffle but never use, by `Setup::expansions`. Each takes one random number.
+pub static OTHER_SHUFFLED: [usize; 2] = [35, 8];
+/// Kinds of tags on the cards of the decks, without wild and event tags, by `Setup::expansions`.
+pub static TAGS_IN_GAME: [i16; 2] = [10, 10];
 pub const STANDARD_PROJECTS: [(Project, u8); 5] = [(Project::PowerPlant, 11), (Project::Asteroid, 14), (Project::Aquifer, 18), (Project::Greenery, 23), (Project::City, 25)];
 
 /// The number of each card, the same for a printed card and its changed copies.
@@ -222,38 +224,121 @@ pub mod card {
     pub const VESTA_SHIPYARD: Card = Card(205);
     pub const VIRAL_ENHANCERS: Card = Card(206);
     pub const VIRUS: Card = Card(207);
-    pub const CREDICOR: Card = Card(208);
-    pub const ECOLINE: Card = Card(209);
-    pub const HELION: Card = Card(210);
-    pub const INTERPLANETARY_CINEMATICS: Card = Card(211);
-    pub const INVENTRIX: Card = Card(212);
-    pub const MINING_GUILD: Card = Card(213);
-    pub const PHOBOLOG: Card = Card(214);
-    pub const THARSIS_REPUBLIC: Card = Card(215);
-    pub const THORGATE: Card = Card(216);
-    pub const UNITED_NATIONS_MARS_INITIATIVE: Card = Card(217);
-    pub const SATURN_SYSTEMS: Card = Card(218);
-    pub const TERACTOR: Card = Card(219);
-    pub const INVENTRIX_TOURNAMENT: Card = Card(220);
-    pub const SAGITTA_FRONTIER_SERVICES_TOURNAMENT: Card = Card(221);
-    pub const PHOBOLOG_TOURNAMENT: Card = Card(222);
-    pub const CREDICOR_TOURNAMENT: Card = Card(223);
-    pub const TERACTOR_TOURNAMENT: Card = Card(224);
-    pub const FACTORUM_TOURNAMENT: Card = Card(225);
-    pub const ECOLINE_TOURNAMENT: Card = Card(226);
-    pub const NIRGAL_ENTERPRISES_TOURNAMENT: Card = Card(227);
-    pub const RECYCLON_TOURNAMENT: Card = Card(228);
-    pub const INTERPLANETARY_CINEMATICS_TOURNAMENT: Card = Card(229);
-    pub const MANUTECH_TOURNAMENT: Card = Card(230);
-    pub const CHEUNG_SHING_MARS_TOURNAMENT: Card = Card(231);
-    pub const PALLADIN_SHIPPING_TOURNAMENT: Card = Card(232);
-    pub const ECOTEC_TOURNAMENT: Card = Card(233);
-    pub const UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT: Card = Card(234);
-    pub const UTOPIA_INVEST_TOURNAMENT: Card = Card(235);
+    pub const PENGUINS: Card = Card(208);
+    pub const SELF_REPLICATING_ROBOTS: Card = Card(209);
+    pub const SMALL_ASTEROID: Card = Card(210);
+    pub const SNOW_ALGAE: Card = Card(211);
+    pub const DUSK_LASER_MINING: Card = Card(212);
+    pub const MERCURIAN_ALLOYS: Card = Card(213);
+    pub const REGO_PLASTICS: Card = Card(214);
+    pub const INTERPLANETARY_TRADE: Card = Card(215);
+    pub const ORBITAL_CLEANUP: Card = Card(216);
+    pub const PROJECT_INSPECTION: Card = Card(217);
+    pub const HI_TECH_LAB: Card = Card(218);
+    pub const ENERGY_MARKET: Card = Card(219);
+    pub const LAW_SUIT: Card = Card(220);
+    pub const STANFORD_TORUS: Card = Card(221);
+    pub const ASTEROID_HOLLOWING: Card = Card(222);
+    pub const ASTEROID_RIGHTS: Card = Card(223);
+    pub const COMET_AIMING: Card = Card(224);
+    pub const CUTTING_EDGE_TECHNOLOGY: Card = Card(225);
+    pub const CRASH_SITE_CLEANUP: Card = Card(226);
+    pub const DIRECTED_IMPACTORS: Card = Card(227);
+    pub const FIELD_CAPPED_CITY: Card = Card(228);
+    pub const MAGNETIC_SHIELD: Card = Card(229);
+    pub const MELTWORKS: Card = Card(230);
+    pub const MOHOLE_LAKE: Card = Card(231);
+    pub const DIVERSITY_SUPPORT: Card = Card(232);
+    pub const JOVIAN_EMBASSY: Card = Card(233);
+    pub const TOPSOIL_CONTRACT: Card = Card(234);
+    pub const IMPORTED_NUTRIENTS: Card = Card(235);
+    pub const ASTEROID_DEFLECTION_SYSTEM: Card = Card(236);
+    pub const SUB_CRUST_MEASUREMENTS: Card = Card(237);
+    pub const POTATOES: Card = Card(238);
+    pub const MEAT_INDUSTRY: Card = Card(239);
+    pub const ADVERTISING: Card = Card(240);
+    pub const DEIMOS_DOWN_PROMO: Card = Card(241);
+    pub const GREAT_DAM_PROMO: Card = Card(242);
+    pub const MAGNETIC_FIELD_GENERATORS_PROMO: Card = Card(243);
+    pub const SATURN_SURFING: Card = Card(244);
+    pub const BIO_PRINTING_FACILITY: Card = Card(245);
+    pub const BACTOVIRAL_RESEARCH: Card = Card(246);
+    pub const HARVEST: Card = Card(247);
+    pub const OUTDOOR_SPORTS: Card = Card(248);
+    pub const PSYCHE: Card = Card(249);
+    pub const ROBOT_POLLINATORS: Card = Card(250);
+    pub const SUPERCAPACITORS: Card = Card(251);
+    pub const AQUEDUCT_SYSTEMS: Card = Card(252);
+    pub const ASTRA_MECHANICA: Card = Card(253);
+    pub const ST_JOSEPH_OF_CUPERTINO_MISSION: Card = Card(254);
+    pub const CARBON_NANOSYSTEMS: Card = Card(255);
+    pub const CYBERIA_SYSTEMS: Card = Card(256);
+    pub const HERMETIC_ORDER_OF_MARS: Card = Card(257);
+    pub const HOMEOSTASIS_BUREAU: Card = Card(258);
+    pub const KAGUYA_TECH: Card = Card(259);
+    pub const MARS_NOMADS: Card = Card(260);
+    pub const NEPTUNIAN_POWER_CONSULTANTS: Card = Card(261);
+    pub const MARTIAN_LUMBER_CORP: Card = Card(262);
+    pub const RED_SHIPS: Card = Card(263);
+    pub const SOLAR_LOGISTICS: Card = Card(264);
+    pub const TESLARACT: Card = Card(265);
+    pub const DIRECTED_HEAT_USAGE: Card = Card(266);
+    pub const ICY_IMPACTORS: Card = Card(267);
+    pub const SOIL_ENRICHMENT: Card = Card(268);
+    pub const CITY_PARKS: Card = Card(269);
+    pub const SUPERMARKETS: Card = Card(270);
+    pub const HOSPITALS: Card = Card(271);
+    pub const CASINOS: Card = Card(272);
+    pub const PUBLIC_BATHS: Card = Card(273);
+    pub const PROTECTED_GROWTH: Card = Card(274);
+    pub const VERMIN: Card = Card(275);
+    pub const PUBLIC_PLANS: Card = Card(276);
+    pub const STATIC_HARVESTING: Card = Card(277);
+    pub const WEATHER_BALLOONS: Card = Card(278);
+    pub const STERLING_VENTS: Card = Card(279);
+    pub const SHIPMENT_TO_EARTH: Card = Card(280);
+    pub const CREDICOR: Card = Card(281);
+    pub const ECOLINE: Card = Card(282);
+    pub const HELION: Card = Card(283);
+    pub const INTERPLANETARY_CINEMATICS: Card = Card(284);
+    pub const INVENTRIX: Card = Card(285);
+    pub const MINING_GUILD: Card = Card(286);
+    pub const PHOBOLOG: Card = Card(287);
+    pub const THARSIS_REPUBLIC: Card = Card(288);
+    pub const THORGATE: Card = Card(289);
+    pub const UNITED_NATIONS_MARS_INITIATIVE: Card = Card(290);
+    pub const SATURN_SYSTEMS: Card = Card(291);
+    pub const TERACTOR: Card = Card(292);
+    pub const ARCADIAN_COMMUNITIES: Card = Card(293);
+    pub const ASTRODRILL: Card = Card(294);
+    pub const FACTORUM: Card = Card(295);
+    pub const PHARMACY_UNION: Card = Card(296);
+    pub const PHILARES: Card = Card(297);
+    pub const MONS_INSURANCE: Card = Card(298);
+    pub const RECYCLON: Card = Card(299);
+    pub const SPLICE: Card = Card(300);
+    pub const TYCHO_MAGNETICS: Card = Card(301);
+    pub const KUIPER_COOPERATIVE: Card = Card(302);
+    pub const INVENTRIX_TOURNAMENT: Card = Card(303);
+    pub const SAGITTA_FRONTIER_SERVICES_TOURNAMENT: Card = Card(304);
+    pub const PHOBOLOG_TOURNAMENT: Card = Card(305);
+    pub const CREDICOR_TOURNAMENT: Card = Card(306);
+    pub const TERACTOR_TOURNAMENT: Card = Card(307);
+    pub const FACTORUM_TOURNAMENT: Card = Card(308);
+    pub const ECOLINE_TOURNAMENT: Card = Card(309);
+    pub const NIRGAL_ENTERPRISES_TOURNAMENT: Card = Card(310);
+    pub const RECYCLON_TOURNAMENT: Card = Card(311);
+    pub const INTERPLANETARY_CINEMATICS_TOURNAMENT: Card = Card(312);
+    pub const MANUTECH_TOURNAMENT: Card = Card(313);
+    pub const CHEUNG_SHING_MARS_TOURNAMENT: Card = Card(314);
+    pub const PALLADIN_SHIPPING_TOURNAMENT: Card = Card(315);
+    pub const ECOTEC_TOURNAMENT: Card = Card(316);
+    pub const UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT: Card = Card(317);
+    pub const UTOPIA_INVEST_TOURNAMENT: Card = Card(318);
 }
 
 /// Every printed card and corporation by its number, then the changed copies.
-pub static DEFS: [Def; 301] = [
+pub static DEFS: [Def; 384] = [
     Def { name: "Adaptation Technology", cost: 12, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), easier: 2, ..Def::NONE },
     Def { name: "Adapted Lichen", cost: 9, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(1), N(0), N(0)])), ..Behavior::NONE }), ..Def::NONE },
     Def { name: "Advanced Ecosystems", cost: 11, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(6), count: 1, max: false, all: false }, Requirement { kind: Needs::Tag(8), count: 1, max: false, all: false }, Requirement { kind: Needs::Tag(7), count: 1, max: false, all: false }], points: Points::N(3), ..Def::NONE },
@@ -462,6 +547,79 @@ pub static DEFS: [Def; 301] = [
     Def { name: "Vesta Shipyard", cost: 15, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(1), N(0), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
     Def { name: "Viral Enhancers", cost: 9, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], coded: true, ..Def::NONE },
     Def { name: "Virus", cost: 1, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Penguins", cost: 7, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 8, max: false, all: false }], action: Some(&Behavior { add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Animal), ..Def::NONE },
+    Def { name: "Self-replicating Robots", cost: 7, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 2, max: false, all: false }], coded: true, ..Def::NONE },
+    Def { name: "Small Asteroid", cost: 10, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { remove_plants: 2, temperature: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Snow Algae", cost: 12, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 2, max: false, all: false }], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(1), N(0), N(1)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Dusk Laser Mining", cost: 8, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 2, max: false, all: false }], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(1), N(0), N(-1), N(0)])), stock: Some(units([N(0), N(0), N(4), N(0), N(0), N(0)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Mercurian Alloys", cost: 3, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 2, max: false, all: false }], behavior: Some(&Behavior { titanium_value: 1, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Rego Plastics", cost: 10, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { steel_value: 1, ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Interplanetary Trade", cost: 27, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Orbital Cleanup", cost: 14, kind: Kind::Active, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(-2), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), action: Some(&Behavior { stock: Some(units([Of(&Counter { tags: 4, ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Project Inspection", kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Hi-Tech Lab", cost: 17, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Energy Market", cost: 3, kind: Kind::Active, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Law Suit", cost: 2, kind: Kind::Event, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], points: Points::Code, coded: true, ..Def::NONE },
+    Def { name: "Stanford Torus", cost: 12, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { city_at: Some(63), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Asteroid Hollowing", cost: 16, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 1, 0, 0, 0], ..Spend::NONE }), production: Some(units([N(1), N(0), N(0), N(0), N(0), N(0)])), add_here: Some(N(1)), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, per: 2, ..Counter::NONE }), store: Some(Store::Asteroid), ..Def::NONE },
+    Def { name: "Asteroid Rights", cost: 10, kind: Kind::Active, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { add_here: Some(N(2)), ..Behavior::NONE }), store: Some(Store::Asteroid), coded: true, ..Def::NONE },
+    Def { name: "Comet Aiming", cost: 17, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 1, ..Spend::NONE }), oceans: 1, ..Behavior::NONE }, Behavior { spend: Some(Spend { units: [0, 0, 1, 0, 0, 0], ..Spend::NONE }), add_to_any: &[AddTo { store: Some(Store::Asteroid), count: N(1), must: true, ..AddTo::NONE }], ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Asteroid), ..Def::NONE },
+    Def { name: "Cutting Edge Technology", cost: 12, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Crash Site Cleanup", cost: 4, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::PlantsRemoved, count: 1, max: false, all: false }], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Directed Impactors", cost: 8, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 1, ..Spend::NONE }), temperature: 1, ..Behavior::NONE }, Behavior { spend: Some(Spend { units: [6, 0, 0, 0, 0, 0], titanium_too: true, ..Spend::NONE }), add_to_any: &[AddTo { store: Some(Store::Asteroid), count: N(1), ..AddTo::NONE }], ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Asteroid), ..Def::NONE },
+    Def { name: "Field-Capped City", cost: 29, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some(units([N(2), N(0), N(0), N(0), N(1), N(0)])), stock: Some(units([N(0), N(0), N(0), N(3), N(0), N(0)])), city: Some(Place::City), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Magnetic Shield", cost: 24, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(3), count: 3, max: false, all: false }], behavior: Some(&Behavior { tr: Some(N(4)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Meltworks", cost: 4, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 0, 5], ..Spend::NONE }), stock: Some(units([N(0), N(3), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Mohole Lake", cost: 31, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some(units([N(0), N(0), N(0), N(3), N(0), N(0)])), temperature: 1, oceans: 1, ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Diversity Support", cost: 1, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::ResourceTypes, count: 9, max: false, all: false }], behavior: Some(&Behavior { tr: Some(N(1)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Jovian Embassy", cost: 14, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { tr: Some(N(1)), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Topsoil Contract", cost: 8, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some(units([N(0), N(0), N(0), N(3), N(0), N(0)])), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Imported Nutrients", cost: 14, kind: Kind::Event, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some(units([N(0), N(0), N(0), N(4), N(0), N(0)])), add_to_any: &[AddTo { store: Some(Store::Microbe), count: N(4), ..AddTo::NONE }], ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Asteroid Deflection System", cost: 13, kind: Kind::Active, tags: [1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(0), N(-1), N(0)])), ..Behavior::NONE }), points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Asteroid), coded: true, ..Def::NONE },
+    Def { name: "Sub-Crust Measurements", cost: 20, kind: Kind::Active, tags: [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Tag(2), count: 2, max: false, all: false }], action: Some(&Behavior { draw: Some(Draw { count: N(1), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Potatoes", cost: 2, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(2), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Meat Industry", cost: 5, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Advertising", cost: 4, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Deimos Down:promo", cost: 31, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some(units([N(0), N(4), N(0), N(0), N(0), N(0)])), remove_plants: 6, temperature: 3, tile: Some((14, Place::AwayFromCities)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Great Dam:promo", cost: 15, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 4, max: false, all: false }], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(0), N(2), N(0)])), ..Behavior::NONE }), points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Magnetic Field Generators:promo", cost: 22, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(2), N(-4), N(0)])), tr: Some(N(3)), tile: Some((16, Place::Land)), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Saturn Surfing", cost: 13, kind: Kind::Active, tags: [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { add_here: Some(Of(&Counter { tags: 16, ..Counter::NONE })), ..Behavior::NONE }), points: Points::N(1), store: Some(Store::Floater), coded: true, ..Def::NONE },
+    Def { name: "Bio Printing Facility", cost: 7, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 2, 0], ..Spend::NONE }), add_to_any: &[AddTo { store: Some(Store::Animal), count: N(1), must: true, ..AddTo::NONE }], ..Behavior::NONE }, Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 2, 0], ..Spend::NONE }), stock: Some(units([N(0), N(0), N(0), N(2), N(0), N(0)])), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Bactoviral Research", cost: 10, kind: Kind::Automated, tags: [0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0], behavior: Some(&Behavior { add_to_any: &[AddTo { store: Some(Store::Microbe), count: Of(&Counter { tags: 4, ..Counter::NONE }), ..AddTo::NONE }], draw: Some(Draw { count: N(1), ..Draw::NONE }), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Harvest", cost: 4, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Greeneries, count: 3, max: false, all: false }], behavior: Some(&Behavior { stock: Some(units([N(12), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Outdoor Sports", cost: 8, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Cities, count: 1, max: false, all: true }, Requirement { kind: Needs::Oceans, count: 1, max: false, all: false }], behavior: Some(&Behavior { production: Some(units([N(2), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "16 Psyche", cost: 31, kind: Kind::Automated, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(2), N(0), N(0), N(0)])), stock: Some(units([N(0), N(0), N(3), N(0), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Robot Pollinators", cost: 9, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: false, all: false }], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(1), N(0), N(0)])), stock: Some(units([N(0), N(0), N(0), Of(&Counter { tags: 64, ..Counter::NONE }), N(0), N(0)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Supercapacitors", cost: 4, kind: Kind::Active, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(1), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Aqueduct Systems", cost: 9, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Cities, count: 1, max: false, all: false }, Requirement { kind: Needs::Oceans, count: 1, max: false, all: false }], behavior: Some(&Behavior { draw: Some(Draw { count: N(3), tag: Some(0), ..Draw::NONE }), ..Behavior::NONE }), points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Astra Mechanica", cost: 7, kind: Kind::Automated, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "St. Joseph of Cupertino Mission", cost: 7, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::Code, coded: true, ..Def::NONE },
+    Def { name: "Carbon Nanosystems", cost: 14, kind: Kind::Active, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), store: Some(Store::Graphene), coded: true, ..Def::NONE },
+    Def { name: "Cyberia Systems", cost: 16, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(1), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Hermetic Order of Mars", cost: 10, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: true, all: false }], behavior: Some(&Behavior { production: Some(units([N(2), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Homeostasis Bureau", cost: 16, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(0), N(0), N(2)])), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Kaguya Tech", cost: 10, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0], behavior: Some(&Behavior { production: Some(units([N(2), N(0), N(0), N(0), N(0), N(0)])), draw: Some(Draw { count: N(1), ..Draw::NONE }), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Mars Nomads", cost: 13, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "Neptunian Power Consultants", cost: 14, kind: Kind::Active, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::Of(&Counter { here: true, ..Counter::NONE }), store: Some(Store::Hydroelectric), coded: true, ..Def::NONE },
+    Def { name: "Martian Lumber Corp", cost: 6, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Greeneries, count: 2, max: false, all: false }], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(1), N(0), N(0)])), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Red Ships", cost: 2, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 4, max: false, all: false }], coded: true, ..Def::NONE },
+    Def { name: "Solar Logistics", cost: 20, kind: Kind::Active, tags: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some(units([N(0), N(0), N(2), N(0), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(1), discounts: &[Discount { tag: Some(4), amount: 2, once: false }], coded: true, ..Def::NONE },
+    Def { name: "Teslaract", cost: 14, kind: Kind::Active, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { tr: Some(N(1)), ..Behavior::NONE }), coded: true, ..Def::NONE },
+    Def { name: "Directed Heat Usage", cost: 1, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 0, 3], ..Spend::NONE }), stock: Some(units([N(4), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }, Behavior { spend: Some(Spend { units: [0, 0, 0, 0, 0, 3], ..Spend::NONE }), stock: Some(units([N(0), N(0), N(0), N(2), N(0), N(0)])), ..Behavior::NONE }], ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Icy Impactors", cost: 15, kind: Kind::Active, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 1, ..Spend::NONE }), oceans: 1, ocean_by_first: true, ..Behavior::NONE }, Behavior { spend: Some(Spend { units: [10, 0, 0, 0, 0, 0], titanium_too: true, ..Spend::NONE }), add_here: Some(N(2)), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Asteroid), ..Def::NONE },
+    Def { name: "Soil Enrichment", cost: 6, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0], coded: true, ..Def::NONE },
+    Def { name: "City Parks", cost: 7, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Cities, count: 3, max: false, all: false }], behavior: Some(&Behavior { stock: Some(units([N(0), N(0), N(0), N(2), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(2), ..Def::NONE },
+    Def { name: "Supermarkets", cost: 9, kind: Kind::Automated, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Cities, count: 2, max: false, all: true }], behavior: Some(&Behavior { production: Some(units([N(2), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Hospitals", cost: 8, kind: Kind::Active, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(0), N(-1), N(0)])), ..Behavior::NONE }), action: Some(&Behavior { spend: Some(Spend { from_any: Some(Store::Disease), ..Spend::NONE }), stock: Some(units([Of(&Counter { cities: Some(Where::Everywhere), ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(1), store: Some(Store::Disease), coded: true, ..Def::NONE },
+    Def { name: "Casinos", cost: 5, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Cities, count: 1, max: false, all: false }], behavior: Some(&Behavior { production: Some(units([N(4), N(0), N(0), N(0), N(-1), N(0)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Public Baths", cost: 6, kind: Kind::Automated, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 6, max: false, all: false }], behavior: Some(&Behavior { stock: Some(units([N(6), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Protected Growth", cost: 2, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oxygen, count: 7, max: true, all: false }], behavior: Some(&Behavior { stock: Some(units([N(0), N(0), N(0), Of(&Counter { tags: 8, ..Counter::NONE }), N(0), N(0)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Vermin", cost: 8, kind: Kind::Active, tags: [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0], action: Some(&Behavior { or: &[Behavior { add_here: Some(N(1)), ..Behavior::NONE }, Behavior { add_to_any: &[AddTo { store: Some(Store::Microbe), count: N(1), must: true, ..AddTo::NONE }], ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), points: Points::Code, store: Some(Store::Animal), coded: true, ..Def::NONE },
+    Def { name: "Public Plans", cost: 7, kind: Kind::Event, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], points: Points::N(1), coded: true, ..Def::NONE },
+    Def { name: "Static Harvesting", cost: 5, kind: Kind::Automated, tags: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], requirements: &[Requirement { kind: Needs::Oceans, count: 3, max: true, all: false }], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(0), N(1), N(0)])), stock: Some(units([Of(&Counter { tags: 1, ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), ..Def::NONE },
+    Def { name: "Weather Balloons", cost: 11, kind: Kind::Active, tags: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { draw: Some(Draw { count: N(1), ..Draw::NONE }), ..Behavior::NONE }), action: Some(&Behavior { or: &[Behavior { spend: Some(Spend { here: 1, ..Spend::NONE }), stock: Some(units([Of(&Counter { cities: Some(Where::OnMars), ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }, Behavior { add_here: Some(N(1)), ..Behavior::NONE }], or_auto: true, ..Behavior::NONE }), store: Some(Store::Floater), ..Def::NONE },
+    Def { name: "Sterling Vents", cost: 5, kind: Kind::Automated, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(0), N(2), N(-2)])), ..Behavior::NONE }), points: Points::N(1), ..Def::NONE },
+    Def { name: "Shipment to Earth", cost: 17, kind: Kind::Event, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some(units([Of(&Counter { tags: 16, each: 2, ..Counter::NONE }), N(0), N(0), N(0), N(0), N(0)])), tr: Some(N(3)), ..Behavior::NONE }), coded: true, ..Def::NONE },
     Def { name: "CrediCor", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], start_money: 57, coded: true, ..Def::NONE },
     Def { name: "Ecoline", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(2), N(0), N(0)])), stock: Some(units([N(0), N(0), N(0), N(3), N(0), N(0)])), greenery_discount: 1, ..Behavior::NONE }), start_money: 36, ..Def::NONE },
     Def { name: "Helion", kind: Kind::Corporation, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(0), N(0), N(3)])), ..Behavior::NONE }), start_money: 42, coded: true, ..Def::NONE },
@@ -474,6 +632,16 @@ pub static DEFS: [Def; 301] = [
     Def { name: "United Nations Mars Initiative", kind: Kind::Corporation, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], start_money: 40, coded: true, ..Def::NONE },
     Def { name: "Saturn Systems", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(1), N(0), N(0), N(0)])), ..Behavior::NONE }), start_money: 42, coded: true, ..Def::NONE },
     Def { name: "Teractor", kind: Kind::Corporation, tags: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], discounts: &[Discount { tag: Some(4), amount: 3, once: false }], start_money: 60, ..Def::NONE },
+    Def { name: "Arcadian Communities", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { stock: Some(units([N(0), N(10), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), start_money: 40, coded: true, ..Def::NONE },
+    Def { name: "AstroDrill", kind: Kind::Corporation, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { add_here: Some(N(3)), ..Behavior::NONE }), store: Some(Store::Asteroid), start_money: 35, coded: true, ..Def::NONE },
+    Def { name: "Factorum", kind: Kind::Corporation, tags: [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(1), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), start_money: 37, coded: true, ..Def::NONE },
+    Def { name: "Pharmacy Union", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0], behavior: Some(&Behavior { draw: Some(Draw { count: N(1), tag: Some(2), ..Draw::NONE }), ..Behavior::NONE }), store: Some(Store::Disease), start_money: 54, coded: true, ..Def::NONE },
+    Def { name: "Philares", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], first: Some(&Behavior { greenery: Some(Place::Greenery), ..Behavior::NONE }), start_money: 47, coded: true, ..Def::NONE },
+    Def { name: "Mons Insurance", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(4), N(0), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), start_money: 48, coded: true, ..Def::NONE },
+    Def { name: "Recyclon", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(1), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), store: Some(Store::Microbe), start_money: 38, coded: true, ..Def::NONE },
+    Def { name: "Splice", kind: Kind::Corporation, tags: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], first: Some(&Behavior { draw: Some(Draw { count: N(1), tag: Some(7), ..Draw::NONE }), ..Behavior::NONE }), start_money: 44, coded: true, ..Def::NONE },
+    Def { name: "Tycho Magnetics", kind: Kind::Corporation, tags: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(0), N(1), N(0)])), ..Behavior::NONE }), start_money: 42, coded: true, ..Def::NONE },
+    Def { name: "Kuiper Cooperative", kind: Kind::Corporation, tags: [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(1), N(0), N(0), N(0)])), ..Behavior::NONE }), action: Some(&Behavior { add_here: Some(Of(&Counter { tags: 2, ..Counter::NONE })), ..Behavior::NONE }), store: Some(Store::Asteroid), start_money: 33, ..Def::NONE },
     Def { name: "Inventrix:tournament", kind: Kind::Corporation, tags: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(2), N(0), N(0), N(0), N(0)])), stock: Some(units([N(0), N(4), N(0), N(0), N(0), N(0)])), ..Behavior::NONE }), first: Some(&Behavior { draw: Some(Draw { count: N(3), ..Draw::NONE }), ..Behavior::NONE }), easier: 2, start_money: 45, ..Def::NONE },
     Def { name: "Sagitta Frontier Services:tournament", kind: Kind::Corporation, tags: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(4), N(0), N(0), N(1), N(1), N(0)])), ..Behavior::NONE }), start_money: 35, coded: true, ..Def::NONE },
     Def { name: "PhoboLog:tournament", kind: Kind::Corporation, tags: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], behavior: Some(&Behavior { production: Some(units([N(0), N(0), N(0), N(1), N(0), N(0)])), stock: Some(units([N(0), N(0), N(10), N(0), N(0), N(0)])), tr: Some(N(1)), titanium_value: 1, ..Behavior::NONE }), start_money: 28, ..Def::NONE },
@@ -558,11 +726,11 @@ pub static DEFS: [Def; 301] = [
 ];
 
 /// Which row of `DEFS` a card has in a game with card rebalance 0 to 3.
-pub static ROWS: [[u16; 236]; 4] = [
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235],
-    [0, 242, 2, 3, 4, 5, 6, 7, 246, 9, 10, 11, 12, 13, 14, 15, 16, 240, 18, 19, 20, 237, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 248, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 236, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 247, 110, 111, 112, 113, 243, 115, 116, 238, 241, 245, 120, 121, 122, 123, 124, 125, 126, 127, 128, 239, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 249, 154, 155, 156, 157, 158, 159, 244, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 250, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235],
-    [0, 242, 2, 251, 4, 5, 6, 7, 246, 9, 10, 11, 12, 13, 14, 15, 16, 240, 18, 19, 20, 237, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 259, 262, 34, 35, 36, 37, 38, 39, 40, 258, 42, 43, 44, 45, 46, 47, 248, 49, 50, 51, 261, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 252, 256, 257, 78, 79, 80, 236, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 266, 96, 97, 98, 99, 100, 101, 253, 103, 104, 105, 106, 107, 108, 247, 110, 111, 112, 113, 243, 254, 116, 238, 241, 245, 120, 121, 122, 123, 124, 125, 126, 127, 128, 239, 130, 131, 132, 133, 134, 135, 136, 137, 264, 263, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 249, 154, 155, 156, 157, 158, 159, 244, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 250, 173, 174, 265, 176, 177, 178, 179, 180, 181, 182, 255, 184, 185, 186, 187, 188, 189, 190, 191, 192, 260, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235],
-    [280, 242, 283, 251, 4, 274, 6, 271, 246, 9, 10, 11, 12, 13, 14, 15, 16, 240, 18, 19, 20, 237, 22, 23, 24, 25, 26, 27, 28, 286, 30, 31, 259, 262, 34, 35, 36, 273, 38, 39, 40, 258, 269, 43, 44, 45, 267, 276, 248, 49, 50, 51, 261, 53, 54, 55, 56, 57, 58, 59, 60, 288, 62, 300, 64, 65, 66, 67, 282, 69, 289, 71, 72, 73, 74, 252, 256, 257, 78, 79, 80, 236, 82, 83, 84, 85, 299, 278, 287, 89, 284, 91, 92, 285, 94, 266, 96, 97, 98, 99, 100, 101, 253, 103, 104, 105, 106, 277, 275, 247, 110, 111, 112, 113, 243, 254, 116, 238, 241, 245, 120, 292, 122, 123, 270, 125, 126, 127, 128, 239, 130, 131, 279, 133, 134, 272, 136, 137, 264, 263, 293, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 249, 298, 290, 156, 157, 158, 159, 244, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 250, 296, 174, 265, 176, 177, 178, 297, 180, 294, 182, 255, 184, 185, 186, 281, 295, 189, 190, 191, 192, 260, 291, 195, 196, 197, 198, 199, 200, 201, 202, 203, 268, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235],
+pub static ROWS: [[u16; 319]; 4] = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318],
+    [0, 325, 2, 3, 4, 5, 6, 7, 329, 9, 10, 11, 12, 13, 14, 15, 16, 323, 18, 19, 20, 320, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 331, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 319, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 330, 110, 111, 112, 113, 326, 115, 116, 321, 324, 328, 120, 121, 122, 123, 124, 125, 126, 127, 128, 322, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 332, 154, 155, 156, 157, 158, 159, 327, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 333, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318],
+    [0, 325, 2, 334, 4, 5, 6, 7, 329, 9, 10, 11, 12, 13, 14, 15, 16, 323, 18, 19, 20, 320, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 342, 345, 34, 35, 36, 37, 38, 39, 40, 341, 42, 43, 44, 45, 46, 47, 331, 49, 50, 51, 344, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 335, 339, 340, 78, 79, 80, 319, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 349, 96, 97, 98, 99, 100, 101, 336, 103, 104, 105, 106, 107, 108, 330, 110, 111, 112, 113, 326, 337, 116, 321, 324, 328, 120, 121, 122, 123, 124, 125, 126, 127, 128, 322, 130, 131, 132, 133, 134, 135, 136, 137, 347, 346, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 332, 154, 155, 156, 157, 158, 159, 327, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 333, 173, 174, 348, 176, 177, 178, 179, 180, 181, 182, 338, 184, 185, 186, 187, 188, 189, 190, 191, 192, 343, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318],
+    [363, 325, 366, 334, 4, 357, 6, 354, 329, 9, 10, 11, 12, 13, 14, 15, 16, 323, 18, 19, 20, 320, 22, 23, 24, 25, 26, 27, 28, 369, 30, 31, 342, 345, 34, 35, 36, 356, 38, 39, 40, 341, 352, 43, 44, 45, 350, 359, 331, 49, 50, 51, 344, 53, 54, 55, 56, 57, 58, 59, 60, 371, 62, 383, 64, 65, 66, 67, 365, 69, 372, 71, 72, 73, 74, 335, 339, 340, 78, 79, 80, 319, 82, 83, 84, 85, 382, 361, 370, 89, 367, 91, 92, 368, 94, 349, 96, 97, 98, 99, 100, 101, 336, 103, 104, 105, 106, 360, 358, 330, 110, 111, 112, 113, 326, 337, 116, 321, 324, 328, 120, 375, 122, 123, 353, 125, 126, 127, 128, 322, 130, 131, 362, 133, 134, 355, 136, 137, 347, 346, 376, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 332, 381, 373, 156, 157, 158, 159, 327, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 333, 379, 174, 348, 176, 177, 178, 380, 180, 377, 182, 338, 184, 185, 186, 364, 378, 189, 190, 191, 192, 343, 374, 195, 196, 197, 198, 199, 200, 201, 202, 203, 351, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318],
 ];
 
 pub static BOARDS: [Board; 3] = [
@@ -570,15 +738,15 @@ pub static BOARDS: [Board; 3] = [
         name: "Tharsis",
         land: 0x3fffe3fc77ffef94,
         ocean: 0x40001c0388001068,
-        colony: 0x3,
+        colony: 0x8000000000000003,
         volcanic: 0x10102100,
         south: 0x7fffffe000000000,
         bottom: 0x7ff0000000000000,
         noctis: Some(30),
         costly: 0x0,
         cost: 0,
-        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 2, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 1, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0]],
-        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000],
+        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 2, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 1, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]],
+        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000, 0x0],
         milestones: [Milestone::Terraformer, Milestone::Mayor, Milestone::Gardener, Milestone::Builder, Milestone::Planner],
         awards: [Award::Landlord, Award::Scientist, Award::Banker, Award::Thermalist, Award::Miner],
     },
@@ -586,15 +754,15 @@ pub static BOARDS: [Board; 3] = [
         name: "Hellas",
         land: 0x7fffd3f1f9efdf78,
         ocean: 0x2c0e06102084,
-        colony: 0x3,
+        colony: 0x8000000000000003,
         volcanic: 0x0,
         south: 0x7fffffe000000000,
         bottom: 0x7ff0000000000000,
         noctis: None,
         costly: 0x1000000000000000,
         cost: 6,
-        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 1, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 3, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 2, 0, 0], [0, 0, 0, 2, 0, 0], [0, 1, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 2, 0, 0], [0, 0, 0, 0, 0, 1], [0, 0, 0, 2, 0, 0], [0, 0, 0, 0, 0, 0]],
-        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000],
+        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 1, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 3, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 2, 0, 0], [0, 0, 0, 2, 0, 0], [0, 1, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 2, 0, 0], [0, 0, 0, 0, 0, 1], [0, 0, 0, 2, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]],
+        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000, 0x0],
         milestones: [Milestone::Diversifier, Milestone::Tactician, Milestone::PolarExplorer, Milestone::Energizer, Milestone::RimSettler],
         awards: [Award::Cultivator, Award::Magnate, Award::SpaceBaron, Award::Excentric, Award::Contractor],
     },
@@ -602,15 +770,15 @@ pub static BOARDS: [Board; 3] = [
         name: "Elysium",
         land: 0x7fffffff7979f3c0,
         ocean: 0x86860c3c,
-        colony: 0x3,
+        colony: 0x8000000000000003,
         volcanic: 0x1000082080,
         south: 0x7fffffe000000000,
         bottom: 0x7ff0000000000000,
         noctis: None,
         costly: 0x0,
         cost: 0,
-        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 3, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 3, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 1, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 1, 0], [2, 0, 0, 0, 0, 0]],
-        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000],
+        bonus: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 3, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [1, 0, 1, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 3, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 0, 2, 0, 0, 0], [0, 1, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 1, 0], [2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]],
+        next: [0x0, 0x0, 0x188, 0x314, 0x628, 0xc50, 0x1820, 0x6104, 0xc28c, 0x18518, 0x30a30, 0x61460, 0xc0840, 0x304080, 0x60a180, 0xc14300, 0x1828600, 0x3050c00, 0x60a1800, 0xc041000, 0x30202000, 0x60506000, 0xc0a0c000, 0x181418000, 0x302830000, 0x605060000, 0xc0a0c0000, 0x1804080000, 0x2020100000, 0x6050300000, 0xc0a0600000, 0x18140c00000, 0x30281800000, 0x60503000000, 0xc0a06000000, 0x18140c000000, 0x100808000000, 0x204030000000, 0x60a060000000, 0xc140c0000000, 0x1828180000000, 0x3050300000000, 0x60a0600000000, 0xc140c00000000, 0x8081800000000, 0x10406000000000, 0x30a0c000000000, 0x61418000000000, 0xc2830000000000, 0x185060000000000, 0x30a0c0000000000, 0x204180000000000, 0x420600000000000, 0xc50c00000000000, 0x18a1800000000000, 0x3143000000000000, 0x6286000000000000, 0x410c000000000000, 0x830000000000000, 0x1460000000000000, 0x28c0000000000000, 0x5180000000000000, 0x2300000000000000, 0x0],
         milestones: [Milestone::Generalist, Milestone::Specialist, Milestone::Ecologist, Milestone::Tycoon, Milestone::Legend],
         awards: [Award::Celebrity, Award::Industrialist, Award::DesertSettler, Award::EstateDealer, Award::Benefactor],
     },

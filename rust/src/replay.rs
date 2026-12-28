@@ -23,7 +23,7 @@ pub fn follow(recording: &str) -> Result<String, String> {
     let mut reader = Reader::new();
     for line in recording.lines() {
         if let Err(what) = reader.line(line) {
-            let name = |card: u8| DEFS.get(card as usize).map_or("", |def| def.name);
+            let name = |card: u16| DEFS.get(card as usize).map_or("", |def| def.name);
             let words: Vec<&str> = reader.last.split(' ').collect();
             let card = if let [_, _, "play" | "action", id, ..] = words[..] { id.parse().map_or("", name) } else { "" };
             return Err(format!("after answer {} ({} {card}): {what}", reader.answers, reader.last));
@@ -49,8 +49,9 @@ pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
         draft: n[6] == 1,
         initial_draft: n[7] == 1,
         corporations: n[8] as u8,
+        expansions: n[9] as u8,
     };
-    let rng = if n.len() > 10 { Rng::from_words([n[9], n[10], n[11], n[12]]) } else { Rng::Mulberry(n[9]) };
+    let rng = if n.len() > 11 { Rng::from_words([n[10], n[11], n[12], n[13]]) } else { Rng::Mulberry(n[10]) };
     Ok((setup, rng, banned))
 }
 
