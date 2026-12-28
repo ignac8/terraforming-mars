@@ -316,11 +316,20 @@ pub enum Cont {
 pub enum Between {
     /// The end of the game instead of all others, if Mars is terraformed.
     FinalGreeneries,
+    /// If it finishes Mars, one more whole generation is played.
+    WorldGovernment,
     NextGeneration,
 }
 
-/// In the order of the game. The World Government, colonies and Turmoil have their places before the last one.
-pub const BETWEEN: [Between; 2] = [Between::FinalGreeneries, Between::NextGeneration];
+/// In the order of the game. Colonies and Turmoil have their places before the last one.
+pub const BETWEEN: [Between; 3] = [Between::FinalGreeneries, Between::WorldGovernment, Between::NextGeneration];
+
+impl Between {
+    /// How the game goes on when this step is done.
+    pub fn done(self) -> Cont {
+        BETWEEN.iter().position(|&step| step == self).map_or(Cont::Nothing, |at| Cont::Between(at as u8 + 1))
+    }
+}
 
 /// What a player is asked. Everything but `Question` follows from the state.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -415,6 +424,8 @@ pub enum Reaction {
     Prelude(Drawn, bool),
     /// Merger: one of these corporations comes into play and the others are discarded.
     Merge(Drawn),
+    /// The tag of the choice is a parameter, which goes up one step.
+    WorldGovernment,
 }
 
 /// Sabotage has the most: three resources of each opponent, or none.

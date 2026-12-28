@@ -51,6 +51,10 @@ The rules here know Prelude and Prelude 2 as well, with the preludes of the prom
 play it well yet, so the form doesn't offer it: nothing is learned about these cards, and `src/bot/preludes.rs` only has a first estimate for what
 they ask. `npm run bot:prove '{"first": 0, "last": 60, "preludes": 1}'` plays such games.
 
+World Government Terraforming is known too, and the form doesn't offer it either. A bot that is asked takes the first parameter that isn't finished,
+unless it thinks ahead: what the choice does to the length of the game isn't estimated yet. `npm run bot:prove '{"first": 0, "last": 60,
+"government": 1}'` plays such games.
+
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
 - When the game does something at once, do it at once. For `player.defer(...)` and `game.defer(new X(...))` there is `g.defer(p, Act::X { .. })`, or

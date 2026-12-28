@@ -34,6 +34,7 @@ fn start(number: u32) -> Game {
         modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 },
         preludes: if with_preludes { 4 } else { 0 },
         prelude_draft: with_preludes && number.is_multiple_of(5),
+        world_government: number % 5 > 2,
         goals,
     };
     Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap()

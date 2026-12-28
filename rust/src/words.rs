@@ -189,7 +189,8 @@ impl Game {
                             Pick::Space => format!("space {:x}", q.spaces),
                             Pick::Amount => format!("amount[{},{}]", q.least, q.most),
                         };
-                        format!("or({})", join(q.choices().iter().map(choice), "|"))
+                        let kind = if q.reaction == Reaction::WorldGovernment { "government " } else { "" };
+                        format!("{kind}or({})", join(q.choices().iter().map(choice), "|"))
                     }
                     Ask::Play => format!("play={}", self.prices(p, &q.cards, &q.cards)),
                     Ask::Project => format!("project={}", self.project_prices(p, q.projects)),
@@ -305,6 +306,7 @@ impl<'a> Named<'a> {
             modules: self.maybe("expansions").map_or(Ok(0), parse_modules)?,
             preludes: self.maybe("preludes").map_or(Ok(0), |count| count.parse().map_err(|_| format!("no number: preludes={count}")))?,
             prelude_draft: self.maybe("preludeDraft").is_some_and(|flag| flag == "1"),
+            world_government: self.maybe("worldGovernment").is_some_and(|flag| flag == "1"),
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
         let fits = (2..=PLAYERS as u8).contains(&setup.players) && (setup.rebalance as usize) < ROWS.len() && setup.has_enough_corporations();

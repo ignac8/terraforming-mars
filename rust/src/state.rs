@@ -239,6 +239,8 @@ pub struct Setup {
     pub preludes: u8,
     /// A draft of these preludes after that of the first ten cards.
     pub prelude_draft: bool,
+    /// After each production the first player raises a parameter that nobody gains from.
+    pub world_government: bool,
     pub goals: GoalSet,
 }
 
@@ -256,6 +258,7 @@ impl Setup {
         modules: 0,
         preludes: 0,
         prelude_draft: false,
+        world_government: false,
         goals: BOARDS[0].goals,
     };
     /// Corporations that all players of a tournament game choose from.

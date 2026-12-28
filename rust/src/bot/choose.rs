@@ -723,6 +723,9 @@ impl<'a> Bot<'a> {
                 (card, _) => return option_of_prelude(view, q, choice).ok_or(NoAnswer::NoRule(card)),
             },
             Reaction::Gain(count) => (count as f64 * p.stock[tag as usize], 0),
+            // Nobody gains by it, and there is no estimate yet for what it does to the length of the game
+            Reaction::WorldGovernment if choice.pick == Pick::Space => (0.0, view.choose(q.spaces, TileKind::Ocean).ok_or(NoAnswer::Nothing)?.0 as u16),
+            Reaction::WorldGovernment => (0.0, 0),
             _ => return Err(NoAnswer::Nothing),
         })
     }

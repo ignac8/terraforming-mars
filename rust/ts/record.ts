@@ -8,6 +8,7 @@
 // `each`: with `goals`, how many milestones and how many awards a game has. 5 if it isn't there.
 // `preludes`: 0 leaves them out, 1 has them in every game, and in between in a part of them. Tournament games have none.
 // `without`: card names: these are banned.
+// `government`: the part of the games with World Government Terraforming, 0 if it isn't there. Changes from outside then often bring Mars near its end. Tournament games have none.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
 //
@@ -64,7 +65,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -274,7 +275,9 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
     return `last ${mask((input.options[0] as SelectSpace).spaces)}`;
   }
   if (input instanceof OrOptions) {
-    return `or(${input.options.flatMap((option) => choicesOf(game, player, option)).join('|')})`;
+    // World Government Advisor asks the same, but then an effect is under way
+    const isGovernment = game.phase === 'solar' && game.deferredActions.length === 0;
+    return `${isGovernment ? 'government ' : ''}or(${input.options.flatMap((option) => choicesOf(game, player, option)).join('|')})`;
   }
   // An action with one thing to do can ask for it all the same: Factorum. The Rust side words it as options with one entry.
   if (input instanceof SelectOption || input instanceof SelectResource || input instanceof AndOptions) {
@@ -631,11 +634,25 @@ class Tweaker {
     }
   }
 
+  /** Few steps are left of each parameter, so that the World Government comes to the bonuses of the tracks and finishes Mars. */
+  private nearTheEnd(p: number) {
+    const {dice, game} = this;
+    game.temperature = Math.max(game.temperature, dice.one([-2, 4, 6, 8]));
+    game.oxygenLevel = Math.max(game.oxygenLevel, dice.one([7, 12, 13, 14]));
+    write(`t levels ${game.temperature} ${game.oxygenLevel}`);
+    for (let left = game.max.oceans - game.board.getOceanSpaces().length - dice.below(3); left > 0; left--) {
+      this.place(TileType.OCEAN, p);
+    }
+  }
+
   /** For the player whose turn it is and sometimes for others. */
   now(turn: number) {
     const {dice, game} = this;
     if ((settings.boards !== undefined || settings.goals) && dice.chance(0.6)) {
       return this.helpTowardsGoals(dice.chance(0.8) ? turn : dice.below(game.players.length));
+    }
+    if (game.gameOptions.solarPhaseOption && dice.chance(0.4)) {
+      return this.nearTheEnd(turn);
     }
     // The last free land on Hellas is the space that costs 6 M€, on Vastitas Borealis that for 4 M€
     const isVastitas = game.gameOptions.boardName === BoardName.VASTITAS_BOREALIS;
@@ -814,6 +831,7 @@ function play(number: number) {
     options.startingPreludes = dice.one([4, 4, 4, 5, 6]);
     options.preludeDraftVariant = dice.chance(0.6);
   }
+  options.solarPhaseOption = settings.government !== undefined && !tournament && dice.chance(settings.government);
   options.cardRebalance = rebalance as any;
   options.undoOption = false;
   // Cards that are new in the game. The bot does without them, and everything else should still be the same
@@ -860,8 +878,8 @@ function play(number: number) {
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
   game.log = () => {};
-  const {boardName, expansions} = game.gameOptions as GameOptions;
-  if (boardName !== BOARDS[board] || expansions.prelude !== withPreludes || expansions.venus) {
+  const {boardName, expansions, solarPhaseOption} = game.gameOptions as GameOptions;
+  if (boardName !== BOARDS[board] || solarPhaseOption !== options.solarPhaseOption || expansions.prelude !== withPreludes || expansions.venus) {
     throw new Error('wrong options');
   }
   const banned = options.bannedCards.filter((name) => ids.has(name)).map(id).join(',');

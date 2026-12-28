@@ -128,6 +128,12 @@ fn corporations_each(count: u8) -> String {
 }
 
 const ENDED: &str = "flow: the game ends";
+/// What the World Government can lead to besides the step that it takes.
+const GOVERNMENT: [&str; 3] = [
+    "flow: the World Government places the ocean of the temperature",
+    "flow: the World Government raises the temperature by the oxygen",
+    "flow: the World Government finishes Mars, and another generation is played",
+];
 
 struct Reader {
     /// What has happened.
@@ -460,6 +466,18 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     for space in bits(after.tiles & !before.tiles) {
         see(format!("tile {} on {} space {space}", after.tile[space as usize], after.board().name));
     }
+    if matches!(before.cont[p], Cont::Between(_)) {
+        if matches!(before.question(p), Some(Question { reaction: Reaction::Ocean(..), .. })) {
+            see(GOVERNMENT[0].into());
+        }
+        let raised = |what: Parameter| after.level(what) > before.level(what);
+        if raised(Parameter::Oxygen) && raised(Parameter::Temperature) {
+            see(GOVERNMENT[1].into());
+        }
+        if after.is_terraformed() {
+            see(GOVERNMENT[2].into());
+        }
+    }
     if after.discards_count < before.discards_count {
         see("flow: the discarded cards become the deck".into());
     }
@@ -532,6 +550,8 @@ fn expected() -> Vec<String> {
     }
     all.extend((1..=PRINTED_CORPORATIONS as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
+    all.extend((0..3).map(|parameter| format!("option: WorldGovernment, tag {parameter}")));
+    all.extend(GOVERNMENT.map(String::from));
     all.push("flow: the discarded cards become the deck".into());
     all.push("flow: a draft with fewer cards".into());
     all.push("flow: no cards for a draft".into());

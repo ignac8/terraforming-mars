@@ -138,6 +138,26 @@ impl Game {
         if self.phase == Phase::Solar { Cause::Nobody(p) } else { Cause::Player(p) }
     }
 
+    /// One option for each parameter that can still go up. Its tag is the parameter.
+    pub fn world_government(&self, p: P, reaction: Reaction) -> Question {
+        let question = Question { spaces: self.spaces_for(p, Place::Ocean, None), ..Question::options(reaction) };
+        [Parameter::Temperature, Parameter::Oxygen, Parameter::Oceans].into_iter().filter(|&what| self.steps_left(what) > 0).fold(question, |q, what| {
+            let pick = if what == Parameter::Oceans { Pick::Space } else { Pick::Nothing };
+            q.option_with(what as u8, pick)
+        })
+    }
+
+    /// Does what the player has chosen as the World Government. Only `Phase::Solar` keeps them from gaining by it.
+    pub fn act_as_world_government(&mut self, p: P, reply: &Reply) -> Done {
+        const TEMPERATURE: u8 = Parameter::Temperature as u8;
+        const OXYGEN: u8 = Parameter::Oxygen as u8;
+        match reply.tag {
+            TEMPERATURE => self.change_level(self.cause(p), Parameter::Temperature, 1),
+            OXYGEN => self.change_level(self.cause(p), Parameter::Oxygen, 1),
+            _ => self.add_ocean(p, reply.space, true),
+        }
+    }
+
     fn count_steps(&mut self, cause: Cause, what: Parameter, steps: i8) {
         if let Cause::Player(p) = cause {
             self.raise_rating(p, steps as i16);
@@ -745,6 +765,7 @@ impl Game {
             }
             Reaction::Prelude(drawn, again) => self.chose_prelude(p, &drawn, reply.card, again),
             Reaction::Merge(drawn) => self.merge(p, &drawn, reply.card),
+            Reaction::WorldGovernment => self.act_as_world_government(p, reply),
         }
     }
 

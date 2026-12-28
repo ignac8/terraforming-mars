@@ -219,16 +219,7 @@ pub const CARDS: &[Entry] = &[
         WORLD_GOVERNMENT_ADVISOR,
         Code {
             act: Some(|g, p, this| {
-                let mut question = Question { spaces: g.spaces_for(p, Place::Ocean, None), ..Question::options(Reaction::Go(Step::new(this, 0))) };
-                if g.steps_left(Parameter::Temperature) > 0 {
-                    question = question.option(TEMPERATURE);
-                }
-                if g.steps_left(Parameter::Oxygen) > 0 {
-                    question = question.option(OXYGEN);
-                }
-                if g.can_add_ocean() {
-                    question = question.option_with(OCEAN, Pick::Space);
-                }
+                let question = g.world_government(p, Reaction::Go(Step::new(this, 0)));
                 let before = std::mem::replace(&mut g.phase, Phase::Solar);
                 if question.choices_count > 0 {
                     g.ask_later(p, Priority::Default, question)?;
@@ -236,14 +227,7 @@ pub const CARDS: &[Entry] = &[
                 g.defer(p, Act::Phase(before))?;
                 Ok(None)
             }),
-            go: Some(|g, p, _, reply| {
-                match reply.tag {
-                    TEMPERATURE => g.change_level(g.cause(p), Parameter::Temperature, 1)?,
-                    OXYGEN => g.change_level(g.cause(p), Parameter::Oxygen, 1)?,
-                    _ => g.add_ocean(p, reply.space, true)?,
-                }
-                Ok(None)
-            }),
+            go: Some(|g, p, _, reply| g.act_as_world_government(p, reply).map(|()| None)),
             ..Code::NONE
         },
     ),
@@ -485,9 +469,6 @@ fn eden(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
 }
 
 // The options of World Government Advisor
-const TEMPERATURE: u8 = 0;
-const OXYGEN: u8 = 1;
-const OCEAN: u8 = 2;
 
 /// Played preludes that have an effect now.
 fn preludes_to_repeat(g: &Game, p: P) -> CardSet {

@@ -165,7 +165,7 @@ export class BotWords {
    * The Rust bot refuses a name that it doesn't know. `rust/ts/record.ts` starts its games with the same words.
    */
   public static rules(game: IGame): string {
-    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, startingPreludes, preludeDraftVariant, expansions} = game.gameOptions;
+    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, startingPreludes, preludeDraftVariant, solarPhaseOption, expansions} = game.gameOptions;
     const goals = [game.milestones, game.awards].map((goals) => goals.map(({name}) => BotWords.oneWord(name)).join(',')).join('|');
     return [
       `players=${game.players.length}`,
@@ -180,6 +180,7 @@ export class BotWords {
       // Games without these leave the words out
       ...MODULES.some((module) => expansions[module]) ? [`expansions=${MODULES.filter((module) => expansions[module]).join(',')}`] : [],
       ...expansions.prelude ? [`preludes=${startingPreludes}`, `preludeDraft=${flag(preludeDraftVariant === true)}`] : [],
+      ...solarPhaseOption ? ['worldGovernment=1'] : [],
     ].join(' ');
   }
 
@@ -337,7 +338,7 @@ export class BotWords {
 
   /** Whether these are the words of a question that the state alone explains, not one in the middle of an effect. */
   public static isWhole(question: string): boolean {
-    return /^(start|draft|again|buy|prelude|menu|first|last)\b/.test(question);
+    return /^(start|draft|again|buy|prelude|menu|first|last|government)\b/.test(question);
   }
 
   /** Whether this asks for the next of the preludes that a player starts with. The same question is also asked about preludes that a card draws. */
@@ -357,6 +358,15 @@ export class BotWords {
 
   private static isFinalGreenery(input: PlayerInput): input is OrOptions {
     return input instanceof OrOptions && titleOf(input) === 'Place any final greenery from plants';
+  }
+
+  /**
+   * Whether this is the question between two generations, not that of World Government Advisor.
+   *
+   * After the card the game still has to go back to the phase before it, so something waits.
+   */
+  private static isWorldGovernment(game: IGame, input: PlayerInput): boolean {
+    return game.phase === Phase.SOLAR && game.deferredActions.length === 0 && titleOf(input) === 'Select action for World Government Terraforming';
   }
 
   private static enabled(input: SelectCard<ICard>): ReadonlyArray<ICard> {
@@ -382,7 +392,8 @@ export class BotWords {
       return `last ${this.simple(player, input.options[0]).replace('space ', '')}`;
     }
     if (input instanceof OrOptions) {
-      return `or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
+      const kind = BotWords.isWorldGovernment(player.game, input) ? 'government ' : '';
+      return `${kind}or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
     }
     if (input instanceof SelectOption || input instanceof SelectResource || input instanceof AndOptions) {
       return `or(${this.choices(player, input).join('|')})`;

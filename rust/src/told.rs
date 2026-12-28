@@ -467,6 +467,13 @@ impl Game {
     /// The question follows from the state alone.
     fn wait_for_whole(&mut self, p: P, step: &Step) -> Result<(), String> {
         let kind = step.question.split([' ', '[']).next().unwrap_or("");
+        if kind == "government" {
+            return if self.first as P == p {
+                why("the World Government", self.ask_world_government())
+            } else {
+                Err("another player is the World Government".into())
+            };
+        }
         self.waiting[p] = match kind {
             "start" => Waiting::Start,
             "draft" => Waiting::Draft,
