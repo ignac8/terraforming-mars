@@ -4,6 +4,7 @@
 //! `triggers`.
 
 use super::data::EXTRAS;
+use super::learned::{MIND, Mind};
 use super::math::{exp, round};
 use super::pace::*;
 use super::view::{Level, Prices, TileKind, View};
@@ -33,7 +34,8 @@ const HAND_PLAYED: f64 = 0.35;
 const NEW_CARDS: f64 = 4.0;
 
 /// What the worth of a project card is made of, see `View::parts_of_gain`. The last is all that no other part counts.
-pub const PARTS: [&str; 11] = ["points", "production", "terraforming", "tiles", "resources", "action", "effects", "tags", "goals", "learned", "other"];
+pub const PARTS: [&str; 12] =
+    ["points", "production", "terraforming", "tiles", "resources", "action", "effects", "tags", "goals", "learned", "misjudged", "other"];
 
 pub fn is_tournament(card: Card) -> bool {
     card.0 as usize >= PROJECTS + PRINTED_CORPORATIONS
@@ -859,6 +861,7 @@ impl View<'_> {
         let (p, def) = (self.prices(delay), self.g.def(card));
         let b = def.behavior.unwrap_or(&Behavior::NONE);
         let effects = |b: Behavior| self.effects(card, &b, p, Only::All);
+        let misjudged = self.learned(self.mind, card, p.n) - self.learned(&MIND, card, p.n);
         let mut parts = [
             self.points(card, p),
             effects(Behavior { production: b.production, ..Behavior::NONE }),
@@ -869,7 +872,8 @@ impl View<'_> {
             self.triggers(card, p) + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.unwrap_or(CARD), p) * 0.95),
             self.tag_worth(card, p),
             self.goals().card(self, card),
-            self.taste_of(card, p.n),
+            self.taste_of(card, p.n) - misjudged,
+            misjudged,
             0.0,
         ];
         parts[PARTS.len() - 1] = self.gain(card, delay) - parts.iter().sum::<f64>();
@@ -884,10 +888,18 @@ impl View<'_> {
 
     /// The learned part: M€ that the card is better than its effects say, for an early and for a late play.
     fn taste_of(&self, card: Card, n: f64) -> f64 {
-        let Some(taste) = self.mind.taste.get(card.0 as usize) else { return 0.0 };
-        let early = (n / 10.0).min(1.0);
-        let learned = self.w.taste * (early * taste[0] + (1.0 - early) * taste[1]);
+        if card.0 as usize >= PROJECTS {
+            return 0.0;
+        }
+        let learned = self.learned(self.mind, card, n);
         if self.w.plan > 0.0 { learned + self.w.plan * super::plan::pull(self, self.places(), card) * (n / 3.0).min(1.0) } else { learned }
+    }
+
+    /// The part of that which is a number for the card itself.
+    fn learned(&self, mind: &Mind, card: Card, n: f64) -> f64 {
+        let Some(taste) = mind.taste.get(card.0 as usize) else { return 0.0 };
+        let early = (n / 10.0).min(1.0);
+        self.w.taste * (early * taste[0] + (1.0 - early) * taste[1])
     }
 
     /// Generations until the card can be played, and the chance that it still is. Infinite if never.

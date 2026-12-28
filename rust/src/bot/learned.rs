@@ -6,6 +6,7 @@
 use super::pace::PLAYS;
 use crate::data::{PROJECTS, ROWS};
 use crate::def::tag;
+use crate::rng::Rng;
 
 /// Prices and habits. Amounts are in M€ of the moment unless it says otherwise.
 #[derive(Clone, Debug)]
@@ -179,6 +180,24 @@ pub struct Mind {
     pub taste: [[f64; 2]; PROJECTS],
     /// The same for each corporation, by its number after the project cards.
     pub corps: [f64; ROWS[0].len() - PROJECTS],
+}
+
+impl Mind {
+    /// The numbers of a player who falls for cards: each looks better by up to `misjudge` M€, near the end by a third of that. So this player
+    /// buys and plays too many cards and the wrong ones, but does everything else as well as before.
+    ///
+    /// Another `person` falls for other cards.
+    pub fn misjudging(&self, misjudge: f64, person: u32) -> Mind {
+        let mut mind = self.clone();
+        let mut rng = Rng::Mulberry(person);
+        let mut more = || misjudge * rng.below(1000) as f64 / 1000.0;
+        for taste in &mut mind.taste {
+            let more = more();
+            *taste = [taste[0] + more, taste[1] + more / 3.0];
+        }
+        mind.corps.iter_mut().for_each(|corp| *corp += more());
+        mind
+    }
 }
 
 pub static MIND: Mind = Mind {

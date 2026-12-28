@@ -83,10 +83,13 @@ pub struct Plan {
     pub trust: f64,
     /// Whether to note what the answers differ in. The thought is the same without it.
     pub why: bool,
+    /// How much the player misjudges cards, and who it is: see `Mind::misjudging`. 0: not at all.
+    pub misjudge: f64,
+    pub person: u32,
 }
 
 impl Plan {
-    pub const USUAL: Plan = Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.0, why: false };
+    pub const USUAL: Plan = Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.0, why: false, misjudge: 0.0, person: 0 };
 }
 
 /// Deals that every answer gets before one can be out, or better than the bot's own.
