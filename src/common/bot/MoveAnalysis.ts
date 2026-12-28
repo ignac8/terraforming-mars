@@ -22,6 +22,8 @@ export type MoveAnalysisReply =
   | {status: 'done', analyses: ReadonlyArray<MoveAnalysis>}
   /** The computer player hasn't finished. Asking again tells whether it has. */
   | {status: 'thinking'}
+  /** Not now, but asking again later can help. */
+  | {status: 'busy', reason: string}
   | {status: 'cannot', reason: string | Message};
 
 /** Whether the moves of a game can be analysed at all, and whose: those of `movers`. `off`: this server doesn't do it. */

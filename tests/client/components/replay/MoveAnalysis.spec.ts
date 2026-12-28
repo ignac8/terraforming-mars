@@ -110,6 +110,16 @@ describe('MoveAnalysis', () => {
     expect(wrapper.text()).eq('The computer player cannot judge this move.');
   });
 
+  it('can be asked again when the computer player was busy', async () => {
+    replies = [{status: 'busy', reason: 'Try again later.'}, {status: 'done', analyses: [better]}];
+    const wrapper = mountAnalysis();
+    await press(wrapper);
+    expect(wrapper.find('p').text()).eq('Try again later.');
+    await press(wrapper);
+    expect(wrapper.find('table').exists()).is.true;
+    expect(wrapper.text()).does.not.include('Try again later.');
+  });
+
   it('can be asked again after an error', async () => {
     const wrapper = mountAnalysis();
     await press(wrapper);

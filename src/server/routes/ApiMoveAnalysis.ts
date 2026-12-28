@@ -1,7 +1,7 @@
 import * as responses from '@/server/server/responses';
 import {MoveAnalysisRequest} from '@/common/bot/MoveAnalysis';
 import {PLAYER_COLORS} from '@/common/Color';
-import {isJudgeId} from '@/common/Types';
+import {isJudgeId, ParticipantId} from '@/common/Types';
 import {isObject} from '@/common/utils/utils';
 import {MoveAnalyzer} from '@/server/analysis/MoveAnalyzer';
 import {IGame} from '@/server/IGame';
@@ -32,11 +32,11 @@ export class ApiMoveAnalysis extends Handler {
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
     const game = await this.game(ctx);
     const request = ApiMoveAnalysis.parse(await readBody(req, MOST_BODY_BYTES));
-    responses.writeJson(res, await MoveAnalyzer.INSTANCE.ask(game, request));
+    responses.writeJson(res, await MoveAnalyzer.INSTANCE.ask(game, request, ApiMoveAnalysis.asker(ctx)));
   }
 
   private async game(ctx: Context): Promise<IGame> {
-    const id = isJudgeId(ctx.urlParams.get('id')) ? ctx.urlParams.judgeId('id') : ctx.urlParams.participantId('id');
+    const id = ApiMoveAnalysis.asker(ctx);
     const game = await ctx.gameLoader.getGame(id);
     if (game === undefined || (isJudgeId(id) && game.judgeId !== id)) {
       throw RouteError.notFound();
@@ -46,6 +46,10 @@ export class ApiMoveAnalysis extends Handler {
       this.checkJudgePassword(game, ctx);
     }
     return game;
+  }
+
+  private static asker({urlParams}: Context): ParticipantId {
+    return isJudgeId(urlParams.get('id')) ? urlParams.judgeId('id') : urlParams.participantId('id');
   }
 
   private static parse(body: string): MoveAnalysisRequest {

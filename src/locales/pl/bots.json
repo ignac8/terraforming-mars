@@ -111,5 +111,6 @@
   "The game has not ended.": "Gra się nie skończyła.",
   "The game that this one was copied from is still running.": "Gra, z której skopiowano tę grę, jeszcze trwa.",
   "No more moves of this game can be analysed.": "Nie można przeanalizować więcej ruchów tej gry.",
+  "The computer player is still thinking about another move. Ask again when it has finished.": "Gracz komputerowy zastanawia się jeszcze nad innym ruchem. Zapytaj ponownie, gdy skończy.",
   "Many moves are waiting for the computer player. Try again later.": "Wiele ruchów czeka na gracza komputerowego. Spróbuj ponownie później."
 }

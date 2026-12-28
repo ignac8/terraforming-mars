@@ -1,6 +1,7 @@
 <template>
   <div class="move-analysis bot-thoughts">
-    <button v-if="reply === undefined" class="move-analysis-ask" type="button" :disabled="isAsking" @click="ask">
+    <p v-if="reply?.status === 'busy'" v-i18n>{{ reply.reason }}</p>
+    <button v-if="reply === undefined || reply.status === 'busy'" class="move-analysis-ask" type="button" :disabled="isAsking" @click="ask">
       <span class="bot-thought-name" :class="playerColorClass(color, 'bg')">{{ name }}</span>
       <span v-i18n>What would the computer player have done?</span>
     </button>
