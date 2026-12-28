@@ -120,7 +120,8 @@ fn corporations_each(count: u8) -> String {
 const ENDED: &str = "flow: the game ends";
 const INSURED: &str = "flow: Mons Insurance has to pay";
 const INFESTED: &str = "points at the end: cities with too much vermin";
-const PAID_WITH: [&str; 3] = ["paid with plants", "paid with graphene", "paid with asteroids"];
+const PAID_WITH: [(usize, &str); 3] =
+    [(source::PLANTS, "paid with plants"), (source::GRAPHENE, "paid with graphene"), (source::ASTEROIDS, "paid with asteroids")];
 
 struct Reader {
     /// What has happened.
@@ -447,8 +448,7 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         see(format!("tile {} on {} space {space}", after.tile[space as usize], after.board().name));
     }
     if let Answer::Play(_, paid) | Answer::Project(_, paid) = *answer {
-        let kinds = [paid.plants, paid.graphene, paid.asteroids];
-        PAID_WITH.iter().zip(kinds).filter(|&(_, count)| count > 0).for_each(|(what, _)| see(what.to_string()));
+        PAID_WITH.iter().filter(|&&(source, _)| paid.0.get(source).is_some_and(|&amount| amount > 0)).for_each(|(_, what)| see(what.to_string()));
     }
     if let Some(insurer) = after.insurer()
         && after.others(insurer).any(|p| after.players[p].attackers & !before.players[p].attackers != 0)
@@ -526,7 +526,7 @@ fn expected() -> Vec<String> {
     all.push(ENDED.into());
     all.push(INSURED.into());
     all.push(INFESTED.into());
-    all.extend(PAID_WITH.map(String::from));
+    all.extend(PAID_WITH.map(|(_, what)| what.into()));
     all.push("flow: the discarded cards become the deck".into());
     all.push("flow: a draft with fewer cards".into());
     all.push("flow: no cards for a draft".into());

@@ -324,19 +324,20 @@ fn offered(q: &Question) -> String {
 
 /// Writes an answer.
 pub fn describe_answer(answer: &Answer) -> String {
-    let paid = |payment: &Payment| {
-        let Payment { money, steel, titanium, heat, plants, graphene, asteroids } = payment;
-        format!("{money} {steel} {titanium} {heat} {plants} {graphene} {asteroids}")
+    // The amounts after these words, without the zeros at the end
+    let paid = |words: String, payment: &Payment| {
+        let count = payment.0.iter().rposition(|&amount| amount > 0).map_or(0, |last| last + 1);
+        payment.0[..count].iter().fold(words, |words, amount| format!("{words} {amount}"))
     };
     match answer {
         Answer::Start { corporation, cards } => format!("start {} {}", corporation.0, ids(cards.iter())),
         Answer::Greenery(space) => format!("greenery {space}"),
         Answer::Heat => "heat".into(),
         Answer::Action(card) => format!("action {}", card.0),
-        Answer::Play(card, payment) => format!("play {} {}", card.0, paid(payment)),
+        Answer::Play(card, payment) => paid(format!("play {}", card.0), payment),
         Answer::Milestone(which) => format!("claim {which}"),
         Answer::Award(which) => format!("award {which}"),
-        Answer::Project(which, payment) => format!("project {which} {}", paid(payment)),
+        Answer::Project(which, payment) => paid(format!("project {which}"), payment),
         Answer::Sell(cards) => format!("sell {}", ids(cards.iter())),
         Answer::EndTurn => "end".into(),
         Answer::Pass => "pass".into(),
@@ -345,9 +346,9 @@ pub fn describe_answer(answer: &Answer) -> String {
         Answer::Space(space) => format!("space {space}"),
         Answer::Amount(amount) => format!("amount {amount}"),
         Answer::Player(player) => format!("player {player}"),
-        Answer::Pay(payment) => format!("pay {}", paid(payment)),
+        Answer::Pay(payment) => paid("pay".into(), payment),
         Answer::Option(which, detail) => format!("option {which} {detail}"),
-        Answer::PaidOption(which, payment) => format!("option {which} {}", paid(payment)),
+        Answer::PaidOption(which, payment) => paid(format!("payoption {which}"), payment),
         Answer::Units(units) => format!("units {}", join(units, " ")),
         Answer::NoGreenery => "nogreenery".into(),
     }
@@ -361,8 +362,15 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
     let small = |i: usize| at(i).map(|number| number as u8);
     let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card)).collect::<CardSet>();
     let payment = |from: usize| {
-        let &[money, steel, titanium, heat, plants, graphene, asteroids] = n.get(from..from + 7)? else { return None };
-        Some(Payment { money, steel, titanium, heat, plants, graphene, asteroids })
+        let mut payment = Payment::default();
+        for (source, &amount) in n.get(from..)?.iter().enumerate() {
+            match payment.0.get_mut(source) {
+                Some(place) => *place = amount,
+                None if amount == 0 => {}
+                None => return None,
+            }
+        }
+        Some(payment)
     };
     Some(match kind {
         "start" => Answer::Start { corporation: Card(at(0)?), cards: cards(1) },
@@ -382,7 +390,7 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "amount" => Answer::Amount(at(0)?),
         "player" => Answer::Player(small(0)?),
         "pay" => Answer::Pay(payment(0)?),
-        "option" if n.len() > 2 => Answer::PaidOption(small(0)?, payment(1)?),
+        "payoption" => Answer::PaidOption(small(0)?, payment(1)?),
         "option" => Answer::Option(small(0)?, at(1)?),
         "units" => Answer::Units(std::array::from_fn(|unit| small(unit).unwrap_or(0))),
         "nogreenery" => Answer::NoGreenery,

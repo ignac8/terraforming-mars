@@ -11,20 +11,22 @@ use crate::state::*;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Budget {
     pub cost: i16,
-    pub steel: bool,
-    pub titanium: bool,
-    /// 3 M€ each, for building cards with Martian Lumber Corp.
-    pub plants: bool,
-    /// 4 M€ each, for city and space cards with Carbon Nanosystems.
-    pub graphene: bool,
-    /// 1 M€ each, for oceans and asteroids as standard projects with Kuiper Cooperative.
-    pub asteroids: bool,
+    /// A bit for each `source` that is worth something here besides M€, and heat for those whose heat is money.
+    pub with: u16,
     /// What is no longer there to pay with: heat that the card itself takes, or what was paid already.
     pub reserved: [i16; 6],
 }
 
-const PLANT_VALUE: i32 = 3;
-const GRAPHENE_VALUE: i32 = 4;
+impl Budget {
+    pub fn takes(&self, source: usize) -> bool {
+        self.with >> source & 1 != 0
+    }
+
+    /// Whether anything but M€, metal and heat is worth something, which only some cards of expansions allow.
+    pub fn takes_more(&self) -> bool {
+        HAS_EXPANSIONS && self.with >> source::PLANTS != 0
+    }
+}
 
 /// Which tags count.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -92,16 +94,17 @@ impl Game {
         if player.heat_is_money {
             usable += left[HEAT];
         }
-        if budget.steel {
+        if budget.takes(source::STEEL) {
             usable += left[STEEL] * player.steel_value as i32;
         }
-        if budget.titanium {
+        if budget.takes(source::TITANIUM) {
             usable += left[TITANIUM] * player.titanium_value as i32;
         }
-        if self.has_promo() {
-            let on = |allowed: bool, card: Card| if allowed { self.stored_if_played(p, card) as i32 } else { 0 };
-            usable += if budget.plants { left[PLANTS] * PLANT_VALUE } else { 0 };
-            usable += on(budget.graphene, CARBON_NANOSYSTEMS) * GRAPHENE_VALUE + on(budget.asteroids, KUIPER_COOPERATIVE);
+        if budget.takes_more() {
+            usable += if budget.takes(source::PLANTS) { left[PLANTS] * source::PLANT_VALUE as i32 } else { 0 };
+            for (source, card, value) in source::on_cards() {
+                usable += if budget.takes(source) { self.stored_if_played(p, card) as i32 * value as i32 } else { 0 };
+            }
         }
         left.iter().all(|&amount| amount >= 0) && budget.cost as i32 <= usable
     }
@@ -121,29 +124,18 @@ impl Game {
     pub fn is_enough(&self, p: P, payment: &Payment, budget: &Budget) -> bool {
         let player = &self.players[p];
         let has = |unit: usize, amount: u16| amount as i32 <= (player.stock[unit] - budget.reserved[unit]) as i32;
-        let mut value = payment.money as i32;
-        if budget.steel {
-            value += payment.steel as i32 * player.steel_value as i32;
-        }
-        if budget.titanium {
-            value += payment.titanium as i32 * player.titanium_value as i32;
-        }
+        let worth = |source: usize, value: i16| if budget.takes(source) { payment[source] as i32 * value as i32 } else { 0 };
+        let mut value = payment[source::MONEY] as i32;
+        value += worth(source::STEEL, player.steel_value as i16) + worth(source::TITANIUM, player.titanium_value as i16);
         if player.heat_is_money {
-            value += payment.heat as i32;
+            value += payment[source::HEAT] as i32;
         }
-        if self.has_promo() {
-            let (plants, graphene, asteroids) = (payment.plants as i32, payment.graphene as i32, payment.asteroids as i32);
-            value += if budget.plants { plants * PLANT_VALUE } else { 0 };
-            value += if budget.graphene { graphene * GRAPHENE_VALUE } else { 0 };
-            value += if budget.asteroids { asteroids } else { 0 };
+        if budget.takes_more() {
+            value += worth(source::PLANTS, source::PLANT_VALUE);
+            value += source::on_cards().map(|(source, _, value)| worth(source, value)).sum::<i32>();
         }
-        has(MONEY, payment.money)
-            && has(STEEL, payment.steel)
-            && has(TITANIUM, payment.titanium)
-            && has(PLANTS, payment.plants)
-            && has(HEAT, payment.heat)
-            && (payment.graphene == 0 || payment.graphene <= self.stored_if_played(p, CARBON_NANOSYSTEMS) as u16)
-            && (payment.asteroids == 0 || payment.asteroids <= self.stored_if_played(p, KUIPER_COOPERATIVE) as u16)
+        payment.from_stock().all(|(unit, amount)| has(unit, amount))
+            && (!payment.is_from_cards() || source::on_cards().all(|(source, card, _)| payment[source] <= self.stored_if_played(p, card) as u16))
             && value >= budget.cost as i32
     }
 
@@ -219,15 +211,11 @@ impl Game {
         let def = self.def(card);
         let mut reserved = [0; 6];
         reserved[HEAT] = def.reserved_heat as i16;
-        Budget {
-            cost: self.price(card, discounts),
-            steel: def.has(tag::BUILDING),
-            titanium: def.has(tag::SPACE),
-            plants: discounts.plants && def.has(tag::BUILDING),
-            graphene: discounts.graphene && (def.has(tag::CITY) || def.has(tag::SPACE)),
-            asteroids: false,
-            reserved,
-        }
+        let (is_building, is_space) = (def.has(tag::BUILDING), def.has(tag::SPACE));
+        let with = source::metals(is_building, is_space)
+            | source::only_if(discounts.plants && is_building, source::PLANTS)
+            | source::only_if(discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
+        Budget { cost: self.price(card, discounts), with, reserved }
     }
 
     pub fn project_cost(&self, p: P, project: Project, printed: u8) -> i16 {
@@ -240,7 +228,7 @@ impl Game {
 
     pub fn project_budget(&self, p: P, project: Project, printed: u8) -> Budget {
         let asteroids = self.has_promo() && matches!(project, Project::Aquifer | Project::Asteroid) && self.has(p, KUIPER_COOPERATIVE);
-        Budget { cost: self.project_cost(p, project, printed), asteroids, ..Budget::default() }
+        Budget { cost: self.project_cost(p, project, printed), with: source::only_if(asteroids, source::ASTEROIDS), ..Budget::default() }
     }
 
     pub fn can_do_project(&self, p: P, project: Project, printed: u8) -> bool {
@@ -511,7 +499,7 @@ impl Game {
     pub fn pays_for(&self, p: P, card: Card, payment: &Payment, discounts: &Discounts) -> bool {
         let budget = self.budget(card, discounts);
         let mut reserved = budget.reserved;
-        for (unit, amount) in [(MONEY, payment.money), (STEEL, payment.steel), (TITANIUM, payment.titanium), (PLANTS, payment.plants), (HEAT, payment.heat)] {
+        for (unit, amount) in payment.from_stock() {
             reserved[unit] = reserved[unit].saturating_add(amount.min(i16::MAX as u16) as i16);
         }
         self.is_enough(p, payment, &budget) && self.has_effects(p, card, &Budget { reserved, ..Budget::default() })
@@ -603,7 +591,8 @@ impl Game {
         }
         if let Some(spend) = &b.spend {
             let money = spend.units[MONEY];
-            if money > 0 && !self.can_afford(p, &Budget { cost: money as i16, steel: spend.steel_too, titanium: spend.titanium_too, ..Budget::default() }) {
+            if money > 0 && !self.can_afford(p, &Budget { cost: money as i16, with: source::metals(spend.steel_too, spend.titanium_too), ..Budget::default() })
+            {
                 return false;
             }
             if (STEEL..=HEAT).any(|unit| player.stock[unit] < spend.units[unit] as i16) || self.stored(p, card) < spend.here {

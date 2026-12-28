@@ -1,7 +1,6 @@
 //! A player who answers at random with what is allowed: to measure speed and as an example of how to drive a game.
 
 use crate::data::STANDARD_PROJECTS;
-use crate::data::card::{CARBON_NANOSYSTEMS, KUIPER_COOPERATIVE};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -38,33 +37,37 @@ pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
         amount as u16
     };
     let mut payment = Payment::default();
-    if budget.steel {
-        payment.steel = take(STEEL, player.steel_value as i16, 0);
+    let (steel, titanium) = (budget.takes(source::STEEL), budget.takes(source::TITANIUM));
+    if steel {
+        payment[source::STEEL] = take(STEEL, player.steel_value as i16, 0);
     }
-    if budget.titanium {
-        payment.titanium = take(TITANIUM, player.titanium_value as i16, 0);
+    if titanium {
+        payment[source::TITANIUM] = take(TITANIUM, player.titanium_value as i16, 0);
     }
-    payment.money = take(MONEY, 1, 0);
+    payment[source::MONEY] = take(MONEY, 1, 0);
     if player.heat_is_money {
-        payment.heat = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
-        left -= payment.heat as i16;
+        payment[source::HEAT] = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
+        left -= payment[source::HEAT] as i16;
     }
     // Not enough money for the rest: one more metal than would fit
-    for (allowed, unit, value, amount) in
-        [(budget.steel, STEEL, player.steel_value, &mut payment.steel), (budget.titanium, TITANIUM, player.titanium_value, &mut payment.titanium)]
-    {
-        while allowed && left > 0 && (*amount as i16) < player.stock[unit] {
-            *amount += 1;
+    for (allowed, source, unit, value) in [(steel, source::STEEL, STEEL, player.steel_value), (titanium, source::TITANIUM, TITANIUM, player.titanium_value)] {
+        while allowed && left > 0 && (payment[source] as i16) < player.stock[unit] {
+            payment[source] += 1;
             left -= value as i16;
         }
     }
-    let on = |allowed: bool, card: Card| if allowed { g.stored_if_played(p, card) as i16 } else { 0 };
-    payment.graphene = ((left + 3) / 4).clamp(0, on(budget.graphene, CARBON_NANOSYSTEMS)) as u16;
-    left -= payment.graphene as i16 * 4;
-    payment.asteroids = left.clamp(0, on(budget.asteroids, KUIPER_COOPERATIVE)) as u16;
-    left -= payment.asteroids as i16;
-    if budget.plants {
-        payment.plants = ((left + 2) / 3).clamp(0, player.stock[PLANTS].max(0)) as u16;
+    if budget.takes_more() {
+        let mut round_up = |there: i16, value: i16| {
+            let amount = ((left + value - 1) / value).clamp(0, there.max(0));
+            left -= amount * value;
+            amount as u16
+        };
+        for (source, card, value) in source::on_cards().filter(|&(source, ..)| budget.takes(source)) {
+            payment[source] = round_up(g.stored_if_played(p, card) as i16, value);
+        }
+        if budget.takes(source::PLANTS) {
+            payment[source::PLANTS] = round_up(player.stock[PLANTS], source::PLANT_VALUE);
+        }
     }
     payment
 }

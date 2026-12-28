@@ -453,19 +453,33 @@ impl Question {
     }
 }
 
-/// How a bill is paid.
+/// How a bill is paid: how much of each `source`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Payment {
-    pub money: u16,
-    pub steel: u16,
-    pub titanium: u16,
-    pub heat: u16,
-    /// Worth something only with Martian Lumber Corp, but the game takes them always.
-    pub plants: u16,
-    /// From Carbon Nanosystems.
-    pub graphene: u16,
-    /// From Kuiper Cooperative.
-    pub asteroids: u16,
+pub struct Payment(pub [u16; source::COUNT]);
+
+impl Payment {
+    /// What it takes of the stock, as resources with their amounts.
+    pub fn from_stock(&self) -> impl Iterator<Item = (usize, u16)> + '_ {
+        source::UNITS.into_iter().zip(self.0)
+    }
+
+    /// Whether anything comes from cards.
+    pub fn is_from_cards(&self) -> bool {
+        self.0[source::FIRST_ON_CARD..].iter().any(|&amount| amount > 0)
+    }
+}
+
+impl std::ops::Index<usize> for Payment {
+    type Output = u16;
+    fn index(&self, source: usize) -> &u16 {
+        &self.0[source]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Payment {
+    fn index_mut(&mut self, source: usize) -> &mut u16 {
+        &mut self.0[source]
+    }
 }
 
 /// An answer to what a player is asked. Cards of a set count in the order in which the question holds them.

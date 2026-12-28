@@ -287,8 +287,6 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
   return bad(input);
 }
 
-const paid = (payment: Payment) => [payment.megacredits, payment.steel, payment.titanium, payment.heat, payment.plants, payment.graphene, payment.kuiperAsteroids].join(' ');
-
 /** An answer in the words that src/replay.rs reads. */
 function answerOf(game: any, input: PlayerInput, response: any): string {
   if (input instanceof SelectInitialCards) {
@@ -304,8 +302,8 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
     case 'award': return `award ${awardAt(game, (option as OrOptions).options[inner.index])}`;
     case 'greenery': return `greenery ${spaceAt({id: inner.spaceId})}`;
     case 'action': return `action ${id(inner.cards[0])}`;
-    case 'play': return `play ${id(inner.card)} ${paid(inner.payment)}`;
-    case 'project': return `project ${(option as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === inner.card)} ${paid(inner.payment)}`;
+    case 'play': return ['play', id(inner.card), ...BotWords.paid(inner.payment)].join(' ');
+    case 'project': return ['project', (option as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === inner.card), ...BotWords.paid(inner.payment)].join(' ');
     case 'sell': return `sell ${inner.cards.map(id).join(',')}`;
     default: return kind;
     }
@@ -318,7 +316,10 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   }
   if (input instanceof OrOptions) {
     const inner = response.response;
-    const detail = inner.type === 'card' ? id(inner.cards[0]) : inner.type === 'space' ? spaceAt({id: inner.spaceId}) : inner.type === 'player' ? game.players.findIndex((p: any) => p.color === inner.player) : inner.type === 'payment' ? paid(inner.payment) : 0;
+    if (inner.type === 'payment') {
+      return ['payoption', response.index, ...BotWords.paid(inner.payment)].join(' ');
+    }
+    const detail = inner.type === 'card' ? id(inner.cards[0]) : inner.type === 'space' ? spaceAt({id: inner.spaceId}) : inner.type === 'player' ? game.players.findIndex((p: any) => p.color === inner.player) : 0;
     return `option ${response.index} ${detail}`;
   }
   switch (response.type) {
@@ -326,7 +327,7 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   case 'space': return `space ${spaceAt({id: response.spaceId})}`;
   case 'amount': return `amount ${response.amount}`;
   case 'player': return `player ${game.players.findIndex((p: any) => p.color === response.player)}`;
-  case 'payment': return `pay ${paid(response.payment)}`;
+  case 'payment': return ['pay', ...BotWords.paid(response.payment)].join(' ');
   case 'resources': return `units ${RESOURCES.map((unit) => response.units[unit]).join(' ')}`;
   case 'option': return 'option 0 0';
   }

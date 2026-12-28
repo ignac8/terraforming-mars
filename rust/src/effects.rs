@@ -74,12 +74,12 @@ impl Game {
     }
 
     pub fn pay(&mut self, p: P, payment: &Payment) {
-        for (unit, amount) in [(MONEY, payment.money), (STEEL, payment.steel), (TITANIUM, payment.titanium), (PLANTS, payment.plants), (HEAT, payment.heat)] {
+        for (unit, amount) in payment.from_stock() {
             self.add_stock(p, unit, -(amount as i16));
         }
-        for (card, amount) in [(CARBON_NANOSYSTEMS, payment.graphene), (KUIPER_COOPERATIVE, payment.asteroids)] {
-            if self.has_promo() && amount > 0 {
-                self.remove_from_card(p, card, amount as u8);
+        if payment.is_from_cards() {
+            for (source, card, _) in source::on_cards().filter(|&(source, ..)| payment[source] > 0) {
+                self.remove_from_card(p, card, payment[source] as u8);
             }
         }
     }

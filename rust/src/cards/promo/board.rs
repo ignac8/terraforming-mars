@@ -23,7 +23,9 @@ pub const CARDS: &[Entry] = &[
     (
         ST_JOSEPH_OF_CUPERTINO_MISSION,
         Code {
-            can_act: Some(|g, p, _| without_cathedral(g) != (0, 0) && g.can_afford(p, &Budget { cost: 5, steel: true, ..Budget::default() })),
+            can_act: Some(|g, p, _| {
+                without_cathedral(g) != (0, 0) && g.can_afford(p, &Budget { cost: 5, with: source::metals(true, false), ..Budget::default() })
+            }),
             act: Some(|g, p, this| {
                 g.defer(p, Act::Pay { amount: 5, steel: true, titanium: false, then: Then::Go(Step::new(this, MISSION_PAID)) })?;
                 Ok(None)

@@ -54,6 +54,52 @@ pub const PLANTS: usize = 3;
 pub const ENERGY: usize = 4;
 pub const HEAT: usize = 5;
 
+/// What bills are paid with, as places in `Payment`. The words of an answer have them in this order without the zeros at the end, so a new one goes
+/// to the end, together with its card in `ON_CARDS`.
+pub mod source {
+    use super::Card;
+    use crate::data::card::{CARBON_NANOSYSTEMS, KUIPER_COOPERATIVE};
+    use crate::sizes::HAS_EXPANSIONS;
+
+    pub const MONEY: usize = 0;
+    pub const STEEL: usize = 1;
+    pub const TITANIUM: usize = 2;
+    pub const HEAT: usize = 3;
+    /// Worth something only with Martian Lumber Corp, but the game takes them always.
+    pub const PLANTS: usize = 4;
+    pub const GRAPHENE: usize = 5;
+    pub const ASTEROIDS: usize = 6;
+    /// Those of Psychrophiles.
+    pub const MICROBES: usize = 7;
+    /// That of Spire.
+    pub const SCIENCE: usize = 8;
+    /// Those of Dirigibles.
+    pub const FLOATERS: usize = 9;
+    pub const COUNT: usize = if HAS_EXPANSIONS { FIRST_ON_CARD + ON_CARDS.len() } else { FIRST_ON_CARD };
+
+    /// Which resource of the stock each of the first ones is.
+    pub const UNITS: [usize; FIRST_ON_CARD] = [super::MONEY, super::STEEL, super::TITANIUM, super::HEAT, super::PLANTS];
+    /// How many M€ a plant pays.
+    pub const PLANT_VALUE: i16 = 3;
+    pub const FIRST_ON_CARD: usize = GRAPHENE;
+    /// The cards that the others lie on, and how many M€ one of them pays. `Card::NONE` stands for a card that these rules don't have yet.
+    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (Card::NONE, 2), (Card::NONE, 2), (Card::NONE, 3)];
+
+    /// Those that lie on cards, each with its card and how many M€ one of them pays.
+    pub fn on_cards() -> impl Iterator<Item = (usize, Card, i16)> {
+        ON_CARDS.into_iter().take(COUNT - FIRST_ON_CARD).enumerate().map(|(i, (card, value))| (FIRST_ON_CARD + i, card, value))
+    }
+
+    /// The bit of this source for `Budget::with`, if it is allowed.
+    pub const fn only_if(allowed: bool, source: usize) -> u16 {
+        (allowed as u16) << source
+    }
+
+    pub const fn metals(steel: bool, titanium: bool) -> u16 {
+        only_if(steel, STEEL) | only_if(titanium, TITANIUM)
+    }
+}
+
 /// Tags as places in `Def::tags`.
 pub mod tag {
     pub const BUILDING: usize = 0;

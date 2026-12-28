@@ -64,6 +64,14 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 - Options come in the order of the game.
 - If the game makes a mistake, make the same one here and say so in a comment.
 
+## Payments
+
+A payment is one list of amounts, by `source` in `src/def.rs` and `SOURCES` in `src/server/bot/BotWords.ts`: M€, steel, titanium, heat, plants, and
+then resources on cards. In words the zeros at the end are left out.
+
+- A new card that pays goes to the end of both lists, in `ON_CARDS` with how many M€ one of its resources pays.
+- `Game::budget` and `Game::project_budget` say what it can pay for, with a bit in `Budget::with`.
+
 ## Maps, milestones and awards
 
 The rules know the official maps but Amazonis Planitia, which has more spaces than fit here, and all milestones and awards of these maps, together with
