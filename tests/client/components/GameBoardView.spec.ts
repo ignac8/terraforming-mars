@@ -21,7 +21,7 @@ describe('GameBoardView', () => {
   });
 
   it('tells the milestones and awards whose MarsBot rules apply', () => {
-    const game = fakeGameModel();
+    const game = fakeGameModel({mode: 'automa'});
     game.gameOptions.automa = true;
     game.gameOptions.boardName = BoardName.HELLAS;
     const wrapper = shallowMount(GameBoardView, {
