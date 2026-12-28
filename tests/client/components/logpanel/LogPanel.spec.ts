@@ -208,14 +208,14 @@ describe('LogPanel', () => {
   });
 
   for (const run of [
-    {opponent: undefined, expected: 14},
-    {opponent: {color: 'red'}, expected: undefined},
-    {opponent: {color: 'bronze', marsBot: {}}, expected: 14},
+    {mode: 'solo', expected: 14},
+    {mode: 'automa', expected: 14},
+    {mode: 'multiplayer', expected: undefined},
   ] as const) {
     it('shows the last generation ' + JSON.stringify(run), () => {
       const viewModel = fakeViewModel({
         id: 'p-last-generation',
-        players: [{color: 'blue'}, ...(run.opponent === undefined ? [] : [run.opponent])],
+        game: fakeGameModel({mode: run.mode}),
       });
       const wrapper = shallowMount(LogPanel, {
         ...globalConfig,

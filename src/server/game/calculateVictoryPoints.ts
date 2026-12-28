@@ -138,7 +138,7 @@ function giveTurmoilVP(player: IPlayer, builder: VictoryPointsBreakdownBuilder) 
 
 function giveAwards(player: IPlayer, builder: VictoryPointsBreakdownBuilder) {
   // Awards are disabled for 1 player games
-  if (player.game.isSoloMode()) {
+  if (player.game.gameMode === 'solo') {
     return;
   }
 
