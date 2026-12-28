@@ -944,7 +944,8 @@ describe('ApiCreateGame', () => {
       const game = await createGame({...newGameConfigForTest(), players: run.players, botLevel: run.botLevel});
 
       expect(game.gameOptions.botLevel).eq(run.expected);
-      expect(game.gameLog.filter(({message}) => message === 'Level of the computer players: ${0}')).has.lengthOf(run.expected === undefined ? 0 : 1);
+      const line = game.gameLog.filter(({message}) => message === 'Level of the computer players: ${0}. ${1}').map(({data}) => data.map(({value}) => value));
+      expect(line).deep.eq(run.expected === undefined ? [] : [[String(run.expected), BOT_LEVELS[run.expected - 1].name]]);
     });
   }
 

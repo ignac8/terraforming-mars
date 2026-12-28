@@ -1,7 +1,8 @@
 {
   "computer": "komputer",
   "Level of the computer players": "Poziom graczy komputerowych",
-  "Level of the computer players: ${0}": "Poziom graczy komputerowych: ${0}",
+  "Level of the computer players: ${0}. ${1}": "Poziom graczy komputerowych: ${0}. ${1}",
+  "1 is the easiest and ${0} the hardest.": "1 jest najłatwiejszy, a ${0} najtrudniejszy.",
   "Level 1": "Poziom 1",
   "Falls for nearly every card, buys far too many and never thinks ahead.": "Zachwyca się prawie każdą kartą, kupuje ich o wiele za dużo i nigdy nie myśli naprzód.",
   "Level 2": "Poziom 2",

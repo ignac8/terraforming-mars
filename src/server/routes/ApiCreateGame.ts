@@ -283,9 +283,9 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
     Cloner.clone(gameId, spectatorId, players, firstPlayerId, source) :
     Game.newInstance(gameId, players, firstPlayerId, spectatorId, gameOptions, StrongRandom.newInstance());
   if (gameOptions.botLevel !== undefined) {
-    const {name} = BOT_LEVELS[gameOptions.botLevel - 1];
+    const {botLevel} = gameOptions;
     // Not in the first save, so that a clone doesn't have the line of its source
-    game.log('Level of the computer players: ${0}', (b) => b.string(name));
+    game.log('Level of the computer players: ${0}. ${1}', (b) => b.number(botLevel).string(BOT_LEVELS[botLevel - 1].name));
   }
   return game;
 }

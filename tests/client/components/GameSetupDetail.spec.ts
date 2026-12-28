@@ -41,6 +41,6 @@ describe('GameSetupDetail', () => {
       ...globalConfig,
       props: {gameMode: 'multiplayer', gameOptions: fakeGameOptionsModel({bots: 2, botLevel: 4}), lastSoloGeneration: 14},
     });
-    expect(wrapper.find('[data-test=bot-level]').text()).eq(BOT_LEVELS[3].name);
+    expect(wrapper.find('[data-test=bot-level]').text()).eq('4. ' + BOT_LEVELS[3].name);
   });
 });

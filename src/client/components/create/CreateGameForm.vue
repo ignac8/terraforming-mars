@@ -474,11 +474,12 @@
               <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-note" data-test="bots-have-to-learn" v-i18n>The game has been updated. Computer players do not know everything new yet and may play badly in places.</p>
               <template v-if="hasBots">
                 <div class="create-game-subsection-label" v-i18n>Level of the computer players</div>
-                <div class="create-game-page-column-row create-game-bot-levels">
+                <div class="create-game-option-note" v-i18n="[String(BOT_LEVELS.length)]">1 is the easiest and ${0} the hardest.</div>
+                <div class="create-game-bot-levels">
                   <div v-for="(level, i) in BOT_LEVELS" :key="i">
                     <input type="radio" name="botLevel" v-model="botLevel" :value="i + 1" :id="`botLevel-${i + 1}-radio`">
                     <label class="label-showVP" :for="`botLevel-${i + 1}-radio`" :title="$t(level.description)">
-                      <span v-i18n>{{ level.name }}</span>
+                      <span>{{ i + 1 }}. {{ $t(level.name) }}</span>
                     </label>
                   </div>
                 </div>

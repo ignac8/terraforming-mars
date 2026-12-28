@@ -62,7 +62,7 @@
       <li v-if="gameOptions.bots !== undefined">
         <div class="setup-item" v-i18n>Computer players:</div>
         <div class="game-config generic">{{ gameOptions.bots }}</div>
-        <div v-if="botLevel !== undefined" class="game-config generic" :title="$t(botLevel.description)" data-test="bot-level" v-i18n>{{ botLevel.name }}</div>
+        <div v-if="botLevel !== undefined" class="game-config generic" :title="$t(botLevel.description)" data-test="bot-level">{{ gameOptions.botLevel }}. {{ $t(botLevel.name) }}</div>
       </li>
 
       <li v-if="gameOptions.escapeVelocity !== undefined">
