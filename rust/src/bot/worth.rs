@@ -3,13 +3,15 @@
 //! Cards whose effect is written as code have a line in `special` or `use_worth`, and those that react to other cards one in
 //! `triggers`.
 
+use std::sync::LazyLock;
+
 use super::data::EXTRAS;
-use super::learned::{MIND, Mind};
 use super::math::{exp, round};
 use super::pace::*;
+use super::touch::{self, Touch};
 use super::view::{Level, Prices, TileKind, View};
 use crate::data::card::*;
-use crate::data::{PRINTED_CORPORATIONS, PROJECTS, ROWS};
+use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::state::*;
 
@@ -34,8 +36,10 @@ const HAND_PLAYED: f64 = 0.35;
 const NEW_CARDS: f64 = 4.0;
 
 /// What the worth of a project card is made of, see `View::parts_of_gain`. The last is all that no other part counts.
-pub const PARTS: [&str; 12] =
-    ["points", "production", "terraforming", "tiles", "resources", "action", "effects", "tags", "goals", "learned", "misjudged", "other"];
+pub const PARTS: [&str; 13] =
+    ["points", "production", "terraforming", "tiles", "resources", "action", "effects", "tags", "goals", "learned", "misjudged", "draft", "other"];
+/// The part that counts only for a pick in a draft, see `Mind::draft`.
+pub const IN_DRAFT: usize = 11;
 
 pub fn is_tournament(card: Card) -> bool {
     card.0 as usize >= PROJECTS + PRINTED_CORPORATIONS
@@ -84,6 +88,20 @@ fn energy_taken(card: Card, def: &Def) -> f64 {
     }
 }
 
+/// What the card can't be played without, as bits by the places in `Notes::missing`: tags, and energy production.
+fn waits_for(card: Card, def: &Def) -> u32 {
+    let tags = def.requirements.iter().map(|r| {
+        if let Needs::Tag(tag) = r.kind
+            && !r.max
+        {
+            1 << tag
+        } else {
+            0
+        }
+    });
+    tags.fold(if energy_taken(card, def) > 0.0 { 1 << MISSING_ENERGY } else { 0 }, |sum, bit| sum | bit)
+}
+
 /// M€ that Media Group and Optimal Aerobraking pay.
 fn event_pay(g: &Game, card: Card) -> f64 {
     if g.is_changed(card) { 2.0 } else { 3.0 }
@@ -102,12 +120,39 @@ fn is_number(count: &Count) -> bool {
     matches!(count, Count::N(_))
 }
 
-pub fn energy_for_action(def: &Def) -> u8 {
+fn energy_for_action(def: &Def) -> u8 {
     def.action.and_then(|action| action.spend).map_or(0, |spend| spend.units[ENERGY])
 }
 
+/// Cards that a view has to find among those of a player, at one level of the card rebalance.
+pub struct Special {
+    /// Those with a line in `triggers`.
+    pub paying: CardSet,
+    /// Those whose action takes energy.
+    pub hungry: CardSet,
+    /// By the card: what it waits for, see `waits_for`.
+    pub waits_for: [u32; ROWS[0].len()],
+    /// By the card: what playing it touches, and what it looks at if it is one of `paying`.
+    pub touches: [Touch; ROWS[0].len()],
+    pub looks_at: [Touch; ROWS[0].len()],
+}
+
+pub static SPECIAL: LazyLock<[Special; ROWS.len()]> = LazyLock::new(|| {
+    std::array::from_fn(|level| {
+        let def = |i: usize| &DEFS[ROWS[level][i] as usize];
+        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..ROWS[0].len()).filter(|&i| test(Card(i as u8), def(i))).map(|i| Card(i as u8)).collect();
+        Special {
+            paying: all(&pays),
+            hungry: all(&|_, def| energy_for_action(def) > 0),
+            waits_for: std::array::from_fn(|i| waits_for(Card(i as u8), def(i))),
+            touches: std::array::from_fn(|i| touch::of_card(def(i))),
+            looks_at: std::array::from_fn(|i| touch::of_payer(printed(Card(i as u8)), counted(def(i)).map_or(0, |points| points.tags as Touch))),
+        }
+    })
+});
+
 /// Whether `triggers` has a line for this card in play.
-pub fn pays(g: &Game, card: Card) -> bool {
+pub fn pays(card: Card, def: &Def) -> bool {
     matches!(
         printed(card),
         OLYMPUS_CONFERENCE
@@ -124,7 +169,7 @@ pub fn pays(g: &Game, card: Card) -> bool {
             | RECYCLON_TOURNAMENT
             | PALLADIN_SHIPPING_TOURNAMENT
             | ECOTEC_TOURNAMENT
-    ) || counted(g.def(card)).is_some_and(|points| points.tags.is_power_of_two())
+    ) || counted(def).is_some_and(|points| points.tags.is_power_of_two())
 }
 
 pub struct Prospect {
@@ -227,6 +272,9 @@ impl View<'_> {
         if count <= 0.0 {
             return 0.0;
         }
+        if self.notes.waited_for >> what & 1 == 0 {
+            return 0.0;
+        }
         if self.notes.searching.get() >> what & 1 == 1 {
             self.notes.in_a_ring.set(true);
         }
@@ -245,7 +293,7 @@ impl View<'_> {
                     def.requirements.iter().map(need).fold(0.0, f64::max)
                 };
                 if missing > 0.0 {
-                    let net = (self.gain(card, self.remaining.min(1.0)) - self.cost(card)) / missing;
+                    let net = (self.gain(card, self.remaining.min(1.0)) - self.cost(card) as f64) / missing;
                     if net > found.0 {
                         found = (net, missing);
                     }
@@ -260,10 +308,6 @@ impl View<'_> {
 
     pub fn missing_energy(&self, count: f64) -> f64 {
         self.missing_worth(MISSING_ENERGY, count)
-    }
-
-    fn cost(&self, card: Card) -> f64 {
-        self.g.card_cost(self.p, card) as f64
     }
 
     /// What `count` more or less energy production changes for the actions of cards in play.
@@ -345,11 +389,8 @@ impl View<'_> {
             }
         }
         if let Some(production) = &b.production {
-            for unit in MONEY..=HEAT {
-                if let Count::N(0) = production[unit] {
-                    continue;
-                }
-                let count = self.count_of(card, &production[unit], p);
+            for (unit, count) in production.some() {
+                let count = self.count_of(card, count, p);
                 let scale = if count < 0.0 && unit == ENERGY { w.energy_loss } else { 1.0 };
                 value += count * p.production[unit] * scale + self.gained_too(p, unit, count);
                 if count != 0.0 {
@@ -364,11 +405,8 @@ impl View<'_> {
             return value;
         }
         if let Some(stock) = &b.stock {
-            for unit in MONEY..=HEAT {
-                if let Count::N(0) = stock[unit] {
-                    continue;
-                }
-                value += self.count_of(card, &stock[unit], p) * p.stock[unit] * if unit == MONEY { w.cash } else { w.goods };
+            for (unit, count) in stock.some() {
+                value += self.count_of(card, count, p) * p.stock[unit] * if unit == MONEY { w.cash } else { w.goods };
             }
         }
         if let Some(count) = &b.add_here {
@@ -722,9 +760,18 @@ impl View<'_> {
         let count = |tag: usize| def.tags[tag] as f64;
         let life = count(tag::PLANT) + count(tag::MICROBE) + count(tag::ANIMAL);
         let event = def.kind == Kind::Event;
-        let tags = def.tags.iter().sum::<u8>() + event as u8;
+        let special = &SPECIAL[g.setup.rebalance as usize];
+        let touches = special.touches[card.0 as usize];
+        if self.notes.payers_look_at & touches == 0 && !cfg!(debug_assertions) {
+            return 0.0;
+        }
         let mut value = 0.0;
         for &own in self.notes.paying_cards.iter() {
+            let is_touched = special.looks_at[own.0 as usize] & touches != 0;
+            if !is_touched && !cfg!(debug_assertions) {
+                continue;
+            }
+            let before = value;
             match printed(own) {
                 OLYMPUS_CONFERENCE => value += count(tag::SCIENCE) * 0.5 * p.card,
                 MARS_UNIVERSITY => value += count(tag::SCIENCE) * 0.45 * p.card,
@@ -736,7 +783,10 @@ impl View<'_> {
                 INTERPLANETARY_CINEMATICS => value += if event { 2.0 } else { 0.0 },
                 CREDICOR => value += if def.cost >= 20 { 4.0 } else { 0.0 },
                 SATURN_SYSTEMS => value += count(tag::JOVIAN) * p.production[MONEY],
-                SAGITTA_FRONTIER_SERVICES_TOURNAMENT => value += [4.0, 1.0].get(tags as usize).unwrap_or(&0.0),
+                SAGITTA_FRONTIER_SERVICES_TOURNAMENT => {
+                    let tags = def.tags.iter().sum::<u8>() + event as u8;
+                    value += [4.0, 1.0].get(tags as usize).unwrap_or(&0.0);
+                }
                 RECYCLON_TOURNAMENT => value += count(tag::BUILDING) * p.production[PLANTS] / 3.0,
                 PALLADIN_SHIPPING_TOURNAMENT => value += if event && def.has(tag::SPACE) { p.stock[TITANIUM] } else { 0.0 },
                 ECOTEC_TOURNAMENT => value += if life > 0.0 { life * p.stock[PLANTS].max(self.best_holder(card, Some(Store::Microbe), 0, p)) } else { 0.0 },
@@ -748,32 +798,26 @@ impl View<'_> {
             {
                 value += count(points.tags.trailing_zeros() as usize) * points.each as f64 / points.per as f64 * p.vp;
             }
+            debug_assert!(is_touched || value == before, "{own:?} looks at {card:?}");
         }
         value
     }
 
     fn tag_worth(&self, card: Card, p: &Prices) -> f64 {
-        let (w, def) = (self.w, self.g.def(card));
+        let def = self.g.def(card);
         if def.kind == Kind::Event {
             return 0.0;
         }
         let tags = self.tags_of(card);
-        let mut value = 0.0;
-        for &tag in tags {
-            value += match tag as usize {
-                tag::SCIENCE => w.tag_science,
-                tag::JOVIAN => w.tag_jovian,
-                tag::EARTH => w.tag_earth,
-                tag::PLANT => w.tag_plant,
-                tag::MICROBE => w.tag_microbe,
-                tag::POWER => w.tag_power,
-                tag::BUILDING => 0.0,
-                _ => w.tag_other,
-            };
-        }
+        let kept = &self.powers.all_tags[self.row(card)];
+        let mut value = kept.get().unwrap_or_else(|| {
+            let sum = tags.iter().fold(0.0, |sum, &tag| sum + self.powers.tags[tag as usize]);
+            kept.set(Some(sum));
+            sum
+        });
         value *= (p.n / 6.0).min(1.0);
         for (i, &tag) in tags.iter().enumerate() {
-            if !tags[..i].contains(&tag) {
+            if self.notes.waited_for >> tag & 1 == 1 && !tags[..i].contains(&tag) {
                 value += self.missing_worth(tag as usize, def.tags[tag as usize] as f64);
             }
         }
@@ -861,7 +905,7 @@ impl View<'_> {
         let (p, def) = (self.prices(delay), self.g.def(card));
         let b = def.behavior.unwrap_or(&Behavior::NONE);
         let effects = |b: Behavior| self.effects(card, &b, p, Only::All);
-        let misjudged = self.learned(self.mind, card, p.n) - self.learned(&MIND, card, p.n);
+        let misjudged = self.learned(&self.mind.misjudged, card, p.n);
         let mut parts = [
             self.points(card, p),
             effects(Behavior { production: b.production, ..Behavior::NONE }),
@@ -875,6 +919,7 @@ impl View<'_> {
             self.taste_of(card, p.n) - misjudged,
             misjudged,
             0.0,
+            0.0,
         ];
         parts[PARTS.len() - 1] = self.gain(card, delay) - parts.iter().sum::<f64>();
         parts
@@ -882,7 +927,7 @@ impl View<'_> {
 
     /// Generations until the card can probably be played. `None`: it can't be any more.
     pub fn delay(&self, card: Card) -> Option<f64> {
-        let (delay, chance) = self.wait(card);
+        let (delay, chance) = self.wait(card, self.cost(card) as f64);
         (delay <= self.remaining + 0.3 && chance > 0.0).then_some(delay)
     }
 
@@ -891,19 +936,19 @@ impl View<'_> {
         if card.0 as usize >= PROJECTS {
             return 0.0;
         }
-        let learned = self.learned(self.mind, card, n);
+        let learned = self.learned(&self.mind.taste, card, n);
         if self.w.plan > 0.0 { learned + self.w.plan * super::plan::pull(self, self.places(), card) * (n / 3.0).min(1.0) } else { learned }
     }
 
-    /// The part of that which is a number for the card itself.
-    fn learned(&self, mind: &Mind, card: Card, n: f64) -> f64 {
-        let Some(taste) = mind.taste.get(card.0 as usize) else { return 0.0 };
+    /// The part of that which is a number for the card itself, from a table such as `Mind::taste`.
+    fn learned(&self, table: &[[f64; 2]; PROJECTS], card: Card, n: f64) -> f64 {
+        let Some(taste) = table.get(card.0 as usize) else { return 0.0 };
         let early = (n / 10.0).min(1.0);
         self.w.taste * (early * taste[0] + (1.0 - early) * taste[1])
     }
 
     /// Generations until the card can be played, and the chance that it still is. Infinite if never.
-    fn wait(&self, card: Card) -> (f64, f64) {
+    fn wait(&self, card: Card, cost: f64) -> (f64, f64) {
         let (w, me, def) = (self.w, self.me(), self.g.def(card));
         let mut delay: f64 = 0.0;
         let mut chance = 1.0;
@@ -932,8 +977,8 @@ impl View<'_> {
         }
         // A dear card has to wait for the money, and then nothing else can be played
         let income = (me.rating + me.production[MONEY]) as f64;
-        delay = delay.max(w.saving * (self.cost(card) / income.max(10.0) - 0.8));
-        (delay, chance * w.wait_trust.powf(delay))
+        delay = delay.max(w.saving * (cost / income.max(10.0) - 0.8));
+        (delay, chance * self.powers.trust.get(delay, |delay| w.wait_trust.powf(delay)))
     }
 
     fn wait_for(&self, card: Card, need: &Requirement) -> (f64, f64) {
@@ -981,11 +1026,11 @@ impl View<'_> {
     /// later if that is better.
     fn prospect(&self, card: Card) -> Prospect {
         let (w, me, def) = (self.w, self.me(), self.g.def(card));
-        let (delay, chance) = self.wait(card);
+        let mut cost = self.cost(card) as f64;
+        let (delay, chance) = self.wait(card, cost);
         if delay > self.remaining + 0.3 || chance <= 0.0 {
             return Prospect { value: 0.0, weight: 0.0, n: 0.0 };
         }
-        let mut cost = self.cost(card);
         let metal = if def.has(tag::BUILDING) {
             me.stock[STEEL] as f64 + 2.0 * me.production[STEEL] as f64
         } else if def.has(tag::SPACE) {
@@ -1000,13 +1045,14 @@ impl View<'_> {
             let value = weight * (self.plain_gain(card, p) - w.dear_buy * cost * if when == 0.0 { self.money } else { 1.0 });
             Prospect { value, weight, n: p.n }
         };
-        let mut best = at(delay, 1.0);
-        if delay >= 0.8 {
+        let mut best = if delay < 0.8 {
+            at(delay, 1.0)
+        } else {
             // Nobody knows exactly when. If it is sooner, the card brings more, and if it is much later, it isn't played
             let sooner = at(0.7 * delay, 1.0);
             let later = if 1.2 * delay > self.remaining + 0.3 { Prospect { value: 0.0, weight: 0.0, n: 0.0 } } else { at(1.2 * delay, 1.0) };
-            best = Prospect { value: 0.5 * (sooner.value.max(0.0) + later.value.max(0.0)), weight: 0.5 * (sooner.weight + later.weight), n: sooner.n };
-        }
+            Prospect { value: 0.5 * (sooner.value.max(0.0) + later.value.max(0.0)), weight: 0.5 * (sooner.weight + later.weight), n: sooner.n }
+        };
         for (more, trust) in [(1.0, 0.95), (3.0, 0.85), (self.remaining - delay, 0.7)] {
             if delay + more <= self.remaining {
                 let found = at(delay + more, trust);

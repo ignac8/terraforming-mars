@@ -1,7 +1,7 @@
 //! One answer for the site: from what it tells about a seat to the words of the answer.
 
 use crate::ahead::{Odd, Plan, Together, Why, think_together, why};
-use crate::bot::{Bot, MIND};
+use crate::bot::{Bot, Mind};
 use crate::def::Card;
 use crate::jobs::Waiting;
 use crate::state::*;
@@ -21,12 +21,11 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, tog
     let memory = told.look(&game);
     let p = told.seat;
     let misjudging;
-    let mind = if plan.misjudge > 0.0 {
-        misjudging = MIND.misjudging(plan.misjudge, plan.person);
-        &misjudging
-    } else {
-        &MIND
-    };
+    let mut mind = Mind::of(&game.setup);
+    if plan.misjudge > 0.0 {
+        misjudging = mind.misjudging(plan.misjudge, plan.person);
+        mind = &misjudging;
+    }
     let mut bot = Bot::new(mind, told.bots);
     if let Some(card) = told.used() {
         bot.used(p, card);

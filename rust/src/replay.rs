@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use crate::ahead::{Plan, think};
-use crate::bot::{Bot, MIND};
+use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
 use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, STANDARD_PROJECTS};
 use crate::def::*;
@@ -106,7 +106,7 @@ struct Reader {
     /// What has happened.
     seen: BTreeSet<String>,
     /// One asked about the real state, one about the state made from the words for a seat.
-    two: [Bot<'static>; 2],
+    two: Option<[Bot<'static>; 2]>,
     /// What the seats remember, in the words that the site keeps.
     memories: [String; PLAYERS],
     tweaked: bool,
@@ -125,7 +125,7 @@ impl Reader {
     fn new() -> Reader {
         Reader {
             seen: BTreeSet::new(),
-            two: [Bot::new(&MIND, 0), Bot::new(&MIND, 0)],
+            two: None,
             memories: Default::default(),
             tweaked: false,
             questions: 0,
@@ -153,6 +153,7 @@ impl Reader {
             if !setup.tournament {
                 self.seen.insert(corporations_each(setup.corporations));
             }
+            self.two = Some([(); 2].map(|_| Bot::new(Mind::of(&setup), 0)));
             self.game = Some(Game::start(setup, rng, &banned).map_err(|e| format!("can't start: {e:?}"))?);
             return Ok(());
         }
@@ -216,7 +217,7 @@ impl Reader {
                         apart(real.hidden, sight.hidden)
                     ));
                 }
-                let two = &mut self.two;
+                let two = self.two.as_mut().ok_or("no game")?;
                 // While others buy, the real state shows how far they are, and that leads to other cards
                 let same = kind != "again" && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
                 if !secret && same && self.questions % 50 == 0 {
@@ -250,7 +251,7 @@ impl Reader {
                 let ours = told.game().map_err(|what| format!("told after a reload: {what} IN {text}"))?;
                 // Another pick in a draft never needs an answer
                 if kind != "again" {
-                    let bot = &mut self.two[1];
+                    let [_, bot] = self.two.as_mut().ok_or("no game")?;
                     let answer = bot.answer(&ours, told.seat).map_err(|why| format!("told after a reload: no answer {why:?} IN {text}"))?;
                     ours.clone().answer(told.seat, &answer).map_err(|why| format!("told after a reload: {answer:?} is refused {why:?} IN {text}"))?;
                 }

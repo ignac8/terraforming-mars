@@ -4,7 +4,8 @@ use std::cell::Cell;
 
 use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together, why};
 use tm::bot::Bot;
-use tm::bot::learned::MIND;
+use tm::bot::Mind;
+use tm::bot::worth::PARTS;
 use tm::def::{MONEY, Place};
 use tm::jobs::{Answer, Waiting};
 use tm::recall::Recall;
@@ -26,7 +27,7 @@ fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
             corporations: 2,
         };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
-        let mut bot = Bot::new(&MIND, u8::MAX);
+        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
         while let Some(p) = game.next_player() {
             each(&game, p, &mut bot);
             let answer = bot.answer(&game, p).unwrap();
@@ -220,7 +221,7 @@ fn a_memory_with_packs_for_four_players_is_still_read() {
 fn the_last_greenery_goes_to_the_best_place() {
     // Points ahead, and the M€ where the points are the same
     let end = |mut game: Game, me: P, answer: &Answer| {
-        let mut bot = Bot::new(&MIND, u8::MAX);
+        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
         game.answer(me, answer).ok()?;
         while let Some(p) = game.next_player() {
             let answer = bot.answer(&game, p).unwrap();
@@ -256,10 +257,11 @@ fn who_misjudges_cards_buys_more_and_loses() {
         let setup =
             Setup { players: 2, board: (number % 3) as u8, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
-        let misjudging = MIND.misjudging(40.0, number);
-        assert_eq!(misjudging.taste, MIND.misjudging(40.0, number).taste);
-        assert_ne!(misjudging.taste, MIND.misjudging(40.0, number + 1).taste);
-        let mut bots = [Bot::new(&MIND, u8::MAX), Bot::new(&misjudging, u8::MAX)];
+        let mind = Mind::of(&setup);
+        let misjudging = mind.misjudging(40.0, number);
+        assert_eq!(misjudging.taste, mind.misjudging(40.0, number).taste);
+        assert_ne!(misjudging.taste, mind.misjudging(40.0, number + 1).taste);
+        let mut bots = [Bot::new(mind, u8::MAX), Bot::new(&misjudging, u8::MAX)];
         while let Some(p) = game.next_player() {
             let answer = bots[p].answer(&game, p).unwrap();
             game.answer(p, &answer).unwrap();
@@ -268,4 +270,41 @@ fn who_misjudges_cards_buys_more_and_loses() {
         (0..2).for_each(|p| played[p] += game.len(Zone::Hand, p) + game.len(Zone::Table, p));
     }
     assert!(lead > 200 * 10 && played[1] > played[0], "{lead} {played:?}");
+}
+
+/// What a bot has learned about drafts is a part of the worth that it tells for its pick, and only there.
+#[test]
+fn a_pick_tells_what_was_learned_about_drafts() {
+    let (mut picks, mut others) = (0, 0);
+    games(4, |game, p, bot| {
+        let answer = bot.answer(game, p).unwrap();
+        let Some((card, _, parts)) = bot.worth_of_card(game, p, &answer) else { return };
+        let learned = parts[PARTS.iter().position(|&part| part == "draft").unwrap()];
+        if game.phase == Phase::Drafting {
+            let mind = Mind::of(&game.setup);
+            let numbers = mind.draft[card.0 as usize].map(|number| mind.weights.draft * number);
+            let [least, most] = [f64::min, f64::max].map(|of| numbers.into_iter().reduce(of).unwrap());
+            assert!(learned > least - 1e-9 && learned < most + 1e-9, "{card:?} {learned}");
+            picks += (learned != 0.0) as usize;
+        } else {
+            assert_eq!(learned, 0.0);
+            others += 1;
+        }
+    });
+    assert!(picks > 50 && others > 50, "{picks} {others}");
+}
+
+/// Only who misjudges cards says that a card is overrated on purpose.
+#[test]
+fn only_who_misjudges_cards_tells_of_it() {
+    let part = PARTS.iter().position(|&part| part == "misjudged").unwrap();
+    let mut told = 0;
+    games(8, |game, p, bot| {
+        let answer = bot.answer(game, p).unwrap();
+        let Some((_, _, parts)) = bot.worth_of_card(game, p, &answer) else { return };
+        assert_eq!(parts[part], 0.0);
+        let misjudging = Mind::of(&game.setup).misjudging(40.0, 1);
+        told += Bot::new(&misjudging, u8::MAX).worth_of_card(game, p, &answer).is_some_and(|(_, _, parts)| parts[part] > 0.0) as usize;
+    });
+    assert!(told > 50, "{told}");
 }

@@ -5,8 +5,9 @@
 
 use super::pace::PLAYS;
 use crate::data::{PROJECTS, ROWS};
-use crate::def::tag;
+use crate::def::{Card, tag};
 use crate::rng::Rng;
+use crate::state::Setup;
 
 /// Prices and habits. Amounts are in M€ of the moment unless it says otherwise.
 #[derive(Clone, Debug)]
@@ -126,6 +127,8 @@ pub struct Weights {
     pub taste: f64,
     /// How much `Mind::corps` counts.
     pub corp: f64,
+    /// How much `Mind::draft` counts.
+    pub draft: f64,
     // Buying
     /// What an M€ of the price of a card counts: more than 1 as money always has another good use.
     pub dear_buy: f64,
@@ -178,11 +181,36 @@ pub struct Mind {
     pub weights: Weights,
     /// What a project card is worth in M€ beyond its effects, for an early and for a late play.
     pub taste: [[f64; 2]; PROJECTS],
+    /// The part of `taste` that is overrated on purpose, see `misjudging`.
+    pub misjudged: [[f64; 2]; PROJECTS],
     /// The same for each corporation, by its number after the project cards.
     pub corps: [f64; ROWS[0].len() - PROJECTS],
+    /// How much more a pick of a project card in a draft is worth than the formulas say, in M€, with 0, 5 and 10 or more generations left.
+    pub draft: [[f64; 3]; PROJECTS],
 }
 
 impl Mind {
+    /// The numbers for such a game.
+    pub fn of(setup: &Setup) -> &'static Mind {
+        static FOR_MORE: Mind = MIND;
+        static FOR_TWO: Mind = Mind { weights: DUEL, draft: DUEL_DRAFT, ..MIND };
+        // `DUEL` was learned with printed cards and loses with all the changed ones
+        static FOR_TWO_CHANGED: Mind = Mind { weights: DUEL_CHANGED, draft: DUEL_DRAFT, ..MIND };
+        match (setup.players, setup.rebalance) {
+            (2, 3) => &FOR_TWO_CHANGED,
+            (2, _) => &FOR_TWO,
+            _ => &FOR_MORE,
+        }
+    }
+
+    /// `draft` of a card with so many generations left.
+    pub fn more_in_draft(&self, card: Card, left: f64) -> f64 {
+        let Some(more) = self.draft.get(card.0 as usize) else { return 0.0 };
+        let at = (left / 5.0).clamp(0.0, 2.0);
+        let low = (at as usize).min(1);
+        self.weights.draft * (more[low] + (at - low as f64) * (more[low + 1] - more[low]))
+    }
+
     /// The numbers of a player who falls for cards: each looks better by up to `misjudge` M€, near the end by a third of that. So this player
     /// buys and plays too many cards and the wrong ones, but does everything else as well as before.
     ///
@@ -191,91 +219,94 @@ impl Mind {
         let mut mind = self.clone();
         let mut rng = Rng::Mulberry(person);
         let mut more = || misjudge * rng.below(1000) as f64 / 1000.0;
-        for taste in &mut mind.taste {
+        for (taste, misjudged) in mind.taste.iter_mut().zip(&mut mind.misjudged) {
             let more = more();
-            *taste = [taste[0] + more, taste[1] + more / 3.0];
+            *misjudged = [more, more / 3.0];
+            *taste = [taste[0] + misjudged[0], taste[1] + misjudged[1]];
         }
         mind.corps.iter_mut().for_each(|corp| *corp += more());
         mind
     }
 }
 
-pub static MIND: Mind = Mind {
+const MIND: Mind = Mind {
+    misjudged: [[0.0; 2]; PROJECTS],
     weights: Weights {
-        length: -0.42876,
-        discount: 0.86367,
-        closing: 0.54427,
-        cash: 2.99286,
-        vp_end: 15.85734,
-        vp_fade: 0.80377,
-        prod_mc: 1.9436,
-        goods: 1.63533,
-        own_tile: 2.32534,
-        steel: 0.85726,
-        titanium: 0.92704,
-        plant: 1.26629,
-        heat: 0.46634,
-        energy_extra: 0.31886,
-        energy_loss: 1.60735,
-        card: 6.65105,
-        card_half: 0.10072,
+        length: -0.37236,
+        discount: 0.86113,
+        closing: 0.60422,
+        cash: 3.10495,
+        vp_end: 15.39968,
+        vp_fade: 0.83255,
+        prod_mc: 1.7989,
+        goods: 1.67941,
+        own_tile: 2.46784,
+        steel: 0.85506,
+        titanium: 0.94241,
+        plant: 1.22055,
+        heat: 0.4842,
+        energy_extra: 0.33685,
+        energy_loss: 1.57616,
+        card: 5.53591,
+        card_half: 0.12898,
         hand_full: 0.005,
-        keep_bonus: 3.23198,
-        hurt: 0.46044,
-        guard: 1.13839,
-        money_last: 0.64674,
-        adjacency: 0.60198,
-        greenery_adj: 0.41358,
-        ocean_spot: 7.0109,
-        milestone: 0.68201,
-        milestone_curve: 7.7404,
-        award_weight: 0.44767,
-        award_edge: 0.53545,
-        award_margin: 4.6549,
-        award_hope: 0.49581,
-        award_push: 1.0163,
-        tile_pays: 1.29817,
-        action_use: 0.44495,
-        draw_use: 0.70756,
-        animal_use: 1.42512,
-        tag_science: 7.44691,
-        tag_jovian: 0.96343,
-        tag_earth: 2.77715,
-        tag_plant: 3.27125,
-        tag_microbe: 0.08006,
-        tag_other: 1.36946,
-        tag_power: 0.14467,
-        saving: 0.926,
-        tag_wait: 0.74191,
-        tag_trust: 0.96448,
-        wait_trust: 0.99142,
-        wait: 0.88953,
-        own_plants: 0.93484,
-        handful: 0.18154,
-        hungry: 0.92454,
-        enable: 0.41386,
-        taste: 1.0,
-        corp: 1.0,
-        dear_buy: 1.38072,
-        buy_margin: -1.09468,
-        buy_hand: 0.94514,
-        buy_rich: 0.04633,
-        buy_early: 0.33155,
-        buy_reserve: 6.99156,
-        buy_pressure: 1.93503,
-        metal_fit: 0.33049,
-        dear_play: 1.63841,
-        net: 0.71464,
-        urgent: 1.15044,
-        density: 0.40861,
-        density_base: 6.22164,
-        pass_at: 0.00752,
-        project_shy: 2.93576,
-        lean_tag: 1.29218,
-        lean_low: 1.23417,
-        plan: 0.48932,
-        deny: 0.55183,
-        deny_other: 0.15749,
+        keep_bonus: 3.45215,
+        hurt: 0.41277,
+        guard: 1.14003,
+        money_last: 0.7008,
+        adjacency: 0.60063,
+        greenery_adj: 0.39178,
+        ocean_spot: 7.09996,
+        milestone: 0.73301,
+        milestone_curve: 6.84409,
+        award_weight: 0.49085,
+        award_edge: 0.54083,
+        award_margin: 3.9591,
+        award_hope: 0.51158,
+        award_push: 1.13904,
+        tile_pays: 1.48585,
+        action_use: 0.41861,
+        draw_use: 0.67549,
+        animal_use: 1.46493,
+        tag_science: 6.30435,
+        tag_jovian: 0.7901,
+        tag_earth: 2.75374,
+        tag_plant: 3.39124,
+        tag_microbe: 0.02121,
+        tag_other: 1.3906,
+        tag_power: 0.33006,
+        saving: 1.00795,
+        tag_wait: 0.87452,
+        tag_trust: 0.96079,
+        wait_trust: 0.99494,
+        wait: 0.90785,
+        own_plants: 0.94158,
+        handful: 0.18456,
+        hungry: 0.91658,
+        enable: 0.40449,
+        taste: 1.00948,
+        corp: 0.88772,
+        draft: 0.83339,
+        dear_buy: 1.33165,
+        buy_margin: -0.64139,
+        buy_hand: 0.99119,
+        buy_rich: 0.03995,
+        buy_early: 0.3485,
+        buy_reserve: 7.11317,
+        buy_pressure: 2.15427,
+        metal_fit: 0.35841,
+        dear_play: 1.67103,
+        net: 0.69429,
+        urgent: 1.23037,
+        density: 0.41229,
+        density_base: 6.05717,
+        pass_at: 0.02195,
+        project_shy: 2.90755,
+        lean_tag: 1.47698,
+        lean_low: 1.46527,
+        plan: 0.57775,
+        deny: 0.59619,
+        deny_other: 0.16593,
     },
     taste: [
         [1.046, -0.588], // Adaptation Technology
@@ -517,7 +548,590 @@ pub static MIND: Mind = Mind {
         -85.783, // United Nations Mars Initiative:tournament
         46.04, // Utopia Invest:tournament
     ],
+    draft: DRAFT,
 };
+
+/// `Mind::weights` for games of 2 with printed cards or few changed ones.
+const DUEL: Weights = Weights {
+    length: -0.00249,
+    discount: 0.86301,
+    closing: 0.61932,
+    cash: 3.21542,
+    vp_end: 16.99125,
+    vp_fade: 0.77868,
+    prod_mc: 2.14615,
+    goods: 1.691,
+    own_tile: 2.54353,
+    steel: 0.78465,
+    titanium: 0.94861,
+    plant: 1.16683,
+    heat: 0.37539,
+    energy_extra: 0.30393,
+    energy_loss: 1.50292,
+    card: 7.70002,
+    card_half: 0.09046,
+    hand_full: 0.005,
+    keep_bonus: 3.58949,
+    hurt: 0.59626,
+    guard: 1.08383,
+    money_last: 0.80791,
+    adjacency: 0.61194,
+    greenery_adj: 0.41179,
+    ocean_spot: 6.44763,
+    milestone: 0.67271,
+    milestone_curve: 7.46902,
+    award_weight: 0.48234,
+    award_edge: 0.50659,
+    award_margin: 3.55361,
+    award_hope: 0.46854,
+    award_push: 1.34801,
+    tile_pays: 1.22346,
+    action_use: 0.40482,
+    draw_use: 0.85015,
+    animal_use: 1.16121,
+    tag_science: 9.27673,
+    tag_jovian: 0.8205,
+    tag_earth: 2.96439,
+    tag_plant: 3.25297,
+    tag_microbe: 0.19113,
+    tag_other: 1.27701,
+    tag_power: 0.20784,
+    saving: 0.96662,
+    tag_wait: 0.51217,
+    tag_trust: 0.97679,
+    wait_trust: 0.99862,
+    wait: 0.92266,
+    own_plants: 0.87932,
+    handful: 0.19525,
+    hungry: 0.85973,
+    enable: 0.39622,
+    taste: 0.97956,
+    corp: 0.97404,
+    draft: 0.827,
+    dear_buy: 1.4793,
+    buy_margin: -0.66242,
+    buy_hand: 0.64913,
+    buy_rich: 0.07558,
+    buy_early: 0.30179,
+    buy_reserve: 6.7445,
+    buy_pressure: 2.11781,
+    metal_fit: 0.34101,
+    dear_play: 1.66438,
+    net: 0.64424,
+    urgent: 1.21547,
+    density: 0.44674,
+    density_base: 5.73869,
+    pass_at: 0.00455,
+    project_shy: 2.42821,
+    lean_tag: 0.98051,
+    lean_low: 0.9517,
+    plan: 0.48968,
+    deny: 0.68054,
+    deny_other: 0.13907,
+};
+
+/// `Mind::weights` for games of 2 with all changed cards.
+const DUEL_CHANGED: Weights = Weights {
+    length: -0.42876,
+    discount: 0.86367,
+    closing: 0.54427,
+    cash: 2.99286,
+    vp_end: 15.85734,
+    vp_fade: 0.80377,
+    prod_mc: 1.9436,
+    goods: 1.63533,
+    own_tile: 2.32534,
+    steel: 0.85726,
+    titanium: 0.92704,
+    plant: 1.26629,
+    heat: 0.46634,
+    energy_extra: 0.31886,
+    energy_loss: 1.60735,
+    card: 6.65105,
+    card_half: 0.10072,
+    hand_full: 0.005,
+    keep_bonus: 3.23198,
+    hurt: 0.46044,
+    guard: 1.13839,
+    money_last: 0.64674,
+    adjacency: 0.60198,
+    greenery_adj: 0.41358,
+    ocean_spot: 7.0109,
+    milestone: 0.68201,
+    milestone_curve: 7.7404,
+    award_weight: 0.44767,
+    award_edge: 0.53545,
+    award_margin: 4.6549,
+    award_hope: 0.49581,
+    award_push: 1.0163,
+    tile_pays: 1.29817,
+    action_use: 0.44495,
+    draw_use: 0.70756,
+    animal_use: 1.42512,
+    tag_science: 7.44691,
+    tag_jovian: 0.96343,
+    tag_earth: 2.77715,
+    tag_plant: 3.27125,
+    tag_microbe: 0.08006,
+    tag_other: 1.36946,
+    tag_power: 0.14467,
+    saving: 0.926,
+    tag_wait: 0.74191,
+    tag_trust: 0.96448,
+    wait_trust: 0.99142,
+    wait: 0.88953,
+    own_plants: 0.93484,
+    handful: 0.18154,
+    hungry: 0.92454,
+    enable: 0.41386,
+    taste: 1.0,
+    corp: 1.0,
+    draft: 1.0,
+    dear_buy: 1.38072,
+    buy_margin: -1.09468,
+    buy_hand: 0.94514,
+    buy_rich: 0.04633,
+    buy_early: 0.33155,
+    buy_reserve: 6.99156,
+    buy_pressure: 1.93503,
+    metal_fit: 0.33049,
+    dear_play: 1.63841,
+    net: 0.71464,
+    urgent: 1.15044,
+    density: 0.40861,
+    density_base: 6.22164,
+    pass_at: 0.00752,
+    project_shy: 2.93576,
+    lean_tag: 1.29218,
+    lean_low: 1.23417,
+    plan: 0.48932,
+    deny: 0.55183,
+    deny_other: 0.15749,
+};
+
+/// `Mind::draft` for games of 3 and more.
+const DRAFT: [[f64; 3]; PROJECTS] = [
+    [-5.62, 0.75, 0.4], // Adaptation Technology
+    [4.84, -11.91, -7.93], // Adapted Lichen
+    [28.28, 0.19, 1.37], // Advanced Ecosystems
+    [5.44, 1.52, 3.06], // Aerobraked Ammonia Asteroid
+    [2.32, -1.52, 2.83], // Ants
+    [1.76, 3.72, 2.2], // Aquifer Pumping
+    [-5.19, 1.62, -3.78], // Algae
+    [4.74, 0.06, 3.81], // ArchaeBacteria
+    [1.99, 10.26, -2.22], // Arctic Algae
+    [3.43, 1.44, -0.72], // Artificial Lake
+    [0.66, -10.38, -2.99], // Artificial Photosynthesis
+    [-12.59, -1.05, -6.28], // Asteroid
+    [-8.76, -5.06, -3.59], // Asteroid Mining
+    [2.19, 2.98, -5.73], // Beam From A Thorium Asteroid
+    [-14.77, 0.84, -0.2], // Big Asteroid
+    [4.55, 3.97, 0.2], // Biomass Combustors
+    [-4.48, 13.72, 4.65], // Birds
+    [-1.3, 4.82, 2.95], // Black Polar Dust
+    [7.01, -4.76, -0.81], // Breathing Filters
+    [-0.11, 1.44, -2.03], // Bushes
+    [-8.01, -0.3, 0.5], // Capital
+    [1.39, 3.04, 3.04], // Carbonate Processing
+    [2.09, -4.22, -3.0], // Cloud Seeding
+    [2.07, -5.27, -12.14], // Colonizer Training Camp
+    [-9.47, -2.09, -3.76], // Comet
+    [-3.78, -3.15, -15.16], // Convoy From Europa
+    [1.94, -5.13, 3.52], // Cupola City
+    [-36.13, -6.91, 0.85], // Decomposers
+    [-11.17, -9.54, -8.83], // Deep Well Heating
+    [-20.19, -0.38, 6.57], // Deimos Down
+    [6.02, -4.34, 9.98], // Designed Microorganisms
+    [0.32, -4.76, 6.55], // Domed Crater
+    [6.49, 0.95, -0.09], // Dust Seals
+    [8.19, 11.48, 10.94], // Ecological Zone
+    [0.53, 1.14, 3.21], // Energy Saving
+    [6.95, 0.74, -0.94], // Eos Chasma National Park
+    [-2.65, 1.72, 2.02], // Equatorial Magnetizer
+    [6.64, -4.23, 2.78], // Extreme-Cold Fungus
+    [4.05, 13.96, -1.65], // Farming
+    [-10.03, 11.53, -1.37], // Fish
+    [-1.64, 0.62, -0.12], // Flooding
+    [-26.81, -2.82, 0.06], // Food Factory
+    [4.82, -0.29, 0.03], // Fusion Power
+    [7.05, -2.1, -5.73], // Fueled Generators
+    [23.8, 3.57, 1.54], // Ganymede Colony
+    [0.92, -5.89, -5.1], // Geothermal Power
+    [2.63, 4.73, 2.07], // GHG Factories
+    [3.46, -1.24, -0.62], // GHG Producing Bacteria
+    [-22.84, 7.61, 6.99], // Giant Ice Asteroid
+    [7.41, -3.76, -3.4], // Giant Space Mirror
+    [-15.82, -2.78, -4.66], // Grass
+    [-3.62, 3.53, 1.85], // Great Dam
+    [18.24, -1.13, -4.13], // Greenhouses
+    [-14.89, 2.66, -2.31], // Heather
+    [2.15, -0.62, -4.93], // Heat Trappers
+    [-13.15, -3.63, -0.09], // Herbivores
+    [-5.75, 2.56, -2.23], // Ice Asteroid
+    [5.81, 1.01, 2.76], // Ice Cap Melting
+    [11.7, -3.8, -23.32], // Immigrant City
+    [15.84, -3.98, -3.35], // Immigration Shuttles
+    [-6.2, -3.1, -15.25], // Imported GHG
+    [2.68, 9.62, -10.53], // Imported Hydrogen
+    [24.63, -1.57, -2.74], // Imported Nitrogen
+    [6.72, 3.23, -0.69], // Import of Advanced GHG
+    [-9.43, -6.34, 16.3], // Industrial Microbes
+    [16.12, -1.33, 0.84], // Insects
+    [7.83, -0.81, 1.1], // Insulation
+    [3.14, 0.86, 2.3], // Ironworks
+    [-13.73, 8.21, -4.07], // Kelp Farming
+    [-4.42, 11.28, 0.48], // Lake Marineris
+    [24.73, 20.9, 7.53], // Large Convoy
+    [-18.88, 5.84, 1.39], // Lava Flows
+    [4.24, -2.76, -1.12], // Lichen
+    [-28.68, -7.87, -9.18], // Livestock
+    [-13.76, 4.25, -0.36], // Local Heat Trapping
+    [4.98, -1.65, -3.7], // Lunar Beam
+    [3.27, 0.03, 1.56], // Magnetic Field Dome
+    [1.71, -9.91, 0.97], // Magnetic Field Generators
+    [11.36, 23.02, 7.65], // Mangrove
+    [4.3, 1.63, 2.46], // Martian Rails
+    [-5.81, -1.51, -3.04], // Methane From Titan
+    [5.13, 3.29, 3.2], // Micro-Mills
+    [0.04, -3.9, -6.23], // Mining Expedition
+    [0.04, -5.51, 10.85], // Mining Rights
+    [-1.81, -5.37, -2.95], // Mohole Area
+    [-0.74, -4.33, -3.76], // Moss
+    [0.03, 7.81, 11.45], // Natural Preserve
+    [-0.19, 2.98, 1.9], // Nitrite Reducing Bacteria
+    [-12.24, 2.15, -4.86], // Nitrogen-Rich Asteroid
+    [-2.87, 3.65, 1.95], // Nitrophilic Moss
+    [-7.01, -9.98, 1.39], // Noctis City
+    [-15.72, -0.72, -0.69], // Noctis Farming
+    [3.38, 2.07, 0.56], // Nuclear Power
+    [-11.51, 18.4, 18.31], // Nuclear Zone
+    [16.61, 23.0, 1.89], // Open City
+    [6.33, -4.38, 2.37], // Optimal Aerobraking
+    [4.76, -0.49, 3.59], // Ore Processor
+    [-2.67, -1.6, -0.5], // Permafrost Extraction
+    [-0.68, -4.48, -5.8], // Peroxide Power
+    [-6.67, 21.04, 8.22], // Pets
+    [-3.56, 0.41, 0.65], // Phobos Space Haven
+    [-10.55, -5.27, -1.61], // Plantation
+    [3.98, 0.32, 1.66], // Power Grid
+    [4.92, 1.9, 6.6], // Power Plant
+    [-13.79, 8.62, 1.46], // Predators
+    [-19.95, 9.59, 3.51], // Protected Valley
+    [9.69, 0.64, -0.08], // Rad-Chem Factory
+    [2.36, 0.0, 0.48], // Regolith Eaters
+    [-3.53, -1.49, -2.09], // Release of Inert Gases
+    [-32.82, 13.37, 7.1], // Research Outpost
+    [3.45, 8.3, -5.72], // Rover Construction
+    [6.5, 0.5, 3.31], // Search For Life
+    [-2.78, -3.02, 2.49], // Shuttles
+    [1.78, 9.43, 2.1], // Small Animals
+    [6.59, 2.41, 3.2], // Soil Factory
+    [1.4, -2.05, -0.04], // Solar Power
+    [2.25, -2.44, -4.11], // Solar Wind Power
+    [2.91, 3.23, 3.34], // Soletta
+    [2.82, 3.21, -1.19], // Space Mirrors
+    [3.24, 3.83, 1.38], // Special Design
+    [5.18, 0.44, 3.13], // Steelworks
+    [3.93, -8.57, -10.64], // Strip Mine
+    [-4.0, -0.32, -4.32], // Subterranean Reservoir
+    [4.0, 1.69, 1.08], // Symbiotic Fungus
+    [1.71, -3.98, -2.88], // Tectonic Stress Power
+    [-16.56, -4.34, -10.06], // Towing A Comet
+    [5.0, -0.54, -6.0], // Trees
+    [5.74, -9.89, -9.23], // Tundra Farming
+    [-3.77, -1.97, 2.3], // Underground City
+    [4.13, 2.11, 3.23], // Underground Detonations
+    [7.15, -3.05, 1.64], // Urbanized Area
+    [16.65, 3.03, 0.39], // Water Import From Europa
+    [0.23, 2.58, 1.92], // Water Splitting Plant
+    [-7.33, -5.33, -0.29], // Wave Power
+    [12.11, 5.38, 0.33], // Windmills
+    [2.76, 0.93, -0.13], // Worms
+    [10.27, -2.46, -1.14], // Zeppelins
+    [9.63, -7.62, -0.53], // Acquired Company
+    [-0.13, -9.06, 2.33], // Advanced Alloys
+    [-5.1, 3.82, 2.06], // AI Central
+    [11.76, 8.39, 2.74], // Anti-Gravity Technology
+    [-9.02, -7.24, -3.14], // Asteroid Mining Consortium
+    [9.06, -0.99, 0.16], // Bribed Committee
+    [0.62, -1.27, 10.5], // Building Industries
+    [-2.87, 11.5, -6.57], // Business Contacts
+    [1.85, 2.04, 1.31], // Business Network
+    [-13.56, -4.46, 1.35], // Callisto Penal Mines
+    [8.22, 2.69, 2.15], // Caretaker Contract
+    [-1.38, -11.61, -2.03], // Cartel
+    [-1.65, -5.4, 4.6], // CEO's Favorite Project
+    [-9.05, -3.34, -12.06], // Commercial District
+    [-2.69, -10.17, 0.77], // Corporate Stronghold
+    [2.89, -1.94, 2.35], // Development Center
+    [-12.24, 5.58, 12.54], // Earth Catapult
+    [-1.23, -8.82, 3.74], // Earth Office
+    [-1.48, -9.32, 6.11], // Electro Catapult
+    [5.51, 0.48, 2.36], // Energy Tapping
+    [1.61, -1.93, -3.1], // Fuel Factory
+    [4.08, -10.2, -9.48], // Gene Repair
+    [4.31, -0.09, 10.61], // Great Escarpment Consortium
+    [3.85, -0.81, 2.25], // Hackers
+    [-9.95, 0.57, 4.14], // Hired Raiders
+    [-1.6, -13.59, -7.32], // Indentured Workers
+    [2.7, -9.47, -11.06], // Industrial Center
+    [4.73, -4.59, -3.68], // Interstellar Colony Ship
+    [-2.29, 8.68, 2.35], // Invention Contest
+    [6.23, 0.72, 2.5], // Inventors' Guild
+    [6.19, 2.43, -4.17], // Investment Loan
+    [1.97, -2.95, -11.27], // Io Mining Industries
+    [11.71, 0.72, -0.01], // Lagrange Observatory
+    [-18.87, -0.47, 0.63], // Land Claim
+    [5.14, -0.81, -1.77], // Lightning Harvest
+    [4.72, -1.25, -8.06], // Mars University
+    [5.13, 13.54, 1.37], // Mass Converter
+    [17.83, 4.26, 4.26], // Media Archives
+    [-1.55, -12.45, 1.15], // Media Group
+    [6.71, 7.91, 1.12], // Medical Lab
+    [-8.47, -7.02, 12.94], // Mine
+    [-11.14, 2.67, 4.78], // Mineral Deposit
+    [-10.63, 7.52, 12.76], // Mining Area
+    [-0.7, -3.46, 1.4], // Miranda Resort
+    [1.01, -22.84, -7.43], // Olympus Conference
+    [6.62, -2.81, 0.52], // Physics Complex
+    [-4.13, 2.48, 1.09], // Power Infrastructure
+    [3.77, 1.51, -0.02], // Power Supply Consortium
+    [-4.88, -10.89, -2.0], // Protected Habitats
+    [4.57, 0.18, -4.51], // Quantum Extractor
+    [-5.95, -3.3, -0.19], // Rad-Suits
+    [10.24, 10.2, 7.14], // Research
+    [0.91, 1.5, 4.02], // Restricted Area
+    [5.35, -17.28, -11.86], // Robotic Workforce
+    [-19.65, -5.79, 2.45], // Sabotage
+    [4.41, 1.5, 0.05], // Satellites
+    [7.27, 1.95, 2.21], // Security Fleet
+    [-12.28, -11.98, -5.92], // Space Elevator
+    [5.21, 0.09, 2.94], // Space Station
+    [9.55, -4.66, 1.31], // Sponsors
+    [0.82, -1.16, 1.67], // Standard Technology
+    [-0.82, 0.31, 1.8], // Tardigrades
+    [2.74, 11.96, -5.55], // Technology Demonstration
+    [22.61, 3.69, 2.38], // Terraforming Ganymede
+    [5.53, 0.36, 3.13], // Titanium Mine
+    [5.15, -4.02, 0.27], // Toll Station
+    [7.61, -2.41, 1.3], // Trans-Neptune Probe
+    [-1.85, -5.41, 0.2], // Tropical Resort
+    [1.3, -0.96, -5.39], // Vesta Shipyard
+    [-5.03, 9.03, 5.3], // Viral Enhancers
+    [-21.0, -8.54, 3.91], // Virus
+];
+
+/// `Mind::draft` for games of 2.
+const DUEL_DRAFT: [[f64; 3]; PROJECTS] = [
+    [-6.05, 0.2, 0.83], // Adaptation Technology
+    [3.89, -15.9, -9.71], // Adapted Lichen
+    [16.38, -2.44, -2.84], // Advanced Ecosystems
+    [7.5, 1.63, 1.98], // Aerobraked Ammonia Asteroid
+    [-17.32, -2.55, 2.07], // Ants
+    [5.68, 2.28, 2.52], // Aquifer Pumping
+    [1.17, 1.94, -6.45], // Algae
+    [1.2, 0.39, -2.58], // ArchaeBacteria
+    [-7.86, 7.64, -27.88], // Arctic Algae
+    [-0.14, -1.17, -0.01], // Artificial Lake
+    [7.32, -11.07, -0.62], // Artificial Photosynthesis
+    [-25.28, -2.63, -8.39], // Asteroid
+    [-5.54, -10.24, -5.69], // Asteroid Mining
+    [9.64, -1.68, -6.21], // Beam From A Thorium Asteroid
+    [-22.95, -4.8, -2.33], // Big Asteroid
+    [1.62, 9.55, -1.2], // Biomass Combustors
+    [1.89, 20.61, -1.21], // Birds
+    [0.03, 2.14, 2.4], // Black Polar Dust
+    [10.22, -5.69, 0.41], // Breathing Filters
+    [-6.78, 10.85, -7.37], // Bushes
+    [0.31, 6.22, 2.29], // Capital
+    [-2.1, 2.47, 3.86], // Carbonate Processing
+    [2.35, -1.54, -8.47], // Cloud Seeding
+    [3.61, -10.34, -9.57], // Colonizer Training Camp
+    [-14.35, 0.71, -13.17], // Comet
+    [6.37, 5.35, -19.47], // Convoy From Europa
+    [-3.1, -10.14, 7.22], // Cupola City
+    [-45.99, -7.23, -3.66], // Decomposers
+    [-10.19, -23.86, -13.86], // Deep Well Heating
+    [-39.59, -7.7, 1.83], // Deimos Down
+    [5.32, -3.3, 16.24], // Designed Microorganisms
+    [0.23, 4.68, 2.27], // Domed Crater
+    [8.46, 1.96, 1.61], // Dust Seals
+    [-16.25, 2.83, 5.7], // Ecological Zone
+    [8.8, -3.28, 2.72], // Energy Saving
+    [-16.38, -3.85, -1.44], // Eos Chasma National Park
+    [0.99, -0.51, 3.27], // Equatorial Magnetizer
+    [5.92, -6.23, 2.25], // Extreme-Cold Fungus
+    [14.75, 17.93, -2.17], // Farming
+    [-14.16, 18.31, -3.31], // Fish
+    [4.48, 1.05, -4.23], // Flooding
+    [-30.55, -3.63, 2.89], // Food Factory
+    [7.98, -5.64, -1.83], // Fusion Power
+    [5.77, -2.89, -7.25], // Fueled Generators
+    [21.48, -4.61, -2.21], // Ganymede Colony
+    [4.99, -10.86, -1.94], // Geothermal Power
+    [1.75, 3.41, 3.31], // GHG Factories
+    [3.53, -1.1, -3.67], // GHG Producing Bacteria
+    [-50.16, 1.58, 0.56], // Giant Ice Asteroid
+    [7.2, -6.93, -1.78], // Giant Space Mirror
+    [-13.55, -3.88, -7.38], // Grass
+    [-1.69, -1.86, 1.48], // Great Dam
+    [21.51, -8.96, -5.08], // Greenhouses
+    [-24.99, 5.06, -3.85], // Heather
+    [1.15, 0.88, -5.49], // Heat Trappers
+    [-9.76, 1.98, -2.17], // Herbivores
+    [-19.52, -1.04, -5.87], // Ice Asteroid
+    [5.16, 0.42, 2.53], // Ice Cap Melting
+    [18.83, 2.37, -0.03], // Immigrant City
+    [22.79, -1.93, -3.88], // Immigration Shuttles
+    [-7.21, -8.78, -20.52], // Imported GHG
+    [4.33, 1.46, -10.58], // Imported Hydrogen
+    [20.67, -9.6, -4.05], // Imported Nitrogen
+    [3.73, 1.58, 0.55], // Import of Advanced GHG
+    [2.66, -23.57, 11.02], // Industrial Microbes
+    [17.38, 12.38, -0.98], // Insects
+    [3.25, -1.68, 2.2], // Insulation
+    [2.88, -2.22, 1.67], // Ironworks
+    [-3.31, 21.81, -12.47], // Kelp Farming
+    [11.02, 13.62, 0.77], // Lake Marineris
+    [59.76, 30.17, 11.81], // Large Convoy
+    [-26.24, 0.25, -5.27], // Lava Flows
+    [0.4, -4.71, -3.18], // Lichen
+    [-27.88, -17.67, -14.65], // Livestock
+    [-16.21, 0.71, 3.39], // Local Heat Trapping
+    [7.24, 0.23, -6.02], // Lunar Beam
+    [5.89, -0.42, 1.94], // Magnetic Field Dome
+    [-0.62, -6.89, 1.3], // Magnetic Field Generators
+    [7.98, 28.52, 4.52], // Mangrove
+    [2.13, 1.89, 3.92], // Martian Rails
+    [3.96, 4.37, -3.76], // Methane From Titan
+    [5.5, 1.01, 3.55], // Micro-Mills
+    [-18.3, -4.65, -10.99], // Mining Expedition
+    [9.17, -15.73, -8.14], // Mining Rights
+    [5.5, -11.3, -12.49], // Mohole Area
+    [6.37, -8.31, -5.5], // Moss
+    [-10.95, 11.17, 17.79], // Natural Preserve
+    [9.5, -0.59, 2.94], // Nitrite Reducing Bacteria
+    [7.22, 23.41, -4.82], // Nitrogen-Rich Asteroid
+    [-6.23, 6.73, 1.47], // Nitrophilic Moss
+    [-9.49, -15.77, 2.03], // Noctis City
+    [-17.39, -9.95, -1.37], // Noctis Farming
+    [6.96, -1.84, 0.94], // Nuclear Power
+    [-19.27, 19.44, 31.4], // Nuclear Zone
+    [28.11, 28.97, 1.67], // Open City
+    [-1.82, 0.94, 4.92], // Optimal Aerobraking
+    [5.55, -6.2, 1.96], // Ore Processor
+    [-6.66, -1.15, -1.44], // Permafrost Extraction
+    [5.01, -9.09, -6.92], // Peroxide Power
+    [5.53, 21.84, 2.14], // Pets
+    [-0.54, -0.71, 1.77], // Phobos Space Haven
+    [-25.28, -7.07, -2.76], // Plantation
+    [-0.05, -3.04, 2.16], // Power Grid
+    [-2.66, -7.03, 8.88], // Power Plant
+    [-8.7, 9.79, 0.83], // Predators
+    [-29.94, 9.45, 4.34], // Protected Valley
+    [-0.54, -0.95, 0.34], // Rad-Chem Factory
+    [9.93, -4.63, -0.32], // Regolith Eaters
+    [-14.27, -0.19, -2.68], // Release of Inert Gases
+    [-21.79, 27.75, 11.94], // Research Outpost
+    [14.87, 5.8, -0.9], // Rover Construction
+    [7.3, -2.23, 3.07], // Search For Life
+    [3.83, -3.72, 2.67], // Shuttles
+    [4.99, 15.85, -1.69], // Small Animals
+    [5.94, 3.31, 3.74], // Soil Factory
+    [-7.03, -5.01, 2.14], // Solar Power
+    [4.56, -5.35, -0.82], // Solar Wind Power
+    [4.0, 2.32, 1.41], // Soletta
+    [6.89, 1.5, 0.4], // Space Mirrors
+    [7.92, 2.23, 2.44], // Special Design
+    [1.54, -6.81, 3.43], // Steelworks
+    [1.32, -7.43, -14.61], // Strip Mine
+    [-0.82, -0.8, -6.32], // Subterranean Reservoir
+    [-1.11, 1.5, 3.51], // Symbiotic Fungus
+    [2.58, -7.94, -1.48], // Tectonic Stress Power
+    [-23.13, -5.58, -12.65], // Towing A Comet
+    [7.35, 5.86, -10.68], // Trees
+    [1.63, -9.79, -13.45], // Tundra Farming
+    [-0.93, -5.95, 2.07], // Underground City
+    [-1.15, 2.61, 3.21], // Underground Detonations
+    [-9.93, -5.4, 0.23], // Urbanized Area
+    [15.98, -2.0, -1.84], // Water Import From Europa
+    [0.68, 0.18, 3.01], // Water Splitting Plant
+    [-2.08, -5.66, -1.21], // Wave Power
+    [6.83, 1.06, -0.24], // Windmills
+    [3.03, 3.63, 0.06], // Worms
+    [21.88, -1.05, 0.18], // Zeppelins
+    [8.85, -5.18, 6.75], // Acquired Company
+    [-11.3, -15.22, -4.5], // Advanced Alloys
+    [-2.79, 26.0, 10.58], // AI Central
+    [17.24, 24.26, 3.06], // Anti-Gravity Technology
+    [-15.09, -5.27, -1.81], // Asteroid Mining Consortium
+    [2.42, -2.93, 1.67], // Bribed Committee
+    [8.04, -8.04, 7.58], // Building Industries
+    [18.5, 25.98, 4.91], // Business Contacts
+    [-0.45, 2.23, 3.37], // Business Network
+    [-14.97, -6.09, 0.12], // Callisto Penal Mines
+    [-1.64, 2.91, 3.25], // Caretaker Contract
+    [4.63, -5.34, -0.47], // Cartel
+    [-4.17, -4.97, 3.27], // CEO's Favorite Project
+    [0.64, -7.74, -6.03], // Commercial District
+    [-1.58, -9.57, 5.94], // Corporate Stronghold
+    [0.08, 10.13, 19.15], // Development Center
+    [-24.9, 29.61, 18.02], // Earth Catapult
+    [-12.62, -8.78, 0.86], // Earth Office
+    [2.61, -18.77, -8.01], // Electro Catapult
+    [2.16, 3.33, 10.35], // Energy Tapping
+    [11.96, -3.97, 3.35], // Fuel Factory
+    [11.93, -7.15, -9.9], // Gene Repair
+    [3.86, -0.91, 11.4], // Great Escarpment Consortium
+    [8.8, -5.55, 26.45], // Hackers
+    [-18.66, 2.88, 8.48], // Hired Raiders
+    [-2.78, -12.91, -13.64], // Indentured Workers
+    [-13.43, -17.07, -17.33], // Industrial Center
+    [12.31, -5.79, -2.96], // Interstellar Colony Ship
+    [7.49, 24.26, 10.1], // Invention Contest
+    [3.9, -0.33, 3.94], // Inventors' Guild
+    [-10.51, -9.53, -3.24], // Investment Loan
+    [9.92, -10.48, -21.91], // Io Mining Industries
+    [7.32, 7.6, 1.77], // Lagrange Observatory
+    [-18.19, -1.75, 0.54], // Land Claim
+    [4.17, -0.61, -2.55], // Lightning Harvest
+    [16.95, 11.62, 4.63], // Mars University
+    [12.22, 33.58, 10.81], // Mass Converter
+    [13.75, -1.19, 1.88], // Media Archives
+    [-14.04, -4.13, 2.66], // Media Group
+    [32.41, 17.47, 8.0], // Medical Lab
+    [-2.68, -21.64, 1.21], // Mine
+    [-19.52, -4.62, 5.77], // Mineral Deposit
+    [-18.16, 2.99, 15.34], // Mining Area
+    [6.57, 5.51, 1.32], // Miranda Resort
+    [3.23, -28.57, 6.5], // Olympus Conference
+    [3.6, -3.58, 2.61], // Physics Complex
+    [-4.68, 0.87, 1.97], // Power Infrastructure
+    [1.87, 0.82, 2.35], // Power Supply Consortium
+    [4.62, -7.08, 1.58], // Protected Habitats
+    [11.38, 1.41, -2.68], // Quantum Extractor
+    [-12.46, -5.22, -0.03], // Rad-Suits
+    [23.98, 26.78, 12.78], // Research
+    [-5.96, 14.97, 23.06], // Restricted Area
+    [5.48, -16.81, -14.76], // Robotic Workforce
+    [-18.01, 3.52, 5.2], // Sabotage
+    [2.75, 2.21, 1.66], // Satellites
+    [5.79, 0.52, 2.24], // Security Fleet
+    [-2.89, -26.88, -24.3], // Space Elevator
+    [3.54, -1.99, 3.56], // Space Station
+    [8.81, -10.02, 10.69], // Sponsors
+    [3.39, -1.35, 3.5], // Standard Technology
+    [1.08, -2.5, 4.79], // Tardigrades
+    [16.86, 29.92, 0.19], // Technology Demonstration
+    [37.39, 2.43, -0.34], // Terraforming Ganymede
+    [11.88, -6.92, -0.9], // Titanium Mine
+    [6.44, -1.74, 3.77], // Toll Station
+    [15.85, -0.85, 1.24], // Trans-Neptune Probe
+    [-6.17, -4.68, 1.68], // Tropical Resort
+    [6.44, -0.42, -2.73], // Vesta Shipyard
+    [-7.49, 20.73, 3.95], // Viral Enhancers
+    [-43.18, -20.21, 1.34], // Virus
+];
 
 /// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.
 ///

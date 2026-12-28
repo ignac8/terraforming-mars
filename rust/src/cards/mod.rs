@@ -4,7 +4,7 @@
 
 use std::sync::LazyLock;
 
-use crate::data::{DEFS, ROWS};
+use crate::data::{DEFS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::jobs::{Question, Reply, Step};
 use crate::rules::Budget;
@@ -52,8 +52,8 @@ pub struct Code {
     pub on_standard_project: Option<fn(&mut Game, P, Card, Project) -> Done>,
     /// `getStandardProjectDiscount`.
     pub standard_project_discount: Option<fn(&Game, P, Card, Project) -> i16>,
-    /// `getCardDiscount`, for the card that comes last.
-    pub discount: Option<fn(&Game, P, Card, Card) -> i16>,
+    /// `getCardDiscount`: what every card costs less.
+    pub discount: Option<fn(&Game, P, Card) -> i16>,
     /// `getVictoryPoints` of a card with special points.
     pub points: Option<fn(&Game, P, Card) -> i16>,
     /// `productionBox`: what Robotic Workforce copies when it isn't declared.
@@ -96,6 +96,34 @@ pub(crate) struct Listeners {
     pub points: CardSet,
     pub easier: CardSet,
     pub store: CardSet,
+}
+
+/// Sets of project cards for the goals, without events, at one level of the card rebalance.
+pub(crate) struct Sorts {
+    pub automated: CardSet,
+    pub active: CardSet,
+    /// Those with requirements, and those that cost 20 M€ or more.
+    pub demanding: CardSet,
+    pub dear: CardSet,
+}
+
+static SORTS: LazyLock<[Sorts; ROWS.len()]> = LazyLock::new(|| {
+    std::array::from_fn(|level| {
+        let all = |test: &dyn Fn(&Def) -> bool| -> CardSet {
+            let is = |def: &Def| matches!(def.kind, Kind::Automated | Kind::Active) && test(def);
+            (0..PROJECTS).filter(|&i| is(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u8)).collect()
+        };
+        Sorts {
+            automated: all(&|def| def.kind == Kind::Automated),
+            active: all(&|def| def.kind == Kind::Active),
+            demanding: all(&|def| !def.requirements.is_empty()),
+            dear: all(&|def| def.cost >= 20),
+        }
+    })
+});
+
+pub(crate) fn sorts(rebalance: u8) -> &'static Sorts {
+    &SORTS[rebalance as usize]
 }
 
 struct Tables {

@@ -382,12 +382,13 @@ impl Game {
         self.passed = 0;
         for player in &mut self.players[..self.setup.players as usize] {
             player.used = CardSet::EMPTY;
-            player.stock[HEAT] += player.stock[ENERGY];
-            player.stock[ENERGY] = 0;
+            let energy = std::mem::take(&mut player.stock[ENERGY]);
+            // Saturating: from an impossible table a play-out can go on until nothing more fits in
+            player.stock[HEAT] = player.stock[HEAT].saturating_add(energy);
             for unit in 0..6 {
-                player.stock[unit] += player.production[unit];
+                player.stock[unit] = player.stock[unit].saturating_add(player.production[unit]);
             }
-            player.stock[MONEY] += player.rating;
+            player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
         }
         Ok(Cont::ProductionDone)
     }

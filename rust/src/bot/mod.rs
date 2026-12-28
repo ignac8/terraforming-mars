@@ -11,8 +11,9 @@ mod math;
 mod notes;
 pub mod pace;
 pub mod plan;
+mod touch;
 pub mod view;
 pub mod worth;
 
 pub use choose::{Bot, Idea, NoAnswer};
-pub use learned::{MIND, Mind};
+pub use learned::Mind;

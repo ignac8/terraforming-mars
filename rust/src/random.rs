@@ -133,7 +133,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(3) => Answer::Action(one_card(rng, &menu.actions)),
         Some(4) => {
             let card = one_card(rng, &menu.cards);
-            Answer::Play(card, simple_payment(g, p, &g.budget(p, card)))
+            Answer::Play(card, simple_payment(g, p, &g.budget(card, &g.discounts(p))))
         }
         Some(5) => Answer::EndTurn,
         Some(6) => Answer::Award(one_of(rng, menu.awards as u64)),

@@ -1,7 +1,9 @@
 import {expect} from 'chai';
 import {execFile} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {BotThoughts} from '@/server/bot/BotThoughts';
 
 const ROOT = join(__dirname, '../..');
 const HELP = `
@@ -26,7 +28,15 @@ function run(script: string, setting: string): Promise<void> {
 /** Picked from 1,200 games: nearly everything that the cards of the base game can do happens in them. */
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
+/** The bot with the number `BotThoughts.BOT`. */
+const KNOWN = {bot: 2, hash: '4181be03d93ff301a87acfe9aa3c18e026cc26be652046f73a2fdc86d36cf9c6'};
+
 describe('RustRules', () => {
+  it('has the number of the bot that is there', () => {
+    const hash = createHash('sha256').update(readFileSync(join(ROOT, 'assets', 'bot', 'bot.wasm'))).digest('hex');
+    expect({bot: BotThoughts.BOT, hash}, 'if the bot plays in another way now, raise BotThoughts.BOT, and in any case change KNOWN here').deep.eq(KNOWN);
+  });
+
   it('Rust knows what the cards and boards declare, and the code of the cards has not changed', async () => {
     await run('cards.ts', '--check');
   }).timeout(60_000);

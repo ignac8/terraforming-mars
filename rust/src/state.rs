@@ -14,6 +14,21 @@ pub const QUESTIONS: usize = PLAYERS + 2;
 /// `Zone` has four, each for every player.
 const ZONES: usize = 4 * PLAYERS;
 
+/// For each level of the card rebalance what each card declares: `DEFS` in the order of `ROWS`.
+static BY_LEVEL: [[&Def; ROWS[0].len()]; ROWS.len()] = {
+    let mut found = [[&DEFS[0]; ROWS[0].len()]; ROWS.len()];
+    let mut level = 0;
+    while level < ROWS.len() {
+        let mut card = 0;
+        while card < ROWS[0].len() {
+            found[level][card] = &DEFS[ROWS[level][card] as usize];
+            card += 1;
+        }
+        level += 1;
+    }
+    found
+};
+
 /// A player by seat.
 pub type P = usize;
 
@@ -71,14 +86,30 @@ impl CardSet {
         (0..4).all(|i| self.0[i] & !other.0[i] == 0)
     }
 
+    /// The cards that are in both sets.
+    pub fn and(&self, other: &CardSet) -> CardSet {
+        CardSet(std::array::from_fn(|i| self.0[i] & other.0[i]))
+    }
+
     /// The only card, or the one with the lowest number.
     pub fn first(&self) -> Option<Card> {
         self.iter().next()
     }
 
     pub fn iter(&self) -> impl Iterator<Item = Card> + use<> {
-        let words = self.0;
-        (0..4).flat_map(move |i| bits(words[i]).map(move |bit| Card((i << 6) as u8 | bit)))
+        let mut words = self.0;
+        let mut at = 0;
+        std::iter::from_fn(move || {
+            while words[at] == 0 {
+                if at == 3 {
+                    return None;
+                }
+                at += 1;
+            }
+            let bit = words[at].trailing_zeros() as usize;
+            words[at] &= words[at] - 1;
+            Some(Card((at << 6 | bit) as u8))
+        })
     }
 }
 
@@ -353,7 +384,7 @@ impl Game {
 
     /// What the card declares under the rules of this game.
     pub fn def(&self, card: Card) -> &'static Def {
-        &DEFS[ROWS[self.setup.rebalance as usize][card.0 as usize] as usize]
+        BY_LEVEL[self.setup.rebalance as usize][card.0 as usize]
     }
 
     /// Whether this game has the changed copy of the card.

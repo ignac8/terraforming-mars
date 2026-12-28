@@ -155,8 +155,9 @@ impl Game {
                 self.use_action(p, card)?;
             }
             Answer::Play(card, payment) => {
-                allow(self.holds(Zone::Hand, p, card) && self.can_play(p, card))?;
-                if !self.pays_for(p, card, &payment) {
+                let discounts = self.discounts(p);
+                allow(self.holds(Zone::Hand, p, card) && self.can_play(p, card, &discounts))?;
+                if !self.pays_for(p, card, &payment, &discounts) {
                     return Err(Refused::Payment);
                 }
                 self.pay(p, &payment);

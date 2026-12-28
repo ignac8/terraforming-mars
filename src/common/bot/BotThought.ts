@@ -41,7 +41,7 @@ export const BOT_FACTS = ['rating', 'milestones', 'awards', 'greeneries', 'citie
 export type BotFact = typeof BOT_FACTS[number];
 
 /** What the worth of a card is made of. */
-export const BOT_PARTS = ['points', 'production', 'terraforming', 'tiles', 'resources', 'action', 'effects', 'tags', 'goals', 'learned', 'misjudged', 'other'] as const;
+export const BOT_PARTS = ['points', 'production', 'terraforming', 'tiles', 'resources', 'action', 'effects', 'tags', 'goals', 'learned', 'misjudged', 'draft', 'other'] as const;
 export type BotPart = typeof BOT_PARTS[number];
 
 /**
@@ -68,6 +68,8 @@ export type BotThought = {
   apart?: Partial<Record<BotFact, number>>,
   /** What the card of the first move is worth to the bot at first sight, in M€, with the largest parts of it. */
   card?: {worth: number, price: number, parts: Partial<Record<BotPart, number>>},
+  /** Which bot thought it, see `BotThoughts.BOT`. Undefined: one from before these numbers. */
+  bot?: number,
   /** The commit that the server ran, which tells the version of the bot. */
   version?: string,
 };
