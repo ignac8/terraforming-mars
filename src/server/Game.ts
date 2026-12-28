@@ -619,7 +619,7 @@ export class Game implements IGame, Logger {
 
     const venusMaxed = this.getVenusScaleLevel() === this.max.venus;
     // Solo games with Venus needs Venus maxed to end the game.
-    if (this.isSoloMode() && this.gameOptions.expansions.venus) {
+    if (this.gameMode === 'solo' && this.gameOptions.expansions.venus) {
       return globalParametersMaxed && venusMaxed;
     }
     // Option "requiresVenusTrackCompletion" also makes maximizing Venus a game-end requirement
@@ -789,7 +789,7 @@ export class Game implements IGame, Logger {
         player.setWaitingFor(this.selectInitialCards(player));
       }
     }
-    if (this.isSoloMode() && this.gameOptions.expansions.colonies) {
+    if (this.gameMode === 'solo' && this.gameOptions.expansions.colonies) {
       this.players[0].production.add(Resource.MEGACREDITS, -2);
       this.defer(new RemoveColonyFromGame(this.players[0]));
     }
