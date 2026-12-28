@@ -1,3 +1,4 @@
+import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import * as constants from '../../common/constants';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
@@ -44,6 +45,8 @@ export type GameOptions = {
   soloTR: boolean;
   /** A 1 player game played against MarsBot */
   automa: boolean;
+  /** MarsBot's difficulty level in an automa game. */
+  automaDifficulty: DifficultyLevel;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -106,6 +109,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingCorporations: constants.CORPORATION_CARDS_DEALT_PER_PLAYER,
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
   automa: false,
+  automaDifficulty: 'normal',
   undoOption: false,
   twoCorpsVariant: false,
 };
