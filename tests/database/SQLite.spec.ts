@@ -1,4 +1,8 @@
-import {describeDatabaseSuite} from './databaseSuite';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {MarkedPositions} from '@/server/replay/MarkedPosition';
+import {describeDatabaseSuite, PASS_MARK, saveGameWithThought} from './databaseSuite';
 import {IGame} from '../../src/server/IGame';
 import {IN_MEMORY_SQLITE_PATH, SQLite} from '../../src/server/database/SQLite';
 import {GameId} from '../../src/common/Types';
@@ -11,8 +15,8 @@ import {TestPlayer} from '../TestPlayer';
 class TestSQLite extends SQLite implements ITestDatabase {
   public lastSaveGamePromise: Promise<void> = Promise.resolve();
 
-  constructor() {
-    super(IN_MEMORY_SQLITE_PATH, true);
+  constructor(filename: string = IN_MEMORY_SQLITE_PATH) {
+    super(filename, true);
   }
 
   public get database() {
@@ -44,7 +48,7 @@ class TestSQLite extends SQLite implements ITestDatabase {
   }
 
   setCompletedTime(gameId: GameId, timestampSeconds: number): Promise<RunResult> {
-    return this.asyncRun('UPDATE completed_game SET completed_time = to_timestamp(?) WHERE game_id = ?', [timestampSeconds, gameId]);
+    return this.asyncRun('UPDATE completed_game SET completed_time = ? WHERE game_id = ?', [timestampSeconds, gameId]);
   }
 }
 
@@ -60,6 +64,26 @@ describeDatabaseSuite({
     size_bytes: -1,
   },
   otherTests: (dbFactory) => {
+    it('adds the position to a table without it, and keeps the marks', async () => {
+      const folder = mkdtempSync(join(tmpdir(), 'sqlite-marks-'));
+      try {
+        const old = new TestSQLite(join(folder, 'game.db'));
+        await old.initialize();
+        await saveGameWithThought(old, PASS_MARK.gameId);
+        await old.saveMoveMark(PASS_MARK);
+        old.database.exec('ALTER TABLE move_mark DROP COLUMN position').close();
+
+        const db = new TestSQLite(join(folder, 'game.db'));
+        await db.initialize();
+        await MarkedPositions.keepAll(db);
+        expect(await db.getMoveMarks()).deep.eq([PASS_MARK]);
+        expect(await db.getMarkedPosition(PASS_MARK)).deep.eq(await MarkedPositions.read(db, PASS_MARK));
+        db.database.close();
+      } finally {
+        rmSync(folder, {recursive: true});
+      }
+    });
+
     it('a reopened game keeps its saves and its finished status, and can finish again', async () => {
       const db = dbFactory() as TestSQLite;
       const player = TestPlayer.BLACK.newPlayer();

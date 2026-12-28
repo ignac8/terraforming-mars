@@ -7,6 +7,7 @@ import {Dirent, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, wr
 import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
+import {MarkedPosition, MarkedPositions} from '../replay/MarkedPosition';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 const path = require('path');
@@ -289,6 +290,19 @@ export class LocalFilesystem implements IDatabase {
     }
     const gameIds = readdirSync(this.marksFolder, {withFileTypes: true}).flatMap((dirent) => this.asGameId(dirent) ?? []);
     return Promise.resolve(gameIds.flatMap((id) => this.marksOf(id)));
+  }
+
+  saveMarkedPosition(): Promise<void> {
+    // Not necessary, as no save is ever deleted for its age.
+    return Promise.resolve();
+  }
+
+  getMarkedPosition(key: MoveMarkKey): Promise<MarkedPosition | undefined> {
+    return MarkedPositions.read(this, key);
+  }
+
+  getMarksWithoutPosition(): Promise<Array<MoveMark>> {
+    return Promise.resolve([]);
   }
 
   createSession(session: Session): Promise<void> {

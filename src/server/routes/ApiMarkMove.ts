@@ -6,6 +6,7 @@ import {isJudgeId} from '@/common/Types';
 import {isObject} from '@/common/utils/utils';
 import {Database} from '@/server/database/Database';
 import {IGame} from '@/server/IGame';
+import {MarkedPositions} from '@/server/replay/MarkedPosition';
 import {MoveMarkKey} from '@/server/replay/MoveMark';
 import {finishedMove} from '@/server/replay/ReplayService';
 import {Request} from '@/server/Request';
@@ -55,6 +56,7 @@ export class ApiMarkMove extends Handler {
         throw RouteError.badRequest('This game already has as many marks as it can hold.');
       }
       await database.saveMoveMark({...key, color, better, text, at: ctx.clock.now(), thought});
+      await MarkedPositions.keep(database, key);
     }
     responses.writeJson(res, {});
   }
