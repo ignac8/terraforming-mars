@@ -189,7 +189,7 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
         discount: all(&|code, def| code.discount.is_some() || !def.discounts.is_empty()),
         action: all(&|code, def| code.act.is_some() || def.action.is_some()),
         points: all(&|_, def| !matches!(def.points, Points::None)),
-        easier: all(&|_, def| def.easier > 0),
+        easier: all(&|_, def| def.easier.is_some()),
         store: all(&|_, def| def.store.is_some()),
     };
     Tables { codes, written, listeners }

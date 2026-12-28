@@ -409,29 +409,35 @@ impl Game {
     /// Whether the player meets this requirement, looked at alone.
     pub fn meets(&self, p: P, r: &Requirement) -> bool {
         let mine = if r.all { Spaces::MAX } else { self.owned[p] };
-        let easier = |scale: i16| if r.max { -self.easier(p) * scale } else { self.easier(p) * scale };
         let level = match r.kind {
             Needs::Tag(tag) => {
                 let others: i16 = if r.all { self.others(p).map(|other| self.tag_count(other, tag, Tags::Raw)).sum() } else { 0 };
                 others + self.tag_count(p, tag, if r.max { Tags::Raw } else { Tags::WithWild })
             }
-            Needs::Oceans => self.level(Parameter::Oceans) as i16 + easier(1),
-            Needs::Oxygen => self.level(Parameter::Oxygen) as i16 + easier(1),
-            Needs::Temperature => self.level(Parameter::Temperature) as i16 + easier(2),
+            Needs::Level(what) => {
+                let easier = self.easier(p, what) * Parameter::STEP[what as usize] as i16;
+                self.level(what) as i16 + if r.max { -easier } else { easier }
+            }
             Needs::Greeneries => (self.greeneries & mine).count_ones() as i16,
             Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
+            Needs::Rating => self.players[p].rating,
+            Needs::Stored(store) => {
+                self.listening(p, &listeners().store).filter(|&card| self.def(card).store == Some(store)).map(|card| self.stored(p, card) as i16).sum()
+            }
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
     }
 
-    fn easier(&self, p: P) -> i16 {
+    /// By how many steps the player's requirements for this parameter are easier now.
+    fn easier(&self, p: P, what: Parameter) -> i16 {
         let player = &self.players[p];
         let next = if player.last_played == ECOLOGY_EXPERTS { ANY_REQUIREMENT } else { 0 };
         let others: i16 = self
             .listening(p, &listeners().easier)
-            .filter(|&card| !self.def(card).easier_next_only || self.players[p].last_played == card)
-            .map(|card| self.def(card).easier as i16)
+            .filter_map(|card| self.def(card).easier.filter(|easier| !easier.next_only || player.last_played == card))
+            .filter(|easier| easier.what.is_none_or(|only| only == what))
+            .map(|easier| easier.steps as i16)
             .sum();
         others + (next + player.easier) as i16
     }

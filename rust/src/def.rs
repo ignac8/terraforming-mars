@@ -293,12 +293,23 @@ impl Behavior {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Needs {
     Tag(usize),
-    Oceans,
-    Oxygen,
-    Temperature,
+    Level(Parameter),
     Greeneries,
     Cities,
     Production(usize),
+    Rating,
+    /// On all cards of the player together.
+    Stored(Store),
+}
+
+/// Makes requirements for the levels of parameters easier.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Easier {
+    pub steps: u8,
+    /// Only for this one, or for all.
+    pub what: Option<Parameter>,
+    /// Only for the card that is played right after this one.
+    pub next_only: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -344,9 +355,7 @@ pub struct Def {
     /// Nobody can take the resources on it.
     pub protected: bool,
     pub discounts: &'static [Discount],
-    /// Steps by which the requirements for temperature, oxygen and oceans get easier.
-    pub easier: u8,
-    pub easier_next_only: bool,
+    pub easier: Option<Easier>,
     pub reserved_heat: u8,
     pub start_money: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
@@ -369,8 +378,7 @@ impl Def {
         store: None,
         protected: false,
         discounts: &[],
-        easier: 0,
-        easier_next_only: false,
+        easier: None,
         reserved_heat: 0,
         start_money: 0,
         coded: false,

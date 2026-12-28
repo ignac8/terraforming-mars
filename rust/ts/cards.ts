@@ -208,9 +208,12 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
   ]);
 }
 
+/** The parameters as cards name them, and in Rust. */
+const PARAMETER_NAMES = {temperature: 'Temperature', oxygen: 'Oxygen', oceans: 'Oceans', venus: 'Venus'};
 function requirement(where: string, r: any): string {
-  only(where, r, ['tag', 'oceans', 'oxygen', 'temperature', 'greeneries', 'cities', 'production', 'count', 'max', 'all', 'text', 'nextTo']);
-  const kinds: Array<[string, string]> = [['oceans', 'Oceans'], ['oxygen', 'Oxygen'], ['temperature', 'Temperature'], ['greeneries', 'Greeneries'], ['cities', 'Cities']];
+  only(where, r, ['tag', 'oceans', 'oxygen', 'temperature', 'greeneries', 'cities', 'production', 'venus', 'tr', 'floaters', 'count', 'max', 'all', 'text', 'nextTo']);
+  const kinds: Array<[string, string]> = [...Object.entries(PARAMETER_NAMES).map(([key, name]): [string, string] => [key, `Level(Parameter::${name})`]),
+    ['greeneries', 'Greeneries'], ['cities', 'Cities'], ['tr', 'Rating'], ['floaters', 'Stored(Store::Floater)']];
   const kind = r.tag !== undefined ? `Tag(${index(where, TAGS, r.tag)})` : r.production !== undefined ? `Production(${index(where, RESOURCES, r.production)})` :
     kinds.find(([key]) => r[key] !== undefined)?.[1] ?? fail(where, r);
   return `Requirement { kind: Needs::${kind}, count: ${r.count ?? 1}, max: ${r.max === true}, all: ${r.all === true} }`;
@@ -244,7 +247,8 @@ function definition(name: string): string {
   const p = card.properties;
   only(name, p, ['adjacencyBonus', 'action', 'behavior', 'cardDiscount', 'type', 'cost', 'initialActionText', 'firstAction', 'globalParameterRequirementBonus', 'metadata',
     'requirements', 'compiledRequirements', 'name', 'resourceType', 'protectedResources', 'startingMegaCredits', 'tags', 'tr', 'victoryPoints', 'reserveUnits', 'tilesBuilt']);
-  only(name, p.globalParameterRequirementBonus ?? {}, ['steps', 'nextCardOnly']);
+  const easier = p.globalParameterRequirementBonus;
+  only(name, easier ?? {}, ['steps', 'nextCardOnly', 'parameter']);
   only(name, Object.fromEntries(Object.entries(p.reserveUnits ?? {}).filter(([, amount]) => amount !== 0)), ['heat']);
   const own = code(card);
   const isCoded = Object.keys(own).length > 0;
@@ -269,8 +273,8 @@ function definition(name: string): string {
     ['protected', p.protectedResources === true, false],
     ['discounts', discounts.length === 0 ? undefined : `&[${discounts.map((d: any) =>
       `Discount { tag: ${d.tag === undefined ? 'None' : `Some(${index(name, TAGS, d.tag)})`}, amount: ${d.amount}, once: ${d.per === 'card'} }`).join(', ')}]`],
-    ['easier', p.globalParameterRequirementBonus?.steps ?? 0, 0],
-    ['easier_next_only', p.globalParameterRequirementBonus?.nextCardOnly === true, false],
+    ['easier', easier && `Some(Easier { steps: ${easier.steps}, what: ${easier.parameter === undefined ? 'None' :
+      `Some(Parameter::${(PARAMETER_NAMES as Record<string, string>)[easier.parameter] ?? fail(name, easier)})`}, next_only: ${easier.nextCardOnly === true} })`],
     ['reserved_heat', p.reserveUnits?.heat ?? 0, 0],
     // For a prelude it is only what the game shows
     ['start_money', card.type === 'corporation' ? p.startingMegaCredits ?? 0 : 0, 0],

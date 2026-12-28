@@ -999,9 +999,11 @@ impl View<'_> {
         let wanted = need.count as f64;
         // Steps to the level, and steps left of this parameter
         let steps = match need.kind {
-            Needs::Oxygen => Some((wanted - g.level(Parameter::Oxygen) as f64, self.left[1])),
-            Needs::Temperature => Some(((wanted - g.level(Parameter::Temperature) as f64) / 2.0, self.left[0])),
-            Needs::Oceans => Some((wanted - g.board().max[Parameter::Oceans as usize] as f64 + self.left[2], self.left[2])),
+            Needs::Level(Parameter::Oceans) => Some((wanted - g.board().max[Parameter::Oceans as usize] as f64 + self.left[2], self.left[2])),
+            Needs::Level(what) => {
+                let left = self.left.get(what as usize).copied().unwrap_or(0.0);
+                Some(((wanted - g.level(what) as f64) / Parameter::STEP[what as usize] as f64, left))
+            }
             _ => None,
         };
         if need.max {
