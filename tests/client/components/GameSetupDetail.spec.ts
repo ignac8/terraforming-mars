@@ -21,7 +21,7 @@ describe('GameSetupDetail', () => {
     const wrapper = shallowMount(GameSetupDetail, {
       ...globalConfig,
       props: {
-        playerNumber: 1,
+        gameMode: 'automa',
         gameOptions: fakeGameOptionsModel({automa: true}),
         lastSoloGeneration: 14,
       },
