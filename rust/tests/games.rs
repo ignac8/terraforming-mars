@@ -9,7 +9,7 @@ use tm::rng::Rng;
 use tm::state::*;
 
 fn start(number: u32) -> Option<Game> {
-    let banned: CardSet = (0..PROJECTS as u8).map(Card).filter(|&card| !is_written(card)).collect();
+    let banned: CardSet = (0..PROJECTS as u16).map(Card).filter(|&card| !is_written(card)).collect();
     let tournament = number.is_multiple_of(3);
     let players = 2 + (number % 4) as u8;
     let setup = Setup {
@@ -30,14 +30,14 @@ fn start(number: u32) -> Option<Game> {
 fn nonsense(rng: &mut Rng) -> Answer {
     let mut byte = || rng.below(256) as u8;
     let (a, b, c) = (byte(), byte(), byte());
-    let cards: CardSet = [Card(b), Card(c)].into_iter().collect();
+    let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
     let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, heat: 0, plants: 0 };
     match a % 19 {
-        0 => Answer::Start { corporation: Card(b), cards },
+        0 => Answer::Start { corporation: Card(b as u16), cards },
         1 => Answer::Greenery(b),
         2 => Answer::Heat,
-        3 => Answer::Action(Card(b)),
-        4 => Answer::Play(Card(b), payment),
+        3 => Answer::Action(Card(b as u16)),
+        4 => Answer::Play(Card(b as u16), payment),
         5 => Answer::Milestone(b),
         6 => Answer::Award(b),
         7 => Answer::Project(b % 8, payment),
@@ -50,7 +50,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
         14 => Answer::Amount(b as u16),
         15 => Answer::Player(b),
         16 => Answer::Pay(payment),
-        _ => Answer::Option(b % 12, c),
+        _ => Answer::Option(b % 12, c as u16),
     }
 }
 

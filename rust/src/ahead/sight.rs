@@ -27,7 +27,7 @@ pub struct Sight {
     pub hands: [u8; PLAYERS],
     pub drafted: [u8; PLAYERS],
     pub packs: [u8; PLAYERS],
-    pub deck: u8,
+    pub deck: u16,
     /// All project cards of this game that the player can't see now, wherever they are. Those that aren't with others or in the deck
     /// were discarded face down.
     pub hidden: CardSet,
@@ -123,7 +123,7 @@ impl Sight {
             hands: count(Zone::Hand),
             drafted: count(Zone::Drafted),
             packs: count(Zone::Pack),
-            deck: real.draw_pile().len() as u8,
+            deck: real.draw_pile().len() as u16,
             hidden,
         };
         sight.take_back();

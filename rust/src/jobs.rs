@@ -57,7 +57,7 @@ impl Part {
 pub struct Step {
     pub card: Card,
     pub step: u8,
-    pub data: u8,
+    pub data: u16,
 }
 
 impl Step {
@@ -65,7 +65,7 @@ impl Step {
         Step { card, step, data: 0 }
     }
 
-    pub const fn with(card: Card, step: u8, data: u8) -> Step {
+    pub const fn with(card: Card, step: u8, data: u16) -> Step {
         Step { card, step, data }
     }
 }
@@ -449,7 +449,7 @@ pub enum Answer {
     Player(u8),
     Pay(Payment),
     /// By its place in `Question::choices`, with the card, player or space that it needs.
-    Option(u8, u8),
+    Option(u8, u16),
     // `Waiting::FinalGreenery` has `Space` and this
     NoGreenery,
 }

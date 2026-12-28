@@ -93,8 +93,8 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                     let detail = match q.choices()[option].pick {
                         Pick::Nothing | Pick::OnlyCardOf(_) => 0,
                         pick @ (Pick::Card | Pick::CardOf(_)) => one_card(rng, &q.cards_of(g, pick)).0,
-                        Pick::Player => one_of(rng, q.players as u64),
-                        Pick::Space => one_of(rng, q.spaces),
+                        Pick::Player => one_of(rng, q.players as u64) as u16,
+                        Pick::Space => one_of(rng, q.spaces) as u16,
                     };
                     Answer::Option(option as u8, detail)
                 }

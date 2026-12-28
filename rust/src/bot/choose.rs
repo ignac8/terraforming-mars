@@ -580,7 +580,7 @@ impl<'a> Bot<'a> {
     }
 
     /// What one option is worth, and the card, player or space to choose with it.
-    fn option(&mut self, view: &View, q: &Question, choice: &Choice) -> Result<(f64, u8), NoAnswer> {
+    fn option(&mut self, view: &View, q: &Question, choice: &Choice) -> Result<(f64, u16), NoAnswer> {
         let (g, p) = (view.g, view.now());
         let tag = choice.tag;
         // Plants that a player loses
@@ -647,7 +647,7 @@ impl<'a> Bot<'a> {
                 (FLOODING, Pick::Player) => {
                     let others = bits(q.players as u64).map(|other| other as P);
                     let ahead = others.reduce(|a, b| if rival(&g.players[b]) > rival(&g.players[a]) { b } else { a });
-                    (1.0, ahead.ok_or(NoAnswer::Nothing)? as u8)
+                    (1.0, ahead.ok_or(NoAnswer::Nothing)? as u16)
                 }
                 (HIRED_RAIDERS | SABOTAGE, _) if (tag as usize) < UNITS * PLAYERS => {
                     let (victim, unit) = (&g.players[tag as usize / UNITS], tag as usize % UNITS);
@@ -845,7 +845,7 @@ fn with<T>(view: &View, before: &Before, corporation: Card, then: impl FnOnce(&d
 }
 
 /// Stands for a standard project as the last card used, which has no options.
-const PROJECT_CARD: Card = Card(254);
+const PROJECT_CARD: Card = Card(u16::MAX - 1);
 
 fn project_worth(view: &View, project: Project, p: &Prices, delay: f64) -> f64 {
     match project {

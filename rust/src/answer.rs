@@ -239,12 +239,12 @@ impl Game {
                         allow(reply.card != Card::NONE && q.cards_of(self, choice.pick).has(reply.card))?;
                     }
                     Pick::Player => {
-                        reply.player = detail;
-                        allow(has(q.players as u64, detail))?;
+                        reply.player = u8::try_from(detail).unwrap_or(u8::MAX);
+                        allow(has(q.players as u64, reply.player))?;
                     }
                     Pick::Space => {
-                        reply.space = detail;
-                        allow(has(q.spaces, detail))?;
+                        reply.space = u8::try_from(detail).unwrap_or(u8::MAX);
+                        allow(has(q.spaces, reply.space))?;
                     }
                 }
             }
