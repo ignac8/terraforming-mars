@@ -63,18 +63,18 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
         "stock" => g.players[p].stock[n[1] as usize] = n[2],
         "production" => g.players[p].production[n[1] as usize] = n[2],
         "levels" => (g.temperature, g.oxygen) = (n[0] as i8, n[1] as u8),
-        "on" => *g.stored_mut(p, Card(n[1] as u8)) = n[2] as u8,
+        "on" => *g.stored_mut(p, Card(n[1] as u16)) = n[2] as u8,
         "hand" => {
-            let card = Card(n[1] as u8);
+            let card = Card(n[1] as u16);
             let at = g.deck_start as usize + g.draw_pile().iter().position(|&other| other == card)?;
             g.deck.copy_within(at + 1..g.deck_end as usize, at);
             g.deck_end -= 1;
             g.put(Zone::Hand, p, card);
         }
         "drop" => {
-            g.deck_start += n[0] as u8;
+            g.deck_start += n[0] as u16;
             g.discards.copy_within(n[1] as usize..g.discards_count as usize, 0);
-            g.discards_count -= n[1] as u8;
+            g.discards_count -= n[1] as u16;
         }
         "tile" => {
             let (tile, space) = (n[1] as u8, n[2] as usize);
@@ -449,7 +449,7 @@ fn expected() -> Vec<String> {
         let changed = i >= crate::data::ROWS[0].len();
         let card =
             if changed { (0..crate::data::ROWS[0].len()).find(|&card| crate::data::ROWS.iter().any(|rows| rows[card] as usize == i)).unwrap_or(0) } else { i };
-        let (card, version) = (Card(card as u8), if changed { ", changed" } else { "" });
+        let (card, version) = (Card(card as u16), if changed { ", changed" } else { "" });
         if !is_written(card) {
             continue;
         }

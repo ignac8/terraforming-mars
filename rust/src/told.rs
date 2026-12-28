@@ -194,7 +194,7 @@ impl<'a> Told<'a> {
                 sight.open.discard(card);
                 seen.add(card);
             }
-            sight.hidden = (0..PROJECTS as u8).map(Card).filter(|&card| !seen.has(card)).collect();
+            sight.hidden = (0..PROJECTS as u16).map(Card).filter(|&card| !seen.has(card)).collect();
             // A pack with a card that the bot doesn't know is smaller here than those of others, but a draft needs equal ones
             for (zone, counts) in [(Zone::Pack, &mut sight.packs), (Zone::Drafted, &mut sight.drafted)] {
                 let own = sight.open.len(zone, p) as u8;
@@ -309,7 +309,7 @@ impl<'a> Told<'a> {
         let p = self.seat;
         let mut seen = self.seen(g, waiting);
         g.corporations(p).iter().chain(&step.offer).filter(|&&card| card != Card::NONE).for_each(|&card| seen.add(card));
-        let mut others = (0..PROJECTS as u8).map(Card).filter(|&card| !seen.has(card));
+        let mut others = (0..PROJECTS as u16).map(Card).filter(|&card| !seen.has(card));
         let mut other = || others.next().ok_or(String::from("more cards than there are"));
         for &(zone, q, count) in hidden {
             for _ in 0..count {
@@ -319,7 +319,7 @@ impl<'a> Told<'a> {
         for i in 0..deck {
             g.deck[i] = other()?;
         }
-        g.deck_end = deck as u8;
+        g.deck_end = deck as u16;
         for _ in 0..discards {
             let card = other()?;
             g.discard(card);
@@ -340,8 +340,8 @@ impl<'a> Told<'a> {
             }
         }
         // Corporations that others could choose from
-        let corporations = PRINTED_CORPORATIONS as u8;
-        let mut others = (0..corporations).map(|i| Card(PROJECTS as u8 + i)).filter(|card| !seen.has(*card));
+        let corporations = PRINTED_CORPORATIONS as u16;
+        let mut others = (0..corporations).map(|i| Card(PROJECTS as u16 + i)).filter(|card| !seen.has(*card));
         for q in g.others(p) {
             if !self.setup.tournament {
                 for place in g.offered_to(q) {
@@ -401,19 +401,19 @@ impl Game {
         let [actions, first] = exact(numbers(field("actions")?))?;
         (player.actions, player.first_action) = (actions as u8, first > 0);
         if field("corporation")? != "-" {
-            let &[corporation, stored] = &numbers::<u8>(&field("corporation")?.replace(':', " "))[..] else { return Err("no corporation".into()) };
+            let &[corporation, stored] = &numbers::<u16>(&field("corporation")?.replace(':', " "))[..] else { return Err("no corporation".into()) };
             player.corporation = Card(corporation);
-            player.on_corporation = stored;
+            player.on_corporation = stored.try_into().map_err(|_| "too much on a card")?;
             player.played.add(player.corporation);
         }
         for played in field("table")?.split(',').filter(|played| !played.is_empty()) {
-            let &[id, stored] = &numbers::<u8>(&played.replace(':', " "))[..] else { return Err("no played card".into()) };
+            let &[id, stored] = &numbers::<u16>(&played.replace(':', " "))[..] else { return Err("no played card".into()) };
             if id as usize >= PROJECTS {
                 return Err("a corporation among the projects".into());
             }
             player.played.add(Card(id));
             self.put(Zone::Table, p, Card(id));
-            self.on_card[id as usize] = stored;
+            self.on_card[id as usize] = stored.try_into().map_err(|_| "too much on a card")?;
         }
         self.players[p] = player;
         Ok(())
@@ -522,7 +522,7 @@ impl Game {
         }
         deck.extend(drawn.iter().rev());
         self.deck[..deck.len()].copy_from_slice(&deck);
-        (self.deck_start, self.deck_end) = (0, deck.len() as u8);
+        (self.deck_start, self.deck_end) = (0, deck.len() as u16);
     }
 
     /// Compares the words of this state and its question with those of the site.

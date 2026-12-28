@@ -111,7 +111,7 @@ static SORTS: LazyLock<[Sorts; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
         let all = |test: &dyn Fn(&Def) -> bool| -> CardSet {
             let is = |def: &Def| matches!(def.kind, Kind::Automated | Kind::Active) && test(def);
-            (0..PROJECTS).filter(|&i| is(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u8)).collect()
+            (0..PROJECTS).filter(|&i| is(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u16)).collect()
         };
         Sorts {
             automated: all(&|def| def.kind == Kind::Automated),
@@ -142,7 +142,7 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     }
     let all = |test: &dyn Fn(&Code, &Def) -> bool| -> CardSet {
         let is = |i: usize| ROWS.iter().any(|rows| test(&codes[i], &DEFS[rows[i] as usize]));
-        (0..codes.len()).filter(|&i| is(i)).map(|i| Card(i as u8)).collect()
+        (0..codes.len()).filter(|&i| is(i)).map(|i| Card(i as u16)).collect()
     };
     let listeners = Listeners {
         card_played: all(&|code, _| code.on_card_played.is_some()),

@@ -276,16 +276,16 @@ fn mining_spaces(g: &Game, p: P, this: Card, budget: Option<&Budget>) -> u64 {
 fn mining(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     let this = step.card;
     if step.step == 0 {
-        g.defer(p, Act::Go(Step::with(this, 1, reply.space)))?;
+        g.defer(p, Act::Go(Step::with(this, 1, reply.space as u16)))?;
         return Ok(None);
     }
-    let space = step.data;
+    let space = step.data as u8;
     let bonus = &g.board().bonus[space as usize];
     let unit = match (step.step, bonus[bonus::STEEL], bonus[bonus::TITANIUM]) {
         (2, ..) => reply.tag as usize,
         (_, 0, _) => TITANIUM,
         (_, _, 0) => STEEL,
-        _ => return Ok(Some(Question::options(Reaction::Go(Step::with(this, 2, space))).option(STEEL as u8).option(TITANIUM as u8))),
+        _ => return Ok(Some(Question::options(Reaction::Go(Step::with(this, 2, space as u16))).option(STEEL as u8).option(TITANIUM as u8))),
     };
     g.add_production(p, unit, 1)?;
     *g.stored_mut(p, this) = unit as u8;
