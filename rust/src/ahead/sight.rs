@@ -343,10 +343,11 @@ impl Sight {
             sure(player.production.iter().all(|&count| count <= 1000) && (0..=1000).contains(&player.rating), "a production or a rating")?;
             sure((1..=8).contains(&player.greenery_cost) && (1..=10).contains(&player.steel_value) && (1..=10).contains(&player.titanium_value), "a price")?;
             sure(player.actions <= 200 && player.events as usize <= PROJECTS && player.tags.iter().all(|&count| count < 200), "actions or tags")?;
+            let corporation = player.corporation;
+            sure(corporation == Card::NONE || (corporation.0 as usize) < ROWS[0].len(), "a corporation")?;
             let on_table: CardSet = g.table(seat).collect();
             sure(player.played == on_table, "the played cards of a player")?;
             sure(player.last_played == Card::NONE || (player.last_played.0 as usize) < ROWS[0].len(), "the last card")?;
-            let corporation = player.corporation;
             let before_start = g.generation == 1 && (g.waiting[p] == Waiting::Start || g.phase == Phase::InitialDrafting);
             sure(if before_start { corporation == Card::NONE } else { is_corporation(corporation) }, "a corporation")?;
             sure(player.picked == Card::NONE || is_corporation(player.picked), "a corporation")?;
