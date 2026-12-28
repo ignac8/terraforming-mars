@@ -20,7 +20,7 @@ import {MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
-import {GameId} from '@/common/Types';
+import {GameId, ParticipantId} from '@/common/Types';
 import {FakeClock} from '../common/FakeClock';
 import {testGame} from '../TestGame';
 import {restoreTestDatabase, restoreTestGameLoader, setTestDatabase, setTestGameLoader} from '../testing/setup';
@@ -162,9 +162,9 @@ describe('MoveAnalyzer', () => {
 
   async function analyse(analyzer: MoveAnalyzer, one: Asked = action): Promise<MoveAnalysisReply> {
     const request = {saveId: one.saveId, color: one.player.color};
-    expect((await analyzer.ask(game, request)).status).eq('thinking');
+    expect((await analyzer.ask(game, request, 'p-asker')).status).eq('thinking');
     await analyzer.whenDone();
-    return analyzer.ask(game, request);
+    return analyzer.ask(game, request, 'p-asker');
   }
 
   it('asks the bot the same as a bot in that seat would have been asked, with all that it remembers', async () => {
@@ -225,7 +225,7 @@ describe('MoveAnalyzer', () => {
   it('works nothing out twice, not even after a restart', async () => {
     const bot = new FakeBot(quick, ...PASS_IS_BETTER);
     const reply = await analyse(newAnalyzer(bot));
-    expect(await newAnalyzer(bot).ask(game, {saveId: action.saveId, color: action.player.color})).deep.eq(reply);
+    expect(await newAnalyzer(bot).ask(game, {saveId: action.saveId, color: action.player.color}, 'p-asker')).deep.eq(reply);
     expect(bot.thoughts).has.length(2);
   });
 
@@ -264,7 +264,7 @@ describe('MoveAnalyzer', () => {
     db.games.get(game.id)?.pop();
     clearReplayCache();
     // Not even what is known already
-    expect(await analyzer.ask(game, {saveId: action.saveId, color: action.player.color})).deep.eq({status: 'cannot', reason: 'The game has not ended.'});
+    expect(await analyzer.ask(game, {saveId: action.saveId, color: action.player.color}, 'p-asker')).deep.eq({status: 'cannot', reason: 'The game has not ended.'});
   });
 
   for (const copies of [1, 2]) {
@@ -288,13 +288,27 @@ describe('MoveAnalyzer', () => {
     Object.assign(bot, {isBot: true});
     const analyzer = newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER));
     expect(await analyzer.offer(game)).deep.eq({status: 'ready', movers: people.map(({color}) => color)});
-    expect((await analyzer.ask(game, {saveId: action.saveId, color: bot.color})).status).eq('cannot');
+    expect((await analyzer.ask(game, {saveId: action.saveId, color: bot.color}, 'p-asker')).status).eq('cannot');
   });
 
   it('says why it cannot judge a game', async () => {
     Object.assign(game.gameOptions, {boardName: BoardName.HOLLANDIA});
     expect(await newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)).offer(game))
       .deep.eq({status: 'cannot', reason: 'Computer players can only play on Tharsis, Hellas and Elysium.'});
+  });
+
+  it('takes one move at a time from each person', async () => {
+    const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+    const analyzer = newAnalyzer(bot);
+    const {color} = action.player;
+    const [first, second] = asked.filter(({player}) => player.id === action.player.id);
+    const ask = async (one: Asked, asker: ParticipantId) => (await analyzer.ask(game, {saveId: one.saveId, color}, asker)).status;
+    expect(await ask(first, 'p-one')).eq('thinking');
+    expect(await ask(second, 'p-one')).eq('busy');
+    expect(await ask(first, 'p-one')).eq('thinking');
+    expect(await ask(second, 'p-two')).eq('thinking');
+    await analyzer.whenDone();
+    expect(await ask(second, 'p-one')).eq('done');
   });
 
   it('takes a limited number of moves at a time', async () => {
@@ -304,9 +318,9 @@ describe('MoveAnalyzer', () => {
     const own = asked.filter(({player}) => player.id === action.player.id).map(({saveId}) => saveId);
     const replies: Array<MoveAnalysisReply> = [];
     for (const saveId of Array.from(new Set(own)).slice(0, 11)) {
-      replies.push(await analyzer.ask(game, {saveId, color: action.player.color}));
+      replies.push(await analyzer.ask(game, {saveId, color: action.player.color}, `p-${saveId}`));
     }
-    expect(replies.map(({status}) => status)).deep.eq([...Array(10).fill('thinking'), 'cannot']);
+    expect(replies.map(({status}) => status)).deep.eq([...Array(10).fill('thinking'), 'busy']);
     analyzer.resetForTesting();
     bot.onStop();
   });
