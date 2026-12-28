@@ -4,9 +4,13 @@ import {PlayerInput} from '@/server/PlayerInput';
 import {escapeVelocityPenalty} from '@/server/game/calculateVictoryPoints';
 import {Space} from '@/server/boards/Space';
 import {ICard} from '@/server/cards/ICard';
+import {BASE_COLONIES_TILES} from '@/server/colonies/ColonyManifest';
+import {IColony} from '@/server/colonies/IColony';
+import {AndOptions} from '@/server/inputs/AndOptions';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
+import {SelectColony} from '@/server/inputs/SelectColony';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
@@ -24,8 +28,9 @@ import {InputResponse} from '@/common/inputs/InputResponse';
 import {Payment} from '@/common/inputs/Payment';
 import {Phase} from '@/common/Phase';
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
-import {SpaceId} from '@/common/Types';
+import {PlayerId, SpaceId} from '@/common/Types';
 import {SpaceName} from '@/common/boards/SpaceName';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {cast, sum} from '@/common/utils/utils';
 import {BotRules} from './BotRules';
 
@@ -36,10 +41,14 @@ export const PARAMETERS = [GlobalParameter.TEMPERATURE, GlobalParameter.OXYGEN, 
 export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN];
 /** The number of the first of them. */
 const FIRST_OFF_MARS = 200;
+/** The colony tiles, as `COLONIES` in `rust/src/data.rs`. */
+const COLONIES: ReadonlyArray<ColonyName> = BASE_COLONIES_TILES.map((tile) => tile.colonyName);
+/** The ways to pay for a trade by their titles, as `Fee::ALL` in `rust/src/colonies.rs`. */
+const FEES: ReadonlyArray<{title: string, name: string}> = [{title: 'Pay ${0} energy', name: 'energy'}, {title: 'Pay ${0} titanium', name: 'titanium'}, {title: 'Pay ${0} M€', name: 'money'}];
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
-type Entry = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'end' | 'award' | 'project' | 'pass' | 'sell';
+type Entry = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'trade' | 'end' | 'award' | 'project' | 'pass' | 'sell';
 
 const flag = (value: boolean): string => value ? '1' : '0';
 
@@ -150,6 +159,26 @@ export class BotWords {
     return place === -1 ? Number(id) - 1 : FIRST_OFF_MARS + place;
   }
 
+  /** The number of a colony tile on the Rust side. */
+  private static tileNumber(tile: IColony | ColonyName): number {
+    const number = COLONIES.indexOf(typeof tile === 'string' ? tile : tile.name);
+    if (number === -1) {
+      throw new Error(`the bot does not know the colony ${typeof tile === 'string' ? tile : tile.name}`);
+    }
+    return number;
+  }
+
+  private static tileSet(tiles: ReadonlyArray<IColony>): string {
+    return tiles.reduce((sum, tile) => sum | 1 << BotWords.tileNumber(tile), 0).toString(16);
+  }
+
+  /** All colony tiles of the game: number, marker, owners, whose fleet is there, and whether it is active. */
+  public static colonies(game: IGame): string {
+    const seat = (id: PlayerId) => game.players.findIndex((player) => player.id === id);
+    return game.colonies.map((tile) =>
+      [BotWords.tileNumber(tile), tile.trackPosition, tile.colonies.map(seat).join(''), tile.visitors.map(seat).join('') || '-', flag(tile.isActive)].join(':')).join(';');
+  }
+
   private static spaces(spaces: ReadonlyArray<Space>): string {
     return spaces.reduce((sum, space) => sum | 1n << BigInt(BotWords.spaceNumber(space.id)), 0n).toString(16);
   }
@@ -171,6 +200,7 @@ export class BotWords {
       `initialDraft=${flag(initialDraftVariant)}`,
       // In a tournament all choose from the same ones, whatever the option says
       `corporations=${expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations}`,
+      ...expansions.colonies ? ['colonies=1'] : [],
       `goals=${goals}`,
     ].join(' ');
   }
@@ -227,6 +257,7 @@ export class BotWords {
       `deck=${Math.max(0, deck)}`,
       `discards=${Math.max(0, discards)}`,
       `tiles=${tiles.join(';')}`,
+      ...game.gameOptions.expansions.colonies ? [`colonies=${BotWords.colonies(game)}`] : [],
       ...players.flatMap((one, p) => this.seat(one, player, countHidden).map((field) => `${p}.${field}`)),
     ].join(' ');
   }
@@ -261,6 +292,7 @@ export class BotWords {
       `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
       `steps=${PARAMETERS.map((parameter) => one.globalParameterSteps[parameter])}`,
+      ...game.gameOptions.expansions.colonies ? [`trading=${BotWords.trading(one)}`] : [],
       `corporation=${corporation === undefined ? '-' : this.played(corporation)}`,
       `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : `#${one.dealtCorporationCards.length}`}`,
       `picked=${picked === undefined ? '-' : this.id(picked)}`,
@@ -272,6 +304,11 @@ export class BotWords {
       `pack=${pile(one.draftHand)}`,
       `points=${this.points(one)}`,
     ];
+  }
+
+  /** Trade fleets, those that have traded in this generation, by how much a trade raises the marker first, and the discount. */
+  public static trading({colonies}: IPlayer): string {
+    return [colonies.getFleetSize(), colonies.usedTradeFleets, colonies.tradeOffset, colonies.tradeDiscount].join(',');
   }
 
   /** A played card with its resources, or with the metal that a mine has found. */
@@ -305,6 +342,16 @@ export class BotWords {
   /** Whether these are the words of a question that the state alone explains, not one in the middle of an effect. */
   public static isWhole(question: string): boolean {
     return /^(start|draft|again|buy|menu|first|last)\b/.test(question);
+  }
+
+  /**
+   * Whether somebody else's turn asks `player` something, such as a bonus for a colony.
+   *
+   * It has nothing to do with what the player was asked before.
+   */
+  public static isAside(player: IPlayer): boolean {
+    const {phase, activePlayer} = player.game;
+    return phase === Phase.ACTION && activePlayer !== player;
   }
 
   public static isMenu(input: PlayerInput): input is OrOptions {
@@ -351,6 +398,9 @@ export class BotWords {
     if (input instanceof SelectSpace) {
       return `space ${BotWords.spaces(input.spaces)}`;
     }
+    if (input instanceof SelectColony) {
+      return `colony ${BotWords.tileSet(input.colonies)}`;
+    }
     if (input instanceof SelectAmount) {
       return `amount[${input.min},${input.max}]`;
     }
@@ -371,6 +421,9 @@ export class BotWords {
     if (option instanceof SelectSpace) {
       return 'greenery';
     }
+    if (option instanceof AndOptions) {
+      return title === 'Trade with a colony tile' ? 'trade' : unknown(option);
+    }
     if (option instanceof SelectStandardProjectToPlay) {
       return 'project';
     }
@@ -386,6 +439,16 @@ export class BotWords {
     case 'Pass for this generation': return 'pass';
     default: return unknown(option);
     }
+  }
+
+  /** The two choices of a trade: how to pay and with which tile. */
+  private static trade(input: AndOptions): {fees: OrOptions, tiles: SelectColony} {
+    return {fees: cast(input.options[0], OrOptions), tiles: cast(input.options[1], SelectColony)};
+  }
+
+  private static fee(option: PlayerInput): number {
+    const fee = FEES.findIndex(({title}) => title === titleOf(option));
+    return fee === -1 ? unknown(option) : fee;
   }
 
   private static milestone(game: IGame, option: PlayerInput): number {
@@ -407,6 +470,11 @@ export class BotWords {
       }
       if (option instanceof SelectSpace) {
         return `${entry}=${BotWords.spaces(option.spaces)}`;
+      }
+      if (option instanceof AndOptions) {
+        const {fees, tiles} = BotWords.trade(option);
+        const costs = fees.options.map((fee) => `${FEES[BotWords.fee(fee)].name}:${typeof fee.title === 'string' ? '' : fee.title.data[0].value}`);
+        return `${entry}=${[...costs, `tiles:${BotWords.tileSet(tiles.colonies)}`].join(',')}`;
       }
       if (option instanceof SelectStandardProjectToPlay) {
         return `${entry}=${option.cards.map((card, i) => option.config?.enabled?.[i] ? card.getAdjustedCost(player) : 'x').join(',')}`;
@@ -480,6 +548,11 @@ export class BotWords {
       const place = BotWords.entryOf(option) === 'claim' ? BotWords.milestone : BotWords.award;
       return {type: 'or', index: option.options.findIndex((one) => place(game, one) === numbers[0]), response: {type: 'option'}};
     }
+    if (option instanceof AndOptions) {
+      const {fees} = BotWords.trade(option);
+      const index = fees.options.findIndex((fee) => BotWords.fee(fee) === numbers[0]);
+      return {type: 'and', responses: [{type: 'or', index, response: {type: 'option'}}, {type: 'colony', colonyName: COLONIES[numbers[1]]}]};
+    }
     if (option instanceof SelectStandardProjectToPlay) {
       return {type: 'projectCard', card: option.cards[numbers[0]].name, payment: BotWords.payment(numbers.slice(1))};
     }
@@ -500,6 +573,9 @@ export class BotWords {
     }
     if (input instanceof SelectPlayer) {
       return {type: 'player', player: game.players[number].color};
+    }
+    if (input instanceof SelectColony) {
+      return {type: 'colony', colonyName: COLONIES[number]};
     }
     return input instanceof SelectOption ? {type: 'option'} : unknown(input);
   }
@@ -542,6 +618,11 @@ export class BotWords {
       const place = entry === 'claim' ? BotWords.milestone : BotWords.award;
       return `${entry} ${place(player.game, option.options[response.index])}`;
     }
+    if (option instanceof AndOptions && response.type === 'and') {
+      const [fee, tile] = response.responses;
+      const paid = fee.type === 'or' ? BotWords.fee(BotWords.trade(option).fees.options[fee.index]) : unknown(option);
+      return `${entry} ${paid} ${this.detailOf(player, tile)}`;
+    }
     if (response.type === 'projectCard') {
       const card = option instanceof SelectStandardProjectToPlay ? option.cards.findIndex(({name}) => name === response.card) : this.id({name: response.card});
       return `${entry} ${card} ${BotWords.paid(response.payment)}`;
@@ -560,6 +641,7 @@ export class BotWords {
       return player.game.players.findIndex((one) => one.color === color);
     }
     case 'amount': return response.amount;
+    case 'colony': return BotWords.tileNumber(response.colonyName);
     default: throw new Error(`the bot has no words for the answer ${response.type}`);
     }
   }

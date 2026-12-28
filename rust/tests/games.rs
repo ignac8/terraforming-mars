@@ -3,7 +3,7 @@
 use tm::bot::{Bot, Mind};
 use tm::cards::is_written;
 use tm::data::{BOARDS, PROJECTS};
-use tm::def::{Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter};
+use tm::def::{Award, Card, Cause, Few, HAS_COLONIES, HEAT, MOST_GOALS, Milestone, Parameter};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -32,6 +32,7 @@ fn start(number: u32) -> Option<Game> {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
+        colonies: HAS_COLONIES && number % 5 < 3,
         goals,
     };
     let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
@@ -44,7 +45,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
     let (a, b, c) = (byte(), byte(), byte());
     let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
     let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, heat: 0, plants: 0 };
-    match a % 19 {
+    match a % 21 {
         0 => Answer::Start { corporation: Card(b as u16), cards },
         1 => Answer::Greenery(b),
         2 => Answer::Heat,
@@ -62,6 +63,8 @@ fn nonsense(rng: &mut Rng) -> Answer {
         14 => Answer::Amount(b as u16),
         15 => Answer::Player(b),
         16 => Answer::Pay(payment),
+        17 => Answer::Trade(b % 4, c % 12),
+        18 => Answer::Colony(b % 12),
         _ => Answer::Option(b % 12, c as u16),
     }
 }
@@ -189,5 +192,27 @@ fn a_parameter_goes_up_and_down_and_only_players_gain_from_it() {
         let gained = (me.rating - was.rating, counted, me.production[HEAT] - was.production[HEAT]);
         let jobs = game.jobs_count - before.jobs_count;
         assert_eq!((game.level(Parameter::Temperature), gained.0, gained.1, gained.2, jobs), expected, "{cause:?} {from} {steps}");
+    }
+}
+
+#[test]
+fn colony_tiles_are_dealt_by_name_and_each_visitor_is_one_fleet() {
+    for number in (100..160).step_by(5) {
+        let Some(mut game) = start(number).filter(|_| HAS_COLONIES) else { continue };
+        let tiles = game.colony_tiles().to_vec();
+        assert_eq!(tiles.len(), [5, 5, 6, 7][game.count() - 2], "game {number}");
+        assert!(tiles.windows(2).all(|two| two[0].printed().name < two[1].printed().name));
+        assert!(tiles.iter().all(|tile| tile.marker == 1 && tile.count == 0 && tile.awake == tile.printed().sleeps.is_none()));
+        let mut rng = Rng::from_words([number, 1, 2, 3]);
+        while let Some(p) = game.next_player() {
+            let before = game;
+            game.answer(p, &random_answer(&game, p, &mut rng)).unwrap();
+            for (then, now) in before.colony_tiles().iter().zip(game.colony_tiles()) {
+                assert!(now.marker <= 6 && now.marker >= now.count);
+                assert_eq!(now.owners()[..then.count as usize], *then.owners());
+            }
+            let away: u8 = game.colonies().unwrap().traders.iter().map(|trader| trader.used).sum();
+            assert_eq!(away as usize, game.colony_tiles().iter().filter(|tile| tile.visitor.is_some()).count());
+        }
     }
 }

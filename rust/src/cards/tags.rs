@@ -3,7 +3,6 @@
 //! `onNonCardTagAdded` and the prelude case of Decomposers need an expansion and aren't here.
 
 use super::*;
-use crate::data::STANDARD_PROJECTS;
 use crate::data::card::*;
 use crate::jobs::{Act, Priority, Reaction};
 
@@ -132,7 +131,7 @@ const CREDICOR_EFFECT: Code = Code {
         Ok(None)
     }),
     on_standard_project: Some(|g, p, _, project| {
-        if STANDARD_PROJECTS.iter().any(|&(other, cost)| other == project && cost >= 20) {
+        if g.setup.projects().iter().any(|&(other, cost)| other == project && cost >= 20) {
             g.add_stock(p, MONEY, 4);
         }
         Ok(())

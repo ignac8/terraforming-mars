@@ -5,8 +5,9 @@
 
 use super::seat::{Seat, both, drawn_for, drawn_in, is_draft, minus, owners};
 use crate::cards::is_written;
+use crate::colonies::{FLEETS, TILES, Tiles};
 use crate::data::card::MARS_UNIVERSITY;
-use crate::data::{BOARDS, PROJECTS, ROWS};
+use crate::data::{BOARDS, COLONIES, PROJECTS, ROWS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -57,7 +58,7 @@ impl Sight {
         (g.tiles, g.oceans, g.cities, g.greeneries) = (real.tiles, real.oceans, real.cities, real.greeneries);
         (g.owned, g.tile, g.tile_card, g.off_mars) = (real.owned, real.tile, real.tile_card, real.off_mars);
         (g.players, g.waiting, g.cont) = (real.players, real.waiting, real.cont);
-        (g.offered, g.barred) = (real.offered, real.barred);
+        (g.offered, g.barred, g.colonies) = (real.offered, real.barred, real.colonies);
         if !real.setup.tournament {
             for other in real.others(p) {
                 g.offered[real.offered_to(other)].fill(Card::NONE);
@@ -363,6 +364,18 @@ impl Sight {
             sure(self.seat.corporations.iter().all(is_corporation), "the corporations of the game")?;
         }
 
+        if let Some(colonies) = g.colonies() {
+            sure(colonies.count as usize <= TILES, "the number of colony tiles")?;
+            let mut there: Tiles = 0;
+            for tile in colonies.tiles() {
+                sure((tile.number as usize) < COLONIES.len() && there >> tile.number & 1 == 0, "a colony tile")?;
+                there |= 1 << tile.number;
+                sure(tile.count as usize <= Printed::MOST && (tile.count..=Printed::HIGHEST).contains(&tile.marker), "the marker of a colony tile")?;
+                sure(tile.owners().iter().chain(&tile.visitor).all(|&owner| (owner as usize) < players), "a colony or a trade fleet of nobody")?;
+            }
+            sure(colonies.traders.iter().all(|trader| trader.fleets <= FLEETS && trader.used <= FLEETS && trader.discount <= 3), "trade fleets")?;
+        }
+
         // Drafts: all packs have the same size
         let own = |zone: Zone| g.len(zone, p) as u8;
         let (pack, drafted) = (own(Zone::Pack), own(Zone::Drafted));
@@ -394,6 +407,8 @@ impl Sight {
                 Waiting::Start => g.waiting[other] == Waiting::Start,
                 Waiting::Draft | Waiting::DraftAgain => g.waiting[other] == Waiting::Draft,
                 Waiting::Question(_) if g.phase == Phase::Research => matches!(g.waiting[other], Waiting::No | Waiting::Question(_)),
+                // All owners of a colony tile choose at the same time
+                Waiting::Question(_) if matches!(g.cont[other], Cont::Bonuses { .. }) => matches!(g.waiting[other], Waiting::Question(_)),
                 _ => g.waiting[other] == Waiting::No,
             };
             sure(fits, "what the others are asked")?;
@@ -407,7 +422,7 @@ impl Sight {
 }
 
 /// Whether a question offers all cards of the player's hand.
-fn is_about_the_hand(reaction: &Reaction) -> bool {
+pub(crate) fn is_about_the_hand(reaction: &Reaction) -> bool {
     matches!(reaction, Reaction::DiscardCards | Reaction::Go(Step { card: MARS_UNIVERSITY, .. }))
 }
 

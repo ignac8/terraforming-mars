@@ -35,6 +35,9 @@ impl Game {
         for _ in 0..OTHER_SHUFFLED {
             g.rng.word();
         }
+        if setup.colonies {
+            g.deal_colonies()?;
+        }
         if setup.tournament {
             let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((PROJECTS + PRINTED_CORPORATIONS + i) as u16));
             g.rng.shuffle(&mut pool);
@@ -117,6 +120,7 @@ impl Game {
         }
         let def = self.def(card);
         self.players[p].corporation = card;
+        self.wake_tiles(def.store);
         // Its own effects already see it on the table
         self.players[p].played.add(card);
         for (count, more) in self.players[p].tags.iter_mut().zip(def.tags) {
@@ -272,11 +276,22 @@ impl Game {
         loop {
             let only = match cont {
                 Cont::Nothing => return Ok(()),
+                // Other jobs wait until all owners have their bonuses
+                Cont::Bonuses { player, tile, left } => {
+                    cont = self.go_on_with_bonuses(player, tile, left)?;
+                    continue;
+                }
                 Cont::ResearchDone(p) => Some(p),
                 _ => None,
             };
             while let Some(job) = self.next_job(only) {
                 let p = job.player as P;
+                if let Act::OwnersBonus { tile } = job.act {
+                    if self.start_bonuses(tile, cont)? {
+                        return Ok(());
+                    }
+                    continue;
+                }
                 if let Some(question) = self.run(p, job.act)? {
                     if self.waiting[p] != Waiting::No {
                         return Err(Refused::Broken("two questions for one player"));
@@ -292,7 +307,8 @@ impl Game {
 
     fn step(&mut self, cont: Cont) -> Result<Cont, Refused> {
         match cont {
-            Cont::Nothing => {}
+            // The bonuses of owners are never the step after all jobs: see `go_on`
+            Cont::Nothing | Cont::Bonuses { .. } => {}
             Cont::ActionDone(p) => {
                 // Who passes instead of the first action still has it
                 if !self.players[p as usize].first_action {
@@ -325,6 +341,7 @@ impl Game {
                     return Ok(self.next_final_greenery());
                 }
                 self.phase = Phase::Between;
+                self.tidy_colonies();
                 self.generation += 1;
                 self.first = self.after(self.first as P) as u8;
                 self.players.iter_mut().for_each(|player| player.raised_rating = false);

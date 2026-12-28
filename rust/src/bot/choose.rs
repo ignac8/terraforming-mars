@@ -12,8 +12,9 @@ use super::math::exp;
 use super::notes::Notes;
 use super::view::{Powers, Prices, TileKind, View};
 use super::worth::{IN_DRAFT, Only, PARTS, is_tournament};
+use crate::colonies::Fee;
 use crate::data::card::*;
-use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
+use crate::data::{PROJECTS, ROWS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::random::simple_payment;
@@ -435,7 +436,7 @@ impl<'a> Bot<'a> {
             best.offer(score, Answer::Award(award), Card::NONE);
         }
         for i in bits(menu.projects) {
-            let (project, printed) = STANDARD_PROJECTS[i as usize];
+            let (project, printed) = g.setup.projects()[i as usize];
             let payment = pay_for(view, &Budget { cost: g.project_cost(p, project, printed), ..Budget::default() });
             let bill = price_of(&payment, now) + w.project_shy;
             let bonus = if g.has(p, STANDARD_TECHNOLOGY) { 3.0 } else { 0.0 } + if printed >= 20 && view.has_played(p, CREDICOR) { 4.0 } else { 0.0 };
@@ -447,6 +448,17 @@ impl<'a> Bot<'a> {
                 best.offer(score, Answer::Project(i, payment), PROJECT_CARD);
             } else {
                 self.idea(Answer::Project(i, payment), Card::NONE, worth - bill, false);
+            }
+        }
+        for tile in bits(menu.trades.tiles) {
+            let ways = bits(menu.trades.fees).map(|fee| (fee, view.worth_of_fee(Fee::ALL[fee as usize].0)));
+            let Some((fee, bill)) = ways.reduce(|a, b| if b.1 < a.1 { b } else { a }) else { break };
+            let answer = Answer::Trade(fee, tile);
+            let worth = view.worth_of_trade(tile);
+            let score = if worth > bill { rate(view, worth, view.worth_of_trade_later(tile), bill) } else { worth - bill };
+            self.idea(answer, Card::NONE, score, worth > bill && score > w.pass_at);
+            if worth > bill {
+                best.offer(score, answer, Card::NONE);
             }
         }
         if self.ideas.is_some() && menu.sell && !sellable(view).is_empty() {
@@ -510,6 +522,7 @@ impl<'a> Bot<'a> {
                 let kind = self.tile_kind(view, q);
                 Answer::Space(view.choose(q.spaces, kind).ok_or(NoAnswer::Nothing)?.0)
             }
+            Ask::Colony => Answer::Colony(view.best_tile_to_build(q.spaces).ok_or(NoAnswer::Nothing)?.0),
             Ask::Player => {
                 let others = bits(q.players).map(|other| other as P).filter(|&other| other != view.p);
                 let ahead = others.reduce(|a, b| if rival(&view.g.players[b]) > rival(&view.g.players[a]) { b } else { a });
@@ -616,6 +629,7 @@ impl<'a> Bot<'a> {
             }
             Reaction::RemovePlants(count) => (if tag == u8::MAX { 0.0 } else { plants(tag as P, count as i16) }, 0),
             Reaction::Tiles(..) => (1.0, 0),
+            Reaction::RaiseMarker(number) => (view.worth_of_income(number, tag), 0),
             Reaction::Go(step) => match (step.card, choice.pick) {
                 (MINING_AREA | MINING_RIGHTS, _) => (1.0, 0),
                 (OLYMPUS_CONFERENCE, _) => (if tag == 0 { p.card } else { 0.6 * p.card }, 0),
@@ -859,6 +873,7 @@ fn project_worth(view: &View, project: Project, p: &Prices, delay: f64) -> f64 {
         Project::PowerPlant => p.production[ENERGY] + view.gained_too(p, ENERGY, 1.0) + view.missing_energy(1.0) + view.hungry_worth(p, 1.0),
         Project::Asteroid => view.raise(p, Parameter::Temperature, 1.0),
         Project::Aquifer => view.oceans(p, 1.0),
+        Project::Colony => view.best_tile_to_build(view.g.tiles_to_build(view.p, false, &Budget::default()) as Spaces).map_or(0.0, |(_, worth)| worth),
         Project::Greenery => view.greenery(delay),
         Project::City => view.city() + p.production[MONEY] + view.gained_too(p, MONEY, 1.0),
     }

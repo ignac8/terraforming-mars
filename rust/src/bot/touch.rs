@@ -139,6 +139,7 @@ pub fn of_award(award: Award) -> Touch {
         Award::Administrator => UNTAGGED,
         Award::Forecaster => DEMANDING,
         Award::Promoter => EVENT,
+        Award::Constructor => TILES,
         // Resources on cards, and cards in the hand
         Award::Excentric | Award::AZoologist | Award::Collector | Award::Visionary => 0,
     }

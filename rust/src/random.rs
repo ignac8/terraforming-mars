@@ -1,6 +1,5 @@
 //! A player who answers at random with what is allowed: to measure speed and as an example of how to drive a game.
 
-use crate::data::STANDARD_PROJECTS;
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -85,6 +84,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                     Answer::Cards(some_cards(rng, q.cards, count))
                 }
                 Ask::Space => Answer::Space(one_of(rng, q.spaces)),
+                Ask::Colony => Answer::Colony(one_of(rng, q.spaces)),
                 Ask::Amount => Answer::Amount(q.least as u16 + rng.below((q.most - q.least as u16) as usize + 1) as u16),
                 Ask::Player => Answer::Player(one_of(rng, q.players as Spaces)),
                 Ask::Pay => Answer::Pay(simple_payment(g, p, &g.bill(q))),
@@ -118,6 +118,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         2 * (menu.awards != 0) as usize,
         3 * (menu.projects != 0) as usize,
         menu.sell as usize,
+        12 * (menu.trades.tiles != 0) as usize,
         1,
     ];
     let mut at = rng.below(weights.iter().sum());
@@ -139,10 +140,11 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(6) => Answer::Award(one_of(rng, menu.awards as Spaces)),
         Some(7) => {
             let i = one_of(rng, menu.projects as Spaces);
-            let (project, printed) = STANDARD_PROJECTS[i as usize];
+            let (project, printed) = g.setup.projects()[i as usize];
             Answer::Project(i, simple_payment(g, p, &Budget { cost: g.project_cost(p, project, printed), ..Budget::default() }))
         }
         Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
+        Some(9) => Answer::Trade(one_of(rng, menu.trades.fees as Spaces), one_of(rng, menu.trades.tiles as Spaces)),
         _ => Answer::Pass,
     }
 }

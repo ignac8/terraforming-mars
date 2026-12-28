@@ -7,6 +7,7 @@ import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
 import {Color} from '@/common/Color';
 import {BotThought} from '@/common/bot/BotThought';
 import {CardName} from '@/common/cards/CardName';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 
 const view = fakeViewModel({players: [fakePublicPlayerModel({color: 'red', name: 'Robot'})], game: fakeGameModel()});
@@ -31,6 +32,11 @@ describe('BotThoughts', () => {
     ]) {
       expect(text).includes(words);
     }
+  });
+
+  it('names the colony tile of a trade and of a new colony', () => {
+    const words = new BotThoughtWords(view);
+    expect((['trade', 'colony'] as const).map((kind) => words.move({kind, name: ColonyName.LUNA}))).deep.eq(['Trade with Luna', 'Colony tile: Luna']);
   });
 
   it('names what was learned about drafts', () => {

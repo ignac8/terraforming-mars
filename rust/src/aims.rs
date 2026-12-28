@@ -74,8 +74,8 @@ pub(crate) trait Counts {
             Milestone::Tycoon | Milestone::Tycoon10 => self.cards(Sort::Active) + self.cards(Sort::Automated),
             Milestone::Legend | Milestone::Legend4 => self.events(),
             Milestone::LandSpecialist => count(self.tiles() & self.special()),
-            // Colonies, and nobody has any without that expansion. The game has the milestone on Utopia Planitia all the same.
-            Milestone::Pioneer => 0,
+            // Nobody has any without that expansion. The game has the milestone on Utopia Planitia all the same.
+            Milestone::Pioneer => g.count_colonies(Some(p)),
             Milestone::Trader => g.kinds_stored(p),
             Milestone::Smith | Milestone::Metallurgist => self.production(STEEL) + self.production(TITANIUM),
             Milestone::Researcher => with_wild(tag::SCIENCE),
@@ -153,6 +153,7 @@ pub(crate) trait Counts {
             Award::Collector => me.stock.iter().filter(|&&amount| amount > 0).count() as i16 + g.kinds_stored(p),
             Award::Manufacturer => self.production(STEEL) + self.production(HEAT),
             Award::Visionary => g.len(Zone::Hand, p) as i16,
+            Award::Constructor => g.count_colonies(Some(p)) + count(self.cities()) + self.off_mars(),
         }
     }
 }

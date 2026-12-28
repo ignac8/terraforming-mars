@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
-use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, PROJECTS, STANDARD_PROJECTS};
+use crate::colonies::Fee;
+use crate::data::{BOARDS, COLONIES, DEFS, PRINTED_CORPORATIONS, PROJECTS, WITH_COLONIES};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
@@ -79,13 +80,29 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
         "production" => g.players[p].production[n[1] as usize] = n[2],
         "levels" => (0..2).for_each(|what| g.levels[what] = n[what] as i8),
         "steps" => g.players[p].steps = std::array::from_fn(|what| n[1 + what] as u8),
+        "trading" => {
+            let trader = &mut g.colonies_mut()?.traders[p];
+            (trader.fleets, trader.offset, trader.discount) = (n[1] as u8, n[2] as u8, n[3] as u8);
+        }
+        "colony" => {
+            let tile = g.tile_mut(n[1] as u8).ok()?;
+            *tile.owners.get_mut(tile.count as usize)? = p as u8;
+            tile.count += 1;
+            tile.marker = tile.marker.max(tile.count);
+        }
         "on" => *g.stored_mut(p, Card(n[1] as u16)) = n[2] as u8,
-        "hand" => {
+        "wake" => g.tile_mut(n[0] as u8).ok()?.awake = true,
+        "hand" | "table" => {
             let card = Card(n[1] as u16);
             let at = g.deck_start as usize + g.draw_pile().iter().position(|&other| other == card)?;
             g.deck.copy_within(at + 1..g.deck_end as usize, at);
             g.deck_end -= 1;
-            g.put(Zone::Hand, p, card);
+            if kind == "hand" {
+                g.put(Zone::Hand, p, card);
+            } else {
+                g.put(Zone::Table, p, card);
+                g.count_card(p, card);
+            }
         }
         "drop" => {
             g.deck_start += n[0] as u16;
@@ -237,6 +254,8 @@ impl Reader {
                 let two = self.two.as_mut().ok_or("no game")?;
                 // While others buy, the real state shows how far they are, and that leads to other cards
                 let same = kind != "again" && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
+                // Nor can the seat know all that waits in the turn of somebody else
+                let same = same && (g.phase != Phase::Action || g.active as P == p);
                 if !secret && same && self.questions % 50 == 0 {
                     let plan = Plan { work: 100, ..Plan::USUAL };
                     two[1].seats = told.bots;
@@ -329,6 +348,10 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     }
     same!(phase generation levels first active passed draft_round initial_draft milestones milestones_count awards awards_count);
     same!(tiles oceans cities greeneries owned tile tile_card off_mars);
+    let table = |g: &Game| g.colonies().map(|colonies| (colonies.tiles().to_vec(), colonies.traders));
+    if table(real) != table(ours) {
+        return Some(format!("colonies: the game has {:?}, we have {:?}", table(real), table(ours)));
+    }
     if !secret {
         same!(researched done);
         if real.discard_pile().len() != ours.discard_pile().len() {
@@ -365,6 +388,10 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     if real.question(p) != ours.question(p) {
         return Some(format!("question: the game has {:?}, we have {:?}", real.question(p), ours.question(p)));
     }
+    if real.phase == Phase::Action && real.active as P != p {
+        // Somebody else's turn asks. What waits there can't be told.
+        return None;
+    }
     if real.cont[p] != ours.cont[p] {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
     }
@@ -392,7 +419,11 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         Answer::Play(card, _) => see(format!("played: {}{}", name(card), version(card))),
         Answer::Milestone(i) => see(format!("milestone: {:?}", before.goals().milestones[i as usize])),
         Answer::Award(i) => see(format!("award: {:?}", before.goals().awards[i as usize])),
-        Answer::Project(i, _) => see(format!("project: {:?}", STANDARD_PROJECTS[i as usize].0)),
+        Answer::Project(i, _) => see(format!("project: {:?}", before.setup.projects()[i as usize].0)),
+        Answer::Trade(fee, tile) => {
+            see(format!("trade: {}", COLONIES[tile as usize].name));
+            see(format!("trade paid with {}", Fee::ALL[fee as usize].1));
+        }
         Answer::Heat => see("heat for temperature".into()),
         Answer::Greenery(_) => see("plants for a greenery".into()),
         Answer::Sell(_) => see("sold cards".into()),
@@ -444,6 +475,24 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     if after.waiting_placers_count > 0 {
         see("flow: a player waits until another has placed the first tiles".into());
     }
+    for (then, now) in before.colony_tiles().iter().zip(after.colony_tiles()) {
+        let name = then.printed().name;
+        if now.count > then.count {
+            see(format!("colony {} on {name}", now.count));
+        }
+        if now.visitor.is_some() && then.visitor.is_none() && then.count > 0 {
+            see(format!("bonuses: {} on {name}", then.count));
+        }
+        if now.awake && !then.awake {
+            see(format!("woke: {name}"));
+        }
+    }
+    if after.asked().count_ones() > 1 && after.phase == Phase::Action {
+        see("flow: several owners choose at the same time".into());
+    }
+    if after.colony_space().is_some_and(|space| has(after.tiles & !before.tiles, space)) {
+        see("flow: a colony with a tile on Terra Cimmeria".into());
+    }
     if after.is_over() {
         for p in after.seats() {
             for &(award, _) in &after.awards[..after.awards_count as usize] {
@@ -485,8 +534,12 @@ fn expected() -> Vec<String> {
             all.extend((0..behavior.or.len()).map(|tag| format!("option: {}{version}, tag {tag}", name(card))));
         }
     }
-    // Nobody can claim these without Colonies and Venus
-    let can_be = |milestone: &Milestone| !matches!(milestone, Milestone::Pioneer | Milestone::Planetologist);
+    // Nobody can claim these without Colonies or Venus
+    let can_be = |milestone: &Milestone| match milestone {
+        Milestone::Pioneer => HAS_COLONIES,
+        Milestone::Planetologist => false,
+        _ => true,
+    };
     all.extend(Milestone::ALL.iter().filter(|(milestone, _)| can_be(milestone)).map(|(_, name)| format!("milestone: {name}")));
     all.extend(Award::ALL.iter().flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]));
     for board in &crate::data::BOARDS {
@@ -502,6 +555,16 @@ fn expected() -> Vec<String> {
     all.push("flow: a draft with fewer cards".into());
     all.push("flow: no cards for a draft".into());
     all.push("flow: a player waits until another has placed the first tiles".into());
-    all.extend(STANDARD_PROJECTS.iter().map(|(project, _)| format!("project: {project:?}")));
+    if HAS_COLONIES {
+        for tile in &COLONIES {
+            all.push(format!("trade: {}", tile.name));
+            all.extend((1..=Printed::MOST).map(|place| format!("colony {place} on {}", tile.name)));
+            all.extend((1..=Printed::MOST).map(|count| format!("bonuses: {count} on {}", tile.name)));
+        }
+        all.extend(Fee::ALL.iter().map(|(_, name)| format!("trade paid with {name}")));
+        all.extend((0..=2).map(|steps| format!("option: RaiseMarker, tag {steps}")));
+        all.extend(["flow: several owners choose at the same time".into(), "flow: a colony with a tile on Terra Cimmeria".into()]);
+    }
+    all.extend(WITH_COLONIES.iter().map(|(project, _)| format!("project: {project:?}")));
     all
 }

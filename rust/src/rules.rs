@@ -177,6 +177,7 @@ impl Game {
             && match project {
                 Project::City => self.spaces_for(p, Place::City, Some(&budget)) != 0,
                 Project::Greenery => self.spaces_for(p, Place::Greenery, Some(&budget)) != 0,
+                Project::Colony => self.tiles_to_build(p, false, &budget) != 0,
                 _ => true,
             }
     }
@@ -287,14 +288,18 @@ impl Game {
 
     fn payable(&self, p: P, spaces: Spaces, budget: Option<&Budget>) -> Spaces {
         let board = self.board();
-        if spaces & board.costly == 0 {
+        let (costly, cost) = match self.colony_space() {
+            Some(space) => (1 << space, Board::COLONY_COST as i16),
+            None => (board.costly, board.cost as i16),
+        };
+        if spaces & costly == 0 {
             return spaces;
         }
         let mut budget = budget.copied().unwrap_or_default();
-        budget.cost += board.cost as i16;
+        budget.cost += cost;
         // Metal can pay for a card, but not for the space of its tile
-        let space_alone = Budget { cost: board.cost as i16, reserved: budget.reserved, ..Budget::default() };
-        if self.can_afford(p, &budget) && self.can_afford(p, &space_alone) { spaces } else { spaces & !board.costly }
+        let space_alone = Budget { cost, reserved: budget.reserved, ..Budget::default() };
+        if self.can_afford(p, &budget) && self.can_afford(p, &space_alone) { spaces } else { spaces & !costly }
     }
 
     /// Spaces that nobody else has claimed or built on.
@@ -303,7 +308,12 @@ impl Game {
     }
 
     pub fn land_for(&self, p: P, budget: Option<&Budget>) -> Spaces {
-        let reserved = self.board().noctis.map_or(0, |space| 1 << space);
+        let mut reserved = self.board().noctis.map_or(0, |space| 1 << space);
+        if let Some(space) = self.colony_space()
+            && self.tiles_to_build(p, false, &Budget::default()) == 0
+        {
+            reserved |= 1 << space;
+        }
         self.payable(p, self.board().land & !reserved & self.unclaimed(p), budget)
     }
 

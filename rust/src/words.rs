@@ -2,7 +2,8 @@
 
 use std::fmt::Write as _;
 
-use crate::data::{BOARDS, ROWS, STANDARD_PROJECTS, card};
+use crate::colonies::{Colonies, Fee, Tile, Trader};
+use crate::data::{BOARDS, COLONIES, ROWS, card};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -93,6 +94,9 @@ impl Game {
         let cities = (0u8..).zip(self.off_mars).zip(crate::data::CITIES_OFF_MARS);
         let off_mars = cities.filter_map(|((place, owner), card)| Some(format!("{}:{}:{}:{}", OFF_MARS + place, tile::CITY, owner?, card.0)));
         add("tiles", join(tiles.chain(off_mars), ";"));
+        if let Some(colonies) = self.colonies() {
+            add("colonies", join(colonies.tiles().iter().map(describe_tile), ";"));
+        }
         for p in self.seats() {
             let player = &self.players[p];
             let mut add = |name: &str, value: String| {
@@ -111,6 +115,10 @@ impl Game {
             add("tags", join(&player.tags[..tag::EVENT], ","));
             add("events", player.events.to_string());
             add("steps", join(player.steps, ","));
+            if let Some(colonies) = self.colonies() {
+                let Trader { fleets, used, offset, discount } = colonies.traders[p];
+                add("trading", format!("{fleets},{used},{offset},{discount}"));
+            }
             add("corporation", if player.corporation == Card::NONE { "-".into() } else { played(player.corporation) });
             if let Some(seat) = seat {
                 let offered = self.corporations(p);
@@ -157,6 +165,7 @@ impl Game {
                         format!("{kind}[{},{}]{}", q.least, q.most, cards(&q.cards))
                     }
                     Ask::Space => format!("space {:x}", q.spaces),
+                    Ask::Colony => format!("colony {:x}", q.spaces),
                     Ask::Amount => format!("amount[{},{}]", q.least, q.most),
                     Ask::Player => format!("player {players}"),
                     Ask::Pay => format!("pay {},{},{}", q.most, q.steel as u8, q.titanium as u8),
@@ -195,13 +204,22 @@ impl Game {
             let cost = |card: Card| if menu.cards.has(card) { self.card_cost(p, card).to_string() } else { "x".into() };
             parts.push(format!("play={}", join(hand.iter().map(|card| format!("{}:{}", card.0, cost(card))), ",")));
         }
+        if menu.trades.tiles != 0 {
+            let fees = bits(menu.trades.fees).map(|fee| {
+                let (fee, name) = Fee::ALL[fee as usize];
+                format!("{name}:{}", self.trade_cost(p, fee))
+            });
+            parts.push(format!("trade={},tiles:{:x}", join(fees, ","), menu.trades.tiles));
+        }
         if menu.end_turn {
             parts.push("end".into());
         }
         if menu.awards != 0 {
             parts.push(format!("award={}", join(bits(menu.awards), ",")));
         }
-        let costs = STANDARD_PROJECTS
+        let costs = self
+            .setup
+            .projects()
             .iter()
             .enumerate()
             .map(|(i, &(project, printed))| if menu.projects >> i & 1 == 1 { self.project_cost(p, project, printed).to_string() } else { "x".into() });
@@ -215,6 +233,31 @@ impl Game {
         }
         parts.join(" ")
     }
+}
+
+/// `NUMBER:MARKER:OWNERS:VISITOR:AWAKE`, the owners as one digit each.
+fn describe_tile(tile: &Tile) -> String {
+    let visitor = tile.visitor.map_or("-".into(), |visitor| visitor.to_string());
+    format!("{}:{}:{}:{visitor}:{}", tile.number, tile.marker, join(tile.owners(), ""), tile.awake as u8)
+}
+
+/// Reads all tiles of a game.
+pub(crate) fn parse_tiles(text: &str) -> Option<Colonies> {
+    let mut colonies = Colonies::NONE;
+    for tile in text.split(';') {
+        let &[number, marker, owners, visitor, awake] = &tile.split(':').collect::<Vec<_>>()[..] else { return None };
+        let mut read = Tile { number: number.parse().ok()?, marker: marker.parse().ok()?, awake: awake == "1", ..Tile::NONE };
+        for owner in owners.bytes() {
+            *read.owners.get_mut(read.count as usize)? = owner.checked_sub(b'0')?;
+            read.count += 1;
+        }
+        read.visitor = if visitor == "-" { None } else { Some(visitor.parse().ok()?) };
+        if read.number as usize >= COLONIES.len() || read.marker > Printed::HIGHEST {
+            return None;
+        }
+        colonies.add(read).ok()?;
+    }
+    Some(colonies)
 }
 
 pub(crate) fn numbers<T: std::str::FromStr>(text: &str) -> Vec<T> {
@@ -265,9 +308,13 @@ impl<'a> Named<'a> {
             draft: self.flag("draft")?,
             initial_draft: self.flag("initialDraft")?,
             corporations: self.number("corporations")?,
+            colonies: self.maybe("colonies").is_some_and(|with| with == "1"),
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
-        let fits = (2..=PLAYERS as u8).contains(&setup.players) && (setup.rebalance as usize) < ROWS.len() && setup.has_enough_corporations();
+        let fits = (2..=PLAYERS as u8).contains(&setup.players)
+            && (setup.rebalance as usize) < ROWS.len()
+            && setup.has_enough_corporations()
+            && (HAS_COLONIES || !setup.colonies);
         if fits { Ok(setup) } else { Err(format!("a setup that the bot can't play: {setup:?}")) }
     }
 
@@ -298,12 +345,14 @@ pub fn describe_answer(answer: &Answer) -> String {
         Answer::Milestone(which) => format!("claim {which}"),
         Answer::Award(which) => format!("award {which}"),
         Answer::Project(which, payment) => format!("project {which} {}", paid(payment)),
+        Answer::Trade(fee, tile) => format!("trade {fee} {tile}"),
         Answer::Sell(cards) => format!("sell {}", ids(cards.iter())),
         Answer::EndTurn => "end".into(),
         Answer::Pass => "pass".into(),
         Answer::FirstAction => "first".into(),
         Answer::Cards(cards) => format!("cards {}", ids(cards.iter())),
         Answer::Space(space) => format!("space {space}"),
+        Answer::Colony(tile) => format!("colony {tile}"),
         Answer::Amount(amount) => format!("amount {amount}"),
         Answer::Player(player) => format!("player {player}"),
         Answer::Pay(payment) => format!("pay {}", paid(payment)),
@@ -329,12 +378,14 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "claim" => Answer::Milestone(small(0)?),
         "award" => Answer::Award(small(0)?),
         "project" => Answer::Project(small(0)?, payment(1)?),
+        "trade" => Answer::Trade(small(0)?, small(1)?),
         "sell" => Answer::Sell(cards(0)),
         "end" => Answer::EndTurn,
         "pass" => Answer::Pass,
         "first" => Answer::FirstAction,
         "cards" => Answer::Cards(cards(0)),
         "space" => Answer::Space(small(0)?),
+        "colony" => Answer::Colony(small(0)?),
         "amount" => Answer::Amount(at(0)?),
         "player" => Answer::Player(small(0)?),
         "pay" => Answer::Pay(payment(0)?),

@@ -6,6 +6,7 @@
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
 // `each`: with `goals`, how many milestones and how many awards a game has. 5 if it isn't there.
+// `colonies`: true plays with the expansion Colonies.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
 //
@@ -37,6 +38,7 @@ import {AndOptions} from '@/server/inputs/AndOptions';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
+import {SelectColony} from '@/server/inputs/SelectColony';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
@@ -57,11 +59,13 @@ import {awardNames} from '@/common/ma/AwardName';
 import {milestoneNames} from '@/common/ma/MilestoneName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {awardManifest} from '@/server/awards/Awards';
+import {BASE_COLONIES_TILES} from '@/server/colonies/ColonyManifest';
+import {ColonyBenefit} from '@/common/colonies/ColonyBenefit';
 import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, colonies?: boolean};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -132,6 +136,9 @@ function stateOf(game: any): string {
     }
   }
   parts.push('tiles=' + tiles.join(';'));
+  if (settings.colonies) {
+    parts.push('colonies=' + BotWords.colonies(game));
+  }
   const choosing = game.generation === 1 && game.phase === 'research';
   players.forEach((player, p) => {
     const add = (name: string, value: unknown) => parts.push(`${p}.${name}=${value}`);
@@ -145,6 +152,9 @@ function stateOf(game: any): string {
     add('tags', TAGS.map((tag) => player.playedCards.tags[tag]).join(','));
     add('events', player.playedCards.eventCount);
     add('steps', PARAMETERS.map((parameter) => player.globalParameterSteps[parameter]).join(','));
+    if (settings.colonies) {
+      add('trading', BotWords.trading(player));
+    }
     add('corporation', corporation === undefined ? '-' : `${idOf(corporation)}:${corporation.resourceType === undefined ? 0 : corporation.resourceCount}`);
     add('picked', player.pickedCorporationCard === undefined ? '-' : idOf(player.pickedCorporationCard));
     add('last', player.lastCardPlayed === undefined ? '-' : id(player.lastCardPlayed));
@@ -162,8 +172,8 @@ function stateOf(game: any): string {
 const textOf = (input: PlayerInput) => typeof input.title === 'string' ? input.title : input.title.message;
 const isMenu = (input: PlayerInput) => input instanceof OrOptions && textOf(input).startsWith('Take your ');
 
-type Kind = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'end' | 'award' | 'project' | 'tournament' | 'pass' | 'sell';
-const ORDER: ReadonlyArray<Kind> = ['claim', 'greenery', 'heat', 'action', 'play', 'end', 'award', 'project', 'tournament', 'pass', 'sell'];
+type Kind = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'trade' | 'end' | 'award' | 'project' | 'tournament' | 'pass' | 'sell';
+const ORDER: ReadonlyArray<Kind> = ['claim', 'greenery', 'heat', 'action', 'play', 'trade', 'end', 'award', 'project', 'tournament', 'pass', 'sell'];
 /** Which entry of the menu this is. */
 function kindOf(game: any, option: PlayerInput): Kind {
   const text = textOf(option);
@@ -172,6 +182,9 @@ function kindOf(game: any, option: PlayerInput): Kind {
   }
   if (option instanceof SelectSpace) {
     return 'greenery';
+  }
+  if (option instanceof AndOptions) {
+    return text === 'Trade with a colony tile' ? 'trade' : bad(option);
   }
   if (option instanceof SelectStandardProjectToPlay) {
     return 'project';
@@ -184,6 +197,12 @@ function kindOf(game: any, option: PlayerInput): Kind {
   }
   return text === 'Convert 8 heat into temperature' ? 'heat' : text === 'End Turn' ? 'end' : text === 'Pass for this generation' ? 'pass' : bad(option);
 }
+/** The colony tiles in the order in which the Rust side numbers them. */
+const COLONIES = BASE_COLONIES_TILES.map((tile) => tile.colonyName);
+const tileSet = (input: PlayerInput) => (input as SelectColony).colonies.reduce((sum, tile) => sum | 1 << COLONIES.indexOf(tile.name), 0).toString(16);
+const FEES = ['energy', 'titanium', 'M€'];
+const feeOf = (option: PlayerInput) => FEES.findIndex((fee) => textOf(option) === 'Pay ${0} ' + fee);
+
 function bad(input: PlayerInput): never {
   throw new Error(`unknown question ${input.type} ${textOf(input)}`);
 }
@@ -220,6 +239,11 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
         const costs = cards.map((card, at) => ({at: idOf(card), text: `${idOf(card)}:${config!.enabled![at] ? player.getCardCost(card) : 'x'}`}));
         return `play=${costs.sort((a, b) => a.at - b.at).map((one) => one.text).join(',')}`;
       }
+      case 'trade': {
+        const [fees, tiles] = (option as AndOptions).options;
+        const costs = (fees as OrOptions).options.map((fee) => `${['energy', 'titanium', 'money'][feeOf(fee)]}:${(fee.title as any).data[0].value}`);
+        return `trade=${costs.join(',')},tiles:${tileSet(tiles)}`;
+      }
       case 'project': {
         const {cards, config} = option as SelectStandardProjectToPlay;
         return `project=${cards.map((card, at) => config!.enabled![at] ? card.getAdjustedCost(player) : 'x').join(',')}`;
@@ -253,6 +277,9 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
   if (input instanceof SelectSpace) {
     return `space ${mask(input.spaces)}`;
   }
+  if (input instanceof SelectColony) {
+    return `colony ${tileSet(input)}`;
+  }
   if (input instanceof SelectAmount) {
     return `amount[${input.min},${input.max}]`;
   }
@@ -284,6 +311,10 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
     case 'action': return `action ${id(inner.cards[0])}`;
     case 'play': return `play ${id(inner.card)} ${paid(inner.payment)}`;
     case 'project': return `project ${(option as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === inner.card)} ${paid(inner.payment)}`;
+    case 'trade': {
+      const [fee, tile] = inner.responses;
+      return `trade ${feeOf(((option as AndOptions).options[0] as OrOptions).options[fee.index])} ${COLONIES.indexOf(tile.colonyName)}`;
+    }
     case 'sell': return `sell ${inner.cards.map(id).join(',')}`;
     default: return kind;
     }
@@ -302,6 +333,7 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   switch (response.type) {
   case 'card': return `cards ${response.cards.map(id).join(',')}`;
   case 'space': return `space ${spaceAt({id: response.spaceId})}`;
+  case 'colony': return `colony ${COLONIES.indexOf(response.colonyName)}`;
   case 'amount': return `amount ${response.amount}`;
   case 'player': return `player ${game.players.findIndex((p: any) => p.color === response.player)}`;
   case 'payment': return `pay ${paid(response.payment)}`;
@@ -356,7 +388,7 @@ class Dice {
 class RandomPlayer {
   private readonly weights: Record<Kind, number>;
   constructor(private readonly dice: Dice, private readonly player: any, private readonly wrong: number) {
-    const often = {claim: 6, greenery: 5, heat: 3, action: 6, play: 9, end: 0.4, award: 0.8, project: 1.5, tournament: 0.3, pass: 0.35, sell: 0.25};
+    const often = {claim: 6, greenery: 5, heat: 3, action: 6, play: 9, end: 0.4, award: 0.8, project: 1.5, tournament: 0.3, pass: 0.35, sell: 0.25, ...settings.colonies ? {trade: 5} : {}};
     // Everybody likes something else
     this.weights = Object.fromEntries(Object.entries(often).map(([kind, weight]) => [kind, weight * dice.one([0.3, 1, 1, 1, 3])])) as Record<Kind, number>;
   }
@@ -411,6 +443,15 @@ class RandomPlayer {
     }
     if (input instanceof SelectOption) {
       return {type: 'option'};
+    }
+    if (input instanceof AndOptions) {
+      return {type: 'and', responses: input.options.map((option) => this.answer(option))};
+    }
+    if (input instanceof SelectColony) {
+      // Third colonies and bonuses for several players would be rare
+      const crowded = input.colonies.filter((tile) => tile.colonies.length > 1);
+      const tile = dice.one(crowded.length > 0 && dice.chance(0.6) ? crowded : input.colonies);
+      return {type: 'colony', colonyName: dice.chance(wrong) ? dice.one(COLONIES) : tile.name};
     }
     if (input instanceof SelectStandardProjectToPlay || input instanceof SelectProjectCardToPlay) {
       const enabled = (input.cards as ReadonlyArray<any>).filter((_, i) => input.config?.enabled?.[i] !== false);
@@ -535,9 +576,63 @@ class Tweaker {
     }
   }
 
+  /** Puts a card from the deck in front of a player, as if it had been played long ago. */
+  private table(p: number, card: any) {
+    const {drawPile} = this.game.projectDeck;
+    drawPile.splice(drawPile.indexOf(card), 1);
+    this.game.players[p].playedCards.push(card);
+    write(`t table ${p} ${idOf(card)}`);
+  }
+
+  /** Colonies of several players on a tile that gives resources for cards, and for each of them cards to choose from. */
+  private helpOwners(tile: any, store: string) {
+    const {dice, game} = this;
+    tile.isActive = true;
+    write(`t wake ${COLONIES.indexOf(tile.name)}`);
+    while (tile.colonies.length < 3) {
+      this.colony(tile, dice.below(game.players.length));
+    }
+    for (const player of game.players) {
+      const has = player.playedCards.asArray().filter((card: any) => card.resourceType === store).length;
+      if (tile.colonies.includes(player.id) && has < 2) {
+        const cards = game.projectDeck.drawPile.filter((card: any) => card.resourceType === store);
+        dice.some(cards as Array<any>, 2 - has).forEach((card) => this.table(game.players.indexOf(player), card));
+      }
+    }
+  }
+
+  private colony(tile: any, owner: number) {
+    tile.colonies.push(this.game.players[owner].id);
+    tile.trackPosition = Math.max(tile.trackPosition, tile.colonies.length);
+    write(`t colony ${owner} ${COLONIES.indexOf(tile.name)}`);
+  }
+
+  /** What cards give for trading: more fleets, a higher marker, a discount. Sometimes also colonies of others. */
+  private helpTrading(p: number) {
+    const {dice, game} = this;
+    const {colonies} = game.players[p];
+    this.stock(p, 4, 3 + dice.below(5));
+    colonies.setFleetSize(1 + dice.below(4));
+    colonies.tradeOffset = dice.below(3);
+    colonies.tradeDiscount = dice.below(3);
+    write(`t trading ${p} ${colonies.getFleetSize()} ${colonies.tradeOffset} ${colonies.tradeDiscount}`);
+    const feeding = (game.colonies as ReadonlyArray<any>).filter((tile) => tile.metadata.colony.type === ColonyBenefit.ADD_RESOURCES_TO_CARD);
+    if (feeding.length > 0 && dice.chance(0.4)) {
+      const tile = dice.one(feeding);
+      return this.helpOwners(tile, tile.metadata.cardResource);
+    }
+    const tile = dice.one(game.colonies as ReadonlyArray<any>);
+    while (tile.colonies.length < 3 && dice.chance(0.6)) {
+      this.colony(tile, dice.below(game.players.length));
+    }
+  }
+
   /** For the player whose turn it is and sometimes for others. */
   now(turn: number) {
     const {dice, game} = this;
+    if (settings.colonies && dice.chance(0.4)) {
+      return this.helpTrading(dice.chance(0.8) ? turn : dice.below(game.players.length));
+    }
     if ((settings.boards !== undefined || settings.goals) && dice.chance(0.6)) {
       return this.helpTowardsGoals(dice.chance(0.8) ? turn : dice.below(game.players.length));
     }
@@ -695,6 +790,7 @@ function play(number: number) {
   if (tournament) {
     applyTournamentPreset(options);
   }
+  options.expansions.colonies = settings.colonies === true;
   options.boardName = BOARDS[board];
   options.cardRebalance = rebalance as any;
   options.undoOption = false;

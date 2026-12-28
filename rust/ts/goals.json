@@ -334,5 +334,8 @@
  },
  "Collector": {
   "getScore": "4a89bdc8"
+ },
+ "Constructor": {
+  "getScore": "2f4946ab"
  }
 }

@@ -34,11 +34,16 @@ import {ICard} from '@/server/cards/ICard';
 import {Space} from '@/server/boards/Space';
 import {getCandidates} from '@/server/ma/MilestoneAwardSelector';
 import {BotWords, OFF_MARS, PARAMETERS} from '@/server/bot/BotWords';
+import {TERRA_CIMMERIA_COLONY_COST} from '@/common/constants';
+import {ColonyBenefit} from '@/common/colonies/ColonyBenefit';
+import {Resource} from '@/common/Resource';
+import {CardResource} from '@/common/CardResource';
+import {BASE_COLONIES_TILES} from '@/server/colonies/ColonyManifest';
 import {getGlobalParameterTracks, GlobalParameterThreshold, GlobalParameterTrackBonus} from '@/server/boards/GlobalParameterTracks';
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
-const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter'};
+const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter', 'Floater': 'Floater'};
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic'};
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
 /** Places in `Board::bonus`. */
@@ -270,8 +275,8 @@ function definition(name: string): string {
   ]);
 }
 
-const options = (tournament: boolean, boardName = BoardName.THARSIS): GameOptions => ({
-  ...DEFAULT_GAME_OPTIONS, boardName, expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament},
+const options = (tournament: boolean, boardName = BoardName.THARSIS, colonies = false): GameOptions => ({
+  ...DEFAULT_GAME_OPTIONS, boardName, expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament, colonies},
 });
 const spaceIds = GameSetup.newBoard(options(false), new SeededRandom(0)).spaces.map((space) => space.id as string);
 
@@ -279,6 +284,10 @@ const projects = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST].flatMap((manifest)
 const printed = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST].flatMap((manifest) => Object.keys(manifest.corporationCards)).filter((name) => name !== 'Beginner Corporation');
 const tournament = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
 const names = [...projects, ...printed, ...tournament];
+
+if (TERRA_CIMMERIA_COLONY_COST !== 5) {
+  fail('the space with a colony', TERRA_CIMMERIA_COLONY_COST);
+}
 
 // The decks before shuffling have to be in the order of our numbers
 for (const mode of [false, true]) {
@@ -302,11 +311,20 @@ function bonusesOnTrack(name: BoardName, parameter: typeof PARAMETERS[number]): 
   return track.map(({value, bonus}) => `(${value}, TrackBonus::${TRACK_BONUSES[bonus] ?? fail(name, bonus)})`).join(', ');
 }
 
+/** The space that comes with a colony, in games with Colonies. */
+function colonySpace(name: BoardName): string {
+  const [space, ...others] = GameSetup.newBoard(options(false, name, true), new SeededRandom(0)).spaces.filter((space) => space.bonus.includes(SpaceBonus.COLONY));
+  return space === undefined ? 'None' : others.length > 0 || space.bonus.length > 1 ? fail(name, space) : `Some(${spaceIds.indexOf(space.id)})`;
+}
+
 function board(name: BoardName): string {
   const b = GameSetup.newBoard(options(false, name), new SeededRandom(0));
   const mask = (test: (space: any) => boolean) => '0x' + b.spaces.reduce((sum, space, i) => test(space) ? sum | 1n << BigInt(i) : sum, 0n).toString(16);
   if (new Set(b.spaces.map((space) => (b as any).spaceCosts(space).megacredits)).size > 2) {
     fail(name, 'spaces with different costs');
+  }
+  if (colonySpace(name) !== 'None' && b.spaces.some((space) => (b as any).spaceCosts(space).megacredits > 0)) {
+    fail(name, 'a space with a colony next to others that cost M€');
   }
   const types = new Set([SpaceType.LAND, SpaceType.OCEAN, SpaceType.COLONY]);
   for (const space of b.spaces) {
@@ -325,6 +343,7 @@ function board(name: BoardName): string {
         noctis: ${b.noctisCitySpaceId === undefined ? 'None' : `Some(${spaceIds.indexOf(b.noctisCitySpaceId)})`},
         costly: ${mask((space) => (b as any).spaceCosts(space).megacredits > 0)},
         cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
+        colony: ${colonySpace(name)},
         bonus: for_spaces([${b.spaces.map((space) => `[${BONUSES.map((bonus) => bonusesOf(space).filter((s) => s === bonus).length).join(', ')}]`).join(', ')}], [0; bonus::COUNT]),
         next: for_spaces([${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}], 0),
         max: [${PARAMETERS.map((parameter) => b.max[parameter]).join(', ')}],
@@ -336,11 +355,34 @@ function board(name: BoardName): string {
     }`;
 }
 
-function standardProjects(): string {
-  const wanted: Record<string, string> = {'Power Plant:SP': 'PowerPlant', 'Asteroid:SP': 'Asteroid', 'Aquifer': 'Aquifer', 'Greenery': 'Greenery', 'City': 'City'};
+function standardProjects(colonies: boolean): string {
+  const wanted: Record<string, string> = {'Power Plant:SP': 'PowerPlant', 'Asteroid:SP': 'Asteroid', 'Aquifer': 'Aquifer', 'Greenery': 'Greenery', 'City': 'City', 'Build Colony': 'Colony'};
   // As Game.computeStandardProjects does
-  const cards = new GameCards(options(false)).getStandardProjects().filter((card) => card.name in wanted).toSorted((a, b) => a.cost - b.cost);
+  const cards = new GameCards(options(false, BoardName.THARSIS, colonies)).getStandardProjects().filter((card) => card.name in wanted).toSorted((a, b) => a.cost - b.cost);
   return cards.map((card) => `(Project::${wanted[card.name]}, ${card.cost})`).join(', ');
+}
+
+function colonyTile(tile: typeof BASE_COLONIES_TILES[number]): string {
+  const {name, metadata, isActive} = new tile.Factory();
+  const {build, trade, colony, cardResource, shouldIncreaseTrack} = metadata;
+  const benefit = (type: ColonyBenefit, quantity: number, resource: Resource | undefined, store: CardResource | undefined = cardResource) => {
+    switch (type) {
+    case ColonyBenefit.GAIN_RESOURCES: return `(Benefit::Stock(${index(name, RESOURCES, resource ?? '')}), ${quantity})`;
+    case ColonyBenefit.GAIN_PRODUCTION: return `(Benefit::Production(${index(name, RESOURCES, resource ?? '')}), ${quantity})`;
+    case ColonyBenefit.ADD_RESOURCES_TO_CARD: return `(Benefit::Add(Store::${word(name, CARD_RESOURCES, store ?? '')}), ${quantity})`;
+    case ColonyBenefit.DRAW_CARDS: return `(Benefit::Draw, ${quantity})`;
+    case ColonyBenefit.DRAW_CARDS_AND_DISCARD_ONE: return '(Benefit::DrawAndDiscard, 1)';
+    case ColonyBenefit.PLACE_OCEAN_TILE: return '(Benefit::Ocean, 1)';
+    default: return fail(name, type);
+    }
+  };
+  const places = trade.quantity.map((quantity, at) => benefit(trade.type, quantity, Array.isArray(trade.resource) ? trade.resource[at] : trade.resource));
+  if (isActive !== (cardResource === undefined) || !['yes', 'ask'].includes(shouldIncreaseTrack)) {
+    fail(name, metadata);
+  }
+  return `    Printed { name: ${JSON.stringify(name)}, build: [${build.quantity.map((quantity) => benefit(build.type, quantity, build.resource)).join(', ')}], ` +
+    `trade: [${places.join(', ')}], owner: ${benefit(colony.type, colony.quantity, colony.resource)}, ` +
+    `sleeps: ${cardResource === undefined ? 'None' : `Some(Store::${word(name, CARD_RESOURCES, cardResource)})`}, asks: ${shouldIncreaseTrack === 'ask'} },`;
 }
 
 const rows = [...names, ...REBALANCED_CARDS.map((card) => card.name)];
@@ -364,7 +406,14 @@ pub const TOURNAMENT_CORPORATIONS: usize = ${tournament.length};
 pub const OTHER_SHUFFLED: usize = ${preludes.length + cards.getCeoCards().length + (preludes.includes('By-Election') && preludes.includes('The New Space Race') ? 1 : 0)};
 /// Kinds of tags on the cards of the decks, without wild and event tags.
 pub const TAGS_IN_GAME: i16 = ${tagsInGame};
-pub const STANDARD_PROJECTS: [(Project, u8); 5] = [${standardProjects()}];
+pub const STANDARD_PROJECTS: [(Project, u8); 5] = [${standardProjects(false)}];
+/// Those of games with Colonies.
+pub const WITH_COLONIES: [(Project, u8); 6] = [${standardProjects(true)}];
+
+/// The colony tiles in the order in which the game deals them.
+pub static COLONIES: [Printed; ${BASE_COLONIES_TILES.length}] = [
+${BASE_COLONIES_TILES.map(colonyTile).join('\n')}
+];
 
 /// The number of each card, the same for a printed card and its changed copies.
 pub mod card {
@@ -438,7 +487,7 @@ ${bonuses.join('\n')}
 
 /** What a player has to do for the milestones and awards of the boards, and for those that can come up at random without goals of fans. */
 const goals: typeof coded = {};
-const [milestones, awards] = getCandidates({...options(false), modularMA: true});
+const [milestones, awards] = getCandidates({...options(false, BoardName.THARSIS, true), modularMA: true});
 for (const name of new Set([...BOARDS.flatMap((board) => milestoneManifest.boards[board]), ...milestones])) {
   const one = milestoneManifest.createOrThrow(name);
   const {canClaim, ...others} = methodsOf(one);

@@ -2,23 +2,28 @@
 //!
 //! The game's code keeps functions for later. Here everything that waits is a small value that says what to do.
 
+use crate::colonies::Tiles;
 use crate::def::*;
 use crate::state::*;
 
 /// When a job runs, lower first, then in the order they came. The game's `Priority`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
 pub enum Priority {
+    Superpower,
     Cost,
     BeforeOpponentTrigger,
     OpponentTrigger,
     OlympusConference,
     DrawCards,
+    BuildColony,
+    RaiseMarker,
     PlaceOcean,
     Default,
     DiscardAndDraw,
     AttackOpponent,
     Gain,
     Lose,
+    LowerMarker,
     DiscardCards,
     RoboticWorkforce,
     BackOfTheLine,
@@ -87,6 +92,10 @@ pub enum Then {
     BonusTemperature,
     /// Other tiles of `Act::Tiles`.
     Tiles(u8, Step),
+    /// The colony on Terra Cimmeria.
+    BonusColony,
+    /// The trade with this colony tile is paid.
+    Trade(u8),
 }
 
 /// Up to four cards from the deck.
@@ -214,6 +223,28 @@ pub enum Act {
     DiscardCards {
         count: u8,
     },
+    /// Draws cards into the hand.
+    DrawAll {
+        count: u8,
+    },
+    DrawAndDiscard,
+    /// A colony on a tile that the player chooses, if there is one.
+    BuildColony {
+        /// Also where the player has one already.
+        again: bool,
+    },
+    /// Asks how far to raise the marker of a colony tile before a trade.
+    RaiseMarker {
+        tile: u8,
+        steps: u8,
+    },
+    /// The bonuses of all who have a colony on the tile. `Game::go_on` does it, because several players can be asked.
+    OwnersBonus {
+        tile: u8,
+    },
+    LowerMarker {
+        tile: u8,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -240,6 +271,12 @@ pub enum Cont {
     /// All jobs of this player, not those of others.
     ResearchDone(u8),
     FinalGreenery(u8),
+    /// So many bonuses of a colony tile are left for this player. `Colonies::then` waits until all owners have theirs.
+    Bonuses {
+        player: u8,
+        tile: u8,
+        left: u8,
+    },
 }
 
 /// What a player is asked. Everything but `Question` follows from the state.
@@ -297,6 +334,8 @@ pub enum Ask {
     Pay,
     /// One of `choices`.
     Options,
+    /// One of the colony tiles in `spaces`, by their numbers.
+    Colony,
 }
 
 /// What to do with the answer.
@@ -319,6 +358,9 @@ pub enum Reaction {
     Choose(Drawn, bool),
     Research(Drawn),
     DiscardCards,
+    BuildColony,
+    /// The tag of the choice is the number of steps.
+    RaiseMarker(u8),
 }
 
 /// Sabotage has the most: three resources of each opponent, or none.
@@ -360,6 +402,10 @@ impl Question {
             return Err(Refused::NoSpace);
         }
         Ok(Question { ask: Ask::Space, spaces, reaction, ..Question::NONE })
+    }
+
+    pub fn colony(tiles: Tiles, reaction: Reaction) -> Question {
+        Question { ask: Ask::Colony, spaces: tiles as Spaces, reaction, ..Question::NONE }
     }
 
     pub fn cards(cards: CardSet, least: usize, most: usize, reaction: Reaction) -> Question {
@@ -437,8 +483,10 @@ pub enum Answer {
     /// By the place on the board.
     Milestone(u8),
     Award(u8),
-    /// By the place in `data::STANDARD_PROJECTS`.
+    /// By the place in `Setup::projects`.
     Project(u8, Payment),
+    /// The place in `Fee::ALL` and the number of the colony tile.
+    Trade(u8, u8),
     Sell(CardSet),
     EndTurn,
     // Also `Waiting::FirstAction`
@@ -450,6 +498,8 @@ pub enum Answer {
     Amount(u16),
     Player(u8),
     Pay(Payment),
+    /// A colony tile by its number.
+    Colony(u8),
     /// By its place in `Question::choices`, with the card, player or space that it needs.
     Option(u8, u16),
     // `Waiting::FinalGreenery` has `Space` and this
@@ -463,7 +513,7 @@ pub struct Reply {
     pub tag: u8,
     pub card: Card,
     pub player: u8,
-    /// Also the space where a tile was placed. 255: none was.
+    /// Also the space where a tile was placed, or the number of a colony tile. 255: none was.
     pub space: u8,
     pub amount: u16,
     pub cards: CardSet,
@@ -549,7 +599,10 @@ impl Act {
                     Priority::AttackOpponent
                 }
             }
-            Act::Draw { .. } | Act::Choose { .. } => Priority::DrawCards,
+            Act::Draw { .. } | Act::Choose { .. } | Act::DrawAll { .. } => Priority::DrawCards,
+            Act::BuildColony { .. } => Priority::BuildColony,
+            Act::RaiseMarker { .. } => Priority::RaiseMarker,
+            Act::LowerMarker { .. } => Priority::LowerMarker,
             Act::DiscardCards { .. } => Priority::DiscardCards,
             Act::Ask(_)
             | Act::Go(_)
@@ -558,6 +611,8 @@ impl Act {
             | Act::Greenery { .. }
             | Act::Tile { .. }
             | Act::Tiles { .. }
+            | Act::DrawAndDiscard
+            | Act::OwnersBonus { .. }
             | Act::AddHere { .. } => Priority::Default,
         }
     }

@@ -51,7 +51,7 @@ export class BotTurn {
     const question = this.words.question(this.player, input);
     const cards = this.look(input);
     // The same question again, maybe after an answer of somebody else
-    this.steps = BotWords.isWhole(question) ? [] : this.steps.filter((step) => step.answer !== undefined);
+    this.steps = BotWords.isWhole(question) || BotWords.isAside(this.player) ? [] : this.steps.filter((step) => step.answer !== undefined);
     const before = this.steps[this.steps.length - 1];
     const drawn = before === undefined ? [] : ['drawn ' + this.words.ids(this.drawn(before, cards))];
     this.steps.push({cards, isOwnTurn: this.isOwnTurn(), question, lines: [...drawn, 'state ' + this.words.state(this.player), 'ask ' + question]});

@@ -1,5 +1,6 @@
 //! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
 
+use crate::colonies::Colonies;
 use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, ROWS};
 use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
@@ -216,6 +217,8 @@ pub struct Setup {
     pub initial_draft: bool,
     /// How many corporations each player chooses from, unless it is a tournament game.
     pub corporations: u8,
+    /// With the expansion Colonies.
+    pub colonies: bool,
     pub goals: GoalSet,
 }
 
@@ -285,6 +288,8 @@ pub struct Game {
     pub on_card: [u8; CARDS],
 
     pub players: [Player; PLAYERS],
+    /// Without a place in the program that has no Colonies. See `Game::colonies`.
+    pub(crate) colonies: [Colonies; HAS_COLONIES as usize],
 
     /// Corporations to choose from, see `offered_to`.
     pub offered: [Card; PRINTED_CORPORATIONS],
@@ -308,13 +313,14 @@ pub struct Barred {
     pub cards: CardSet,
     /// Cards whose action isn't used.
     pub actions: CardSet,
-    /// Bits by the place in `data::STANDARD_PROJECTS`.
+    /// Bits by the place in `Setup::projects`.
     pub projects: u8,
     /// Bits by the place in `Setup::goals`.
     pub milestones: u8,
     pub awards: u8,
     pub greenery: bool,
     pub heat: bool,
+    pub trade: bool,
 }
 
 impl Player {
@@ -384,6 +390,7 @@ impl Game {
             zone_len: [0; ZONES],
             on_card: [0; CARDS],
             players: [Player::NEW; PLAYERS],
+            colonies: [Colonies::NONE; HAS_COLONIES as usize],
             offered: [Card::NONE; PRINTED_CORPORATIONS],
             waiting: [Waiting::No; PLAYERS],
             cont: [Cont::Nothing; PLAYERS],

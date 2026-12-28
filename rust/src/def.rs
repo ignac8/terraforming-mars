@@ -64,6 +64,7 @@ pub enum Store {
     Animal,
     Science,
     Fighter,
+    Floater,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -363,6 +364,43 @@ pub enum Project {
     Aquifer,
     Greenery,
     City,
+    Colony,
+}
+
+/// What a colony tile gives, some number of it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Benefit {
+    Stock(usize),
+    Production(usize),
+    /// Resources to a card that collects them.
+    Add(Store),
+    Draw,
+    /// Draws one card and then discards one.
+    DrawAndDiscard,
+    Ocean,
+}
+
+/// A colony tile as printed.
+#[derive(Debug)]
+pub struct Printed {
+    pub name: &'static str,
+    /// For the first, second and third colony on it.
+    pub build: [(Benefit, u8); Printed::MOST],
+    /// For a trade, by the place of the marker.
+    pub trade: [(Benefit, u8); Printed::HIGHEST as usize + 1],
+    /// For each colony there when somebody trades.
+    pub owner: (Benefit, u8),
+    /// It sleeps until somebody plays a card that collects this.
+    pub sleeps: Option<Store>,
+    /// Whether a player who can raise the marker before a trade is asked, because the trade then gives something else.
+    pub asks: bool,
+}
+
+impl Printed {
+    /// Colonies on one tile.
+    pub const MOST: usize = 3;
+    /// The last place of the marker.
+    pub const HIGHEST: u8 = 6;
 }
 
 /// An enum that also knows the names of its values. The site tells goals by these names.
@@ -405,6 +443,7 @@ named! {
     Traveller Landscaper Highlander Promoter Blacksmith
     Electrician Founder Mogul AZoologist Forecaster
     Administrator Biologist Collector Manufacturer Visionary
+    Constructor
 }
 
 /// The most milestones and the most awards of a game. It is 5 of each, and one more with Venus. Only three of each can be claimed and funded.
@@ -473,6 +512,9 @@ pub const fn for_spaces<T: Copy, const COUNT: usize>(rows: [T; COUNT], none: T) 
     }
     all
 }
+
+/// Whether this program plays games with Colonies, which need more room.
+pub const HAS_COLONIES: bool = cfg!(feature = "big-map");
 
 /// A global parameter, by its place in `Game::levels`, `Board::max`, `Board::track` and `Player::steps`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -548,6 +590,8 @@ pub struct Board {
     /// Spaces where placing a tile costs `cost` M€ because of the ocean or the step of temperature that comes with it.
     pub costly: Spaces,
     pub cost: u8,
+    /// The space that comes with a colony, in games with Colonies. It costs `Board::COLONY_COST` M€.
+    pub colony: Option<u8>,
     pub bonus: [[u8; bonus::COUNT]; SPACES],
     /// The neighbours of each space.
     pub next: [Spaces; SPACES],
@@ -557,4 +601,8 @@ pub struct Board {
     pub track: [&'static [(i8, TrackBonus)]; Parameter::COUNT],
     /// Those of a game without random milestones and awards.
     pub goals: GoalSet,
+}
+
+impl Board {
+    pub const COLONY_COST: u8 = 5;
 }

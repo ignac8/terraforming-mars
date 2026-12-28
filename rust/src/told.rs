@@ -7,14 +7,17 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::ahead::seat::{drawn_cards, drawn_in};
+use crate::ahead::sight::is_about_the_hand;
 use crate::ahead::{Seat, Sight};
+use crate::colonies::{Tile, Trader};
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
+use crate::random::random_answer;
 use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
-use crate::words::{Named, numbers, parse_answer};
+use crate::words::{Named, numbers, parse_answer, parse_tiles};
 
 /// A question to the seat, with what it saw at that moment.
 #[derive(Default, Debug)]
@@ -59,6 +62,13 @@ fn waiting_cards(g: &Game, p: P) -> CardSet {
 /// `Refused` in words.
 fn why<T>(what: &str, result: Result<T, Refused>) -> Result<T, String> {
     result.map_err(|refused| format!("{what}: {refused:?}"))
+}
+
+impl Step<'_> {
+    /// Who has to answer something at that moment, as bits.
+    fn asked(&self) -> Result<u8, String> {
+        self.state.split(' ').find_map(|field| field.strip_prefix("asked=")).map(flags).ok_or("nothing says who is asked".into())
+    }
 }
 
 impl<'a> Told<'a> {
@@ -153,8 +163,10 @@ impl<'a> Told<'a> {
                 (Some(mut then), Some(answer)) => {
                     then.stack(p, &step.drawn);
                     why("an answer that the site took", then.answer(p, &answer))?;
+                    then.skip_others(p)?;
                     let mut now = self.read(step, waiting_cards(&then, p))?;
                     now.wait_like(p, &then)?;
+                    now.others_wait_like(p, &then, step.asked()?)?;
                     now.barred = then.barred;
                     now
                 }
@@ -237,6 +249,10 @@ impl<'a> Told<'a> {
         }
         for tile in field("tiles")?.split(';').filter(|tile| !tile.is_empty()) {
             g.read_tile(tile).ok_or(format!("no tile: {tile}"))?;
+        }
+        if self.setup.colonies {
+            let tiles = parse_tiles(field("colonies")?).ok_or("no colony tiles")?;
+            *g.colonies_mut().ok_or("no room for colonies")? = tiles;
         }
         // Whom others wait for
         match g.phase {
@@ -425,6 +441,10 @@ impl Game {
             self.on_card[id as usize] = stored.try_into().map_err(|_| "too much on a card")?;
         }
         self.players[p] = player;
+        if let Some(colonies) = self.colonies_mut() {
+            let [fleets, used, offset, discount] = exact(numbers(field("trading")?))?.map(|number: i16| number as u8);
+            colonies.traders[p] = Trader { fleets, used, offset, discount };
+        }
         Ok(())
     }
 
@@ -453,6 +473,7 @@ impl Game {
             "first" => Waiting::FirstAction,
             "menu" => Waiting::Menu,
             "last" => Waiting::FinalGreenery,
+            "cards" if self.phase == Phase::Action && self.active as P != p => return self.wait_for_bonus(p, step),
             _ => return Err("a question in the middle of an effect without what came before".into()),
         };
         self.cont[p] = if matches!(kind, "first" | "menu") { Cont::ActionDone(p as u8) } else { Cont::Nothing };
@@ -476,9 +497,76 @@ impl Game {
     /// Takes over what waits for this player from the same game played from the last question on.
     fn wait_like(&mut self, p: P, then: &Game) -> Result<(), String> {
         let Waiting::Question(place) = then.waiting[p] else { return Err(format!("no question in the middle, but {:?}", then.waiting[p])) };
-        self.waiting[p] = Waiting::Question(why("questions", self.keep_question(then.questions[place as usize]))?);
+        let mut question = then.questions[place as usize];
+        if self.setup.colonies && is_about_the_hand(&question.reaction) {
+            // Others may have drawn cards too, before or after
+            question.cards = self.cards(Zone::Hand, p).collect();
+        }
+        self.waiting[p] = Waiting::Question(why("questions", self.keep_question(question))?);
         self.cont[p] = then.cont[p];
         why("jobs", self.take_jobs(p, then))
+    }
+
+    /// Another player trades with a colony tile, and this one gets a bonus for a colony there: resources for a card, or a card for a discarded one.
+    ///
+    /// The seat sees the tile and who else still chooses, and it can work out what they are asked. How many more bonuses somebody gets isn't told:
+    /// here it is the last one.
+    fn wait_for_bonus(&mut self, p: P, step: &Step) -> Result<(), String> {
+        let first = step.offer.first().ok_or("nothing to choose from")?;
+        let active = self.active;
+        let turn = Cont::ActionDone(active);
+        if self.holds(Zone::Hand, p, *first) {
+            let question = Question::cards(self.cards(Zone::Hand, p).collect(), 1, 1, Reaction::DiscardCards);
+            self.waiting[p] = Waiting::Question(why("questions", self.keep_question(question))?);
+            self.cont[p] = turn;
+            return Ok(());
+        }
+        let gives = |tile: &&Tile| matches!(tile.printed().owner.0, Benefit::Add(store) if self.def(*first).store == Some(store));
+        let fits = |tile: &&Tile| tile.visitor == Some(active) && tile.colonies_of(p) > 0 && gives(tile);
+        let tile = *self.colony_tiles().iter().find(fits).ok_or("a question that no colony asks")?;
+        let (Benefit::Add(store), count) = tile.printed().owner else { return Err("no resources".into()) };
+        self.colonies_mut().ok_or("no colonies")?.then = turn;
+        for q in bits(step.asked()?) {
+            let question = Question::cards(self.cards_to_add(q as P, Some(store), 0), 1, 1, Reaction::AddTo(count));
+            self.waiting[q as usize] = Waiting::Question(why("questions", self.keep_question(question))?);
+            self.cont[q as usize] = Cont::Bonuses { player: q, tile: tile.number, left: 0 };
+        }
+        why("the marker", self.defer(active as P, Act::LowerMarker { tile: tile.number }))
+    }
+
+    /// In the turn of this player: gives answers for the others until this one is asked again. What they really chose is in the next state.
+    fn skip_others(&mut self, p: P) -> Result<(), String> {
+        let mut rng = Rng::Mulberry(0);
+        while self.phase == Phase::Action && self.waiting[p] == Waiting::No {
+            let Some(other) = self.others(p).find(|&other| self.waiting[other] != Waiting::No) else { break };
+            let answer = random_answer(self, other, &mut rng);
+            why("an answer of another player", self.answer(other, &answer))?;
+        }
+        Ok(())
+    }
+
+    /// Takes over what others are asked at the same time as this player, if they haven't answered yet.
+    fn others_wait_like(&mut self, p: P, then: &Game, asked: u8) -> Result<(), String> {
+        if self.phase != Phase::Action {
+            return Ok(());
+        }
+        for other in self.others(p).filter(|&other| asked >> other & 1 == 1) {
+            let Waiting::Question(place) = then.waiting[other] else { return Err(format!("player {other} is asked something else")) };
+            self.waiting[other] = Waiting::Question(why("questions", self.keep_question(then.questions[place as usize]))?);
+            self.cont[other] = then.cont[other];
+            if let Cont::Bonuses { player, tile, left } = then.cont[other]
+                && let (Benefit::Add(store), count) = COLONIES[tile as usize].owner
+            {
+                // Some may have come since then: they lie on cards for everybody to see
+                let stored = |g: &Game| g.cards_to_add(other, Some(store), 0).iter().map(|card| g.stored(other, card) as u16).sum::<u16>();
+                let come = stored(self).saturating_sub(stored(then)) / count as u16;
+                self.cont[other] = Cont::Bonuses { player, tile, left: left.saturating_sub(come as u8) };
+            }
+        }
+        if let (Some(ours), Some(theirs)) = (self.colonies_mut(), then.colonies()) {
+            ours.then = theirs.then;
+        }
+        Ok(())
     }
 
     /// Jobs of this player, or all in a turn: other cards in play react to it too.
@@ -617,6 +705,7 @@ impl Game {
                 "award" => barred.awards = places(),
                 "greenery" => barred.greenery = true,
                 "heat" => barred.heat = true,
+                "trade" => barred.trade = true,
                 _ => return Err(format!("question: {}", difference(site, ours))),
             }
             if !matches!(name, "play" | "action") {

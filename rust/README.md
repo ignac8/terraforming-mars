@@ -71,6 +71,22 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 What the bot thinks a goal is worth was learned with the maps Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned
 about them yet.
 
+## Colonies
+
+The rules of the colony tiles are in `src/colonies.rs`, for a game with `colonies=1`. The cards of that expansion aren't here yet. Only the program
+with the feature `big-map` has room for the tiles, so the usual one refuses such a game, and the form for a new game doesn't offer bots there.
+To prove the rules, build that program and play on any map:
+
+```bash
+cd rust && cargo build --release --package tm-wasm --features tm/big-map --target wasm32-unknown-unknown
+npm run bot:prove '{"first": 0, "last": 60, "colonies": true}'
+```
+
+- A tile goes by its number in `data::COLONIES`, which is its place in the list that the game deals from.
+- When several players have a colony where somebody trades, all choose at the same time, and the turn goes on after the last one: `Cont::Bonuses`.
+  A seat that is asked there isn't told how many more bonuses the others get, so while thinking ahead it takes this one to be the last.
+- What a trade and a colony are worth to the bot is a first guess, in `src/bot/colonies.rs`.
+
 ## What is where
 
 | | |
@@ -78,6 +94,7 @@ about them yet.
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/aims.rs` | what milestones and awards count, for the rules and for the bot |
+| `src/colonies.rs` | colony tiles, trade fleets and trades |
 | `src/cards` | effects of cards that are code |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
 | `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |

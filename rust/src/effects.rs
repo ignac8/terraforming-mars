@@ -3,7 +3,7 @@
 use crate::cards::{Asks, code, listeners};
 use crate::def::*;
 use crate::jobs::*;
-use crate::rules::CARD_COST;
+use crate::rules::{Budget, CARD_COST};
 use crate::state::*;
 
 impl Game {
@@ -130,7 +130,7 @@ impl Game {
                 self.raise_rating(p, 1);
                 Ok(())
             }
-            (TrackBonus::Colony, Cause::Player(_)) => Err(Refused::Broken("no colonies in these rules")),
+            (TrackBonus::Colony, Cause::Player(_)) => Err(Refused::Broken("no map with this track in these rules")),
         }
     }
 
@@ -199,6 +199,9 @@ impl Game {
         if bonus[bonus::TEMPERATURE] > 0 && self.steps_left(Parameter::Temperature) > 0 {
             self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusTemperature })?;
         }
+        if self.colony_space() == Some(space) {
+            self.defer(p, Act::Pay { amount: Board::COLONY_COST, steel: false, titanium: false, then: Then::BonusColony })?;
+        }
         Ok(())
     }
 
@@ -226,6 +229,7 @@ impl Game {
         self.players[p].last_played = card;
         self.on_card[card.0 as usize] = 0;
         self.add_stock(p, HEAT, -(def.reserved_heat as i16));
+        self.wake_tiles(def.store);
         if def.behavior.is_some() {
             self.execute(p, Part::of(card, Which::Play))?;
         }
@@ -240,6 +244,12 @@ impl Game {
 
     /// Counts a card that was just put on the table and tells the others about it.
     pub(crate) fn now_on_table(&mut self, p: P, card: Card) -> Done {
+        self.count_card(p, card);
+        self.tell_card_played(p, card)
+    }
+
+    /// Counts a card that was just put on the table.
+    pub(crate) fn count_card(&mut self, p: P, card: Card) {
         let def = self.def(card);
         let player = &mut self.players[p];
         player.played.add(card);
@@ -250,7 +260,6 @@ impl Game {
                 *count += more;
             }
         }
-        self.tell_card_played(p, card)
     }
 
     /// The player's own cards react first, then everybody's.
@@ -283,6 +292,7 @@ impl Game {
             Project::PowerPlant => self.add_production(p, ENERGY, 1),
             Project::Asteroid => self.change_level(Cause::Player(p), Parameter::Temperature, 1),
             Project::Aquifer => self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing }),
+            Project::Colony => self.defer(p, Act::BuildColony { again: false }),
             Project::Greenery => self.defer(p, Act::Greenery { on: Place::Greenery, bonuses: true, then: Then::Nothing }),
             Project::City => {
                 self.defer(p, Act::City { on: On::Place(Place::City), bonuses: true, then: Then::Nothing })?;
@@ -429,6 +439,8 @@ impl Game {
             Then::BonusOcean => self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing }),
             Then::BonusTemperature => self.change_level(Cause::Player(p), Parameter::Temperature, 1),
             Then::Tiles(left, step) => self.defer(p, Act::Tiles { left, then: step }),
+            Then::BonusColony => self.defer(p, Act::BuildColony { again: false }),
+            Then::Trade(tile) => self.trade(p, tile),
         }
     }
 
@@ -503,6 +515,7 @@ impl Game {
             Act::AddTo { store, count, min } => {
                 let cards = self.cards_to_add(p, store, min);
                 match cards.len() {
+                    _ if count == 0 => {}
                     0 => {}
                     1 => cards.iter().for_each(|card| self.add_to_card(p, card, count)),
                     _ => return Ok(Some(Question::cards(cards, 1, 1, Reaction::AddTo(count)))),
@@ -586,6 +599,18 @@ impl Game {
                 }
                 self.discard_from_hand(p, |_| true);
             }
+            Act::DrawAll { count } => self.draw_cards(p, count as usize),
+            Act::DrawAndDiscard => {
+                self.draw_cards(p, 1);
+                self.later(p, Priority::Superpower, Act::DiscardCards { count: 1 })?;
+            }
+            Act::BuildColony { again } => match self.tiles_to_build(p, again, &Budget::default()) {
+                0 => {}
+                tiles => return Ok(Some(Question::colony(tiles, Reaction::BuildColony))),
+            },
+            Act::RaiseMarker { tile, steps } => return Ok(Some(Game::ask_to_raise(steps, tile))),
+            Act::OwnersBonus { .. } => return Err(Refused::Broken("bonuses of owners outside the course of the game")),
+            Act::LowerMarker { tile } => self.lower_marker(tile)?,
         }
         Ok(None)
     }
@@ -683,6 +708,8 @@ impl Game {
                 self.discard_from_hand(p, |card| reply.cards.has(card));
                 Ok(())
             }
+            Reaction::BuildColony => self.build_colony(p, reply.space),
+            Reaction::RaiseMarker(tile) => self.raise_marker(p, tile, reply.tag),
         }
     }
 
