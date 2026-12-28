@@ -12,6 +12,7 @@ import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
+import {SelectResource} from '@/server/inputs/SelectResource';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {BoardName} from '@/common/boards/BoardName';
@@ -31,6 +32,8 @@ import {BotRules} from './BotRules';
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 const COLONIES = ['c01', 'c02'];
+/** Whose cards the Rust bot knows besides those of the base game and Corporate Era, in the order of its bits. */
+const MODULES = ['prelude', 'prelude2', 'promo'] as const;
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
@@ -142,12 +145,14 @@ export class BotWords {
   /** The rules of the game and whose seat it is. */
   public setup(player: IPlayer): string {
     const {game} = player;
-    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, expansions, bannedCards} = game.gameOptions;
+    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, startingPreludes, preludeDraftVariant, expansions, bannedCards} = game.gameOptions;
     const {players} = game;
     const bots = players.map((one) => flag(one.isBot)).join('');
     const rules = [players.length, BOARDS.indexOf(boardName), cardRebalance, flag(expansions.tournament), flag(draftVariant), flag(initialDraftVariant),
       // In a tournament all choose from the same ones, whatever the option says
-      expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations];
+      expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations,
+      sum(MODULES.map((module, i) => expansions[module] ? 1 << i : 0)),
+      expansions.prelude ? startingPreludes ?? 0 : 0, flag(expansions.prelude && preludeDraftVariant === true)];
     return `${rules.join(' ')} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
   }
 
@@ -187,6 +192,8 @@ export class BotWords {
       `awards=${game.fundedAwards.map((one) => `${game.awards.findIndex((award) => award.name === one.award.name)}:${seat(one.player)}`)}`,
       `deck=${Math.max(0, deck)}`,
       `discards=${Math.max(0, discards)}`,
+      ...game.gameOptions.expansions.prelude ? [`preludes=${game.preludeDeck.drawPile.length}`] : [],
+      ...game.gameOptions.expansions.tournament ? [] : [`corporations=${game.corporationDeck.drawPile.length}`],
       `tiles=${tiles.join(';')}`,
       ...players.flatMap((one, p) => this.seat(one, player, countHidden).map((field) => `${p}.${field}`)),
     ].join(' ');
@@ -201,6 +208,11 @@ export class BotWords {
     return input !== undefined && input.optional !== true;
   }
 
+  /** Whether the players draft their preludes. */
+  private static draftsPreludes(game: IGame): boolean {
+    return game.phase === Phase.INITIALDRAFTING && game.gameOptions.expansions.prelude && game.initialDraftIteration === 3;
+  }
+
   /** `countHidden`: how many of so many hidden project cards the Rust bot has. */
   private seat(one: IPlayer, viewer: IPlayer, countHidden: (count: number) => number): Array<string> {
     const {game} = one;
@@ -209,9 +221,13 @@ export class BotWords {
     const corporation = one.playedCards.corporations()[0];
     const table = one.playedCards.asArray().filter((card) => card !== corporation && this.knows(card));
     const choosing = game.generation === 1 && game.phase === Phase.RESEARCH && corporation === undefined;
+    // The picks of a draft of preludes lie where the project cards of the draft before it were
+    const draftsPreludes = BotWords.draftsPreludes(game);
+    const preludes = draftsPreludes ? one.draftedCards : (corporation ?? one.pickedCorporationCard) === undefined ? one.dealtPreludeCards : one.preludeCardsInHand;
     // Bots tell each other which corporation they have picked, so that they pick different ones. People keep it to themselves.
     const picked = own || one.isBot ? one.pickedCorporationCard : undefined;
     const pile = (cards: ReadonlyArray<Named>) => own ? this.ids(cards) : `#${countHidden(cards.length)}`;
+    const open = (cards: ReadonlyArray<Named>) => own ? this.ids(cards) : `#${cards.length}`;
     const units = (amount: (unit: Resource) => number) => ALL_RESOURCES.map(amount).join(',');
     return [
       `stock=${units((unit) => unit === Resource.MEGACREDITS && before !== undefined ? before.megacredits : one.stock[unit])}`,
@@ -228,8 +244,9 @@ export class BotWords {
       `actions=${one.actionsTakenThisRound},${one.pendingInitialActions.length}`,
       `hand=${before === undefined ? pile(one.cardsInHand) : `#${countHidden(before.cards)}`}`,
       `table=${table.map((card) => this.played(card)).join(',')}`,
-      `drafted=${pile(choosing && one.pickedCorporationCard === undefined ? one.dealtProjectCards : one.draftedCards)}`,
-      `pack=${pile(one.draftHand)}`,
+      `drafted=${pile(draftsPreludes || choosing && one.pickedCorporationCard === undefined ? one.dealtProjectCards : one.draftedCards)}`,
+      `pack=${draftsPreludes ? open(one.draftHand) : pile(one.draftHand)}`,
+      `preludes=${open(preludes)}`,
       `points=${this.points(one)}`,
     ];
   }
@@ -245,9 +262,10 @@ export class BotWords {
   public question(player: IPlayer, input: PlayerInput): string {
     const {game} = player;
     if (input instanceof SelectInitialCards) {
-      const {corp, project} = BotWords.dealt(input);
+      const {corp, project, prelude} = BotWords.dealt(input);
       const corporations = this.corporations(corp.cards);
-      return `start ${BotWords.sorted(corporations)} ${this.sortedIds(project.cards)} offer ${corporations}`;
+      const cards = [project, ...prelude === undefined ? [] : [prelude]].map((one) => this.sortedIds(one.cards)).join(' ');
+      return `start ${BotWords.sorted(corporations)} ${cards} offer ${corporations}`;
     }
     if (input instanceof SelectCard) {
       return `${this.cards(BotWords.kindOfCards(game, input), input)} offer ${this.ids(BotWords.enabled(input))}`;
@@ -256,15 +274,23 @@ export class BotWords {
   }
 
   /** What kind of question about cards this is. */
-  public static kindOfCards(game: IGame, input: SelectCard<ICard>): 'again' | 'draft' | 'buy' | 'cards' {
+  public static kindOfCards(game: IGame, input: SelectCard<ICard>): 'again' | 'draft' | 'buy' | 'prelude' | 'cards' {
     return input.optional ? 'again' :
-      game.phase === Phase.DRAFTING || game.phase === Phase.INITIALDRAFTING ? 'draft' :
-        game.phase === Phase.RESEARCH && game.generation > 1 ? 'buy' : 'cards';
+      BotWords.isPrelude(game, input) ? 'prelude' :
+        game.phase === Phase.DRAFTING || game.phase === Phase.INITIALDRAFTING ? 'draft' :
+          game.phase === Phase.RESEARCH && game.generation > 1 ? 'buy' : 'cards';
   }
 
   /** Whether these are the words of a question that the state alone explains, not one in the middle of an effect. */
   public static isWhole(question: string): boolean {
-    return /^(start|draft|again|buy|menu|first|last)\b/.test(question);
+    return /^(start|draft|again|buy|prelude|menu|first|last)\b/.test(question);
+  }
+
+  /** Whether this asks for the next of the preludes that a player starts with. The same question is also asked about preludes that a card draws. */
+  private static isPrelude(game: IGame, input: SelectCard<ICard>): boolean {
+    const {preludeCardsInHand} = game.activePlayer;
+    return game.phase === Phase.PRELUDES && titleOf(input) === 'Select prelude card to play' &&
+      input.cards.length === preludeCardsInHand.length && input.cards.every((card, i) => card === preludeCardsInHand[i]);
   }
 
   public static isMenu(input: PlayerInput): input is OrOptions {
@@ -283,8 +309,9 @@ export class BotWords {
     return input.cards.filter((_card, i) => input.config.enabled?.[i] !== false);
   }
 
-  private static dealt(input: SelectInitialCards): {corp: SelectCard<ICard>, project: SelectCard<ICard>} {
-    return {corp: cast(input.inputs.corp, SelectCard), project: cast(input.inputs.project, SelectCard)};
+  private static dealt(input: SelectInitialCards): {corp: SelectCard<ICard>, project: SelectCard<ICard>, prelude: SelectCard<ICard> | undefined} {
+    const {corp, project, prelude} = input.inputs;
+    return {corp: cast(corp, SelectCard), project: cast(project, SelectCard), prelude: prelude === undefined ? undefined : cast(prelude, SelectCard)};
   }
 
   private cards(kind: string, input: SelectCard<ICard>): string {
@@ -304,6 +331,9 @@ export class BotWords {
     }
     if (input instanceof SelectOption) {
       return 'or(o)';
+    }
+    if (input instanceof SelectResource) {
+      return `or(${input.include.map(() => 'o').join('|')})`;
     }
     if (input instanceof SelectCard) {
       return this.cards('cards', input);
@@ -404,8 +434,14 @@ export class BotWords {
     const [kind, ...rest] = answer.split(' ');
     const numbers = rest.join(',').split(',').filter((text) => text !== '').map(Number);
     if (input instanceof SelectInitialCards) {
-      const {corp, project} = BotWords.dealt(input);
-      return {type: 'initialCards', responses: [this.chosen(corp, numbers.slice(0, 1)), this.chosen(project, numbers.slice(1))]};
+      const {corp, project, prelude} = BotWords.dealt(input);
+      const [corporation, ...cards] = numbers;
+      const isPrelude = (number: number) => prelude !== undefined && prelude.cards.some((card) => this.hasNumber(card, number));
+      return {type: 'initialCards', responses: [
+        this.chosen(corp, [corporation]),
+        ...prelude === undefined ? [] : [this.chosen(prelude, cards.filter(isPrelude))],
+        this.chosen(project, cards.filter((number) => !isPrelude(number))),
+      ]};
     }
     if (BotWords.isMenu(input)) {
       const index = input.options.findIndex((option) => BotWords.entryOf(option) === kind);
@@ -460,6 +496,9 @@ export class BotWords {
     }
     if (input instanceof SelectPlayer) {
       return {type: 'player', player: game.players[number].color};
+    }
+    if (input instanceof SelectResource) {
+      return {type: 'resource', resource: input.include[number]};
     }
     return input instanceof SelectOption ? {type: 'option'} : unknown(input);
   }

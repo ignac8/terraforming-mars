@@ -1,5 +1,6 @@
 import {IPlayer} from '@/server/IPlayer';
 import {PlayerInput} from '@/server/PlayerInput';
+import {ICard} from '@/server/cards/ICard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {Phase} from '@/common/Phase';
@@ -11,7 +12,9 @@ type Cards = {
   discardPile: ReadonlyArray<IProjectCard>,
   hand: ReadonlyArray<IProjectCard>,
   /** Those in the hand and those to choose from. */
-  own: ReadonlySet<IProjectCard>,
+  own: ReadonlySet<ICard>,
+  /** The decks of preludes and corporations, from which cards draw some to choose from. */
+  others: ReadonlyArray<{drawPile: ReadonlyArray<ICard>, discardPile: ReadonlyArray<ICard>}>,
 };
 
 /** A question with what the seat saw when it was asked. */
@@ -45,7 +48,7 @@ export class BotTurn {
     // The same question again, maybe after an answer of somebody else
     this.steps = BotWords.isWhole(question) ? [] : this.steps.filter((step) => step.answer !== undefined);
     const before = this.steps[this.steps.length - 1];
-    const drawn = before === undefined ? [] : ['drawn ' + this.words.ids(this.drawn(before, cards))];
+    const drawn = before === undefined ? [] : ['drawn ' + this.words.ids([...this.drawn(before, cards), ...this.drawnFromOthers(before, cards)])];
     this.steps.push({cards, isOwnTurn: this.isOwnTurn(), question, lines: [...drawn, 'state ' + this.words.state(this.player), 'ask ' + question]});
     return [
       'setup ' + this.words.setup(this.player),
@@ -83,12 +86,14 @@ export class BotTurn {
     const {drawPile, discardPile} = this.player.game.projectDeck;
     const offered = input instanceof SelectCard ? input.cards : [];
     const hand = [...this.player.cardsInHand];
-    return {drawPile: [...drawPile], discardPile: [...discardPile], hand, own: new Set([...hand, ...offered])};
+    const {preludeDeck, corporationDeck} = this.player.game;
+    const others = [preludeDeck, corporationDeck].map((deck) => ({drawPile: [...deck.drawPile], discardPile: [...deck.discardPile]}));
+    return {drawPile: [...drawPile], discardPile: [...discardPile], hand, own: new Set<ICard>([...hand, ...offered]), others};
   }
 
   private isOwnTurn(): boolean {
     const {game} = this.player;
-    return game.phase === Phase.ACTION && game.activePlayer === this.player;
+    return (game.phase === Phase.ACTION || game.phase === Phase.PRELUDES) && game.activePlayer === this.player;
   }
 
   /** Whether the deck has run out since `before`, so that the discard pile was shuffled. */
@@ -105,15 +110,27 @@ export class BotTurn {
   }
 
   /** Cards that this player has drawn since `before`, in that order. What others drew stays their secret. */
-  private drawn({cards: before, question, answer}: Step, now: Cards): Array<IProjectCard> {
+  private drawn({cards: before, question, answer}: Step, now: Cards): Array<ICard> {
     // In its own turn a player sees the cards that are drawn only to be discarded
     const open = this.isOwnTurn() ? now.discardPile : [];
     const seen = [...open, ...now.own].filter((card) => !before.own.has(card));
+    const discardedBefore = new Set<ICard>(before.discardPile);
     const fromTop = [...before.drawPile].reverse().filter((card) => seen.includes(card));
     // A card that the player has just discarded comes back if the deck ran out
     const discarded = BotTurn.named(question, answer ?? '');
     const again = before.hand.filter((card) => now.hand.includes(card) && discarded.includes(this.words.ids([card])));
     // Then nobody knows the order any more
-    return this.isShuffled(before) ? [...fromTop, ...seen.filter((card) => before.discardPile.includes(card)), ...again] : [...fromTop, ...again];
+    return this.isShuffled(before) ? [...fromTop, ...seen.filter((card) => discardedBefore.has(card)), ...again] : [...fromTop, ...again];
+  }
+
+  /** The same of preludes and corporations. The player sees all that come up in the own turn. */
+  private drawnFromOthers({cards: before}: Step, now: Cards): Array<ICard> {
+    return now.others.flatMap(({drawPile, discardPile}, i) => {
+      const {drawPile: drawPileBefore, discardPile: discardPileBefore} = before.others[i];
+      const left = new Set(drawPile);
+      const top = [...drawPileBefore].reverse().filter((card) => !left.has(card));
+      const again = discardPileBefore.filter((card) => !discardPile.includes(card) && !left.has(card));
+      return this.isOwnTurn() ? [...top, ...again] : [];
+    });
   }
 }

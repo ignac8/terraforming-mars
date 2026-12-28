@@ -86,8 +86,8 @@ impl Game {
         } else {
             add("deck", self.draw_pile().len().to_string());
             add("discards", self.discard_pile().len().to_string());
-            for (name, [draw, discards]) in self.small_piles() {
-                add(name, format!("{}/{}", draw.len(), discards.len()));
+            for (name, [draw, _]) in self.small_piles() {
+                add(name, draw.len().to_string());
             }
         }
         let owned = self.owned.iter().fold(0, |sum, spaces| sum | spaces);

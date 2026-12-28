@@ -292,7 +292,7 @@ impl<'a> Told<'a> {
         }
         // Of the discarded ones nothing has to be told: they are what is left
         let deck = |used: bool, name: &str| match used {
-            true => field(name)?.split('/').next().and_then(|deck| deck.parse::<u8>().ok()).ok_or(format!("no number of {name}")),
+            true => field(name)?.parse::<u8>().map_err(|_| format!("no number of {name}")),
             false => Ok(0),
         };
         let small = (deck(self.setup.preludes > 0, "preludes")?, deck(!self.setup.tournament, "corporations")?);
