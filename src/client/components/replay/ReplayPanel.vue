@@ -106,7 +106,7 @@
         :viewModel="viewModel"
         :saveId="moves[index].saveId"
         :marks="selectedUndone ? undefined : marks" />
-      <p v-else v-i18n>No computer player made this move.</p>
+      <p v-else-if="index !== undefined" v-i18n>No computer player made this move.</p>
       <button class="replay-thoughts-save" type="button" @click="saveThoughts" v-i18n>Save the thoughts of the whole game as text</button>
     </details>
 
@@ -311,7 +311,7 @@ export default defineComponent({
     selectedUndone(): boolean {
       return this.index !== undefined && this.moves[this.index]?.undone === true;
     },
-    /** The server tells what bots thought once the game has ended. */
+    /** The server tells everybody what bots thought once the game has ended, and the judge while it runs too. */
     hasThoughts(): boolean {
       return this.moves.some((move) => move.thoughts !== undefined);
     },

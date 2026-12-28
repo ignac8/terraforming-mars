@@ -1418,6 +1418,16 @@ describe('ReplayScreen', () => {
       expect(wrapper.findComponent(SpectatorHome).exists()).is.false;
     });
 
+    it('lets the judge mark bad moves only once the game has ended', async () => {
+      for (const finished of [false, true]) {
+        movesAnswer = {...judgeMoves, finished};
+        const wrapper = mountJudge();
+        expand(wrapper);
+        await flushPromises();
+        expect(panel(wrapper).props('marks') !== undefined).eq(finished);
+      }
+    });
+
     it('shows the live game as the player the judge picks, kept up to date, with no input', async () => {
       const privates = (color: 'blue' | 'red', hand: CardName): JudgePlayerModel => ({
         color,
