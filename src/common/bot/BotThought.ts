@@ -47,7 +47,7 @@ export type BotPart = typeof BOT_PARTS[number];
 /**
  * What a bot thought about one answer.
  *
- * It tells the bot's hand and plans, so nobody may get it before the game has ended.
+ * It tells the bot's hand and plans, so before the game has ended only its judge and the operator of the server may get it.
  */
 export type BotThought = {
   /**

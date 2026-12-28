@@ -5,8 +5,9 @@ import {SerializedGame} from '../../src/server/SerializedGame';
 import {clearReplayCache} from '../../src/server/replay/ReplayService';
 import {LogMessage} from '../../src/common/logs/LogMessage';
 import {LogMessageType} from '../../src/common/logs/LogMessageType';
+import {BotThought} from '../../src/common/bot/BotThought';
 import {Phase} from '../../src/common/Phase';
-import {ReplayMove} from '../../src/common/replay/ReplayModel';
+import {ReplayMove, ReplayMovesModel} from '../../src/common/replay/ReplayModel';
 import {statusCode} from '../../src/common/http/statusCode';
 import {testGame} from '../TestGame';
 import {TestPlayer} from '../TestPlayer';
@@ -402,6 +403,152 @@ describe('ApiReplayMoves', () => {
         expect(res.statusCode, query).eq(statusCode.unauthorized);
         expect(res.content).not.contains('line');
       }
+    });
+  });
+
+  describe('what bots think', () => {
+    const PASSWORD = 'secret';
+    let person: TestPlayer;
+    let bot: TestPlayer;
+    let judged: IGame;
+    let before: string;
+
+    // The bot thought of the person. The first thought is of a saved answer, the second one of an answer since the newest save.
+    async function thoughtfulGame(options: Parameters<typeof testGame>[1], finished: boolean) {
+      [judged, person, bot] = testGame(3, {judgeLink: true, playerPasswords: true, ...options});
+      bot.isBot = true;
+      judged.judgePassword = PASSWORD;
+      person.password = PASSWORD;
+      await scaffolding.ctx.gameLoader.add(judged);
+      const thought = (games: number): BotThought => ({ended: 'time', games, tried: 2, moves: [{kind: 'player', color: person.color}]});
+      const input = (games: number) => ({
+        playerId: bot.id, prompt: {type: 'player', title: ''}, response: {type: 'player', player: person.color}, stateHash: '', thought: thought(games),
+      } as const);
+      judged.gameLog.push(new LogMessage(LogMessageType.DEFAULT, 'secret line', [], bot.id));
+      const base: SerializedGame = judged.serialize();
+      const newest = {...base, inputs: [input(98765)], ...(finished ? {phase: Phase.END} : {})};
+      db.games.set(judged.id, finished ? [base, newest, newest] : [base, newest]);
+      if (finished) {
+        judged.phase = Phase.END;
+      } else {
+        judged.lastSaveId = 2;
+        judged.inputsSinceSave = [input(98766)];
+      }
+      clearReplayCache();
+      before = JSON.stringify([judged.serialize(), db.games.get(judged.id)]);
+    }
+
+    async function read(query: string) {
+      res = new MockResponse();
+      scaffolding.url = `/api/replay/moves?${query}`;
+      await scaffolding.get(ApiReplayMoves.INSTANCE, res);
+    }
+
+    function thoughts() {
+      const found: ReplayMovesModel = JSON.parse(res.content);
+      return found.status === 'available' ? found.moves.flatMap((move) => move.thoughts ?? []) : [];
+    }
+
+    const everyGame = [
+      {},
+      {undoOption: true},
+      {judgeUndo: true},
+      {undoOption: true, judgeUndo: true, incognito: true},
+    ];
+    const seats = {
+      person: () => `id=${person.id}&password=${PASSWORD}`,
+      other: () => `id=${judged.players[2].id}`,
+      bot: () => `id=${bot.id}`,
+      spectator: () => `id=${judged.spectatorId}`,
+      judge: () => `id=${judged.judgeId}`,
+    };
+
+    for (const options of everyGame) {
+      for (const [who, query] of [
+        ['the person', () => seats.person()],
+        ['the person with a wrong serverId', () => seats.person() + '&serverId=2'],
+        ['the person with an empty serverId', () => seats.person() + '&serverId='],
+        ['the person who asks for undone moves', () => seats.person() + '&undone=1'],
+        ['another player', () => seats.other()],
+        ['another player with a wrong serverId', () => seats.other() + '&serverId=2'],
+        ['the seat of a bot', () => seats.bot()],
+        ['the seat of a bot with a wrong serverId', () => seats.bot() + '&serverId=2'],
+        ['a spectator', () => seats.spectator()],
+        ['a spectator with the password of the judge', () => seats.spectator() + '&password=' + PASSWORD],
+        ['a spectator with a wrong serverId', () => seats.spectator() + '&serverId=2'],
+        ['the judge without the password', () => seats.judge()],
+        ['the judge with a wrong password', () => seats.judge() + '&password=wrong'],
+        ['the judge with a wrong serverId', () => seats.judge() + '&serverId=2'],
+        ['the judge of another game', () => 'id=j-another-id&password=' + PASSWORD],
+      ] as const) {
+        it(`are kept from ${who} while the game runs ${JSON.stringify(options)}`, async () => {
+          await thoughtfulGame(options, false);
+          await read(query());
+          expect(res.content).does.not.match(/thought|9876|secret line/);
+          expect(JSON.stringify([judged.serialize(), db.games.get(judged.id)])).eq(before);
+        });
+      }
+
+      for (const who of ['person', 'bot', 'spectator', 'judge'] as const) {
+        it(`are shown to the operator from the seat of ${who} while the game runs, which writes nothing ${JSON.stringify(options)}`, async () => {
+          await thoughtfulGame(options, false);
+          judged.judgePassword = undefined;
+          person.password = undefined;
+          before = JSON.stringify([judged.serialize(), db.games.get(judged.id)]);
+          await read(`id=${{person, bot, spectator: {id: judged.spectatorId}, judge: {id: judged.judgeId}}[who].id}&serverId=1`);
+          expect(res.statusCode).eq(statusCode.ok);
+          expect(thoughts().map(({color, thought}) => [color, thought.games])).deep.eq([[bot.color, 98765], [bot.color, 98766]]);
+          expect(JSON.stringify([judged.serialize(), db.games.get(judged.id)])).eq(before);
+        });
+      }
+
+      it(`are shown to the judge while the game runs, if it has a history for the judge ${JSON.stringify(options)}`, async () => {
+        await thoughtfulGame(options, false);
+        await read(`${seats.judge()}&password=${PASSWORD}`);
+        expect(res.statusCode).eq(statusCode.ok);
+        expect(thoughts().map(({thought}) => thought.games)).deep.eq(options.judgeUndo ? [98765, 98766] : []);
+        if (options.incognito) {
+          expect(thoughts().every(({color, thought}) => color === bot.color && thought.moves[0].color !== person.color)).is.true;
+        }
+      });
+
+      for (const [who, query, expected] of [
+        ['the person', () => seats.person(), statusCode.ok],
+        ['another player', () => seats.other(), statusCode.ok],
+        ['a spectator', () => seats.spectator(), statusCode.ok],
+        ['the judge', () => `${seats.judge()}&password=${PASSWORD}`, statusCode.ok],
+        ['the judge without the password', () => seats.judge(), statusCode.unauthorized],
+        ['the judge with a wrong serverId', () => seats.judge() + '&serverId=2', statusCode.unauthorized],
+        ['the judge of another game', () => 'id=j-another-id&password=' + PASSWORD, statusCode.notFound],
+      ] as const) {
+        it(`are ${expected === statusCode.ok ? 'shown to' : 'kept from'} ${who} once the game has ended ${JSON.stringify(options)}`, async () => {
+          await thoughtfulGame(options, true);
+          await read(query());
+          expect(res.statusCode).eq(expected);
+          expect(res.content.includes('98765')).eq(expected === statusCode.ok);
+        });
+      }
+    }
+
+    it('are kept again from everybody else when a rewind reopens a game that had ended', async () => {
+      await thoughtfulGame({undoOption: true, judgeUndo: true}, true);
+      await read(seats.person());
+      expect(thoughts()).is.not.empty;
+
+      judged.phase = Phase.ACTION;
+      for (const query of [seats.person(), seats.other(), seats.spectator()]) {
+        await read(query);
+        expect(res.content).does.not.contain('98765');
+      }
+    });
+
+    it('stay with the judge when a player reads the same moves after the judge', async () => {
+      await thoughtfulGame({undoOption: true, judgeUndo: true}, false);
+      await read(`${seats.judge()}&password=${PASSWORD}`);
+      expect(thoughts()).is.not.empty;
+      await read(seats.person());
+      expect(JSON.parse(res.content).status).eq('available');
+      expect(thoughts()).is.empty;
     });
   });
 });

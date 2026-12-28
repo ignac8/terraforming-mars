@@ -34,7 +34,7 @@ export class ApiReplayMoves extends Handler {
       if (judgeGame.judgePassword !== undefined) {
         this.checkJudgePassword(judgeGame, ctx);
       }
-      const moves = await getReplayMoves(judgeGame, judgeId, {undone});
+      const moves = await getReplayMoves(judgeGame, judgeId, {undone, operator: this.hasServerId(ctx)});
       responses.writeJson(res, maskModel(moves, incognitoMask(judgeGame, judgeId)));
       return;
     }
@@ -48,7 +48,9 @@ export class ApiReplayMoves extends Handler {
     }
     // The moves carry the viewer's private log lines, so a player needs the seat password. A running
     // game's claimed seat is checked without any exemption, and never claimed.
-    if (isPlayerId(id)) {
+    // The operator may read every seat, also that of a bot, and claims none.
+    const operator = this.hasServerId(ctx);
+    if (isPlayerId(id) && !operator) {
       // isFinished reads the newest save and getReplayMoves goes by the phase, so they differ while a
       // game that has just ended has not saved its END row. That only makes the check here the stricter.
       if (await isFinished(game)) {
@@ -57,7 +59,7 @@ export class ApiReplayMoves extends Handler {
         this.checkClaimedSeat(game.getPlayerById(id), ctx);
       }
     }
-    const moves = await getReplayMoves(game, id, {undone});
+    const moves = await getReplayMoves(game, id, {undone, operator});
     responses.writeJson(res, maskModel(moves, incognitoMask(game, id)));
   }
 }
