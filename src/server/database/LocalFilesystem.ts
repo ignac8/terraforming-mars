@@ -8,6 +8,7 @@ import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
 import {MarkedPosition, MarkedPositions} from '../replay/MarkedPosition';
+import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 const path = require('path');
@@ -19,6 +20,8 @@ export class LocalFilesystem implements IDatabase {
   private readonly completedFolder: string;
   private readonly sessionsFolder: string;
   private readonly marksFolder: string;
+  /** Not worth a file: they can always be worked out again. */
+  private readonly moveAnalyses = new Map<GameId, Array<StoredAnalysis>>();
   public static quiet: boolean = false;
 
   constructor(dbFolder: string = defaultDbFolder) {
@@ -303,6 +306,21 @@ export class LocalFilesystem implements IDatabase {
 
   getMarksWithoutPosition(): Promise<Array<MoveMark>> {
     return Promise.resolve([]);
+  }
+
+  saveMoveAnalysis(analysis: StoredAnalysis): Promise<void> {
+    const others = (this.moveAnalyses.get(analysis.gameId) ?? []).filter((one) => one.saveId !== analysis.saveId || one.color !== analysis.color);
+    this.moveAnalyses.set(analysis.gameId, [...others, structuredClone(analysis)]);
+    return Promise.resolve();
+  }
+
+  getMoveAnalyses(gameId: GameId): Promise<Array<StoredAnalysis>> {
+    return Promise.resolve([...this.moveAnalyses.get(gameId) ?? []]);
+  }
+
+  deleteMoveAnalyses(gameId: GameId): Promise<void> {
+    this.moveAnalyses.delete(gameId);
+    return Promise.resolve();
   }
 
   createSession(session: Session): Promise<void> {

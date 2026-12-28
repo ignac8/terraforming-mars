@@ -9,7 +9,7 @@ use crate::jobs::Answer;
 use crate::state::*;
 use crate::words::describe_answer;
 
-/// So many other answers are told, those that came closest.
+/// So many other answers are told, those that came closest, and those that were given in any case.
 const MOST_OTHERS: usize = 4;
 /// Deals that two answers need in common before anything is said about what they differ in.
 const ENOUGH_DEALS: f64 = 16.0;
@@ -72,7 +72,8 @@ fn tell(text: &mut String, thought: &Thought, plan: &Plan) {
     // The closest first, but those that were left out after a few deals come last: luck decides there who looks good
     let has_few = |one: &Tale| one.deals < ENOUGH_DEALS.min(deals);
     others.sort_by(|a, b| has_few(a).cmp(&has_few(b)).then(a.ahead.total_cmp(&b.ahead)));
-    for one in others.iter().take(MOST_OTHERS) {
+    let is_given = |one: &Tale| plan.given.contains(&Some(thought.tried[one.answer].answer));
+    for (_, one) in others.iter().enumerate().filter(|&(i, one)| i < MOST_OTHERS || is_given(one)) {
         let more = |fact: usize| thought.more(chosen, one.answer, fact).0;
         let more_points = (0..fact::OPPONENT).map(more).sum::<f64>();
         let _ = write!(

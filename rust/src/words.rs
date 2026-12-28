@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use crate::data::{STANDARD_PROJECTS, card};
+use crate::data::{BOARDS, EXPANSIONS, ROWS, STANDARD_PROJECTS, card};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -49,8 +49,8 @@ impl Game {
         let mut text = format!(
             "phase={phase} generation={} temperature={} oxygen={} first={} active={} passed={}",
             self.generation,
-            self.temperature,
-            self.oxygen,
+            self.level(Parameter::Temperature),
+            self.level(Parameter::Oxygen),
             self.first,
             self.active,
             seats(self.passed)
@@ -115,6 +115,7 @@ impl Game {
             add("used", ids(player.used.iter()));
             add("tags", join(&player.tags[..tag::EVENT], ","));
             add("events", player.events.to_string());
+            add("steps", join(player.steps, ","));
             add("corporation", if player.corporation == Card::NONE { "-".into() } else { played(player.corporation) });
             if let Some(seat) = seat {
                 let offered = self.corporations(p);
@@ -230,6 +231,89 @@ impl Game {
 
 pub(crate) fn numbers<T: std::str::FromStr>(text: &str) -> Vec<T> {
     text.split([' ', ',']).filter_map(|number| number.parse().ok()).collect()
+}
+
+/// Words with a name, as `players=2 board=Tharsis`, in any order.
+///
+/// Each is taken once. One that nobody takes is an option that these rules don't know, and `end` refuses it.
+pub(crate) struct Named<'a>(Vec<(&'a str, &'a str)>);
+
+impl<'a> Named<'a> {
+    pub fn parse(text: &'a str) -> Result<Named<'a>, String> {
+        text.split_whitespace().map(|word| word.split_once('=').ok_or(format!("a word without a name: {word}"))).collect::<Result<_, _>>().map(Named)
+    }
+
+    pub fn maybe(&mut self, name: &str) -> Option<&'a str> {
+        self.0.iter().position(|word| word.0 == name).map(|at| self.0.swap_remove(at).1)
+    }
+
+    pub fn take(&mut self, name: &str) -> Result<&'a str, String> {
+        self.maybe(name).ok_or(format!("nothing says {name}"))
+    }
+
+    pub fn number<T: std::str::FromStr>(&mut self, name: &str) -> Result<T, String> {
+        let text = self.take(name)?;
+        text.parse().map_err(|_| format!("no number: {name}={text}"))
+    }
+
+    fn flag(&mut self, name: &str) -> Result<bool, String> {
+        match self.take(name)? {
+            "0" => Ok(false),
+            "1" => Ok(true),
+            other => Err(format!("neither 0 nor 1: {name}={other}")),
+        }
+    }
+
+    /// The rules of a game. An option that comes later should be one for `maybe`, so that older recordings can still be read.
+    pub fn setup(&mut self) -> Result<Setup, String> {
+        let name = self.take("board")?;
+        let board = BOARDS.iter().position(|board| board.name.replace(' ', "") == name).ok_or(format!("the bot does not know the board {name}"))?;
+        let setup = Setup {
+            players: self.number("players")?,
+            board: board as u8,
+            first: 0,
+            rebalance: self.number("rebalance")?,
+            tournament: self.flag("tournament")?,
+            draft: self.flag("draft")?,
+            initial_draft: self.flag("initialDraft")?,
+            corporations: self.number("corporations")?,
+            expansions: self.expansions()?,
+            goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
+        };
+        let goals = &setup.goals;
+        if !ALL_MAPS && (board >= USUAL_MAPS || !goals.milestones.iter().all(|one| one.is_usual()) || !goals.awards.iter().all(|one| one.is_usual())) {
+            return Err(format!("this program does not know the board {name} or these goals"));
+        }
+        let fits = (2..=PLAYERS as u8).contains(&setup.players) && (setup.rebalance as usize) < ROWS.len() && setup.has_enough_corporations();
+        if fits { Ok(setup) } else { Err(format!("a setup that the bot can't play: {setup:?}")) }
+    }
+
+    /// The bits of `Setup::expansions`. An expansion that isn't named isn't there.
+    fn expansions(&mut self) -> Result<u8, String> {
+        let mut found = 0;
+        for (i, expansion) in EXPANSIONS.iter().enumerate() {
+            match self.maybe(expansion.name) {
+                None | Some("0") => {}
+                Some("1") if HAS_EXPANSIONS => found |= 1 << i,
+                _ => return Err(format!("this program does not know the expansion {}", expansion.name)),
+            }
+        }
+        Ok(found)
+    }
+
+    pub fn end(self) -> Result<(), String> {
+        self.0.first().map_or(Ok(()), |(name, value)| Err(format!("the bot does not know the option {name}={value}")))
+    }
+}
+
+/// Reads the goals of a game: `Terraformer,Mayor,...|Landlord,Scientist,...`.
+fn parse_goals(text: &str) -> Result<GoalSet, String> {
+    fn read<T: Copy>(names: &str, find: fn(&str) -> Option<T>) -> Result<Few<T>, String> {
+        let found = names.split(',').map(|name| find(name).ok_or(format!("the bot does not know the goal {name}"))).collect::<Result<Vec<T>, String>>()?;
+        Few::from_slice(&found).ok_or(format!("the bot does not know games with {} milestones or awards", found.len()))
+    }
+    let (milestones, awards) = text.split_once('|').ok_or("no goals")?;
+    Ok(GoalSet { milestones: read(milestones, Milestone::named)?, awards: read(awards, Award::named)? })
 }
 
 /// The spaces to choose from as one number with a bit for each, `OFF_MARS` and more for the cities there.

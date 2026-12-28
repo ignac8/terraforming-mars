@@ -34,9 +34,6 @@ pub enum Tags {
     Raw,
 }
 
-pub const MAX_OXYGEN: u8 = 14;
-pub const MAX_TEMPERATURE: i8 = 8;
-pub const MAX_OCEANS: u32 = 9;
 pub const CARD_COST: i16 = 3;
 pub const MILESTONE_COST: i16 = 8;
 pub const GOALS: u8 = 3;
@@ -436,7 +433,7 @@ impl Game {
     }
 
     pub fn can_add_ocean(&self) -> bool {
-        self.oceans.count_ones() < MAX_OCEANS
+        self.steps_left(Parameter::Oceans) > 0
     }
 
     // Cards
@@ -472,9 +469,9 @@ impl Game {
                 let others: i16 = if r.all { self.others(p).map(|other| self.tag_count(other, tag, Tags::Raw)).sum() } else { 0 };
                 others + self.tag_count(p, tag, if r.max { Tags::Raw } else { Tags::WithWild })
             }
-            Needs::Oceans => self.oceans.count_ones() as i16 + easier(1),
-            Needs::Oxygen => self.oxygen as i16 + easier(1),
-            Needs::Temperature => self.temperature as i16 + easier(2),
+            Needs::Oceans => self.level(Parameter::Oceans) as i16 + easier(1),
+            Needs::Oxygen => self.level(Parameter::Oxygen) as i16 + easier(1),
+            Needs::Temperature => self.level(Parameter::Temperature) as i16 + easier(2),
             Needs::Greeneries => (self.greeneries & mine).count_ones() as i16,
             Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
@@ -670,67 +667,14 @@ impl Game {
         self.awards[..self.awards_count as usize].iter().any(|&(which, _)| which == award)
     }
 
-    pub fn reaches(&self, p: P, milestone: Milestone) -> bool {
-        let player = &self.players[p];
-        let own = self.owned[p] & self.tiles;
-        let spaces = |spaces: Spaces| (spaces & own).count_ones() as i16;
-        let milestone_tags = |tag| self.tag_count(p, tag, Tags::WithWild);
-        match milestone {
-            Milestone::Terraformer => player.rating >= 35,
-            Milestone::Mayor => spaces(self.cities) + self.cities_off_mars(Some(p)) >= 3,
-            Milestone::Gardener => spaces(self.greeneries) >= 3,
-            Milestone::Builder => milestone_tags(tag::BUILDING) >= 8,
-            Milestone::Planner => self.len(Zone::Hand, p) >= 16,
-            Milestone::Diversifier => self.different_tags(p) >= 8,
-            Milestone::Tactician => self.table(p).filter(|&card| self.def(card).kind != Kind::Event && !self.def(card).requirements.is_empty()).count() >= 5,
-            Milestone::PolarExplorer => spaces(self.board().bottom) >= 3,
-            Milestone::Energizer => player.production[ENERGY] >= 6,
-            Milestone::RimSettler => milestone_tags(tag::JOVIAN) >= 3,
-            Milestone::Generalist => player.production.iter().all(|&production| production > 0),
-            Milestone::Specialist => player.production.iter().any(|&production| production >= 10),
-            Milestone::Ecologist => player.tags[tag::PLANT] + player.tags[tag::ANIMAL] + player.tags[tag::MICROBE] + player.tags[tag::WILD] >= 4,
-            Milestone::Tycoon => self.projects_in_play(p) >= 15,
-            Milestone::Legend => self.events(p) >= 5,
-        }
-    }
-
-    fn projects_in_play(&self, p: P) -> i16 {
-        self.len(Zone::Table, p) as i16 - self.players[p].events as i16
-    }
-
-    pub fn award_score(&self, p: P, award: Award) -> i16 {
-        let player = &self.players[p];
-        let own = self.owned[p] & self.tiles;
-        let last = self.phase == Phase::End || self.phase == Phase::Production && self.is_terraformed();
-        let coming = |unit: usize| if last { 0 } else { player.production[unit] };
-        let spaces = |spaces: Spaces| (spaces & own).count_ones() as i16;
-        match award {
-            Award::Landlord => spaces(Spaces::MAX) + self.cities_off_mars(Some(p)),
-            Award::Scientist => player.tags[tag::SCIENCE] as i16,
-            Award::Banker => player.production[MONEY],
-            Award::Thermalist => player.stock[HEAT] + coming(HEAT) + if last { 0 } else { player.stock[ENERGY] },
-            Award::Miner => player.stock[STEEL] + coming(STEEL) + player.stock[TITANIUM] + coming(TITANIUM),
-            Award::Cultivator => spaces(self.greeneries),
-            Award::Magnate => self.count_played(p, &self.sorts().automated),
-            Award::SpaceBaron => player.tags[tag::SPACE] as i16,
-            Award::Excentric => self.listening(p, &listeners().store).map(|card| self.stored(p, card) as i16).sum(),
-            Award::Contractor => player.tags[tag::BUILDING] as i16,
-            Award::Celebrity => self.count_played(p, &self.sorts().dear),
-            Award::Industrialist => player.stock[STEEL] + coming(STEEL) + if last { player.stock[ENERGY] } else { player.production[ENERGY] },
-            Award::DesertSettler => spaces(self.board().south),
-            Award::EstateDealer => spaces(around(self.board(), self.oceans)),
-            Award::Benefactor => player.rating,
-        }
-    }
-
     pub fn is_terraformed(&self) -> bool {
-        self.oxygen >= MAX_OXYGEN && self.temperature >= MAX_TEMPERATURE && !self.can_add_ocean()
+        [Parameter::Oxygen, Parameter::Temperature, Parameter::Oceans].iter().all(|&what| self.steps_left(what) <= 0)
     }
 
     fn award_points(&self, p: P) -> i16 {
         let mut points = 0;
         for &(award, _) in &self.awards[..self.awards_count as usize] {
-            let award = self.board().awards[award as usize];
+            let award = self.goals().awards[award as usize];
             let score = self.award_score(p, award);
             let better = self.others(p).filter(|&other| self.award_score(other, award) > score).count();
             // Nobody is second with two players or after two first places

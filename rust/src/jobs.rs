@@ -3,7 +3,6 @@
 //! The game's code keeps functions for later. Here everything that waits is a small value that says what to do.
 
 use crate::def::*;
-use crate::rules::Budget;
 use crate::state::*;
 
 /// When a job runs, lower first, then in the order they came. The game's `Priority`.
@@ -80,12 +79,14 @@ pub enum Then {
     Go(Step),
     /// The rest of declared effects.
     Rest(Part),
-    /// The milestone at this place on the board is claimed.
+    /// The milestone at this place in `Setup::goals` is claimed.
     Milestone(u8),
     /// Bought cards go into the hand: those with a bit in `bought`, the others are discarded.
     Keep(Drawn, u8),
     /// The ocean on Hellas.
     BonusOcean,
+    /// The step of temperature on Vastitas Borealis.
+    BonusTemperature,
     /// Other tiles of `Act::Tiles`.
     Tiles(u8, Step),
 }
@@ -431,11 +432,6 @@ impl Question {
         cards.iter().for_each(|card| self.cards.add(card));
         let only = self.cards_of(g, Pick::CardOf(store)).len() == 1;
         self.option_with(tag, if only { Pick::OnlyCardOf(store) } else { Pick::CardOf(store) })
-    }
-
-    /// What has to be paid.
-    pub fn bill(&self) -> Budget {
-        Budget { cost: self.most as i16, steel: self.steel, titanium: self.titanium, ..Budget::default() }
     }
 
     pub fn choices(&self) -> &[Choice] {

@@ -9,15 +9,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use crate::ahead::seat::{drawn_cards, drawn_in, plus};
 use crate::ahead::{Seat, Sight};
 use crate::cards::promo;
-use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
 use crate::random::random_answer;
 use crate::recall::Recall;
 use crate::rng::Rng;
-use crate::rules::MAX_OCEANS;
 use crate::state::*;
-use crate::words::{numbers, parse_answer};
+use crate::words::{Named, numbers, parse_answer};
 
 /// A question to the seat, with what it saw at that moment.
 #[derive(Default, Debug)]
@@ -85,7 +83,10 @@ impl<'a> Told<'a> {
         for line in text.lines() {
             let (kind, rest) = line.split_once(' ').unwrap_or((line, ""));
             let Some(told) = &mut told else {
-                told = Some(Told::setup(rest).filter(|_| kind == "setup").ok_or("no setup")?);
+                if kind != "setup" {
+                    return Err("no setup".into());
+                }
+                told = Some(Told::setup(rest)?);
                 continue;
             };
             match kind {
@@ -111,30 +112,22 @@ impl<'a> Told<'a> {
             .ok_or("nothing asked".into())
     }
 
-    fn setup(text: &str) -> Option<Told<'a>> {
-        let (rules, rest) = text.split_once(" seat ")?;
-        let (seat, rest) = rest.split_once(" bots ")?;
-        let (bots, banned) = rest.split_once(" banned ")?;
-        let &[players, board, rebalance, tournament, draft, initial_draft, corporations, expansions] = &numbers::<u8>(rules)[..] else { return None };
-        let (tournament, draft, initial_draft) = (tournament == 1, draft == 1, initial_draft == 1);
-        let setup = Setup { players, board, first: 0, rebalance, tournament, draft, initial_draft, corporations, expansions };
-        let seat = seat.parse().ok()?;
-        let fits = (2..=PLAYERS as u8).contains(&players)
-            && (board as usize) < BOARDS.len()
-            && (rebalance as usize) < ROWS.len()
-            && seat < players as usize
-            && (expansions as usize) < SETS;
-        let fits = fits && setup.has_enough_corporations();
-        fits.then(|| Told {
+    fn setup(text: &str) -> Result<Told<'a>, String> {
+        let mut words = Named::parse(text)?;
+        let setup = words.setup()?;
+        let seat = words.number("seat")?;
+        let told = Told {
             setup,
             seat,
-            bots: flags(bots),
+            bots: flags(words.take("bots")?),
             // Also those that such games don't have
-            banned: plus(numbers(banned).into_iter().filter_map(Card::numbered).collect(), *setup.missing()),
+            banned: plus(numbers(words.take("banned")?).into_iter().filter_map(Card::numbered).collect(), *setup.missing()),
             memory: Recall::default(),
             opened: CardSet::EMPTY,
             steps: Vec::new(),
-        })
+        };
+        words.end()?;
+        if seat < setup.players as usize { Ok(told) } else { Err(format!("no seat {seat}")) }
     }
 
     fn last(&mut self) -> Result<&mut Step<'a>, String> {
@@ -244,7 +237,9 @@ impl<'a> Told<'a> {
             "production" => Phase::Production,
             other => return Err(format!("nobody is asked in the phase {other}")),
         };
-        (g.generation, g.temperature, g.oxygen) = (number("generation")? as u8, number("temperature")? as i8, number("oxygen")? as u8);
+        g.generation = number("generation")? as u8;
+        g.levels[Parameter::Temperature as usize] = number("temperature")? as i8;
+        g.levels[Parameter::Oxygen as usize] = number("oxygen")? as i8;
         (g.first, g.active) = (number("first")? as u8, number("active")? as u8);
         g.setup.first = g.first;
         g.passed = flags(field("passed")?);
@@ -420,7 +415,7 @@ impl Game {
         if card != "-" {
             self.tile_card[space as usize] = Card(card.parse().ok()?);
         }
-        (self.oceans.count_ones() <= MAX_OCEANS).then_some(())
+        (self.steps_left(Parameter::Oceans) >= 0).then_some(())
     }
 
     fn read_player<'b>(&mut self, p: P, field: &dyn Fn(&str) -> Result<&'b str, String>) -> Result<(), String> {
@@ -438,6 +433,7 @@ impl Game {
         let tags: [i16; tag::EVENT] = exact(numbers(field("tags")?))?;
         (0..tag::EVENT).for_each(|tag| player.tags[tag] = tags[tag] as u8);
         player.events = field("events")?.parse().map_err(|_| "no number of events")?;
+        player.steps = exact(numbers(field("steps")?))?.map(|steps: i16| steps as u8);
         player.picked = card(field("picked")?)?;
         player.last_played = card(field("last")?)?;
         let [actions, first] = exact(numbers(field("actions")?))?;

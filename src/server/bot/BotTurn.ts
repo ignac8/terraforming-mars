@@ -34,9 +34,17 @@ type Step = {
 export class BotTurn {
   private steps: Array<Step> = [];
   /** Cards that the seat has drawn and seen discarded since it remembered them the last time. */
-  private opened: ReadonlyArray<IProjectCard> = [];
+  private opened: ReadonlyArray<IProjectCard>;
 
-  constructor(private readonly words: BotWords, private readonly player: IPlayer) {}
+  /** `opened`: `unremembered` of the turn that this one goes on from. */
+  constructor(private readonly words: BotWords, private readonly player: IPlayer, opened: ReadonlyArray<IProjectCard> = []) {
+    this.opened = opened;
+  }
+
+  /** Cards that the seat has seen discarded and that aren't in its memory yet. */
+  public get unremembered(): ReadonlyArray<IProjectCard> {
+    return this.opened;
+  }
 
   /** Everything about the question that `player` is asked now, one fact in each line. */
   public ask(input: PlayerInput): string {

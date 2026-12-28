@@ -79,7 +79,7 @@ pub const CARDS: &[Entry] = &[
             }),
             go: Some(|g, p, step, reply| {
                 if step.step == 0 {
-                    return Ok(g.can_afford(p, &consulting().bill()).then(consulting));
+                    return Ok(g.can_afford(p, &g.bill(&consulting())).then(consulting));
                 }
                 if reply.tag == PAID {
                     g.add_production(p, ENERGY, 1)?;
@@ -177,8 +177,13 @@ fn own_greeneries(g: &Game, p: P, budget: Option<&Budget>) -> Spaces {
 const NOMADS_COME: u8 = 0;
 const NOMADS_MOVE: u8 = 1;
 
-/// Free land beside the nomads. The space that costs M€ on Hellas is free for them once all oceans are placed, but not for tiles.
+/// Free land beside the nomads. A space that costs M€ is free for them once its ocean or its step of temperature can't come any more, but not
+/// for tiles.
 fn ways_of_nomads(g: &Game, p: P) -> Spaces {
-    let spaces = g.free_land() & around(g.board(), g.nomads);
-    if g.can_add_ocean() { g.payable(p, spaces, None) } else { spaces }
+    let (board, spaces) = (g.board(), g.free_land() & around(g.board(), g.nomads));
+    let has_to_pay = bits(spaces & board.costly).any(|space| {
+        let bonus = &board.bonus[space as usize];
+        bonus[bonus::OCEAN] > 0 && g.can_add_ocean() || bonus[bonus::TEMPERATURE] > 0 && g.steps_left(Parameter::Temperature) > 0
+    });
+    if has_to_pay { g.payable(p, spaces, None) } else { spaces }
 }

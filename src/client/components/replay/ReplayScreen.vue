@@ -94,6 +94,8 @@
       :speed="speed"
       :live="isLive"
       :marks="finished ? marks : undefined"
+      :analyses="finished ? analyses : undefined"
+      :offer="offer"
       :canRewind="canRewind"
       :canVoteRewind="canVoteRewind"
       :viewerColor="viewerColor"
@@ -144,7 +146,9 @@ import {setTranslationContext} from '@/client/directives/i18n';
 import {autoplayDelay} from '@/client/utils/replayAutoplay';
 import {isLogShown, isRealTime, setLogShown, setRealTime} from '@/client/utils/replayPreferences';
 import {fetchReplayMoves, fetchReplayView, judgeCredentials, postJudgeFreeze, postJudgeRewind, postRewind, postVote, ReplayResponseError, translateRefusal} from '@/client/utils/fetchReplay';
+import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {MoveMarks} from '@/client/utils/MoveMarks';
+import {MoveAnalysisOffer} from '@/common/bot/MoveAnalysis';
 import {passwordParam} from '@/client/utils/playerPassword';
 import {shownCardNames} from '@/client/utils/unseenPendingCards';
 import {paths} from '@/common/app/paths';
@@ -184,6 +188,8 @@ type DataModel = {
   requestBlock: RequestBlock | undefined;
   /** Whether the game the moves belong to has ended. */
   finished: boolean;
+  /** Whether the computer player can judge the moves of this game. Undefined until the server has said it. */
+  offer: MoveAnalysisOffer | undefined;
   /** The colour of the player the moves were read for, which the replay views leave out. */
   viewerColor: Color | undefined;
   /** The game age the moves were read at, so the live page knows when they are out of date. */
@@ -258,6 +264,7 @@ export default defineComponent({
       canVoteRewind: false,
       requestBlock: undefined,
       finished: false,
+      offer: undefined,
       viewerColor: undefined,
       movesGameAge: undefined,
       expanded: false,
@@ -308,6 +315,9 @@ export default defineComponent({
     },
     isLive(): boolean {
       return this.liveModel !== undefined;
+    },
+    analyses(): MoveAnalyses {
+      return new MoveAnalyses(this.participantId, this.passwordFragment);
     },
     marks(): MoveMarks {
       return new MoveMarks(this.participantId, this.passwordFragment);
@@ -742,6 +752,17 @@ export default defineComponent({
     },
   },
   watch: {
+    async finished(finished: boolean): Promise<void> {
+      this.offer = undefined;
+      if (finished) {
+        try {
+          this.offer = await this.analyses.offer();
+        } catch (e) {
+          // The replay works without it
+          console.warn('Unable to read whether moves can be analysed', e);
+        }
+      }
+    },
     // The table was rewound, so a past move that is shown and the moves listed belong to a game that is gone.
     // A freeze changes the undo count too, but leaves the game and its moves as they are.
     'liveModel.game.rewindCount'() {
