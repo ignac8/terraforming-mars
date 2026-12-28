@@ -42,7 +42,9 @@ A difference names the game, the answer and the first part of the state that isn
 
 ## New cards and expansions
 
-A new project card or corporation of the base game, Corporate Era or the tournament rules changes the numbers of the cards and needs lines in
+Cards of games without expansions have the first numbers, those of each expansion come after them, in `NUMBERED` of `ts/cards.ts`. So a new expansion
+goes to the end and changes no other number. The order of the decks is another one: `data::PROJECTS` and `data::CORPORATIONS` have it.
+A new project card or corporation of the base game, Corporate Era or the tournament rules does move all numbers behind it. A new card needs lines in
 `src/bot/learned.rs`, where the compiler asks for them: M€ that the card is worth beyond what its effects say, and how much more to pick it in a
 draft, once for games of 2 and once for larger ones. Zeros are a fair start. Bots can't play with other expansions, and the form for a new game
 doesn't offer them there.
@@ -66,6 +68,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 
 | | |
 | --- | --- |
+| `src/sizes.rs` | how much room a game has, and whether the program has room for expansions |
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/cards` | effects of cards that are code, those of the promo cards in `src/cards/promo` |
