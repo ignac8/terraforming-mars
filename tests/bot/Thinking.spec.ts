@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {Thinking} from '@/server/bot/Thinking';
 
 describe('Thinking', () => {
@@ -33,8 +34,21 @@ describe('Thinking', () => {
     {changes: 'ms=60000 work=2e8', plan: 'plan work=1000000 ideas=12 deals=12 drop=3.5 little=0.003 trust=1', ms: 60_000, errors: 1},
   ]) {
     it('reads the settings ' + JSON.stringify(run.changes), () => {
-      const {plan, ms} = new Thinking(run.changes);
+      const {plan, ms} = new Thinking(run.changes).at();
       expect({plan, ms, errors}).deep.eq({plan: run.plan, ms: run.ms, errors: run.errors});
+    });
+  }
+
+  for (const run of [
+    {changes: 'work=60000', level: HARDEST_BOT_LEVEL, expected: {plan: 'plan work=60000 ideas=12 deals=12 drop=3.5 little=0.003 trust=1', ms: 8000}},
+    // More than there are, such as in a game from a version with more levels
+    {changes: '', level: 100, expected: {plan: 'plan work=1000000 ideas=12 deals=12 drop=3.5 little=0.003 trust=1', ms: 8000}},
+    {changes: '', level: 5, expected: {plan: 'plan work=3000 ideas=4 deals=6 drop=3.5 little=0.003 trust=1', ms: 8000}},
+    {changes: 'work=500', level: 5, expected: {plan: 'plan work=500 ideas=4 deals=6 drop=3.5 little=0.003 trust=1', ms: 8000}},
+    {changes: '', level: 1, expected: {plan: 'plan work=0 ideas=12 deals=12 drop=3.5 little=0.003 trust=1 misjudge=70 person=7', ms: 0}},
+  ]) {
+    it('thinks as the level does ' + JSON.stringify(run), () => {
+      expect(new Thinking(run.changes).at(run.level, 7)).deep.eq(run.expected);
     });
   }
 });

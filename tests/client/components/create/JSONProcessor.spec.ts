@@ -2,6 +2,7 @@ import {expect} from 'chai';
 import {JSONProcessor} from '@/client/components/create/JSONProcessor';
 import {defaultCreateGameModel} from '@/client/components/create/defaultCreateGameModel';
 import {BoardName} from '@/common/boards/BoardName';
+import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {JSONObject} from '@/common/Types';
 import {CreateGameModel} from '@/client/components/create/CreateGameModel';
 import {CardName} from '@/common/cards/CardName';
@@ -134,6 +135,7 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   bannedCards: [],
   includedCards: [],
   boards: [BoardName.THARSIS],
+  botLevel: HARDEST_BOT_LEVEL,
   cardRebalance: 0,
   seed: 0.40189423667985547,
   seededGame: false,
@@ -340,6 +342,15 @@ describe('JSONProcessor', () => {
 
     expect(processor.warnings).is.empty;
     expect(model).deep.eq({...TEMPLATE_EXPECTED, showVP: 'all'});
+  });
+
+  it('has the usual level of the computer players instead of one that there is not', () => {
+    const model = defaultCreateGameModel();
+    const processor = new JSONProcessor(model);
+    processor.applyJSON({...TEMPLATE_INPUT, botLevel: 100});
+
+    expect(processor.warnings).deep.eq(['Unknown level of the computer players: 100']);
+    expect(model.botLevel).eq(HARDEST_BOT_LEVEL);
   });
 
   it('rejects an unknown showVP', () => {

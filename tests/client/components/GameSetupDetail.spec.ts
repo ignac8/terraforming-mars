@@ -3,6 +3,7 @@ import {expect} from 'chai';
 import {globalConfig} from './getLocalVue';
 import GameSetupDetail from '@/client/components/GameSetupDetail.vue';
 import {fakeGameOptionsModel} from './testHelpers';
+import {BOT_LEVELS} from '@/common/bot/BotLevel';
 
 describe('GameSetupDetail', () => {
   it('mounts without errors', () => {
@@ -34,4 +35,12 @@ describe('GameSetupDetail', () => {
       expect(wrapper.text().includes('Level 2')).eq(run.expected);
     });
   }
+
+  it('shows how many computer players there are and how well they play', () => {
+    const wrapper = shallowMount(GameSetupDetail, {
+      ...globalConfig,
+      props: {gameMode: 'multiplayer', gameOptions: fakeGameOptionsModel({bots: 2, botLevel: 4}), lastSoloGeneration: 14},
+    });
+    expect(wrapper.find('[data-test=bot-level]').text()).eq('4. ' + BOT_LEVELS[3].name);
+  });
 });

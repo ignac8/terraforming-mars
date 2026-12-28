@@ -20,7 +20,14 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, tog
     let (game, mut differences) = told.game_apart_from()?;
     let memory = told.look(&game);
     let p = told.seat;
-    let mut bot = Bot::new(&MIND, told.bots);
+    let misjudging;
+    let mind = if plan.misjudge > 0.0 {
+        misjudging = MIND.misjudging(plan.misjudge, plan.person);
+        &misjudging
+    } else {
+        &MIND
+    };
+    let mut bot = Bot::new(mind, told.bots);
     if let Some(card) = told.used() {
         bot.used(p, card);
     }
@@ -62,6 +69,8 @@ fn read_plan(text: &str) -> Result<Plan, String> {
             "drop" => plan.drop = number,
             "trust" => plan.trust = number,
             "why" => plan.why = number > 0.0,
+            "misjudge" => plan.misjudge = number,
+            "person" => plan.person = number as u32,
             "little" => plan.little = number,
             _ => return Err(format!("no setting is called {name}")),
         }
