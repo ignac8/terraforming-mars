@@ -9,7 +9,7 @@ use super::data::EXTRAS;
 use super::math::{exp, round};
 use super::pace::*;
 use super::touch::{self, Touch};
-use super::view::{Level, Prices, TileKind, View};
+use super::view::{Prices, TileKind, View};
 use crate::data::card::*;
 use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
 use crate::def::*;
@@ -56,6 +56,18 @@ fn printed(card: Card) -> Card {
         TERACTOR_TOURNAMENT => TERACTOR,
         UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT => UNITED_NATIONS_MARS_INITIATIVE,
         _ => card,
+    }
+}
+
+fn worth_on_track(p: &Prices, bonus: TrackBonus) -> f64 {
+    match bonus {
+        TrackBonus::HeatProduction => p.production[HEAT],
+        TrackBonus::PlantProduction => p.production[PLANTS],
+        TrackBonus::Card => p.card,
+        TrackBonus::Rating => p.tr,
+        TrackBonus::Colony => 0.0,
+        TrackBonus::Ocean => p.ocean,
+        TrackBonus::Temperature => p.temperature,
     }
 }
 
@@ -436,10 +448,10 @@ impl View<'_> {
             value += steps * p.tr + self.goals().rating(self, round(steps));
         }
         if b.temperature > 0 {
-            value += self.raise(p, Level::Temperature, b.temperature as f64);
+            value += self.raise(p, Parameter::Temperature, b.temperature as f64);
         }
         if b.oxygen > 0 {
-            value += self.raise(p, Level::Oxygen, b.oxygen as f64);
+            value += self.raise(p, Parameter::Oxygen, b.oxygen as f64);
         }
         if b.oceans > 0 {
             value += self.oceans(p, b.oceans as f64);
@@ -485,27 +497,20 @@ impl View<'_> {
     }
 
     /// Steps of temperature or oxygen, with what the track gives on the way.
-    pub fn raise(&self, p: &Prices, what: Level, wanted: f64) -> f64 {
+    pub fn raise(&self, p: &Prices, what: Parameter, wanted: f64) -> f64 {
         let left = self.left[what as usize];
         let steps = if p.now { wanted.min(left) } else { still_open(wanted, self.left_later(what, self.remaining - p.n)) };
         let mut value = steps * p.tr + self.goals().rating(self, round(steps));
         if p.now {
-            if what == Level::Temperature {
-                let from = self.g.temperature as f64;
-                let passes = |level: f64| from < level && from + 2.0 * steps >= level;
-                value += (if passes(-24.0) { p.production[HEAT] } else { 0.0 })
-                    + (if passes(-20.0) { p.production[HEAT] } else { 0.0 })
-                    + (if passes(0.0) { p.ocean } else { 0.0 });
-            } else {
-                let from = self.g.oxygen as f64;
-                value += if from < 8.0 && from + steps >= 8.0 { p.temperature } else { 0.0 };
-            }
+            let (from, step) = (self.g.level(what) as f64, Parameter::STEP[what as usize] as f64);
+            let given = self.g.board().track[what as usize].iter().filter(|&&(level, _)| from < level as f64 && from + step * steps >= level as f64);
+            value += given.fold(0.0, |sum, (_, bonus)| sum + worth_on_track(p, *bonus));
         }
         value
     }
 
     pub fn oceans(&self, p: &Prices, wanted: f64) -> f64 {
-        let count = if p.now { wanted.min(self.left[2]) } else { still_open(wanted, self.left_later(Level::Oceans, self.remaining - p.n)) };
+        let count = if p.now { wanted.min(self.left[2]) } else { still_open(wanted, self.left_later(Parameter::Oceans, self.remaining - p.n)) };
         let algae = if self.g.has(self.p, ARCTIC_ALGAE) { 2.0 * p.stock[PLANTS] } else { 0.0 };
         count * (p.tr + self.w.ocean_spot + algae) + self.goals().rating(self, round(count))
     }
@@ -671,7 +676,7 @@ impl View<'_> {
         match card {
             ADAPTATION_TECHNOLOGY => 0.5 * p.t,
             SPECIAL_DESIGN => 1.0,
-            ARCTIC_ALGAE => 2.0 * stock[PLANTS] * if p.n > 0.0 { self.left_later(Level::Oceans, self.remaining - p.n) } else { 0.0 },
+            ARCTIC_ALGAE => 2.0 * stock[PLANTS] * if p.n > 0.0 { self.left_later(Parameter::Oceans, self.remaining - p.n) } else { 0.0 },
             DECOMPOSERS => (1.0 + self.plays(p, &life)) * self.resource_worth(card, p),
             ECOLOGICAL_ZONE => (2.0 + self.plays(p, &[tag::PLANT, tag::ANIMAL])) * self.resource_worth(card, p),
             HERBIVORES => self.coming(GREENERY, p.n, 0.0) * self.resource_worth(card, p),
@@ -988,9 +993,9 @@ impl View<'_> {
         let wanted = need.count as f64;
         // Steps to the level, and steps left of this parameter
         let steps = match need.kind {
-            Needs::Oxygen => Some((wanted - g.oxygen as f64, self.left[1])),
-            Needs::Temperature => Some(((wanted - g.temperature as f64) / 2.0, self.left[0])),
-            Needs::Oceans => Some((wanted - 9.0 + self.left[2], self.left[2])),
+            Needs::Oxygen => Some((wanted - g.level(Parameter::Oxygen) as f64, self.left[1])),
+            Needs::Temperature => Some(((wanted - g.level(Parameter::Temperature) as f64) / 2.0, self.left[0])),
+            Needs::Oceans => Some((wanted - g.board().max[Parameter::Oceans as usize] as f64 + self.left[2], self.left[2])),
             _ => None,
         };
         if need.max {

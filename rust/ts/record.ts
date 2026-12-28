@@ -45,13 +45,12 @@ import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {Player} from '@/server/Player';
 import {BotTurn} from '@/server/bot/BotTurn';
-import {BotWords} from '@/server/bot/BotWords';
+import {BotWords, PARAMETERS} from '@/server/bot/BotWords';
 import cards from '@/server/bot/cards.json';
 import {loadBot} from './bot';
 import coded from './code.json';
 import goals from './goals.json';
 import {PlayerInput} from '@/server/PlayerInput';
-import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {awardNames} from '@/common/ma/AwardName';
 import {milestoneNames} from '@/common/ma/MilestoneName';
@@ -144,7 +143,7 @@ function stateOf(game: any): string {
     add('used', sorted([...player.actionsThisGeneration].map((name) => id(name as string))));
     add('tags', TAGS.map((tag) => player.playedCards.tags[tag]).join(','));
     add('events', player.playedCards.eventCount);
-    add('steps', [GlobalParameter.TEMPERATURE, GlobalParameter.OCEANS].map((parameter) => player.globalParameterSteps[parameter]).join(','));
+    add('steps', PARAMETERS.map((parameter) => player.globalParameterSteps[parameter]).join(','));
     add('corporation', corporation === undefined ? '-' : `${idOf(corporation)}:${corporation.resourceType === undefined ? 0 : corporation.resourceCount}`);
     add('picked', player.pickedCorporationCard === undefined ? '-' : idOf(player.pickedCorporationCard));
     add('last', player.lastCardPlayed === undefined ? '-' : id(player.lastCardPlayed));
@@ -510,7 +509,7 @@ class Tweaker {
     case 1:
       player.globalParameterSteps.temperature = dice.below(8);
       player.globalParameterSteps.oceans = dice.below(6);
-      return write(`t steps ${p} ${player.globalParameterSteps.temperature} ${player.globalParameterSteps.oceans}`);
+      return write(`t steps ${p} ${PARAMETERS.map((parameter) => player.globalParameterSteps[parameter]).join(' ')}`);
     case 2:
       return dice.some([TileType.NUCLEAR_ZONE, TileType.LAVA_FLOWS, TileType.NATURAL_PRESERVE], 1 + dice.below(3)).forEach((tile) => this.place(tile, p));
     case 3:
