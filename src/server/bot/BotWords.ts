@@ -557,6 +557,9 @@ export class BotWords {
       }
       return `option ${response.index} ${inner.type === 'option' ? 0 : this.detailOf(player, inner)}`;
     }
+    if (input instanceof SelectResource && response.type === 'resource') {
+      return `option ${input.include.indexOf(response.resource)} 0`;
+    }
     switch (response.type) {
     case 'card': return `cards ${this.sortedIds(BotWords.named(response))}`;
     case 'payment': return `pay ${BotWords.paid(response.payment)}`;
