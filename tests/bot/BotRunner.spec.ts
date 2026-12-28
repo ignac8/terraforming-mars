@@ -69,6 +69,13 @@ const FORM: Omit<NewGameConfig, 'players'> = {
   customCeos: [], startingCeos: 0, startingPreludes: 0,
 };
 
+/**
+ * The most time for a test. `runBots` fails after it, a little before Mocha would.
+ *
+ * Mocha only reports a test that runs out of time. Its loop would go on for ever, without bots that answer.
+ */
+const MOST_MS = 20_000;
+
 const BASE_GAME: Partial<TestGameOptions> = {skipInitialCardSelection: false, draftVariant: true, showVP: 'yours'};
 
 describe('BotRunner', () => {
@@ -76,6 +83,8 @@ describe('BotRunner', () => {
   let loader: GameLoader;
   let scheduled: Array<{f: () => Promise<void>, ms: number}>;
   let paused: Array<number>;
+  /** When this test has had all of its time, on the clock of `performance`. */
+  let end: number;
   const {schedule, pause, rustBot, thinking} = botRunner;
   const originalError = console.error;
   const originalLog = console.log;
@@ -88,6 +97,7 @@ describe('BotRunner', () => {
     botRunner.schedule = (f, ms) => scheduled.push({f, ms});
     botRunner.pause = async (ms) => void paused.push(ms);
     paused = [];
+    end = performance.now() + MOST_MS;
     botRunner.thinking = new Thinking('work=0');
     console.log = () => {};
   });
@@ -116,6 +126,9 @@ describe('BotRunner', () => {
 
   /** Lets bots answer until no answer is scheduled, or `most` times. */
   async function runBots(most = 100) {
+    if (performance.now() > end) {
+      throw new Error(`the bots have not come to an end in ${MOST_MS} ms`);
+    }
     for (let i = 0; i < most && scheduled.length > 0; i++) {
       await scheduled.shift()?.f();
     }
@@ -980,4 +993,4 @@ describe('BotRunner', () => {
     expect(passed).is.true;
     cast(bot.getWaitingFor(), undefined);
   });
-}).timeout(20000);
+}).timeout(MOST_MS + 5000);
