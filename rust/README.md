@@ -59,7 +59,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 
 ## Maps, milestones and awards
 
-The rules know the official maps but Amazonis Planitia, which has more spaces than fit here, and all milestones and awards of these maps, together with
+The rules know the official maps and all milestones and awards of these maps, together with
 those that come up at random as long as goals of fans are off. A game has any 5 of each. The form for a new game may allow bots less than that, see
 `src/common/game/validateNewGameConfig.ts`.
 
@@ -67,6 +67,8 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 - A new option of a game is a word in `BotWords.rules` on the server and in `Named::setup` in `src/words.rs`. The bot refuses a word that it doesn't know.
 - A new milestone or award needs a name in `src/def.rs` and lines in `src/aims.rs` and `src/bot/touch.rs`, where the compiler asks for them.
 - `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals.
+- Amazonis Planitia has more spaces than fit into the usual program, so `BotWords.program` sends its games to the one for larger games, and the proof
+  needs `"big": true`: `npm run bot:prove '{"first": 0, "last": 60, "boards": "Amazonis Planitia", "big": true}'`. Nothing was learned on that map.
 
 What the bot thinks a goal is worth was learned with the maps Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned
 about them yet.
