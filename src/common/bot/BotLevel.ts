@@ -25,13 +25,13 @@ type Level = {
  * level: all play by the same rules and see the same cards.
  */
 export const BOT_LEVELS: ReadonlyArray<Level> = [
-  {name: 'Level 1', description: 'Falls for nearly every card, buys far too many and never thinks ahead.', play: {work: 0, misjudge: 70}},
-  {name: 'Level 2', description: 'Overrates many cards, buys too many and never thinks ahead.', play: {work: 0, misjudge: 43}},
-  {name: 'Level 3', description: 'Overrates some cards and never thinks ahead.', play: {work: 0, misjudge: 23}},
-  {name: 'Level 4', description: 'Judges cards well, but takes what looks best at first sight and never thinks ahead.', play: {work: 0}},
-  {name: 'Level 5', description: 'Thinks ahead a little: tries a few moves in a few imagined games.', play: {work: 3000, ideas: 4, deals: 6}},
-  {name: 'Level 6', description: 'Thinks ahead more: tries more moves in more imagined games.', play: {work: 20_000, ideas: 6}},
-  {name: 'Level 7', description: 'Thinks ahead as hard as it can, sometimes for several seconds.', play: {}},
+  {name: 'I\'ll Take Them All', description: 'Falls for nearly every card, buys far too many and never thinks ahead.', play: {work: 0, misjudge: 70}},
+  {name: 'This One Too', description: 'Overrates many cards, buys too many and never thinks ahead.', play: {work: 0, misjudge: 43}},
+  {name: 'I Like This One', description: 'Overrates some cards and never thinks ahead.', play: {work: 0, misjudge: 23}},
+  {name: 'Looks Good to Me', description: 'Judges cards well, but takes what looks best at first sight and never thinks ahead.', play: {work: 0}},
+  {name: 'Let Me Think', description: 'Thinks ahead a little: tries a few moves in a few imagined games.', play: {work: 3000, ideas: 4, deals: 6}},
+  {name: 'I Have a Plan', description: 'Thinks ahead more: tries more moves in more imagined games.', play: {work: 20_000, ideas: 6}},
+  {name: 'All Worked Out', description: 'Thinks ahead as hard as it can, sometimes for several seconds.', play: {}},
 ];
 
 /** The level of games that don't say one, such as all from before there were levels. */
