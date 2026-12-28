@@ -9,6 +9,8 @@
 // `each`: with `goals`, how many milestones and how many awards a game has, 5 if it isn't there.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `big`: always with the larger program. Without it each game goes to the one that the server would choose.
+// `both`: with both programs, for games that the smaller one knows. The bots of both have to give the same answers.
+// `work`: how much the bots think ahead. Not at all if it isn't there.
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
@@ -64,14 +66,14 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, big?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, big?: boolean, both?: boolean, work?: number};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
 const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.only);
-/** The first line for the program that plays this game, and all of them so far. */
-let program = '';
-const programs = new Set<string>();
+/** The programs for this game, and all of them so far. */
+let programs: ReadonlyArray<string> = [];
+const used = new Set<string>();
 const PROJECTS = names.indexOf('CrediCor');
 const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - PROJECTS;
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
@@ -759,8 +761,8 @@ function play(number: number) {
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
   game.log = () => {};
-  program = settings.big ? BotWords.BIG : BotWords.program(game);
-  programs.add(program);
+  programs = settings.both ? ['', BotWords.BIG] : [settings.big ? BotWords.BIG : BotWords.program(game)];
+  programs.forEach((program) => used.add(program));
   const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
   if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
     throw new Error('wrong options');
@@ -839,7 +841,12 @@ function play(number: number) {
     const input = player.getWaitingFor()!;
     let response: InputResponse | undefined;
     if (isBot[p] && !input.optional) {
-      const [answer, memory] = bot.answer(program + 'plan work=0\n' + turns[p].ask(input), 0).split('\n');
+      const question = `plan work=${settings.work ?? 0}\n${turns[p].ask(input)}`;
+      const [reply, other] = programs.map((program) => bot.answer(program + question, 0));
+      if (other !== undefined && other !== reply) {
+        write(`leak the smaller program answers ${reply}, the larger one ${other}`.replaceAll('\n', '\t'));
+      }
+      const [answer, memory] = reply.split('\n');
       turns[p].remember(memory);
       response = site.response(player, input, answer);
     }
@@ -890,7 +897,7 @@ for (const number of numbers) {
   }
   try {
     questions += recording.filter((line) => line.startsWith('q ')).length;
-    const happened = bot.follow(program + recording.join('\n'));
+    const happened = programs.flatMap((program) => bot.follow(program + recording.join('\n')));
     if (error !== undefined) {
       throw error;
     }
@@ -907,7 +914,7 @@ for (const number of numbers) {
     }
   }
 }
-const expected = Array.from(new Set(Array.from(programs).flatMap((one) => bot.follow(one))));
+const expected = Array.from(new Set(Array.from(used).flatMap((program) => bot.follow(program))));
 const never = expected.filter((what) => !seen.has(what));
 process.stdout.write([
   ...different,
