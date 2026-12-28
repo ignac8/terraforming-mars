@@ -794,7 +794,7 @@ export class Game implements IGame, Logger {
         player.setWaitingFor(this.selectInitialCards(player));
       }
     }
-    if (this.isSoloMode() && this.gameOptions.expansions.colonies) {
+    if (this.gameMode === 'solo' && this.gameOptions.expansions.colonies) {
       this.players[0].production.add(Resource.MEGACREDITS, -2);
       this.defer(new RemoveColonyFromGame(this.players[0]));
     }
