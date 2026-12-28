@@ -107,6 +107,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-28, eveni
 | [#8901](https://github.com/terraforming-mars/terraforming-mars/pull/8901) | `marsbot-tracks-upstream`: MarsBot's tracks under its row, styles scoped in `MarsBotPanel.vue` and `MarsBotRow.vue` (merged 2026-12-28). Was fork #104. Automa and the fork PRs keep their extra styles there too; `marsbot_panel.less` is gone |
 | [#8902](https://github.com/terraforming-mars/terraforming-mars/pull/8902) | `marsbot-pick-player-upstream`: `SelectPlayer` takes an optional `initial` player from its caller, used by `DecreaseAnyProduction` (merged 2026-12-28). Was fork #113. Automa divergence: without `initial` it still selects MarsBot, also in `SelectDelegate`; `initial` is in `COLOR_KEYS` (localColors.ts) |
 | [#8906](https://github.com/terraforming-mars/terraforming-mars/pull/8906) | `space-cost-without-steel`: not MarsBot, steel doesn't count towards the cost of a space (merged 2026-12-28). No divergence |
+| [#8916](https://github.com/terraforming-mars/terraforming-mars/pull/8916) | `public-plans-other-cards`: not MarsBot, Public Plans doesn't offer or count itself (merged 2026-12-29). No divergence |
 
 ## Open
 
@@ -140,10 +141,9 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | PR | Branch | Contents | Divergence from automa branch |
 |----|--------|----------|-------------------------------|
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
-| [#8915](https://github.com/terraforming-mars/terraforming-mars/pull/8915) | `free-placement-bonus-spaces` | Not MarsBot: the Hellas south pole and the Vastitas Borealis temperature space cost nothing once the ocean or the temperature step can't happen | None |
-| [#8916](https://github.com/terraforming-mars/terraforming-mars/pull/8916) | `public-plans-other-cards` | Not MarsBot: Public Plans doesn't offer or count itself | None |
+| [#8915](https://github.com/terraforming-mars/terraforming-mars/pull/8915) | `free-placement-bonus-spaces` | Not MarsBot: the Hellas south pole and the Vastitas Borealis temperature space cost their M€ even when the ocean or the temperature step can't happen (Jacob Fryxelius, BGG 1705209, article 30001005). First version made them free, which was wrong | None |
 | [#8917](https://github.com/terraforming-mars/terraforming-mars/pull/8917) | `marsbot-turns-upstream` | Let MarsBot take turns in a game. Was fork #102. Most others wait for it, #107, #110 and #111 directly | Automa's save code, see #8900 |
-| [#8918](https://github.com/terraforming-mars/terraforming-mars/pull/8918) | `marsbot-difficulty-upstream` | MarsBot's difficulty levels. Was fork #105. Shares lines in `MarsBot.ts` with #8919 | Automa's save code, see #8900 |
+| [#8918](https://github.com/terraforming-mars/terraforming-mars/pull/8918) | `marsbot-difficulty-upstream` | MarsBot's difficulty levels, and the options bucket `automa: {enabled, difficulty}` (kberg's wish). Once merged, automa and the fork PRs move their 8 `automa...` options into it. Was fork #105. Shares lines in `MarsBot.ts` with #8919 | Automa's save code, see #8900 |
 | [#8919](https://github.com/terraforming-mars/terraforming-mars/pull/8919) | `marsbot-corp-setup-upstream` | MarsBot's corporation setup. Was fork #109. Shares lines in `MarsBot.ts` with #8918 | Automa's save code, see #8900 |
 
 ### Held on the fork
