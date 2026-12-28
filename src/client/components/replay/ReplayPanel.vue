@@ -110,7 +110,7 @@
       <button class="replay-thoughts-save" type="button" @click="saveThoughts" v-i18n>Save the thoughts of the whole game as text</button>
     </details>
 
-    <div v-if="!collapsed && analyses !== undefined && index !== undefined && offer !== undefined && offer.status !== 'off'" class="replay-thoughts">
+    <div v-if="!collapsed && analyses !== undefined && index !== undefined && offer !== undefined && offer.status !== 'off'" class="replay-thoughts" ref="analysis">
       <!-- The key starts anew for another move. -->
       <template v-if="offer.status === 'ready'">
         <MoveAnalysis
@@ -129,7 +129,7 @@
             :viewModel="viewModel"
             :color="color"
             :moves="moves"
-            @select="(saveId) => $emit('select', moves.findIndex((move) => move.saveId === saveId))" />
+            @select="showAnalysis" />
         </details>
       </template>
       <p v-else class="move-analysis-refusal"><span v-i18n>The computer player cannot judge the moves of this game.</span> <span v-i18n>{{ offer.reason }}</span></p>
@@ -385,6 +385,11 @@ export default defineComponent({
     },
   },
   methods: {
+    /** Goes to the move of this save and shows what the computer player would have done, which stands above the list. */
+    showAnalysis(saveId: number): void {
+      this.$emit('select', this.moves.findIndex((move) => move.saveId === saveId));
+      (this.$refs.analysis as HTMLElement).scrollTop = 0;
+    },
     toggle(): void {
       this.collapsed = !this.collapsed;
       this.$emit('update:collapsed', this.collapsed);

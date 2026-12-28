@@ -120,7 +120,7 @@
   "Looked at ${0} of ${1} moves. This takes many minutes and goes on when you leave the page.": "Sprawdzone ruchy: ${0} z ${1}. To trwa wiele minut i toczy się dalej, gdy opuścisz stronę.",
   "The same: ${0}. About equal: ${1}. Clearly something else: ${2}.": "To samo: ${0}. Mniej więcej równe: ${1}. Wyraźnie coś innego: ${2}.",
   "Moves that it cannot judge: ${0}.": "Ruchy, których nie może ocenić: ${0}.",
-  "Move ${0}: ${1} instead of ${2}.": "Ruch ${0}: ${1} zamiast ${2}.",
+  "Move ${0}: ${1} instead of ${2}.": "Ruch ${0}. Gracz komputerowy: ${1}. Zagrano: ${2}.",
   "Lead: ${0} ± ${1} percentage points.": "Przewaga: ${0} ± ${1} punktu procentowego.",
   "The computer player is still going through another game. Try again later.": "Gracz komputerowy przegląda jeszcze inną grę. Spróbuj ponownie później."
 }
