@@ -106,7 +106,7 @@ pub(crate) trait Counts {
             Milestone::CForester => self.production(PLANTS),
             Milestone::Fundraiser => self.production(MONEY),
             Milestone::Briber => 0,
-            Milestone::Hydrologist => me.steps[1] as i16,
+            Milestone::Hydrologist => me.steps[Parameter::Oceans as usize] as i16,
             Milestone::Landshaper => {
                 (self.tiles() & self.special() != 0) as i16 + (self.cities() != 0 || self.off_mars() > 0) as i16 + (self.greeneries() != 0) as i16
             }
@@ -115,7 +115,7 @@ pub(crate) trait Counts {
             Milestone::Producer => (0..6).map(|unit| self.production(unit)).sum(),
             Milestone::Sponsor => self.cards(Sort::Dear),
             Milestone::Terran => with_wild(tag::EARTH),
-            Milestone::Thawer => me.steps[0] as i16,
+            Milestone::Thawer => me.steps[Parameter::Temperature as usize] as i16,
         }
     }
 

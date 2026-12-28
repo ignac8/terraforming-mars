@@ -24,9 +24,6 @@ pub enum Tags {
     Raw,
 }
 
-pub const MAX_OXYGEN: u8 = 14;
-pub const MAX_TEMPERATURE: i8 = 8;
-pub const MAX_OCEANS: u32 = 9;
 pub const CARD_COST: i16 = 3;
 pub const MILESTONE_COST: i16 = 8;
 pub const GOALS: u8 = 3;
@@ -336,7 +333,7 @@ impl Game {
     }
 
     pub fn can_add_ocean(&self) -> bool {
-        self.oceans.count_ones() < MAX_OCEANS
+        self.steps_left(Parameter::Oceans) > 0
     }
 
     // Cards
@@ -372,9 +369,9 @@ impl Game {
                 let others: i16 = if r.all { self.others(p).map(|other| self.tag_count(other, tag, Tags::Raw)).sum() } else { 0 };
                 others + self.tag_count(p, tag, if r.max { Tags::Raw } else { Tags::WithWild })
             }
-            Needs::Oceans => self.oceans.count_ones() as i16 + easier(1),
-            Needs::Oxygen => self.oxygen as i16 + easier(1),
-            Needs::Temperature => self.temperature as i16 + easier(2),
+            Needs::Oceans => self.level(Parameter::Oceans) as i16 + easier(1),
+            Needs::Oxygen => self.level(Parameter::Oxygen) as i16 + easier(1),
+            Needs::Temperature => self.level(Parameter::Temperature) as i16 + easier(2),
             Needs::Greeneries => (self.greeneries & mine).count_ones() as i16,
             Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
@@ -542,7 +539,7 @@ impl Game {
     }
 
     pub fn is_terraformed(&self) -> bool {
-        self.oxygen >= MAX_OXYGEN && self.temperature >= MAX_TEMPERATURE && !self.can_add_ocean()
+        [Parameter::Oxygen, Parameter::Temperature, Parameter::Oceans].iter().all(|&what| self.steps_left(what) <= 0)
     }
 
     fn award_points(&self, p: P) -> i16 {

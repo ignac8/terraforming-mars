@@ -23,6 +23,7 @@ import {GameCards} from '@/server/GameCards';
 import {GameSetup} from '@/server/GameSetup';
 import {DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
 import {BoardName} from '@/common/boards/BoardName';
+import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceType} from '@/common/boards/SpaceType';
 import {SpaceBonus} from '@/common/boards/SpaceBonus';
 import {SeededRandom} from '@/common/utils/Random';
@@ -32,7 +33,8 @@ import {newCard} from '@/server/createCard';
 import {ICard} from '@/server/cards/ICard';
 import {Space} from '@/server/boards/Space';
 import {getCandidates} from '@/server/ma/MilestoneAwardSelector';
-import {BotWords, OFF_MARS} from '@/server/bot/BotWords';
+import {BotWords, OFF_MARS, PARAMETERS} from '@/server/bot/BotWords';
+import {getGlobalParameterTracks, GlobalParameterThreshold, GlobalParameterTrackBonus} from '@/server/boards/GlobalParameterTracks';
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
@@ -295,6 +297,15 @@ function bonusesOf(space: Space): Array<SpaceBonus> {
 
 const largeOnly = (name: BoardName) => LARGE.includes(name) ? '#[cfg(feature = "big")]\n    ' : '';
 
+const TRACK_BONUSES: Record<GlobalParameterTrackBonus, string> = {
+  heatproduction: 'HeatProduction', plant: 'PlantProduction', drawcard: 'Card', tr: 'Rating', colony: 'Colony', ocean: 'Ocean', temperature: 'Temperature',
+};
+
+function bonusesOnTrack(name: BoardName, parameter: typeof PARAMETERS[number]): string {
+  const track: ReadonlyArray<GlobalParameterThreshold> = parameter === GlobalParameter.OCEANS ? [] : getGlobalParameterTracks(name)[parameter];
+  return track.map(({value, bonus}) => `(${value}, TrackBonus::${TRACK_BONUSES[bonus] ?? fail(name, bonus)})`).join(', ');
+}
+
 function board(name: BoardName): string {
   const b = GameSetup.newBoard(options(false, name), new SeededRandom(0));
   const mask = (test: (space: any) => boolean) => '0x' + b.spaces.reduce((sum, space, i) => test(space) ? sum | 1n << BigInt(i) : sum, 0n).toString(16);
@@ -320,6 +331,8 @@ function board(name: BoardName): string {
         cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
         bonus: for_spaces([${b.spaces.map((space) => `[${BONUSES.map((bonus) => bonusesOf(space).filter((s) => s === bonus).length).join(', ')}]`).join(', ')}], [0; bonus::COUNT]),
         next: for_spaces([${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}], 0),
+        max: [${PARAMETERS.map((parameter) => b.max[parameter]).join(', ')}],
+        track: [${PARAMETERS.map((parameter) => `&[${bonusesOnTrack(name, parameter)}]`).join(', ')}],
         goals: GoalSet {
             milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${BotWords.oneWord(m)}`).join(', ')}],
             awards: [${awardManifest.boards[name].map((a) => `Award::${BotWords.oneWord(a)}`).join(', ')}],

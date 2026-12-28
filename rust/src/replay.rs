@@ -77,8 +77,8 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
     match kind {
         "stock" => g.players[p].stock[n[1] as usize] = n[2],
         "production" => g.players[p].production[n[1] as usize] = n[2],
-        "levels" => (g.temperature, g.oxygen) = (n[0] as i8, n[1] as u8),
-        "steps" => g.players[p].steps = [n[1] as u8, n[2] as u8],
+        "levels" => (0..2).for_each(|what| g.levels[what] = n[what] as i8),
+        "steps" => g.players[p].steps = std::array::from_fn(|what| n[1 + what] as u8),
         "on" => *g.stored_mut(p, Card(n[1] as u16)) = n[2] as u8,
         "hand" => {
             let card = Card(n[1] as u16);
@@ -327,7 +327,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
             return Some(format!("{}: the game has {:?}, we have {:?}", stringify!($what), real.$what, ours.$what));
         })* };
     }
-    same!(phase generation temperature oxygen first active passed draft_round initial_draft milestones milestones_count awards awards_count);
+    same!(phase generation levels first active passed draft_round initial_draft milestones milestones_count awards awards_count);
     same!(tiles oceans cities greeneries owned tile tile_card off_mars);
     if !secret {
         same!(researched done);

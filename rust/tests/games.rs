@@ -3,7 +3,7 @@
 use tm::bot::{Bot, Mind};
 use tm::cards::is_written;
 use tm::data::{BOARDS, PROJECTS};
-use tm::def::{Award, Card, Milestone};
+use tm::def::{Award, Card, Cause, HEAT, Milestone, Parameter};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -162,4 +162,31 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
     assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
     assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
     assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
+}
+
+#[test]
+fn a_parameter_goes_up_and_down_and_only_players_gain_from_it() {
+    let begin = (0..).find_map(start).unwrap();
+    // The cause, the level, the steps, and then: the level, the rating gained, the steps counted, the heat production and jobs that wait
+    for (cause, from, steps, expected) in [
+        (Cause::Player(0), -30, 3, (-24, 3, 3, 1, 0)),
+        (Cause::Player(0), -26, 3, (-20, 3, 3, 2, 0)),
+        (Cause::Player(0), -2, 1, (0, 1, 1, 0, 1)),
+        (Cause::Player(0), 6, 3, (8, 1, 1, 0, 0)),
+        (Cause::Nobody(0), -26, 3, (-20, 0, 0, 0, 0)),
+        (Cause::Nobody(0), -2, 1, (0, 0, 0, 0, 1)),
+        (Cause::Nobody(0), 0, -2, (-4, 0, 0, 0, 0)),
+        (Cause::Nobody(0), -28, -2, (-30, 0, 0, 0, 0)),
+        (Cause::Nobody(0), 8, -2, (8, 0, 0, 0, 0)),
+    ] {
+        let mut game = begin;
+        game.levels[Parameter::Temperature as usize] = from;
+        let before = game;
+        game.change_level(cause, Parameter::Temperature, steps).unwrap();
+        let (me, was) = (&game.players[0], &before.players[0]);
+        let counted = me.steps[Parameter::Temperature as usize] - was.steps[Parameter::Temperature as usize];
+        let gained = (me.rating - was.rating, counted, me.production[HEAT] - was.production[HEAT]);
+        let jobs = game.jobs_count - before.jobs_count;
+        assert_eq!((game.level(Parameter::Temperature), gained.0, gained.1, gained.2, jobs), expected, "{cause:?} {from} {steps}");
+    }
 }
