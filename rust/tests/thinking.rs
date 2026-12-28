@@ -1,4 +1,4 @@
-//! When thinking ends, and what a seat remembers of the discard pile.
+//! When thinking ends, and what a seat remembers of the cards.
 
 use std::cell::Cell;
 
@@ -6,11 +6,12 @@ use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together, why
 use tm::bot::Bot;
 use tm::bot::Mind;
 use tm::bot::worth::PARTS;
-use tm::def::{MONEY, Place};
+use tm::def::{Card, MONEY, Place};
 use tm::jobs::{Answer, Waiting};
-use tm::recall::Recall;
+use tm::recall::{Heard, Recall};
 use tm::rng::Rng;
 use tm::state::*;
+use tm::told::waiting_cards;
 use tm::words::describe_answer;
 
 /// Plays games of bots and calls `each` before every answer.
@@ -198,7 +199,7 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
     }
     let mut memory = Recall::default();
     let mut look = |now: &Game| {
-        memory.look(now, 0, CardSet::EMPTY, CardSet::EMPTY);
+        memory.look(now, 0, CardSet::EMPTY, CardSet::EMPTY, &Heard::default());
         memory.seat(now, 0, &CardSet::EMPTY).discarded
     };
     look(&now);
@@ -211,9 +212,101 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
 }
 
 #[test]
-fn a_memory_with_packs_for_four_players_is_still_read() {
-    let memory = "3,1,2,100,50|1,2|3|4|5|6|7|8|9";
-    assert_eq!(Recall::parse(memory).describe(), memory.to_string() + "|");
+fn a_memory_from_before_purchases_were_remembered_is_still_read() {
+    for memory in ["3,1,2,100,50|1,2|3|4|5|6|7|8|9|", "3,1,2,100,50|1,2|3|4|5|6|7|8|9"] {
+        assert_eq!(Recall::parse(memory).describe(), memory.trim_end_matches('|').to_string() + "|||0,0,0,0,0");
+    }
+}
+
+/// In the second generation the first player passes a card on, such as Deimos Down, the second one takes it and then buys the first `count` of the four cards.
+/// Tables as the first player imagines them after that, and the card.
+fn after_a_draft(count: usize) -> (Vec<Game>, Card) {
+    let setup = Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
+    let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+    let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+    let (mut memory, mut heard) = (Recall::default(), Heard::default());
+    let mut passed_on = Card::NONE;
+    while let Some(p) = game.next_player().filter(|_| game.generation < 2 || game.phase != Phase::Action) {
+        if p == 0 {
+            memory.look(&game, 0, waiting_cards(&game, 0), CardSet::EMPTY, &heard);
+        }
+        let answer = if game.generation < 2 || game.phase == Phase::Production {
+            bot.answer(&game, p).unwrap()
+        } else if game.waiting[p] == Waiting::Draft {
+            let pack: Vec<Card> = game.cards(Zone::Pack, p).collect();
+            if passed_on == Card::NONE && p == 0 {
+                passed_on = pack[1];
+            }
+            let card = if p == 1 && pack.contains(&passed_on) { passed_on } else { pack[0] };
+            Answer::Cards([card].into_iter().collect())
+        } else {
+            game.players[p].stock[MONEY] = 60;
+            let count = if p == 0 { 0 } else { count };
+            heard.bought[p] = Some(count as u8);
+            Answer::Cards(waiting_cards(&game, p).iter().take(count).collect())
+        };
+        game.answer(p, &answer).unwrap();
+    }
+    memory.look(&game, 0, CardSet::EMPTY, CardSet::EMPTY, &heard);
+    let sight = Sight::new(&memory.seat(&game, 0, &CardSet::EMPTY), &game);
+    let mut rng = Rng::from_words([1, 2, 3, 4]);
+    ((0..200).map(|_| sight.imagine(&mut rng)).collect(), passed_on)
+}
+
+#[test]
+fn a_card_that_was_passed_on_and_bought_is_in_the_imagined_hand() {
+    let (tables, card) = after_a_draft(4);
+    assert!(tables.iter().all(|table| table.holds(Zone::Hand, 1, card)));
+}
+
+#[test]
+fn a_card_that_was_passed_on_and_not_bought_is_in_no_imagined_hand() {
+    let (tables, card) = after_a_draft(0);
+    assert!(tables.iter().all(|table| table.discard_pile().contains(&card)));
+}
+
+#[test]
+fn a_card_that_may_have_been_bought_is_in_some_imagined_hands() {
+    let (tables, card) = after_a_draft(2);
+    let count = tables.iter().filter(|table| table.holds(Zone::Hand, 1, card)).count();
+    assert!((1..200).contains(&count), "{count}");
+}
+
+/// Whatever a seat is sure of between its own questions is true, with 2 to 5 players, and it knows such cards often.
+#[test]
+fn a_memory_is_never_wrong_about_cards_that_others_took() {
+    let (mut memories, mut heard) = (vec![Recall::default(); PLAYERS], Heard::default());
+    let mut last = None::<Game>;
+    let (mut sure, mut never) = (0, 0);
+    let hand = |g: &Game, p: P| g.cards(Zone::Hand, p).collect::<CardSet>();
+    games(24, |now, p, _| {
+        let discards: CardSet = now.discard_pile().iter().copied().collect();
+        let was = last.filter(|was| was.count() == now.count() && was.generation <= now.generation);
+        if was.is_none() {
+            (memories, heard) = (vec![Recall::default(); PLAYERS], Heard::default());
+        }
+        if let Some(was) = was {
+            if was.generation != now.generation {
+                heard.bought = [None; PLAYERS];
+            }
+            for by in now.seats() {
+                let offered: CardSet = was.cards(Zone::Drafted, by).chain(waiting_cards(&was, by).iter()).collect();
+                let has_bought = waiting_cards(now, by).is_empty() && now.len(Zone::Drafted, by) == 0;
+                if was.phase == Phase::Research && !offered.is_empty() && has_bought {
+                    heard.bought[by] = heard.bought[by]
+                        .or(Some(offered.iter().filter(|&card| now.holds(Zone::Hand, by, card) || now.players[by].played.has(card)).count() as u8));
+                }
+                heard.thrown[by] += hand(&was, by).iter().filter(|&card| !now.holds(Zone::Hand, by, card) && discards.has(card)).count() as u8;
+            }
+        }
+        memories[p].look(now, p, waiting_cards(now, p), CardSet::EMPTY, &heard);
+        last = Some(*now);
+        let seat = memories[p].seat(now, p, &CardSet::EMPTY);
+        assert!(seat.is_right(now), "generation {}, player {p}: {}", now.generation, memories[p].describe());
+        assert_eq!(Recall::parse(&memories[p].describe()), memories[p]);
+        (sure, never) = seat.taken.iter().fold((sure, never), |(sure, never), taken| (sure + taken.sure().len(), never + taken.never().len()));
+    });
+    assert!(sure > 500 && never > 500, "{sure} sure, {never} never");
 }
 
 /// The last greeneries go where the game ends best: nobody can do better by putting one elsewhere.

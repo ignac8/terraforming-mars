@@ -2,6 +2,9 @@ import {IPlayer} from '@/server/IPlayer';
 import {PlayerInput} from '@/server/PlayerInput';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
+import {CardName} from '@/common/cards/CardName';
+import {LogMessage} from '@/common/logs/LogMessage';
+import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {Phase} from '@/common/Phase';
 import {BotWords} from './BotWords';
 
@@ -58,6 +61,7 @@ export class BotTurn {
     return [
       'setup ' + this.words.setup(this.player),
       ...this.player.botMemory === undefined ? [] : ['memory ' + this.player.botMemory],
+      ...this.heard(),
       ...this.opened.length === 0 ? [] : ['opened ' + this.words.ids(this.opened)],
       ...this.steps.flatMap(({lines, answer}) => answer === undefined ? lines : [...lines, 'answer ' + answer]),
     ].join('\n');
@@ -85,6 +89,51 @@ export class BotTurn {
   public remember(memory: string): void {
     this.player.botMemory = memory;
     this.opened = [];
+  }
+
+  /**
+   * How many cards each player has bought after the last draft, `-` before that, and has discarded from the hand in the whole game.
+   *
+   * Everybody at the table hears that, so it comes from the log. In a tournament purchases aren't there before all have bought.
+   */
+  private heard(): ReadonlyArray<string> {
+    const {players, gameLog} = this.player.game;
+    const bought: Array<number | undefined> = players.map(() => undefined);
+    const thrown = players.map(() => 0);
+    for (const line of gameLog) {
+      if (line.message === 'Generation ${0}') {
+        bought.fill(undefined);
+      }
+      const seat = players.findIndex(({color}) => line.data[0]?.type === LogMessageDataType.PLAYER && line.data[0].value === color);
+      if (seat === -1 || line.playerId !== undefined) {
+        continue;
+      }
+      // Later purchases of a generation come from cards
+      bought[seat] ??= BotTurn.bought(line);
+      thrown[seat] += BotTurn.thrown(line);
+    }
+    return ['bought ' + bought.map((count) => count ?? '-').join(','), 'thrown ' + thrown.join(',')];
+  }
+
+  private static bought({message, data}: LogMessage): number | undefined {
+    switch (message) {
+    case '${0} kept ${1} project cards': return Number(data[1].value);
+    case '${0} ${1} ${2} card(s)': return data[1].value === 'bought' ? Number(data[2].value) : undefined;
+    case '${0} bought ${1}': return data[1].type === LogMessageDataType.CARDS ? data[1].value.length : undefined;
+    case '${0} bought no cards': return 0;
+    default: return undefined;
+    }
+  }
+
+  /** Cards that went from the hand to the discard pile. */
+  private static thrown({message, data}: LogMessage): number {
+    switch (message) {
+    case '${0} sold ${1} patents': return Number(data[1].value);
+    case '${0} is using their ${1} effect to draw a card by discarding a card.': return 1;
+    // Its three cards have no line of their own
+    case '${0} played ${1}': return data[1].value === CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT ? 3 : 0;
+    default: return 0;
+    }
   }
 
   private look(input: PlayerInput): Cards {

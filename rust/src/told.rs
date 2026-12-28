@@ -11,7 +11,7 @@ use crate::ahead::{Seat, Sight};
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
-use crate::recall::Recall;
+use crate::recall::{Heard, Recall};
 use crate::rng::Rng;
 use crate::rules::MAX_OCEANS;
 use crate::state::*;
@@ -39,6 +39,8 @@ pub struct Told<'a> {
     banned: CardSet,
     /// What the seat remembers from the question before.
     pub memory: Recall,
+    /// Without it the seat only remembers cards.
+    pub heard: Heard,
     /// Cards that the seat has drawn since then and that were discarded at once.
     opened: CardSet,
     steps: Vec<Step<'a>>,
@@ -53,7 +55,7 @@ fn flags(text: &str) -> u8 {
 }
 
 /// Cards that the seat has drawn or bought and that wait for a choice or a payment.
-fn waiting_cards(g: &Game, p: P) -> CardSet {
+pub fn waiting_cards(g: &Game, p: P) -> CardSet {
     drawn_cards(g).into_iter().filter(|&(owner, _)| owner == p).map(|(_, card)| card).collect()
 }
 
@@ -73,6 +75,8 @@ impl<'a> Told<'a> {
             };
             match kind {
                 "memory" => told.memory = Recall::parse(rest),
+                "bought" => rest.split(',').zip(&mut told.heard.bought).for_each(|(text, count)| *count = text.parse().ok()),
+                "thrown" => rest.split(',').zip(&mut told.heard.thrown).for_each(|(text, count)| *count = text.parse().unwrap_or(0)),
                 "opened" => told.opened = cards(rest).into_iter().collect(),
                 "drawn" => told.steps.push(Step { drawn: cards(rest), ..Step::default() }),
                 "state" => {
@@ -110,6 +114,7 @@ impl<'a> Told<'a> {
             bots: flags(bots),
             banned: cards(banned).into_iter().collect(),
             memory: Recall::default(),
+            heard: Heard::default(),
             opened: CardSet::EMPTY,
             steps: Vec::new(),
         })
@@ -177,7 +182,7 @@ impl<'a> Told<'a> {
     /// What the seat remembers at this question, to be kept for the next one.
     pub fn look(&self, game: &Game) -> Recall {
         let mut memory = self.memory.clone();
-        memory.look(game, self.seat, waiting_cards(game, self.seat), self.opened);
+        memory.look(game, self.seat, waiting_cards(game, self.seat), self.opened, &self.heard);
         memory
     }
 
