@@ -4,6 +4,8 @@ import {ParticipantId} from '@/common/Types';
 import {IGame} from '@/server/IGame';
 
 const MOST_DIFFERENCES = 10;
+/** So many standard errors. */
+const BAD_LUCK = 2;
 
 /** All moves of one player in a finished game, and what is known about them so far. */
 export class WholeGame {
@@ -43,9 +45,16 @@ export class WholeGame {
     };
   }
 
-  /** The largest lead that a clearly better move has over the played one, or 0. */
+  /**
+   * The largest lead that a clearly better move has over the played one, or 0.
+   *
+   * It counts what is left of it with bad luck. Otherwise the least certain leads would come first.
+   */
   private static lead(analyses: ReadonlyArray<MoveAnalysis>): number {
-    const leads = analyses.flatMap(({verdict, thought}) => verdict === 'better' ? [thought.moves[1]?.odds?.[4] ?? 0] : []);
+    const leads = analyses.flatMap(({verdict, thought}) => {
+      const [, , , , ahead, error] = thought.moves[1]?.odds ?? [];
+      return verdict === 'better' && ahead !== undefined && error !== undefined ? [ahead - BAD_LUCK * error] : [];
+    });
     return Math.max(0, ...leads);
   }
 }

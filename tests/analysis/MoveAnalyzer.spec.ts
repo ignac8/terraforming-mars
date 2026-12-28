@@ -413,9 +413,9 @@ describe('MoveAnalyzer', () => {
       await analyzer.whenDone();
     }).timeout(20_000);
 
-    it('lists the largest differences first', () => {
+    it('lists the largest differences first, and uncertain ones later', () => {
       const wholeGame = new WholeGame(game, 'red', Array.from({length: 14}, (_, i) => i), 'p-one');
-      const odds = (ahead: number): BotOdds => [50, 80, 1.5, 100, ahead, 1];
+      const odds = (ahead: number): BotOdds => [50, 80, 1.5, 100, ahead, ahead === 15 ? 5 : 1];
       const analysis = (verdict: MoveAnalysis['verdict'], ahead: number): MoveAnalysis =>
         ({verdict, played: 1, thought: {ended: 'sure', games: 1, tried: 2, moves: [{kind: 'heat', odds: odds(0)}, {kind: 'pass', odds: odds(ahead)}]}});
       for (let i = 0; i < 11; i++) {
@@ -426,7 +426,7 @@ describe('MoveAnalyzer', () => {
       expect(wholeGame.next).eq(13);
       const {differences, ...counts} = wholeGame.summary();
       expect(counts).deep.eq({moves: 14, seen: 13, verdicts: {same: 1, equal: 1, better: 11}, unread: 1});
-      expect(differences.map(({saveId}) => saveId)).deep.eq([3, 10, 9, 8, 7, 6, 5, 4, 2, 1]);
+      expect(differences.map(({saveId}) => saveId)).deep.eq([3, 9, 8, 7, 6, 5, 4, 2, 10, 1]);
     });
   });
 
