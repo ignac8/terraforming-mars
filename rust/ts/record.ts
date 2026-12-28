@@ -6,7 +6,7 @@
 // Planitia it leaves those that give any resource, for a mine and the tiles after it.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
-// `each`: with `goals`, how many milestones and how many awards a game has. 5 if it isn't there.
+// `each`: with `goals`, how many milestones and how many awards a game has, for the larger program. 5 if it isn't there.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `big`: with the program that has room for larger games.
 // `only`: "coded" stands for all cards with effects that are code.

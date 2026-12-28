@@ -188,10 +188,13 @@ impl Game {
 
     fn gain_space(&mut self, p: P, space: u8) -> Done {
         let bonus = &self.board().bonus[space as usize];
-        for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT), (bonus::ENERGY, ENERGY)] {
+        for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT)] {
             self.add_stock(p, unit, bonus[kind] as i16);
         }
-        if bonus[bonus::ANY] > 0 {
+        if ALL_MAPS {
+            self.add_stock(p, ENERGY, bonus[bonus::ENERGY] as i16);
+        }
+        if ALL_MAPS && bonus[bonus::ANY] > 0 {
             let last = self.players[p].last_played;
             // The game gives what the player has chosen for the mine and doesn't ask if that was the last card. It doesn't look whether this is the
             // tile of the mine, so it does the same for the next tile, as long as no other card is played.
@@ -206,7 +209,7 @@ impl Game {
         if bonus[bonus::OCEAN] > 0 && self.can_add_ocean() {
             self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusOcean })?;
         }
-        if bonus[bonus::TEMPERATURE] > 0 && self.steps_left(Parameter::Temperature) > 0 {
+        if ALL_MAPS && bonus[bonus::TEMPERATURE] > 0 && self.steps_left(Parameter::Temperature) > 0 {
             self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusTemperature })?;
         }
         Ok(())

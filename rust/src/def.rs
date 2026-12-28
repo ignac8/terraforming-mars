@@ -409,12 +409,34 @@ named! {
     Administrator Biologist Visionary
 }
 
+/// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
+///
+/// What only the others need asks this first, so that it isn't even there in a program without them. It can follow the switch for the larger program
+/// once the server chooses between the two.
+pub const ALL_MAPS: bool = true;
+/// How many maps in `data::BOARDS` every program knows: the first ones.
+pub const USUAL_MAPS: usize = 3;
+
+impl Milestone {
+    /// Whether it belongs to Tharsis, Hellas or Elysium.
+    pub fn is_usual(self) -> bool {
+        (self as usize) < Milestone::LandSpecialist as usize
+    }
+}
+
+impl Award {
+    /// As for milestones.
+    pub fn is_usual(self) -> bool {
+        (self as usize) < Award::Suburbian as usize
+    }
+}
+
 /// The most milestones and the most awards of a game. It is 5 of each, and one more with Venus. Only three of each can be claimed and funded.
 ///
 /// The program for smaller games has no room for the sixth, since each place takes time.
 pub const MOST_GOALS: usize = if cfg!(feature = "big") { 6 } else { 5 };
 
-/// The milestones or the awards of a game, from 1 to `MOST_GOALS`. It is read as a slice.
+/// The milestones or the awards of a game, from 1 to `MOST_GOALS`, but always 5 in the smaller program. It is read as a slice.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Few<T> {
     /// Beyond `count` the first one again.
@@ -422,10 +444,14 @@ pub struct Few<T> {
     count: u8,
 }
 
+const fn is_possible(count: usize) -> bool {
+    count == MOST_GOALS || cfg!(feature = "big") && count > 0 && count < MOST_GOALS
+}
+
 impl<T: Copy> Few<T> {
-    /// It doesn't compile with too many of them, nor with none.
+    /// It doesn't compile with a number that no game has.
     pub const fn of<const COUNT: usize>(goals: [T; COUNT]) -> Few<T> {
-        const { assert!(COUNT > 0 && COUNT <= MOST_GOALS) };
+        const { assert!(is_possible(COUNT)) };
         let mut all = [goals[0]; MOST_GOALS];
         let mut place = 0;
         while place < COUNT {
@@ -436,8 +462,11 @@ impl<T: Copy> Few<T> {
     }
 
     pub fn from_slice(goals: &[T]) -> Option<Few<T>> {
-        let mut all = [*goals.first()?; MOST_GOALS];
-        all.get_mut(..goals.len())?.copy_from_slice(goals);
+        if !is_possible(goals.len()) {
+            return None;
+        }
+        let mut all = [goals[0]; MOST_GOALS];
+        all[..goals.len()].copy_from_slice(goals);
         Some(Few { all, count: goals.len() as u8 })
     }
 }
@@ -445,7 +474,8 @@ impl<T: Copy> Few<T> {
 impl<T> std::ops::Deref for Few<T> {
     type Target = [T];
     fn deref(&self) -> &[T] {
-        &self.all[..self.count as usize]
+        let count = if cfg!(feature = "big") { self.count as usize } else { MOST_GOALS };
+        &self.all[..count]
     }
 }
 
