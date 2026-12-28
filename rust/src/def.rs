@@ -199,10 +199,12 @@ pub struct AddTo {
     pub min: u8,
     /// Without such a card the effect can't be used.
     pub must: bool,
+    /// Also cards on Self-Replicating Robots, with their robots as resources.
+    pub robots: bool,
 }
 
 impl AddTo {
-    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false };
+    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false, robots: false };
 }
 
 #[derive(Clone, Copy, Debug)]

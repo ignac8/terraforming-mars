@@ -419,7 +419,7 @@ impl Game {
         for add in b.add_to_any {
             let count = self.count_for(p, card, &add.count, false) as u8;
             if count > 0 {
-                self.defer(p, Act::AddTo { store: add.store, count, min: add.min })?;
+                self.defer(p, Act::AddTo { store: add.store, count, min: add.min, robots: add.robots })?;
             }
         }
         if let Some((unit, count)) = b.decrease_any {
@@ -545,8 +545,8 @@ impl Game {
                 1 => self.place_any(p, left, left, then)?,
                 _ => return Ok(Some(bits(left as u64).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
             },
-            Act::AddTo { store, count, min } => {
-                let cards = self.cards_to_add(p, store, min);
+            Act::AddTo { store, count, min, robots } => {
+                let cards = self.cards_or_robots(p, store, min, robots);
                 match cards.len() {
                     0 => {}
                     1 => cards.iter().try_for_each(|card| self.add_to_card(p, card, count))?,
@@ -698,8 +698,9 @@ impl Game {
     pub(crate) fn react(&mut self, p: P, question: &Question, reply: &Reply, payment: &Payment) -> Done {
         match question.reaction {
             Reaction::Go(step) => {
-                // Options can be paid
-                self.pay(p, payment);
+                if question.ask == Ask::Options && *payment != Payment::default() {
+                    self.pay(p, payment);
+                }
                 let next = self.go(p, step, reply)?;
                 self.ask_if_any(p, next)
             }

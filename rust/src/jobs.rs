@@ -173,6 +173,7 @@ pub enum Act {
         store: Option<Store>,
         count: u8,
         min: u8,
+        robots: bool,
     },
     /// Resources to this card.
     AddHere {

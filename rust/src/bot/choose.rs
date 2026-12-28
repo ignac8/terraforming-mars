@@ -167,9 +167,8 @@ fn pay_for(view: &View, budget: &Budget) -> Payment {
         paid[unit] += 1;
         rest = 0;
     }
-    let plants = if budget.plants { rest.max(0) as u16 } else { 0 }.div_ceil(3);
     let [money, steel, titanium, _, _, heat] = paid.map(|count| count as u16);
-    Payment { money, steel, titanium, heat, plants, graphene, asteroids }
+    with_the_last(view, budget, Payment { money, steel, titanium, heat, plants: 0, graphene, asteroids }, rest)
 }
 
 /// What the resources of Carbon Nanosystems and Kuiper Cooperative pay without giving too much, and takes it off the price.
@@ -180,6 +179,19 @@ fn from_cards(view: &View, budget: &Budget, rest: &mut i16) -> (u16, u16) {
         count as u16
     };
     (spend(budget.graphene, CARBON_NANOSYSTEMS, 4), spend(budget.asteroids, KUIPER_COOPERATIVE, 1))
+}
+
+/// Pays the `rest` with graphene and plants, even if that is a little more.
+fn with_the_last(view: &View, budget: &Budget, mut payment: Payment, mut rest: i16) -> Payment {
+    if budget.graphene && rest > 0 {
+        let more = (rest as u16).div_ceil(4).min(view.g.stored_if_played(view.p, CARBON_NANOSYSTEMS) as u16 - payment.graphene);
+        payment.graphene += more;
+        rest -= 4 * more as i16;
+    }
+    if budget.plants && rest > 0 {
+        payment.plants = (rest as u16).div_ceil(3);
+    }
+    payment
 }
 
 /// The same for a card. If that leaves too few M€ for the space of its tile, metal pays as much as it can.
@@ -201,7 +213,8 @@ fn pay_for_card(view: &View, card: Card) -> Payment {
     let steel = metal(budget.steel, STEEL, me.steel_value);
     let money = rest.clamp(0, me.stock[MONEY].max(0)) as u16;
     let heat = if me.heat_is_money { (rest - money as i16).max(0) as u16 } else { 0 };
-    Payment { money, steel, titanium, heat, plants: 0, graphene, asteroids }
+    let rest = rest - (money + heat) as i16;
+    with_the_last(view, &budget, Payment { money, steel, titanium, heat, plants: 0, graphene, asteroids }, rest)
 }
 
 /// The highest `most` of these, in their order where they are equal.

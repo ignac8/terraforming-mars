@@ -178,6 +178,7 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
       ['count', count(where, a.count)],
       ['min', a.min ?? 0, 0],
       ['must', a.mustHaveCard === true, false],
+      ['robots', a.robotCards === true, false],
     ])).join(', ')}]`],
     ['remove_from_any', remove && `Some((${own(remove.type)}, ${count(where, remove.count ?? 1)}, Whose::${word(where, {self: 'Own', opponents: 'Others', all: 'All'}, remove.source ?? 'self')}))`],
     ['decrease_any', b.decreaseAnyProduction && `Some((${index(where, RESOURCES, b.decreaseAnyProduction.type)}, ${b.decreaseAnyProduction.count}))`],

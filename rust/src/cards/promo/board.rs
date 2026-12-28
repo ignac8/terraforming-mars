@@ -162,6 +162,8 @@ fn own_greeneries(g: &Game, p: P, budget: Option<&Budget>) -> u64 {
 const NOMADS_COME: u8 = 0;
 const NOMADS_MOVE: u8 = 1;
 
+/// Free land beside the nomads. The space that costs M€ on Hellas is free for them once all oceans are placed, but not for tiles.
 fn ways_of_nomads(g: &Game, p: P) -> u64 {
-    g.payable(p, g.free_land() & around(g.board(), g.nomads), None)
+    let spaces = g.free_land() & around(g.board(), g.nomads);
+    if g.can_add_ocean() { g.payable(p, spaces, None) } else { spaces }
 }

@@ -567,6 +567,16 @@ impl Game {
         self.listening(p, &listeners().store).filter(fits).collect()
     }
 
+    /// The same, with `robots` also from the cards on Self-Replicating Robots.
+    pub fn cards_or_robots(&self, p: P, store: Option<Store>, min: u8, robots: bool) -> CardSet {
+        let mut cards = self.cards_to_add(p, store, min);
+        if robots {
+            let fits = |&card: &Card| (store.is_none() || self.def(card).store == store) && self.on_card[card.0 as usize] >= min;
+            self.cards(Zone::Hosted, p).filter(fits).for_each(|card| cards.add(card));
+        }
+        cards
+    }
+
     /// Cards with at least `min` resources that the player can take, each with its owner.
     pub fn cards_to_take_from(&self, p: P, store: Store, whose: Whose, min: i16) -> impl Iterator<Item = (P, Card)> + '_ {
         let owners = self.seats().filter(move |&owner| if owner == p { whose != Whose::Others } else { whose != Whose::Own });
@@ -645,7 +655,7 @@ impl Game {
         if let [add] = b.add_to_any
             && add.must
         {
-            let cards = self.cards_to_add(p, add.store, add.min);
+            let cards = self.cards_or_robots(p, add.store, add.min, add.robots);
             let takes_from_itself = b.spend.is_some_and(|spend| spend.here > 0);
             if cards.is_empty() || takes_from_itself && cards.len() == 1 && cards.has(card) {
                 return false;
