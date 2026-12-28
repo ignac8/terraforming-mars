@@ -32,6 +32,19 @@ describe('BotThoughts', () => {
     }
   });
 
+  it('names what was learned about drafts', () => {
+    const [reason] = new BotThoughtWords(view).reasons({
+      ended: 'quick', games: 0, tried: 1, moves: [{kind: 'draft', cards: [CardName.AI_CENTRAL]}], card: {worth: 25.1, price: 21, parts: {draft: 3.1}},
+    });
+    expect(reason).includes('Largest parts in M€: experience from drafts: +3.1.');
+  });
+
+  it('reads thoughts from before bots had numbers', () => {
+    const words = new BotThoughtWords(view);
+    const [old, now] = [mohole, {...mohole, bot: 2}].map((thought) => [words.rows(thought), words.effort(thought), words.reasons(thought)]);
+    expect(old).deep.eq(now);
+  });
+
   for (const run of [
     {ahead: 3, error: 1, apart: undefined, expected: ['more than luck', 'Nothing else in the imagined games']},
     {ahead: 1, error: 1, apart: undefined, expected: ['could be luck', 'Nothing else in the imagined games']},

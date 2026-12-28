@@ -23,6 +23,13 @@ const SMALLEST_PART = 1;
  * A game must never depend on it, and nothing of a thought may get into the log of the server: it tells the hand of the bot.
  */
 export class BotThoughts {
+  /**
+   * The number of the bot, kept with each thought so that replays know which one played.
+   *
+   * It goes up by 1 whenever new learned numbers, formulas or settings of `Thinking` make the bot play in another way. Other cards and rules don't count.
+   */
+  public static readonly BOT = 2;
+
   private hasFailed = false;
 
   constructor(private readonly words: BotWords) {}
@@ -57,7 +64,7 @@ export class BotThoughts {
   private read(player: IPlayer, input: PlayerInput, response: InputResponse, lines: ReadonlyArray<string>): BotThought {
     const first = BotThoughts.move(player, input, response);
     const isQuestion = !['start', 'draft', 'buy'].includes(first.kind) && !BotWords.isMenu(input);
-    const thought: BotThought = {ended: 'plain', games: 0, tried: 0, moves: [first], ...(isQuestion ? {about: structuredClone(input.title)} : {})};
+    const thought: BotThought = {ended: 'plain', games: 0, tried: 0, moves: [first], bot: BotThoughts.BOT, ...(isQuestion ? {about: structuredClone(input.title)} : {})};
     const others: Array<BotMove> = [];
     for (const line of lines) {
       const [entry, ...rest] = line.split(' ');
@@ -79,7 +86,7 @@ export class BotThoughts {
         const [worth, price] = rest.map(Number);
         const parts = Object.entries(BotThoughts.named(BOT_PARTS, rest.slice(2))).filter(([, part]) => Math.abs(part) >= SMALLEST_PART);
         parts.sort(([, a], [, b]) => Math.abs(b) - Math.abs(a));
-        thought.card = {worth, price, parts: Object.fromEntries(parts.slice(0, MOST_PARTS))};
+        thought.card = {worth, price, parts: Object.fromEntries(parts.filter(([name], i) => i < MOST_PARTS || name === 'draft'))};
         break;
       }
       }

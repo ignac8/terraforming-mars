@@ -11,7 +11,7 @@ use super::learned::Mind;
 use super::math::exp;
 use super::notes::Notes;
 use super::view::{Level, Powers, Prices, TileKind, View};
-use super::worth::{Only, PARTS, is_tournament};
+use super::worth::{IN_DRAFT, Only, PARTS, is_tournament};
 use crate::data::card::*;
 use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
 use crate::def::*;
@@ -258,7 +258,9 @@ impl<'a> Bot<'a> {
                 if (view.w.deny != 0.0 || view.w.deny_other != 0.0) && pack.len() > 1 {
                     return self.pick_and_pass(view, pack);
                 }
-                self.pick(view, pack, 1).map(|(answer, _)| answer)
+                let more = |card: Card| view.mind.more_in_draft(card, view.remaining);
+                let found = self.best(&pack, 1, |card| or_closest(view, card, view.potential(card)) + more(card));
+                Ok(Answer::Cards(set(&found)))
             }
             Waiting::FirstAction => {
                 // The other option is to pass without it
@@ -281,7 +283,11 @@ impl<'a> Bot<'a> {
             Answer::Play(card, payment) => Some((card, price_of(&payment, view.now()), view.parts_of_gain(card, 0.0))),
             Answer::Cards(cards) if matches!(g.waiting[p], Waiting::Draft | Waiting::DraftAgain) => {
                 let card = cards.first()?;
-                Some((card, g.card_cost(p, card) as f64, view.parts_of_gain(card, view.delay(card)?)))
+                let mut parts = view.parts_of_gain(card, view.delay(card)?);
+                if g.phase != Phase::InitialDrafting {
+                    parts[IN_DRAFT] = view.mind.more_in_draft(card, view.remaining);
+                }
+                Some((card, g.card_cost(p, card) as f64, parts))
             }
             _ => None,
         }
@@ -703,7 +709,9 @@ impl<'a> Bot<'a> {
     fn pick_and_pass(&mut self, view: &View, pack: Vec<Card>) -> Answered {
         let handover = Handover::new(view, &pack, &mut self.blind);
         let place = |card: Card| pack.iter().position(|&other| other == card).unwrap_or(0);
-        let found = self.best(&pack, 1, |card| or_closest(view, card, view.potential(card)) - handover.given(view, place(card)));
+        let found = self.best(&pack, 1, |card| {
+            or_closest(view, card, view.potential(card)) - handover.given(view, place(card)) + view.mind.more_in_draft(card, view.remaining)
+        });
         Ok(Answer::Cards(set(&found)))
     }
 

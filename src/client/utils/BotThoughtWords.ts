@@ -50,6 +50,7 @@ const PARTS: Record<BotPart, string> = {
   goals: 'milestones and awards: ${0}',
   learned: 'experience from many games: ${0}',
   misjudged: 'overrated on purpose at this level: ${0}',
+  draft: 'experience from drafts: ${0}',
   other: 'its special effect: ${0}',
 };
 

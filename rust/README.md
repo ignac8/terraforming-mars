@@ -30,7 +30,9 @@ What to do:
 4. `npm run bot:build` makes the wasm file again.
 5. `npm run bot:prove` plays 300 games on both sides and compares the whole state after every answer. It takes some minutes. `npm run bot:prove
    '{"first": 0, "last": 60, "only": "Pets,Moss"}'` brings the named cards into the hands as often as possible: use it for each card that you change.
-6. Commit the sources together with `assets/bot/bot.wasm`. On GitHub the workflow *Rust bot* builds the file again and compares it.
+6. `tests/bot/RustRules.spec.ts` has the hash of the file and asks for the new one. If the bot plays in another way now, and not only with other cards
+   or rules, `BotThoughts.BOT` goes up by 1 as well.
+7. Commit the sources together with `assets/bot/bot.wasm`. On GitHub the workflow *Rust bot* builds the file again and compares it.
 
 A difference names the game, the answer and the first part of the state that isn't the same:
 
@@ -40,9 +42,10 @@ A difference names the game, the answer and the first part of the state that isn
 
 ## New cards and expansions
 
-A new project card or corporation of the base game, Corporate Era or the tournament rules changes the numbers of the cards and needs a line in
-`src/bot/learned.rs`, where the compiler asks for it: M€ that the card is worth beyond what its effects say. `[0.0, 0.0]` is a fair start. Bots can't
-play with other expansions, and the form for a new game doesn't offer them there.
+A new project card or corporation of the base game, Corporate Era or the tournament rules changes the numbers of the cards and needs lines in
+`src/bot/learned.rs`, where the compiler asks for them: M€ that the card is worth beyond what its effects say, and how much more to pick it in a
+draft, once for games of 2 and once for larger ones. Zeros are a fair start. Bots can't play with other expansions, and the form for a new game
+doesn't offer them there.
 
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
@@ -62,7 +65,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/cards` | effects of cards that are code |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
-| `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs` |
+| `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |
 | `src/ahead` | thinking ahead: tries the best few answers on copies of the game in which the hidden cards are drawn anew |
 | `src/ahead/why.rs` | what the bot thought, for people to read in the replay once the game has ended. `BotThoughts.ts` on the server keeps it with the answer |
 | `src/site.rs`, `src/told.rs`, `src/recall.rs`, `src/words.rs` | how the server asks and what it is told: only what the seat can see |
