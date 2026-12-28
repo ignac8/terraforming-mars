@@ -292,7 +292,7 @@ impl Game {
             }
             self.placer = Some(p as u8);
         }
-        self.go_on(Cont::ResearchDone(p as u8))
+        self.go_on(Cont::PartDone(p as u8))
     }
 
     // Turns
@@ -302,7 +302,7 @@ impl Game {
         loop {
             let only = match cont {
                 Cont::Nothing => return Ok(()),
-                Cont::ResearchDone(p) => Some(p),
+                Cont::PartDone(p) => Some(p),
                 _ => None,
             };
             while let Some(job) = self.next_job(only) {
@@ -371,26 +371,12 @@ impl Game {
                 }
                 return Ok(self.start_turn(self.active));
             }
-            Cont::ProductionDone => {
-                if self.is_terraformed() {
-                    return Ok(self.next_final_greenery());
-                }
-                self.phase = Phase::Between;
-                self.generation += 1;
-                self.first = self.after(self.first as P) as u8;
-                for player in &mut self.players {
-                    (player.raised_rating, player.raised_in_action) = (false, false);
-                    player.loses_step |= player.played.has(PRESERVATION_PROGRAM);
-                }
-                if self.setup.draft {
-                    self.phase = Phase::Drafting;
-                    self.draft_round = 1;
-                    self.start_draft()?;
-                } else {
-                    self.start_research()?;
-                }
-            }
-            Cont::ResearchDone(p) => {
+            Cont::Between(at) => match BETWEEN[at as usize] {
+                Between::FinalGreeneries if self.is_terraformed() => return Ok(self.next_final_greenery()),
+                Between::FinalGreeneries => return Ok(Cont::Between(at + 1)),
+                Between::NextGeneration => self.start_generation()?,
+            },
+            Cont::PartDone(p) => {
                 if self.placer == Some(p) {
                     self.placer = None;
                     if self.waiting_placers_count > 0 {
@@ -403,9 +389,7 @@ impl Game {
                 self.researched |= 1 << p;
                 if self.researched.count_ones() as usize == self.count() {
                     self.researched = 0;
-                    self.phase = Phase::Action;
-                    self.passed = 0;
-                    return Ok(self.start_turn(self.first));
+                    return Ok(self.all_are_done());
                 }
             }
             Cont::FinalGreenery(p) => {
@@ -419,6 +403,30 @@ impl Game {
             }
         }
         Ok(Cont::Nothing)
+    }
+
+    /// How the game goes on after a part that everybody did at the same time. So far that is only buying cards.
+    fn all_are_done(&mut self) -> Cont {
+        self.phase = Phase::Action;
+        self.passed = 0;
+        self.start_turn(self.first)
+    }
+
+    fn start_generation(&mut self) -> Done {
+        self.phase = Phase::Between;
+        self.generation += 1;
+        self.first = self.after(self.first as P) as u8;
+        for player in &mut self.players {
+            (player.raised_rating, player.raised_in_action) = (false, false);
+            player.loses_step |= player.played.has(PRESERVATION_PROGRAM);
+        }
+        if self.setup.draft {
+            self.phase = Phase::Drafting;
+            self.draft_round = 1;
+            self.start_draft()
+        } else {
+            self.start_research()
+        }
     }
 
     /// Counts the action that the player has just taken.
@@ -465,7 +473,7 @@ impl Game {
             }
             player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
         }
-        Ok(Cont::ProductionDone)
+        Ok(Cont::Between(0))
     }
 
     // The end

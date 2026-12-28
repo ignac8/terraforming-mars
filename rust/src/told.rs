@@ -497,7 +497,7 @@ impl Game {
         let mut then = *self;
         then.placer = Some(p as u8);
         why("the start", then.take_jobs(p, &scratch))?;
-        why("the start", then.go_on(Cont::ResearchDone(p as u8)))?;
+        why("the start", then.go_on(Cont::PartDone(p as u8)))?;
         self.placer = Some(p as u8);
         self.wait_like(p, &then)
     }

@@ -302,11 +302,25 @@ pub enum Cont {
     /// The player has played a prelude.
     PreludeDone(u8),
     TurnDone,
-    ProductionDone,
-    /// All jobs of this player, not those of others.
-    ResearchDone(u8),
+    /// The step at this place in `BETWEEN`.
+    Between(u8),
+    /// Everybody does this part of the game at the same time, and this player is done but for own jobs, not those of others.
+    PartDone(u8),
     FinalGreenery(u8),
 }
+
+/// What comes between the production of one generation and the drafting or buying of the next.
+///
+/// A step that asks nobody goes on to the next one at once. One that asks everybody at the same time ends each part with `Cont::PartDone`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Between {
+    /// The end of the game instead of all others, if Mars is terraformed.
+    FinalGreeneries,
+    NextGeneration,
+}
+
+/// In the order of the game. The World Government, colonies and Turmoil have their places before the last one.
+pub const BETWEEN: [Between; 2] = [Between::FinalGreeneries, Between::NextGeneration];
 
 /// What a player is asked. Everything but `Question` follows from the state.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
