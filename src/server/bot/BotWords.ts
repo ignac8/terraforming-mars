@@ -20,6 +20,7 @@ import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
+import {Expansion, EXPANSIONS} from '@/common/cards/GameModule';
 import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {printedCardName} from '@/common/cards/CardRebalance';
@@ -42,6 +43,8 @@ export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, Spac
 const FIRST_OFF_MARS = 200;
 
 type Named = {name: string};
+/** What a text for one of the two programs of the Rust bot begins with: nothing for the smaller one. */
+export type Program = '' | 'big\n';
 /** An entry of the menu of a turn. */
 type Entry = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'end' | 'award' | 'project' | 'pass' | 'sell';
 
@@ -179,16 +182,19 @@ export class BotWords {
     ].join(' ');
   }
 
-  /** The first line of a question for the larger one of the two programs of the Rust bot, see `rust/big`. */
-  public static readonly BIG = 'big\n';
+  /** The larger one of the two programs, see `rust/big`. */
+  public static readonly BIG: Program = 'big\n';
+  /** The expansions that the smaller one knows. */
+  private static readonly USUAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
   /** The maps that the smaller one knows, with their own milestones and awards. */
   public static readonly USUAL_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 
-  /** What a question about this game begins with. The larger program is slower, so it only gets what the smaller one doesn't know. */
-  public static program({gameOptions, milestones, awards}: IGame): string {
+  /** The program for this game. The larger program is slower, so it only gets what the smaller one doesn't know. */
+  public static program({gameOptions: {boardName, expansions}, milestones, awards}: IGame): Program {
     const isUsual = (goals: ReadonlyArray<Named>, {boards}: {boards: Readonly<Record<BoardName, ReadonlyArray<string>>>}) =>
       goals.length === 5 && goals.every(({name}) => BotWords.USUAL_BOARDS.some((board) => boards[board].includes(name)));
-    const isSmall = BotWords.USUAL_BOARDS.includes(gameOptions.boardName) && isUsual(milestones, milestoneManifest) && isUsual(awards, awardManifest);
+    const isSmall = EXPANSIONS.every((expansion) => !expansions[expansion] || BotWords.USUAL_EXPANSIONS.includes(expansion)) &&
+      BotWords.USUAL_BOARDS.includes(boardName) && isUsual(milestones, milestoneManifest) && isUsual(awards, awardManifest);
     return isSmall ? '' : BotWords.BIG;
   }
 

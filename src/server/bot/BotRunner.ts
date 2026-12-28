@@ -204,7 +204,7 @@ export class BotRunner {
         const ms = way === 'without thinking' ? 0 : Math.max(0, end - performance.now());
         // Only the first attempt has to say why, so that nothing that goes wrong with it can cost the answer
         const why = way === 'rust' ? ' why=1' : '';
-        const reply = await this.ask({text: BotWords.program(game) + how + why + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
+        const reply = await this.ask({program: BotWords.program(game), text: how + why + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
         stuck.count = 0;
         const lines = reply.split('\n');
         const thought = lines.findIndex((line) => line.startsWith('thought '));
