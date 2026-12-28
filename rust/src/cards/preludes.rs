@@ -416,7 +416,7 @@ const fn priced<const COST: u8>() -> Code {
 const AQUIFER_COST: i16 = 3;
 
 /// Spaces for an ocean where the player can pay with what the oceans beside it bring.
-fn aquifer_spaces(g: &Game, p: P) -> u64 {
+fn aquifer_spaces(g: &Game, p: P) -> Spaces {
     let money = g.spendable_money(p);
     let oceans = |space: u8| (g.board().next[space as usize] & g.oceans).count_ones() as i16;
     let enough = |&space: &u8| money + 2 * oceans(space) >= AQUIFER_COST;
@@ -513,12 +513,12 @@ fn second_project(g: &mut Game, p: P, step: Step, _: &Reply) -> Asks {
     Ok(Some(question))
 }
 
-fn boom_spaces(g: &Game, p: P) -> u64 {
+fn boom_spaces(g: &Game, p: P) -> Spaces {
     let bonus = &g.board().bonus;
     let metal = |&space: &u8| bonus[space as usize][bonus::STEEL] > 0 || bonus[space as usize][bonus::TITANIUM] > 0;
     bits(g.spaces_for(p, Place::City, None)).filter(metal).fold(0, |sum, space| sum | 1 << space)
 }
 
-fn lava_spaces(g: &Game, p: P) -> u64 {
+fn lava_spaces(g: &Game, p: P) -> Spaces {
     g.spaces_for(p, if g.board().volcanic == 0 { Place::City } else { Place::Volcanic }, None)
 }
