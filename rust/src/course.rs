@@ -21,16 +21,16 @@ impl Game {
         let missing = setup.missing();
         let is_there = |card: &Card| !banned.has(*card) && !missing.has(*card);
         let mut g = Game::empty(setup, rng);
-        for card in (0..CARDS as u16).map(Card).filter(is_there) {
+        for card in Card::projects().filter(is_there) {
             g.deck[g.deck_end as usize] = card;
             g.deck_end += 1;
         }
         let count = g.deck_end as usize;
         g.rng.shuffle(&mut g.deck[..count]);
 
-        let mut corporations = [Card::NONE; PRINTED_CORPORATIONS + TOURNAMENT_CORPORATIONS];
+        let mut corporations = [Card::NONE; PRINTED + TOURNAMENT];
         let mut left = 0;
-        let of_tournament = (PROJECTS + PRINTED_CORPORATIONS..ROWS[0].len()).filter(|_| setup.tournament).map(|i| Card(i as u16));
+        let of_tournament = Card::tournament_corporations().filter(|_| setup.tournament);
         for card in setup.printed_corporations().chain(of_tournament).filter(is_there) {
             corporations[left] = card;
             left += 1;
@@ -40,7 +40,8 @@ impl Game {
             g.rng.word();
         }
         if setup.tournament {
-            let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((PROJECTS + PRINTED_CORPORATIONS + i) as u16));
+            let mut pool = [Card::NONE; TOURNAMENT];
+            pool.iter_mut().zip(Card::tournament_corporations()).for_each(|(place, card)| *place = card);
             g.rng.shuffle(&mut pool);
             g.offered[..Setup::TOURNAMENT_POOL].copy_from_slice(&pool[..Setup::TOURNAMENT_POOL]);
         }

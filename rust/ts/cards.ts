@@ -16,6 +16,7 @@ import {Behavior} from '@/server/behavior/Behavior';
 import {Card} from '@/server/cards/Card';
 import {CorporationCard, ActiveCorporationCard} from '@/server/cards/corporation/CorporationCard';
 import {BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST} from '@/server/cards/StandardCardManifests';
+import {ModuleManifest} from '@/server/cards/ModuleManifest';
 import {PROMO_CARD_MANIFEST} from '@/server/cards/promo/PromoCardManifest';
 import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
@@ -278,17 +279,37 @@ const options = (tournament: boolean, boardName = BoardName.THARSIS, set = SETS[
 const newBoard = (name: BoardName) => GameSetup.newBoard(options(false, name, SETS[SETS.length - 1]), new SeededRandom(0));
 const spaceIds = newBoard(BoardName.THARSIS).spaces.map((space) => space.id as string);
 
-const manifests = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST, ...EXPANSIONS.map(({manifest}) => manifest)];
-const projects = manifests.flatMap((manifest) => Object.keys(manifest.projectCards));
-const printed = manifests.flatMap((manifest) => Object.keys(manifest.corporationCards)).filter((name) => name !== 'Beginner Corporation');
-const tournament = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
-const names = [...projects, ...printed, ...tournament];
+const projectsOf = (...manifests: ReadonlyArray<ModuleManifest>) => manifests.flatMap((manifest) => Object.keys(manifest.projectCards));
+const corporationsOf = (...manifests: ReadonlyArray<ModuleManifest>) =>
+  manifests.flatMap((manifest) => Object.keys(manifest.corporationCards)).filter((name) => name !== 'Beginner Corporation');
+const USUAL = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST];
+const manifests = [...USUAL, ...EXPANSIONS.map(({manifest}) => manifest)];
+const projects = projectsOf(...manifests);
+const printed = corporationsOf(...manifests);
+const tournament = corporationsOf(TOURNAMENT_CARD_MANIFEST);
+/** The numbers of the cards. A new expansion goes to the end, so that no card ever gets another number: small programs have no room for the others. */
+const NUMBERED = [PROMO_CARD_MANIFEST];
+const usual = [...projectsOf(...USUAL), ...corporationsOf(...USUAL), ...tournament];
+const names = [...usual, ...NUMBERED.flatMap((manifest) => [...projectsOf(manifest), ...corporationsOf(manifest)])];
+/** The numbers of cards that follow each other, in the order of the cards. */
+function ranges(cards: ReadonlyArray<string>): Array<string> {
+  const found: Array<[number, number]> = [];
+  for (const number of cards.map((card) => names.indexOf(card))) {
+    const last = found.at(-1);
+    if (last?.[1] === number) {
+      last[1]++;
+    } else {
+      found.push([number, number + 1]);
+    }
+  }
+  return found.map(([first, end]) => `${first}..${end}`);
+}
 
 /** Whether a game with these expansions has the card. */
 const isIn = (set: typeof SETS[number]) => (name: string) =>
   EXPANSIONS.every((one) => set.includes(one) || !(name in one.manifest.projectCards || name in one.manifest.corporationCards)) &&
   !set.some(({manifest}) => manifest.cardsToRemove.has(name as CardName));
-// The decks before shuffling have to be in the order of our numbers
+// The decks before shuffling have to be in the order of our ranges
 for (const [mode, set] of [[true, SETS[0]] as const, ...SETS.map((set) => [false, set] as const)]) {
   const cards = new GameCards(options(mode, undefined, set));
   const same = (a: Array<string>, b: Array<string>) => a.join() === b.join() || fail('decks', a.find((name, i) => b[i] !== name));
@@ -297,12 +318,8 @@ for (const [mode, set] of [[true, SETS[0]] as const, ...SETS.map((set) => [false
 }
 /** What an expansion adds and takes away. */
 function expansion({name, manifest}: typeof EXPANSIONS[number]): string {
-  const range = (cards: object) => {
-    const places = Object.keys(cards).map((card) => names.indexOf(card));
-    return `${places[0]}..${places[0] + places.length}`;
-  };
   const removed = Array.from(manifest.cardsToRemove, (card) => names.indexOf(card)).filter((card) => card !== -1);
-  return `Expansion { name: ${JSON.stringify(name)}, projects: ${range(manifest.projectCards)}, corporations: ${range(manifest.corporationCards)}, removes: &[${removed.map((card) => `Card(${card})`).join(', ')}] }`;
+  return `Expansion { name: ${JSON.stringify(name)}, projects: ${ranges(projectsOf(manifest))}, corporations: ${ranges(corporationsOf(manifest))}, removes: &[${removed.map((card) => `Card(${card})`).join(', ')}] }`;
 }
 
 function board(name: BoardName): string {
@@ -359,11 +376,17 @@ const constant = (name: string) => name.normalize('NFD').replace(/['.]/g, '').re
 
 const data = `// Made by ts/cards.ts from the code of the game. Don't edit it.
 #![cfg_attr(rustfmt, rustfmt_skip)]
+use std::ops::Range;
+
 use crate::def::{Count::*, *};
 
-pub const PROJECTS: usize = ${projects.length};
-pub const PRINTED_CORPORATIONS: usize = ${printed.length};
-pub const TOURNAMENT_CORPORATIONS: usize = ${tournament.length};
+/// Cards of games without expansions, which have the first numbers: the projects, then the corporations.
+pub const USUAL: usize = ${usual.length};
+pub const USUAL_PROJECTS: usize = ${projectsOf(...USUAL).length};
+/// The numbers of all project cards and of all corporations, in the order of the decks.
+pub const PROJECTS: [Range<u16>; ${ranges(projects).length}] = [${ranges(projects).join(', ')}];
+pub const CORPORATIONS: [Range<u16>; ${ranges(printed).length}] = [${ranges(printed).join(', ')}];
+pub const TOURNAMENT_CORPORATIONS: [Range<u16>; ${ranges(tournament).length}] = [${ranges(tournament).join(', ')}];
 /// Expansions by their bit in \`Setup::expansions\`.
 pub static EXPANSIONS: [Expansion; ${EXPANSIONS.length}] = [${EXPANSIONS.map(expansion).join(', ')}];
 /// Cards of decks that these games shuffle but never use, by \`Setup::expansions\`. Each takes one random number.

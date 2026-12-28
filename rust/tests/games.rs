@@ -1,7 +1,6 @@
 //! Whole games of random players: they end, and no answer, however wrong, breaks the state. Whether they are right is what `ts/record.ts` is for.
 
 use tm::cards::is_written;
-use tm::data::PROJECTS;
 use tm::def::Card;
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
@@ -9,7 +8,7 @@ use tm::rng::Rng;
 use tm::state::*;
 
 fn start(number: u32) -> Option<Game> {
-    let banned: CardSet = (0..PROJECTS as u16).map(Card).filter(|&card| !is_written(card)).collect();
+    let banned: CardSet = Card::projects().filter(|&card| !is_written(card)).collect();
     let tournament = number.is_multiple_of(3);
     let players = 2 + (number % 4) as u8;
     let setup = Setup {

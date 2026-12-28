@@ -15,6 +15,7 @@ pub mod replay;
 pub mod rng;
 pub mod rules;
 pub mod site;
+pub mod sizes;
 pub mod state;
 pub mod told;
 pub mod words;

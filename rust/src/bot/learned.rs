@@ -4,7 +4,8 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 
 use super::pace::PLAYS;
-use crate::data::{EXPANSIONS, PROJECTS, ROWS};
+use crate::data::{CORPORATIONS, PROJECTS, TOURNAMENT_CORPORATIONS};
+use crate::sizes::{NUMBERS, count};
 use crate::def::{Card, tag};
 use crate::rng::Rng;
 use crate::state::Setup;
@@ -175,18 +176,22 @@ pub struct Weights {
     pub deny_other: f64,
 }
 
+/// All project cards and all corporations, also in a program that has no room for some of them. Tables have them by `Card::place`.
+const CARDS_LEARNED: usize = count(&PROJECTS);
+const CORPORATIONS_LEARNED: usize = count(&CORPORATIONS) + count(&TOURNAMENT_CORPORATIONS);
+
 /// Everything a bot is made of.
 #[derive(Clone, Debug)]
 pub struct Mind {
     pub weights: Weights,
     /// What a project card is worth in M€ beyond its effects, for an early and for a late play.
-    pub taste: [[f64; 2]; PROJECTS],
+    pub taste: [[f64; 2]; CARDS_LEARNED],
     /// The part of `taste` that is overrated on purpose, see `misjudging`.
-    pub misjudged: [[f64; 2]; PROJECTS],
-    /// The same for each corporation, by its number after the project cards.
-    pub corps: [f64; ROWS[0].len() - PROJECTS],
+    pub misjudged: [[f64; 2]; CARDS_LEARNED],
+    /// The same for each corporation, by its place among them.
+    pub corps: [f64; CORPORATIONS_LEARNED],
     /// How much more a pick of a project card in a draft is worth than the formulas say, in M€, with 0, 5 and 10 or more generations left.
-    pub draft: [[f64; 3]; PROJECTS],
+    pub draft: [[f64; 3]; CARDS_LEARNED],
 }
 
 impl Mind {
@@ -205,7 +210,10 @@ impl Mind {
 
     /// `draft` of a card with so many generations left.
     pub fn more_in_draft(&self, card: Card, left: f64) -> f64 {
-        let Some(more) = self.draft.get(card.0 as usize) else { return 0.0 };
+        if !card.is_project() {
+            return 0.0;
+        }
+        let more = &self.draft[card.place()];
         let at = (left / 5.0).clamp(0.0, 2.0);
         let low = (at as usize).min(1);
         self.weights.draft * (more[low] + (at - low as f64) * (more[low + 1] - more[low]))
@@ -219,24 +227,23 @@ impl Mind {
         let mut mind = self.clone();
         let mut rng = Rng::Mulberry(person);
         let mut more = || misjudge * rng.below(1000) as f64 / 1000.0;
-        // An expansion doesn't change what the player thinks of the other cards
-        let is_new = |number: usize| EXPANSIONS.iter().any(|one| one.projects.contains(&(number as u16)) || one.corporations.contains(&(number as u16)));
-        for new in [false, true] {
-            for card in (0..PROJECTS).filter(|&card| is_new(card) == new) {
-                let more = more();
-                let (taste, misjudged) = (&mut mind.taste[card], &mut mind.misjudged[card]);
-                *misjudged = [more, more / 3.0];
-                *taste = [taste[0] + misjudged[0], taste[1] + misjudged[1]];
+        // By the numbers, so an expansion doesn't change what the player thinks of the other cards
+        for card in (0..NUMBERS as u16).map(Card) {
+            let more = more();
+            if card.is_corporation() {
+                mind.corps[card.place()] += more;
+                continue;
             }
-            let corporations = mind.corps.iter_mut().enumerate().filter(|(i, _)| is_new(PROJECTS + i) == new);
-            corporations.for_each(|(_, corp)| *corp += more());
+            let (taste, misjudged) = (&mut mind.taste[card.place()], &mut mind.misjudged[card.place()]);
+            *misjudged = [more, more / 3.0];
+            *taste = [taste[0] + misjudged[0], taste[1] + misjudged[1]];
         }
         mind
     }
 }
 
 const MIND: Mind = Mind {
-    misjudged: [[0.0; 2]; PROJECTS],
+    misjudged: [[0.0; 2]; CARDS_LEARNED],
     weights: Weights {
         length: -0.37236,
         discount: 0.86113,
@@ -610,16 +617,6 @@ const MIND: Mind = Mind {
         -21.056, // United Nations Mars Initiative
         24.24, // Saturn Systems
         -3.22, // Teractor
-        0.0, // Arcadian Communities
-        0.0, // AstroDrill
-        0.0, // Factorum
-        0.0, // Pharmacy Union
-        0.0, // Philares
-        0.0, // Mons Insurance
-        0.0, // Recyclon
-        0.0, // Splice
-        0.0, // Tycho Magnetics
-        0.0, // Kuiper Cooperative
         25.739, // Inventrix:tournament
         -4.9, // Sagitta Frontier Services:tournament
         -38.722, // PhoboLog:tournament
@@ -636,6 +633,16 @@ const MIND: Mind = Mind {
         0.403, // EcoTec:tournament
         -85.783, // United Nations Mars Initiative:tournament
         46.04, // Utopia Invest:tournament
+        0.0, // Arcadian Communities
+        0.0, // AstroDrill
+        0.0, // Factorum
+        0.0, // Pharmacy Union
+        0.0, // Philares
+        0.0, // Mons Insurance
+        0.0, // Recyclon
+        0.0, // Splice
+        0.0, // Tycho Magnetics
+        0.0, // Kuiper Cooperative
     ],
     draft: DRAFT,
 };
@@ -799,7 +806,7 @@ const DUEL_CHANGED: Weights = Weights {
 };
 
 /// `Mind::draft` for games of 3 and more.
-const DRAFT: [[f64; 3]; PROJECTS] = [
+const DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [-5.62, 0.75, 0.4], // Adaptation Technology
     [4.84, -11.91, -7.93], // Adapted Lichen
     [28.28, 0.19, 1.37], // Advanced Ecosystems
@@ -1084,7 +1091,7 @@ const DRAFT: [[f64; 3]; PROJECTS] = [
 ];
 
 /// `Mind::draft` for games of 2.
-const DUEL_DRAFT: [[f64; 3]; PROJECTS] = [
+const DUEL_DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [-6.05, 0.2, 0.83], // Adaptation Technology
     [3.89, -15.9, -9.71], // Adapted Lichen
     [16.38, -2.44, -2.84], // Advanced Ecosystems

@@ -179,6 +179,73 @@
  "Virus": {
   "bespokePlay": "24516434"
  },
+ "CrediCor": {
+  "effect": "4beaa6d3",
+  "onCardPlayed": "4c613f97",
+  "onStandardProject": "bcce16c7"
+ },
+ "Helion": {
+  "bespokePlay": "3d1fdad4"
+ },
+ "Interplanetary Cinematics": {
+  "onCardPlayed": "0afe6633"
+ },
+ "Mining Guild": {
+  "onTilePlaced": "325dbc07",
+  "applies": "ac2b52b3",
+  "givesSteelOrTitanium": "45f709f0",
+  "onStandardResourcePlacementBonus": "1d56c29b"
+ },
+ "Tharsis Republic": {
+  "onTilePlaced": "3fbd21e7",
+  "bespokePlay": "133dc13a"
+ },
+ "ThorGate": {
+  "getStandardProjectDiscount": "8507d48a"
+ },
+ "United Nations Mars Initiative": {
+  "canAct": "f4293bf8",
+  "action": "3a3b0b28"
+ },
+ "Saturn Systems": {
+  "onCardPlayedByAnyPlayer": "9d9d5331",
+  "onNonCardTagAddedByAnyPlayer": "becca56e"
+ },
+ "Sagitta Frontier Services:tournament": {
+  "onCardPlayed": "267d545b",
+  "bespokePlay": "1681aae3"
+ },
+ "CrediCor:tournament": {
+  "effect": "4beaa6d3",
+  "onCardPlayed": "4c613f97",
+  "onStandardProject": "bcce16c7"
+ },
+ "Factorum:tournament": {
+  "canAct": "e460a831",
+  "action": "362a9529"
+ },
+ "Recyclon:tournament": {
+  "onCardPlayed": "f31eeb6a"
+ },
+ "Interplanetary Cinematics:tournament": {
+  "onCardPlayed": "0afe6633"
+ },
+ "Manutech:tournament": {
+  "onProductionGain": "9f297f8c"
+ },
+ "Palladin Shipping:tournament": {
+  "onCardPlayed": "152d533d"
+ },
+ "EcoTec:tournament": {
+  "process": "63750266",
+  "onCardPlayed": "79c19efc",
+  "onNonCardTagAdded": "f6943028"
+ },
+ "United Nations Mars Initiative:tournament": {
+  "bespokePlay": "f574db54",
+  "canAct": "f4293bf8",
+  "action": "3a3b0b28"
+ },
  "Self-replicating Robots": {
   "getCardDiscount": "cbf93a71",
   "canAct": "9acb2866",
@@ -337,38 +404,6 @@
   "bespokeCanPlay": "42c6d42c",
   "bespokePlay": "6d63afb2"
  },
- "CrediCor": {
-  "effect": "4beaa6d3",
-  "onCardPlayed": "4c613f97",
-  "onStandardProject": "bcce16c7"
- },
- "Helion": {
-  "bespokePlay": "3d1fdad4"
- },
- "Interplanetary Cinematics": {
-  "onCardPlayed": "0afe6633"
- },
- "Mining Guild": {
-  "onTilePlaced": "325dbc07",
-  "applies": "ac2b52b3",
-  "givesSteelOrTitanium": "45f709f0",
-  "onStandardResourcePlacementBonus": "1d56c29b"
- },
- "Tharsis Republic": {
-  "onTilePlaced": "3fbd21e7",
-  "bespokePlay": "133dc13a"
- },
- "ThorGate": {
-  "getStandardProjectDiscount": "8507d48a"
- },
- "United Nations Mars Initiative": {
-  "canAct": "f4293bf8",
-  "action": "3a3b0b28"
- },
- "Saturn Systems": {
-  "onCardPlayedByAnyPlayer": "9d9d5331",
-  "onNonCardTagAddedByAnyPlayer": "becca56e"
- },
  "Arcadian Communities": {
   "askToClaimSpace": "6585a5b7",
   "initialAction": "8ad29e75",
@@ -411,41 +446,6 @@
  "Tycho Magnetics": {
   "canAct": "fdd004da",
   "action": "7a804da5"
- },
- "Sagitta Frontier Services:tournament": {
-  "onCardPlayed": "267d545b",
-  "bespokePlay": "1681aae3"
- },
- "CrediCor:tournament": {
-  "effect": "4beaa6d3",
-  "onCardPlayed": "4c613f97",
-  "onStandardProject": "bcce16c7"
- },
- "Factorum:tournament": {
-  "canAct": "e460a831",
-  "action": "362a9529"
- },
- "Recyclon:tournament": {
-  "onCardPlayed": "f31eeb6a"
- },
- "Interplanetary Cinematics:tournament": {
-  "onCardPlayed": "0afe6633"
- },
- "Manutech:tournament": {
-  "onProductionGain": "9f297f8c"
- },
- "Palladin Shipping:tournament": {
-  "onCardPlayed": "152d533d"
- },
- "EcoTec:tournament": {
-  "process": "63750266",
-  "onCardPlayed": "79c19efc",
-  "onNonCardTagAdded": "f6943028"
- },
- "United Nations Mars Initiative:tournament": {
-  "bespokePlay": "f574db54",
-  "canAct": "f4293bf8",
-  "action": "3a3b0b28"
  },
  "Hackers:rebalanced": {
   "bespokePlay": "eb000aec"

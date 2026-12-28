@@ -37,7 +37,7 @@ const PROMO_GAMES = {
 };
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '222ce6b6b78f58dfa40417b5abac8e02c56de45a0bb856794cb04aee7bc5e5c1'};
+const KNOWN = {bot: 2, hash: '7f3416f63d6e8fd30190709f82b8510517158031f5d20b712a539d7a7dd018ed'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

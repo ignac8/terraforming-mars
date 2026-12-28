@@ -13,8 +13,8 @@ use super::notes::Notes;
 use super::promo;
 use super::view::{Level, Powers, Prices, TileKind, View};
 use super::worth::{IN_DRAFT, Only, PARTS, is_tournament};
+use crate::data::STANDARD_PROJECTS;
 use crate::data::card::*;
-use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rules::{Budget, CARD_COST};
@@ -343,7 +343,7 @@ impl<'a> Bot<'a> {
         let unmi = corporation == UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT;
         let most = if unmi { 0 } else { ((def.start_money as f64 - 12.0).max(0.0) / price).floor() as usize };
         let cards = best_of(worth, most.min(10));
-        let learned = w.corp * self.mind.corps[corporation.0 as usize - PROJECTS];
+        let learned = w.corp * self.mind.corps[corporation.place()];
         let score = def.start_money as f64
             + before.get(view.p, Some(corporation), None, || view.gain(corporation, 0.0))
             + learned
@@ -849,8 +849,8 @@ struct Before {
 }
 
 impl Before {
-    const ROW: usize = PROJECTS + 1;
-    const SEAT: usize = Before::ROW * (ROWS[0].len() - PROJECTS + 1);
+    const ROW: usize = CARDS + 1;
+    const SEAT: usize = Before::ROW * (PRINTED + TOURNAMENT + 1);
 
     fn new(g: &Game) -> Before {
         Before { counts: Before::counts(g), worths: vec![Cell::new(f64::NAN); Before::SEAT * g.count()] }
@@ -862,8 +862,8 @@ impl Before {
 
     /// The worth of a card or, without one, of the corporation: from here if it is known.
     fn get(&self, p: P, corporation: Option<Card>, card: Option<Card>, work_out: impl FnOnce() -> f64) -> f64 {
-        let row = corporation.map_or(0, |corporation| corporation.0 as usize - PROJECTS + 1);
-        let place = &self.worths[p * Before::SEAT + row * Before::ROW + card.map_or(PROJECTS, |card| card.0 as usize)];
+        let row = corporation.map_or(0, |corporation| corporation.place() + 1);
+        let place = &self.worths[p * Before::SEAT + row * Before::ROW + card.map_or(CARDS, |card| card.0 as usize)];
         if place.get().is_nan() {
             place.set(work_out());
         }

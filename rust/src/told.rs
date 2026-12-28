@@ -123,14 +123,14 @@ impl<'a> Told<'a> {
             && (board as usize) < BOARDS.len()
             && (rebalance as usize) < ROWS.len()
             && seat < players as usize
-            && (expansions as usize) < 1 << EXPANSIONS.len();
+            && (expansions as usize) < SETS;
         let fits = fits && setup.has_enough_corporations();
         fits.then(|| Told {
             setup,
             seat,
             bots: flags(bots),
             // Also those that such games don't have
-            banned: plus(cards(banned).into_iter().collect(), *setup.missing()),
+            banned: plus(numbers(banned).into_iter().filter_map(Card::numbered).collect(), *setup.missing()),
             memory: Recall::default(),
             opened: CardSet::EMPTY,
             steps: Vec::new(),
@@ -217,7 +217,7 @@ impl<'a> Told<'a> {
                 sight.open.discard(card);
                 seen.add(card);
             }
-            sight.hidden = (0..PROJECTS as u16).map(Card).filter(|&card| !seen.has(card)).collect();
+            sight.hidden = Card::projects().filter(|&card| !seen.has(card)).collect();
             // A pack with a card that the bot doesn't know is smaller here than those of others, but a draft needs equal ones
             for (zone, counts) in [(Zone::Pack, &mut sight.packs), (Zone::Drafted, &mut sight.drafted)] {
                 let own = sight.open.len(zone, p) as u8;
@@ -340,7 +340,7 @@ impl<'a> Told<'a> {
         let p = self.seat;
         let mut seen = self.seen(g, waiting);
         g.corporations(p).iter().chain(&step.offer).filter(|&&card| card != Card::NONE).for_each(|&card| seen.add(card));
-        let mut others = (0..PROJECTS as u16).map(Card).filter(|&card| !seen.has(card));
+        let mut others = Card::projects().filter(|&card| !seen.has(card));
         let mut other = || others.next().ok_or(String::from("more cards than there are"));
         for &(zone, q, count) in hidden {
             for _ in 0..count {
@@ -438,7 +438,7 @@ impl Game {
         }
         for played in field("table")?.split(',').filter(|played| !played.is_empty()) {
             let &[id, stored] = &numbers::<u16>(&played.replace(':', " "))[..] else { return Err("no played card".into()) };
-            if id as usize >= PROJECTS {
+            if !Card(id).is_project() {
                 return Err("a corporation among the projects".into());
             }
             player.played.add(Card(id));
@@ -448,7 +448,7 @@ impl Game {
         if self.has_promo() {
             for hosted in field("hosted")?.split(',').filter(|hosted| !hosted.is_empty()) {
                 let &[id, stored] = &numbers::<u16>(&hosted.replace(':', " "))[..] else { return Err("no hosted card".into()) };
-                if id as usize >= PROJECTS {
+                if !Card(id).is_project() {
                     return Err("a corporation with robots".into());
                 }
                 self.put(Zone::Hosted, p, Card(id));

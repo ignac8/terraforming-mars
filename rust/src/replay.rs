@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
-use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, STANDARD_PROJECTS};
+use crate::data::{DEFS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
@@ -39,7 +39,7 @@ pub fn follow(recording: &str) -> Result<String, String> {
 pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
     let (setup, banned) = rest.split_once(':').ok_or("no list of banned cards")?;
     let n: Vec<u32> = numbers(setup);
-    let banned: CardSet = numbers(banned).into_iter().map(Card).collect();
+    let banned: CardSet = numbers(banned).into_iter().filter_map(Card::numbered).collect();
     let setup = Setup {
         players: n[1] as u8,
         board: n[2] as u8,
@@ -477,11 +477,11 @@ fn expected() -> Vec<String> {
         let card =
             if changed { (0..crate::data::ROWS[0].len()).find(|&card| crate::data::ROWS.iter().any(|rows| rows[card] as usize == i)).unwrap_or(0) } else { i };
         let (card, version) = (Card(card as u16), if changed { ", changed" } else { "" });
-        if !is_written(card) {
+        if card.0 as usize >= NUMBERS || !is_written(card) {
             continue;
         }
         let acts = def.action.is_some() || crate::cards::code(card).act.is_some();
-        all.push(if (card.0 as usize) < PROJECTS { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
+        all.push(if card.is_project() { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
         if acts {
             all.push(format!("action: {}{version}", name(card)));
         }
@@ -505,7 +505,7 @@ fn expected() -> Vec<String> {
             all.extend(bits(board.land & !reserved).map(|space| format!("tile {tile} on {} space {space}", board.name)));
         }
     }
-    all.extend((1..=PRINTED_CORPORATIONS as u8 / 2).map(corporations_each));
+    all.extend((1..=PRINTED as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
     all.push(INSURED.into());
     all.push(INFESTED.into());

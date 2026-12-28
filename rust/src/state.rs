@@ -2,19 +2,11 @@
 
 use std::sync::LazyLock;
 
-use crate::data::{BOARDS, DEFS, EXPANSIONS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
+use crate::data::{BOARDS, DEFS, EXPANSIONS, ROWS};
 use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
 use crate::rng::Rng;
-
-pub const PLAYERS: usize = 5;
-/// Cards that can be in a hand or a deck. Corporations are kept elsewhere.
-pub const CARDS: usize = crate::data::PROJECTS;
-pub const JOBS: usize = 40;
-/// One for each player and two that wait among the jobs.
-pub const QUESTIONS: usize = PLAYERS + 2;
-/// `Zone` has six, each for every player.
-const ZONES: usize = 6 * PLAYERS;
+pub use crate::sizes::*;
 
 /// For each level of the card rebalance what each card declares: `DEFS` in the order of `ROWS`.
 static BY_LEVEL: [[&Def; ROWS[0].len()]; ROWS.len()] = {
@@ -56,9 +48,6 @@ pub enum Refused {
 }
 
 pub type Done = Result<(), Refused>;
-
-/// Words of a `CardSet`: enough for every card that there is.
-const WORDS: usize = ROWS[0].len().div_ceil(64);
 
 /// A set of cards, a bit for each.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -222,11 +211,12 @@ pub struct Setup {
 }
 
 /// For each value of `Setup::expansions` the cards that such games don't have.
-static MISSING: LazyLock<[CardSet; 1 << EXPANSIONS.len()]> = LazyLock::new(|| {
+static MISSING: LazyLock<[CardSet; SETS]> = LazyLock::new(|| {
     std::array::from_fn(|set| {
         let mut missing = CardSet::EMPTY;
         for (i, expansion) in EXPANSIONS.iter().enumerate() {
             let new = expansion.projects.clone().chain(expansion.corporations.clone()).map(Card);
+            let new = new.filter(|card| (card.0 as usize) < NUMBERS);
             if set >> i & 1 == 1 { expansion.removes.iter().for_each(|&card| missing.add(card)) } else { new.for_each(|card| missing.add(card)) }
         }
         missing
@@ -247,7 +237,7 @@ impl Setup {
     /// The printed corporations of these games in the order of their deck.
     pub fn printed_corporations(&self) -> impl Iterator<Item = Card> + use<> {
         let missing = self.missing();
-        (PROJECTS..PROJECTS + PRINTED_CORPORATIONS).map(|i| Card(i as u16)).filter(|&card| !missing.has(card))
+        Card::printed_corporations().filter(|&card| !missing.has(card))
     }
 
     /// Whether there are enough printed corporations for everybody.
@@ -301,10 +291,10 @@ pub struct Game {
     pub cathedrals: u64,
 
     /// The draw pile is `deck[deck_start..deck_end]` with its top at the end.
-    pub deck: [Card; CARDS],
+    pub deck: [Card; DECK],
     pub deck_start: u16,
     pub deck_end: u16,
-    pub discards: [Card; CARDS],
+    pub discards: [Card; DECK],
     pub discards_count: u16,
 
     /// The next card in the same zone.
@@ -318,7 +308,7 @@ pub struct Game {
     pub players: [Player; PLAYERS],
 
     /// Corporations to choose from, see `offered_to`.
-    pub offered: [Card; PRINTED_CORPORATIONS],
+    pub offered: [Card; PRINTED],
 
     pub waiting: [Waiting; PLAYERS],
     /// How the game goes on after the answer of each player.
@@ -408,10 +398,10 @@ impl Game {
             tile_card: [Card::NONE; SPACES],
             nomads: 0,
             cathedrals: 0,
-            deck: [Card::NONE; CARDS],
+            deck: [Card::NONE; DECK],
             deck_start: 0,
             deck_end: 0,
-            discards: [Card::NONE; CARDS],
+            discards: [Card::NONE; DECK],
             discards_count: 0,
             next: [Card::NONE; CARDS],
             zone_first: [Card::NONE; ZONES],
@@ -419,7 +409,7 @@ impl Game {
             zone_len: [0; ZONES],
             on_card: [0; CARDS],
             players: [Player::NEW; PLAYERS],
-            offered: [Card::NONE; PRINTED_CORPORATIONS],
+            offered: [Card::NONE; PRINTED],
             waiting: [Waiting::No; PLAYERS],
             cont: [Cont::Nothing; PLAYERS],
             jobs: [Job::NONE; JOBS],
@@ -436,7 +426,7 @@ impl Game {
 
     /// Whether the game has promo cards.
     pub fn has_promo(&self) -> bool {
-        self.setup.expansions & Setup::PROMO != 0
+        HAS_EXPANSIONS && self.setup.expansions & Setup::PROMO != 0
     }
 
     /// What the card declares under the rules of this game.

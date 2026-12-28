@@ -32,6 +32,7 @@ import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {GameCards} from '@/server/GameCards';
 import {PROMO_CARD_MANIFEST} from '@/server/cards/promo/PromoCardManifest';
+import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {Game} from '@/server/Game';
 import {applyTournamentPreset, DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
 import {AndOptions} from '@/server/inputs/AndOptions';
@@ -61,8 +62,7 @@ const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
 const promoCards = Object.keys(PROMO_CARD_MANIFEST.projectCards).filter((name) => names.includes(name));
 const wanted = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : list(settings.only);
-const PROJECTS = names.indexOf('CrediCor');
-const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - PROJECTS;
+const TOURNAMENT = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
@@ -696,7 +696,7 @@ function play(number: number) {
   options.bannedCards = [...deck.getProjectCards(), ...deck.getCorporationCards()].map((card) => card.name).filter((name) => !ids.has(name));
   // Any number of corporations that there are enough of, with some of them banned
   const corporations = deck.getCorporationCards().map((card) => card.name);
-  const printed = (names.slice(PROJECTS, PROJECTS + PRINTED_CORPORATIONS) as Array<CardName>).filter((name) => corporations.includes(name));
+  const printed = (names as Array<CardName>).filter((name) => corporations.includes(name) && !TOURNAMENT.includes(name));
   const chosen = list(settings.corporations);
   if (!tournament && chosen.length > 0) {
     options.bannedCards.push(...printed.filter((name) => !chosen.includes(name)));

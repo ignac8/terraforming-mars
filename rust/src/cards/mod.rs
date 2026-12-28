@@ -4,7 +4,7 @@
 
 use std::sync::LazyLock;
 
-use crate::data::{DEFS, PROJECTS, ROWS};
+use crate::data::{DEFS, ROWS};
 use crate::def::*;
 use crate::jobs::{Question, Reply, Step};
 use crate::rules::Budget;
@@ -116,7 +116,7 @@ static SORTS: LazyLock<[Sorts; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
         let all = |test: &dyn Fn(&Def) -> bool| -> CardSet {
             let is = |def: &Def| matches!(def.kind, Kind::Automated | Kind::Active) && test(def);
-            (0..PROJECTS).filter(|&i| is(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u16)).collect()
+            Card::projects().filter(|card| is(&DEFS[ROWS[level][card.0 as usize] as usize])).collect()
         };
         Sorts {
             automated: all(&|def| def.kind == Kind::Automated),
@@ -132,15 +132,18 @@ pub(crate) fn sorts(rebalance: u8) -> &'static Sorts {
 }
 
 struct Tables {
-    codes: [Code; ROWS[0].len()],
+    codes: [Code; NUMBERS],
     written: CardSet,
     listeners: Listeners,
 }
 
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
-    let mut codes = [Code::NONE; ROWS[0].len()];
+    let mut codes = [Code::NONE; NUMBERS];
     let mut written = CardSet::EMPTY;
     for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS].into_iter().chain(promo::CARDS).flatten().copied() {
+        if card.0 as usize >= NUMBERS {
+            continue;
+        }
         assert!(!written.has(card), "{} is written twice", DEFS[card.0 as usize].name);
         written.add(card);
         codes[card.0 as usize] = code;
