@@ -11,7 +11,7 @@ import {Color} from '@/common/Color';
 const better: MoveAnalysis = {verdict: 'better', played: 1, thought: {
   ended: 'sure', games: 900, tried: 12, bot: 2, moves: [{kind: 'heat', odds: [50, 71.3, 1.6, 400, 0, 0]}, {kind: 'pass', odds: [45, 69, 1.71, 400, 5, 1]}],
 }};
-const summary: WholeGameSummary = {moves: 9, seen: 4, verdicts: {same: 2, equal: 1, better: 1}, unread: 0, differences: [{saveId: 7, analyses: [better]}]};
+const summary: WholeGameSummary = {moves: 9, seen: 4, verdicts: {same: 2, equal: 1, better: 1}, unread: 0, differences: [{saveId: 7, analyses: [{...better, verdict: 'equal'}, better], clearest: 1, more: 2}]};
 
 describe('WholeGame', () => {
   let bodies: Array<unknown>;
@@ -55,11 +55,11 @@ describe('WholeGame', () => {
     expect(wrapper.text()).does.not.include('Looked at');
     expect(wrapper.text()).includes('Moves that it cannot judge: 1.');
     const row = wrapper.find('li button');
-    expect(row.text()).matches(/^Move 2: Heat into temperature instead of Pass for this generation\. Lead: [\d.]+ ± [\d.]+ percentage points\.$/);
+    expect(row.text()).matches(/^Move 2: Heat into temperature instead of Pass for this generation\. Lead: [\d.]+ ± [\d.]+ percentage points\. Also at other moves of this generation: 2\.$/);
     await row.trigger('click');
     expect(wrapper.emitted('select')).deep.eq([[7]]);
     // The move shows it without asking
-    expect(analyses.get(7, 'red')).deep.eq({status: 'done', analyses: [better]});
+    expect(analyses.get(7, 'red')).deep.eq({status: 'done', analyses: summary.differences[0].analyses});
   });
 
   it('shows what is known when the page is opened, and asks for nothing until somebody wants the rest', async () => {
@@ -93,7 +93,7 @@ describe('WholeGame', () => {
     replies = [{status: 'done', summary}];
     const wrapper = mountWhole(['red', 'blue', 'green']);
     await press(wrapper);
-    expect(wrapper.find('li button').text()).eq('Move 2: Heat into temperature instead of Pass for this generation.');
+    expect(wrapper.find('li button').text()).eq('Move 2: Heat into temperature instead of Pass for this generation. Also at other moves of this generation: 2.');
   });
 
   it('goes on when the viewer comes back, and asks no more after they have left', async () => {

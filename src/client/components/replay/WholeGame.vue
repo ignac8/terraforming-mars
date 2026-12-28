@@ -6,8 +6,8 @@
       <p>{{ words.verdicts(summary) }}</p>
       <p v-if="summary.differences.length > 0" class="bot-thought-made" v-i18n>The largest differences:</p>
       <ol class="whole-game-differences">
-        <li v-for="{saveId, analysis, number} in differences" :key="saveId">
-          <button type="button" @click="emit('select', saveId)">{{ words.instead(number, analysis) }}</button>
+        <li v-for="{saveId, analysis, more, number} in differences" :key="saveId">
+          <button type="button" @click="emit('select', saveId)">{{ words.instead(number, analysis, more) }}</button>
         </li>
       </ol>
       <p v-i18n>After this move computer players play for everyone, so a plan of several moves can look worse than it was.</p>
@@ -58,10 +58,8 @@ let isGone = false;
 const words = computed(() => new BotThoughtWords(props.viewModel, [HARDEST_BOT_LEVEL]));
 const name = computed(() => getPlayerName(props.viewModel, props.color) ?? props.color);
 const summary = computed(() => reply.value !== undefined && 'summary' in reply.value ? reply.value.summary : undefined);
-const differences = computed(() => (summary.value?.differences ?? []).flatMap(({saveId, analyses}) => {
-  const analysis = analyses.find(({verdict}) => verdict === 'better');
-  return analysis === undefined ? [] : [{saveId, analysis, number: props.moves.findIndex((move) => move.saveId === saveId) + 1}];
-}));
+const differences = computed(() => (summary.value?.differences ?? []).map(({saveId, analyses, clearest, more}) =>
+  ({saveId, analysis: analyses[clearest], more, number: props.moves.findIndex((move) => move.saveId === saveId) + 1})));
 
 async function ask() {
   isAsking.value = true;
