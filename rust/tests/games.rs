@@ -1,16 +1,17 @@
 //! Whole games of random players: they end, and no answer, however wrong, breaks the state. Whether they are right is what `ts/record.ts` is for.
 
 use tm::cards::is_written;
-use tm::data::PROJECTS;
-use tm::def::Card;
+use tm::data::CORPORATIONS;
+use tm::def::{Card, module};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::rng::Rng;
 use tm::state::*;
 
 fn start(number: u32) -> Option<Game> {
-    let banned: CardSet = (0..PROJECTS as u16).map(Card).filter(|&card| !is_written(card)).collect();
+    let banned: CardSet = (0..CORPORATIONS as u16).map(Card).filter(|&card| !is_written(card)).collect();
     let tournament = number.is_multiple_of(3);
+    let with_preludes = !tournament && number % 4 > 1;
     let players = 2 + (number % 4) as u8;
     let setup = Setup {
         players,
@@ -21,6 +22,9 @@ fn start(number: u32) -> Option<Game> {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
+        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 },
+        preludes: if with_preludes { 4 } else { 0 },
+        prelude_draft: with_preludes && number.is_multiple_of(5),
     };
     let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
     // Nobody can choose a corporation that isn't written yet
@@ -85,19 +89,20 @@ fn every_card_lies_in_one_place() {
             let answer = random_answer(&game, p, &mut rng);
             game.answer(p, &answer).unwrap();
             let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack];
-            let with_players: usize = game.seats().map(|p| zones.iter().map(|&zone| game.len(zone, p)).sum::<usize>()).sum();
+            let with_players: usize =
+                game.seats().map(|p| zones.iter().map(|&zone| game.cards(zone, p).filter(|card| card.is_project()).count()).sum::<usize>()).sum();
             let offered: usize = game
                 .seats()
                 .filter_map(|p| game.question(p))
                 .map(|q| match q.reaction {
-                    Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.count as usize,
+                    Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.len(),
                     _ => 0,
                 })
                 .sum();
             let waiting: usize = game.jobs[..game.jobs_count as usize]
                 .iter()
                 .map(|job| match job.act {
-                    Act::Choose { drawn, .. } | Act::Pay { then: Then::Keep(drawn, _), .. } => drawn.count as usize,
+                    Act::Choose { drawn, .. } | Act::Pay { then: Then::Keep(drawn, _), .. } => drawn.len(),
                     _ => 0,
                 })
                 .sum();

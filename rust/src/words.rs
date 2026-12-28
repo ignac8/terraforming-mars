@@ -39,6 +39,7 @@ impl Game {
             Phase::Research => "research",
             Phase::Drafting => "drafting",
             Phase::InitialDrafting => "initial_drafting",
+            Phase::Preludes => "preludes",
             Phase::Action => "action",
             Phase::Production => "production",
             Phase::Between => "intergeneration",
@@ -78,10 +79,16 @@ impl Game {
             add("rng", rng);
             add("deck", pile(self.draw_pile()));
             add("discards", pile(self.discard_pile()));
+            for (name, [draw, discards]) in self.small_piles() {
+                add(name, format!("{}/{}", pile(&draw), pile(&discards)));
+            }
             add("waiting", self.jobs_count.to_string());
         } else {
             add("deck", self.draw_pile().len().to_string());
             add("discards", self.discard_pile().len().to_string());
+            for (name, [draw, discards]) in self.small_piles() {
+                add(name, format!("{}/{}", draw.len(), discards.len()));
+            }
         }
         let owned = self.owned.iter().fold(0, |sum, spaces| sum | spaces);
         let tiles = bits(self.tiles | owned).map(|space| {
@@ -121,9 +128,17 @@ impl Game {
             add("table", join(self.cards(Zone::Table, p).map(played), ","));
             add("drafted", zone(Zone::Drafted));
             add("pack", zone(Zone::Pack));
+            add("preludes", zone(Zone::Preludes));
             add("points", self.points(p).to_string());
         }
         text
+    }
+
+    /// The piles of the small decks that this game uses, by the names that the words of a state have for them.
+    fn small_piles(&self) -> Vec<(&'static str, [Vec<Card>; 2])> {
+        let preludes = (self.setup.preludes > 0).then(|| ("preludes", self.prelude_piles()));
+        let corporations = (!self.setup.tournament).then(|| ("corporations", self.corporation_piles()));
+        preludes.into_iter().chain(corporations).collect()
     }
 
     /// Who has to answer something, as bits.
@@ -137,10 +152,13 @@ impl Game {
             Waiting::No => return None,
             Waiting::Start => {
                 let corporations: CardSet = self.corporations(p).iter().copied().collect();
-                format!("start {} {}", ids(corporations.iter()), ids(self.cards(Zone::Drafted, p).collect::<CardSet>().iter()))
+                let sorted = |zone: Zone| ids(self.cards(zone, p).collect::<CardSet>().iter());
+                let preludes = if self.setup.preludes > 0 { format!(" {}", sorted(Zone::Preludes)) } else { String::new() };
+                format!("start {} {}{preludes}", ids(corporations.iter()), sorted(Zone::Drafted))
             }
             Waiting::Draft => format!("draft[1,1]{}", ids(self.cards(Zone::Pack, p).collect::<CardSet>().iter())),
             Waiting::DraftAgain => format!("again[1,1]{}", ids(self.cards(Zone::Pack, p).collect::<CardSet>().iter())),
+            Waiting::Prelude => format!("prelude[1,1]{}", ids(self.cards(Zone::Preludes, p).collect::<CardSet>().iter())),
             Waiting::FirstAction => "first 2".into(),
             Waiting::FinalGreenery => format!("last {:x}", self.spaces_for(p, Place::Greenery, None)),
             Waiting::Menu => self.describe_menu(p),

@@ -59,7 +59,7 @@ impl Facts {
     /// Without tags and events, which the state counts itself.
     fn play(&mut self, def: &Def) {
         match def.kind {
-            Kind::Event | Kind::Corporation => return,
+            Kind::Event | Kind::Corporation | Kind::Prelude => return,
             Kind::Active => self.active += 1,
             Kind::Automated => self.automated += 1,
         }

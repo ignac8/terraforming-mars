@@ -6,6 +6,7 @@ use crate::cards::code;
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
+use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
 use crate::rules::CARD_COST;
 use crate::state::*;
@@ -17,7 +18,7 @@ impl Game {
             return Err(Refused::Broken("not enough corporations"));
         }
         let mut g = Game::empty(setup, rng);
-        for card in (0..CARDS as u16).map(Card).filter(|&card| !banned.has(card)) {
+        for card in (0..CARDS as u16).map(Card).filter(|&card| setup.has(card) && !banned.has(card)) {
             g.deck[g.deck_end as usize] = card;
             g.deck_end += 1;
         }
@@ -27,16 +28,17 @@ impl Game {
         let mut corporations = [Card::NONE; PRINTED_CORPORATIONS + TOURNAMENT_CORPORATIONS];
         let in_deck = if setup.tournament { corporations.len() } else { PRINTED_CORPORATIONS };
         let mut left = 0;
-        for card in (0..in_deck).map(|i| Card((PROJECTS + i) as u16)).filter(|&card| !banned.has(card)) {
+        for card in (0..in_deck).map(|i| Card((CORPORATIONS + i) as u16)).filter(|&card| setup.has(card) && !banned.has(card)) {
             corporations[left] = card;
             left += 1;
         }
         g.rng.shuffle(&mut corporations[..left]);
+        g.shuffle_preludes(banned)?;
         for _ in 0..OTHER_SHUFFLED {
             g.rng.word();
         }
         if setup.tournament {
-            let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((PROJECTS + PRINTED_CORPORATIONS + i) as u16));
+            let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((CORPORATIONS + PRINTED_CORPORATIONS + i) as u16));
             g.rng.shuffle(&mut pool);
             g.offered[..Setup::TOURNAMENT_POOL].copy_from_slice(&pool[..Setup::TOURNAMENT_POOL]);
         }
@@ -53,6 +55,10 @@ impl Game {
                     g.put(Zone::Drafted, p, card);
                 }
             }
+            g.deal_preludes(p);
+        }
+        if !setup.tournament {
+            corporations[..left].iter().try_for_each(|card| g.corporation_pile.put_on_top((card.0 as usize - CORPORATIONS) as u8))?;
         }
         if setup.initial_draft {
             g.phase = Phase::InitialDrafting;
@@ -83,8 +89,12 @@ impl Game {
     }
 
     pub(crate) fn chose_first_cards(&mut self, p: P, corporation: Card, cards: &CardSet) -> Done {
-        if cards.len() as i16 * CARD_COST > self.def(corporation).start_money as i16 {
+        let bought = cards.iter().filter(|card| card.is_project()).count();
+        if bought as i16 * CARD_COST > self.def(corporation).start_money as i16 {
             return Err(Refused::NoMoney);
+        }
+        if self.setup.preludes > 0 && cards.len() - bought != PRELUDES_EACH {
+            return Err(Refused::NotAllowed);
         }
         let mut at = self.cards(Zone::Drafted, p).next();
         while let Some(card) = at {
@@ -96,6 +106,12 @@ impl Game {
             }
             at = self.cards(Zone::Drafted, p).next();
         }
+        if !self.setup.tournament {
+            for place in self.offered_to(p).filter(|&place| self.offered[place] != corporation).collect::<Vec<_>>() {
+                self.discard_corporation(self.offered[place])?;
+            }
+        }
+        self.keep_preludes(p, cards)?;
         self.players[p].picked = corporation;
         if self.seats().all(|p| self.players[p].picked != Card::NONE) {
             for p in self.in_order() {
@@ -146,7 +162,9 @@ impl Game {
     }
 
     fn start_draft(&mut self) -> Done {
-        if self.draft_round == 1 {
+        if self.draft_round == 1 && self.drafts_preludes() {
+            self.pack_preludes();
+        } else if self.draft_round == 1 {
             let count = if self.phase == Phase::InitialDrafting {
                 if self.setup.tournament { 10 } else { 5 }
             } else {
@@ -177,13 +195,14 @@ impl Game {
     }
 
     pub(crate) fn drafted(&mut self, p: P, card: Card, again: bool) -> Done {
+        let picks = self.picks();
         if again {
             let last = self.last_drafted(p).ok_or(Refused::Broken("nothing drafted"))?;
-            self.take(Zone::Drafted, p, last);
+            self.take(picks, p, last);
             self.put(Zone::Pack, p, last);
         }
         self.take(Zone::Pack, p, card);
-        self.put(Zone::Drafted, p, card);
+        self.put(picks, p, card);
         self.players[p].to_draft = false;
         if self.seats().any(|p| self.players[p].to_draft) {
             self.waiting[p] = Waiting::DraftAgain;
@@ -199,18 +218,22 @@ impl Game {
             let last = self.cards(Zone::Pack, p).next();
             if let Some(card) = last {
                 self.clear(Zone::Pack, p);
-                self.put(Zone::Drafted, p, card);
+                self.put(picks, p, card);
             }
         }
         if self.phase != Phase::InitialDrafting {
             return self.start_research();
         }
         self.initial_draft += 1;
+        if picks == Zone::Preludes {
+            self.choose_first_cards();
+            return Ok(());
+        }
         self.draft_round = 1;
         if self.setup.tournament {
             self.initial_draft = 3;
         }
-        if self.initial_draft == 2 {
+        if self.initial_draft == 2 || self.drafts_preludes() && self.setup.prelude_draft {
             return self.start_draft();
         }
         self.choose_first_cards();
@@ -219,7 +242,7 @@ impl Game {
 
     /// The last picked card.
     pub fn last_drafted(&self, p: P) -> Option<Card> {
-        self.cards(Zone::Drafted, p).last()
+        self.cards(self.picks(), p).last()
     }
 
     // Buying
@@ -235,11 +258,7 @@ impl Game {
                     }
                 }
             }
-            let mut drawn = Drawn { cards: [Card::NONE; 4], count: 0 };
-            for card in self.cards(Zone::Drafted, p) {
-                drawn.cards[drawn.count as usize] = card;
-                drawn.count += 1;
-            }
+            let drawn = Drawn::of(self.cards(Zone::Drafted, p))?;
             self.clear(Zone::Drafted, p);
             let question = self.choose(p, drawn, 0, true, Reaction::Research(drawn));
             let place = self.keep_question(question)?;
@@ -302,6 +321,12 @@ impl Game {
             }
             Cont::TakeAction(seat) => {
                 let p = seat as P;
+                if self.len(Zone::Preludes, p) > 0 {
+                    self.phase = Phase::Preludes;
+                    self.waiting[p] = Waiting::Prelude;
+                    self.cont[p] = Cont::PreludeDone(seat);
+                    return Ok(Cont::Nothing);
+                }
                 self.phase = Phase::Action;
                 if self.passed >> p & 1 == 1 || !self.others_have_passed(p) && self.players[p].actions >= 2 {
                     self.players[p].actions = 0;
@@ -309,6 +334,10 @@ impl Game {
                 }
                 self.waiting[p] = if self.players[p].first_action { Waiting::FirstAction } else { Waiting::Menu };
                 self.cont[p] = Cont::ActionDone(seat);
+            }
+            Cont::PreludeDone(p) => {
+                self.players[p as usize].actions += 1;
+                return Ok(if self.len(Zone::Preludes, p as P) > 0 { Cont::TakeAction(p) } else { Cont::TurnDone });
             }
             Cont::TurnDone => {
                 if self.passed.count_ones() as usize == self.count() {

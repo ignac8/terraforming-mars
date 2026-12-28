@@ -91,7 +91,7 @@ impl Game {
         let cont = std::mem::replace(&mut self.cont[p], Cont::Nothing);
         match (waiting, answer) {
             (Waiting::Start, &Answer::Start { corporation, cards }) => {
-                let dealt: CardSet = self.cards(Zone::Drafted, p).collect();
+                let dealt: CardSet = self.cards(Zone::Drafted, p).chain(self.cards(Zone::Preludes, p)).collect();
                 allow(self.corporations(p).contains(&corporation) && cards.is_within(&dealt))?;
                 self.chose_first_cards(p, corporation, &cards)?;
             }
@@ -99,6 +99,11 @@ impl Game {
                 let card = cards.first().ok_or(Refused::NotAllowed)?;
                 allow(cards.len() == 1 && self.holds(Zone::Pack, p, card))?;
                 self.drafted(p, card, waiting == Waiting::DraftAgain)?;
+            }
+            (Waiting::Prelude, Answer::Cards(cards)) => {
+                let card = cards.first().ok_or(Refused::NotAllowed)?;
+                allow(cards.len() == 1 && self.holds(Zone::Preludes, p, card))?;
+                self.play_prelude(p, card)?;
             }
             (Waiting::FirstAction, Answer::FirstAction) => {
                 self.players[p].first_action = false;

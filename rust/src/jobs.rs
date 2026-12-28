@@ -87,16 +87,69 @@ pub enum Then {
     Tiles(u8, Step),
 }
 
-/// Up to four cards from the deck.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Drawn {
-    pub cards: [Card; 4],
-    pub count: u8,
-}
+/// Up to seven cards from the deck. They take nine bits each, because states with all their jobs and questions are copied all the time.
+///
+/// Cards that a seat can't see are `Card::NONE`: only their number is known.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Drawn([u32; 2]);
+
+const _: () = assert!(crate::data::PROJECTS < Drawn::HIDDEN as usize);
 
 impl Drawn {
+    pub const MOST: usize = 7;
+    /// All places are free.
+    pub const EMPTY: Drawn = Drawn([u32::MAX; 2]);
+    const BITS: usize = 9;
+    const FREE: u64 = (1 << Drawn::BITS) - 1;
+    const HIDDEN: u64 = Drawn::FREE - 1;
+
+    fn all(&self) -> u64 {
+        self.0[0] as u64 | (self.0[1] as u64) << 32
+    }
+
+    pub fn len(&self) -> usize {
+        let all = self.all();
+        (0..Drawn::MOST).take_while(|at| all >> (at * Drawn::BITS) & Drawn::FREE != Drawn::FREE).count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = Card> + use<> {
-        self.cards.into_iter().take(self.count as usize)
+        let all = self.all();
+        (0..self.len()).map(move |at| match all >> (at * Drawn::BITS) & Drawn::FREE {
+            Drawn::HIDDEN => Card::NONE,
+            card => Card(card as u16),
+        })
+    }
+
+    /// Puts another card at this place, which isn't free.
+    pub fn set(&mut self, at: usize, card: Card) {
+        let card = if card == Card::NONE { Drawn::HIDDEN } else { card.0 as u64 };
+        let all = self.all() & !(Drawn::FREE << (at * Drawn::BITS)) | card << (at * Drawn::BITS);
+        self.0 = [all as u32, (all >> 32) as u32];
+    }
+
+    pub fn push(&mut self, card: Card) -> Done {
+        let at = self.len();
+        if at == Drawn::MOST {
+            return Err(Refused::Full);
+        }
+        self.set(at, card);
+        Ok(())
+    }
+
+    pub fn of(cards: impl IntoIterator<Item = Card>) -> Result<Drawn, Refused> {
+        let mut drawn = Drawn::EMPTY;
+        cards.into_iter().try_for_each(|card| drawn.push(card))?;
+        Ok(drawn)
+    }
+}
+
+impl std::fmt::Debug for Drawn {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
     }
 }
 
@@ -212,6 +265,8 @@ pub enum Act {
     DiscardCards {
         count: u8,
     },
+    /// A prelude that couldn't be played leaves the game.
+    Fizzled(Card),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -233,6 +288,8 @@ pub enum Cont {
     ActionDone(u8),
     /// The next action of this player.
     TakeAction(u8),
+    /// The player has played a prelude.
+    PreludeDone(u8),
     TurnDone,
     ProductionDone,
     /// All jobs of this player, not those of others.
@@ -249,6 +306,8 @@ pub enum Waiting {
     Draft,
     /// Another pick is allowed as long as others still draft. Needs no answer.
     DraftAgain,
+    /// A prelude to play.
+    Prelude,
     /// The first action of the corporation.
     FirstAction,
     /// Any action: see `Game::menu`.
@@ -303,6 +362,8 @@ pub enum Reaction {
     Go(Step),
     /// The tag of the choice is a place in `Behavior::or`.
     Or(Part),
+    /// So many of the resource that is the tag of the choice.
+    Gain(u8),
     Pay(Then),
     Ocean(bool, Then),
     City(bool, Then),
@@ -425,6 +486,7 @@ pub enum Answer {
     // `Waiting::Start`
     Start {
         corporation: Card,
+        /// Project cards to buy, and two preludes in games with them.
         cards: CardSet,
     },
     // `Waiting::Menu`
@@ -556,7 +618,8 @@ impl Act {
             | Act::Greenery { .. }
             | Act::Tile { .. }
             | Act::Tiles { .. }
-            | Act::AddHere { .. } => Priority::Default,
+            | Act::AddHere { .. }
+            | Act::Fizzled(_) => Priority::Default,
         }
     }
 }

@@ -3,6 +3,7 @@
 use crate::data::STANDARD_PROJECTS;
 use crate::def::*;
 use crate::jobs::*;
+use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
 use crate::rules::{Budget, CARD_COST};
 use crate::state::*;
@@ -69,9 +70,14 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
             let corporation = if written.is_empty() { corporations[0] } else { one_card(rng, &written) };
             let most = (g.def(corporation).start_money as i16 / CARD_COST).min(10) as usize;
             let count = rng.below(most + 1);
-            Answer::Start { corporation, cards: some_cards(rng, g.cards(Zone::Drafted, p).collect(), count) }
+            let mut cards = some_cards(rng, g.cards(Zone::Drafted, p).collect(), count);
+            some_cards(rng, g.cards(Zone::Preludes, p).filter(|&card| crate::cards::is_written(card)).collect(), PRELUDES_EACH)
+                .iter()
+                .for_each(|card| cards.add(card));
+            Answer::Start { corporation, cards }
         }
         Waiting::Draft | Waiting::DraftAgain => Answer::Cards(some_cards(rng, g.cards(Zone::Pack, p).collect(), 1)),
+        Waiting::Prelude => Answer::Cards(some_cards(rng, g.cards(Zone::Preludes, p).collect(), 1)),
         Waiting::FirstAction => Answer::FirstAction,
         Waiting::FinalGreenery => Answer::Space(one_of(rng, g.spaces_for(p, Place::Greenery, None))),
         Waiting::Menu | Waiting::No => action(g, p, rng),

@@ -9,6 +9,7 @@ pub mod data;
 pub mod def;
 pub mod effects;
 pub mod jobs;
+pub mod preludes;
 pub mod random;
 pub mod recall;
 pub mod replay;

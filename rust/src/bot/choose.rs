@@ -13,9 +13,10 @@ use super::notes::Notes;
 use super::view::{Level, Powers, Prices, TileKind, View};
 use super::worth::{IN_DRAFT, Only, PARTS, is_tournament};
 use crate::data::card::*;
-use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
+use crate::data::{CORPORATIONS, PROJECTS, ROWS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
+use crate::preludes::PRELUDES_EACH;
 use crate::rules::{Budget, CARD_COST};
 use crate::state::*;
 
@@ -262,6 +263,10 @@ impl<'a> Bot<'a> {
                 let found = self.best(&pack, 1, |card| or_closest(view, card, view.potential(card)) + more(card));
                 Ok(Answer::Cards(set(&found)))
             }
+            Waiting::Prelude => {
+                let preludes: Vec<Card> = g.cards(Zone::Preludes, p).collect();
+                Ok(Answer::Cards(best_preludes(view, preludes, 1)))
+            }
             Waiting::FirstAction => {
                 // The other option is to pass without it
                 Ok(Answer::FirstAction)
@@ -314,7 +319,7 @@ impl<'a> Bot<'a> {
         let unmi = corporation == UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT;
         let most = if unmi { 0 } else { ((def.start_money as f64 - 12.0).max(0.0) / price).floor() as usize };
         let cards = best_of(worth, most.min(10));
-        let learned = w.corp * self.mind.corps[corporation.0 as usize - PROJECTS];
+        let learned = w.corp * self.mind.corps[corporation.0 as usize - CORPORATIONS];
         let score = def.start_money as f64
             + before.get(view.p, Some(corporation), None, || view.gain(corporation, 0.0))
             + learned
@@ -340,11 +345,18 @@ impl<'a> Bot<'a> {
 
     fn first_cards(&mut self, view: &View) -> Answered {
         let before = self.before(view.g);
-        self.best_corporation(view, &before).map(|(corporation, cards)| Answer::Start { corporation, cards }).ok_or(NoAnswer::Nothing)
+        let (corporation, mut cards) = self.best_corporation(view, &before).ok_or(NoAnswer::Nothing)?;
+        if view.g.setup.preludes > 0 {
+            best_preludes(view, view.g.cards(Zone::Preludes, view.p).collect(), PRELUDES_EACH).iter().for_each(|card| cards.add(card));
+        }
+        Ok(Answer::Start { corporation, cards })
     }
 
     /// A card of a pack before the game: for the corporation that suits the cards so far best, as those are dealt before.
     fn first_draft(&mut self, view: &View, cards: Vec<Card>) -> Answered {
+        if view.g.drafts_preludes() {
+            return Ok(Answer::Cards(best_preludes(view, cards, 1)));
+        }
         let before = self.before(view.g);
         let (corporation, _) = self.best_corporation(view, &before).ok_or(NoAnswer::Nothing)?;
         let found = with(view, &before, corporation, |worth_of| self.best(&cards, 1, |card| or_closest(view, card, worth_of(card))));
@@ -785,6 +797,13 @@ impl<'a> Bot<'a> {
     }
 }
 
+/// The best of these preludes, by what they bring at once and over the game.
+///
+/// Only a start: nothing is learned here, neither numbers for single preludes nor which ones go well together or with the corporation.
+fn best_preludes(view: &View, preludes: Vec<Card>, most: usize) -> CardSet {
+    set(&best_of(preludes.into_iter().map(|card| (card, view.gain(card, 0.0))).collect(), most))
+}
+
 /// For cards of a pack that aren't worth their price: how close they come to it.
 fn or_closest(view: &View, card: Card, worth: f64) -> f64 {
     if worth > 0.0 { worth } else { 0.01 * (view.gain(card, 0.0) - view.g.def(card).cost as f64) }
@@ -803,7 +822,7 @@ struct Before {
 
 impl Before {
     const ROW: usize = PROJECTS + 1;
-    const SEAT: usize = Before::ROW * (ROWS[0].len() - PROJECTS + 1);
+    const SEAT: usize = Before::ROW * (ROWS[0].len() - CORPORATIONS + 1);
 
     fn new(g: &Game) -> Before {
         Before { counts: Before::counts(g), worths: vec![Cell::new(f64::NAN); Before::SEAT * g.count()] }
@@ -815,7 +834,7 @@ impl Before {
 
     /// The worth of a card or, without one, of the corporation: from here if it is known.
     fn get(&self, p: P, corporation: Option<Card>, card: Option<Card>, work_out: impl FnOnce() -> f64) -> f64 {
-        let row = corporation.map_or(0, |corporation| corporation.0 as usize - PROJECTS + 1);
+        let row = corporation.map_or(0, |corporation| corporation.0 as usize - CORPORATIONS + 1);
         let place = &self.worths[p * Before::SEAT + row * Before::ROW + card.map_or(PROJECTS, |card| card.0 as usize)];
         if place.get().is_nan() {
             place.set(work_out());

@@ -4,7 +4,7 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 
 use super::pace::PLAYS;
-use crate::data::{PROJECTS, ROWS};
+use crate::data::{CORPORATIONS, MODULES, PROJECTS, ROWS};
 use crate::def::{Card, tag};
 use crate::rng::Rng;
 use crate::state::Setup;
@@ -184,7 +184,7 @@ pub struct Mind {
     /// The part of `taste` that is overrated on purpose, see `misjudging`.
     pub misjudged: [[f64; 2]; PROJECTS],
     /// The same for each corporation, by its number after the project cards.
-    pub corps: [f64; ROWS[0].len() - PROJECTS],
+    pub corps: [f64; ROWS[0].len() - CORPORATIONS],
     /// How much more a pick of a project card in a draft is worth than the formulas say, in M€, with 0, 5 and 10 or more generations left.
     pub draft: [[f64; 3]; PROJECTS],
 }
@@ -219,12 +219,16 @@ impl Mind {
         let mut mind = self.clone();
         let mut rng = Rng::Mulberry(person);
         let mut more = || misjudge * rng.below(1000) as f64 / 1000.0;
-        for (taste, misjudged) in mind.taste.iter_mut().zip(&mut mind.misjudged) {
-            let more = more();
-            *misjudged = [more, more / 3.0];
-            *taste = [taste[0] + misjudged[0], taste[1] + misjudged[1]];
+        // The cards of all games first, so that a new one of an expansion leaves them as they are
+        for of_all_games in [true, false] {
+            let wanted = |card: usize| (MODULES[card].0 == 0) == of_all_games;
+            for card in (0..PROJECTS).filter(|&card| wanted(card)) {
+                let (taste, more) = (mind.taste[card], more());
+                mind.misjudged[card] = [more, more / 3.0];
+                mind.taste[card] = [taste[0] + more, taste[1] + more / 3.0];
+            }
+            (0..mind.corps.len()).filter(|&i| wanted(CORPORATIONS + i)).for_each(|i| mind.corps[i] += more());
         }
-        mind.corps.iter_mut().for_each(|corp| *corp += more());
         mind
     }
 }
@@ -517,6 +521,13 @@ const MIND: Mind = Mind {
         [-1.973, -1.04], // Vesta Shipyard
         [-5.81, -1.464], // Viral Enhancers
         [-3.31, 3.588], // Virus
+        [0.0, 0.0], // SF Memorial
+        [0.0, 0.0], // House Printing
+        [0.0, 0.0], // Space Hotels
+        [0.0, 0.0], // Martian Survey
+        [0.0, 0.0], // Research Coordination
+        [0.0, 0.0], // Lava Tube Settlement
+        [0.0, 0.0], // Psychrophiles
     ],
     corps: [
         5.042, // CrediCor
@@ -531,6 +542,16 @@ const MIND: Mind = Mind {
         -21.056, // United Nations Mars Initiative
         24.24, // Saturn Systems
         -3.22, // Teractor
+        0.0, // Cheung Shing MARS
+        0.0, // Point Luna
+        0.0, // Robinson Industries
+        0.0, // Valley Trust
+        0.0, // Vitor
+        0.0, // Nirgal Enterprises
+        0.0, // Palladin Shipping
+        0.0, // Sagitta Frontier Services
+        0.0, // EcoTec
+        0.0, // Spire
         25.739, // Inventrix:tournament
         -4.9, // Sagitta Frontier Services:tournament
         -38.722, // PhoboLog:tournament
@@ -919,6 +940,13 @@ const DRAFT: [[f64; 3]; PROJECTS] = [
     [1.3, -0.96, -5.39], // Vesta Shipyard
     [-5.03, 9.03, 5.3], // Viral Enhancers
     [-21.0, -8.54, 3.91], // Virus
+    [0.0, 0.0, 0.0], // SF Memorial
+    [0.0, 0.0, 0.0], // House Printing
+    [0.0, 0.0, 0.0], // Space Hotels
+    [0.0, 0.0, 0.0], // Martian Survey
+    [0.0, 0.0, 0.0], // Research Coordination
+    [0.0, 0.0, 0.0], // Lava Tube Settlement
+    [0.0, 0.0, 0.0], // Psychrophiles
 ];
 
 /// `Mind::draft` for games of 2.
@@ -1131,6 +1159,13 @@ const DUEL_DRAFT: [[f64; 3]; PROJECTS] = [
     [6.44, -0.42, -2.73], // Vesta Shipyard
     [-7.49, 20.73, 3.95], // Viral Enhancers
     [-43.18, -20.21, 1.34], // Virus
+    [0.0, 0.0, 0.0], // SF Memorial
+    [0.0, 0.0, 0.0], // House Printing
+    [0.0, 0.0, 0.0], // Space Hotels
+    [0.0, 0.0, 0.0], // Martian Survey
+    [0.0, 0.0, 0.0], // Research Coordination
+    [0.0, 0.0, 0.0], // Lava Tube Settlement
+    [0.0, 0.0, 0.0], // Psychrophiles
 ];
 
 /// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.

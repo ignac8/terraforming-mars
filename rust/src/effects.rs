@@ -178,7 +178,7 @@ impl Game {
 
     // Cards
 
-    /// The player plays a card that is paid already.
+    /// The player plays a card that is paid already, or a prelude.
     pub(crate) fn play_card(&mut self, p: P, card: Card) -> Done {
         if !crate::cards::is_written(card) {
             return Err(Refused::NotWritten(card));
@@ -194,7 +194,7 @@ impl Game {
             let question = play(self, p, card)?;
             self.ask_if_any(p, question)?;
         }
-        self.take(Zone::Hand, p, card);
+        self.take(if card.is_prelude() { Zone::Preludes } else { Zone::Hand }, p, card);
         self.put(Zone::Table, p, card);
         self.now_on_table(p, card)
     }
@@ -315,13 +315,19 @@ impl Game {
             let units = self.count_units(p, card, stock);
             (0..6).for_each(|unit| self.add_stock(p, unit, units[unit]));
         }
+        if b.any_resource > 0 {
+            let question = (MONEY..=HEAT).fold(Question::options(Reaction::Gain(b.any_resource)), |q, unit| q.option(unit as u8));
+            self.ask_later(p, Priority::Default, question)?;
+        }
         let player = &mut self.players[p];
         player.steel_value = player.steel_value.saturating_add_signed(b.steel_value);
         player.titanium_value = player.titanium_value.saturating_add_signed(b.titanium_value);
         player.greenery_cost -= b.greenery_discount;
         if let Some(draw) = b.draw {
             let count = self.count_for(p, card, &draw.count, false) as u8;
-            if draw.keep == 0 && !draw.pay {
+            if let Some(tag) = draw.tag {
+                self.draw_where(count as usize, |g, card| g.def(card).has(tag), |g, card| g.put(Zone::Hand, p, card));
+            } else if draw.keep == 0 && !draw.pay {
                 self.draw_cards(p, count as usize);
             } else {
                 self.defer(p, Act::Draw { count, keep: draw.keep, pay: draw.pay })?;
@@ -416,7 +422,7 @@ impl Game {
 
     /// Up to which number of `drawn` cards the player can keep, and from which on they have to.
     pub(crate) fn choose(&self, p: P, drawn: Drawn, keep: u8, pay: bool, reaction: Reaction) -> Question {
-        let mut most = if keep == 0 { drawn.count } else { keep } as i16;
+        let mut most = if keep == 0 { drawn.len() } else { keep as usize } as i16;
         if pay {
             most = most.min(self.spendable_money(p) / CARD_COST);
         }
@@ -526,18 +532,13 @@ impl Game {
             }
             Act::Stock { unit, count } => self.add_stock(p, unit as usize, count as i16),
             Act::Draw { count, keep, pay } => {
-                let mut drawn = Drawn { cards: [Card::NONE; 4], count: 0 };
-                if count > 4 {
+                if count as usize > Drawn::MOST {
                     return Err(Refused::Full);
                 }
-                self.draw_where(
-                    count as usize,
-                    |_, _| true,
-                    |_, card| {
-                        drawn.cards[drawn.count as usize] = card;
-                        drawn.count += 1;
-                    },
-                );
+                let mut drawn = Drawn::EMPTY;
+                let mut result = Ok(());
+                self.draw_where(count as usize, |_, _| true, |_, card| result = drawn.push(card));
+                result?;
                 self.defer(p, Act::Choose { drawn, keep, pay })?;
             }
             Act::Choose { drawn, keep, pay } => return Ok(Some(self.choose(p, drawn, keep, pay, Reaction::Choose(drawn, pay)))),
@@ -547,6 +548,7 @@ impl Game {
                 }
                 self.discard_from_hand(p, |_| true);
             }
+            Act::Fizzled(card) => self.remove_prelude(p, card)?,
         }
         Ok(None)
     }
@@ -602,6 +604,10 @@ impl Game {
                 self.ask_if_any(p, next)
             }
             Reaction::Or(part) => self.execute(p, Part { or: reply.tag, ..part }),
+            Reaction::Gain(count) => {
+                self.add_stock(p, reply.tag as usize, count as i16);
+                Ok(())
+            }
             Reaction::Pay(then) => {
                 self.pay(p, payment);
                 self.then(p, then, &Reply::NONE)

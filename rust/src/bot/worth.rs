@@ -11,7 +11,7 @@ use super::pace::*;
 use super::touch::{self, Touch};
 use super::view::{Level, Prices, TileKind, View};
 use crate::data::card::*;
-use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
+use crate::data::{CORPORATIONS, DEFS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::state::*;
 
@@ -42,7 +42,7 @@ pub const PARTS: [&str; 13] =
 pub const IN_DRAFT: usize = 11;
 
 pub fn is_tournament(card: Card) -> bool {
-    card.0 as usize >= PROJECTS + PRINTED_CORPORATIONS
+    card.0 as usize >= CORPORATIONS + PRINTED_CORPORATIONS
 }
 
 /// The printed corporation that a tournament corporation is a copy of, if these games have it. Otherwise the card itself.

@@ -43,7 +43,7 @@ pub fn of_card(def: &Def) -> Touch {
         Kind::Event => EVENT,
         Kind::Active => ACTIVE,
         Kind::Automated => AUTOMATED,
-        Kind::Corporation => 0,
+        Kind::Corporation | Kind::Prelude => 0,
     };
     let tags = (0..tag::COUNT).filter(|&tag| def.has(tag)).fold(0, |sum, tag| sum | 1 << tag);
     let one = |is: bool, bit: Touch| if is { bit } else { 0 };

@@ -8,7 +8,15 @@ impl Card {
     pub const NONE: Card = Card(u16::MAX);
 
     pub fn is_corporation(self) -> bool {
-        self.0 as usize >= crate::data::PROJECTS && self != Card::NONE
+        self.0 as usize >= crate::data::CORPORATIONS && self != Card::NONE
+    }
+
+    pub fn is_project(self) -> bool {
+        (self.0 as usize) < crate::data::PROJECTS
+    }
+
+    pub fn is_prelude(self) -> bool {
+        !self.is_project() && (self.0 as usize) < crate::data::CORPORATIONS
     }
 }
 
@@ -18,6 +26,13 @@ pub const TITANIUM: usize = 2;
 pub const PLANTS: usize = 3;
 pub const ENERGY: usize = 4;
 pub const HEAT: usize = 5;
+
+/// What a game has besides the base game and Corporate Era, as bits.
+pub mod module {
+    pub const PRELUDE: u8 = 1;
+    pub const PRELUDE_2: u8 = 2;
+    pub const PROMO: u8 = 4;
+}
 
 /// Tags as places in `Def::tags`.
 pub mod tag {
@@ -55,6 +70,7 @@ pub enum Kind {
     Active,
     Automated,
     Corporation,
+    Prelude,
 }
 
 /// What a card collects on itself.
@@ -64,6 +80,9 @@ pub enum Store {
     Animal,
     Science,
     Fighter,
+    Asteroid,
+    Floater,
+    Director,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -201,10 +220,12 @@ pub struct Draw {
     /// 0: all.
     pub keep: u8,
     pub pay: bool,
+    /// Only cards with this tag. Others that come up are discarded.
+    pub tag: Option<usize>,
 }
 
 impl Draw {
-    pub const NONE: Draw = Draw { count: Count::N(0), keep: 0, pay: false };
+    pub const NONE: Draw = Draw { count: Count::N(0), keep: 0, pay: false, tag: None };
 }
 
 /// Declared effects. The game's `Behavior`.
@@ -233,6 +254,8 @@ pub struct Behavior {
     pub steel_value: i8,
     pub draw: Option<Draw>,
     pub greenery_discount: u8,
+    /// So many of one resource that the player chooses.
+    pub any_resource: u8,
 }
 
 impl Behavior {
@@ -260,6 +283,7 @@ impl Behavior {
         steel_value: 0,
         draw: None,
         greenery_discount: 0,
+        any_resource: 0,
     };
 }
 

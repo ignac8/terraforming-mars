@@ -396,7 +396,7 @@ impl Game {
     }
 
     /// Whether the effects of the card can take place next to what `budget` takes.
-    fn has_effects(&self, p: P, card: Card, budget: &Budget) -> bool {
+    pub(crate) fn has_effects(&self, p: P, card: Card, budget: &Budget) -> bool {
         self.def(card).behavior.is_none_or(|behavior| self.can_execute(p, card, behavior, Some(budget)))
             && code(card).can_play.is_none_or(|can_play| can_play(self, p, card, budget))
     }
@@ -553,7 +553,10 @@ impl Game {
             Milestone::Builder => milestone_tags(tag::BUILDING) >= 8,
             Milestone::Planner => self.len(Zone::Hand, p) >= 16,
             Milestone::Diversifier => self.different_tags(p) >= 8,
-            Milestone::Tactician => self.table(p).filter(|&card| self.def(card).kind != Kind::Event && !self.def(card).requirements.is_empty()).count() >= 5,
+            Milestone::Tactician => {
+                self.table(p).filter(|&card| !matches!(self.def(card).kind, Kind::Event | Kind::Prelude) && !self.def(card).requirements.is_empty()).count()
+                    >= 5
+            }
             Milestone::PolarExplorer => spaces(self.board().bottom) >= 3,
             Milestone::Energizer => player.production[ENERGY] >= 6,
             Milestone::RimSettler => milestone_tags(tag::JOVIAN) >= 3,
@@ -566,7 +569,7 @@ impl Game {
     }
 
     fn projects_in_play(&self, p: P) -> i16 {
-        self.len(Zone::Table, p) as i16 - self.players[p].events as i16
+        self.count_played(p, &self.sorts().automated) + self.count_played(p, &self.sorts().active)
     }
 
     pub fn award_score(&self, p: P, award: Award) -> i16 {

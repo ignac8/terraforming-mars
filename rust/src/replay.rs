@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
-use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, STANDARD_PROJECTS};
+use crate::data::{DEFS, PRINTED_CORPORATIONS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
@@ -23,7 +23,7 @@ pub fn follow(recording: &str) -> Result<String, String> {
     let mut reader = Reader::new();
     for line in recording.lines() {
         if let Err(what) = reader.line(line) {
-            let name = |card: u8| DEFS.get(card as usize).map_or("", |def| def.name);
+            let name = |card: u16| DEFS.get(card as usize).map_or("", |def| def.name);
             let words: Vec<&str> = reader.last.split(' ').collect();
             let card = if let [_, _, "play" | "action", id, ..] = words[..] { id.parse().map_or("", name) } else { "" };
             return Err(format!("after answer {} ({} {card}): {what}", reader.answers, reader.last));
@@ -49,8 +49,11 @@ pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
         draft: n[6] == 1,
         initial_draft: n[7] == 1,
         corporations: n[8] as u8,
+        modules: n[9] as u8,
+        preludes: n[10] as u8,
+        prelude_draft: n[11] == 1,
     };
-    let rng = if n.len() > 10 { Rng::from_words([n[9], n[10], n[11], n[12]]) } else { Rng::Mulberry(n[9]) };
+    let rng = if n.len() > 13 { Rng::from_words([n[12], n[13], n[14], n[15]]) } else { Rng::Mulberry(n[12]) };
     Ok((setup, rng, banned))
 }
 
@@ -209,6 +212,8 @@ impl Reader {
                 let real = told.sight(g, &memory);
                 if !secret
                     && (sight.hands, sight.drafted, sight.packs, sight.deck, sight.hidden) != (real.hands, real.drafted, real.packs, real.deck, real.hidden)
+                    || (sight.preludes, sight.prelude_deck, sight.hidden_preludes, sight.corporation_deck)
+                        != (real.preludes, real.prelude_deck, real.hidden_preludes, real.corporation_deck)
                 {
                     let apart = |a: CardSet, b: CardSet| a.iter().filter(|&card| !b.has(card)).collect::<Vec<_>>();
                     return Err(format!(
@@ -333,7 +338,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         if !real.table(q).eq(ours.table(q)) || real.table(q).any(|card| real.stored(q, card) != ours.stored(q, card)) {
             return Some(format!("table of {q}"));
         }
-        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Preludes] {
             if q == p && !real.cards(zone, q).eq(ours.cards(zone, q)) || !secret && real.len(zone, q) != ours.len(zone, q) {
                 return Some(format!("{zone:?} of {q}"));
             }
@@ -352,7 +357,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
     }
     let jobs = |g: &Game| {
-        let mine = g.jobs[..g.jobs_count as usize].iter().filter(|job| job.player as P == p || g.phase == Phase::Action).copied();
+        let mine = g.jobs[..g.jobs_count as usize].iter().filter(|job| job.player as P == p || g.is_turn()).copied();
         mine.map(|job| if let Act::Ask(place) = job.act { (Job { act: Act::Ask(0), ..job }, Some(g.questions[place as usize])) } else { (job, None) })
             .collect::<Vec<_>>()
     };
@@ -386,6 +391,10 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         _ => match (before.waiting[p], answer) {
             (Waiting::Draft, _) => see("drafted".into()),
             (Waiting::DraftAgain, _) => see("drafted again".into()),
+            (Waiting::Prelude, Answer::Cards(cards)) => {
+                let card = cards.first().unwrap_or(Card::NONE);
+                see(format!("{}: {}", if before.can_play_prelude(p, card) { "played" } else { "fizzled" }, name(card)));
+            }
             (Waiting::FinalGreenery, _) => see("final greenery".into()),
             (Waiting::Question(place), _) => {
                 let q = &before.questions[place as usize];
@@ -454,7 +463,7 @@ fn expected() -> Vec<String> {
             continue;
         }
         let acts = def.action.is_some() || crate::cards::code(card).act.is_some();
-        all.push(if (card.0 as usize) < PROJECTS { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
+        all.push(if !card.is_corporation() { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
         if acts {
             all.push(format!("action: {}{version}", name(card)));
         }

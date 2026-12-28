@@ -12,10 +12,12 @@ import {createHash} from 'crypto';
 import {readFileSync, writeFileSync} from 'fs';
 import {join} from 'path';
 import {ActionCard} from '@/server/cards/ActionCard';
+import {ActivePreludeCard} from '@/server/cards/prelude2/ActivePreludeCard';
 import {Behavior} from '@/server/behavior/Behavior';
 import {Card} from '@/server/cards/Card';
 import {CorporationCard, ActiveCorporationCard} from '@/server/cards/corporation/CorporationCard';
-import {BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST} from '@/server/cards/StandardCardManifests';
+import {PreludeCard} from '@/server/cards/prelude/PreludeCard';
+import {PRELUDE_CARD_MANIFEST} from '@/server/cards/prelude/PreludeCardManifest';
 import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {printedCardName} from '@/common/cards/CardRebalance';
@@ -32,7 +34,7 @@ import {newCard} from '@/server/createCard';
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
-const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter'};
+const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter', 'Asteroid': 'Asteroid', 'Floater': 'Floater', 'Director': 'Director'};
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic'};
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 
@@ -124,14 +126,17 @@ function counts(where: string, units: any): string | undefined {
 
 function behavior(where: string, b: Behavior & {title?: string, text?: string}): string {
   only(where, b, ['title', 'text', 'or', 'spend', 'production', 'stock', 'addResources', 'addResourcesToAnyCard', 'removeResourcesFromAnyCard', 'decreaseAnyProduction',
-    'removeAnyPlants', 'tr', 'global', 'city', 'greenery', 'ocean', 'tile', 'titaniumValue', 'steelValue', 'drawCard', 'greeneryDiscount']);
+    'removeAnyPlants', 'tr', 'global', 'city', 'greenery', 'ocean', 'tile', 'titaniumValue', 'steelValue', 'drawCard', 'greeneryDiscount', 'standardResource']);
   const spend = b.spend as Record<string, any> | undefined;
   if (spend !== undefined) {
     only(where, spend, [...RESOURCES, 'resourcesHere', 'canUseSteel', 'canUseTitanium']);
   }
   const draw = b.drawCard;
   if (typeof draw === 'object') {
-    only(where, draw, ['count', 'keep', 'pay']);
+    only(where, draw, ['count', 'keep', 'pay', 'tag']);
+  }
+  if (typeof b.standardResource === 'object') {
+    fail(where, b.standardResource);
   }
   const add = b.addResourcesToAnyCard === undefined ? [] : [b.addResourcesToAnyCard].flat() as Array<any>;
   add.forEach((a) => only(where, a, ['count', 'type', 'mustHaveCard', 'min', 'robotCards', 'autoSelect']));
@@ -188,8 +193,10 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
       ['count', count(where, typeof draw === 'number' ? draw : draw.count)],
       ['keep', typeof draw === 'number' ? 0 : draw.keep ?? 0, 0],
       ['pay', typeof draw === 'number' ? false : draw.pay === true, false],
+      ['tag', typeof draw === 'number' || draw.tag === undefined ? undefined : `Some(${index(where, TAGS, draw.tag)})`],
     ])})`],
     ['greenery_discount', b.greeneryDiscount ?? 0, 0],
+    ['any_resource', b.standardResource ?? 0, 0],
   ]);
 }
 
@@ -201,7 +208,7 @@ function requirement(where: string, r: any): string {
   return `Requirement { kind: Needs::${kind}, count: ${r.count ?? 1}, max: ${r.max === true}, all: ${r.all === true} }`;
 }
 
-const BORING = new Set<object>([Card.prototype, ActionCard.prototype, CorporationCard.prototype, ActiveCorporationCard.prototype, Object.prototype]);
+const BORING = new Set<object>([Card.prototype, ActionCard.prototype, CorporationCard.prototype, ActiveCorporationCard.prototype, PreludeCard.prototype, ActivePreludeCard.prototype, Object.prototype]);
 /** The methods that the card's own class or a class between it and `Card` defines: effects that are code. Each with a number made of its code. */
 function code(card: object): Record<string, string> {
   const found: Record<string, string> = {};
@@ -231,12 +238,13 @@ function definition(name: string): string {
     coded[name] = own;
   }
   const vp = p.victoryPoints;
-  const discounts = p.cardDiscount === undefined ? [] : [p.cardDiscount].flat();
+  // No card of these games has a Venus tag
+  const discounts = p.cardDiscount === undefined ? [] : [p.cardDiscount].flat().filter((d: any) => d.tag !== 'venus');
   discounts.forEach((d: any) => only(name, d, ['tag', 'amount', 'per']));
   return struct('Def', [
     ['name', JSON.stringify(name)],
     ['cost', card.cost, 0],
-    ['kind', `Kind::${word(name, {event: 'Event', active: 'Active', automated: 'Automated', corporation: 'Corporation'}, card.type)}`],
+    ['kind', `Kind::${word(name, {event: 'Event', active: 'Active', automated: 'Automated', corporation: 'Corporation', prelude: 'Prelude'}, card.type)}`],
     ['tags', `[${TAGS.map((tag) => card.tags.filter((t: string) => t === tag).length).join(', ')}]`],
     ['requirements', p.requirements.length === 0 ? undefined : `&[${p.requirements.map((r: any) => requirement(name, r)).join(', ')}]`],
     ['behavior', p.behavior && `Some(&${behavior(name, p.behavior)})`],
@@ -250,28 +258,56 @@ function definition(name: string): string {
     ['easier', p.globalParameterRequirementBonus?.steps ?? 0, 0],
     ['easier_next_only', p.globalParameterRequirementBonus?.nextCardOnly === true, false],
     ['reserved_heat', p.reserveUnits?.heat ?? 0, 0],
-    ['start_money', p.startingMegaCredits ?? 0, 0],
+    // For a prelude it is only what the game shows
+    ['start_money', card.type === 'corporation' ? p.startingMegaCredits ?? 0 : 0, 0],
     ['coded', isCoded, false],
   ]);
 }
 
-const options = (tournament: boolean, boardName = BoardName.THARSIS): GameOptions => ({
-  ...DEFAULT_GAME_OPTIONS, boardName, expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament},
+/** The expansions that Rust knows besides Corporate Era, in the order of the bits of `module` in src/def.rs. */
+const MODULES = ['prelude', 'prelude2', 'promo'] as const;
+const EVERY_MODULE = (1 << MODULES.length) - 1;
+const options = (tournament: boolean, boardName = BoardName.THARSIS, modules = 0): GameOptions => ({
+  ...DEFAULT_GAME_OPTIONS, boardName, expansions: {
+    ...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament,
+    ...Object.fromEntries(MODULES.map((module, i) => [module, (modules >> i & 1) === 1])),
+  },
 });
 const spaceIds = GameSetup.newBoard(options(false), new SeededRandom(0)).spaces.map((space) => space.id as string);
 
-const projects = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST].flatMap((manifest) => Object.keys(manifest.projectCards));
-const printed = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST].flatMap((manifest) => Object.keys(manifest.corporationCards)).filter((name) => name !== 'Beginner Corporation');
+const decks = Array.from({length: EVERY_MODULE + 1}, (_, modules) => {
+  const cards = new GameCards(options(false, BoardName.THARSIS, modules));
+  const inDeck = (cards: ReadonlyArray<{name: string}>) => cards.map((card) => card.name);
+  // Without a module that has preludes the game shuffles those of Prelude, which nobody gets
+  return {projects: inDeck(cards.getProjectCards()), preludes: modules === 0 ? [] : inDeck(cards.getPreludeCards()), corporations: inDeck(cards.getCorporationCards())};
+});
+// Of promo only the preludes
+const {projects, corporations: printed} = decks[EVERY_MODULE & ~(1 << MODULES.indexOf('promo'))];
+const {preludes} = decks[EVERY_MODULE];
 const tournament = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
-const names = [...projects, ...printed, ...tournament];
+const names = [...projects, ...preludes, ...printed, ...tournament];
+/** The modules that a game needs to have this card, and those that take it out again, as bits. */
+const modulesOf = (name: string): [number, number] => {
+  const having = decks.flatMap((deck, modules) => Object.values(deck).flat().includes(name) ? [modules] : []);
+  return having.length === 0 ? [0, 0] : [having.reduce((sum, modules) => sum & modules, EVERY_MODULE), EVERY_MODULE & ~having.reduce((sum, modules) => sum | modules, 0)];
+};
+const modulesOfNames = names.map(modulesOf);
 
 // The decks before shuffling have to be in the order of our numbers
-for (const mode of [false, true]) {
-  const cards = new GameCards(options(mode));
-  const same = (a: Array<string>, b: Array<string>) => a.join() === b.join() || fail('decks', a.find((name, i) => b[i] !== name));
-  same(cards.getProjectCards().map((card) => card.name), projects);
-  same(cards.getCorporationCards().map((card) => card.name), mode ? [...printed, ...tournament] : printed);
-}
+const same = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) => a.join() === b.join() || fail('decks', a.find((name, i) => b[i] !== name) ?? b.slice(a.length));
+decks.forEach((deck, modules) => {
+  const inGame = (all: ReadonlyArray<string>) => all.filter((name) => {
+    const [needed, without] = modulesOfNames[names.indexOf(name)];
+    return (needed & ~modules) === 0 && (without & modules) === 0;
+  });
+  const known = (all: ReadonlyArray<string>) => all.filter((name) => names.includes(name));
+  same(known(deck.projects), inGame(projects));
+  same(known(deck.preludes), inGame(preludes));
+  same(known(deck.corporations), inGame(printed));
+});
+const ofTournament = new GameCards(options(true));
+same(ofTournament.getProjectCards().map((card) => card.name), decks[0].projects);
+same(ofTournament.getCorporationCards().map((card) => card.name), [...decks[0].corporations, ...tournament]);
 
 function board(name: BoardName): string {
   const b = GameSetup.newBoard(options(false, name), new SeededRandom(0));
@@ -316,9 +352,17 @@ const levels = [0, 1, 2, 3].map((level) => names.map((name, i) => {
   const at = REBALANCED_CARDS.findIndex((card) => printedCardName(card.name) === name && card.level <= level);
   return at === -1 ? i : names.length + at;
 }));
-const cards = new GameCards(options(false));
-const tagsInGame = new Set([cards.getProjectCards(), cards.getCorporationCards(), cards.getPreludeCards(), cards.getCeoCards()].flat().flatMap((card) => card.tags).filter((tag) => tag !== 'wild' && tag !== 'event' && tag !== 'clone')).size;
-const preludes = cards.getPreludeCards().map((card) => card.name as string);
+/** A number that has to be the same with all modules. */
+function always(where: string, count: (cards: GameCards) => number): number {
+  const [first, ...others] = decks.map((_, modules) => count(new GameCards(options(false, BoardName.THARSIS, modules))));
+  return others.every((other) => other === first) ? first : fail(where, others);
+}
+const tagsInGame = always('kinds of tags', (cards) =>
+  new Set([cards.getProjectCards(), cards.getCorporationCards(), cards.getPreludeCards(), cards.getCeoCards()].flat().flatMap((card) => card.tags).filter((tag) => tag !== 'wild' && tag !== 'event' && tag !== 'clone')).size);
+const ceos = always('CEOs', (cards) => cards.getCeoCards().length);
+if (preludes.includes('By-Election') && preludes.includes('The New Space Race')) {
+  fail('preludes', 'an order of its own'); // The game moves one of them behind the other
+}
 const constant = (name: string) => name.normalize('NFD').replace(/['.]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/_$/, '').toUpperCase();
 
 const data = `// Made by ts/cards.ts from the code of the game. Don't edit it.
@@ -326,10 +370,15 @@ const data = `// Made by ts/cards.ts from the code of the game. Don't edit it.
 use crate::def::{Count::*, *};
 
 pub const PROJECTS: usize = ${projects.length};
+pub const PRELUDES: usize = ${preludes.length};
+/// The number of the first corporation. Everything before it can lie on a table with resources of its own.
+pub const CORPORATIONS: usize = PROJECTS + PRELUDES;
 pub const PRINTED_CORPORATIONS: usize = ${printed.length};
 pub const TOURNAMENT_CORPORATIONS: usize = ${tournament.length};
-/// Cards of decks that these games shuffle but never use. Each takes one random number.
-pub const OTHER_SHUFFLED: usize = ${preludes.length + cards.getCeoCards().length + (preludes.includes('By-Election') && preludes.includes('The New Space Race') ? 1 : 0)};
+/// Cards of a deck that these games shuffle but never use. Each takes one random number.
+pub const OTHER_SHUFFLED: usize = ${ceos};
+/// Preludes that the game shuffles if no module has any.
+pub const PRELUDES_WITHOUT_MODULE: usize = ${Object.keys(PRELUDE_CARD_MANIFEST.preludeCards).length};
 /// Kinds of tags on the cards of the decks, without wild and event tags.
 pub const TAGS_IN_GAME: i16 = ${tagsInGame};
 pub const STANDARD_PROJECTS: [(Project, u8); 5] = [${standardProjects()}];
@@ -349,6 +398,9 @@ ${rows.map((name) => row(name, () => `    ${definition(name)},`, '')).join('\n')
 pub static ROWS: [[u16; ${names.length}]; 4] = [
 ${levels.map((level) => `    [${level.join(', ')}],`).join('\n')}
 ];
+
+/// The modules that a game needs to have a card, and those that take it out again, as bits of \`module\`.
+pub static MODULES: [(u8, u8); ${names.length}] = [${modulesOfNames.map((both) => `(${both.join(', ')})`).join(', ')}];
 
 pub static BOARDS: [Board; ${BOARDS.length}] = [
     ${BOARDS.map(board).join(',\n    ')},
