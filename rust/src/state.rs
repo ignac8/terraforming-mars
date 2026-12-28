@@ -474,7 +474,12 @@ impl Game {
 
     /// How many steps are left until the parameter is at its highest level.
     pub fn steps_left(&self, what: Parameter) -> i8 {
-        (self.board().max[what as usize] - self.level(what)) / Parameter::STEP[what as usize]
+        what.steps_to(self.board().max[what as usize]) - what.steps_to(self.level(what))
+    }
+
+    /// Whether Venus is played with: its level, its standard project and its place among the choices of the World Government.
+    pub fn has_venus(&self) -> bool {
+        self.setup.modules & module::VENUS != 0
     }
 
     /// What the card declares under the rules of this game.

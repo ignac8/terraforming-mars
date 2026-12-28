@@ -20,6 +20,7 @@ import {PreludeCard} from '@/server/cards/prelude/PreludeCard';
 import {PRELUDE_CARD_MANIFEST} from '@/server/cards/prelude/PreludeCardManifest';
 import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
+import {CardName} from '@/common/cards/CardName';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {GameCards} from '@/server/GameCards';
 import {GameSetup} from '@/server/GameSetup';
@@ -283,7 +284,7 @@ function definition(name: string): string {
   ]);
 }
 
-/** The expansions that Rust knows besides Corporate Era, in the order of the bits of `module` in src/def.rs. */
+/** The expansions besides Corporate Era whose cards Rust knows, in the order of the bits of `module` in src/def.rs. */
 const MODULES = ['prelude', 'prelude2', 'promo'] as const;
 const EVERY_MODULE = (1 << MODULES.length) - 1;
 const options = (tournament: boolean, boardName = BoardName.THARSIS, modules = 0): GameOptions => ({
@@ -377,10 +378,13 @@ function board(name: BoardName): string {
 }
 
 function standardProjects(): string {
-  const wanted: Record<string, string> = {'Power Plant:SP': 'PowerPlant', 'Asteroid:SP': 'Asteroid', 'Aquifer': 'Aquifer', 'Greenery': 'Greenery', 'City': 'City'};
+  const wanted: Record<string, string> = {
+    'Power Plant:SP': 'PowerPlant', 'Asteroid:SP': 'Asteroid', 'Aquifer': 'Aquifer', 'Greenery': 'Greenery', 'City': 'City', 'Air Scrapping': 'AirScrapping',
+  };
+  const {expansions, ...others} = options(false);
   // As Game.computeStandardProjects does
-  const cards = new GameCards(options(false)).getStandardProjects().filter((card) => card.name in wanted).toSorted((a, b) => a.cost - b.cost);
-  return cards.map((card) => `(Project::${wanted[card.name]}, ${card.cost})`).join(', ');
+  const cards = new GameCards({...others, expansions: {...expansions, venus: true}}).getStandardProjects().filter((card) => card.name in wanted).toSorted((a, b) => a.cost - b.cost);
+  return BotWords.projects(cards).map((card) => `(Project::${wanted[card.name]}, ${card.cost})`).join(', ');
 }
 
 const rows = [...names, ...REBALANCED_CARDS.map((card) => card.name)];
@@ -417,7 +421,8 @@ pub const OTHER_SHUFFLED: usize = ${ceos};
 pub const PRELUDES_WITHOUT_MODULE: usize = ${Object.keys(PRELUDE_CARD_MANIFEST.preludeCards).length};
 /// Kinds of tags on the cards of the decks, without wild and event tags.
 pub const TAGS_IN_GAME: i16 = ${tagsInGame};
-pub const STANDARD_PROJECTS: [(Project, u8); 5] = [${standardProjects()}];
+/// By their prices, and behind them those that only expansions have.
+pub const STANDARD_PROJECTS: [(Project, u8); 6] = [${standardProjects()}];
 
 /// The number of each card, the same for a printed card and its changed copies.
 pub mod card {

@@ -223,6 +223,7 @@ impl Game {
             && match project {
                 Project::City => self.spaces_for(p, Place::City, Some(&budget)) != 0,
                 Project::Greenery => self.spaces_for(p, Place::Greenery, Some(&budget)) != 0,
+                Project::AirScrapping => self.has_venus(),
                 _ => true,
             }
     }

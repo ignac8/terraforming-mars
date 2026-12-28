@@ -32,8 +32,9 @@ pub mod module {
     pub const PRELUDE: u8 = 1;
     pub const PRELUDE_2: u8 = 2;
     pub const PROMO: u8 = 4;
+    pub const VENUS: u8 = 8;
     /// The game's names for them, in the order of the bits.
-    pub const NAMES: [&str; 3] = ["prelude", "prelude2", "promo"];
+    pub const NAMES: [&str; 4] = ["prelude", "prelude2", "promo", "venus"];
 }
 
 /// Tags as places in `Def::tags`.
@@ -397,6 +398,8 @@ pub enum Project {
     Aquifer,
     Greenery,
     City,
+    /// Only with Venus, where the game lists it by its price.
+    AirScrapping,
 }
 
 /// An enum that also knows the names of its values. The site tells goals by these names.
@@ -520,9 +523,24 @@ pub enum Parameter {
 
 impl Parameter {
     pub const COUNT: usize = 4;
+    pub const ALL: [Parameter; Parameter::COUNT] = [Parameter::Temperature, Parameter::Oxygen, Parameter::Oceans, Parameter::Venus];
     /// Where they begin, and how much one step is.
     pub const START: [i8; Parameter::COUNT] = [-30, 0, 0, 0];
     pub const STEP: [i8; Parameter::COUNT] = [2, 1, 1, 2];
+    /// Above this level of Venus one step is 1 and not 2. Only Amazonis Planitia goes so far.
+    const VENUS_HALF_STEPS: i8 = 30;
+
+    /// How many steps lead from the start to this level.
+    pub fn steps_to(self, level: i8) -> i8 {
+        let of_half = if self == Parameter::Venus { (level - Parameter::VENUS_HALF_STEPS).max(0) } else { 0 };
+        (level - of_half - Parameter::START[self as usize]) / Parameter::STEP[self as usize] + of_half
+    }
+
+    /// The level after so many steps from the start.
+    pub fn level_after(self, steps: i8) -> i8 {
+        let level = Parameter::START[self as usize] + steps * Parameter::STEP[self as usize];
+        if self == Parameter::Venus && level > Parameter::VENUS_HALF_STEPS { (level + Parameter::VENUS_HALF_STEPS) / 2 } else { level }
+    }
 }
 
 /// What a parameter gives when it is raised to a certain level.

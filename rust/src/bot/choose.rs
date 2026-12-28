@@ -920,6 +920,7 @@ pub(super) fn project_worth(view: &View, project: Project, p: &Prices, delay: f6
         Project::Aquifer => view.oceans(p, 1.0),
         Project::Greenery => view.greenery(delay),
         Project::City => view.city() + p.production[MONEY] + view.gained_too(p, MONEY, 1.0),
+        Project::AirScrapping => view.raise(p, Parameter::Venus, 1.0),
     }
 }
 

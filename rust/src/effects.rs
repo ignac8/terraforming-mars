@@ -115,14 +115,14 @@ impl Game {
         if left <= 0 {
             return Ok(());
         }
-        let (at, step) = (what as usize, Parameter::STEP[what as usize]);
+        let at = what as usize;
         let from = self.levels[at];
         if steps < 0 {
-            self.levels[at] = (from + steps * step).max(Parameter::START[at]);
+            self.levels[at] = what.level_after((what.steps_to(from) + steps).max(0));
             return Ok(());
         }
         let steps = steps.min(left);
-        let to = from + steps * step;
+        let to = what.level_after(what.steps_to(from) + steps);
         self.count_steps(cause, what, steps);
         for &(level, bonus) in self.board().track[at] {
             if from < level && to >= level {
@@ -141,7 +141,8 @@ impl Game {
     /// One option for each parameter that can still go up. Its tag is the parameter.
     pub fn world_government(&self, p: P, reaction: Reaction) -> Question {
         let question = Question { spaces: self.spaces_for(p, Place::Ocean, None), ..Question::options(reaction) };
-        [Parameter::Temperature, Parameter::Oxygen, Parameter::Oceans].into_iter().filter(|&what| self.steps_left(what) > 0).fold(question, |q, what| {
+        let is_open = |&what: &Parameter| self.steps_left(what) > 0 && (what != Parameter::Venus || self.has_venus());
+        Parameter::ALL.into_iter().filter(is_open).fold(question, |q, what| {
             let pick = if what == Parameter::Oceans { Pick::Space } else { Pick::Nothing };
             q.option_with(what as u8, pick)
         })
@@ -149,12 +150,9 @@ impl Game {
 
     /// Does what the player has chosen as the World Government. Only `Phase::Solar` keeps them from gaining by it.
     pub fn act_as_world_government(&mut self, p: P, reply: &Reply) -> Done {
-        const TEMPERATURE: u8 = Parameter::Temperature as u8;
-        const OXYGEN: u8 = Parameter::Oxygen as u8;
-        match reply.tag {
-            TEMPERATURE => self.change_level(self.cause(p), Parameter::Temperature, 1),
-            OXYGEN => self.change_level(self.cause(p), Parameter::Oxygen, 1),
-            _ => self.add_ocean(p, reply.space, true),
+        match Parameter::ALL[reply.tag as usize] {
+            Parameter::Oceans => self.add_ocean(p, reply.space, true),
+            what => self.change_level(self.cause(p), what, 1),
         }
     }
 
@@ -352,6 +350,7 @@ impl Game {
                 self.defer(p, Act::City { on: On::Place(Place::City), bonuses: true, then: Then::Nothing })?;
                 self.add_production(p, MONEY, 1)
             }
+            Project::AirScrapping => self.change_level(Cause::Player(p), Parameter::Venus, 1),
         }
     }
 

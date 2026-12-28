@@ -39,8 +39,10 @@ export const PARAMETERS = [GlobalParameter.TEMPERATURE, GlobalParameter.OXYGEN, 
 export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN];
 /** The number of the first of them. */
 const FIRST_OFF_MARS = 200;
-/** Whose cards the Rust bot knows besides those of the base game and Corporate Era, in the order of its bits. */
-const MODULES = ['prelude', 'prelude2', 'promo'] as const;
+/** What the Rust bot knows besides the base game and Corporate Era, in the order of its bits. */
+const MODULES = ['prelude', 'prelude2', 'promo', 'venus'] as const;
+/** Standard projects of expansions. The Rust bot has them behind all others, the game lists them by their prices. */
+const LATER_PROJECTS: ReadonlyArray<CardName> = [CardName.AIR_SCRAPPING_STANDARD_PROJECT];
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
@@ -155,6 +157,11 @@ export class BotWords {
     return place === -1 ? Number(id) - 1 : FIRST_OFF_MARS + place;
   }
 
+  /** Standard projects in the order of the Rust side, where each has its number. */
+  public static projects<T extends {name: CardName}>(projects: ReadonlyArray<T>): ReadonlyArray<T> {
+    return projects.toSorted((a, b) => LATER_PROJECTS.indexOf(a.name) - LATER_PROJECTS.indexOf(b.name));
+  }
+
   private static spaces(spaces: ReadonlyArray<Space>): string {
     return spaces.reduce((sum, space) => sum | 1n << BigInt(BotWords.spaceNumber(space.id)), 0n).toString(16);
   }
@@ -229,6 +236,7 @@ export class BotWords {
       `first=${seat(game.first)}`,
       `active=${seat(game.activePlayer)}`,
       `passed=${seats((one) => passed.includes(one.color))}`,
+      ...game.gameOptions.expansions.venus ? [`venus=${game.getVenusScaleLevel()}`] : [],
       `asked=${seats((one) => this.isAsked(one, player))}`,
       `draft=${game.draftRound},${game.initialDraftIteration}`,
       `milestones=${game.claimedMilestones.map((one) => `${game.milestones.findIndex((milestone) => milestone.name === one.milestone.name)}:${seat(one.player)}`)}`,
@@ -442,7 +450,7 @@ export class BotWords {
   private prices(player: IPlayer, option: SelectStandardProjectToPlay | SelectProjectCardToPlay): string {
     const isEnabled = (i: number) => option.config?.enabled === undefined || option.config.enabled[i];
     if (option instanceof SelectStandardProjectToPlay) {
-      return `project=${option.cards.map((card, i) => isEnabled(i) ? card.getAdjustedCost(player) : 'x').join(',')}`;
+      return `project=${BotWords.projects(option.cards).map((card) => isEnabled(option.cards.indexOf(card)) ? card.getAdjustedCost(player) : 'x').join(',')}`;
     }
     const costs = option.cards.map((card, i) => ({card, cost: isEnabled(i) ? player.getCardCost(card) : 'x'})).filter((one) => this.knows(one.card));
     return `play=${costs.sort((a, b) => this.id(a.card) - this.id(b.card)).map((one) => `${this.id(one.card)}:${one.cost}`).join(',')}`;
@@ -578,7 +586,7 @@ export class BotWords {
       return {type: 'or', index: option.options.findIndex((one) => place(game, one) === numbers[0]), response: {type: 'option'}};
     }
     if (option instanceof SelectStandardProjectToPlay) {
-      return {type: 'projectCard', card: option.cards[numbers[0]].name, payment: BotWords.payment(numbers.slice(1))};
+      return {type: 'projectCard', card: BotWords.projects(option.cards)[numbers[0]].name, payment: BotWords.payment(numbers.slice(1))};
     }
     if (option instanceof SelectProjectCardToPlay) {
       const card = option.cards.find((one) => this.hasNumber(one, numbers[0]));
@@ -656,7 +664,7 @@ export class BotWords {
       return `${entry} ${place(player.game, option.options[response.index])}`;
     }
     if (response.type === 'projectCard') {
-      const card = option instanceof SelectStandardProjectToPlay ? option.cards.findIndex(({name}) => name === response.card) : this.id({name: response.card});
+      const card = option instanceof SelectStandardProjectToPlay ? BotWords.projects(option.cards).findIndex(({name}) => name === response.card) : this.id({name: response.card});
       return `${entry} ${card} ${BotWords.paid(response.payment)}`;
     }
     return response.type === 'option' ? entry : `${entry} ${this.detailOf(player, response)}`;

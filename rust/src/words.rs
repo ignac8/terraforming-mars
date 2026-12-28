@@ -60,6 +60,9 @@ impl Game {
         let mut add = |name: &str, value: String| {
             let _ = write!(text, " {name}={value}");
         };
+        if self.has_venus() {
+            add("venus", self.level(Parameter::Venus).to_string());
+        }
         if seat.is_none() {
             add("done", seats(self.done));
             add("researched", seats(self.researched));
@@ -205,12 +208,13 @@ impl Game {
         join(cards.iter().map(|card| format!("{}:{}", card.0, cost(card))), ",")
     }
 
-    /// The same of all standard projects.
+    /// The same of all standard projects of this game.
     fn project_prices(&self, p: P, usable: u8) -> String {
         let cost = |(i, &(project, printed)): (usize, &(Project, u8))| {
             if usable >> i & 1 == 1 { self.project_cost(p, project, printed).to_string() } else { "x".into() }
         };
-        join(STANDARD_PROJECTS.iter().enumerate().map(cost), ",")
+        let of_game = |one: &(usize, &(Project, u8))| one.1.0 != Project::AirScrapping || self.has_venus();
+        join(STANDARD_PROJECTS.iter().enumerate().filter(of_game).map(cost), ",")
     }
 
     fn describe_menu(&self, p: P) -> String {

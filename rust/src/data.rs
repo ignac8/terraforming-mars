@@ -14,7 +14,8 @@ pub const OTHER_SHUFFLED: usize = 0;
 pub const PRELUDES_WITHOUT_MODULE: usize = 35;
 /// Kinds of tags on the cards of the decks, without wild and event tags.
 pub const TAGS_IN_GAME: i16 = 10;
-pub const STANDARD_PROJECTS: [(Project, u8); 5] = [(Project::PowerPlant, 11), (Project::Asteroid, 14), (Project::Aquifer, 18), (Project::Greenery, 23), (Project::City, 25)];
+/// By their prices, and behind them those that only expansions have.
+pub const STANDARD_PROJECTS: [(Project, u8); 6] = [(Project::PowerPlant, 11), (Project::Asteroid, 14), (Project::Aquifer, 18), (Project::Greenery, 23), (Project::City, 25), (Project::AirScrapping, 15)];
 
 /// The number of each card, the same for a printed card and its changed copies.
 pub mod card {

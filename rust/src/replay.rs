@@ -77,7 +77,10 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
     match kind {
         "stock" => g.players[p].stock[n[1] as usize] = n[2],
         "production" => g.players[p].production[n[1] as usize] = n[2],
-        "levels" => (0..2).for_each(|what| g.levels[what] = n[what] as i8),
+        // The third one is Venus, if it is in the game
+        "levels" => {
+            [Parameter::Temperature, Parameter::Oxygen, Parameter::Venus].iter().zip(&n).for_each(|(&what, &level)| g.levels[what as usize] = level as i8)
+        }
         "steps" => g.players[p].steps = std::array::from_fn(|what| n[1 + what] as u8),
         "on" => *g.stored_mut(p, Card(n[1] as u16)) = n[2] as u8,
         "hand" => {
@@ -550,7 +553,7 @@ fn expected() -> Vec<String> {
     }
     all.extend((1..=PRINTED_CORPORATIONS as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
-    all.extend((0..3).map(|parameter| format!("option: WorldGovernment, tag {parameter}")));
+    all.extend((0..Parameter::COUNT).map(|parameter| format!("option: WorldGovernment, tag {parameter}")));
     all.extend(GOVERNMENT.map(String::from));
     all.push("flow: the discarded cards become the deck".into());
     all.push("flow: a draft with fewer cards".into());

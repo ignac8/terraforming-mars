@@ -232,6 +232,9 @@ impl<'a> Told<'a> {
         g.generation = number("generation")? as u8;
         g.levels[Parameter::Temperature as usize] = number("temperature")? as i8;
         g.levels[Parameter::Oxygen as usize] = number("oxygen")? as i8;
+        if g.has_venus() {
+            g.levels[Parameter::Venus as usize] = number("venus")? as i8;
+        }
         (g.first, g.active) = (number("first")? as u8, number("active")? as u8);
         g.setup.first = g.first;
         g.passed = flags(field("passed")?);

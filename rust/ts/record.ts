@@ -9,6 +9,7 @@
 // `preludes`: 0 leaves them out, 1 has them in every game, and in between in a part of them. Tournament games have none.
 // `without`: card names: these are banned.
 // `government`: the part of the games with World Government Terraforming, 0 if it isn't there. Changes from outside then often bring Mars near its end. Tournament games have none.
+// `venus`: the part of the games with Venus, 0 if it isn't there. They have any 5 milestones and awards, as with `goals`. Tournament games have none.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
 //
@@ -65,7 +66,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number, venus?: number};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -123,7 +124,7 @@ function stateOf(game: any): string {
   const parts = [
     `phase=${game.phase}`, `generation=${game.generation}`, `temperature=${game.temperature}`, `oxygen=${game.oxygenLevel}`,
     `first=${seat(game.first)}`, `active=${seat(game.activePlayer)}`,
-    `passed=${seats(game.passedPlayers)}`, `done=${seats(game.donePlayers)}`, `researched=${seats(game.researchedPlayers)}`,
+    `passed=${seats(game.passedPlayers)}`, ...game.gameOptions.expansions.venus ? [`venus=${game.venusScaleLevel}`] : [], `done=${seats(game.donePlayers)}`, `researched=${seats(game.researchedPlayers)}`,
     `draft=${game.draftRound},${game.initialDraftIteration}`,
     `placers=${[game.tilePlacer, ...game.waitingTilePlacers].filter((player) => player !== undefined).map(seat).join(',')}`,
     `milestones=${game.claimedMilestones.map((one: any) => `${game.milestones.findIndex((m: any) => m.name === one.milestone.name)}:${seat(one.player)}`).join(',')}`,
@@ -209,7 +210,7 @@ const awardAt = (game: any, option: PlayerInput) => game.awards.findIndex((award
 function pricesOf(player: any, input: SelectProjectCardToPlay | SelectStandardProjectToPlay): string {
   const enabled = (at: number) => input.config?.enabled?.[at] !== false;
   if (input instanceof SelectStandardProjectToPlay) {
-    return `project=${input.cards.map((card, at) => enabled(at) ? card.getAdjustedCost(player) : 'x').join(',')}`;
+    return `project=${BotWords.projects(input.cards).map((card) => enabled(input.cards.indexOf(card)) ? card.getAdjustedCost(player) : 'x').join(',')}`;
   }
   const costs = input.cards.map((card, at) => ({at: idOf(card), text: `${idOf(card)}:${enabled(at) ? player.getCardCost(card) : 'x'}`}));
   return `play=${costs.sort((a, b) => a.at - b.at).map((one) => one.text).join(',')}`;
@@ -345,7 +346,7 @@ function answerOf(game: any, player: any, input: PlayerInput, response: any): st
     case 'greenery': return `greenery ${spaceAt({id: inner.spaceId})}`;
     case 'action': return `action ${id(inner.cards[0])}`;
     case 'play': return `play ${id(inner.card)} ${paid(inner.payment)}`;
-    case 'project': return `project ${(option as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === inner.card)} ${paid(inner.payment)}`;
+    case 'project': return `project ${BotWords.projects((option as SelectStandardProjectToPlay).cards).findIndex((card) => card.name === inner.card)} ${paid(inner.payment)}`;
     case 'sell': return `sell ${inner.cards.map(id).join(',')}`;
     default: return kind;
     }
@@ -371,7 +372,7 @@ function answerOf(game: any, player: any, input: PlayerInput, response: any): st
   case 'player': return `player ${game.players.findIndex((p: any) => p.color === response.player)}`;
   case 'payment': return `pay ${paid(response.payment)}`;
   case 'option': return 'option 0 0';
-  case 'projectCard': return `${input instanceof SelectProjectCardToPlay ? `play ${id(response.card)}` : `project ${(input as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === response.card)}`} ${paid(response.payment)}`;
+  case 'projectCard': return `${input instanceof SelectProjectCardToPlay ? `play ${id(response.card)}` : `project ${BotWords.projects((input as SelectStandardProjectToPlay).cards).findIndex((card) => card.name === response.card)}`} ${paid(response.payment)}`;
   case 'resource': return `option ${(input as SelectResource).include.indexOf(response.resource)} 0`;
   }
   return bad(input);
@@ -585,6 +586,15 @@ class Tweaker {
     }
   }
 
+  /** Tells the levels after a change. In a game with Venus that one is changed now too. */
+  private levels() {
+    const {dice, game} = this;
+    if (game.gameOptions.expansions.venus) {
+      game.venusScaleLevel = Math.max(game.venusScaleLevel, dice.one([0, 4, 6, 10, 14, 20, 26, 28, 30]));
+    }
+    write(['t levels', game.temperature, game.oxygenLevel, ...game.gameOptions.expansions.venus ? [game.venusScaleLevel] : []].join(' '));
+  }
+
   private place(tile: TileType, p: number) {
     const {game, dice} = this;
     const {board} = game;
@@ -639,7 +649,7 @@ class Tweaker {
     const {dice, game} = this;
     game.temperature = Math.max(game.temperature, dice.one([-2, 4, 6, 8]));
     game.oxygenLevel = Math.max(game.oxygenLevel, dice.one([7, 12, 13, 14]));
-    write(`t levels ${game.temperature} ${game.oxygenLevel}`);
+    this.levels();
     for (let left = game.max.oceans - game.board.getOceanSpaces().length - dice.below(3); left > 0; left--) {
       this.place(TileType.OCEAN, p);
     }
@@ -684,7 +694,7 @@ class Tweaker {
         this.production(turn, 4, 1 + dice.below(3));
         this.production(turn, 0, dice.below(6) - 3);
         game.temperature = Math.max(game.temperature, isVastitas ? dice.one([-26, -22, -2, 6, 8]) : -6);
-        write(`t levels ${game.temperature} ${game.oxygenLevel}`);
+        this.levels();
         return;
       }
     }
@@ -727,7 +737,7 @@ class Tweaker {
     } else if (what < 8) {
       game.temperature = Math.max(game.temperature, -30 + 2 * dice.below(20));
       game.oxygenLevel = Math.max(game.oxygenLevel, dice.below(15));
-      write(`t levels ${game.temperature} ${game.oxygenLevel}`);
+      this.levels();
     } else if (what < 9) {
       for (let i = dice.below(8); i > 0; i--) {
         this.place(dice.one([TileType.OCEAN, TileType.OCEAN, TileType.CITY, TileType.GREENERY]), dice.below(count));
@@ -832,6 +842,7 @@ function play(number: number) {
     options.preludeDraftVariant = dice.chance(0.6);
   }
   options.solarPhaseOption = settings.government !== undefined && !tournament && dice.chance(settings.government);
+  options.expansions.venus = settings.venus !== undefined && !tournament && dice.chance(settings.venus);
   options.cardRebalance = rebalance as any;
   options.undoOption = false;
   // Cards that are new in the game. The bot does without them, and everything else should still be the same
@@ -852,7 +863,7 @@ function play(number: number) {
   options.bannedCards = bannedCards;
   const most = Math.floor(printed.filter((name) => !options.bannedCards.includes(name)).length / count);
   options.startingCorporations = dice.chance(0.5) ? Math.min(2, most) : 1 + dice.below(most);
-  if (settings.goals) {
+  if (settings.goals || options.expansions.venus) {
     // Those of the maps and those that come up at random in modular games, on every map
     const all = new Set(Object.keys(goals));
     const known = <T extends string>(names: ReadonlyArray<T>, manifest: MAManifest<T, unknown>) => names.filter((name) => all.has(name) && isCompatible(name, manifest, options));
@@ -879,7 +890,7 @@ function play(number: number) {
   game.save = () => Promise.resolve();
   game.log = () => {};
   const {boardName, expansions, solarPhaseOption} = game.gameOptions as GameOptions;
-  if (boardName !== BOARDS[board] || solarPhaseOption !== options.solarPhaseOption || expansions.prelude !== withPreludes || expansions.venus) {
+  if (boardName !== BOARDS[board] || solarPhaseOption !== options.solarPhaseOption || expansions.prelude !== withPreludes || expansions.venus !== options.expansions.venus) {
     throw new Error('wrong options');
   }
   const banned = options.bannedCards.filter((name) => ids.has(name)).map(id).join(',');

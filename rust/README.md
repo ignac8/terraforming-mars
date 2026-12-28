@@ -55,6 +55,9 @@ World Government Terraforming is known too, and the form doesn't offer it either
 unless it thinks ahead: what the choice does to the length of the game isn't estimated yet. `npm run bot:prove '{"first": 0, "last": 60,
 "government": 1}'` plays such games.
 
+Of Venus the rules know the level, its bonuses and the standard project Air Scrapping, but not the cards, the Venus tag and the two goals. `"venus": 1`
+plays with it and without those cards.
+
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
 - When the game does something at once, do it at once. For `player.defer(...)` and `game.defer(new X(...))` there is `g.defer(p, Act::X { .. })`, or

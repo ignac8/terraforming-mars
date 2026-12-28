@@ -502,14 +502,17 @@ impl View<'_> {
         value
     }
 
-    /// Steps of temperature or oxygen, with what the track gives on the way.
+    /// Steps of temperature, oxygen or Venus, with what the track gives on the way.
     pub fn raise(&self, p: &Prices, what: Parameter, wanted: f64) -> f64 {
         let left = self.left[what as usize];
         let steps = if p.now { wanted.min(left) } else { still_open(wanted, self.left_later(what, self.remaining - p.n)) };
         let mut value = steps * p.tr + self.goals().rating(self, round(steps));
         if p.now {
-            let (from, step) = (self.g.level(what) as f64, Parameter::STEP[what as usize] as f64);
-            let given = self.g.board().track[what as usize].iter().filter(|&&(level, _)| from < level as f64 && from + step * steps >= level as f64);
+            let from = what.steps_to(self.g.level(what)) as f64;
+            let given = self.g.board().track[what as usize].iter().filter(|&&(level, _)| {
+                let there = what.steps_to(level) as f64;
+                from < there && from + steps >= there
+            });
             value += given.fold(0.0, |sum, (_, bonus)| sum + worth_on_track(p, *bonus));
         }
         value
@@ -1000,10 +1003,7 @@ impl View<'_> {
         // Steps to the level, and steps left of this parameter
         let steps = match need.kind {
             Needs::Level(Parameter::Oceans) => Some((wanted - g.board().max[Parameter::Oceans as usize] as f64 + self.left[2], self.left[2])),
-            Needs::Level(what) => {
-                let left = self.left.get(what as usize).copied().unwrap_or(0.0);
-                Some(((wanted - g.level(what) as f64) / Parameter::STEP[what as usize] as f64, left))
-            }
+            Needs::Level(what) => Some(((wanted - g.level(what) as f64) / Parameter::STEP[what as usize] as f64, self.left[what as usize])),
             _ => None,
         };
         if need.max {

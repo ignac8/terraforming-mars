@@ -31,7 +31,7 @@ fn start(number: u32) -> Game {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
-        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 },
+        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 } | if number % 11 > 6 { module::VENUS } else { 0 },
         preludes: if with_preludes { 4 } else { 0 },
         prelude_draft: with_preludes && number.is_multiple_of(5),
         world_government: number % 5 > 2,
@@ -202,5 +202,13 @@ fn a_parameter_goes_up_and_down_and_only_players_gain_from_it() {
         let gained = (me.rating - was.rating, counted, me.production[HEAT] - was.production[HEAT]);
         let jobs = game.jobs_count - before.jobs_count;
         assert_eq!((game.level(Parameter::Temperature), gained.0, gained.1, gained.2, jobs), expected, "{cause:?} {from} {steps}");
+    }
+}
+
+/// No game that the rules know so far goes above 30.
+#[test]
+fn a_step_of_venus_is_half_as_much_above_30() {
+    for (steps, level) in [(0, 0), (4, 8), (15, 30), (16, 31), (18, 33)] {
+        assert_eq!((Parameter::Venus.level_after(steps), Parameter::Venus.steps_to(level)), (level, steps));
     }
 }
