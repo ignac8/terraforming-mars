@@ -13,7 +13,7 @@ import {SpectatorModel} from '../models/SpectatorModel';
  * ids, because a running game's public models carry no player ids.
  * `silent`: a player answered but nothing was logged, which only a draft pick does.
  * `picks`: the cards chosen by the answers that left this move, one entry per card answer, in answer order.
- * `thoughts`: what bots thought about the answers that left this move. Only once the game has ended.
+ * `thoughts`: what bots thought about the answers that left this move. While the game runs, only the judge and the operator get it.
  * `at`: when the answer that left this move was given, in epoch milliseconds. Autoplay in real time waits
  * `at(i) - at(i - 1)` on move i. Undefined when nothing tells.
  */

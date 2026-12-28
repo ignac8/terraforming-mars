@@ -330,7 +330,7 @@ describe('BotRunner', () => {
     expect((await request(ApiRewindVote.INSTANCE, `/api/rewind/vote?id=${bot.id}`)).statusCode).eq(statusCode.forbidden);
   });
 
-  it('nobody gets what bots think before the game has ended, and then everybody at the table does', async () => {
+  it('nobody but the judge gets what bots think before the game has ended, and then everybody at the table does', async () => {
     // A number that would show in any answer or line of the log
     const secret = '98765.4';
     botRunner.rustBot = {answer: async (question) => (await rustBot.answer(question)).replace(/\ncard .*|$/, `\ncard ${secret} 1`)};
@@ -343,6 +343,7 @@ describe('BotRunner', () => {
     const askEverything = async () => {
       const save = game.lastSaveId - 1;
       const answers: Array<MockResponse> = [];
+      const ofJudge: Array<MockResponse> = [];
       for (const [handler, path] of [
         [ApiPlayer.INSTANCE, ''], [ApiSpectator.INSTANCE, ''], [ApiJudge.INSTANCE, ''], [ApiWaitingFor.INSTANCE, '&gameAge=0&undoCount=0'],
         [ApiGameLogs.INSTANCE, ''], [ApiGameLogs.INSTANCE, '&undone=1'], [EndGameLog.INSTANCE, ''], [ApiRewindVote.INSTANCE, ''],
@@ -351,13 +352,14 @@ describe('BotRunner', () => {
         [ApiReplayView.INSTANCE, `&save=${save}&as=${bot.color}`],
       ] as const) {
         for (const id of viewers) {
-          answers.push(await request(handler, `/any?id=${id}${path}${password(id)}`));
+          const mayTell = id === game.judgeId && handler === ApiReplayMoves.INSTANCE;
+          (mayTell ? ofJudge : answers).push(await request(handler, `/any?id=${id}${path}${password(id)}`));
         }
       }
       for (const handler of [ApiGame.INSTANCE, ApiGameHistory.INSTANCE, ApiCloneableGame.INSTANCE]) {
         answers.push(await request(handler, `/any?id=${game.id}&serverId=1`));
       }
-      return answers;
+      return {answers, ofJudge};
     };
 
     const isOver = () => game.phase === Phase.END;
@@ -365,7 +367,8 @@ describe('BotRunner', () => {
       await answer(person);
       await runBots();
       if (game.generation % 4 === 1 && !isOver()) {
-        const answers = await askEverything();
+        const {answers, ofJudge} = await askEverything();
+        expect(ofJudge.filter((res) => res.content.includes(secret))).has.length(2);
         expect(answers.filter((res) => res.statusCode === statusCode.ok)).has.length.greaterThan(12);
         expect(answers.filter((res) => res.content.includes(secret))).is.empty;
       }

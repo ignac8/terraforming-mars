@@ -465,6 +465,16 @@ describe('ReplayPanel', () => {
       await wrapper.find('.replay-back').trigger('click');
       expect(wrapper.emitted('select')).to.deep.equal([[2]]);
     });
+
+    it('says that no computer player made a move only when one is selected', async () => {
+      const thoughtful: Array<ReplayMove> = [{saveId: 1, messages: [], thoughts: [{color: 'red', thought: {ended: 'quick', games: 0, tried: 1, moves: [{kind: 'pass'}]}}]}, ...moves.slice(1)];
+      const wrapper = mountLive({moves: thoughtful});
+      await wrapper.find('.replay-collapse').trigger('click');
+      expect(wrapper.find('.replay-thoughts').exists()).is.true;
+      expect(wrapper.find('.replay-thoughts p').exists()).is.false;
+      await wrapper.setProps({index: 1});
+      expect(wrapper.find('.replay-thoughts p').text()).eq('No computer player made this move.');
+    });
   });
 
   describe('rewinding', () => {

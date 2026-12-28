@@ -11,7 +11,7 @@ import {DraftHands, PlayerPick} from './picks';
  * `answeredBy`, `picks` and `at` tell about the answers the save recorded, which were applied to the state of the save
  * before it: who gave them, the cards they chose, and when the first was given (epoch milliseconds).
  * `draft`: the hands of the save, when it is in the middle of a draft round.
- * `thoughts`: what bots thought about these answers. Only for a game that has ended, as they tell everything.
+ * `thoughts`: what bots thought about these answers. They tell everything about the bots, so `movesFor` keeps them from most viewers of a running game.
  */
 export type SaveEntry = {
   saveId: number; logLength: number; answeredBy?: ReadonlyArray<PlayerId>;
@@ -22,11 +22,11 @@ export type PlayerThought = {playerId: PlayerId; thought: BotThought};
 
 /**
  * What tells who made each move: the players' colours, and, for the newest save, the live game's answers since:
- * who gave them, the cards they chose, and when the first was given.
+ * who gave them, the cards they chose, what bots thought about them, and when the first was given.
  */
 export type Movers = {
   colors: ReadonlyMap<PlayerId, Color>; newest?: ReadonlyArray<PlayerId>;
-  newestPicks?: ReadonlyArray<PlayerPick>; newestAt?: number;
+  newestPicks?: ReadonlyArray<PlayerPick>; newestThoughts?: ReadonlyArray<PlayerThought>; newestAt?: number;
 };
 
 /** The distinct players who gave the recorded answers, in the order of their first answer. Empty when none were recorded. */
@@ -100,7 +100,7 @@ export function buildMoveList(saves: ReadonlyArray<SaveEntry>, rewinds: Readonly
       const colors = (answered ?? []).flatMap((id) => movers?.colors.get(id) ?? []);
       const picks = picksWithColors(next === undefined ? movers?.newestPicks : next.picks, movers?.colors);
       const at = (next === undefined ? movers?.newestAt : next.at) ?? messages.find((m) => typeof m?.timestamp === 'number')?.timestamp;
-      const thoughts = thoughtsWithColors(next?.thoughts, movers?.colors);
+      const thoughts = thoughtsWithColors(next === undefined ? movers?.newestThoughts : next.thoughts, movers?.colors);
       moves.push({
         saveId, messages, ...(undone ? {undone} : {}), ...(silent ? {silent} : {}), ...(colors.length === 0 ? {} : {movers: colors}),
         ...(thoughts.length === 0 ? {} : {thoughts}), ...(picks.length === 0 ? {} : {picks}), ...(at === undefined ? {} : {at}),

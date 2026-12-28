@@ -93,7 +93,7 @@
       :playing="playing"
       :speed="speed"
       :live="isLive"
-      :marks="marks"
+      :marks="finished ? marks : undefined"
       :canRewind="canRewind"
       :canVoteRewind="canVoteRewind"
       :viewerColor="viewerColor"

@@ -11,7 +11,7 @@ import {LogMessage} from '../../common/logs/LogMessage';
 import {isAbandonedSave, RewindRecord} from '../rewind/RewindRecord';
 import {canBrowseHistory, canRewind, canVoteRewind, checkMayShowUndone, judgeCanRewind} from '../rewind/access';
 import {RecordedInput} from '../rewind/RecordedInput';
-import {answerersOf, buildMoveList, SaveEntry} from './moveList';
+import {answerersOf, buildMoveList, PlayerThought, SaveEntry} from './moveList';
 import {autoPicksOf, draftHandsOf, picksOf} from './picks';
 
 const MAX_CACHED_GAMES = 50;
@@ -154,17 +154,17 @@ function entryOf(saveId: number, save: SerializedGame, previous: SaveEntry | und
   picks.push(...autoPicksOf(previous?.draft, picks, save));
   const at = save.inputs?.[0]?.at;
   const draft = draftHandsOf(save);
+  const thoughts = thoughtsOf(save.inputs);
   return {
     saveId, logLength: save.gameLog.length, answeredBy: answerersOf(save.inputs),
     ...(picks.length === 0 ? {} : {picks}), ...(at === undefined ? {} : {at}), ...(draft === undefined ? {} : {draft}),
+    ...(thoughts.length === 0 ? {} : {thoughts}),
   };
 }
 
-// What bots thought about the answers recorded in the save. Only `readGame` may ask, which knows that the game has ended:
-// they tell the hands and the plans of the bots.
-function thoughtsOf(save: SerializedGame): Pick<SaveEntry, 'thoughts'> {
-  const thoughts = (save.inputs ?? []).flatMap(({playerId, thought}) => thought === undefined ? [] : [{playerId, thought}]);
-  return thoughts.length === 0 ? {} : {thoughts};
+// What bots thought about these answers. It tells the hands and the plans of the bots, see `movesFor`.
+function thoughtsOf(inputs: ReadonlyArray<RecordedInput> | undefined): Array<PlayerThought> {
+  return (inputs ?? []).flatMap(({playerId, thought}) => thought === undefined ? [] : [{playerId, thought}]);
 }
 
 // Reads the saves one at a time and keeps only what the list needs, so at most one save is in
@@ -189,7 +189,7 @@ async function readGame(game: IGame): Promise<{result: Built, finished: boolean}
   try {
     for (const saveId of saveIds) {
       const save = saveId === newestId ? newest : await getSave(game, saveId);
-      saves.push({...entryOf(saveId, save, saves[saves.length - 1]), ...thoughtsOf(save)});
+      saves.push(entryOf(saveId, save, saves[saves.length - 1]));
     }
   } catch (e) {
     // Compression can strike while the saves are read. Only the first and last remain then.
@@ -264,12 +264,13 @@ function readRunningSaves(game: IGame): Promise<Array<SaveEntry>> {
 
 // The judge page shows every private line and every pick, so the judge's replay does too, with the lines in the same
 // form. So does everyone's replay of a finished game. Otherwise a player sees the lines meant for them and their own
-// picks, and anyone else only the public lines.
-function movesFor(game: IGame, viewerId: ParticipantId, moves: Array<ReplayMove>, finished: boolean): Array<ReplayMove> {
+// picks, and anyone else only the public lines. What bots thought is only for those who see everything and for the
+// operator, who otherwise sees what the seat does.
+function movesFor(game: IGame, viewerId: ParticipantId, moves: Array<ReplayMove>, finished: boolean, operator: boolean): Array<ReplayMove> {
   const seesAll = finished || viewerId === game.judgeId;
   const colors = seesAll ? playerColors(game) : undefined;
   const own = game.players.find((p) => p.id === viewerId)?.color;
-  return moves.map(({picks, ...move}) => {
+  return moves.map(({picks, thoughts, ...move}) => {
     const shown = (picks ?? []).filter((pick) => seesAll || pick.color === own);
     return {
       ...move,
@@ -277,6 +278,7 @@ function movesFor(game: IGame, viewerId: ParticipantId, moves: Array<ReplayMove>
         move.messages.map((m) => toJudgeMessage(m, colors)) :
         move.messages.filter((m) => m.playerId === undefined || m.playerId === viewerId),
       ...(shown.length === 0 ? {} : {picks: shown}),
+      ...(thoughts !== undefined && (seesAll || operator) ? {thoughts} : {}),
     };
   });
 }
@@ -291,7 +293,7 @@ async function allMoves(game: IGame, undone: boolean = false): Promise<AllMoves>
     const saves = await readRunningSaves(game);
     // The newest save's move is the one the game is at, which its inputs since that save tell.
     const newest = answersSince(game, saves[saves.length - 1]?.saveId ?? -1);
-    const movers = {colors, newest: answerersOf(newest), newestPicks: picksOf(newest), newestAt: newest[0]?.at};
+    const movers = {colors, newest: answerersOf(newest), newestPicks: picksOf(newest), newestThoughts: thoughtsOf(newest), newestAt: newest[0]?.at};
     return {status: 'available', moves: buildMoveList(saves, game.rewinds, game.gameLog, undone, movers), finished: false};
   }
   const cached = cache.get(game.id);
@@ -334,13 +336,15 @@ export async function finishedMove(game: IGame, saveId: number): Promise<ReplayM
 /**
  * `undone`: the list with the moves that rewinds undid, each marked. Refused unless the viewer
  * is the judge of a Judge undo game or the player of a solo game (see checkMayShowUndone).
+ * `operator`: the operator of the server asks, who may read any running game and what its bots thought.
  */
-export async function getReplayMoves(game: IGame, viewerId: ParticipantId, options: {undone?: boolean} = {}): Promise<ReplayMovesModel> {
+export async function getReplayMoves(game: IGame, viewerId: ParticipantId, options: {undone?: boolean, operator?: boolean} = {}): Promise<ReplayMovesModel> {
   const undone = options.undone === true;
   if (undone) {
     checkMayShowUndone(game, viewerId);
   }
-  if (game.phase !== Phase.END && !canBrowseHistory(game, viewerId)) {
+  const operator = options.operator === true;
+  if (game.phase !== Phase.END && !operator && !canBrowseHistory(game, viewerId)) {
     return {status: 'not-finished'};
   }
   const all = await allMoves(game, undone);
@@ -351,7 +355,7 @@ export async function getReplayMoves(game: IGame, viewerId: ParticipantId, optio
   const own = game.players.find((p) => p.id === viewerId);
   return {
     status: 'available',
-    moves: movesFor(game, viewerId, all.moves, all.finished),
+    moves: movesFor(game, viewerId, all.moves, all.finished, operator),
     finished: all.finished,
     canRewind: canRewind(game, viewerId) || judgeCanRewind(game, viewerId),
     canVoteRewind: canVoteRewind(game, viewerId),

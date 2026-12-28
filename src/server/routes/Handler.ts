@@ -251,8 +251,12 @@ export abstract class Handler implements IHandler {
     if (ctx.user !== undefined && DISCORD_ADMIN_USER_IDS.includes(ctx.user.id)) {
       return true;
     }
-    const serverId = ctx.urlParams.stringOrUndefined('serverId');
-    return serverId === ctx.ids.serverId;
+    return this.hasServerId(ctx);
+  }
+
+  /** Whether the request carries the operator's serverId. An admin who is only logged in doesn't count, who may be playing the game. */
+  protected hasServerId(ctx: Context): boolean {
+    return ctx.urlParams.stringOrUndefined('serverId') === ctx.ids.serverId;
   }
 
   private isStatsIdValid(ctx: Context): boolean {
