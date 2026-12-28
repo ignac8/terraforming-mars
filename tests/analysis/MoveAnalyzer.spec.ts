@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {MoveAnalyzer} from '@/server/analysis/MoveAnalyzer';
-import {SeatWalk} from '@/server/analysis/SeatWalk';
+import {Busy, SeatWalk} from '@/server/analysis/SeatWalk';
 import {botRunner} from '@/server/bot/BotRunner';
 import {BotTurn} from '@/server/bot/BotTurn';
 import {BotWords} from '@/server/bot/BotWords';
@@ -281,6 +281,14 @@ describe('MoveAnalyzer', () => {
     const reply = await analyse(analyzer);
     Reflect.deleteProperty(botRunner, 'isThinking');
     expect([refused.status, reply.status]).deep.eq(['busy', 'done']);
+  });
+
+  it('does not go on without the memory of the seat when there is no time to make it', async () => {
+    const walk = new SeatWalk(game, action.player.color, words, () => Promise.reject(new Busy()));
+    let seen = 0;
+    const error = await walk.visit(action.saveId, async () => void seen++).catch((e) => e);
+    expect(error).is.instanceOf(Busy);
+    expect(seen).eq(0);
   });
 
   it('refuses a game that has not ended', async () => {
