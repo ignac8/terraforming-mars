@@ -25,6 +25,7 @@ describe('WaitingFor', () => {
     thisPlayer: thisPlayer as PublicPlayerModel,
     players: [thisPlayer as PublicPlayerModel],
     game: {
+      mode: 'solo',
       phase: Phase.ACTION,
       gameAge: 1,
       undoCount: 0,
@@ -77,7 +78,7 @@ describe('WaitingFor', () => {
     id: 'p-player-id',
     thisPlayer: {color: 'red'},
     players: [{color: 'red', needsToDraft: true}, {color: 'blue', needsToDraft: true}],
-    game: {phase: Phase.DRAFTING, gameAge: 1, undoCount: 0, gameOptions: {judgeUndo: false}},
+    game: {mode: 'multiplayer', phase: Phase.DRAFTING, gameAge: 1, undoCount: 0, gameOptions: {judgeUndo: false}},
   }) as unknown as PlayerViewModel;
 
   function mountDrafting(playerView: PlayerViewModel) {
@@ -345,7 +346,7 @@ describe('WaitingFor', () => {
     return inFlight;
   }
 
-  const spectatorView = {id: 's-spectator-id', players: [], game: {phase: Phase.ACTION, gameAge: 1, undoCount: 0}};
+  const spectatorView = {id: 's-spectator-id', players: [], game: {mode: 'multiplayer', phase: Phase.ACTION, gameAge: 1, undoCount: 0}};
 
   // `rootMethods` stand in for the App methods WaitingFor calls through vueRoot.
   function mountSpectator(rootMethods: Record<string, unknown>, view: object = spectatorView) {
@@ -441,7 +442,7 @@ describe('WaitingFor', () => {
         id: 'p-player-id',
         thisPlayer: {color: 'red'},
         players: [{color: 'red'}, {color: 'blue'}],
-        game: {phase: Phase.ACTION, gameAge: 1, undoCount: 0, gameOptions: {judgeUndo: false}, ...game},
+        game: {mode: 'multiplayer', phase: Phase.ACTION, gameAge: 1, undoCount: 0, gameOptions: {judgeUndo: false}, ...game},
       } as unknown as PlayerViewModel;
     }
 

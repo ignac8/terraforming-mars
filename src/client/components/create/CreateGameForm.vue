@@ -1325,7 +1325,7 @@ export default defineComponent({
         createGameSettingsStorage.save(this.toSettings(newGameConfig));
       }
       const onSuccess = (json: SimpleGameModel) => {
-        if (json.players.length === 1) {
+        if (json.mode !== 'multiplayer') {
           window.location.href = 'player?id=' + json.players[0].id;
           return;
         } else {

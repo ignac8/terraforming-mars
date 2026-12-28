@@ -9,6 +9,7 @@ import {fakeGameModel, fakeGameOptionsModel, fakePlayerViewModel, fakePublicPlay
 import {BoardName} from '@/common/boards/BoardName';
 import {getGlobalParameterMaximums} from '@/common/boards/GlobalParameterMaximums';
 import {GlobalParameter} from '@/common/GlobalParameter';
+import {GameMode} from '@/common/game/GameMode';
 import {ViewModel} from '@/common/models/PlayerModel';
 import {SpectatorModel} from '@/common/models/SpectatorModel';
 
@@ -22,7 +23,7 @@ function mountAutomaGame(total: number, instantWin: boolean, victoryPointsByGene
     globalParameterSteps: {'temperature': 2, 'oceans': 1},
     marsBot: {difficulty: 'normal', tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin},
   });
-  const participant = fakePlayerViewModel();
+  const participant = fakePlayerViewModel({game: fakeGameModel({mode: 'automa'})});
   participant.players[0].megacredits = 10;
   participant.players.push(marsBotPlayer);
   return shallowMount(GameEnd, {
@@ -89,7 +90,7 @@ describe('GameEnd', () => {
     const blue = fakePublicPlayerModel({color: 'blue', id: 'p-blue-id'});
     const red = fakePublicPlayerModel({color: 'red', id: 'p-red-id'});
 
-    function mountEnd(options: Parameters<typeof fakeGameOptionsModel>[0], players = [blue, red]) {
+    function mountEnd(options: Parameters<typeof fakeGameOptionsModel>[0], mode: GameMode = 'multiplayer') {
       return shallowMount(GameEnd, {
         ...globalConfig,
         props: {
@@ -97,21 +98,22 @@ describe('GameEnd', () => {
             id: 'p-blue-id',
             password: '0123456789ab',
             thisPlayer: blue,
-            players,
-            game: fakeGameModel({undoCount: 4, rewindCount: 3, gameOptions: fakeGameOptionsModel(options)}),
+            players: mode === 'solo' ? [blue] : [blue, red],
+            game: fakeGameModel({mode, undoCount: 4, rewindCount: 3, gameOptions: fakeGameOptionsModel(options)}),
           }),
         },
       });
     }
 
     it('shows the vote to the players of a table with Player undo, and to no one else', () => {
-      const spectator = {...fakeSpectatorModel(), players: [blue, red], game: fakeGameModel({gameOptions: fakeGameOptionsModel({undoOption: true})})};
+      const spectator = {...fakeSpectatorModel(), players: [blue, red], game: fakeGameModel({mode: 'multiplayer', gameOptions: fakeGameOptionsModel({undoOption: true})})};
       for (const [label, wrapper, shown] of [
         ['player', mountEnd({undoOption: true}), true],
         ['no Player undo', mountEnd({undoOption: false}), false],
         ['Player undo and Judge undo', mountEnd({undoOption: true, judgeUndo: true}), true],
         ['Judge undo only', mountEnd({undoOption: false, judgeUndo: true}), false],
-        ['solo', mountEnd({undoOption: true}, [blue]), false],
+        ['solo', mountEnd({undoOption: true}, 'solo'), false],
+        ['MarsBot', mountEnd({undoOption: true}, 'automa'), false],
         ['spectator', shallowMount(GameEnd, {...globalConfig, props: {participant: spectator}}), false],
       ] as const) {
         expect(wrapper.findComponent(RewindVoteBanner).exists(), label).equals(shown);
@@ -164,12 +166,12 @@ describe('GameEnd', () => {
         password: '0123456789ab',
         thisPlayer: blue,
         players,
-        game: fakeGameModel({undoCount: 4, gameAge: 9, gameOptions: fakeGameOptionsModel(options)}),
+        game: fakeGameModel({mode: players.length > 1 ? 'multiplayer' : 'solo', undoCount: 4, gameAge: 9, gameOptions: fakeGameOptionsModel(options)}),
       });
     }
 
     function spectator(options: Parameters<typeof fakeGameOptionsModel>[0]): SpectatorModel {
-      return {...fakeSpectatorModel(), id: 's-id', players: [blue, red], game: fakeGameModel({undoCount: 4, gameAge: 9, gameOptions: fakeGameOptionsModel(options)})};
+      return {...fakeSpectatorModel(), id: 's-id', players: [blue, red], game: fakeGameModel({mode: 'multiplayer', undoCount: 4, gameAge: 9, gameOptions: fakeGameOptionsModel(options)})};
     }
 
     async function ticks(ms: number) {
