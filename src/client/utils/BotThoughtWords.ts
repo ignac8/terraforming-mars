@@ -168,12 +168,16 @@ export class BotThoughtWords {
     return unread === 0 ? counts : counts + ' ' + say('Moves that it cannot judge: ${0}.', [String(unread)]);
   }
 
-  /** What the computer player would have done instead of a move, which has this number in the replay. */
-  public instead(number: number, {played, thought}: MoveAnalysis): string {
+  /** What the computer player would have done instead of a move, which has this number in the replay, and at `more` moves of the generation. */
+  public instead(number: number, {played, thought}: MoveAnalysis, more: number): string {
     const [own, other] = [thought.moves[played], thought.moves[1 - played]].map((move) => this.move(move));
     const words = say('Move ${0}: ${1} instead of ${2}.', [String(number), other, own]);
     const lead = this.lead(thought);
-    return lead === undefined ? words : words + ' ' + say('Lead: ${0} ± ${1} percentage points.', lead);
+    return [
+      words,
+      ...(lead === undefined ? [] : [say('Lead: ${0} ± ${1} percentage points.', lead)]),
+      ...(more === 0 ? [] : [say('Also at other moves of this generation: ${0}.', [String(more)])]),
+    ].join(' ');
   }
 
   /** The lead of the first move over the second and its standard error, where it is known what a chance means. */

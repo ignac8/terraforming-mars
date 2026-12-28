@@ -18,12 +18,12 @@ import {GameLoader} from '@/server/database/GameLoader';
 import {clearReplayCache} from '@/server/replay/ReplayService';
 import {loadSandboxGame} from '@/server/replay/sandbox';
 import {stateHash} from '@/server/rewind/stateHash';
-import {BotOdds} from '@/common/bot/BotThought';
+import {BotMove} from '@/common/bot/BotThought';
 import {MoveAnalysis, MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
-import {GameId, ParticipantId} from '@/common/Types';
+import {GameId, ParticipantId, SpaceId} from '@/common/Types';
 import {FakeClock} from '../common/FakeClock';
 import {testGame} from '../TestGame';
 import {restoreTestDatabase, restoreTestGameLoader, setTestDatabase, setTestGameLoader} from '../testing/setup';
@@ -438,11 +438,38 @@ describe('MoveAnalyzer', () => {
       await analyzer.whenDone();
     }).timeout(20_000);
 
+    const measured = (verdict: MoveAnalysis['verdict'], other: BotMove, ahead: number, error = 1, about?: string): MoveAnalysis => ({
+      verdict, played: 1, thought: {
+        ended: 'sure', games: 1, tried: 2, ...(about === undefined ? {} : {about}),
+        moves: [{...other, odds: [50, 80, 1.5, 100, 0, 0]}, {kind: 'end', odds: [50, 80, 1.5, 100, ahead, error]}],
+      },
+    });
+
+    it('lists the same advice for one generation once', () => {
+      const play = (card: CardName, megacredits: number): BotMove => ({kind: 'play', cards: [card], paid: {megacredits}});
+      const space = (id: string): BotMove => ({kind: 'space', space: id as SpaceId});
+      const wholeGame = new WholeGame(game, 'red', new Map([[1, 4], [2, 4], [3, 4], [4, 5], [5, 5], [6, 5], [7, 5], [8, 5]]));
+      wholeGame.add(1, [measured('better', play(CardName.BIRDS, 10), 5)]);
+      wholeGame.add(2, [measured('equal', play(CardName.PETS, 10), 5), measured('better', play(CardName.BIRDS, 8), 9)]);
+      wholeGame.add(3, [measured('equal', play(CardName.BIRDS, 8), 9)]);
+      wholeGame.add(4, [measured('better', play(CardName.BIRDS, 10), 6)]);
+      wholeGame.add(5, [measured('better', play(CardName.PETS, 10), 8)]);
+      wholeGame.add(6, [measured('better', space('30'), 20, 1, 'Where?')]);
+      wholeGame.add(7, [measured('better', space('31'), 19, 1, 'Where?')]);
+      const {differences, verdicts} = wholeGame.summary();
+      expect(differences.map(({saveId, clearest, more}) => [saveId, clearest, more])).deep.eq([[6, 0, 0], [7, 0, 0], [2, 1, 1], [5, 0, 0], [4, 0, 0]]);
+      expect(verdicts).deep.eq({same: 0, equal: 2, better: 6});
+    });
+
+    it('knows the generation of each move', async () => {
+      const generations = await SeatWalk.generations(game, color());
+      expect([...generations.keys()]).deep.eq([...own()]);
+      expect(Array.from(generations)).deep.eq(Array.from(generations.keys(), (id) => [id, save(id).generation]));
+    });
+
     it('lists the largest differences first, and uncertain ones later', () => {
-      const wholeGame = new WholeGame(game, 'red', Array.from({length: 14}, (_, i) => i), 'p-one');
-      const odds = (ahead: number): BotOdds => [50, 80, 1.5, 100, ahead, ahead === 15 ? 5 : 1];
-      const analysis = (verdict: MoveAnalysis['verdict'], ahead: number): MoveAnalysis =>
-        ({verdict, played: 1, thought: {ended: 'sure', games: 1, tried: 2, moves: [{kind: 'heat', odds: odds(0)}, {kind: 'pass', odds: odds(ahead)}]}});
+      const wholeGame = new WholeGame(game, 'red', new Map(Array.from({length: 14}, (_, i) => [i, 1])));
+      const analysis = (verdict: MoveAnalysis['verdict'], ahead: number) => measured(verdict, {kind: 'draft', name: String(ahead)}, ahead, ahead === 15 ? 5 : 1);
       for (let i = 0; i < 11; i++) {
         wholeGame.add(i, [analysis('better', i === 3 ? 50 : 5 + i)]);
       }

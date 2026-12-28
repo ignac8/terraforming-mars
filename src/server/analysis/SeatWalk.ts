@@ -1,6 +1,7 @@
 import {isDeepStrictEqual} from 'node:util';
 import {Color} from '@/common/Color';
 import {InputResponse} from '@/common/inputs/InputResponse';
+import {LogMessageType} from '@/common/logs/LogMessageType';
 import {Timer} from '@/common/Timer';
 import {BotTurn} from '@/server/bot/BotTurn';
 import {BotWords} from '@/server/bot/BotWords';
@@ -54,7 +55,7 @@ export class SeatWalk {
    * Rejects when that state can't be built again just as it was. Answers after the first one are left out then.
    */
   public async visit(saveId: number, each: (question: AnsweredQuestion) => Promise<void>): Promise<boolean> {
-    const own = await SeatWalk.saveIds(this.game, this.color);
+    const own = Array.from((await SeatWalk.generations(this.game, this.color)).keys());
     const last = own.indexOf(saveId);
     if (last === -1) {
       return false;
@@ -71,9 +72,18 @@ export class SeatWalk {
     return true;
   }
 
-  /** The saves from which the player of this color made a move. */
-  public static async saveIds(game: IGame, color: Color): Promise<ReadonlyArray<number>> {
-    return (await finishedMoves(game) ?? []).filter(({movers}) => movers?.includes(color)).map((move) => move.saveId);
+  /** The saves from which the player of this color made a move, in order, each with its generation. */
+  public static async generations(game: IGame, color: Color): Promise<ReadonlyMap<number, number>> {
+    const generations = new Map<number, number>();
+    let generation = 1;
+    for (const {saveId, movers, messages} of await finishedMoves(game) ?? []) {
+      if (movers?.includes(color)) {
+        generations.set(saveId, generation);
+      }
+      const started = messages.filter(({type}) => type === LogMessageType.NEW_GENERATION).map(({data}) => Number(data[0]?.value));
+      generation = Math.max(generation, ...started);
+    }
+    return generations;
   }
 
   /** Lets the server do other things. Reading and loading a save take several milliseconds each. */
