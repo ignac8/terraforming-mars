@@ -61,7 +61,7 @@ impl Recall {
         // Nobody remembers preludes: they are played before anything else
         let cards = |zone: Zone| g.cards(zone, p).filter(|card| card.is_project()).collect::<CardSet>();
         let (drafted, pack) = (cards(Zone::Drafted), cards(Zone::Pack));
-        let own = plus(plus(cards(Zone::Hand), drafted), waiting);
+        let own = plus(plus(cards(Zone::Hand), drafted), waiting.iter().filter(|card| card.is_project()).collect());
         let played = g.seats().fold(CardSet::EMPTY, |all, seat| plus(all, g.players[seat].played));
         let (deck, discards) = (g.draw_pile().len() as u16, g.discard_pile().len() as u16);
 

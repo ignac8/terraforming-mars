@@ -74,6 +74,16 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
             g.deck_end -= 1;
             g.put(Zone::Hand, p, card);
         }
+        "prelude" => {
+            let card = Card(n[1] as u16);
+            g.stack_small(p, card);
+            g.draw_prelude()?;
+            g.put(Zone::Preludes, p, card);
+            if !g.has_head_start(p) {
+                g.phase = Phase::Preludes;
+                (g.waiting[p], g.cont[p]) = (Waiting::Prelude, Cont::PreludeDone(p as u8));
+            }
+        }
         "drop" => {
             g.deck_start += n[0] as u16;
             g.discards.copy_within(n[1] as usize..g.discards_count as usize, 0);

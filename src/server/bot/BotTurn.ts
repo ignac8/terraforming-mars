@@ -130,10 +130,10 @@ export class BotTurn {
     }
     return now.others.flatMap(({discardPile}, i) => {
       const {drawPile: drawPileBefore, discardPile: discardPileBefore} = before.others[i];
+      // Each kind in the order in which the cards came
       const seen = new Set([...now.own, ...this.player.playedCards.asArray(), ...discardPile]);
-      const fromTop = [...drawPileBefore].reverse().filter((card) => seen.has(card));
-      // The deck ran out and was shuffled
-      return [...fromTop, ...discardPileBefore.filter((card) => seen.has(card) && !discardPile.includes(card))];
+      // Also those that were discarded before, if the deck ran out
+      return Array.from(seen).filter((card) => drawPileBefore.includes(card) || discardPileBefore.includes(card) && !discardPile.includes(card));
     });
   }
 }

@@ -108,7 +108,7 @@ fn viral_choice(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
 const CREDICOR_EFFECT: Code = Code {
     on_card_played: Some(|g, p, _, card| {
         let def = g.def(card);
-        if def.kind != Kind::Corporation {
+        if card.is_project() {
             // The game waits with every project card, also with a cheap one that gives nothing
             g.later(p, Priority::Default, Act::Stock { unit: MONEY as u8, count: if def.cost >= 20 { 4 } else { 0 } })?;
         }

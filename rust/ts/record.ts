@@ -557,6 +557,16 @@ class Tweaker {
     write(`t hand ${p} ${card}`);
     return true;
   }
+  /** Another prelude to play before anything else. */
+  private prelude(p: number, card: number) {
+    const {drawPile} = this.game.preludeDeck;
+    const at = drawPile.findIndex((one: any) => idOf(one) === card);
+    if (at !== -1) {
+      this.game.players[p].preludeCardsInHand.push(...drawPile.splice(at, 1));
+      write(`t prelude ${p} ${card}`);
+    }
+  }
+
   private place(tile: TileType, p: number) {
     const {game, dice} = this;
     const {board} = game;
@@ -606,6 +616,11 @@ class Tweaker {
         write(`t levels ${game.temperature} ${game.oxygenLevel}`);
         return;
       }
+    }
+    const preludes = game.gameOptions.expansions.prelude ? (game.preludeDeck.drawPile as ReadonlyArray<any>).map((card) => card.name as string) : [];
+    if (preludes.length > 0 && dice.chance(0.5)) {
+      const favourites = preludes.filter((name) => wanted.includes(name));
+      this.prelude(turn, id(dice.one(favourites.length > 0 ? favourites : preludes)));
     }
     const count = game.players.length;
     const any = () => dice.chance(0.7) ? turn : dice.below(count);
