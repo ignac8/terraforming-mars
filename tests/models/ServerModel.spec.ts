@@ -248,6 +248,27 @@ describe('ServerModel', () => {
     expect(model.activePlayer).eq('red');
   });
 
+  for (const run of [
+    {description: 'one person', bots: [false], options: {}, expected: 'solo'},
+    {description: 'one person and a computer player', bots: [false, true], options: {}, expected: 'multiplayer'},
+    {description: 'two people in an incognito game', bots: [false, false], options: {incognito: true}, expected: 'multiplayer'},
+    {description: 'one person and MarsBot', bots: [false], options: {automa: true}, expected: 'automa'},
+  ] as const) {
+    it('sends the game mode, also of a loaded game: ' + run.description, () => {
+      const players = run.bots.map((isBot, idx) => {
+        const seat = [TestPlayer.RED, TestPlayer.BLUE][idx].newPlayer();
+        seat.isBot = isBot;
+        return seat;
+      });
+      game = Game.newInstance('game-id', players, players[0].id, 'spectator-id', run.options);
+
+      for (const one of [game, Game.deserialize(JSON.parse(JSON.stringify(game.serialize())))]) {
+        expect(Server.getSimpleGameModel(one).mode).eq(run.expected);
+        expect(Server.getSpectatorModel(one).game.mode).eq(run.expected);
+      }
+    });
+  }
+
   it('reports the sizes of the decks in the game', () => {
     [game] = testGame(2, {expansions: {prelude: true, turmoil: true}});
     game.preludeDeck.discardPile.push(...game.preludeDeck.drawPile.splice(0, 1));
