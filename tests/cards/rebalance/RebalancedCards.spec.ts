@@ -51,7 +51,7 @@ describe('RebalancedCards', () => {
       return {name: printed, level, printedCost: newCard(printed).cost, cost: newCard(name).cost};
     });
 
-    expect(inGame).has.length(66);
+    expect(inGame).has.length(65);
     expect(inGame).to.have.deep.members(onPage);
   });
 

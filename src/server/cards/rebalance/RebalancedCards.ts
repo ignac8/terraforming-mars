@@ -59,13 +59,12 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.OPTIMAL_AEROBRAKING_REBALANCED, level: 2, Factory: OptimalAerobrakingRebalanced},
   {name: CardName.GHG_FACTORIES_REBALANCED, level: 3, cost: 9},
   {name: CardName.TROPICAL_RESORT_REBALANCED, level: 3, cost: 12},
-  {name: CardName.ENERGY_SAVING_REBALANCED, level: 3, cost: 13},
   {name: CardName.FUSION_POWER_REBALANCED, level: 3, cost: 12},
   {name: CardName.TECTONIC_STRESS_POWER_REBALANCED, level: 3, cost: 17},
   {name: CardName.ARCHAEBACTERIA_REBALANCED, level: 3, cost: 5},
   {name: CardName.WORMS_REBALANCED, level: 3, cost: 6},
   {name: CardName.EXTREME_COLD_FUNGUS_REBALANCED, level: 3, cost: 11},
-  {name: CardName.AQUIFER_PUMPING_REBALANCED, level: 3, cost: 16},
+  {name: CardName.AQUIFER_PUMPING_REBALANCED, level: 3, cost: 15},
   {name: CardName.RELEASE_OF_INERT_GASES_REBALANCED, level: 3, cost: 13},
   {name: CardName.GHG_PRODUCING_BACTERIA_REBALANCED, level: 3, cost: 6},
   {name: CardName.REGOLITH_EATERS_REBALANCED, level: 3, cost: 10},
@@ -78,7 +77,7 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.NOCTIS_CITY_REBALANCED, level: 3, cost: 19},
   {name: CardName.NUCLEAR_ZONE_REBALANCED, level: 3, cost: 12},
   {name: CardName.DEIMOS_DOWN_REBALANCED, level: 3, cost: 33},
-  {name: CardName.NITROGEN_RICH_ASTEROID_REBALANCED, level: 3, cost: 34},
+  {name: CardName.NITROGEN_RICH_ASTEROID_REBALANCED, level: 3, cost: 36},
   {name: CardName.IMPORTED_HYDROGEN_REBALANCED, level: 3, cost: 17},
   {name: CardName.LARGE_CONVOY_REBALANCED, level: 3, cost: 38},
   {name: CardName.ELECTRO_CATAPULT_REBALANCED, level: 3, cost: 19},
@@ -98,6 +97,7 @@ export const REBALANCED_CARDS: ReadonlyArray<RebalancedCard> = [
 const RETIRED_CARDS: ReadonlyArray<RebalancedCard> = [
   {name: CardName.LICHEN_REBALANCED, level: 2, cost: 6},
   {name: CardName.INSECTS_REBALANCED, level: 3, cost: 10},
+  {name: CardName.ENERGY_SAVING_REBALANCED, level: 3, cost: 13},
 ];
 
 /** The printed card that `name` is a copy of, with another name and cost. */

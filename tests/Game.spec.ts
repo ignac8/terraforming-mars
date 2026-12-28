@@ -1187,11 +1187,12 @@ describe('Game', () => {
     expect(Game.deserialize(old).gameOptions.cardRebalance).eq(0);
   });
 
-  it('loads a game with a card that is no longer rebalanced', () => {
+  it('loads a game with cards that are no longer rebalanced', () => {
     const player = TestPlayer.BLUE.newPlayer();
     const saved = Game.newInstance('gameid', [player], player.id, 'spectatorid', {cardRebalance: 3}).serialize();
-    saved.players[0].cardsInHand = [CardName.LICHEN_REBALANCED];
-    expect(Game.deserialize(saved).players[0].cardsInHand.map(toName)).deep.eq([CardName.LICHEN_REBALANCED]);
+    const retired = [CardName.LICHEN_REBALANCED, CardName.INSECTS_REBALANCED, CardName.ENERGY_SAVING_REBALANCED];
+    saved.players[0].cardsInHand = retired;
+    expect(Game.deserialize(saved).players[0].cardsInHand.map(toName)).deep.eq(retired);
   });
 
   it('keeps rebalanced cards in the deck, the hand and play through serialization', () => {
