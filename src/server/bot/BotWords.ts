@@ -27,6 +27,7 @@ import {Payment} from '@/common/inputs/Payment';
 import {SpendableResource} from '@/common/inputs/Spendable';
 import {Phase} from '@/common/Phase';
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
+import {Units} from '@/common/Units';
 import {SpaceId} from '@/common/Types';
 import {SpaceName} from '@/common/boards/SpaceName';
 import {cast, sum} from '@/common/utils/utils';
@@ -503,8 +504,7 @@ export class BotWords {
       return {type: 'payment', payment: BotWords.payment(numbers)};
     }
     if (input instanceof SelectResources) {
-      const [megacredits, steel, titanium, plants, energy, heat] = numbers;
-      return {type: 'resources', units: {megacredits, steel, titanium, plants, energy, heat}};
+      return {type: 'resources', units: Units.of(Object.fromEntries(ALL_RESOURCES.map((unit, i) => [unit, numbers[i]])))};
     }
     return this.detail(game, input, numbers[0]);
   }
@@ -568,6 +568,7 @@ export class BotWords {
     switch (response.type) {
     case 'card': return `cards ${this.sortedIds(BotWords.named(response))}`;
     case 'payment': return ['pay', ...BotWords.paid(response.payment)].join(' ');
+    case 'resources': return ['units', ...ALL_RESOURCES.map((unit) => response.units[unit])].join(' ');
     case 'option': return 'option 0 0';
     default: return `${response.type} ${this.detailOf(player, response)}`;
     }
