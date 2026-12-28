@@ -7,9 +7,11 @@ use std::cell::{Cell, OnceCell, RefCell};
 
 use super::goals::{Goals, KNOWN};
 use super::pace::PLAYS;
+use super::touch::Touch;
 use super::view::Prices;
-use super::worth::{energy_for_action, pays};
+use super::worth::SPECIAL;
 use crate::def::*;
+use crate::rules::Discounts;
 use crate::state::*;
 
 /// Half generations that prices are kept for. A game never has this many left: `Mind` checks the number for its length.
@@ -145,8 +147,13 @@ pub struct Notes {
     pub table: List,
     /// Cards in play that pay for cards or count tags, and those whose action takes energy.
     pub paying_cards: List,
+    /// What any of `paying_cards` look at, see `touch`.
+    pub payers_look_at: Touch,
     pub hungry_cards: List,
     pub prices: [OnceCell<Prices>; TIMES],
+    /// The times that have prices, as bits. Only these have to be cleared.
+    pub priced: Cell<u64>,
+    pub discounts: OnceCell<Discounts>,
     pub spots: [Cell<Option<f64>>; 6],
     pub goals: OnceCell<Goals>,
     /// For the goals: which worths were asked for before, as bits, and the worths.
@@ -157,6 +164,8 @@ pub struct Notes {
     pub handful: [Cell<Option<f64>>; PLAYS],
     /// For each tag and then for energy: the worth of what is missing for the best card and how much that is.
     pub missing: [Cell<Option<(f64, f64)>>; tag::COUNT + 1],
+    /// What cards in the hand wait for, as bits by the places in `missing`. For anything else there is no best card.
+    pub waited_for: u32,
     /// Entries of `missing` that are being worked out, as bits. Meanwhile they hold 0, so nothing else may be kept.
     pub searching: Cell<u32>,
     /// Two cards wait for each other: then their worths depend on which was asked for first, and count for one question only.
@@ -172,8 +181,11 @@ impl Notes {
             hand: List::EMPTY,
             table: List::EMPTY,
             paying_cards: List::EMPTY,
+            payers_look_at: 0,
             hungry_cards: List::EMPTY,
             prices: [const { OnceCell::new() }; TIMES],
+            priced: Cell::new(0),
+            discounts: OnceCell::new(),
             spots: [const { Cell::new(None) }; 6],
             goals: OnceCell::new(),
             asked: [const { Cell::new(0) }; KNOWN.div_ceil(64)],
@@ -182,6 +194,7 @@ impl Notes {
             leaning: [const { Cell::new(None) }; PLAYS],
             handful: [const { Cell::new(None) }; PLAYS],
             missing: [const { Cell::new(None) }; tag::COUNT + 1],
+            waited_for: 0,
             searching: Cell::new(0),
             in_a_ring: Cell::new(false),
             gains: Kept::new(),
@@ -192,11 +205,15 @@ impl Notes {
     /// Starts again for a seat. `blind`: without the cards in its hand.
     pub fn start(&mut self, g: &Game, p: P, blind: bool) {
         self.about = None;
+        let special = &SPECIAL[g.setup.rebalance as usize];
         self.hand.fill(g.cards(Zone::Hand, p).filter(|_| !blind));
         self.table.fill(g.table(p));
-        self.paying_cards.fill(self.table.iter().copied().filter(|&card| pays(g, card)));
-        self.hungry_cards.fill(self.table.iter().copied().filter(|&card| energy_for_action(g.def(card)) > 0));
-        self.prices.iter_mut().for_each(|one| *one = OnceCell::new());
+        self.paying_cards.fill(self.table.iter().copied().filter(|&card| special.paying.has(card)));
+        self.payers_look_at = self.paying_cards.iter().fold(0, |sum, card| sum | special.looks_at[card.0 as usize]);
+        self.hungry_cards.fill(self.table.iter().copied().filter(|&card| special.hungry.has(card)));
+        self.waited_for = self.hand.iter().fold(0, |sum, &card| sum | special.waits_for[card.0 as usize]);
+        bits(self.priced.replace(0)).for_each(|time| self.prices[time as usize] = OnceCell::new());
+        self.discounts = OnceCell::new();
         self.spots = [const { Cell::new(None) }; 6];
         self.goals = OnceCell::new();
         self.asked = [const { Cell::new(0) }; KNOWN.div_ceil(64)];

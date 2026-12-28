@@ -90,7 +90,7 @@ fn rate(view: &View, now: f64, later: f64, bill: f64) -> f64 {
         return -1.0; // better in the next generation, with its bill
     }
     let loss = now - kept * later;
-    (w.net * (now - w.dear_play * bill) + w.urgent * loss.max(0.0)) / (w.density_base + bill).powf(w.density)
+    (w.net * (now - w.dear_play * bill) + w.urgent * loss.max(0.0)) / view.powers.bills.get(w.density_base + bill, |bill| bill.powf(w.density))
 }
 
 /// What a payment costs the player, in M€.
@@ -170,9 +170,9 @@ fn pay_for(view: &View, budget: &Budget) -> Payment {
 /// The same for a card. If that leaves too few M€ for the space of its tile, metal pays as much as it can.
 fn pay_for_card(view: &View, card: Card) -> Payment {
     let (g, p, me) = (view.g, view.p, view.me());
-    let budget = g.budget(p, card);
+    let budget = g.budget(card, view.discounts());
     let paid = pay_for(view, &budget);
-    if g.pays_for(p, card, &paid) {
+    if g.pays_for(p, card, &paid, view.discounts()) {
         return paid;
     }
     let mut rest = budget.cost;
@@ -769,7 +769,7 @@ impl<'a> Bot<'a> {
         let owned = me.stock[MONEY] as f64;
         let least =
             w.dear_buy * price * p.stock[MONEY] + w.buy_margin + w.buy_hand * useful - w.buy_rich * (owned - 25.0).max(0.0) - w.buy_early * view.remaining;
-        let planned = hand.iter().fold(0.0, |sum, &card| sum + if view.potential(card) > 2.0 { g.card_cost(view.p, card) as f64 } else { 0.0 });
+        let planned = hand.iter().fold(0.0, |sum, &card| sum + if view.potential(card) > 2.0 { view.cost(card) as f64 } else { 0.0 });
         let income = (me.rating + me.production[MONEY] + 2 * me.production[STEEL] + 3 * me.production[TITANIUM]) as f64;
         let pressure = w.buy_pressure * (planned / (owned + view.remaining.min(2.0) * income) - 0.5).max(0.0);
         let money = owned - if view.last > 0.9 { 0.0 } else { w.buy_reserve };

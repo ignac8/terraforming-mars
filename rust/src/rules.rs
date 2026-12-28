@@ -1,6 +1,6 @@
 //! Questions about a state that change nothing: costs, what is allowed, what counts.
 
-use crate::cards::{code, listeners};
+use crate::cards::{Sorts, code, listeners, sorts};
 use crate::data::TAGS_IN_GAME;
 use crate::def::*;
 use crate::jobs::{Part, Payment, Which};
@@ -36,6 +36,32 @@ pub fn around(board: &Board, spaces: u64) -> u64 {
     bits(spaces).fold(0, |sum, space| sum | board.next[space as usize])
 }
 
+/// What one player pays less for cards.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Discounts {
+    pub every_card: i16,
+    /// Whether there are any for tags.
+    pub by_tag: bool,
+    /// For each tag of this kind on the card.
+    pub each_tag: [i16; tag::COUNT],
+    /// For a card that has this tag, once.
+    pub cards_with: [i16; tag::COUNT],
+}
+
+impl Discounts {
+    /// The price of a card, never below 0.
+    pub fn cost(&self, def: &Def) -> i16 {
+        let mut cost = def.cost as i16 - self.every_card;
+        if !self.by_tag {
+            return cost.max(0);
+        }
+        for (tag, &count) in def.tags.iter().enumerate() {
+            cost -= self.each_tag[tag] * count as i16 + self.cards_with[tag] * (count > 0) as i16;
+        }
+        cost.max(0)
+    }
+}
+
 impl Game {
     // Money
 
@@ -46,18 +72,19 @@ impl Game {
 
     pub fn can_afford(&self, p: P, budget: &Budget) -> bool {
         let player = &self.players[p];
-        let left: [i16; 6] = std::array::from_fn(|unit| player.stock[unit] - budget.reserved[unit]);
+        // All of it together can be more than the numbers of the state can hold
+        let left: [i32; 6] = std::array::from_fn(|unit| player.stock[unit] as i32 - budget.reserved[unit] as i32);
         let mut usable = left[MONEY];
         if player.heat_is_money {
             usable += left[HEAT];
         }
         if budget.steel {
-            usable += left[STEEL] * player.steel_value as i16;
+            usable += left[STEEL] * player.steel_value as i32;
         }
         if budget.titanium {
-            usable += left[TITANIUM] * player.titanium_value as i16;
+            usable += left[TITANIUM] * player.titanium_value as i32;
         }
-        left.iter().all(|&amount| amount >= 0) && budget.cost <= usable
+        left.iter().all(|&amount| amount >= 0) && budget.cost as i32 <= usable
     }
 
     /// Whether anything in the stock is below zero, which Moss can do to the plants. Then nothing is affordable but a
@@ -93,35 +120,50 @@ impl Game {
             && value >= budget.cost as i32
     }
 
+    /// What the player pays for a card, in M€.
     pub fn card_cost(&self, p: P, card: Card) -> i16 {
-        let def = self.def(card);
-        let mut cost = def.cost as i16;
+        self.discounts(p).cost(self.def(card))
+    }
+
+    /// What the cards in play take off the prices of this player's cards now.
+    pub fn discounts(&self, p: P) -> Discounts {
+        let mut found = Discounts::default();
         for source in self.listening(p, &listeners().discount) {
             for discount in self.def(source).discounts {
-                cost -= match discount.tag {
-                    None => discount.amount as i16,
-                    Some(tag) if discount.once => discount.amount as i16 * def.has(tag) as i16,
-                    Some(tag) => discount.amount as i16 * def.tags[tag] as i16,
-                };
+                let amount = discount.amount as i16;
+                found.by_tag |= discount.tag.is_some();
+                match discount.tag {
+                    None => found.every_card += amount,
+                    Some(tag) if discount.once => found.cards_with[tag] += amount,
+                    Some(tag) => found.each_tag[tag] += amount,
+                }
             }
             if let Some(discount) = code(source).discount {
-                cost -= discount(self, p, source, card);
+                found.every_card += discount(self, p, source);
             }
         }
-        cost.max(0)
+        found
     }
 
     /// Played cards of the player that are in this set, in no special order.
     pub(crate) fn listening(&self, p: P, set: &CardSet) -> impl Iterator<Item = Card> + use<> {
-        let played = &self.players[p].played.0;
-        CardSet(std::array::from_fn(|i| played[i] & set.0[i])).iter()
+        self.players[p].played.and(set).iter()
     }
 
-    pub fn budget(&self, p: P, card: Card) -> Budget {
+    /// How many cards of this set the player has played.
+    pub(crate) fn count_played(&self, p: P, set: &CardSet) -> i16 {
+        self.players[p].played.and(set).len() as i16
+    }
+
+    pub(crate) fn sorts(&self) -> &'static Sorts {
+        sorts(self.setup.rebalance)
+    }
+
+    pub fn budget(&self, card: Card, discounts: &Discounts) -> Budget {
         let def = self.def(card);
         let mut reserved = [0; 6];
         reserved[HEAT] = def.reserved_heat as i16;
-        Budget { cost: self.card_cost(p, card), steel: def.has(tag::BUILDING), titanium: def.has(tag::SPACE), reserved }
+        Budget { cost: discounts.cost(def), steel: def.has(tag::BUILDING), titanium: def.has(tag::SPACE), reserved }
     }
 
     pub fn project_cost(&self, p: P, project: Project, printed: u8) -> i16 {
@@ -238,8 +280,10 @@ impl Game {
         (sum * c.each as i16).div_euclid(c.per as i16)
     }
 
-    pub fn count_units(&self, p: P, card: Card, units: &[Count; 6]) -> [i16; 6] {
-        std::array::from_fn(|unit| self.count_for(p, card, &units[unit], false))
+    pub fn count_units(&self, p: P, card: Card, units: &Units) -> [i16; 6] {
+        let mut found = [0; 6];
+        units.some().for_each(|(unit, count)| found[unit] = self.count_for(p, card, count, false));
+        found
     }
 
     // Spaces
@@ -345,9 +389,9 @@ impl Game {
             .sum()
     }
 
-    pub fn can_play(&self, p: P, card: Card) -> bool {
+    pub fn can_play(&self, p: P, card: Card, discounts: &Discounts) -> bool {
         // Cheapest test first: most cards in a hand are too expensive
-        let budget = self.budget(p, card);
+        let budget = self.budget(card, discounts);
         self.can_afford(p, &budget) && self.meets_requirements(p, card) && self.has_effects(p, card, &budget)
     }
 
@@ -358,8 +402,8 @@ impl Game {
     }
 
     /// Whether this payment for the card is enough and leaves the M€ for the space of its tile.
-    pub fn pays_for(&self, p: P, card: Card, payment: &Payment) -> bool {
-        let budget = self.budget(p, card);
+    pub fn pays_for(&self, p: P, card: Card, payment: &Payment, discounts: &Discounts) -> bool {
+        let budget = self.budget(card, discounts);
         let mut reserved = budget.reserved;
         for (unit, amount) in [(MONEY, payment.money), (STEEL, payment.steel), (TITANIUM, payment.titanium), (PLANTS, payment.plants), (HEAT, payment.heat)] {
             reserved[unit] = reserved[unit].saturating_add(amount.min(i16::MAX as u16) as i16);
@@ -383,7 +427,8 @@ impl Game {
     }
 
     pub fn playable_cards(&self, p: P) -> CardSet {
-        self.cards(Zone::Hand, p).filter(|&card| self.can_play(p, card)).collect()
+        let discounts = self.discounts(p);
+        self.cards(Zone::Hand, p).filter(|&card| self.can_play(p, card, &discounts)).collect()
     }
 
     /// The effects that `part` is about.
@@ -530,7 +575,6 @@ impl Game {
         let last = self.phase == Phase::End || self.phase == Phase::Production && self.is_terraformed();
         let coming = |unit: usize| if last { 0 } else { player.production[unit] };
         let spaces = |spaces: u64| (spaces & own).count_ones() as i16;
-        let cards = |test: &dyn Fn(&Def) -> bool| self.cards(Zone::Table, p).filter(|&card| test(self.def(card))).count() as i16;
         match award {
             Award::Landlord => spaces(u64::MAX),
             Award::Scientist => player.tags[tag::SCIENCE] as i16,
@@ -538,11 +582,11 @@ impl Game {
             Award::Thermalist => player.stock[HEAT] + coming(HEAT) + if last { 0 } else { player.stock[ENERGY] },
             Award::Miner => player.stock[STEEL] + coming(STEEL) + player.stock[TITANIUM] + coming(TITANIUM),
             Award::Cultivator => spaces(self.greeneries),
-            Award::Magnate => cards(&|def| def.kind == Kind::Automated),
+            Award::Magnate => self.count_played(p, &self.sorts().automated),
             Award::SpaceBaron => player.tags[tag::SPACE] as i16,
             Award::Excentric => self.listening(p, &listeners().store).map(|card| self.stored(p, card) as i16).sum(),
             Award::Contractor => player.tags[tag::BUILDING] as i16,
-            Award::Celebrity => cards(&|def| def.kind != Kind::Event && def.cost >= 20),
+            Award::Celebrity => self.count_played(p, &self.sorts().dear),
             Award::Industrialist => player.stock[STEEL] + coming(STEEL) + if last { player.stock[ENERGY] } else { player.production[ENERGY] },
             Award::DesertSettler => spaces(self.board().south),
             Award::EstateDealer => spaces(around(self.board(), self.oceans)),

@@ -134,6 +134,39 @@ impl Counter {
     };
 }
 
+/// A count for each resource.
+#[derive(Clone, Copy, Debug)]
+pub struct Units {
+    counts: [Count; 6],
+    /// The resources whose count isn't 0, as bits.
+    some: u8,
+}
+
+pub const fn units(counts: [Count; 6]) -> Units {
+    let (mut some, mut unit) = (0, 0);
+    while unit < counts.len() {
+        if !matches!(counts[unit], Count::N(0)) {
+            some |= 1 << unit;
+        }
+        unit += 1;
+    }
+    Units { counts, some }
+}
+
+impl Units {
+    /// The resources whose count isn't 0, in order, with their counts.
+    pub fn some(&self) -> impl Iterator<Item = (usize, &Count)> {
+        crate::state::bits(self.some as u64).map(|unit| (unit as usize, &self.counts[unit as usize]))
+    }
+}
+
+impl std::ops::Deref for Units {
+    type Target = [Count; 6];
+    fn deref(&self) -> &[Count; 6] {
+        &self.counts
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Spend {
     pub units: [u8; 6],
@@ -180,8 +213,8 @@ pub struct Behavior {
     pub or: &'static [Behavior],
     pub or_auto: bool,
     pub spend: Option<Spend>,
-    pub production: Option<[Count; 6]>,
-    pub stock: Option<[Count; 6]>,
+    pub production: Option<Units>,
+    pub stock: Option<Units>,
     pub add_here: Option<Count>,
     pub add_to_any: &'static [AddTo],
     pub remove_from_any: Option<(Store, Count, Whose)>,

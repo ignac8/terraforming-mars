@@ -119,7 +119,7 @@ function counts(where: string, units: any): string | undefined {
     return undefined;
   }
   only(where, units, RESOURCES);
-  return `Some([${RESOURCES.map((unit) => count(where, units[unit] ?? 0)).join(', ')}])`;
+  return `Some(units([${RESOURCES.map((unit) => count(where, units[unit] ?? 0)).join(', ')}]))`;
 }
 
 function behavior(where: string, b: Behavior & {title?: string, text?: string}): string {

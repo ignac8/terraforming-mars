@@ -2,8 +2,12 @@
 //!
 //! No play is made for that: the few numbers that the goals look at are changed.
 
+use std::cell::Cell;
+
 use super::math::exp;
+use super::touch::{self, Touch};
 use super::view::{TileKind, View};
+use super::worth::SPECIAL;
 use crate::data::{PROJECTS, TAGS_IN_GAME};
 use crate::def::*;
 use crate::rules::{GOALS, around};
@@ -34,28 +38,22 @@ impl Facts {
     fn new(g: &Game, p: P) -> Facts {
         let me = &g.players[p];
         let own = g.owned[p] & g.tiles;
-        let mut facts = Facts {
+        Facts {
             tags: me.tags.map(|count| count as i16),
             events: me.events as i16,
-            automated: 0,
-            active: 0,
-            demanding: 0,
-            dear: 0,
+            automated: g.count_played(p, &g.sorts().automated),
+            active: g.count_played(p, &g.sorts().active),
+            demanding: g.count_played(p, &g.sorts().demanding),
+            dear: g.count_played(p, &g.sorts().dear),
             hand: g.len(Zone::Hand, p) as i16,
             rating: me.rating,
             production: me.production,
             stock: me.stock,
-            stored: 0,
+            stored: g.award_score(p, Award::Excentric),
             tiles: own,
             cities: own & g.cities,
             greeneries: own & g.greeneries,
-        };
-        for card in g.table(p) {
-            let def = g.def(card);
-            facts.stored += if def.store.is_some() { g.stored(p, card) as i16 } else { 0 };
-            facts.play(def);
         }
-        facts
     }
 
     /// Without tags and events, which the state counts itself.
@@ -85,12 +83,14 @@ enum What {
     Award(Award),
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Goal {
     what: What,
+    /// What it looks at.
+    looks_at: Touch,
     before: i16,
-    /// How near the player is to it.
-    near: f64,
+    /// How near the player is to it with this score and with some more, as far as somebody has asked.
+    near: [Cell<Option<f64>>; 4],
     worth: f64,
     /// The score that a milestone needs, or the best score of the others.
     other: f64,
@@ -132,14 +132,16 @@ fn needed(milestone: Milestone) -> i16 {
 impl Goals {
     pub fn new(view: &View) -> Goals {
         let (g, p, w, vp) = (view.g, view.p, view.w, view.now().vp);
-        let mut goals = Goals { list: [None; 10], facts: Facts::new(g, p), last: g.phase == Phase::End || g.phase == Phase::Production && g.is_terraformed() };
+        let mut goals =
+            Goals { list: [const { None }; 10], facts: Facts::new(g, p), last: g.phase == Phase::End || g.phase == Phase::Production && g.is_terraformed() };
         if g.milestones_count < GOALS {
             let worth = w.milestone * (5.0 * vp - g.milestone_cost(p) as f64);
             for (i, &milestone) in g.board().milestones.iter().enumerate() {
                 let what = What::Milestone(milestone);
                 let before = goals.score(g, what, &goals.facts);
                 if before < needed(milestone) && !g.is_claimed(i as u8) {
-                    goals.list[i] = Some(Goal { what, before, near: 0.0, worth, other: needed(milestone) as f64 });
+                    goals.list[i] =
+                        Some(Goal { what, looks_at: touch::of_milestone(milestone), before, near: Default::default(), worth, other: needed(milestone) as f64 });
                 }
             }
         }
@@ -150,11 +152,15 @@ impl Goals {
             if chance > 0.0 {
                 let best = g.others(p).map(|other| g.award_score(other, award)).max().unwrap_or(0);
                 let what = What::Award(award);
-                goals.list[5 + i] = Some(Goal { what, before: goals.score(g, what, &goals.facts), near: 0.0, worth: chance * worth, other: best as f64 });
+                goals.list[5 + i] = Some(Goal {
+                    what,
+                    looks_at: touch::of_award(award),
+                    before: goals.score(g, what, &goals.facts),
+                    near: Default::default(),
+                    worth: chance * worth,
+                    other: best as f64,
+                });
             }
-        }
-        for goal in goals.list.iter_mut().flatten() {
-            goal.near = Goals::near(view, goal, goal.before);
         }
         goals
     }
@@ -201,31 +207,50 @@ impl Goals {
         }
     }
 
+    /// How much nearer to a goal the player is with this score, as a part of the whole way.
+    fn nearer(view: &View, goal: &Goal, score: i16) -> f64 {
+        let near = |score: i16| match goal.near.get((score - goal.before) as usize) {
+            Some(kept) => kept.get().unwrap_or_else(|| {
+                let near = Goals::near(view, goal, score);
+                kept.set(Some(near));
+                near
+            }),
+            None => Goals::near(view, goal, score),
+        };
+        near(score) - near(goal.before)
+    }
+
     /// How near a score is to a goal, from 0 to 1.
     fn near(view: &View, goal: &Goal, score: i16) -> f64 {
         let (score, other) = (score as f64, goal.other);
         match goal.what {
             What::Milestone(_) => {
                 let start = if other > 20.0 { 20.0 } else { 0.0 }; // the terraform rating doesn't start at 0
-                ((score - start) / (other - start)).min(1.0).max(0.0).powf(view.w.milestone_curve)
+                let way = ((score - start) / (other - start)).min(1.0).max(0.0);
+                view.powers.ways.get(way, |way| way.powf(view.w.milestone_curve))
             }
             What::Award(_) => 1.0 / (1.0 + exp(-2.5 * (score - other) / view.award_spread(score.max(other)))),
         }
     }
 
-    fn worth_of(&self, view: &View, place: Option<usize>, change: impl FnOnce(&mut Facts)) -> f64 {
+    /// What a change of the facts is worth that touches only this.
+    fn worth_of(&self, view: &View, place: Option<usize>, touched: Touch, change: impl FnOnce(&mut Facts)) -> f64 {
         if let Some(place) = place {
             if view.notes.asked[place / 64].get() >> (place % 64) & 1 == 1 {
                 return view.notes.known[place].get();
             }
         }
+        let mut goals = self.list.iter().flatten().filter(|goal| goal.looks_at & touched != 0).peekable();
         let mut facts = self.facts;
-        change(&mut facts);
+        if goals.peek().is_some() {
+            change(&mut facts);
+        }
+        debug_assert!(self.list.iter().flatten().all(|goal| goal.looks_at & touched != 0 || self.score(view.g, goal.what, &facts) == goal.before));
         let mut value = 0.0;
-        for goal in self.list.iter().flatten() {
+        for goal in goals {
             let after = self.score(view.g, goal.what, &facts);
             if after != goal.before {
-                value += goal.worth * (Goals::near(view, goal, after) - goal.near);
+                value += goal.worth * Goals::nearer(view, goal, after);
             }
         }
         if let Some(place) = place {
@@ -238,18 +263,24 @@ impl Goals {
 
     /// The card on the table: its tags, kind, requirements and cost. What its effects do is counted with them.
     pub fn card(&self, view: &View, card: Card) -> f64 {
-        if view.g.has(view.p, card) { 0.0 } else { self.worth_of(view, Some(card.0 as usize), |facts| facts.play_new(view.g.def(card))) }
+        if view.g.has(view.p, card) {
+            0.0
+        } else {
+            self.worth_of(view, Some(card.0 as usize), SPECIAL[view.g.setup.rebalance as usize].touches[card.0 as usize], |facts| {
+                facts.play_new(view.g.def(card))
+            })
+        }
     }
 
     /// Steps of production, up or down.
     pub fn production(&self, view: &View, unit: usize, steps: f64) -> f64 {
         let steps = steps as i16;
-        self.worth_of(view, place_of(OF_PRODUCTION + unit * STEPS, steps), |facts| facts.production[unit] += steps)
+        self.worth_of(view, place_of(OF_PRODUCTION + unit * STEPS, steps), touch::production(unit), |facts| facts.production[unit] += steps)
     }
 
     pub fn rating(&self, view: &View, steps: f64) -> f64 {
         let steps = steps as i16;
-        self.worth_of(view, place_of(OF_RATING, steps), |facts| facts.rating += steps)
+        self.worth_of(view, place_of(OF_RATING, steps), touch::RATING, |facts| facts.rating += steps)
     }
 
     /// A tile of the player on a free place.
@@ -259,7 +290,7 @@ impl Goals {
             TileKind::City | TileKind::OceanNeighbour => (1, TileKind::City),
             _ => (2, TileKind::Other), // a nuclear zone is neither
         };
-        self.worth_of(view, Some(OF_TILES + slot * 64 + space as usize), |facts| {
+        self.worth_of(view, Some(OF_TILES + slot * 64 + space as usize), touch::TILES, |facts| {
             let bit = 1 << space;
             facts.tiles |= bit;
             match kind {

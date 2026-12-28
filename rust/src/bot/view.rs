@@ -10,9 +10,10 @@ use super::learned::{END, LENGTH, Mind, Weights};
 use super::math::{exp, round};
 use super::notes::{Notes, TIMES};
 use super::pace::{PLAYS, Play};
+use crate::data::DEFS;
 use crate::data::card::*;
 use crate::def::*;
-use crate::rules::{MAX_OCEANS, MAX_OXYGEN, MAX_TEMPERATURE, around};
+use crate::rules::{Discounts, MAX_OCEANS, MAX_OXYGEN, MAX_TEMPERATURE, around};
 use crate::state::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,27 +54,67 @@ pub struct Prices {
     flow: [Cell<Option<f64>>; PLAYS],
 }
 
-/// Powers of the discount, kept from question to question. The same few are asked for again and again.
+/// What follows from the numbers of the mind alone, kept from question to question. The same few are asked for again and again.
 pub struct Powers {
-    base: f64,
-    kept: [Cell<(f64, f64)>; Powers::SIZE],
+    /// What each tag of a card is worth, by its number, and all tags of a card together, by its row in `DEFS`.
+    pub(super) tags: [f64; tag::COUNT],
+    pub(super) all_tags: [Cell<Option<f64>>; DEFS.len()],
+    /// Powers of the discount, of `vpFade` and of `waitTrust`.
+    pub(super) discount: Known,
+    pub(super) fade: Known,
+    pub(super) trust: Known,
+    /// Bills to the power of `density`, and parts of the way to a milestone to that of `milestoneCurve`.
+    pub(super) bills: Known,
+    pub(super) ways: Known,
+    /// What production is worth by the generations that are left, see `View::sum`.
+    pub(super) sums: Known,
 }
 
 impl Powers {
+    pub fn new(mind: &Mind) -> Powers {
+        let w = &mind.weights;
+        let mut tags = [w.tag_other; tag::COUNT];
+        tags[tag::SCIENCE] = w.tag_science;
+        tags[tag::JOVIAN] = w.tag_jovian;
+        tags[tag::EARTH] = w.tag_earth;
+        tags[tag::PLANT] = w.tag_plant;
+        tags[tag::MICROBE] = w.tag_microbe;
+        tags[tag::POWER] = w.tag_power;
+        tags[tag::BUILDING] = 0.0;
+        Powers {
+            tags,
+            all_tags: [const { Cell::new(None) }; DEFS.len()],
+            discount: Known::new(),
+            fade: Known::new(),
+            trust: Known::new(),
+            bills: Known::new(),
+            ways: Known::new(),
+            sums: Known::new(),
+        }
+    }
+}
+
+/// Values of a function that takes long and always gives the same for the same number.
+pub(super) struct Known {
+    kept: [Cell<(f64, f64)>; Known::SIZE],
+}
+
+impl Known {
     const SIZE: usize = 256;
 
-    pub fn new(mind: &Mind) -> Powers {
-        Powers { base: mind.weights.discount, kept: [const { Cell::new((0.0, 1.0)) }; Powers::SIZE] }
+    fn new() -> Known {
+        // `NAN` isn't equal to anything, so an empty place is never taken for a value
+        Known { kept: [const { Cell::new((f64::NAN, 0.0)) }; Known::SIZE] }
     }
 
-    fn get(&self, x: f64) -> f64 {
+    pub fn get(&self, x: f64, work_out: impl FnOnce(f64) -> f64) -> f64 {
         let hash = x.to_bits().wrapping_mul(0x9e3779b97f4a7c15) >> 56;
         let place = &self.kept[hash as usize];
         let (known, value) = place.get();
         if known == x {
             return value;
         }
-        let value = self.base.powf(x);
+        let value = work_out(x);
         place.set((x, value));
         value
     }
@@ -139,6 +180,15 @@ impl<'a> View<'a> {
         &self.g.players[self.p]
     }
 
+    pub fn discounts(&self) -> &Discounts {
+        self.notes.discounts.get_or_init(|| self.g.discounts(self.p))
+    }
+
+    /// What the player pays for a card, in M€.
+    pub fn cost(&self, card: Card) -> i16 {
+        self.discounts().cost(self.g.def(card))
+    }
+
     pub fn hand(&self) -> &[Card] {
         &self.notes.hand
     }
@@ -155,18 +205,20 @@ impl<'a> View<'a> {
 
     /// What an M€ with `to` generations left is worth to one with `from` left.
     pub fn keep(&self, from: f64, to: f64) -> f64 {
-        self.powers.get(from - to)
+        self.powers.discount.get(from - to, |x| self.w.discount.powf(x))
     }
 
     /// The sum of the values of one M€ in each of the next `n` generations, when that many are left.
     fn sum(&self, n: f64) -> f64 {
-        let mut sum = 0.0;
-        let mut left = n;
-        while left >= 1.0 {
-            sum += self.keep(n, left - 1.0);
-            left -= 1.0;
-        }
-        self.w.prod_mc * (sum + left.max(0.0) * self.keep(n, 0.0))
+        self.powers.sums.get(n, |n| {
+            let mut sum = 0.0;
+            let mut left = n;
+            while left >= 1.0 {
+                sum += self.keep(n, left - 1.0);
+                left -= 1.0;
+            }
+            self.w.prod_mc * (sum + left.max(0.0) * self.keep(n, 0.0))
+        })
     }
 
     pub fn now(&self) -> &Prices {
@@ -177,7 +229,11 @@ impl<'a> View<'a> {
     pub fn prices(&self, delay: f64) -> &Prices {
         let half = round(delay * 2.0);
         debug_assert!(half >= 0.0 && half < TIMES as f64);
-        self.notes.prices[(half as usize).min(TIMES - 1)].get_or_init(|| self.make_prices(half / 2.0))
+        let time = (half as usize).min(TIMES - 1);
+        self.notes.prices[time].get_or_init(|| {
+            self.notes.priced.set(self.notes.priced.get() | 1 << time);
+            self.make_prices(half / 2.0)
+        })
     }
 
     /// 1 M€ for each play of this kind, from the time of `p` to the end.
@@ -211,7 +267,7 @@ impl<'a> View<'a> {
         let n = (self.remaining - delay).max(0.0);
         let t = self.sum(n);
         let money = if delay == 0.0 { self.money } else { 1.0 };
-        let vp = w.vp_end * w.vp_fade.powf(n);
+        let vp = w.vp_end * self.powers.fade.get(n, |n| w.vp_fade.powf(n));
         let tr = t + vp;
         let temperature = tr * self.open(Level::Temperature, delay);
         let oxygen = tr * self.open(Level::Oxygen, delay);
@@ -258,54 +314,6 @@ impl<'a> View<'a> {
         }
     }
 
-    /// What a place is worth for a tile, beyond the tile itself, in M€ now.
-    pub fn spot(&self, space: u8, kind: TileKind) -> f64 {
-        let (g, p, board) = (self.g, self.now(), self.g.board());
-        let mut value = 0.0;
-        for &given in BONUSES[g.setup.board as usize][space as usize] {
-            value += match given as usize {
-                bonus::STEEL => p.stock[STEEL],
-                bonus::TITANIUM => p.stock[TITANIUM],
-                bonus::PLANT => p.stock[PLANTS],
-                bonus::HEAT => p.stock[HEAT],
-                bonus::CARD => p.card,
-                // Hellas asks for M€ if there is one left
-                _ => (p.ocean - board.cost as f64 * p.stock[MONEY]).max(0.0),
-            };
-        }
-        let near = board.next[space as usize];
-        let (built, mine) = (near & g.tiles, g.owned[self.p]);
-        let count = |spaces: u64| spaces.count_ones() as f64;
-        let own_cities = count(built & g.cities & mine);
-        let other_cities = count(built & g.cities & !mine);
-        let greeneries = count(built & g.greeneries);
-        let oceans = count(built & g.oceans);
-        let free = count(near & !g.tiles & board.land);
-        let free_ocean = count(near & !g.tiles & board.ocean);
-        let own = count(built & mine);
-        value += oceans * 2.0 * self.money;
-        let time = (p.n / 4.0).min(1.0);
-        match kind {
-            TileKind::Greenery => {
-                value += p.vp * (own_cities - self.hurt * 1.5 * other_cities);
-                // Without a city beside it, it may still get one, own or not
-                value += if own_cities == 0.0 {
-                    let open_for_city = count(near & !g.tiles & board.land & !around(board, g.cities));
-                    p.vp * open_for_city.min(1.0) * 0.25 * time
-                } else {
-                    0.0
-                };
-                value += own * 0.2;
-            }
-            TileKind::City => value += p.vp * (greeneries + free * self.w.adjacency * (0.15 + 0.85 * time)) + free_ocean * 0.5 * time,
-            TileKind::Ocean => value += own * 0.4 * time - other_cities * 0.2,
-            TileKind::CityNeighbour => value += p.vp * (own_cities + other_cities + 0.3 * time * (free / 2.0).min(2.0)),
-            TileKind::OceanNeighbour => value += p.vp * (oceans + free_ocean * 0.9 * time + greeneries + free * self.w.adjacency * time),
-            TileKind::Other => value += p.vp * (self.hurt * other_cities - 0.8 * own_cities),
-        }
-        value
-    }
-
     /// What plays bring towards milestones and awards.
     pub fn goals(&self) -> &Goals {
         self.notes.goals.get_or_init(|| Goals::new(self))
@@ -321,8 +329,9 @@ impl<'a> View<'a> {
         // The best five, those with the lower number first if they are equal
         let mut best = [(0, 0.0); 5];
         let mut count = 0;
+        let places = Places::new(self);
         for space in bits(spaces) {
-            let value = self.spot(space, kind);
+            let value = places.worth(space, kind);
             let mut at = count;
             while at > 0 && value > best[at - 1].1 {
                 if at < 5 {
@@ -389,5 +398,67 @@ impl<'a> View<'a> {
     /// How far a lead in an award can still turn.
     pub fn award_spread(&self, score: f64) -> f64 {
         self.w.award_margin + self.w.award_edge * self.remaining * (score.max(0.0).sqrt() * 1.5).max(2.0)
+    }
+}
+
+/// What all places have in common that are weighed for a tile.
+pub struct Places<'v, 'a> {
+    view: &'v View<'a>,
+    p: &'v Prices,
+    /// What each kind of bonus is worth, by its number.
+    gives: [f64; 6],
+    /// Land without a tile, and that where a city could be.
+    free: u64,
+    free_for_city: u64,
+    /// How much of the usual time is left for neighbours to come, at most 1.
+    time: f64,
+}
+
+impl<'v, 'a> Places<'v, 'a> {
+    pub fn new(view: &'v View<'a>) -> Places<'v, 'a> {
+        let (g, p, board) = (view.g, view.now(), view.g.board());
+        let mut gives = [0.0; 6];
+        gives[bonus::STEEL] = p.stock[STEEL];
+        gives[bonus::TITANIUM] = p.stock[TITANIUM];
+        gives[bonus::PLANT] = p.stock[PLANTS];
+        gives[bonus::HEAT] = p.stock[HEAT];
+        gives[bonus::CARD] = p.card;
+        // Hellas asks for M€ if there is one left
+        gives[bonus::OCEAN] = (p.ocean - board.cost as f64 * p.stock[MONEY]).max(0.0);
+        let free = !g.tiles & board.land;
+        Places { view, p, gives, free, free_for_city: free & !around(board, g.cities), time: (p.n / 4.0).min(1.0) }
+    }
+
+    /// What a place is worth for a tile, beyond the tile itself, in M€ now.
+    pub fn worth(&self, space: u8, kind: TileKind) -> f64 {
+        let (view, p, time) = (self.view, self.p, self.time);
+        let (g, board) = (view.g, view.g.board());
+        let bonuses = BONUSES[g.setup.board as usize][space as usize];
+        let mut value = bonuses.iter().fold(0.0, |sum, &given| sum + self.gives[given as usize]);
+        let near = board.next[space as usize];
+        let (built, mine) = (near & g.tiles, g.owned[view.p]);
+        let count = |spaces: u64| spaces.count_ones() as f64;
+        let own_cities = count(built & g.cities & mine);
+        let other_cities = count(built & g.cities & !mine);
+        let greeneries = count(built & g.greeneries);
+        let oceans = count(built & g.oceans);
+        let free = count(near & self.free);
+        let free_ocean = count(near & !g.tiles & board.ocean);
+        let own = count(built & mine);
+        value += oceans * 2.0 * view.money;
+        match kind {
+            TileKind::Greenery => {
+                value += p.vp * (own_cities - view.hurt * 1.5 * other_cities);
+                // Without a city beside it, it may still get one, own or not
+                value += if own_cities == 0.0 { p.vp * count(near & self.free_for_city).min(1.0) * 0.25 * time } else { 0.0 };
+                value += own * 0.2;
+            }
+            TileKind::City => value += p.vp * (greeneries + free * view.w.adjacency * (0.15 + 0.85 * time)) + free_ocean * 0.5 * time,
+            TileKind::Ocean => value += own * 0.4 * time - other_cities * 0.2,
+            TileKind::CityNeighbour => value += p.vp * (own_cities + other_cities + 0.3 * time * (free / 2.0).min(2.0)),
+            TileKind::OceanNeighbour => value += p.vp * (oceans + free_ocean * 0.9 * time + greeneries + free * view.w.adjacency * time),
+            TileKind::Other => value += p.vp * (view.hurt * other_cities - 0.8 * own_cities),
+        }
+        value
     }
 }

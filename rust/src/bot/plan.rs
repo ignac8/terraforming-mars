@@ -58,13 +58,8 @@ fn counts(g: &Game, p: P) -> [f64; PART[0].len()] {
         found[6 + tag] = me.tags[tag] as f64;
     }
     found[16] = me.events as f64;
-    for card in g.table(p) {
-        match g.def(card).kind {
-            Kind::Active => found[17] += 1.0,
-            Kind::Automated => found[18] += 1.0,
-            _ => {}
-        }
-    }
+    found[17] = g.count_played(p, &g.sorts().active) as f64;
+    found[18] = g.count_played(p, &g.sorts().automated) as f64;
     let own = g.owned[p] & g.tiles;
     found[20] = (own & g.greeneries).count_ones() as f64;
     found[21] = (own & g.cities).count_ones() as f64;

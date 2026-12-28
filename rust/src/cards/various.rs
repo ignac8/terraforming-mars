@@ -20,7 +20,7 @@ pub const CARDS: &[Entry] = &[
     // Cheaper standard projects
     (THORGATE, Code { standard_project_discount: Some(|_, _, _, project| if project == Project::PowerPlant { 3 } else { 0 }), ..Code::NONE }),
     // Cheaper cards under a condition
-    (INDENTURED_WORKERS, Code { discount: Some(|g, p, this, _| if g.players[p].last_played == this { 8 } else { 0 }), ..Code::NONE }),
+    (INDENTURED_WORKERS, Code { discount: Some(|g, p, this| if g.players[p].last_played == this { 8 } else { 0 }), ..Code::NONE }),
     // A reaction to cards of anybody
     (
         SATURN_SYSTEMS,
