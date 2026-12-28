@@ -122,7 +122,8 @@ impl FromIterator<Card> for CardSet {
 }
 
 /// The places of the bits that are set.
-pub fn bits(mut word: u64) -> impl Iterator<Item = u8> {
+pub fn bits(word: impl Into<Spaces>) -> impl Iterator<Item = u8> {
+    let mut word: Spaces = word.into();
     std::iter::from_fn(move || {
         if word == 0 {
             return None;
@@ -243,12 +244,12 @@ pub struct Game {
     pub awards_count: u8,
 
     // Sets of spaces
-    pub tiles: u64,
-    pub oceans: u64,
-    pub cities: u64,
-    pub greeneries: u64,
+    pub tiles: Spaces,
+    pub oceans: Spaces,
+    pub cities: Spaces,
+    pub greeneries: Spaces,
     /// Spaces with a marker of each player: own tiles and claimed land.
-    pub owned: [u64; PLAYERS],
+    pub owned: [Spaces; PLAYERS],
     pub tile: [u8; SPACES],
     /// The card that placed a tile, where the game remembers it.
     pub tile_card: [Card; SPACES],

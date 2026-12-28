@@ -116,7 +116,7 @@ impl Game {
 
     /// `card`: the card whose tile it is, where the game remembers it. `bonuses`: whether what is printed on the space is gained.
     pub fn add_tile(&mut self, p: P, space: u8, tile: u8, card: Card, bonuses: bool) -> Done {
-        let bit = 1u64 << space;
+        let bit: Spaces = 1 << space;
         if self.unclaimed(p) & bit == 0 {
             return Err(Refused::NoSpace);
         }
@@ -459,7 +459,7 @@ impl Game {
             Act::Tiles { left, then } => match left.count_ones() {
                 0 => return self.go(p, then, &Reply::NONE),
                 1 => self.place_any(p, left, left, then)?,
-                _ => return Ok(Some(bits(left as u64).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
+                _ => return Ok(Some(bits(left).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
             },
             Act::AddTo { store, count, min } => {
                 let cards = self.cards_to_add(p, store, min);
@@ -551,10 +551,10 @@ impl Game {
         Ok(None)
     }
 
-    fn spaces_on(&self, p: P, on: On) -> u64 {
+    fn spaces_on(&self, p: P, on: On) -> Spaces {
         match on {
             On::Place(place) => self.spaces_for(p, place, None),
-            On::These([low, high]) => low as u64 | (high as u64) << 32,
+            On::These(words) => words.iter().rev().fold(0, |sum: Spaces, &word| sum << 32 | word as Spaces),
             On::Own(card) => code(card).spaces.map_or(0, |spaces| spaces(self, p, card)),
         }
     }

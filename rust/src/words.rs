@@ -147,7 +147,7 @@ impl Game {
             Waiting::Question(place) => {
                 let q = &self.questions[place as usize];
                 let cards = |cards: &CardSet| ids(cards.iter());
-                let players = join(bits(q.players as u64), ",");
+                let players = join(bits(q.players), ",");
                 match q.ask {
                     Ask::Cards => {
                         let kind = if matches!(q.reaction, Reaction::Research(_)) { "buy" } else { "cards" };
@@ -174,7 +174,7 @@ impl Game {
     fn describe_menu(&self, p: P) -> String {
         let menu = self.menu(p);
         let mut parts = vec!["menu".to_string()];
-        let claim = format!("claim={}", join(bits(menu.milestones as u64), ","));
+        let claim = format!("claim={}", join(bits(menu.milestones), ","));
         if menu.milestones != 0 && !self.setup.tournament {
             parts.push(claim.clone());
         }
@@ -196,7 +196,7 @@ impl Game {
             parts.push("end".into());
         }
         if menu.awards != 0 {
-            parts.push(format!("award={}", join(bits(menu.awards as u64), ",")));
+            parts.push(format!("award={}", join(bits(menu.awards), ",")));
         }
         let costs = STANDARD_PROJECTS
             .iter()

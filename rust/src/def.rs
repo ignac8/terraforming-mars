@@ -156,7 +156,7 @@ pub const fn units(counts: [Count; 6]) -> Units {
 impl Units {
     /// The resources whose count isn't 0, in order, with their counts.
     pub fn some(&self) -> impl Iterator<Item = (usize, &Count)> {
-        crate::state::bits(self.some as u64).map(|unit| (unit as usize, &self.counts[unit as usize]))
+        crate::state::bits(self.some).map(|unit| (unit as usize, &self.counts[unit as usize]))
     }
 }
 
@@ -399,7 +399,25 @@ pub enum Award {
     Benefactor,
 }
 
-pub const SPACES: usize = 63;
+/// How many spaces a map can have. Those of a smaller one come first.
+pub const SPACES: usize = if cfg!(feature = "big-map") { 93 } else { 63 };
+
+/// A set of spaces, a bit for each.
+#[cfg(not(feature = "big-map"))]
+pub type Spaces = u64;
+#[cfg(feature = "big-map")]
+pub type Spaces = u128;
+
+/// A table with a row for each space, from the rows for the first ones.
+pub const fn for_spaces<T: Copy, const COUNT: usize>(rows: [T; COUNT], none: T) -> [T; SPACES] {
+    let mut all = [none; SPACES];
+    let mut space = 0;
+    while space < COUNT {
+        all[space] = rows[space];
+        space += 1;
+    }
+    all
+}
 
 /// What a space gives, as places in `Board::bonus`. The first four are STEEL, TITANIUM, PLANTS and HEAT.
 pub mod bonus {
@@ -415,22 +433,22 @@ pub mod bonus {
 #[derive(Debug)]
 pub struct Board {
     pub name: &'static str,
-    pub land: u64,
-    pub ocean: u64,
-    pub colony: u64,
-    pub volcanic: u64,
+    pub land: Spaces,
+    pub ocean: Spaces,
+    pub colony: Spaces,
+    pub volcanic: Spaces,
     /// Below the equator.
-    pub south: u64,
+    pub south: Spaces,
     /// The two bottom rows.
-    pub bottom: u64,
+    pub bottom: Spaces,
     /// The space that is kept for Noctis City.
     pub noctis: Option<u8>,
     /// Spaces where placing a tile costs `cost` M€ because of an ocean that comes with it.
-    pub costly: u64,
+    pub costly: Spaces,
     pub cost: u8,
     pub bonus: [[u8; 6]; SPACES],
     /// The neighbours of each space.
-    pub next: [u64; SPACES],
+    pub next: [Spaces; SPACES],
     pub milestones: [Milestone; 5],
     pub awards: [Award; 5],
 }
