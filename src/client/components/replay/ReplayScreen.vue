@@ -93,6 +93,7 @@
       :playing="playing"
       :speed="speed"
       :live="isLive"
+      :marks="marks"
       :canRewind="canRewind"
       :canVoteRewind="canVoteRewind"
       :viewerColor="viewerColor"
@@ -143,6 +144,7 @@ import {setTranslationContext} from '@/client/directives/i18n';
 import {autoplayDelay} from '@/client/utils/replayAutoplay';
 import {isLogShown, isRealTime, setLogShown, setRealTime} from '@/client/utils/replayPreferences';
 import {fetchReplayMoves, fetchReplayView, judgeCredentials, postJudgeFreeze, postJudgeRewind, postRewind, postVote, ReplayResponseError, translateRefusal} from '@/client/utils/fetchReplay';
+import {MoveMarks} from '@/client/utils/MoveMarks';
 import {passwordParam} from '@/client/utils/playerPassword';
 import {shownCardNames} from '@/client/utils/unseenPendingCards';
 import {paths} from '@/common/app/paths';
@@ -306,6 +308,9 @@ export default defineComponent({
     },
     isLive(): boolean {
       return this.liveModel !== undefined;
+    },
+    marks(): MoveMarks {
+      return new MoveMarks(this.participantId, this.passwordFragment);
     },
     passwordFragment(): string {
       return this.liveModel === undefined ? '' : passwordParam(this.liveModel);

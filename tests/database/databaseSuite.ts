@@ -14,6 +14,9 @@ import {SelectInitialCards} from '../../src/server/inputs/SelectInitialCards';
 import {AuthUser} from '@/server/server/auth/AuthUser';
 import {IGame} from '../../src/server/IGame';
 import {TableStatePatch} from '../../src/server/rewind/tableState';
+import {MarkedPositions} from '@/server/replay/MarkedPosition';
+import {MoveMark} from '@/server/replay/MoveMark';
+import {GameLoader} from '@/server/database/GameLoader';
 import {SerializedGame} from '../../src/server/SerializedGame';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
 
@@ -50,6 +53,7 @@ export type DatabaseTestDescriptor<T extends ITestDatabase> = {
     moreCleaning: boolean,
     sessions: boolean,
     storeParticipants: boolean,
+    compression: boolean,
   }>,
   otherTests?(dbFactory: () => T): void,
 };
@@ -64,6 +68,24 @@ export function tableStatePatch(game: IGame): TableStatePatch {
     undoCount: game.undoCount + 1,
     timers: [{player: player.id, timer: {...player.timer.serialize(), sumElapsed: 4321}}],
   };
+}
+
+export const PASS_MARK: MoveMark = {
+  gameId: 'game-marked', saveId: 2, index: 0, viewer: 'a', color: 'red', at: 1, thought: {ended: 'time', games: 1, tried: 1, moves: [{kind: 'pass'}]},
+};
+
+/** Stores a finished game with the saves 0 to 5. The answer after save 2 is the one that `PASS_MARK` is about. */
+export async function saveGameWithThought(db: ITestDatabase, id: GameId): Promise<void> {
+  const player = TestPlayer.BLACK.newPlayer();
+  const game = Game.newInstance(id, [player], player.id, 'spectatorid');
+  await db.lastSaveGamePromise;
+  for (let saveId = 1; saveId <= 5; saveId++) {
+    player.megaCredits = saveId;
+    game.inputsSinceSave = saveId !== 3 ? [] :
+      [{playerId: player.id, prompt: {type: 'or', title: ''}, response: {type: 'option'}, stateHash: '', thought: PASS_MARK.thought}];
+    await db.saveGame(game);
+  }
+  await db.markFinished(id);
 }
 
 export function describeDatabaseSuite<T extends ITestDatabase>(dtor: DatabaseTestDescriptor<T>) {
@@ -603,6 +625,68 @@ export function describeDatabaseSuite<T extends ITestDatabase>(dtor: DatabaseTes
         // The live session survives a second pass, which has nothing left to remove.
         expect(await db.deleteExpiredSessions()).eq(0);
         expect(await db.getSessions()).has.length(1);
+      });
+    }
+
+    it('keeps one mark of a move for each viewer', async () => {
+      const mark: MoveMark = {
+        gameId: 'g1', saveId: 7, index: 0, viewer: 'a', color: 'red', at: 1, text: 'Zażółć "gęślą" <b>', thought: {ended: 'time', games: 1, tried: 1, moves: [{kind: 'pass'}]},
+      };
+      const others: ReadonlyArray<MoveMark> = [{...mark, viewer: 'b'}, {...mark, saveId: 8}, {...mark, index: 1}];
+      const elsewhere: MoveMark = {...mark, gameId: 'g2'};
+      for (const one of [mark, ...others, elsewhere]) {
+        await db.saveMoveMark(one);
+      }
+      await db.saveMoveMark({...mark, text: 'again'});
+
+      expect(await db.getMoveMarks('g1')).has.deep.members([{...mark, text: 'again'}, ...others]);
+      expect(await db.getMoveMarks()).has.deep.members([{...mark, text: 'again'}, ...others, elsewhere]);
+
+      await db.deleteMoveMark(mark);
+      await db.deleteMoveMark({...mark, gameId: 'g3'});
+      expect(await db.getMoveMarks()).has.deep.members([...others, elsewhere]);
+    });
+
+    it('deletes the positions with their marks, and keeps them when a mark changes', async () => {
+      await saveGameWithThought(db, PASS_MARK.gameId);
+      await db.saveMoveMark(PASS_MARK);
+      await MarkedPositions.keep(db, PASS_MARK);
+      await db.saveMoveMark({...PASS_MARK, text: 'again'});
+      expect((await db.getMarkedPosition(PASS_MARK))?.save.players[0].megaCredits).eq(2);
+      expect(await db.getMarksWithoutPosition()).is.empty;
+
+      await db.deleteMoveMark(PASS_MARK);
+      await db.saveMarkedPosition(PASS_MARK, await MarkedPositions.read(db, PASS_MARK));
+      expect(await db.getMoveMarks()).is.empty;
+    });
+
+    if (dtor.omit?.compression !== true) {
+      it('cleans a game with marks like any other, but keeps the positions of the marks', async () => {
+        for (const id of [PASS_MARK.gameId, 'game-unmarked'] as const) {
+          await saveGameWithThought(db, id);
+          await db.setCompletedTime(id, 100);
+        }
+        const position = await MarkedPositions.read(db, PASS_MARK);
+        const old = {...PASS_MARK, viewer: 'before positions were kept'};
+        const broken = {...PASS_MARK, gameId: 'game-gone' as GameId};
+        await db.saveMoveMark(PASS_MARK);
+        await MarkedPositions.keep(db, PASS_MARK);
+        await db.saveMoveMark(old);
+        await db.saveMoveMark(broken);
+
+        for (let run = 1; run <= 2; run++) {
+          await GameLoader.getInstance().maintenance();
+          // SQLite does not wait for the single games.
+          await new Promise((resolve) => setImmediate(resolve));
+
+          expect(await db.getSaveIds(PASS_MARK.gameId)).has.members([0, 5]);
+          expect(await db.getSaveIds('game-unmarked')).has.members([0, 5]);
+          expect(await db.getMarkedPosition(PASS_MARK)).deep.eq(position);
+          expect(await db.getMarkedPosition(old)).deep.eq(position);
+          expect(await db.getMarksWithoutPosition()).deep.eq([broken]);
+        }
+        expect(position.save.players[0].megaCredits).eq(2);
+        expect(position.answers.map(({thought}) => thought)).deep.eq([PASS_MARK.thought]);
       });
     }
 

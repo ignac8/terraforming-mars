@@ -40,6 +40,7 @@ describeDatabaseSuite({
     purgeUnfinishedGames: true,
     moreCleaning: true,
     storeParticipants: true,
+    compression: true,
   },
   stats: {
     type: 'InMemoryDatabase',

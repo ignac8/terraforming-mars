@@ -66,6 +66,7 @@ describeDatabaseSuite({
     markFinished: true,
     purgeUnfinishedGames: true,
     storeParticipants: true,
+    compression: true,
   },
   stats: {
     'history_path': 'def',

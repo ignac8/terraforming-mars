@@ -68,4 +68,6 @@ export type BotThought = {
   apart?: Partial<Record<BotFact, number>>,
   /** What the card of the first move is worth to the bot at first sight, in M€, with the largest parts of it. */
   card?: {worth: number, price: number, parts: Partial<Record<BotPart, number>>},
+  /** The commit that the server ran, which tells the version of the bot. */
+  version?: string,
 };

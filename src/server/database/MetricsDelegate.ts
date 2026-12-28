@@ -6,6 +6,8 @@ import {GameId, ParticipantId} from '../../common/Types';
 import {SerializedGame} from '../SerializedGame';
 import {Session, SessionId} from '../auth/Session';
 import {TableStatePatch} from '../rewind/tableState';
+import {MarkedPosition} from '../replay/MarkedPosition';
+import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 // Operation names that get routed to `maintenanceLatency` instead of `operationLatency`. These are
 // batch/background jobs (purge, compress) that run on a much longer timescale than a typical
@@ -152,6 +154,30 @@ export class MetricsDelegate implements IDatabase {
 
   getParticipants(): Promise<Array<GameIdLedger>> {
     return withDatabaseMetrics('getParticipants', () => this.delegate.getParticipants());
+  }
+
+  saveMoveMark(mark: MoveMark): Promise<void> {
+    return withDatabaseMetrics('saveMoveMark', () => this.delegate.saveMoveMark(mark));
+  }
+
+  deleteMoveMark(key: MoveMarkKey): Promise<void> {
+    return withDatabaseMetrics('deleteMoveMark', () => this.delegate.deleteMoveMark(key));
+  }
+
+  getMoveMarks(gameId?: GameId): Promise<Array<MoveMark>> {
+    return withDatabaseMetrics('getMoveMarks', () => this.delegate.getMoveMarks(gameId));
+  }
+
+  saveMarkedPosition(key: MoveMarkKey, position: MarkedPosition): Promise<void> {
+    return withDatabaseMetrics('saveMarkedPosition', () => this.delegate.saveMarkedPosition(key, position));
+  }
+
+  getMarkedPosition(key: MoveMarkKey): Promise<MarkedPosition | undefined> {
+    return withDatabaseMetrics('getMarkedPosition', () => this.delegate.getMarkedPosition(key));
+  }
+
+  getMarksWithoutPosition(): Promise<Array<MoveMark>> {
+    return withDatabaseMetrics('getMarksWithoutPosition', () => this.delegate.getMarksWithoutPosition());
   }
 
   createSession(session: Session): Promise<void> {

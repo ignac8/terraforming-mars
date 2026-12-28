@@ -563,6 +563,24 @@ describe('BotRunner', () => {
     });
   }
 
+  it('bots play on when somebody holds a new card and the deck has run out', async () => {
+    const [game, person] = await newGame(2, {draftVariant: false});
+    while (game.phase !== Phase.ACTION) {
+      await answer(person);
+      await runBots();
+    }
+    const errors: Array<string> = [];
+    console.error = (...args) => errors.push(args.join(' '));
+    const {drawPile, discardPile} = game.projectDeck;
+    const card = Object.defineProperty(new Pets(), 'name', {value: 'New Card'});
+    person.cardsInHand.push(card, ...drawPile.splice(0), ...discardPile.splice(0));
+
+    await answer(person);
+    await runBots(1);
+
+    expect(errors).is.empty;
+  });
+
   it('takes a card that it does not know without a failure when there is no other', async () => {
     const [game, person, [bot]] = await newGame(2);
     while (game.phase !== Phase.DRAFTING) {

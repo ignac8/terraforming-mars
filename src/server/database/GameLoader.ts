@@ -12,6 +12,7 @@ import {durationToMilliseconds} from '../utils/durations';
 import {CacheConfig} from './CacheConfig';
 import {Clock} from '../../common/Timer';
 import {forgetReplay} from '../replay/ReplayService';
+import {MarkedPositions} from '../replay/MarkedPosition';
 
 const metrics = {
   initialize: new prometheus.Gauge({
@@ -325,6 +326,7 @@ export class GameLoader implements IGameLoader {
     const purgedGames = await database.purgeUnfinishedGames();
     this.purgedGames.push(...purgedGames);
     metrics.gamesPurged.inc(purgedGames.length);
+    await MarkedPositions.keepAll(database);
     await database.compressCompletedGames();
     const prunedSessions = await database.deleteExpiredSessions();
     metrics.expiredSessionsDeleted.inc(prunedSessions);
