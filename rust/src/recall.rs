@@ -61,7 +61,7 @@ impl Recall {
         let cards = |zone: Zone| g.cards(zone, p).collect::<CardSet>();
         let (drafted, pack) = (cards(Zone::Drafted), cards(Zone::Pack));
         let own = plus(plus(cards(Zone::Hand), drafted), waiting);
-        let played = g.seats().fold(CardSet::EMPTY, |all, seat| plus(all, g.players[seat].played));
+        let played = g.seats().fold(g.hosted(), |all, seat| plus(all, g.players[seat].played));
         let (deck, discards) = (g.draw_pile().len() as u16, g.discard_pile().len() as u16);
 
         let table = plus(plus(own, pack), played);

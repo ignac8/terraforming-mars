@@ -5,7 +5,7 @@
 
 use super::seat::{Seat, both, drawn_for, drawn_in, is_draft, minus, owners};
 use crate::cards::is_written;
-use crate::data::card::MARS_UNIVERSITY;
+use crate::data::card::{MARS_UNIVERSITY, PUBLIC_PLANS};
 use crate::data::{BOARDS, EXPANSIONS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::jobs::*;
@@ -55,6 +55,7 @@ impl Sight {
         (g.milestones, g.milestones_count, g.awards, g.awards_count) = (real.milestones, real.milestones_count, real.awards, real.awards_count);
         (g.tiles, g.oceans, g.cities, g.greeneries) = (real.tiles, real.oceans, real.cities, real.greeneries);
         (g.owned, g.tile, g.tile_card) = (real.owned, real.tile, real.tile_card);
+        (g.plants_removed, g.nomads, g.cathedrals) = (real.plants_removed, real.nomads, real.cathedrals);
         (g.players, g.waiting, g.cont) = (real.players, real.waiting, real.cont);
         (g.offered, g.barred) = (real.offered, real.barred);
         if !real.setup.tournament {
@@ -62,13 +63,15 @@ impl Sight {
                 g.offered[real.offered_to(other)].fill(Card::NONE);
             }
         }
-        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn] {
             real.cards(zone, p).for_each(|card| g.put(zone, p, card));
         }
         for owner in real.seats() {
-            for card in real.cards(Zone::Table, owner) {
-                g.put(Zone::Table, owner, card);
-                g.on_card[card.0 as usize] = real.on_card[card.0 as usize];
+            for zone in [Zone::Table, Zone::Hosted] {
+                for card in real.cards(zone, owner) {
+                    g.put(zone, owner, card);
+                    g.on_card[card.0 as usize] = real.on_card[card.0 as usize];
+                }
             }
         }
         let there: CardSet = real.discard_pile().iter().copied().collect();
@@ -77,7 +80,7 @@ impl Sight {
         let mut hidden = minus(there, seat.discarded);
         real.draw_pile().iter().for_each(|&card| hidden.add(card));
         for other in real.others(p) {
-            for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+            for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn] {
                 real.cards(zone, other).for_each(|card| hidden.add(card));
             }
         }
@@ -283,7 +286,7 @@ impl Sight {
         // The board
         let all = u64::MAX >> (64 - SPACES);
         let spaces = g.owned.iter().fold(g.tiles, |sum, owned| sum | owned);
-        sure(spaces & !all == 0 && (g.oceans | g.cities | g.greeneries) & !g.tiles == 0, "a space")?;
+        sure((spaces | g.nomads | g.cathedrals) & !all == 0 && g.nomads.count_ones() <= 1 && (g.oceans | g.cities | g.greeneries) & !g.tiles == 0, "a space")?;
         for i in 0..SPACES {
             let kind = g.tile[i];
             sure((g.tiles >> i & 1 == 1) == (kind != tile::NONE) && (kind == tile::NONE || kind < 64), "a tile")?;
@@ -305,8 +308,8 @@ impl Sight {
             right
         };
         for seat in 0..PLAYERS {
-            for zone in [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack] {
-                sure(zone == Zone::Table || seat == p || g.len(zone, seat) == 0, "a hidden card is there")?;
+            for zone in [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack, Zone::Hosted, Zone::Drawn] {
+                sure(matches!(zone, Zone::Table | Zone::Hosted) || seat == p || g.len(zone, seat) == 0, "a hidden card is there")?;
                 sure(seat < players || g.len(zone, seat) == 0, "cards of nobody")?;
                 let mut count = 0;
                 for card in g.cards(zone, seat) {
@@ -401,7 +404,7 @@ impl Sight {
 
 /// Whether a question offers all cards of the player's hand.
 fn is_about_the_hand(reaction: &Reaction) -> bool {
-    matches!(reaction, Reaction::DiscardCards | Reaction::Go(Step { card: MARS_UNIVERSITY, .. }))
+    matches!(reaction, Reaction::DiscardCards | Reaction::Go(Step { card: MARS_UNIVERSITY | PUBLIC_PLANS, .. }))
 }
 
 /// The cards of a question that are only a number here.

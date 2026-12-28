@@ -5,6 +5,7 @@
 // `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas that costs 6 M€.
 // `promo`: the part of the games with promo cards, all of them or none if it is left out. `only`: "promo" stands for all these cards.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
+// `keep`: a file for the recording of the last game that differs.
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
@@ -20,6 +21,7 @@
 //   end
 import './setup';
 import {BoardName} from '@/common/boards/BoardName';
+import {writeFileSync} from 'fs';
 import {CardName} from '@/common/cards/CardName';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Payment} from '@/common/inputs/Payment';
@@ -40,6 +42,7 @@ import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
+import {SelectResources} from '@/server/inputs/SelectResources';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {Player} from '@/server/Player';
@@ -51,7 +54,7 @@ import coded from './code.json';
 import {PlayerInput} from '@/server/PlayerInput';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, promo?: number};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, promo?: number, keep?: string};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -115,6 +118,11 @@ function stateOf(game: any): string {
     `deck=${pile(game.projectDeck.drawPile)}`, `discards=${pile(game.projectDeck.discardPile)}`,
     `waiting=${game.deferredActions.length}`,
   ];
+  const {promo} = game.gameOptions.expansions;
+  if (promo) {
+    parts.push(`removed=${flag(game.someoneHasRemovedOtherPlayersPlants)}`, `nomads=${game.nomadSpace === undefined ? '-' : spaceAt({id: game.nomadSpace})}`,
+      `cathedrals=${game.stJosephCathedrals.map((id: string) => spaceAt({id})).sort((a: number, b: number) => a - b).join(',')}`);
+  }
   const tiles = [];
   for (const space of board.spaces) {
     if (space.tile !== undefined || space.player !== undefined) {
@@ -141,6 +149,11 @@ function stateOf(game: any): string {
     add('actions', `${player.actionsTakenThisRound},${player.pendingInitialActions.length}`);
     add('hand', player.cardsInHand.map(idOf).join(','));
     add('table', table.map((card: any) => `${idOf(card)}:${card.resourceType === undefined ? 0 : card.resourceCount}`).join(','));
+    if (promo) {
+      add('hosted', player.getSelfReplicatingRobotsTargetCards().map((card: any) => `${idOf(card)}:${Math.min(255, card.resourceCount)}`).join(','));
+      add('attackers', players.map((other) => flag(player.removingPlayers.includes(other.id))).join(''));
+      add('disabled', flag(corporation?.isDisabled));
+    }
     const drafted = choosing && player.pickedCorporationCard === undefined ? player.dealtProjectCards : player.draftedCards;
     add('drafted', drafted.map(idOf).join(','));
     add('pack', player.draftHand.map(idOf).join(','));
@@ -238,7 +251,9 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
     const {cards, config} = input;
     const enabled = cards.filter((_, i) => config.enabled?.[i] !== false);
     const kind = input.optional ? 'again' : !inside && /draft/.test(game.phase) ? 'draft' : !inside && game.phase === 'research' && game.generation > 1 ? 'buy' : 'cards';
-    return `${kind}[${config.min},${config.max}]${sorted(enabled.map(idOf))}`;
+    // Public Plans counts itself, though it has left the hand by then
+    const max = textOf(input) === 'Select cards to reveal' ? enabled.length : config.max;
+    return `${kind}[${config.min},${max}]${sorted(enabled.map(idOf))}`;
   }
   if (input instanceof SelectSpace) {
     return `space ${mask(input.spaces)}`;
@@ -249,13 +264,16 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
   if (input instanceof SelectPlayer) {
     return `player ${input.players.map((one) => game.players.indexOf(one)).sort().join(',')}`;
   }
+  if (input instanceof SelectResources) {
+    return `resources ${input.count}`;
+  }
   if (input instanceof SelectPayment) {
     return `pay ${input.amount},${flag(input.paymentOptions.steel)},${flag(input.paymentOptions.titanium)}`;
   }
   return bad(input);
 }
 
-const paid = (payment: Payment) => [payment.megacredits, payment.steel, payment.titanium, payment.heat, payment.plants].join(' ');
+const paid = (payment: Payment) => [payment.megacredits, payment.steel, payment.titanium, payment.heat, payment.plants, payment.graphene, payment.kuiperAsteroids].join(' ');
 
 /** An answer in the words that src/replay.rs reads. */
 function answerOf(game: any, input: PlayerInput, response: any): string {
@@ -286,7 +304,7 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   }
   if (input instanceof OrOptions) {
     const inner = response.response;
-    const detail = inner.type === 'card' ? id(inner.cards[0]) : inner.type === 'space' ? spaceAt({id: inner.spaceId}) : inner.type === 'player' ? game.players.findIndex((p: any) => p.color === inner.player) : 0;
+    const detail = inner.type === 'card' ? id(inner.cards[0]) : inner.type === 'space' ? spaceAt({id: inner.spaceId}) : inner.type === 'player' ? game.players.findIndex((p: any) => p.color === inner.player) : inner.type === 'payment' ? paid(inner.payment) : 0;
     return `option ${response.index} ${detail}`;
   }
   switch (response.type) {
@@ -295,6 +313,7 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   case 'amount': return `amount ${response.amount}`;
   case 'player': return `player ${game.players.findIndex((p: any) => p.color === response.player)}`;
   case 'payment': return `pay ${paid(response.payment)}`;
+  case 'resources': return `units ${RESOURCES.map((unit) => response.units[unit]).join(' ')}`;
   case 'option': return 'option 0 0';
   }
   return bad(input);
@@ -351,7 +370,7 @@ class RandomPlayer {
     this.weights = Object.fromEntries(Object.entries(often).map(([kind, weight]) => [kind, weight * dice.one([0.3, 1, 1, 1, 3])])) as Record<Kind, number>;
   }
 
-  private pay(cost: number, can: {steel?: boolean, titanium?: boolean}, reservedHeat = 0): Payment {
+  private pay(cost: number, can: {steel?: boolean, titanium?: boolean, plants?: boolean, graphene?: boolean, kuiperAsteroids?: boolean}, reservedHeat = 0): Payment {
     const {dice, player} = this;
     const payment = {...EMPTY_PAYMENT};
     const kinds = [{unit: 'megacredits', value: 1, most: player.megaCredits}];
@@ -365,6 +384,14 @@ class RandomPlayer {
       // Not below zero: Local Heat Trapping keeps 5 back, and a payment can't say -3
       kinds.push({unit: 'heat', value: 1, most: Math.max(0, player.heat - reservedHeat)});
     }
+    if (can.plants) {
+      kinds.push({unit: 'plants', value: 3, most: Math.max(0, player.plants)});
+    }
+    for (const {unit, value} of [{unit: 'graphene', value: 4}, {unit: 'kuiperAsteroids', value: 1}] as const) {
+      if (can[unit]) {
+        kinds.push({unit, value, most: player.getSpendable(unit)});
+      }
+    }
     let left = cost;
     // First some of everything, then as much as it takes
     for (const all of [false, true]) {
@@ -376,8 +403,9 @@ class RandomPlayer {
         left -= amount * value;
       }
     }
+    const {promo} = player.game.gameOptions.expansions;
     if (dice.chance(0.03)) {
-      const {unit} = dice.one([{unit: 'megacredits'}, {unit: 'steel'}, {unit: 'titanium'}, {unit: 'plants'}, {unit: 'heat'}]);
+      const {unit} = dice.one([{unit: 'megacredits'}, {unit: 'steel'}, {unit: 'titanium'}, {unit: 'plants'}, {unit: 'heat'}, ...promo ? [{unit: 'graphene'}, {unit: 'kuiperAsteroids'}] : []]);
       payment[unit as 'steel'] += 1 + dice.below(2); // Too much, or what isn't worth anything here. Perhaps more than there is.
     }
     if (dice.chance(this.wrong)) {
@@ -407,7 +435,7 @@ class RandomPlayer {
       const card = dice.one(enabled.length === 0 || dice.chance(wrong) ? input.cards as ReadonlyArray<any> : enabled);
       const project = input instanceof SelectStandardProjectToPlay;
       const cost = project ? card.getAdjustedCost(player) : player.getCardCost(card);
-      const can = project ? {} : {steel: card.tags.includes('building'), titanium: card.tags.includes('space')};
+      const can = project ? {kuiperAsteroids: ['Aquifer', 'Asteroid:SP'].includes(card.name)} : player.paymentOptionsForCard(card);
       const payment = this.pay(cost, can, card.reserveUnits.heat);
       // Plants wasted in this payment are the only way for Moss to leave them below zero
       if ((card.name === CardName.MOSS || card.name === CardName.NITROPHILIC_MOSS) && dice.chance(0.3)) {
@@ -438,6 +466,13 @@ class RandomPlayer {
     }
     if (input instanceof SelectPlayer) {
       return {type: 'player', player: dice.one(dice.chance(wrong) ? player.game.players as ReadonlyArray<any> : input.players).color};
+    }
+    if (input instanceof SelectResources) {
+      const units = {megacredits: 0, steel: 0, titanium: 0, plants: 0, energy: 0, heat: 0};
+      for (let i = dice.chance(wrong) ? 1 : 0; i < input.count; i++) {
+        units[dice.one(RESOURCES)]++;
+      }
+      return {type: 'resources', units};
     }
     if (input instanceof SelectPayment) {
       return {type: 'payment', payment: this.pay(input.amount, input.paymentOptions)};
@@ -569,7 +604,10 @@ class Tweaker {
       const p = any();
       const cards = game.players[p].playedCards.asArray().filter((card: any) => card.resourceType !== undefined);
       for (const card of dice.some(cards as Array<any>, 3)) {
-        card.resourceCount = dice.below(7);
+        card.resourceCount = card.name === CardName.VERMIN ? dice.below(14) : dice.below(7);
+        if (card.name === CardName.VERMIN) {
+          game.verminInEffect = card.resourceCount >= 10;
+        }
         write(`t on ${p} ${idOf(card)} ${card.resourceCount}`);
       }
     }
@@ -660,6 +698,8 @@ function play(number: number) {
   const printed = (names.slice(PROJECTS, PROJECTS + PRINTED_CORPORATIONS) as Array<CardName>).filter((name) => corporations.includes(name));
   if (!tournament && dice.chance(0.2)) {
     options.bannedCards.push(...dice.some(printed, 1 + dice.below(printed.length - count)));
+  } else if (!tournament && promo && dice.chance(0.6)) {
+    options.bannedCards.push(...printed.filter((name) => !(name in PROMO_CARD_MANIFEST.corporationCards)));
   }
   const most = Math.floor(printed.filter((name) => !options.bannedCards.includes(name)).length / count);
   options.startingCorporations = dice.chance(0.5) ? Math.min(2, most) : 1 + dice.below(most);
@@ -816,6 +856,9 @@ for (const number of numbers) {
   } catch (e) {
     const text = String(e).includes('the recording breaks off') ? error ?? e : e;
     different.push(`game ${number}: ${text}`);
+    if (settings.keep !== undefined) {
+      writeFileSync(settings.keep, recording.join('\n'));
+    }
     bot = loadBot(); // One that has crashed is of no use
     if (different.length === 10) {
       break;

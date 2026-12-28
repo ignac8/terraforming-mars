@@ -51,7 +51,7 @@ pub const CARDS: &[Entry] = &[
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
                 let bonus = &g.board().bonus[space as usize];
-                if owner == by && (bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0) {
+                if owner == by && g.tiles >> space & 1 == 1 && (bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0) {
                     g.defer(owner, Act::Production { unit: STEEL as u8, count: 1, then: Then::Nothing })?;
                 }
                 Ok(())
@@ -125,7 +125,7 @@ pub const CARDS: &[Entry] = &[
             spaces: Some(|g, p, _| beside(g, p, g.greeneries, None)),
             on_card_played: Some(|g, p, this, card| {
                 let tags = &g.def(card).tags;
-                g.add_to_card(p, this, tags[tag::ANIMAL] + tags[tag::PLANT]);
+                g.add_to_card(p, this, tags[tag::ANIMAL] + tags[tag::PLANT])?;
                 Ok(None)
             }),
             ..Code::NONE

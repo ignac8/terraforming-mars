@@ -312,7 +312,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         })* };
     }
     same!(phase generation temperature oxygen first active passed draft_round initial_draft milestones milestones_count awards awards_count);
-    same!(tiles oceans cities greeneries owned tile tile_card);
+    same!(tiles oceans cities greeneries owned tile tile_card plants_removed nomads cathedrals);
     if !secret {
         same!(researched done);
         if real.discard_pile().len() != ours.discard_pile().len() {
@@ -334,7 +334,12 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         if !real.table(q).eq(ours.table(q)) || real.table(q).any(|card| real.stored(q, card) != ours.stored(q, card)) {
             return Some(format!("table of {q}"));
         }
-        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+        if !real.cards(Zone::Hosted, q).eq(ours.cards(Zone::Hosted, q))
+            || real.cards(Zone::Hosted, q).any(|card| real.on_card[card.0 as usize] != ours.on_card[card.0 as usize])
+        {
+            return Some(format!("cards with robots of {q}"));
+        }
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn] {
             if q == p && !real.cards(zone, q).eq(ours.cards(zone, q)) || !secret && real.len(zone, q) != ours.len(zone, q) {
                 return Some(format!("{zone:?} of {q}"));
             }
@@ -351,6 +356,10 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     }
     if real.cont[p] != ours.cont[p] {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
+    }
+    if real.phase == Phase::Action && real.active as P != p {
+        // Asked because of what another player does. What else waits in their turn can't be told.
+        return None;
     }
     let jobs = |g: &Game| {
         let mine = g.jobs[..g.jobs_count as usize].iter().filter(|job| job.player as P == p || g.phase == Phase::Action).copied();

@@ -1,6 +1,7 @@
 //! A player who answers at random with what is allowed: to measure speed and as an example of how to drive a game.
 
 use crate::data::STANDARD_PROJECTS;
+use crate::data::card::{CARBON_NANOSYSTEMS, KUIPER_COOPERATIVE};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -57,6 +58,14 @@ pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
             left -= value as i16;
         }
     }
+    let on = |allowed: bool, card: Card| if allowed { g.stored_if_played(p, card) as i16 } else { 0 };
+    payment.graphene = ((left + 3) / 4).clamp(0, on(budget.graphene, CARBON_NANOSYSTEMS)) as u16;
+    left -= payment.graphene as i16 * 4;
+    payment.asteroids = left.clamp(0, on(budget.asteroids, KUIPER_COOPERATIVE)) as u16;
+    left -= payment.asteroids as i16;
+    if budget.plants {
+        payment.plants = ((left + 2) / 3).clamp(0, player.stock[PLANTS].max(0)) as u16;
+    }
     payment
 }
 
@@ -87,12 +96,18 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                 Ask::Space => Answer::Space(one_of(rng, q.spaces)),
                 Ask::Amount => Answer::Amount(q.least as u16 + rng.below((q.most - q.least as u16) as usize + 1) as u16),
                 Ask::Player => Answer::Player(one_of(rng, q.players as u64)),
-                Ask::Pay => Answer::Pay(simple_payment(g, p, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() })),
+                Ask::Pay => Answer::Pay(simple_payment(g, p, &q.bill())),
+                Ask::Resources => {
+                    let mut units = [0; 6];
+                    (0..q.most).for_each(|_| units[rng.below(6)] += 1);
+                    Answer::Units(units)
+                }
                 Ask::Options => {
                     let option = rng.below(q.choices().len());
                     let detail = match q.choices()[option].pick {
+                        Pick::Pay => return Answer::PaidOption(option as u8, simple_payment(g, p, &q.bill())),
                         Pick::Nothing | Pick::OnlyCardOf(_) => 0,
-                        pick @ (Pick::Card | Pick::CardOf(_)) => one_card(rng, &q.cards_of(g, pick)).0,
+                        pick @ (Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted) => one_card(rng, &q.cards_of(g, pick)).0,
                         Pick::Player => one_of(rng, q.players as u64) as u16,
                         Pick::Space => one_of(rng, q.spaces) as u16,
                     };
@@ -140,7 +155,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(7) => {
             let i = one_of(rng, menu.projects as u64);
             let (project, printed) = STANDARD_PROJECTS[i as usize];
-            Answer::Project(i, simple_payment(g, p, &Budget { cost: g.project_cost(p, project, printed), ..Budget::default() }))
+            Answer::Project(i, simple_payment(g, p, &g.project_budget(p, project, printed)))
         }
         Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
         _ => Answer::Pass,

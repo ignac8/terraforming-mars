@@ -46,6 +46,7 @@ pub mod tile {
     pub const INDUSTRIAL_CENTER: u8 = 6;
     pub const MINING_AREA: u8 = 8;
     pub const MINING_RIGHTS: u8 = 9;
+    pub const GREAT_DAM: u8 = 15;
     pub const NONE: u8 = 255;
 }
 

@@ -13,8 +13,8 @@ pub const CARDS: usize = crate::data::PROJECTS;
 pub const JOBS: usize = 40;
 /// One for each player and two that wait among the jobs.
 pub const QUESTIONS: usize = PLAYERS + 2;
-/// `Zone` has four, each for every player.
-const ZONES: usize = 4 * PLAYERS;
+/// `Zone` has six, each for every player.
+const ZONES: usize = 6 * PLAYERS;
 
 /// For each level of the card rebalance what each card declares: `DEFS` in the order of `ROWS`.
 static BY_LEVEL: [[&Def; ROWS[0].len()]; ROWS.len()] = {
@@ -149,6 +149,10 @@ pub enum Zone {
     Drafted,
     /// To pick from in the draft.
     Pack,
+    /// On Self-Replicating Robots, each with its robots as resources.
+    Hosted,
+    /// Drawn to keep one of them.
+    Drawn,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -191,6 +195,10 @@ pub struct Player {
     pub first_action: bool,
     /// Whether the player has to pick a card in this round of the draft.
     pub to_draft: bool,
+    /// Those who took something from this player in this generation, as bits.
+    pub attackers: u8,
+    /// Pharmacy Union lies face down.
+    pub is_disabled: bool,
 }
 
 /// The rules that a game is played with.
@@ -287,6 +295,10 @@ pub struct Game {
     pub tile: [u8; SPACES],
     /// The card that placed a tile, where the game remembers it.
     pub tile_card: [Card; SPACES],
+    /// The space of Mars Nomads.
+    pub nomads: u64,
+    /// Cities with a cathedral of St. Joseph.
+    pub cathedrals: u64,
 
     /// The draw pile is `deck[deck_start..deck_end]` with its top at the end.
     pub deck: [Card; CARDS],
@@ -357,6 +369,8 @@ impl Player {
         raised_rating: false,
         first_action: false,
         to_draft: false,
+        attackers: 0,
+        is_disabled: false,
     };
 }
 
@@ -392,6 +406,8 @@ impl Game {
             owned: [0; PLAYERS],
             tile: [tile::NONE; SPACES],
             tile_card: [Card::NONE; SPACES],
+            nomads: 0,
+            cathedrals: 0,
             deck: [Card::NONE; CARDS],
             deck_start: 0,
             deck_end: 0,
@@ -416,6 +432,11 @@ impl Game {
 
     pub fn board(&self) -> &'static Board {
         &BOARDS[self.setup.board as usize]
+    }
+
+    /// Whether the game has promo cards.
+    pub fn has_promo(&self) -> bool {
+        self.setup.expansions & Setup::PROMO != 0
     }
 
     /// What the card declares under the rules of this game.

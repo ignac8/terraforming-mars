@@ -3,6 +3,8 @@
 use std::ops::Range;
 
 use crate::cards::code;
+use crate::cards::promo::supercapacitors;
+use crate::data::card::SUPERCAPACITORS;
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
@@ -382,17 +384,30 @@ impl Game {
     fn produce(&mut self) -> Result<Cont, Refused> {
         self.phase = Phase::Production;
         self.passed = 0;
-        for player in &mut self.players[..self.setup.players as usize] {
-            player.used = CardSet::EMPTY;
-            let energy = std::mem::take(&mut player.stock[ENERGY]);
-            // Saturating: from an impossible table a play-out can go on until nothing more fits in
-            player.stock[HEAT] = player.stock[HEAT].saturating_add(energy);
-            for unit in 0..6 {
-                player.stock[unit] = player.stock[unit].saturating_add(player.production[unit]);
+        self.plants_removed = false;
+        for p in self.seats() {
+            self.players[p].used = CardSet::EMPTY;
+            self.players[p].attackers = 0;
+            let energy = self.players[p].stock[ENERGY];
+            if energy > 0 && self.has(p, SUPERCAPACITORS) {
+                self.ask_later(p, Priority::Default, supercapacitors(energy))?;
+            } else {
+                self.finish_production(p, energy);
             }
-            player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
         }
         Ok(Cont::ProductionDone)
+    }
+
+    /// The player gets heat for this much energy, then all that they produce.
+    pub(crate) fn finish_production(&mut self, p: P, energy: i16) {
+        let player = &mut self.players[p];
+        player.stock[ENERGY] -= energy;
+        // Saturating: from an impossible table a play-out can go on until nothing more fits in
+        player.stock[HEAT] = player.stock[HEAT].saturating_add(energy);
+        for unit in 0..6 {
+            player.stock[unit] = player.stock[unit].saturating_add(player.production[unit]);
+        }
+        player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
     }
 
     // The end

@@ -186,7 +186,7 @@ impl<'a> View<'a> {
 
     /// What the player pays for a card, in M€.
     pub fn cost(&self, card: Card) -> i16 {
-        self.discounts().cost(self.g.def(card))
+        self.g.price(card, self.discounts())
     }
 
     pub fn hand(&self) -> &[Card] {

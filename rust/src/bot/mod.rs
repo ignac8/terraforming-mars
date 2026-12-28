@@ -11,6 +11,7 @@ mod math;
 mod notes;
 pub mod pace;
 pub mod plan;
+mod promo;
 mod touch;
 pub mod view;
 pub mod worth;
