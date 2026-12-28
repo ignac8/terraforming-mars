@@ -40,7 +40,7 @@ describe('GameSetupDetail', () => {
     it('lists the MarsBot options a game has, ' + JSON.stringify(run.options), () => {
       const wrapper = shallowMount(GameSetupDetail, {
         ...globalConfig,
-        props: {playerNumber: 1, gameOptions: fakeGameOptionsModel(run.options), lastSoloGeneration: 14},
+        props: {gameMode: run.options.automa ? 'automa' : 'solo', gameOptions: fakeGameOptionsModel(run.options), lastSoloGeneration: 14},
       });
 
       expect(lines.filter((line) => wrapper.text().includes(line))).deep.eq(run.expected);
