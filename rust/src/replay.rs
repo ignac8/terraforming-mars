@@ -6,14 +6,14 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
-use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, STANDARD_PROJECTS};
+use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, PROJECTS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
 use crate::told::{Told, difference};
-use crate::words::{numbers, parse_answer, parse_goals};
+use crate::words::{Named, numbers, parse_answer};
 
 /// Follows the recording of a game. What happened in it, or the first difference. Without a recording: everything that can happen.
 pub fn follow(recording: &str) -> Result<String, String> {
@@ -35,28 +35,41 @@ pub fn follow(recording: &str) -> Result<String, String> {
     Ok(Vec::from_iter(reader.seen).join("\n"))
 }
 
-/// Reads the line that starts a game: its number, setup, random numbers, banned cards and goals.
+/// Reads the line that starts a game: its number, who begins, the words of `Named::setup`, random numbers and banned cards.
 pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
-    let (setup, rest) = rest.split_once(':').ok_or("no list of banned cards")?;
-    let (banned, goals) = rest.split_once(':').ok_or("no list of goals")?;
-    let n: Vec<u32> = numbers(setup);
-    let banned: CardSet = numbers(banned).into_iter().map(Card).collect();
-    let setup = Setup {
-        players: n[1] as u8,
-        board: n[2] as u8,
-        first: n[3] as u8,
-        rebalance: n[4] as u8,
-        tournament: n[5] == 1,
-        draft: n[6] == 1,
-        initial_draft: n[7] == 1,
-        corporations: n[8] as u8,
-        goals: parse_goals(goals.trim())?,
+    let (_, text) = rest.split_once(' ').ok_or("no game")?;
+    let old = if text.contains('=') { None } else { Some(in_words(text)?) };
+    let mut words = Named::parse(old.as_deref().unwrap_or(text))?;
+    let setup = Setup { first: words.number("first")?, ..words.setup()? };
+    let rng = match numbers(words.take("rng")?)[..] {
+        [one] => Rng::Mulberry(one),
+        [a, b, c, d] => Rng::from_words([a, b, c, d]),
+        _ => return Err("no random numbers".into()),
     };
-    let rng = if n.len() > 10 { Rng::from_words([n[9], n[10], n[11], n[12]]) } else { Rng::Mulberry(n[9]) };
+    let banned = numbers(words.take("banned")?).into_iter().map(Card).collect();
+    words.end()?;
     Ok((setup, rng, banned))
 }
 
-/// A change from outside that the recording has.
+/// The line of a recording from before 28 December 2026 with a name for each word. There all numbers went by their places, and the oldest ones don't
+/// have that of the corporations.
+fn in_words(text: &str) -> Result<String, String> {
+    let (setup, banned) = text.split_once(':').ok_or("no list of banned cards")?;
+    let mut n: Vec<u32> = numbers(setup);
+    if matches!(n.len(), 8 | 11) {
+        n.insert(7, 2);
+    }
+    let &[players, board, first, rebalance, tournament, draft, initial_draft, corporations, ref rng @ ..] = &n[..] else { return Err("no setup".into()) };
+    let board = BOARDS.get(board as usize).ok_or("no board")?.name.replace(' ', "");
+    let list = |numbers: &[u32]| numbers.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
+    Ok(format!(
+        "players={players} board={board} first={first} rebalance={rebalance} tournament={tournament} draft={draft} initialDraft={initial_draft} \
+         corporations={corporations} rng={} banned={}",
+        list(rng),
+        list(&numbers(banned))
+    ))
+}
+
 fn tweak(g: &mut Game, text: &str) -> Option<()> {
     let (kind, rest) = text.split_once(' ')?;
     let n: Vec<i16> = numbers(rest);

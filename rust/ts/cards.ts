@@ -32,7 +32,7 @@ import {newCard} from '@/server/createCard';
 import {ICard} from '@/server/cards/ICard';
 import {Space} from '@/server/boards/Space';
 import {getCandidates} from '@/server/ma/MilestoneAwardSelector';
-import {OFF_MARS} from '@/server/bot/BotWords';
+import {BotWords, OFF_MARS} from '@/server/bot/BotWords';
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
@@ -291,9 +291,6 @@ function bonusesOf(space: Space): Array<SpaceBonus> {
   return space.bonus.filter((bonus) => bonus !== SpaceBonus.DELEGATE);
 }
 
-/** The name of a milestone or award in `src/def.rs`. */
-const goal = (name: string) => name.replace(/[ .]/g, '');
-
 function board(name: BoardName): string {
   const b = GameSetup.newBoard(options(false, name), new SeededRandom(0));
   const mask = (test: (space: any) => boolean) => '0x' + b.spaces.reduce((sum, space, i) => test(space) ? sum | 1n << BigInt(i) : sum, 0n).toString(16);
@@ -320,8 +317,8 @@ function board(name: BoardName): string {
         bonus: for_spaces([${b.spaces.map((space) => `[${BONUSES.map((bonus) => bonusesOf(space).filter((s) => s === bonus).length).join(', ')}]`).join(', ')}], [0; bonus::COUNT]),
         next: for_spaces([${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}], 0),
         goals: GoalSet {
-            milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${goal(m)}`).join(', ')}],
-            awards: [${awardManifest.boards[name].map((a) => `Award::${goal(a)}`).join(', ')}],
+            milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${BotWords.oneWord(m)}`).join(', ')}],
+            awards: [${awardManifest.boards[name].map((a) => `Award::${BotWords.oneWord(a)}`).join(', ')}],
         },
     }`;
 }
@@ -452,7 +449,7 @@ const files: Record<string, string> = {
 };
 if (!process.argv.includes('--check')) {
   const words = readFileSync(join(__dirname, '../src/def.rs'), 'utf8').split(/\W+/);
-  Object.keys(goals).filter((name) => !words.includes(goal(name))).forEach((name) => fail('goals', name));
+  Object.keys(goals).filter((name) => !words.includes(BotWords.oneWord(name))).forEach((name) => fail('goals', name));
   Object.entries(files).forEach(([file, text]) => writeFileSync(join(__dirname, file), text));
   console.log(`${names.length} cards, ${rows.length - names.length} changed copies, ${Object.keys(coded).length} with effects that are code`);
 } else {
@@ -477,7 +474,7 @@ if (!process.argv.includes('--check')) {
   const listsBefore = lists(readFileSync(join(__dirname, '../src/data.rs'), 'utf8'));
   lists(data).forEach((list, i) => list.filter((one, place) => one !== listsBefore[i][place]).forEach((one) => {
     const word = one.replace(/^\w+::/, '');
-    Object.keys(goals).filter((name) => goal(name) === word).forEach((name) => apart.add(name));
+    Object.keys(goals).filter((name) => BotWords.oneWord(name) === word).forEach((name) => apart.add(name));
   }));
   for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json'].includes(file))) {
     const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));

@@ -15,7 +15,6 @@ import {incognitoMask, unmaskColor} from '@/server/incognito/IncognitoMask';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
-import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
 import {GlobalParameter} from '@/common/GlobalParameter';
@@ -32,7 +31,6 @@ import {BotRules} from './BotRules';
 
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
 /** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
 export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN];
 /** The number of the first of them. */
@@ -155,21 +153,39 @@ export class BotWords {
     return spaces.reduce((sum, space) => sum | 1n << BigInt(BotWords.spaceNumber(space.id)), 0n).toString(16);
   }
 
+  /**
+   * The rules of the game, each as a word with a name: `players=2 board=Tharsis`.
+   *
+   * The Rust bot refuses a name that it doesn't know. `rust/ts/record.ts` starts its games with the same words.
+   */
+  public static rules(game: IGame): string {
+    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, expansions} = game.gameOptions;
+    const goals = [game.milestones, game.awards].map((goals) => goals.map(({name}) => BotWords.oneWord(name)).join(',')).join('|');
+    return [
+      `players=${game.players.length}`,
+      `board=${BotWords.oneWord(boardName)}`,
+      `rebalance=${cardRebalance}`,
+      `tournament=${flag(expansions.tournament)}`,
+      `draft=${flag(draftVariant)}`,
+      `initialDraft=${flag(initialDraftVariant)}`,
+      // In a tournament all choose from the same ones, whatever the option says
+      `corporations=${expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations}`,
+      `goals=${goals}`,
+    ].join(' ');
+  }
+
+  /** A name of a board, milestone or award without spaces and dots, as in `rust/src/def.rs`. */
+  public static oneWord(name: string): string {
+    return name.replace(/[ .]/g, '');
+  }
+
   /** The rules of the game and whose seat it is. */
   public setup(player: IPlayer): string {
     const {game} = player;
-    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, expansions, bannedCards} = game.gameOptions;
     const {players} = game;
     const bots = players.map((one) => flag(this.tellsPick(one))).join('');
-    const rules = [players.length, BOARDS.indexOf(boardName), cardRebalance, flag(expansions.tournament), flag(draftVariant), flag(initialDraftVariant),
-      // In a tournament all choose from the same ones, whatever the option says
-      expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations];
-    return `${rules.join(' ')} goals ${BotWords.goals(game)} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
-  }
-
-  /** The milestones and awards of the game, by their names without spaces and dots. */
-  private static goals({milestones, awards}: IGame): string {
-    return [milestones, awards].map((goals) => goals.map(({name}) => name.replace(/[ .]/g, '')).join(',')).join('|');
+    const banned = this.ids(game.gameOptions.bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)));
+    return `${BotWords.rules(game)} seat=${players.indexOf(player)} bots=${bots} banned=${banned}`;
   }
 
   /** The state of the game as `player` sees it. */

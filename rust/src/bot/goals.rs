@@ -91,19 +91,19 @@ impl Counts for After<'_> {
     fn production(&self, unit: usize) -> i16 {
         self.facts.production[unit]
     }
-    fn tiles(&self) -> u64 {
+    fn tiles(&self) -> Spaces {
         self.facts.tiles
     }
-    fn cities(&self) -> u64 {
+    fn cities(&self) -> Spaces {
         self.facts.cities
     }
-    fn greeneries(&self) -> u64 {
+    fn greeneries(&self) -> Spaces {
         self.facts.greeneries
     }
     fn off_mars(&self) -> i16 {
         self.facts.off_mars
     }
-    fn special(&self) -> u64 {
+    fn special(&self) -> Spaces {
         self.g.special_tiles() | self.facts.more_special
     }
 }

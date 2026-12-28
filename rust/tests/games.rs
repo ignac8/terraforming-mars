@@ -6,6 +6,7 @@ use tm::data::{BOARDS, PROJECTS};
 use tm::def::{Award, Card, Milestone};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
+use tm::replay::parse_game;
 use tm::rng::Rng;
 use tm::state::*;
 
@@ -145,4 +146,20 @@ fn what_a_bot_remembers_does_not_change_its_answers() {
             game.answer(p, &answer).unwrap();
         }
     }
+}
+
+#[test]
+fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
+    let line = "7 first=1 players=3 board=Elysium rebalance=2 tournament=0 draft=1 initialDraft=0 corporations=2 rng=5 banned=8,9";
+    let (setup, rng, banned) = parse_game(line).unwrap();
+    assert_eq!((setup.first, setup.players, setup.board, setup.rebalance), (1, 3, 2, 2));
+    assert_eq!((setup.tournament, setup.draft, setup.initial_draft, setup.corporations), (false, true, false, 2));
+    for old in ["7 3 2 1 2 0 1 0 5 : 8 9", "7 3 2 1 2 0 1 0 2 5 : 8,9"] {
+        let same = parse_game(old).unwrap();
+        assert_eq!((same.0, format!("{:?}", same.1), same.2), (setup, format!("{rng:?}"), banned), "{old}");
+    }
+    let refused = |line: &str| parse_game(line).map(|_| ()).unwrap_err();
+    assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
+    assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
+    assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
 }
