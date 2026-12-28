@@ -1,4 +1,5 @@
 import {availableParallelism} from 'node:os';
+import {BOT_LEVELS, BotLevel, HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 
 /** One processor is always left for the server. */
 const THREADS = Math.min(6, Math.max(1, availableParallelism() - 1));
@@ -24,8 +25,7 @@ const SETTINGS = {
 export class Thinking {
   public readonly ms: number;
   public readonly threads: number;
-  /** The first line of a question to the Rust bot. */
-  public readonly plan: string;
+  private readonly settings: Readonly<Record<string, number>>;
 
   constructor(changes: string) {
     const settings = new Map<string, number>(Object.entries(SETTINGS).map(([name, [usual]]) => [name, usual]));
@@ -43,6 +43,17 @@ export class Thinking {
     this.threads = Math.max(1, Math.floor(settings.get('threads') ?? 1));
     settings.delete('ms');
     settings.delete('threads');
-    this.plan = 'plan ' + Array.from(settings, ([name, value]) => `${name}=${value}`).join(' ');
+    this.settings = Object.fromEntries(settings);
+  }
+
+  /**
+   * How a bot of this level thinks: the first line of a question to the Rust bot, and the most milliseconds for it. No level thinks more than the hardest.
+   *
+   * `person`: a number that makes it misjudge other cards than another bot does, always the same ones in one game.
+   */
+  public at(level: BotLevel = HARDEST_BOT_LEVEL, person = 0): {plan: string, ms: number} {
+    const {work = Infinity, misjudge = 0, ...others} = BOT_LEVELS[level - 1]?.play ?? {};
+    const settings = {...this.settings, ...others, work: Math.min(this.settings.work, work), ...misjudge === 0 ? {} : {misjudge, person}};
+    return {plan: 'plan ' + Object.entries(settings).map(([name, value]) => `${name}=${value}`).join(' '), ms: work === 0 ? 0 : this.ms};
   }
 }

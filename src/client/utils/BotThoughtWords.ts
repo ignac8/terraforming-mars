@@ -49,6 +49,7 @@ const PARTS: Record<BotPart, string> = {
   tags: 'tags: ${0}',
   goals: 'milestones and awards: ${0}',
   learned: 'experience from many games: ${0}',
+  misjudged: 'overrated on purpose at this level: ${0}',
   other: 'its special effect: ${0}',
 };
 
@@ -180,7 +181,8 @@ export class BotThoughtWords {
 
   /** All thoughts of the game as text, one paragraph for each. The numbers of the moves are those of the list. */
   public wholeGame(moves: ReadonlyArray<ReplayMove>): string {
-    const paragraphs = [BotThoughtWords.notes().join('\n')];
+    const areImagined = moves.some(({thoughts}) => thoughts?.some(({thought}) => thought.games > 0));
+    const paragraphs = areImagined ? [BotThoughtWords.notes().join('\n')] : [];
     const messages: Array<LogMessage> = [];
     moves.forEach(({thoughts, undone, messages: more}, i) => {
       for (const {color, thought} of thoughts ?? []) {

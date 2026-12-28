@@ -70,7 +70,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 | `wasm` | the interface to JavaScript |
 | `ts` | reads the cards, records games |
 
-How long and how hard bots think is set on the server with `BOT_THINKING`, see `.env.sample`. New values need no new build.
+How long and how hard bots think is set on the server with `BOT_THINKING`, see `.env.sample`. New values need no new build. The levels that people choose from are in `src/common/bot/BotLevel.ts`. They think less than the server allows, or don't think ahead and misjudge cards: `Mind::misjudging`.
 
 ## Going back to a version without bots
 

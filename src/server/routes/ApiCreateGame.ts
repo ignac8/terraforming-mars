@@ -25,6 +25,7 @@ import {Phase} from '../../common/Phase';
 import {isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
+import {BOT_LEVELS, HARDEST_BOT_LEVEL, isBotLevel} from '@/common/bot/BotLevel';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
 import {BotSetup, whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 import {Log} from '@/common/logs/Log';
@@ -116,6 +117,9 @@ function validate(config: NewGameConfig): void {
   }
   if (config.cardRebalance !== undefined && !isCardRebalance(config.cardRebalance)) {
     throw RouteError.badRequest('Card rebalance must be 0, 1, 2 or 3');
+  }
+  if (config.botLevel !== undefined && !isBotLevel(config.botLevel)) {
+    throw RouteError.badRequest(`The level of computer players must be from 1 to ${BOT_LEVELS.length}`);
   }
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
@@ -262,6 +266,7 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
 
   // Bots don't play against the clock, so nobody at their table does.
   if (players.some((player) => player.isBot)) {
+    gameOptions.botLevel = config.botLevel ?? HARDEST_BOT_LEVEL;
     gameOptions.escapeVelocity = undefined;
     if (source !== undefined) {
       source.gameOptions.escapeVelocity = undefined;
@@ -271,10 +276,18 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
   if (source !== undefined) {
     // Requiring login is a choice about the new game, not a part of the setup being cloned.
     source.gameOptions.experiment = gameOptions.experiment;
-    return Cloner.clone(gameId, spectatorId, players, firstPlayerId, source);
-  } else {
-    return Game.newInstance(gameId, players, firstPlayerId, spectatorId, gameOptions, StrongRandom.newInstance());
+    // So is how well its bots play.
+    source.gameOptions.botLevel = gameOptions.botLevel;
   }
+  const game = source !== undefined ?
+    Cloner.clone(gameId, spectatorId, players, firstPlayerId, source) :
+    Game.newInstance(gameId, players, firstPlayerId, spectatorId, gameOptions, StrongRandom.newInstance());
+  if (gameOptions.botLevel !== undefined) {
+    const {name} = BOT_LEVELS[gameOptions.botLevel - 1];
+    // Not in the first save, so that a clone doesn't have the line of its source
+    game.log('Level of the computer players: ${0}', (b) => b.string(name));
+  }
+  return game;
 }
 export class ApiCreateGame extends Handler {
   public static readonly INSTANCE = new ApiCreateGame();

@@ -472,6 +472,18 @@
               <h4 v-i18n>Players</h4>
               <p v-if="validationErrors.botsCannotPlay !== ''" class="create-game-bots-problem" data-test="bots-problem">{{ $t(validationErrors.botsCannotPlay) }}</p>
               <p v-else-if="botsHaveToLearn && hasBots" class="create-game-bots-note" data-test="bots-have-to-learn" v-i18n>The game has been updated. Computer players do not know everything new yet and may play badly in places.</p>
+              <template v-if="hasBots">
+                <div class="create-game-subsection-label" v-i18n>Level of the computer players</div>
+                <div class="create-game-page-column-row create-game-bot-levels">
+                  <div v-for="(level, i) in BOT_LEVELS" :key="i">
+                    <input type="radio" name="botLevel" v-model="botLevel" :value="i + 1" :id="`botLevel-${i + 1}-radio`">
+                    <label class="label-showVP" :for="`botLevel-${i + 1}-radio`" :title="$t(level.description)">
+                      <span v-i18n>{{ level.name }}</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="create-game-option-note" data-test="bot-level-description">{{ $t(BOT_LEVELS[botLevel - 1].description) }}</div>
+              </template>
             </div>
             <div class="container">
               <div class="columns">
@@ -620,6 +632,7 @@ import * as constants from '@/common/constants';
 import {defineComponent, nextTick} from 'vue';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {CardName} from '@/common/cards/CardName';
+import {BOT_LEVELS} from '@/common/bot/BotLevel';
 import {CardRebalance} from '@/common/cards/CardRebalance';
 import CeosFilter from '@/client/components/create/CeosFilter.vue';
 import {BoardName} from '@/common/boards/BoardName';
@@ -881,6 +894,7 @@ export default defineComponent({
         bannedCards: this.bannedCards,
         includedCards: this.includedCards,
         boards: this.boards,
+        botLevel: this.botLevel,
         cardRebalance: this.cardRebalance,
         seed: this.seed,
         solarPhaseOption: this.solarPhaseOption,
@@ -932,6 +946,9 @@ export default defineComponent({
     proposalUrl,
     CARD_REBALANCE_OPTIONS(): typeof CARD_REBALANCE_OPTIONS {
       return CARD_REBALANCE_OPTIONS;
+    },
+    BOT_LEVELS(): typeof BOT_LEVELS {
+      return BOT_LEVELS;
     },
     typedRefs(): Refs {
       return this.$refs as Refs;

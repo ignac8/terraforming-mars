@@ -9,6 +9,7 @@ import {Expansions} from '../cards/GameModule';
 import {CardRebalance} from '../cards/CardRebalance';
 import {CustomMA} from '../ma/CustomMA';
 import {ShowVP} from './ShowVP';
+import {BotLevel} from '@/common/bot/BotLevel';
 
 export interface NewPlayerModel {
   name: string;
@@ -86,6 +87,8 @@ export type NewGameConfig = {
   bannedCards: ReadonlyArray<CardName>;
   /** Absent when no card is changed. */
   cardRebalance?: CardRebalance;
+  /** How well the computer players play. The hardest level when it is absent. Without computer players it means nothing. */
+  botLevel?: BotLevel;
   includedCards: ReadonlyArray<CardName>;
   customColoniesList: ReadonlyArray<ColonyName>;
   customPreludes: ReadonlyArray<CardName>;

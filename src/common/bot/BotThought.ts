@@ -41,7 +41,7 @@ export const BOT_FACTS = ['rating', 'milestones', 'awards', 'greeneries', 'citie
 export type BotFact = typeof BOT_FACTS[number];
 
 /** What the worth of a card is made of. */
-export const BOT_PARTS = ['points', 'production', 'terraforming', 'tiles', 'resources', 'action', 'effects', 'tags', 'goals', 'learned', 'other'] as const;
+export const BOT_PARTS = ['points', 'production', 'terraforming', 'tiles', 'resources', 'action', 'effects', 'tags', 'goals', 'learned', 'misjudged', 'other'] as const;
 export type BotPart = typeof BOT_PARTS[number];
 
 /**

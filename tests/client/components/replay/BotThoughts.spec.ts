@@ -63,4 +63,10 @@ describe('BotThoughts', () => {
     expect(text).includes('2. Generation 1, Robot\n> Play Mohole Area for 18 M€, Steel: 1 | chance to win 41.2%, points 71.3, place 1.6, games 50\n  Pass for this');
     expect(text).includes('3. Generation 1, Robot (undone)\nSelect an option\n> Remove 3 plants from Pets\nIt answered at once');
   });
+
+  it('does not explain imagined games when there were none', () => {
+    const quick: BotThought = {ended: 'quick', games: 0, tried: 1, moves: [{kind: 'pass'}]};
+    const text = new BotThoughtWords(view).wholeGame([{saveId: 1, messages: [], thoughts: [{color: 'red', thought: quick}]}]);
+    expect(text).does.not.include('plays the rest of the game many times');
+  });
 });

@@ -652,6 +652,33 @@ describe('BotRunner', () => {
     expect(bot.pickedCorporationCard).is.not.undefined;
   });
 
+  it('misjudges the same cards in a whole game, also after a restart of the server and when the first attempt fails', async () => {
+    console.error = () => {};
+    const plans: Array<string> = [];
+    botRunner.rustBot = {answer: async (question) => {
+      plans.push(question.text.split('\n')[0].replace(' why=1', ''));
+      if (question.text.includes('why=1')) {
+        throw new Error('no');
+      }
+      return await rustBot.answer(question);
+    }};
+    let [game] = await newGame(3, {botLevel: 2, draftVariant: false});
+    for (const generation of [1, 2]) {
+      while (game.generation === generation) {
+        await answer(game.players[0]);
+        await runBots();
+      }
+      await game.save();
+      restart();
+      game = await loader.getGame(game.id) ?? game;
+    }
+
+    const persons = new Set(plans.map((plan) => /^plan work=0 .* misjudge=43 person=(\d+)$/.exec(plan)?.[1]));
+    expect(plans).has.length.greaterThan(20);
+    expect(persons).has.lengthOf(2);
+    expect(persons).does.not.include(undefined);
+  });
+
   for (const run of [
     {what: 'a rewind', change: (game: IGame) => game.retired = true},
     {what: 'a new copy of the game', change: (game: IGame) => loader.add(Game.deserialize(game.serialize()))},

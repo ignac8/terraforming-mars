@@ -4,6 +4,7 @@ import {JSONObject, JSONValue} from '../../../common/Types';
 import {CreateGameModel} from './CreateGameModel';
 import {PLAYER_COLORS} from '@/common/Color';
 import {NewPlayerModel} from '@/common/game/NewGameConfig';
+import {isBotLevel} from '@/common/bot/BotLevel';
 import {CardName} from '@/common/cards/CardName';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
 import {cast, isObject} from '@/common/utils/utils';
@@ -78,6 +79,12 @@ export class JSONProcessor {
 
     if (json.cardRebalance !== undefined && !isCardRebalance(json.cardRebalance)) {
       throw new Error('Unknown cardRebalance value: ' + json.cardRebalance);
+    }
+
+    if (json.botLevel !== undefined && !isBotLevel(json.botLevel)) {
+      // There may have been more levels when these settings were saved
+      this.warnings.push('Unknown level of the computer players: ' + json.botLevel);
+      delete json.botLevel;
     }
 
     if (json.corporationsDraft !== undefined) {
