@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-27, after the fork PRs moved to #8910's model.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-27, after the fork PRs moved to #8910's model. Main's `gameMode` (846e1bcc13) is on automa since 2026-12-28, not in the fork PRs yet.
 
 ## Merged
 
@@ -138,7 +138,7 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
 | [#8900](https://github.com/terraforming-mars/terraforming-mars/pull/8900) | `marsbot-save-upstream` | Save and restore MarsBot. Was fork #101 | Automa also reads older saves |
 | [#8901](https://github.com/terraforming-mars/terraforming-mars/pull/8901) | `marsbot-tracks-upstream` | Show MarsBot's tracks under its row. Was fork #104 | Automa's styles are still in `marsbot_panel.less` |
-| [#8902](https://github.com/terraforming-mars/terraforming-mars/pull/8902) | `marsbot-pick-player-upstream` | `SelectPlayer` takes an optional `selected` player from its caller, used by `DecreaseAnyProduction`. Was fork #113 | Automa selects MarsBot in every `SelectPlayer` and `SelectDelegate`, in the client |
+| [#8902](https://github.com/terraforming-mars/terraforming-mars/pull/8902) | `marsbot-pick-player-upstream` | `SelectPlayer` takes an optional `initial` player from its caller, used by `DecreaseAnyProduction`. Was fork #113 | Automa selects MarsBot in every `SelectPlayer` and `SelectDelegate`, in the client |
 | [#8906](https://github.com/terraforming-mars/terraforming-mars/pull/8906) | `space-cost-without-steel` | Not MarsBot: steel doesn't count towards the cost of a space | None once merged |
 
 ### Held on the fork
