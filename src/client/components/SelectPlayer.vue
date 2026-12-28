@@ -50,10 +50,10 @@ export default defineComponent({
     },
   },
   data(): DataModel {
-    // Defaults to MarsBot, the only opponent
+    // Without a player picked by the caller, defaults to MarsBot, the only opponent
     const marsBotPlayer = this.playerView.players?.find((player) => player.marsBot !== undefined);
     return {
-      selectedPlayer: this.playerinput.players.find((player) => player === marsBotPlayer?.color),
+      selectedPlayer: this.playerinput.initial ?? this.playerinput.players.find((player) => player === marsBotPlayer?.color),
     };
   },
   components: {
