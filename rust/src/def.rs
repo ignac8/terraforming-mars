@@ -391,8 +391,9 @@ named! {
     LandSpecialist Pioneer Trader Smith Researcher
     Agronomist VSpacefarer Geologist Engineer Farmer
     Planetologist Architect Coastguard CForester Fundraiser
-    Briber Builder7 Hydrologist Landshaper Legend4 Merchant Metallurgist Philantropist
-    Producer Spacefarer Sponsor Tactician4 Terraformer29 Terran Thawer Tycoon10
+    Terran Landshaper Merchant3 Sponsor Lobbyist
+    Briber Builder7 Hydrologist Legend4 Merchant Metallurgist Philantropist
+    Producer Spacefarer Tactician4 Terraformer29 Thawer Tycoon10
 }
 
 named! {
@@ -404,7 +405,8 @@ named! {
     Suburbian Investor Botanist Incorporator Metropolist
     Traveller Landscaper Highlander Promoter Blacksmith
     Electrician Founder Mogul AZoologist Forecaster
-    Administrator Biologist Collector Manufacturer Visionary
+    Collector Innovator Constructor Manufacturer Physicist
+    Administrator Biologist Visionary
 }
 
 /// How many milestones and how many awards a game has. Only three of each can be claimed and funded.
@@ -448,7 +450,9 @@ pub mod bonus {
     /// A step of temperature. As the ocean it has to be paid.
     pub const TEMPERATURE: usize = 6;
     pub const ENERGY: usize = 7;
-    pub const COUNT: usize = 8;
+    /// One of any resource of the player.
+    pub const ANY: usize = 8;
+    pub const COUNT: usize = 9;
 }
 
 /// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces: the game never offers one, and

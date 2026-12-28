@@ -13,6 +13,7 @@ import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {incognitoMask, unmaskColor} from '@/server/incognito/IncognitoMask';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
+import {SelectResource} from '@/server/inputs/SelectResource';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {BoardName} from '@/common/boards/BoardName';
@@ -32,7 +33,7 @@ import {BotRules} from './BotRules';
 
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
 /** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
 export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN];
 /** The number of the first of them. */
@@ -328,6 +329,9 @@ export class BotWords {
     if (input instanceof SelectOption) {
       return 'or(o)';
     }
+    if (input instanceof SelectResource) {
+      return `or(${input.include.map(() => 'o').join('|')})`;
+    }
     if (input instanceof SelectCard) {
       return this.cards('cards', input);
     }
@@ -451,6 +455,9 @@ export class BotWords {
     }
     if (input instanceof SelectAmount) {
       return {type: 'amount', amount: numbers[0]};
+    }
+    if (input instanceof SelectResource) {
+      return {type: 'resource', resource: input.include[numbers[0]]};
     }
     if (input instanceof SelectPayment) {
       return {type: 'payment', payment: BotWords.payment(numbers)};

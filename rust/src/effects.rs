@@ -1,6 +1,7 @@
 //! What changes a state: resources, parameters, tiles, declared effects and the jobs that wait for their turn.
 
 use crate::cards::{Asks, code, listeners};
+use crate::data::card::{MINING_AREA, MINING_GUILD, MINING_RIGHTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rules::{CARD_COST, MAX_OXYGEN, MAX_TEMPERATURE};
@@ -169,6 +170,15 @@ impl Game {
         for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT), (bonus::ENERGY, ENERGY)] {
             self.add_stock(p, unit, bonus[kind] as i16);
         }
+        if bonus[bonus::ANY] > 0 {
+            let last = self.players[p].last_played;
+            // The game gives what the player has chosen for the mine and doesn't ask if that was the last card. It doesn't look whether this is the
+            // tile of the mine, so it does the same for the next tile, as long as no other card is played.
+            match last {
+                MINING_AREA | MINING_RIGHTS if self.has(p, last) && self.stored(p, last) > 0 => self.gain_any(p, self.stored(p, last) as usize)?,
+                _ => self.defer(p, Act::AnyStock)?,
+            }
+        }
         if bonus[bonus::CARD] > 0 {
             self.draw_cards(p, bonus[bonus::CARD] as usize);
         }
@@ -177,6 +187,15 @@ impl Game {
         }
         if bonus[bonus::TEMPERATURE] > 0 && self.temperature < MAX_TEMPERATURE {
             self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusTemperature })?;
+        }
+        Ok(())
+    }
+
+    /// One resource that a space gives and the player has chosen. Mining Guild waits for steel and titanium.
+    fn gain_any(&mut self, p: P, unit: usize) -> Done {
+        self.add_stock(p, unit, 1);
+        if matches!(unit, STEEL | TITANIUM) && self.has(p, MINING_GUILD) {
+            self.defer(p, Act::Production { unit: STEEL as u8, count: 1, then: Then::Nothing })?;
         }
         Ok(())
     }
@@ -543,6 +562,7 @@ impl Game {
                 }
                 self.then(p, then, &Reply::NONE)?;
             }
+            Act::AnyStock => return Ok(Some((MONEY..=HEAT).fold(Question::options(Reaction::AnyStock), |q, unit| q.option(unit as u8)))),
             Act::Stock { unit, count } => self.add_stock(p, unit as usize, count as i16),
             Act::Draw { count, keep, pay } => {
                 let mut drawn = Drawn { cards: [Card::NONE; 4], count: 0 };
@@ -641,6 +661,7 @@ impl Game {
                 self.add_tile(p, reply.space, tile, card, true)?;
                 self.then(p, then, reply)
             }
+            Reaction::AnyStock => self.gain_any(p, reply.tag as usize),
             Reaction::Tiles(left, step) => self.place_any(p, left, reply.tag, step),
             Reaction::AddTo(count) => {
                 self.add_to_card(p, reply.card, count);

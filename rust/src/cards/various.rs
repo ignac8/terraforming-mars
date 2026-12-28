@@ -267,7 +267,8 @@ const MINING: Code = Code {
 
 fn mining_spaces(g: &Game, p: P, this: Card, budget: Option<&Budget>) -> Spaces {
     let bonus = &g.board().bonus;
-    let metal = bits(g.land_for(p, budget)).filter(|&space| bonus[space as usize][bonus::STEEL] + bonus[space as usize][bonus::TITANIUM] > 0);
+    let has_metal = |bonus: &[u8; bonus::COUNT]| bonus[bonus::STEEL] + bonus[bonus::TITANIUM] + bonus[bonus::ANY] > 0;
+    let metal = bits(g.land_for(p, budget)).filter(|&space| has_metal(&bonus[space as usize]));
     let spaces = metal.fold(0, |sum, space| sum | 1 << space);
     if this == MINING_AREA { spaces & around(g.board(), g.owned[p] & g.tiles) } else { spaces }
 }
@@ -281,7 +282,8 @@ fn mining(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     }
     let space = step.data as u8;
     let bonus = &g.board().bonus[space as usize];
-    let unit = match (step.step, bonus[bonus::STEEL], bonus[bonus::TITANIUM]) {
+    // Any resource can be steel or titanium
+    let unit = match (step.step, bonus[bonus::STEEL] + bonus[bonus::ANY], bonus[bonus::TITANIUM] + bonus[bonus::ANY]) {
         (2, ..) => reply.tag as usize,
         (_, 0, _) => TITANIUM,
         (_, _, 0) => STEEL,

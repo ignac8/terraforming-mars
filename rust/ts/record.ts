@@ -42,6 +42,7 @@ import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
+import {SelectResource} from '@/server/inputs/SelectResource';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {Player} from '@/server/Player';
@@ -75,8 +76,8 @@ const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
-const boards = settings.boards === undefined ? BOARDS.slice(0, 3) : settings.boards === 'all' ? BOARDS : list(settings.boards) as Array<BoardName>;
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
+const boards = settings.boards === undefined ? BOARDS.slice(0, 3) : settings.boards === 'all' ? BOARDS.filter((name) => settings.big || name !== BoardName.AMAZONIS_PLANITIA) : list(settings.boards) as Array<BoardName>;
 const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
 const MOST_GENERATIONS = 40;
@@ -247,6 +248,9 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
   if (input instanceof SelectOption) {
     return 'or(o)';
   }
+  if (input instanceof SelectResource) {
+    return `or(${input.include.map(() => 'o').join('|')})`;
+  }
   if (input instanceof SelectCard) {
     const {cards, config} = input;
     const enabled = cards.filter((_, i) => config.enabled?.[i] !== false);
@@ -309,6 +313,7 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   case 'player': return `player ${game.players.findIndex((p: any) => p.color === response.player)}`;
   case 'payment': return `pay ${paid(response.payment)}`;
   case 'option': return 'option 0 0';
+  case 'resource': return `option ${(input as SelectResource).include.indexOf(response.resource)} 0`;
   }
   return bad(input);
 }
@@ -448,6 +453,9 @@ class RandomPlayer {
     if (input instanceof SelectAmount) {
       const amount = dice.chance(0.3) ? dice.one([input.min, input.max]) : input.min + dice.below(input.max - input.min + 1);
       return {type: 'amount', amount: dice.chance(wrong) ? input.max + 1 : amount};
+    }
+    if (input instanceof SelectResource) {
+      return {type: 'resource', resource: dice.one(input.include)};
     }
     if (input instanceof SelectPlayer) {
       return {type: 'player', player: dice.one(dice.chance(wrong) ? player.game.players as ReadonlyArray<any> : input.players).color};
