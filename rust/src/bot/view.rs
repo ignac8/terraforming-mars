@@ -423,8 +423,8 @@ impl<'v, 'a> Places<'v, 'a> {
         gives[bonus::PLANT] = p.stock[PLANTS];
         gives[bonus::HEAT] = p.stock[HEAT];
         gives[bonus::CARD] = p.card;
-        // Hellas asks for M€ if there is one left
-        gives[bonus::OCEAN] = (p.ocean - board.cost as f64 * p.stock[MONEY]).max(0.0);
+        // Hellas asks for M€ even if there is none left
+        gives[bonus::OCEAN] = p.ocean - board.cost as f64 * p.stock[MONEY];
         let free = !g.tiles & board.land;
         Places { view, p, gives, free, free_for_city: free & !around(board, g.cities), time: (p.n / 4.0).min(1.0) }
     }
