@@ -31,6 +31,15 @@ struct Step<'a> {
     answer: Option<&'a str>,
 }
 
+impl Step<'_> {
+    /// Spaces with a tile.
+    fn tiles(&self) -> u64 {
+        let tiles = self.state.split(' ').find_map(|field| field.strip_prefix("tiles=")).unwrap_or("");
+        let spaces = tiles.split(';').filter_map(|tile| tile.split(':').next()?.parse::<u32>().ok());
+        spaces.fold(0, |sum, space| sum | 1u64.checked_shl(space).unwrap_or(0))
+    }
+}
+
 /// All that the site tells for one answer.
 #[derive(Debug)]
 pub struct Told<'a> {
@@ -168,7 +177,7 @@ impl<'a> Told<'a> {
                 (Some(mut then), Some(answer)) => {
                     then.stack(p, &step.drawn);
                     why("an answer that the site took", then.answer(p, &answer))?;
-                    then.skip_others(p)?;
+                    then.skip_others(p, step.tiles())?;
                     let mut now = self.read(step, waiting_cards(&then, p))?;
                     now.wait_like(p, &then)?;
                     now.barred = then.barred;
@@ -505,11 +514,15 @@ impl Game {
     }
 
     /// Lets others answer something, until this player is asked again. What the site tells next has their real answers.
-    fn skip_others(&mut self, p: P) -> Result<(), String> {
+    ///
+    /// `tiles`: the spaces with a tile there. Where another player has put one can decide what is asked next.
+    fn skip_others(&mut self, p: P, tiles: u64) -> Result<(), String> {
         let mut rng = Rng::Mulberry(0);
         while self.phase != Phase::Research && self.waiting[p] == Waiting::No {
             let Some(other) = self.others(p).find(|&other| matches!(self.waiting[other], Waiting::Question(_))) else { break };
-            let answer = random_answer(self, other, &mut rng);
+            let Waiting::Question(place) = self.waiting[other] else { break };
+            let placed = self.questions[place as usize].spaces & tiles & !self.tiles;
+            let answer = if placed == 0 { random_answer(self, other, &mut rng) } else { Answer::Space(placed.trailing_zeros() as u8) };
             why("an answer of another player", self.answer(other, &answer))?;
         }
         Ok(())
