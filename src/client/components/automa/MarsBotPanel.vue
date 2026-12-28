@@ -200,6 +200,13 @@ export default defineComponent({
   text-transform: uppercase;
   letter-spacing: 1px;
 }
+.marsbot-corp-desc {
+  font-size: 12px;
+  color: #aaa;
+  font-style: italic;
+  margin-bottom: 6px;
+  contain: inline-size;
+}
 .marsbot-vp-sources {
   display: flex;
   flex-wrap: wrap;
@@ -277,6 +284,10 @@ export default defineComponent({
   border-color: #c8c8c8;
   box-shadow: inset 0 0 0 3px #000;
 }
+.marsbot-square.cube-credit {
+  border-color: #ffcc64;
+  box-shadow: inset 0 0 0 2px #ffcc64;
+}
 .marsbot-square.filled.cube-white {
   background: #7b79e0;
 }
@@ -290,6 +301,9 @@ export default defineComponent({
 }
 .marsbot-square.filled.cube-white.cube-black {
   background: #7b79e0;
+}
+.marsbot-square.filled.cube-credit {
+  background: #d4a017;
 }
 .marsbot-action-icon {
   width: 19px;
