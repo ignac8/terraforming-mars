@@ -13,7 +13,7 @@ import {BotRules} from './BotRules';
 import {BotThoughts} from './BotThoughts';
 import {BotTurn} from './BotTurn';
 import {BotWords} from './BotWords';
-import {RustBot} from './RustBot';
+import {Question, RustBot} from './RustBot';
 import {Thinking} from './Thinking';
 import cards from './cards.json';
 import {endTurnAnswer, fallbackAnswer, passAnswer} from './fallbackAnswer';
@@ -95,6 +95,16 @@ export class BotRunner {
   private readonly stuck = {thinking: {count: 0, until: 0}, quick: {count: 0, until: 0}};
 
   constructor(public thinking = new Thinking(process.env.BOT_THINKING ?? ''), public rustBot: Pick<RustBot, 'answer'> = new RustBot(thinking.threads)) {}
+
+  /** How many questions the Rust bot has now. */
+  private questions = 0;
+  /** Called whenever a bot begins to think, so that whatever is less important makes way. */
+  public onThinking: () => void = () => {};
+
+  /** Whether a bot of a running game thinks right now. */
+  public get isThinking(): boolean {
+    return this.questions > 0;
+  }
 
   /** Runs `f` once after `ms`. Specs replace it. */
   public schedule = (f: () => Promise<void>, ms: number): void => void setTimeout(f, ms).unref();
@@ -194,7 +204,7 @@ export class BotRunner {
         const ms = way === 'without thinking' ? 0 : Math.max(0, end - performance.now());
         // Only the first attempt has to say why, so that nothing that goes wrong with it can cost the answer
         const why = way === 'rust' ? ' why=1' : '';
-        const reply = await this.rustBot.answer({text: how + why + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
+        const reply = await this.ask({text: how + why + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
         stuck.count = 0;
         const lines = reply.split('\n');
         const thought = lines.findIndex((line) => line.startsWith('thought '));
@@ -240,6 +250,16 @@ export class BotRunner {
       }
     }
     return false;
+  }
+
+  private async ask(question: Question): Promise<string> {
+    this.questions++;
+    this.onThinking();
+    try {
+      return await this.rustBot.answer(question);
+    } finally {
+      this.questions--;
+    }
   }
 
   /** Gives the answer to the game, which keeps the thought in its next save. */
