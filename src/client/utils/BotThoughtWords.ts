@@ -1,5 +1,6 @@
 import {translateMessage, translateText} from '@/client/directives/i18n';
 import {latestLoggedGeneration} from '@/client/utils/generationLog';
+import {HonestChance} from '@/client/utils/HonestChance';
 import {gameLocaleToIntlLocale} from '@/client/utils/LocaleUtils';
 import {getPlayerName} from '@/client/utils/modelUtils';
 import {getPreferences} from '@/client/utils/PreferencesManager';
@@ -86,26 +87,28 @@ export class BotThoughtWords {
   }
 
   /** The moves, the bot's own first. */
-  public rows({moves}: BotThought): Array<ThoughtRow> {
+  public rows({moves, bot}: BotThought): Array<ThoughtRow> {
+    const honest = this.honest(bot);
     return moves.map((move) => {
       if (move.odds === undefined) {
         return {move: this.move(move)};
       }
       const [win, points, place, games] = move.odds;
-      return {move: this.move(move), win: this.numbers.format(win) + '%', points: this.numbers.format(points), place: this.numbers.format(place), games: String(games)};
+      return {move: this.move(move), win: this.numbers.format(honest?.of(win) ?? win) + '%', points: this.numbers.format(points), place: this.numbers.format(place), games: String(games)};
     });
   }
 
   /** Why it was this move, as far as the numbers tell. */
-  public reasons({moves, apart, card}: BotThought): Array<string> {
+  public reasons({moves, apart, card, bot}: BotThought): Array<string> {
     const [first, second] = moves;
     const reasons: Array<string> = [];
     if (second?.odds !== undefined) {
-      const [, , , , ahead, error] = second.odds;
+      const [win, , , , ahead, error] = second.odds;
+      const stretch = this.honest(bot)?.stretch(first.odds?.[0] ?? win, win) ?? 1;
       if (ahead === 0 && error === 0) {
         reasons.push(translateText('The closest other move came out the same, so the numbers give no reason for one of them.'));
       } else {
-        reasons.push(say('Lead over the closest other move: ${0} ± ${1} percentage points.', [this.numbers.format(ahead), this.numbers.format(error)]) + ' ' +
+        reasons.push(say('Lead over the closest other move: ${0} ± ${1} percentage points.', [this.numbers.format(ahead * stretch), this.numbers.format(error * stretch)]) + ' ' +
           translateText(ahead > CLEAR * error ? 'That is more than luck.' : ahead >= 0 ? 'That could be luck.' :
             'So the other one looked better, but too uncertain to count.'));
         const facts = BOT_FACTS.filter((fact) => apart?.[fact] !== undefined);
@@ -125,6 +128,19 @@ export class BotThoughtWords {
 
   private changed<T extends string>(names: ReadonlyArray<T>, words: Record<T, string>, values: Partial<Record<T, number>>): string {
     return names.map((name) => say(words[name], [this.changes.format(values[name] ?? 0)])).join('; ');
+  }
+
+  /** The stored thought keeps the chance as the bot told it. Only what people read is corrected. */
+  private honest(bot: number | undefined): HonestChance | undefined {
+    const {players, game} = this.view;
+    return HonestChance.for(bot, players.length, game.gameOptions.botLevels?.map(({level}) => level) ?? []);
+  }
+
+  /** What the chance to win means. */
+  public chance({bot}: BotThought): string {
+    return translateText(this.honest(bot) === undefined ?
+      'The chance to win is counted from the lead at the end of these games: no lead counts as 50%, 8 points ahead as 73%, 8 points behind as 27%.' :
+      'The chance to win comes from the lead at the end of these games and is corrected by how often such computer players really won against each other in test games. Points and place are not corrected, so they look a little too good.');
   }
 
   /** The question that the bot answered, unless its move says that already. */
@@ -182,8 +198,8 @@ export class BotThoughtWords {
 
   /** All thoughts of the game as text, one paragraph for each. The numbers of the moves are those of the list. */
   public wholeGame(moves: ReadonlyArray<ReplayMove>): string {
-    const areImagined = moves.some(({thoughts}) => thoughts?.some(({thought}) => thought.games > 0));
-    const paragraphs = areImagined ? [BotThoughtWords.notes().join('\n')] : [];
+    const imagined = moves.flatMap(({thoughts}) => thoughts ?? []).filter(({thought}) => thought.games > 0);
+    const paragraphs = imagined.length > 0 ? [this.notes(imagined[imagined.length - 1].thought).join('\n')] : [];
     const messages: Array<LogMessage> = [];
     moves.forEach(({thoughts, undone, messages: more}, i) => {
       for (const {color, thought} of thoughts ?? []) {
@@ -210,11 +226,11 @@ export class BotThoughtWords {
   }
 
   /** What the numbers mean. */
-  public static notes(): ReadonlyArray<string> {
+  private notes(thought: BotThought): ReadonlyArray<string> {
     return [
-      'Before a move the computer player plays the rest of the game many times in its head. It does not know the hidden cards, so it deals them anew each time.',
-      'The chance to win is counted from the lead at the end of these games: no lead counts as 50%, 8 points ahead as 73%, 8 points behind as 27%.',
-      'The first move is the one that it made. The others are measured on the imagined games that they have in common with it.',
-    ].map(translateText);
+      translateText('Before a move the computer player plays the rest of the game many times in its head. It does not know the hidden cards, so it deals them anew each time.'),
+      this.chance(thought),
+      translateText('The first move is the one that it made. The others are measured on the imagined games that they have in common with it.'),
+    ];
   }
 }

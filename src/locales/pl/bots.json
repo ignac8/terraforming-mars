@@ -85,6 +85,7 @@
   "chance to win ${0}, points ${1}, place ${2}, games ${3}": "szansa na wygraną ${0}, punkty ${1}, miejsce ${2}, gry ${3}",
   "Before a move the computer player plays the rest of the game many times in its head. It does not know the hidden cards, so it deals them anew each time.": "Przed ruchem gracz komputerowy wiele razy rozgrywa w pamięci resztę gry. Nie zna ukrytych kart, więc za każdym razem rozdaje je na nowo.",
   "The chance to win is counted from the lead at the end of these games: no lead counts as 50%, 8 points ahead as 73%, 8 points behind as 27%.": "Szansa na wygraną wynika z przewagi na końcu tych gier: brak przewagi to 50%, 8 punktów przewagi to 73%, 8 punktów straty to 27%.",
+  "The chance to win comes from the lead at the end of these games and is corrected by how often such computer players really won against each other in test games. Points and place are not corrected, so they look a little too good.": "Szansa na wygraną wynika z przewagi na końcu tych gier i jest poprawiona o to, jak często tacy gracze komputerowi naprawdę wygrywali ze sobą w grach testowych. Punkty i miejsce nie są poprawione, więc wyglądają trochę zbyt dobrze.",
   "The first move is the one that it made. The others are measured on the imagined games that they have in common with it.": "Pierwszy ruch na liście to ruch wykonany przez gracza komputerowego. Pozostałe są mierzone na wyobrażonych grach, które mają z nim wspólne.",
   "Bad move?": "Zły ruch?",
   "What would have been better?": "Co byłoby lepsze?",

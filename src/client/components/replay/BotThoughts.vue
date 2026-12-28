@@ -13,7 +13,7 @@
         <thead>
           <tr>
             <th v-i18n>Move</th>
-            <th v-i18n>Chance to win</th>
+            <th v-i18n :title="words.chance(thought)">Chance to win</th>
             <th v-i18n>Points</th>
             <th v-i18n>Place</th>
             <th v-i18n>Games</th>

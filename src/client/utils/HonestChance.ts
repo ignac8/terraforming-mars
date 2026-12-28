@@ -1,0 +1,41 @@
+import {BotLevel} from '@/common/bot/BotLevel';
+
+/**
+ * How far the chance that a bot tells is off: the step and the slope of a curve, by the number of the bot (`BotThought.bot`), its level and the number of players.
+ *
+ * Bots deal their opponents worse cards than these really hold, so they tell more than they win. Each curve comes from whole games of the same bot
+ * at the same level in all seats and was checked on games that had no part in it. Another bot, or a level that thinks more or less, needs new ones.
+ */
+const CURVES: Partial<Record<number, Partial<Record<BotLevel, Partial<Record<number, readonly [step: number, slope: number]>>>>>> = {
+  2: {
+    5: {2: [0.53, 1.34]},
+    7: {2: [0.79, 1.45]},
+  },
+};
+
+/** The part of games that a bot really wins where it tells a chance. */
+export class HonestChance {
+  private constructor(private readonly step: number, private readonly slope: number) {}
+
+  /** `undefined` if nobody has measured it for these games. `levels` are those of all bots at the table: with different ones nothing is known. */
+  public static for(bot: number | undefined, players: number, levels: ReadonlyArray<BotLevel>): HonestChance | undefined {
+    const [level, ...others] = new Set(levels);
+    const curve = level === undefined || others.length > 0 ? undefined : CURVES[bot ?? 1]?.[level]?.[players];
+    return curve && new HonestChance(...curve);
+  }
+
+  /** Both chances are in percent. */
+  public of(told: number): number {
+    const odds = this.slope * Math.log(told / (100 - told)) - this.step;
+    return 100 / (1 + Math.exp(-odds));
+  }
+
+  /** How much a difference between two chances grows or shrinks. */
+  public stretch(one: number, other: number): number {
+    if (one !== other) {
+      return (this.of(one) - this.of(other)) / (one - other);
+    }
+    const honest = this.of(one);
+    return one <= 0 || one >= 100 ? 1 : this.slope * honest * (100 - honest) / (one * (100 - one));
+  }
+}
