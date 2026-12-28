@@ -10,7 +10,7 @@ describe('GameSetupDetail', () => {
     const wrapper = shallowMount(GameSetupDetail, {
       ...globalConfig,
       props: {
-        playerNumber: 2,
+        gameMode: 'multiplayer',
         gameOptions: fakeGameOptionsModel(),
         lastSoloGeneration: 14,
       },
@@ -26,7 +26,7 @@ describe('GameSetupDetail', () => {
       const wrapper = shallowMount(GameSetupDetail, {
         ...globalConfig,
         props: {
-          playerNumber: 2,
+          gameMode: 'multiplayer',
           gameOptions: fakeGameOptionsModel({cardRebalance: run.cardRebalance}),
           lastSoloGeneration: 14,
         },
@@ -39,7 +39,7 @@ describe('GameSetupDetail', () => {
   it('shows how many computer players there are and how well they play', () => {
     const wrapper = shallowMount(GameSetupDetail, {
       ...globalConfig,
-      props: {playerNumber: 3, gameOptions: fakeGameOptionsModel({bots: 2, botLevel: 4}), lastSoloGeneration: 14},
+      props: {gameMode: 'multiplayer', gameOptions: fakeGameOptionsModel({bots: 2, botLevel: 4}), lastSoloGeneration: 14},
     });
     expect(wrapper.find('[data-test=bot-level]').text()).eq(BOT_LEVELS[3].name);
   });

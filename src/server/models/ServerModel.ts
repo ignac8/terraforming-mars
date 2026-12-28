@@ -105,6 +105,7 @@ export class Server {
       // Like a player link, the judge link belongs to whoever opens it first.
       judgeId: game.judgeId,
       gameOptions: this.getGameOptionsAsModel(game),
+      mode: game.gameMode,
       lastSoloGeneration: game.lastSoloGeneration(),
       expectedPurgeTimeMs: game.expectedPurgeTimeMs(),
     };
@@ -140,6 +141,7 @@ export class Server {
       gameOptions: this.getGameOptionsAsModel(game),
       generation: game.getGeneration(),
       globalsPerGeneration: game.gameIsOver() ? game.globalsPerGeneration : [],
+      mode: game.gameMode,
       isSoloModeWin: game.isSoloModeWin(),
       isTerraformed: game.marsIsTerraformed(),
       lastSoloGeneration: game.lastSoloGeneration(),
@@ -383,7 +385,7 @@ export class Server {
       heat: player.heat,
       heatProduction: player.production.heat,
       // A finished game rewinds on a player's id alone when there are no seat passwords to check, and a solo seat never has one.
-      id: game.phase === Phase.END && (viewer === 'self' || !game.isSoloMode()) ? player.id : undefined,
+      id: game.phase === Phase.END && (viewer === 'self' || game.gameMode !== 'solo') ? player.id : undefined,
       influence: game.turmoil?.getInfluence(player) ?? 0,
       isActive: player.id === game.activePlayer.id,
       lastCardPlayed: player.lastCardPlayed,
@@ -457,7 +459,7 @@ export class Server {
     case 'all':
       return true;
     case 'yours':
-      return viewer === 'self' || game.isSoloMode();
+      return viewer === 'self' || game.gameMode === 'solo';
     case 'none':
       return false;
     }

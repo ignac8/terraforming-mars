@@ -128,7 +128,7 @@ describe('judge passwords', () => {
     const solo = TestPlayer.GREEN.newPlayer();
     game = Game.newInstance('gsolo', [solo], solo.id, 'solospectator', {judgeLink: true});
     await scaffolding.ctx.gameLoader.add(game);
-    expect(game.isSoloMode()).is.true;
+    expect(game.gameMode).eq('solo');
     await getJudge('');
 
     await expectUnauthorized('');

@@ -123,7 +123,7 @@ export abstract class Handler implements IHandler {
     }
     // A solo game has no other seat to protect, and a finished game has no moves
     // left to make -- both stay readable without a password.
-    if (game.isSoloMode() || game.phase === Phase.END) {
+    if (game.gameMode === 'solo' || game.phase === Phase.END) {
       return;
     }
     // The operator's serverId link is a master key, as it is elsewhere.

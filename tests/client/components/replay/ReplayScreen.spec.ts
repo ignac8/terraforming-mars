@@ -25,6 +25,7 @@ import {PreferencesManager} from '@/client/utils/PreferencesManager';
 import {LogMessage} from '@/common/logs/LogMessage';
 import {Message} from '@/common/logs/Message';
 import {PlayerInputModel} from '@/common/models/PlayerInputModel';
+import {GameMode} from '@/common/game/GameMode';
 import {useFakeLocalStorage} from '../FakeLocalStorage';
 import {REAL_TIME_MAX_MS, REAL_TIME_MIN_MS} from '@/client/utils/replayAutoplay';
 
@@ -1153,11 +1154,11 @@ describe('ReplayScreen', () => {
       // A running game's model leaves the players' ids out.
       const red = () => fakePublicPlayerModel({color: 'red', id: undefined, name: 'red'});
 
-      function voteView(gameOptions: Parameters<typeof fakeGameOptionsModel>[0] = {undoOption: true}, players = 2): PlayerViewModel {
+      function voteView(gameOptions: Parameters<typeof fakeGameOptionsModel>[0] = {undoOption: true}, mode: GameMode = 'multiplayer'): PlayerViewModel {
         return playedView({
           waitingFor,
-          players: [fakePublicPlayerModel({color: 'blue', id: undefined}), red()].slice(0, players),
-          game: fakeGameModel({gameAge: 3, gameOptions: fakeGameOptionsModel(gameOptions)}),
+          players: [fakePublicPlayerModel({color: 'blue', id: undefined}), red()].slice(0, mode === 'solo' ? 1 : 2),
+          game: fakeGameModel({mode, gameAge: 3, gameOptions: fakeGameOptionsModel(gameOptions)}),
         });
       }
 
@@ -1177,15 +1178,16 @@ describe('ReplayScreen', () => {
       });
 
       it('shows the vote banner to the players of a table with Player undo, and to no one else', async () => {
-        for (const [gameOptions, players, shown] of [
-          [{undoOption: true}, 2, true],
-          [{undoOption: false}, 2, false],
-          [{undoOption: true, judgeUndo: true}, 2, true],
-          [{undoOption: false, judgeUndo: true}, 2, false],
-          [{undoOption: true}, 1, false],
+        for (const [gameOptions, mode, shown] of [
+          [{undoOption: true}, 'multiplayer', true],
+          [{undoOption: false}, 'multiplayer', false],
+          [{undoOption: true, judgeUndo: true}, 'multiplayer', true],
+          [{undoOption: false, judgeUndo: true}, 'multiplayer', false],
+          [{undoOption: true}, 'solo', false],
+          [{undoOption: true}, 'automa', false],
         ] as const) {
-          const wrapper = mountVote(false, voteView(gameOptions, players));
-          expect(wrapper.findComponent(RewindVoteBanner).exists(), JSON.stringify([gameOptions, players])).equals(shown);
+          const wrapper = mountVote(false, voteView(gameOptions, mode));
+          expect(wrapper.findComponent(RewindVoteBanner).exists(), JSON.stringify([gameOptions, mode])).equals(shown);
           wrapper.unmount();
         }
       });
@@ -1199,7 +1201,7 @@ describe('ReplayScreen', () => {
       });
 
       it('gives the banner the players, the rewind count and the password of the page', async () => {
-        const wrapper = mountVote(false, {...voteView(), password: '0123456789ab', game: fakeGameModel({rewindCount: 3, gameOptions: fakeGameOptionsModel({undoOption: true})})});
+        const wrapper = mountVote(false, {...voteView(), password: '0123456789ab', game: fakeGameModel({mode: 'multiplayer', rewindCount: 3, gameOptions: fakeGameOptionsModel({undoOption: true})})});
         const banner = wrapper.findComponent(RewindVoteBanner);
         expect(banner.props('participantId')).to.equal(playerId);
         expect(banner.props('rewindCount')).to.equal(3);
@@ -1260,7 +1262,7 @@ describe('ReplayScreen', () => {
           const read = moveRequests().length;
           const next = voteView();
           // A freeze changes the undo count too.
-          next.game = fakeGameModel({gameAge: 3, undoCount: 1, rewindCount: rewound ? 1 : 0, gameOptions: fakeGameOptionsModel({undoOption: true})});
+          next.game = fakeGameModel({mode: 'multiplayer', gameAge: 3, undoCount: 1, rewindCount: rewound ? 1 : 0, gameOptions: fakeGameOptionsModel({undoOption: true})});
           await wrapper.setProps({liveView: next});
           await flushPromises();
           expect(panel(wrapper).props('index'), String(rewound)).equals(rewound ? undefined : 1);

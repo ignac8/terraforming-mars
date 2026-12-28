@@ -29,7 +29,7 @@ function judgeModel(privatesList: Array<JudgePlayerModel>): JudgeModel {
   const red = fakePublicPlayerModel({color: 'red', name: 'Alice'});
   const blue = fakePublicPlayerModel({color: 'blue', name: 'Bob'});
   return {
-    game: fakeGameModel(),
+    game: fakeGameModel({mode: 'multiplayer'}),
     players: [red, blue],
     id: 'j-judge-id',
     color: 'neutral',

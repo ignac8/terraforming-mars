@@ -58,6 +58,7 @@ describe('ApiGame', () => {
         'expectedPurgeTimeMs': -1,
         'id': 'game-valid-id',
         'lastSoloGeneration': 14,
+        'mode': 'solo',
         'name': 'game-name',
         'phase': 'research',
         'players': [
