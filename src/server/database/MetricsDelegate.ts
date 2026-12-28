@@ -7,6 +7,7 @@ import {SerializedGame} from '../SerializedGame';
 import {Session, SessionId} from '../auth/Session';
 import {TableStatePatch} from '../rewind/tableState';
 import {MarkedPosition} from '../replay/MarkedPosition';
+import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 // Operation names that get routed to `maintenanceLatency` instead of `operationLatency`. These are
@@ -174,6 +175,18 @@ export class MetricsDelegate implements IDatabase {
 
   getMarkedPosition(key: MoveMarkKey): Promise<MarkedPosition | undefined> {
     return withDatabaseMetrics('getMarkedPosition', () => this.delegate.getMarkedPosition(key));
+  }
+
+  saveMoveAnalysis(analysis: StoredAnalysis): Promise<void> {
+    return withDatabaseMetrics('saveMoveAnalysis', () => this.delegate.saveMoveAnalysis(analysis));
+  }
+
+  getMoveAnalyses(gameId: GameId): Promise<Array<StoredAnalysis>> {
+    return withDatabaseMetrics('getMoveAnalyses', () => this.delegate.getMoveAnalyses(gameId));
+  }
+
+  deleteMoveAnalyses(gameId: GameId): Promise<void> {
+    return withDatabaseMetrics('deleteMoveAnalyses', () => this.delegate.deleteMoveAnalyses(gameId));
   }
 
   getMarksWithoutPosition(): Promise<Array<MoveMark>> {

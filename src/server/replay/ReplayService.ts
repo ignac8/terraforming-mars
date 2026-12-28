@@ -72,6 +72,8 @@ export function forgetReplay(gameId: GameId): void {
       sandboxes.delete(key);
     }
   }
+  // What was said about its moves goes too. Nothing depends on it
+  Database.getInstance().deleteMoveAnalyses(gameId).catch((e) => console.warn(`replay: unable to delete the analyses of ${gameId}`, e));
 }
 
 function remember(gameId: GameId, entry: CachedGame): void {
@@ -327,10 +329,15 @@ export async function historySaveIds(game: IGame, options: {undone?: boolean} = 
   return all.status === 'available' ? all.moves.map((move) => move.saveId) : undefined;
 }
 
+/** Every move of the game with everything known about it. Undefined unless the game has ended and its replay is still there. */
+export async function finishedMoves(game: IGame): Promise<ReadonlyArray<ReplayMove> | undefined> {
+  const all = await allMoves(game);
+  return all.status === 'available' && all.finished ? all.moves : undefined;
+}
+
 /** The move from the state of save `saveId`, with everything known about it. Undefined unless the game has ended and its replay still shows the move. */
 export async function finishedMove(game: IGame, saveId: number): Promise<ReplayMove | undefined> {
-  const all = await allMoves(game);
-  return all.status === 'available' && all.finished ? all.moves.find((move) => move.saveId === saveId) : undefined;
+  return (await finishedMoves(game))?.find((move) => move.saveId === saveId);
 }
 
 /**

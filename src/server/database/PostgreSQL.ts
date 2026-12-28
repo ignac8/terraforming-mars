@@ -18,12 +18,13 @@ import {compressToBrotli, decompressFromBrotli} from './compression';
 import {tx} from '@/server/database/tx';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
 import {MarkedPosition} from '../replay/MarkedPosition';
+import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 
 type StoredSerializedGame = Omit<SerializedGame, 'gameOptions' | 'gameLog'> & {logLength: number};
 
-export const POSTGRESQL_TABLES = ['game', 'games', 'game_results', 'participants', 'completed_game', 'session', 'move_mark'] as const;
+export const POSTGRESQL_TABLES = ['game', 'games', 'game_results', 'participants', 'completed_game', 'session', 'move_mark', 'move_analysis'] as const;
 
 const POSTGRES_TRIM_COUNT = stringToNumber(process.env.POSTGRES_TRIM_COUNT, 0);
 const DB_COMPRESS_ON_WRITE = stringToBoolean(process.env.DB_COMPRESS_ON_WRITE, false);
@@ -162,6 +163,14 @@ export class PostgreSQL implements IDatabase {
       mark text NOT NULL,
       position bytea,
       PRIMARY KEY (game_id, save_id, thought_index, viewer));
+
+    /* What the computer player would have done instead of moves of people. Only a cache. */
+    CREATE TABLE IF NOT EXISTS move_analysis(
+      game_id varchar NOT NULL,
+      save_id integer NOT NULL,
+      color varchar NOT NULL,
+      analysis text NOT NULL,
+      PRIMARY KEY (game_id, save_id, color));
 
     CREATE INDEX IF NOT EXISTS games_i1 on games(save_id);
     CREATE INDEX IF NOT EXISTS games_i2 on games(created_time);
@@ -390,6 +399,7 @@ export class PostgreSQL implements IDatabase {
       const maxSaveId = await this.getMaxSaveId(gameId);
       await this.pool.query('DELETE FROM games WHERE game_id = $1 AND save_id < $2 AND save_id > 0', [gameId, maxSaveId]);
       await this.pool.query('DELETE FROM completed_game where game_id = $1', [gameId]);
+      await this.deleteMoveAnalyses(gameId);
     });
   }
 
@@ -672,6 +682,22 @@ export class PostgreSQL implements IDatabase {
   public async getMarksWithoutPosition(): Promise<Array<MoveMark>> {
     const res = await this.pool.query('SELECT mark FROM move_mark WHERE position IS NULL');
     return res.rows.map((row) => JSON.parse(row.mark));
+  }
+
+  public async saveMoveAnalysis(analysis: StoredAnalysis): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO move_analysis (game_id, save_id, color, analysis) VALUES ($1, $2, $3, $4)
+      ON CONFLICT (game_id, save_id, color) DO UPDATE SET analysis = $4`,
+      [analysis.gameId, analysis.saveId, analysis.color, JSON.stringify(analysis)]);
+  }
+
+  public async getMoveAnalyses(gameId: GameId): Promise<Array<StoredAnalysis>> {
+    const res = await this.pool.query('SELECT analysis FROM move_analysis WHERE game_id = $1', [gameId]);
+    return res.rows.map((row) => JSON.parse(row.analysis));
+  }
+
+  public async deleteMoveAnalyses(gameId: GameId): Promise<void> {
+    await this.pool.query('DELETE FROM move_analysis WHERE game_id = $1', [gameId]);
   }
 
   public async createSession(session: Session): Promise<void> {
