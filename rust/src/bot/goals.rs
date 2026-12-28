@@ -8,7 +8,7 @@ use super::math::exp;
 use super::touch::{self, Touch};
 use super::view::{TileKind, View};
 use super::worth::SPECIAL;
-use crate::data::{PROJECTS, TAGS_IN_GAME};
+use crate::data::{CORPORATIONS, TAGS_IN_GAME};
 use crate::def::*;
 use crate::rules::{GOALS, around};
 use crate::state::*;
@@ -103,8 +103,8 @@ pub struct Goals {
     last: bool,
 }
 
-/// Places in `Notes::known`: cards, then steps of production and of the rating from -8 to 8, then tiles of three kinds.
-const OF_PRODUCTION: usize = PROJECTS;
+/// Places in `Notes::known`: project cards and preludes, then steps of production and of the rating from -8 to 8, then tiles of three kinds.
+const OF_PRODUCTION: usize = CORPORATIONS;
 const STEPS: usize = 17;
 const OF_RATING: usize = OF_PRODUCTION + 6 * STEPS;
 const OF_TILES: usize = OF_RATING + STEPS;
