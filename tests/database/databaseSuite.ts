@@ -14,6 +14,7 @@ import {SelectInitialCards} from '../../src/server/inputs/SelectInitialCards';
 import {AuthUser} from '@/server/server/auth/AuthUser';
 import {IGame} from '../../src/server/IGame';
 import {TableStatePatch} from '../../src/server/rewind/tableState';
+import {MoveMark} from '@/server/replay/MoveMark';
 import {SerializedGame} from '../../src/server/SerializedGame';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
 
@@ -605,6 +606,25 @@ export function describeDatabaseSuite<T extends ITestDatabase>(dtor: DatabaseTes
         expect(await db.getSessions()).has.length(1);
       });
     }
+
+    it('keeps one mark of a move for each viewer', async () => {
+      const mark: MoveMark = {
+        gameId: 'g1', saveId: 7, index: 0, viewer: 'a', color: 'red', at: 1, text: 'Zażółć "gęślą" <b>', thought: {ended: 'time', games: 1, tried: 1, moves: [{kind: 'pass'}]},
+      };
+      const others: ReadonlyArray<MoveMark> = [{...mark, viewer: 'b'}, {...mark, saveId: 8}, {...mark, index: 1}];
+      const elsewhere: MoveMark = {...mark, gameId: 'g2'};
+      for (const one of [mark, ...others, elsewhere]) {
+        await db.saveMoveMark(one);
+      }
+      await db.saveMoveMark({...mark, text: 'again'});
+
+      expect(await db.getMoveMarks('g1')).has.deep.members([{...mark, text: 'again'}, ...others]);
+      expect(await db.getMoveMarks()).has.deep.members([{...mark, text: 'again'}, ...others, elsewhere]);
+
+      await db.deleteMoveMark(mark);
+      await db.deleteMoveMark({...mark, gameId: 'g3'});
+      expect(await db.getMoveMarks()).has.deep.members([...others, elsewhere]);
+    });
 
     it('stats', async () => {
       const result = await db.stats();

@@ -4,6 +4,7 @@ import {GameId, ParticipantId} from '../../common/Types';
 import {SerializedGame} from '../SerializedGame';
 import {Session, SessionId} from '../auth/Session';
 import {TableStatePatch} from '../rewind/tableState';
+import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 export type GameIdLedger = {gameId: GameId, participantIds: Array<ParticipantId>}
 
@@ -151,6 +152,13 @@ export interface IDatabase {
 
     storeParticipants(entry: GameIdLedger): Promise<void>;
     getParticipants(): Promise<Array<GameIdLedger>>;
+
+    /** Stores the mark, in place of an earlier one with the same key. Marks outlive the saves of their game. */
+    saveMoveMark(mark: MoveMark): Promise<void>;
+    /** Does nothing if there is no such mark. */
+    deleteMoveMark(key: MoveMarkKey): Promise<void>;
+    /** The marks of one game, or of all games. */
+    getMoveMarks(gameId?: GameId): Promise<Array<MoveMark>>;
 
     createSession(session: Session): Promise<void>;
     deleteSession(sessionId: SessionId): Promise<void>;

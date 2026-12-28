@@ -6,6 +6,7 @@
         <span v-if="words.question(thought) !== undefined">{{ words.question(thought) }}</span>
       </div>
       <div class="bot-thought-made">{{ words.move(thought.moves[0]) }}</div>
+      <MarkMove v-if="marks !== undefined" :key="saveId" :marks="marks" :saveId="saveId" :index="i" :thought="thought" :words="words" />
       <p v-for="(reason, j) in words.reasons(thought)" :key="j">{{ reason }}</p>
       <p>{{ words.effort(thought) }}</p>
       <table v-if="thought.moves[0].odds !== undefined">
@@ -34,8 +35,10 @@
 
 <script setup lang="ts">
 import {computed} from 'vue';
+import MarkMove from '@/client/components/replay/MarkMove.vue';
 import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
 import {getPlayerName} from '@/client/utils/modelUtils';
+import {MoveMarks} from '@/client/utils/MoveMarks';
 import {ViewModel} from '@/common/models/PlayerModel';
 import {ReplayThought} from '@/common/replay/ReplayModel';
 import {playerColorClass} from '@/common/utils/utils';
@@ -44,6 +47,10 @@ import {playerColorClass} from '@/common/utils/utils';
 const props = defineProps<{
   thoughts: ReadonlyArray<ReplayThought>,
   viewModel: ViewModel,
+  /** The save of the move. */
+  saveId: number,
+  /** The marks of bad moves in this replay. Without them the viewer can't mark any. */
+  marks?: MoveMarks,
 }>();
 
 const words = computed(() => new BotThoughtWords(props.viewModel));
