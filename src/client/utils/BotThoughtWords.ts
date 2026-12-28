@@ -7,7 +7,7 @@ import {getPreferences} from '@/client/utils/PreferencesManager';
 import {spacesById} from '@/client/utils/spacesById';
 import {BotLevel} from '@/common/bot/BotLevel';
 import {BOT_FACTS, BotFact, BotMove, BotPart, BotThought} from '@/common/bot/BotThought';
-import {MoveAnalysis} from '@/common/bot/MoveAnalysis';
+import {MoveAnalysis, WholeGameSummary} from '@/common/bot/MoveAnalysis';
 import {CardName} from '@/common/cards/CardName';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {Payment} from '@/common/inputs/Payment';
@@ -157,20 +157,47 @@ export class BotThoughtWords {
       say('About equal. The computer player leaned towards this, but cannot tell which move is better: ${0}.', [other]);
   }
 
-  /** How far the first move is ahead of the second, and what it changes. Undefined when there is nothing to tell. */
-  public difference({moves, apart, bot}: BotThought): string | undefined {
-    const [first, second] = moves;
-    if (first.odds === undefined || second?.odds === undefined) {
+  /** How far the computer player has come with the moves of a game. */
+  public progress({seen, moves}: WholeGameSummary): string {
+    return say('Looked at ${0} of ${1} moves. This takes many minutes and goes on when you leave the page.', [String(seen), String(moves)]);
+  }
+
+  public verdicts({verdicts, unread}: WholeGameSummary): string {
+    const counts = say('The same: ${0}. About equal: ${1}. Clearly something else: ${2}.', [verdicts.same, verdicts.equal, verdicts.better].map(String));
+    return unread === 0 ? counts : counts + ' ' + say('Moves that it cannot judge: ${0}.', [String(unread)]);
+  }
+
+  /** What the computer player would have done instead of a move, which has this number in the replay. */
+  public instead(number: number, {played, thought}: MoveAnalysis): string {
+    const [own, other] = [thought.moves[played], thought.moves[1 - played]].map((move) => this.move(move));
+    const words = say('Move ${0}: ${1} instead of ${2}.', [String(number), other, own]);
+    const lead = this.lead(thought);
+    return lead === undefined ? words : words + ' ' + say('Lead: ${0} ± ${1} percentage points.', lead);
+  }
+
+  /** The lead of the first move over the second and its standard error, where it is known what a chance means. */
+  private lead({moves, bot}: BotThought): [string, string] | undefined {
+    const honest = this.honest(bot);
+    const [win, , , , ahead, error] = moves[1]?.odds ?? [];
+    if (honest === undefined || win === undefined || ahead === undefined || error === undefined) {
       return undefined;
     }
-    const [win, , , , ahead, error] = second.odds;
-    const honest = this.honest(bot);
-    const stretch = honest?.stretch(first.odds[0], win) ?? 1;
+    const stretch = honest.stretch(moves[0].odds?.[0] ?? win, win);
+    return [this.numbers.format(ahead * stretch), this.numbers.format(error * stretch)];
+  }
+
+  /** How far the first move is ahead of the second, and what it changes. Undefined when there is nothing to tell. */
+  public difference(thought: BotThought): string | undefined {
+    const {moves, apart} = thought;
+    const ahead = moves[1]?.odds?.[4];
+    if (ahead === undefined) {
+      return undefined;
+    }
+    const lead = this.lead(thought);
     const facts = BOT_FACTS.filter((fact) => apart?.[fact] !== undefined);
     const parts = [
-      ...(honest === undefined ? [] :
-        [say('Lead of the first move over the second: ${0} ± ${1} percentage points.', [this.numbers.format(ahead * stretch), this.numbers.format(error * stretch)]),
-          ...(ahead < 0 ? [translateText('So the other one looked better, but too uncertain to count.')] : [])]),
+      ...(lead === undefined ? [] : [say('Lead of the first move over the second: ${0} ± ${1} percentage points.', lead)]),
+      ...(lead === undefined || ahead >= 0 ? [] : [translateText('So the other one looked better, but too uncertain to count.')]),
       ...(facts.length === 0 ? [] : [say('What the first move changes: ${0}.', [this.changed(facts, FACTS, apart ?? {})])]),
     ];
     return parts.length === 0 ? undefined : parts.join(' ');
