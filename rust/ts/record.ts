@@ -5,6 +5,7 @@
 // `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas that costs 6 M€.
 // `promo`: the part of the games with promo cards, all of them or none if it is left out. `only`: "promo" stands for all these cards.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
+// `corporations`: at least five names of printed ones: all others are banned.
 // `keep`: a file for the recording of the last game that differs.
 // `only`: "coded" stands for all cards with effects that are code.
 //
@@ -54,7 +55,7 @@ import coded from './code.json';
 import {PlayerInput} from '@/server/PlayerInput';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, promo?: number, keep?: string};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, promo?: number, corporations?: string, keep?: string};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -696,7 +697,10 @@ function play(number: number) {
   // Any number of corporations that there are enough of, with some of them banned
   const corporations = deck.getCorporationCards().map((card) => card.name);
   const printed = (names.slice(PROJECTS, PROJECTS + PRINTED_CORPORATIONS) as Array<CardName>).filter((name) => corporations.includes(name));
-  if (!tournament && dice.chance(0.2)) {
+  const chosen = list(settings.corporations);
+  if (!tournament && chosen.length > 0) {
+    options.bannedCards.push(...printed.filter((name) => !chosen.includes(name)));
+  } else if (!tournament && dice.chance(0.2)) {
     options.bannedCards.push(...dice.some(printed, 1 + dice.below(printed.length - count)));
   } else if (!tournament && promo && dice.chance(0.6)) {
     options.bannedCards.push(...printed.filter((name) => !(name in PROMO_CARD_MANIFEST.corporationCards)));

@@ -103,6 +103,7 @@ fn corporations_each(count: u8) -> String {
 
 const ENDED: &str = "flow: the game ends";
 const INSURED: &str = "flow: Mons Insurance has to pay";
+const INFESTED: &str = "points at the end: cities with too much vermin";
 const PAID_WITH: [&str; 3] = ["paid with plants", "paid with graphene", "paid with asteroids"];
 
 struct Reader {
@@ -222,7 +223,9 @@ impl Reader {
                 }
                 let two = self.two.as_mut().ok_or("no game")?;
                 // While others buy, the real state shows how far they are, and that leads to other cards
-                let same = kind != "again" && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
+                // In the turn of another player only the real state knows what they still do
+                let is_told = g.phase != Phase::Action || g.active as P == p;
+                let same = kind != "again" && is_told && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
                 if !secret && same && self.questions % 50 == 0 {
                     let plan = Plan { work: 100, ..Plan::USUAL };
                     two[1].seats = told.bots;
@@ -449,6 +452,9 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         see("flow: a player waits until another has placed the first tiles".into());
     }
     if after.is_over() {
+        if after.is_infested() {
+            see(INFESTED.into());
+        }
         for p in after.seats() {
             for &(award, _) in &after.awards[..after.awards_count as usize] {
                 let award = after.board().awards[award as usize];
@@ -502,6 +508,7 @@ fn expected() -> Vec<String> {
     all.extend((1..=PRINTED_CORPORATIONS as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
     all.push(INSURED.into());
+    all.push(INFESTED.into());
     all.extend(PAID_WITH.map(String::from));
     all.push("flow: the discarded cards become the deck".into());
     all.push("flow: a draft with fewer cards".into());
