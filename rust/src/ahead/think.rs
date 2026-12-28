@@ -86,10 +86,13 @@ pub struct Plan {
     /// How much the player misjudges cards, and who it is: see `Mind::misjudging`. 0: not at all.
     pub misjudge: f64,
     pub person: u32,
+    /// Answers to try besides, such as the one that a person gave. With 0 `ideas` they are the only ones.
+    pub given: [Option<Answer>; 2],
 }
 
 impl Plan {
-    pub const USUAL: Plan = Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.0, why: false, misjudge: 0.0, person: 0 };
+    pub const USUAL: Plan =
+        Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.0, why: false, misjudge: 0.0, person: 0, given: [None; 2] };
 }
 
 /// Deals that every answer gets before one can be out, or better than the bot's own.
@@ -311,7 +314,13 @@ pub fn think_together(
     let p = sight.seat.p;
     let mut rng = Rng::Mulberry(seed);
     let copy = sight.imagine(&mut rng);
-    let answers = ideas(bot, &copy, p, plan.ideas)?;
+    let mut answers = if plan.ideas == 0 && plan.given[0].is_some() { Vec::new() } else { ideas(bot, &copy, p, plan.ideas)? };
+    for answer in plan.given.into_iter().flatten() {
+        if !answers.contains(&answer) {
+            // Early in the list, because its end is left out when there is little time or work
+            answers.insert(answers.len().min(1), answer);
+        }
+    }
     let tried = answers.iter().map(|&answer| Tried { answer, worth: 0.0, deals: 0, ahead: 0.0, error: 0.0 }).collect();
     let mut thought = Thought { tried, ..Thought::default() };
     if answers.len() < 2 {
