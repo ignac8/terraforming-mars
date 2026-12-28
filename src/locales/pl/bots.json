@@ -113,5 +113,14 @@
   "No more moves of this game can be analysed.": "Nie można przeanalizować więcej ruchów tej gry.",
   "The computer player is still thinking about another move. Ask again when it has finished.": "Gracz komputerowy zastanawia się jeszcze nad innym ruchem. Zapytaj ponownie, gdy skończy.",
   "Computer players in running games need all the time now. Try again later.": "Gracze komputerowi w trwających grach potrzebują teraz całego czasu. Spróbuj ponownie później.",
-  "Many moves are waiting for the computer player. Try again later.": "Wiele ruchów czeka na gracza komputerowego. Spróbuj ponownie później."
+  "Many moves are waiting for the computer player. Try again later.": "Wiele ruchów czeka na gracza komputerowego. Spróbuj ponownie później.",
+  "All moves of a player": "Wszystkie ruchy gracza",
+  "Go through all moves": "Przejdź przez wszystkie ruchy",
+  "The largest differences:": "Największe różnice:",
+  "Looked at ${0} of ${1} moves. This takes many minutes and goes on when you leave the page.": "Sprawdzone ruchy: ${0} z ${1}. To trwa wiele minut i toczy się dalej, gdy opuścisz stronę.",
+  "The same: ${0}. About equal: ${1}. Clearly something else: ${2}.": "To samo: ${0}. Mniej więcej równe: ${1}. Wyraźnie coś innego: ${2}.",
+  "Moves that it cannot judge: ${0}.": "Ruchy, których nie może ocenić: ${0}.",
+  "Move ${0}: ${1} instead of ${2}.": "Ruch ${0}: ${1} zamiast ${2}.",
+  "Lead: ${0} ± ${1} percentage points.": "Przewaga: ${0} ± ${1} punktu procentowego.",
+  "The computer player is still going through another game. Try again later.": "Gracz komputerowy przegląda jeszcze inną grę. Spróbuj ponownie później."
 }

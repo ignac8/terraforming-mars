@@ -1,5 +1,6 @@
 import {paths} from '@/common/app/paths';
-import {MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest} from '@/common/bot/MoveAnalysis';
+import {MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest, WholeGameReply, WholeGameRequest} from '@/common/bot/MoveAnalysis';
+import {Color} from '@/common/Color';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
 import {MoveMarkRequest} from '@/common/replay/MoveMark';
 import {ReplayMovesModel, ReplayViewAs, ReplayViewModel, RewindCards, RewindClocks} from '@/common/replay/ReplayModel';
@@ -130,11 +131,20 @@ export async function fetchAnalysisOffer(id: ParticipantId, passwordFragment?: s
 }
 
 /** Asks what the computer player would have done instead of a move, or whether it knows by now. */
-export async function postAnalysisRequest(id: ParticipantId, {saveId, color}: MoveAnalysisRequest, passwordFragment?: string): Promise<MoveAnalysisReply> {
+export function postAnalysisRequest(id: ParticipantId, {saveId, color}: MoveAnalysisRequest, passwordFragment?: string): Promise<MoveAnalysisReply> {
+  return postAnalysis(id, {saveId, color: serverColor(color)}, passwordFragment);
+}
+
+/** Asks for all moves of a player, or how far that has come. */
+export function postWholeGameRequest(id: ParticipantId, color: Color, passwordFragment?: string): Promise<WholeGameReply> {
+  return postAnalysis(id, {whole: true, color: serverColor(color)}, passwordFragment);
+}
+
+async function postAnalysis<T>(id: ParticipantId, body: MoveAnalysisRequest | WholeGameRequest, passwordFragment: string | undefined): Promise<T> {
   return readJson(await fetch(`${paths.API_MOVE_ANALYSIS}?id=${id}${judgeCredentials(id, passwordFragment)}`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({saveId, color: serverColor(color)}),
+    body: JSON.stringify(body),
   }));
 }
 

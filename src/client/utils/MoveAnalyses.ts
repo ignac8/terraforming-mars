@@ -1,5 +1,5 @@
-import {fetchAnalysisOffer, postAnalysisRequest} from '@/client/utils/fetchReplay';
-import {MoveAnalysisOffer, MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
+import {fetchAnalysisOffer, postAnalysisRequest, postWholeGameRequest} from '@/client/utils/fetchReplay';
+import {MoveAnalysisOffer, MoveAnalysisReply, WholeGameReply} from '@/common/bot/MoveAnalysis';
 import {Color} from '@/common/Color';
 import {ParticipantId} from '@/common/Types';
 
@@ -10,6 +10,7 @@ import {ParticipantId} from '@/common/Types';
  */
 export class MoveAnalyses {
   private readonly replies = new Map<string, MoveAnalysisReply>();
+  private readonly wholeGames = new Map<Color, WholeGameReply>();
 
   /** `passwordFragment` is the seat's, as `passwordParam` makes it on the live game page. */
   constructor(private readonly id: ParticipantId, private readonly passwordFragment?: string) {}
@@ -28,6 +29,21 @@ export class MoveAnalyses {
   public async ask(saveId: number, color: Color): Promise<MoveAnalysisReply> {
     const reply = await postAnalysisRequest(this.id, {saveId, color}, this.passwordFragment);
     this.replies.set(MoveAnalyses.place(saveId, color), reply);
+    return reply;
+  }
+
+  /** The last reply about all moves of this player, or undefined if nobody has asked on this page. */
+  public getWholeGame(color: Color): WholeGameReply | undefined {
+    return this.wholeGames.get(color);
+  }
+
+  /** Asks about all moves of this player. The moves that it names are known afterwards. */
+  public async askWholeGame(color: Color): Promise<WholeGameReply> {
+    const reply = await postWholeGameRequest(this.id, color, this.passwordFragment);
+    this.wholeGames.set(color, reply);
+    if ('summary' in reply) {
+      reply.summary.differences.forEach(({saveId, analyses}) => this.replies.set(MoveAnalyses.place(saveId, color), {status: 'done', analyses}));
+    }
     return reply;
   }
 

@@ -110,7 +110,7 @@
       <button class="replay-thoughts-save" type="button" @click="saveThoughts" v-i18n>Save the thoughts of the whole game as text</button>
     </details>
 
-    <div v-if="!collapsed && analyses !== undefined && movers.length > 0 && offer !== undefined && offer.status !== 'off'" class="replay-thoughts">
+    <div v-if="!collapsed && analyses !== undefined && index !== undefined && offer !== undefined && offer.status !== 'off'" class="replay-thoughts">
       <!-- The key starts anew for another move. -->
       <template v-if="offer.status === 'ready'">
         <MoveAnalysis
@@ -120,6 +120,17 @@
           :viewModel="viewModel"
           :saveId="moves[index ?? 0].saveId"
           :color="color" />
+        <details class="whole-games">
+          <summary v-i18n>All moves of a player</summary>
+          <WholeGame
+            v-for="color in offer.movers"
+            :key="color"
+            :analyses="analyses"
+            :viewModel="viewModel"
+            :color="color"
+            :moves="moves"
+            @select="(saveId) => $emit('select', moves.findIndex((move) => move.saveId === saveId))" />
+        </details>
       </template>
       <p v-else class="move-analysis-refusal"><span v-i18n>The computer player cannot judge the moves of this game.</span> <span v-i18n>{{ offer.reason }}</span></p>
     </div>
@@ -148,6 +159,7 @@ import LogMessageComponent from '@/client/components/logpanel/LogMessageComponen
 import BotThoughts from '@/client/components/replay/BotThoughts.vue';
 import MoveAnalysis from '@/client/components/replay/MoveAnalysis.vue';
 import RewindControls from '@/client/components/replay/RewindControls.vue';
+import WholeGame from '@/client/components/replay/WholeGame.vue';
 import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
 import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {MoveMarks} from '@/client/utils/MoveMarks';
@@ -170,7 +182,7 @@ function isTyping(target: EventTarget | null): boolean {
 // collapsed. It owns nothing but whether the move list is collapsed; the screen decides what every control does.
 export default defineComponent({
   name: 'ReplayPanel',
-  components: {BotThoughts, LogMessageComponent, MoveAnalysis, RewindControls},
+  components: {BotThoughts, LogMessageComponent, MoveAnalysis, RewindControls, WholeGame},
   props: {
     moves: {
       type: Array as () => Array<ReplayMove>,
