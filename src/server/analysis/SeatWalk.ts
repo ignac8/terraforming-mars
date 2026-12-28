@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {Color} from '@/common/Color';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Timer} from '@/common/Timer';
@@ -111,13 +112,15 @@ export class SeatWalk {
    */
   private static stateCheck(save: SerializedGame, sandbox: IGame): (recorded: RecordedInput) => boolean {
     const added = <T extends object>(before: T, after: T) => (Object.keys(after) as Array<keyof T>).filter((key) => after[key] !== undefined && (before[key] ?? undefined) === undefined);
-    const without = <T extends object>(object: T, keys: ReadonlyArray<keyof T>): T => ({...object, ...Object.fromEntries(keys.map((key) => [key, undefined]))});
-    const loaded = sandbox.serialize();
+    // Only what is still as it was added: a change since then is one of the game
+    const without = <T extends object>(now: T, before: T, keys: ReadonlyArray<keyof T>): T =>
+      ({...now, ...Object.fromEntries(keys.filter((key) => isDeepStrictEqual(now[key], before[key])).map((key) => [key, undefined]))});
+    const loaded = structuredClone(sandbox.serialize());
     const ofGame = added(save, loaded);
     const ofPlayers = loaded.players.map((player, i) => added(save.players[i], player));
     return ({stateHash: hash}) => {
       const now = sandbox.serialize();
-      const asSaved = {...without(now, ofGame), gameOptions: save.gameOptions, players: now.players.map((player, i) => without(player, ofPlayers[i]))};
+      const asSaved = {...without(now, loaded, ofGame), gameOptions: save.gameOptions, players: now.players.map((player, i) => without(player, loaded.players[i], ofPlayers[i]))};
       return stateHash(asSaved) === hash || stateHash(now) === hash;
     };
   }
