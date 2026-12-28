@@ -684,8 +684,8 @@ impl<'a> Bot<'a> {
                 (LOCAL_HEAT_TRAPPING, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 2)?,
                 (LARGE_CONVOY, Pick::Nothing) => (5.0 * p.stock[PLANTS], 0),
                 (LARGE_CONVOY, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 4)?,
-                (ECOTEC_TOURNAMENT, Pick::Nothing) => (p.stock[PLANTS], 0),
-                (ECOTEC_TOURNAMENT, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 1)?,
+                (ECOTEC | ECOTEC_TOURNAMENT, Pick::Nothing) => (p.stock[PLANTS], 0),
+                (ECOTEC | ECOTEC_TOURNAMENT, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 1)?,
                 (VIRAL_ENHANCERS, _) => (if tag == 0 { view.resource_worth(Card(step.data), p) } else { p.stock[PLANTS] }, 0),
                 // Without the new microbe, which goes to this card
                 (RECYCLON_TOURNAMENT, _) => (if tag == 0 { p.production[PLANTS] } else { 0.1 }, 0),
@@ -809,7 +809,7 @@ impl<'a> Bot<'a> {
                 let found = self.best(&listed, 1, copied);
                 answer(found)
             }
-            Reaction::Prelude(drawn, _) => Ok((Answer::Cards(best_preludes(view, drawn.iter().collect(), 1)), 0.0)),
+            Reaction::Prelude(..) => Ok((Answer::Cards(best_preludes(view, q.cards.iter().collect(), 1)), 0.0)),
             Reaction::Merge(_) => Ok((Answer::Cards(best_merger(view, &q.cards)), 0.0)),
             Reaction::Go(Step { card: BOARD_OF_DIRECTORS, .. }) => Ok((Answer::Cards(prelude_worth_buying(view, &q.cards)), 0.0)),
             Reaction::Go(step) => Err(NoAnswer::NoRule(step.card)),

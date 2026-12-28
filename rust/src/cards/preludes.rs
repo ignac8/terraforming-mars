@@ -273,7 +273,7 @@ pub const CARDS: &[Entry] = &[
             can_play: Some(|g, p, _, _| !preludes_to_repeat(g, p).is_empty()),
             play: Some(|g, p, _| {
                 let preludes = preludes_to_repeat(g, p);
-                Ok(Some(Question::cards(preludes.iter().collect(), 1, 1, Reaction::Prelude(preludes, true))))
+                Ok(Some(Question::cards(preludes, 1, 1, Reaction::Prelude(Drawn::EMPTY, true))))
             }),
             ..Code::NONE
         },
@@ -490,10 +490,8 @@ const OXYGEN: u8 = 1;
 const OCEAN: u8 = 2;
 
 /// Played preludes that have an effect now.
-fn preludes_to_repeat(g: &Game, p: P) -> Drawn {
-    let preludes = g.table(p).filter(|&card| card.is_prelude() && card != DOUBLE_DOWN && g.can_play_prelude(p, card));
-    // Nobody has more: two of the start, and what New Partner, Valley Trust and Board of Directors bring
-    Drawn::of(preludes.take(Drawn::MOST)).unwrap_or(Drawn::EMPTY)
+fn preludes_to_repeat(g: &Game, p: P) -> CardSet {
+    g.table(p).filter(|&card| card.is_prelude() && card != DOUBLE_DOWN && g.can_play_prelude(p, card)).collect()
 }
 
 fn ask_project(g: &Game, p: P, then: Then) -> Question {

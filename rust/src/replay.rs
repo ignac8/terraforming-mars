@@ -408,6 +408,18 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
             (Waiting::FinalGreenery, _) => see("final greenery".into()),
             (Waiting::Question(place), _) => {
                 let q = &before.questions[place as usize];
+                if let (Reaction::Prelude(_, again), Answer::Cards(cards)) = (q.reaction, answer) {
+                    let card = cards.first().unwrap_or(Card::NONE);
+                    let how = match (before.can_play_prelude(p, card), again) {
+                        (false, _) => "fizzled",
+                        (true, true) => "played again",
+                        (true, false) => "played",
+                    };
+                    return see(format!("{how}: {}", name(card)));
+                }
+                if let (Reaction::Merge(_), Answer::Cards(cards)) = (q.reaction, answer) {
+                    return see(format!("merged: {}", name(cards.first().unwrap_or(Card::NONE))));
+                }
                 let about = match q.reaction {
                     Reaction::Go(step) | Reaction::Tiles(_, step) => format!("{} step {}", name(step.card), step.step),
                     Reaction::Or(part) => format!("{}{}", name(part.card), version(part.card)),
@@ -476,6 +488,12 @@ fn expected() -> Vec<String> {
         all.push(if !card.is_corporation() { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
         if acts {
             all.push(format!("action: {}{version}", name(card)));
+        }
+        if card.is_prelude() && card != crate::data::card::DOUBLE_DOWN {
+            all.push(format!("played again: {}", name(card)));
+        }
+        if card.is_corporation() && (card.0 as usize) < HELD {
+            all.push(format!("merged: {}", name(card)));
         }
         if def.first.is_some() || crate::cards::code(card).first.is_some() {
             all.push(format!("first action: {}", name(card)));

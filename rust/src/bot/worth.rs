@@ -45,9 +45,12 @@ pub fn is_tournament(card: Card) -> bool {
     card.0 as usize >= CORPORATIONS + PRINTED_CORPORATIONS
 }
 
-/// The printed corporation that a tournament corporation is a copy of, if these games have it. Otherwise the card itself.
+/// The card with the same effect that the estimates here name: of a corporation and its copy for tournaments they know one.
 fn printed(card: Card) -> Card {
     match card {
+        ECOTEC => ECOTEC_TOURNAMENT,
+        PALLADIN_SHIPPING => PALLADIN_SHIPPING_TOURNAMENT,
+        SAGITTA_FRONTIER_SERVICES => SAGITTA_FRONTIER_SERVICES_TOURNAMENT,
         CREDICOR_TOURNAMENT => CREDICOR,
         INTERPLANETARY_CINEMATICS_TOURNAMENT => INTERPLANETARY_CINEMATICS,
         INVENTRIX_TOURNAMENT => INVENTRIX,
