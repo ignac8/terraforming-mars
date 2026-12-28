@@ -29,6 +29,7 @@ import {PlayerId, SpaceId} from '../../common/Types';
 import {cardsToModel, coloniesToModel} from './ModelUtils';
 import {toName} from '../../common/utils/utils';
 import {MAX_AWARDS, MAX_MILESTONES} from '../../common/constants';
+import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
 import {providerId} from '@/server/server/auth/AuthUser';
 
@@ -596,11 +597,13 @@ export class Server {
 
   public static getGameOptionsAsModel(game: IGame): GameOptionsModel {
     const options = game.gameOptions;
+    const bots = game.players.filter((player) => player.isBot).length;
     return {
       altVenusBoard: options.altVenusBoard,
       aresExtremeVariant: options.aresExtremeVariant,
       boardName: options.boardName,
-      bots: game.players.filter((player) => player.isBot).length || undefined,
+      bots: bots || undefined,
+      botLevel: bots > 0 ? options.botLevel ?? HARDEST_BOT_LEVEL : undefined,
       bannedCards: options.bannedCards,
       cardRebalance: options.cardRebalance,
       draftVariant: options.draftVariant,

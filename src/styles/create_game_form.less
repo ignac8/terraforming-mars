@@ -275,6 +275,23 @@
   margin-bottom: 10px;
 }
 
+.create-game-bot-levels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  > div {
+    display: flex;
+  }
+
+  .label-showVP {
+    flex: 1;
+    align-items: center;
+    height: auto;
+    min-height: 60px;
+    line-height: 1.25;
+  }
+}
+
 .create-game-page-column label.label-showVP {
   min-width: 0;
   padding: 10px;
@@ -521,5 +538,9 @@
   .create-game-page-container,
   .create-game-page-column {
     display: block;
+  }
+
+  .create-game-bot-levels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

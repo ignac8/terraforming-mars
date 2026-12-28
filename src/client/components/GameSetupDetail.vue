@@ -62,6 +62,7 @@
       <li v-if="gameOptions.bots !== undefined">
         <div class="setup-item" v-i18n>Computer players:</div>
         <div class="game-config generic">{{ gameOptions.bots }}</div>
+        <div v-if="botLevel !== undefined" class="game-config generic" :title="$t(botLevel.description)" data-test="bot-level">{{ gameOptions.botLevel }}. {{ $t(botLevel.name) }}</div>
       </li>
 
       <li v-if="gameOptions.escapeVelocity !== undefined">
@@ -100,6 +101,7 @@
 
 import {defineComponent} from 'vue';
 import {GameOptionsModel} from '@/common/models/GameOptionsModel';
+import {BOT_LEVELS} from '@/common/bot/BotLevel';
 import {GameMode} from '@/common/game/GameMode';
 import {boardNameToString} from '@/common/boards/BoardName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
@@ -150,6 +152,11 @@ export default defineComponent({
           ev.penaltyPeriodMinutes.toString(),
           ev.bonusSectionsPerAction.toString(),
         ]);
+    },
+    /** How well the computer players play, if there are any. */
+    botLevel(): typeof BOT_LEVELS[number] | undefined {
+      const {botLevel} = this.gameOptions;
+      return botLevel === undefined ? undefined : BOT_LEVELS[botLevel - 1];
     },
     RandomMAOptionType(): typeof RandomMAOptionType {
       return RandomMAOptionType;

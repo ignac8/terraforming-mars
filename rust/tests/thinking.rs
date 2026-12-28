@@ -246,3 +246,26 @@ fn the_last_greenery_goes_to_the_best_place() {
     });
     assert!(count > 20 && better > 0, "{count} {better}");
 }
+
+/// A player who misjudges cards buys more of them and loses, and the same person always has the same opinions.
+#[test]
+fn who_misjudges_cards_buys_more_and_loses() {
+    let mut lead = 0;
+    let mut played = [0, 0];
+    for number in 0..200 {
+        let setup =
+            Setup { players: 2, board: (number % 3) as u8, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
+        let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+        let misjudging = MIND.misjudging(40.0, number);
+        assert_eq!(misjudging.taste, MIND.misjudging(40.0, number).taste);
+        assert_ne!(misjudging.taste, MIND.misjudging(40.0, number + 1).taste);
+        let mut bots = [Bot::new(&MIND, u8::MAX), Bot::new(&misjudging, u8::MAX)];
+        while let Some(p) = game.next_player() {
+            let answer = bots[p].answer(&game, p).unwrap();
+            game.answer(p, &answer).unwrap();
+        }
+        lead += game.points(0) - game.points(1);
+        (0..2).for_each(|p| played[p] += game.len(Zone::Hand, p) + game.len(Zone::Table, p));
+    }
+    assert!(lead > 200 * 10 && played[1] > played[0], "{lead} {played:?}");
+}

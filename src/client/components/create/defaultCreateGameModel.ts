@@ -1,4 +1,5 @@
 import * as constants from '@/common/constants';
+import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {BoardName} from '@/common/boards/BoardName';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
 import {CreateGameModel} from './CreateGameModel';
@@ -40,6 +41,7 @@ export function defaultCreateGameModel(): CreateGameModel {
     bannedCards: [],
     includedCards: [],
     boards: [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM],
+    botLevel: HARDEST_BOT_LEVEL,
     cardRebalance: 0,
     seed: Math.random(),
     seededGame: false,

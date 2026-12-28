@@ -8,6 +8,7 @@ import {ColonyName} from '../colonies/ColonyName';
 import {GameId} from '../Types';
 import {ShowVP} from '../game/ShowVP';
 import {Expansions} from '@/common/cards/GameModule';
+import {BotLevel} from '@/common/bot/BotLevel';
 
 export type GameOptionsModel = {
   aresExtremeVariant: boolean,
@@ -15,6 +16,8 @@ export type GameOptionsModel = {
   boardName: BoardName,
   /** How many players are bots. Absent when there are none. */
   bots?: number,
+  /** How well they play. Absent when there are none. */
+  botLevel?: BotLevel,
   bannedCards: ReadonlyArray<CardName>;
   cardRebalance: CardRebalance,
   expansions: Expansions,

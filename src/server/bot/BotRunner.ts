@@ -1,4 +1,4 @@
-import {randomInt} from 'node:crypto';
+import {createHash, randomInt} from 'node:crypto';
 import {GameLoader} from '@/server/database/GameLoader';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
@@ -65,6 +65,11 @@ function timeToThink(game: IGame, ms: number): number {
   }
   const havePeoplePassed = game.players.every((player) => player.isBot || game.hasPassedThisActionPhase(player));
   return havePeoplePassed ? ms / SHARES_AFTER_PEOPLE : ms;
+}
+
+/** A number that belongs to this seat in this game, also after a restart of the server. */
+function personOf(player: IPlayer): number {
+  return createHash('sha256').update(player.id).digest().readUIntBE(0, 3);
 }
 
 /** Whether a bot may not move for now. A move would end an open vote about a rewind before people have voted. */
@@ -161,7 +166,9 @@ export class BotRunner {
     }
     const start = performance.now();
     const least = start + (game.phase === Phase.ACTION && game.activePlayer === player ? TURN_MS : OTHER_MS);
-    const end = start + timeToThink(game, this.thinking.ms);
+    const {botLevel} = game.gameOptions;
+    const {plan, ms: most} = this.thinking.at(botLevel, personOf(player));
+    const end = start + timeToThink(game, most);
     let reported = this.failures.has(game);
     let reason: string | undefined;
     let error: unknown;
@@ -184,11 +191,11 @@ export class BotRunner {
         continue;
       }
       try {
-        const {plan} = way === 'without thinking' ? WITHOUT_THINKING : this.thinking;
+        const how = way === 'without thinking' ? WITHOUT_THINKING.at(botLevel, personOf(player)).plan : plan;
         const ms = way === 'without thinking' ? 0 : Math.max(0, end - performance.now());
         // Only the first attempt has to say why, so that nothing that goes wrong with it can cost the answer
         const why = way === 'rust' ? ' why=1' : '';
-        const reply = await this.rustBot.answer({text: plan + why + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
+        const reply = await this.rustBot.answer({text: how + why + '\n' + turn.ask(input), ms, seed: randomInt(2 ** 32)});
         stuck.count = 0;
         const lines = reply.split('\n');
         const thought = lines.findIndex((line) => line.startsWith('thought '));
