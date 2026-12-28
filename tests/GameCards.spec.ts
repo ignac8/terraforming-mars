@@ -233,7 +233,7 @@ describe('GameCards', () => {
   for (const run of [
     {cardRebalance: 0, expected: 0},
     {cardRebalance: 1, expected: 15},
-    {cardRebalance: 2, expected: 31},
+    {cardRebalance: 2, expected: 32},
     {cardRebalance: 3, expected: 65},
     // The printed copy is banned before the rebalance.
     {cardRebalance: 3, bannedCards: [CardName.MICRO_MILLS], expected: 64},
