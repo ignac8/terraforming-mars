@@ -1,5 +1,6 @@
 //! Whole games of random players: they end, and no answer, however wrong, breaks the state. Whether they are right is what `ts/record.ts` is for.
 
+use tm::bot::{Bot, Mind};
 use tm::cards::is_written;
 use tm::data::{BOARDS, PROJECTS};
 use tm::def::{Award, Card, Milestone};
@@ -122,4 +123,26 @@ fn random_numbers_are_those_of_the_game() {
     assert_eq!([seeded.word(), seeded.word()], [3524353788, 1924613307]);
     let mut strong = Rng::from_words([1, 2, 3, 4]);
     assert_eq!([strong.word(), strong.word()], [800524041, 903873393]);
+}
+
+/// With assertions on, this also stops where `bot/touch.rs` does not know that a card changes a goal.
+#[test]
+fn what_a_bot_remembers_does_not_change_its_answers() {
+    for game in (0..300).filter_map(start) {
+        let mut game = game;
+        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+        let mut used = [Card::NONE; PLAYERS];
+        while let Some(p) = game.next_player() {
+            let answer = bot.answer(&game, p).unwrap();
+            let mut fresh = Bot::new(Mind::of(&game.setup), u8::MAX);
+            fresh.used(p, used[p]);
+            assert_eq!(answer, fresh.answer(&game, p).unwrap(), "{:?}", game.goals());
+            match answer {
+                Answer::Play(card, _) | Answer::Action(card) => used[p] = card,
+                Answer::Project(..) => used[p] = Card::NONE,
+                _ => {}
+            }
+            game.answer(p, &answer).unwrap();
+        }
+    }
 }
