@@ -20,7 +20,7 @@
       :turmoil="game.turmoil"
       :moonData="game.moon"
       :gameOptions="game.gameOptions"
-      :playerNumber="humanPlayers.length"
+      :gameMode="game.mode"
       :lastSoloGeneration="game.lastSoloGeneration"
       :deckSize="game.deckSize"
       :discardPileSize="game.discardPileSize"
@@ -68,7 +68,6 @@ import {defineComponent} from 'vue';
 
 import {GameModel} from '@/common/models/GameModel';
 import {SpectatorModel} from '@/common/models/SpectatorModel';
-import {PublicPlayerModel} from '@/common/models/PlayerModel';
 import Colony from '@/client/components/colonies/Colony.vue';
 import DynamicTitle from '@/client/components/common/DynamicTitle.vue';
 import GameBoardView from '@/client/components/GameBoardView.vue';
@@ -81,7 +80,6 @@ import KeyboardShortcuts from '@/client/components/KeyboardShortcuts.vue';
 import {range} from '@/common/utils/utils';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
-import {humanPlayers} from '@/client/utils/modelUtils';
 
 export default defineComponent({
   name: 'SpectatorHome',
@@ -95,9 +93,6 @@ export default defineComponent({
   computed: {
     game(): GameModel {
       return this.spectator.game;
-    },
-    humanPlayers(): Array<PublicPlayerModel> {
-      return humanPlayers(this.spectator.players);
     },
   },
   components: {
