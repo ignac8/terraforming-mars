@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {Color} from '@/common/Color';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Timer} from '@/common/Timer';
@@ -12,9 +13,13 @@ import {finishedMoves} from '@/server/replay/ReplayService';
 import {loadSandboxGame} from '@/server/replay/sandbox';
 import {RecordedInput} from '@/server/rewind/RecordedInput';
 import {stateHash} from '@/server/rewind/stateHash';
+import {SerializedGame} from '@/server/SerializedGame';
 
 /** What a seat remembers of the cards, as `BotTurn` keeps it. */
 type Memory = {words?: string, opened: ReadonlyArray<IProjectCard>};
+
+/** Thrown when bots of running games leave no time. */
+export class Busy extends Error {}
 
 /** A question that a person has answered, in a copy of the game that waits for the answer. */
 export type AnsweredQuestion = {
@@ -78,13 +83,12 @@ export class SeatWalk {
       throw new Error('there is no such player');
     }
     player.botMemory = memory.words;
-    // As they were saved: an older game gets the options that have been added since when it's loaded
-    const {gameOptions} = save;
+    const isRecorded = SeatWalk.stateCheck(save, sandbox);
     const turn = new BotTurn(this.words, player, memory.opened);
     for (const recorded of inputs) {
       const actor = sandbox.players.find(({id}) => id === recorded.playerId);
       const input = actor?.getWaitingFor();
-      if (actor === undefined || input === undefined || stateHash({...sandbox.serialize(), gameOptions}) !== recorded.stateHash) {
+      if (actor === undefined || input === undefined || !isRecorded(recorded)) {
         if (each !== undefined && recorded === inputs[0]) {
           throw new Error(`the state after save ${saveId} isn't the recorded one`);
         }
@@ -100,6 +104,27 @@ export class SeatWalk {
     return {words: player.botMemory, opened: turn.unremembered};
   }
 
+  /**
+   * Returns a check whether `sandbox`, just loaded from `save`, is now in the state in which an answer was recorded.
+   *
+   * Loading an older game adds what has come to games and players since. A game that was loaded while it ran was recorded with that,
+   * and any other one without it.
+   */
+  private static stateCheck(save: SerializedGame, sandbox: IGame): (recorded: RecordedInput) => boolean {
+    const added = <T extends object>(before: T, after: T) => (Object.keys(after) as Array<keyof T>).filter((key) => after[key] !== undefined && (before[key] ?? undefined) === undefined);
+    // Only what is still as it was added: a change since then is one of the game
+    const without = <T extends object>(now: T, before: T, keys: ReadonlyArray<keyof T>): T =>
+      ({...now, ...Object.fromEntries(keys.filter((key) => isDeepStrictEqual(now[key], before[key])).map((key) => [key, undefined]))});
+    const loaded = structuredClone(sandbox.serialize());
+    const ofGame = added(save, loaded);
+    const ofPlayers = loaded.players.map((player, i) => added(save.players[i], player));
+    return ({stateHash: hash}) => {
+      const now = sandbox.serialize();
+      const asSaved = {...without(now, loaded, ofGame), gameOptions: save.gameOptions, players: now.players.map((player, i) => without(player, loaded.players[i], ofPlayers[i]))};
+      return stateHash(asSaved) === hash || stateHash(now) === hash;
+    };
+  }
+
   private async ask(turn: BotTurn, player: IPlayer, input: PlayerInput, {response}: RecordedInput, each?: (question: AnsweredQuestion) => Promise<void>): Promise<string | undefined> {
     try {
       const text = turn.ask(input);
@@ -108,7 +133,7 @@ export class SeatWalk {
       turn.remember((await this.quick(text)).split('\n')[1]);
       return played;
     } catch (e) {
-      if (each !== undefined) {
+      if (each !== undefined || e instanceof Busy) {
         throw e;
       }
       // Such as a card that the bot doesn't know

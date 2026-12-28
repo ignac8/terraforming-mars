@@ -4,7 +4,7 @@ import {MoveAnalysis, MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest}
 import {whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 import {Message} from '@/common/logs/Message';
 import {Phase} from '@/common/Phase';
-import {GameId, isGameId} from '@/common/Types';
+import {GameId, isGameId, ParticipantId} from '@/common/Types';
 import {botRunner} from '@/server/bot/BotRunner';
 import {BotThoughts} from '@/server/bot/BotThoughts';
 import {BotWords} from '@/server/bot/BotWords';
@@ -15,7 +15,7 @@ import {Database} from '@/server/database/Database';
 import {GameLoader} from '@/server/database/GameLoader';
 import {IGame} from '@/server/IGame';
 import {isFinished} from '@/server/replay/ReplayService';
-import {AnsweredQuestion, SeatWalk} from './SeatWalk';
+import {AnsweredQuestion, Busy, SeatWalk} from './SeatWalk';
 
 const THREADS = 2;
 /** Fewer threads than those of a bot in a game need more time for the same work. */
@@ -41,7 +41,7 @@ const MOST_COPIES = 20;
 
 const CANNOT_TELL = 'The computer player cannot judge this move.';
 
-type Job = {key: string, game: IGame, request: MoveAnalysisRequest};
+type Job = {key: string, game: IGame, request: MoveAnalysisRequest, asker: ParticipantId};
 
 /**
  * Tells what the computer player would have done in the seat of a person, for moves of games that have ended.
@@ -67,7 +67,8 @@ export class MoveAnalyzer {
   constructor(
     public thinking = new Thinking(process.env.BOT_THINKING ?? ''),
     public rustBot: Pick<RustBot, 'answer' | 'stop'> = new RustBot(THREADS, undefined, undefined, () => {}),
-    private readonly isOn: () => boolean = () => process.env.MOVE_ANALYSIS !== 'off') {
+    private readonly isOn: () => boolean = () => process.env.MOVE_ANALYSIS !== 'off',
+    private readonly giveUpMs = GIVE_UP_MS) {
     botRunner.onThinking = () => this.makeWay();
   }
 
@@ -81,8 +82,12 @@ export class MoveAnalyzer {
       {status: 'ready', movers: game.players.filter((player) => !player.isBot).map(({color}) => color)};
   }
 
-  /** What came out for the answers to this move, or that it isn't ready yet. The first one who asks starts it. */
-  public async ask(game: IGame, request: MoveAnalysisRequest): Promise<MoveAnalysisReply> {
+  /**
+   * What came out for the answers to this move, or that it isn't ready yet. The first one who asks starts it.
+   *
+   * `asker`: who asks. Everybody can wait for one move at a time.
+   */
+  public async ask(game: IGame, request: MoveAnalysisRequest, asker: ParticipantId): Promise<MoveAnalysisReply> {
     // Checked each time: a rewind may have brought the game back
     const offer = await this.offer(game);
     if (offer.status !== 'ready') {
@@ -102,17 +107,24 @@ export class MoveAnalyzer {
     }
     const reply = this.replies.get(key);
     if (reply !== undefined) {
+      if (reply.status === 'busy') {
+        // Told once. Who asks after that starts it again
+        this.replies.delete(key);
+      }
       return reply;
     }
     if (stored.length + this.jobs.filter((job) => job.game.id === game.id).length >= MOST_FOR_A_GAME) {
       return {status: 'cannot', reason: 'No more moves of this game can be analysed.'};
     }
+    if (this.jobs.some((job) => job.asker === asker)) {
+      return {status: 'busy', reason: 'The computer player is still thinking about another move. Ask again when it has finished.'};
+    }
     if (this.jobs.length >= MOST_WAITING) {
-      return {status: 'cannot', reason: 'Many moves are waiting for the computer player. Try again later.'};
+      return {status: 'busy', reason: 'Many moves are waiting for the computer player. Try again later.'};
     }
     // Somebody else may have asked for the same while the database was read
     if (!this.jobs.some((job) => job.key === key)) {
-      this.jobs.push({key, game, request});
+      this.jobs.push({key, game, request, asker});
       void this.work();
     }
     return {status: 'thinking'};
@@ -187,7 +199,7 @@ export class MoveAnalyzer {
   }
 
   private async analyse({game, request}: Job): Promise<MoveAnalysisReply> {
-    this.until = Date.now() + GIVE_UP_MS;
+    this.until = Date.now() + this.giveUpMs;
     const analyses: Array<MoveAnalysis> = [];
     try {
       const isThere = await this.walk(game, request).visit(request.saveId, async (question) => {
@@ -202,6 +214,9 @@ export class MoveAnalyzer {
       }
       return {status: 'done', analyses};
     } catch (e) {
+      if (e instanceof Busy) {
+        return {status: 'busy', reason: 'Computer players in running games need all the time now. Try again later.'};
+      }
       console.warn(`analysis: nothing to tell about save ${request.saveId} of ${game.id}`, e);
       return {status: 'cannot', reason: CANNOT_TELL};
     }
@@ -265,7 +280,7 @@ export class MoveAnalyzer {
     for (;;) {
       while (botRunner.isThinking) {
         if (Date.now() > this.until) {
-          throw new Error('bots of running games take all the time');
+          throw new Busy('bots of running games take all the time');
         }
         await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
       }
