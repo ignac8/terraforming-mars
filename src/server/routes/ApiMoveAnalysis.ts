@@ -15,7 +15,7 @@ import {RouteError} from './RouteError';
 const MOST_BODY_BYTES = 200;
 
 /**
- * Tells whether the moves of a finished game can be analysed (`get`), and what the computer player would have done instead of one or all of a player (`post`).
+ * Tells whether the moves of a finished game can be analysed and what is known about them (`get`), and what the computer player would have done instead of one or all of a player (`post`).
  *
  * Whoever may open the replay may ask. Nobody may while the game runs, not even its judge or the operator of the server.
  */
@@ -26,7 +26,7 @@ export class ApiMoveAnalysis extends Handler {
   }
 
   public override async get(_req: Request, res: Response, ctx: Context): Promise<void> {
-    responses.writeJson(res, await MoveAnalyzer.INSTANCE.offer(await this.game(ctx)));
+    responses.writeJson(res, await MoveAnalyzer.INSTANCE.open(await this.game(ctx)));
   }
 
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {

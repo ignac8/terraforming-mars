@@ -120,7 +120,7 @@
           :viewModel="viewModel"
           :saveId="moves[index ?? 0].saveId"
           :color="color" />
-        <details class="whole-games">
+        <details class="whole-games" :open="analyses.knowsWholeGame">
           <summary v-i18n>All moves of a player</summary>
           <WholeGame
             v-for="color in offer.movers"

@@ -1,13 +1,8 @@
 <template>
   <div class="whole-game bot-thoughts">
-    <p v-if="reply?.status === 'busy' || reply?.status === 'cannot'" v-i18n>{{ reply.reason }}</p>
-    <button v-if="reply === undefined || reply.status === 'busy'" class="move-analysis-ask" type="button" :disabled="isAsking" @click="ask">
-      <span class="bot-thought-name" :class="playerColorClass(color, 'bg')">{{ name }}</span>
-      <span v-i18n>Go through all moves</span>
-    </button>
-    <template v-else-if="summary !== undefined">
+    <template v-if="summary !== undefined && summary.seen + Number(reply?.status === 'thinking') > 0">
       <div class="bot-thought-title"><span class="bot-thought-name" :class="playerColorClass(color, 'bg')">{{ name }}</span></div>
-      <p v-if="reply.status === 'thinking'" role="status">{{ words.progress(summary) }}</p>
+      <p v-if="reply?.status !== 'done'" :role="reply?.status === 'thinking' ? 'status' : undefined">{{ words.progress(summary, reply?.status === 'thinking') }}</p>
       <p>{{ words.verdicts(summary) }}</p>
       <p v-if="summary.differences.length > 0" class="bot-thought-made" v-i18n>The largest differences:</p>
       <ol class="whole-game-differences">
@@ -17,6 +12,12 @@
       </ol>
       <p v-i18n>After this move computer players play for everyone, so a plan of several moves can look worse than it was.</p>
     </template>
+    <p v-if="reply?.status === 'busy' || reply?.status === 'cannot'" v-i18n>{{ reply.reason }}</p>
+    <button v-if="reply === undefined || reply.status === 'busy' || reply.status === 'partial'" class="move-analysis-ask" type="button" :disabled="isAsking" @click="ask">
+      <span class="bot-thought-name" :class="playerColorClass(color, 'bg')">{{ name }}</span>
+      <span v-if="summary !== undefined && summary.seen > 0" v-i18n>Go on with the other moves</span>
+      <span v-else v-i18n>Go through all moves</span>
+    </button>
     <div v-if="error !== undefined" class="replay-error">{{ error }}</div>
   </div>
 </template>

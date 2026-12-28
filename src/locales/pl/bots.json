@@ -122,5 +122,8 @@
   "Moves that it cannot judge: ${0}.": "Ruchy, których nie może ocenić: ${0}.",
   "Move ${0}: ${1} instead of ${2}.": "Ruch ${0}. Gracz komputerowy: ${1}. Zagrano: ${2}.",
   "Lead: ${0} ± ${1} percentage points.": "Przewaga: ${0} ± ${1} punktu procentowego.",
-  "The computer player is still going through another game. Try again later.": "Gracz komputerowy przegląda jeszcze inną grę. Spróbuj ponownie później."
+  "The computer player is still going through another game. Try again later.": "Gracz komputerowy przegląda jeszcze inną grę. Spróbuj ponownie później.",
+  "Looked at ${0} of ${1} moves.": "Sprawdzone ruchy: ${0} z ${1}.",
+  "Go on with the other moves": "Przejdź przez pozostałe ruchy",
+  "The computer player had to stop, because games that are being played need all the time. What it has done is kept, and asking again goes on from there.": "Sprawdzanie zostało przerwane, bo trwające gry potrzebują całego czasu. Dotychczasowe wyniki są zachowane, a ponowne kliknięcie zaczyna od tego miejsca."
 }
