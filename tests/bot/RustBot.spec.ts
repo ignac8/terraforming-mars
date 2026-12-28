@@ -50,20 +50,33 @@ describe('RustBot', () => {
     await first;
   });
 
-  for (const {file, expected} of [
-    {file: 'firstCrashes', expected: 'RuntimeError: unreachable: pass'},
-    {file: 'firstEndless', expected: 'the bot is stuck'},
-  ] as const) {
-    it('the other threads answer when something goes wrong in one: ' + file, async () => {
-      const faults: Array<string> = [];
-      bot = new RustBot(3, files[file], 300, (error) => faults.push(error.message));
-      for (let i = 0; i < 5; i++) {
-        expect(await bot.answer({...QUESTION, ms: 5000})).eq('pass');
-        await new Promise((resolve) => setTimeout(resolve, 100));
+  it('the other threads answer when one crashes', async () => {
+    for (let i = 0; i < 8; i++) {
+      const crash = new Promise<string>((resolve) => {
+        bot = new RustBot(3, files.firstCrashes, 5000, (error) => resolve(error.message));
+      });
+      const answer = bot.answer({...QUESTION, ms: 2000});
+      const first = await Promise.race([crash, answer]);
+      expect(await answer).eq('pass');
+      bot.stop();
+      if (first !== 'pass') {
+        expect(first).eq('RuntimeError: unreachable: pass');
+        return;
       }
-      expect(faults).includes(expected);
-    });
-  }
+      // On a busy computer the others may be done before the crash. Then it says nothing about them
+    }
+    expect.fail('no crash came before the answer');
+  });
+
+  it('the other threads answer when one never ends', async () => {
+    const faults: Array<string> = [];
+    bot = new RustBot(3, files.firstEndless, 300, (error) => faults.push(error.message));
+    for (let i = 0; i < 5; i++) {
+      expect(await bot.answer({...QUESTION, ms: 5000})).eq('pass');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(faults).includes('the bot is stuck');
+  });
 
   for (const run of ([
     {file: 'error', graceMs: 5000, expected: 'pass'},
