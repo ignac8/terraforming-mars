@@ -10,7 +10,7 @@
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
-//   game NUMBER PLAYERS BOARD FIRST REBALANCE TOURNAMENT DRAFT INITIAL_DRAFT CORPORATIONS RNG... : BANNED... : MILESTONES|AWARDS
+//   game NUMBER NAME=VALUE ...  who begins, the words of BotWords.rules, random numbers and banned cards. In older recordings all go by their places
 //   s FIELD=VALUE ...      the state
 //   q PLAYER QUESTION      for everybody who is asked something
 //   v TEXT                 for each of them what the site would tell a bot in that seat, with tabs between the lines, read by src/told.rs
@@ -692,11 +692,6 @@ function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): 
   return text;
 }
 
-/** The milestones and awards by their names in src/def.rs. */
-function goalsOf(game: any): string {
-  return [game.milestones, game.awards].map((goals) => goals.map((goal: any) => goal.name.replace(/[ .]/g, '')).join(',')).join('|');
-}
-
 function play(number: number) {
   const dice = new Dice(((number * 2654435761 + 12345) % 4294967296) / 4294967296);
   const count = 2 + number % 4;
@@ -753,7 +748,8 @@ function play(number: number) {
   if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
     throw new Error('wrong options');
   }
-  write(`game ${number} ${count} ${board} ${first} ${rebalance} ${flag(tournament)} ${flag(draftVariant)} ${flag(initialDraftVariant)} ${startingCorporations} ${(strong ? words : words.slice(0, 1)).join(' ')} : ${options.bannedCards.filter((name) => ids.has(name)).map(id).join(',')} : ${goalsOf(game)}`);
+  const banned = options.bannedCards.filter((name) => ids.has(name)).map(id).join(',');
+  write(`game ${number} first=${first} ${BotWords.rules(game)} rng=${(strong ? words : words.slice(0, 1)).join(',')} banned=${banned}`);
   const withBots = dice.chance(settings.bots ?? 0);
   const isBot = players.map(() => withBots && dice.chance(0.7));
   players.forEach((player, p) => player.isBot = isBot[p]);

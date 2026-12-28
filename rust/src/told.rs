@@ -15,7 +15,7 @@ use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::rules::MAX_OCEANS;
 use crate::state::*;
-use crate::words::{numbers, parse_answer, parse_goals};
+use crate::words::{Named, numbers, parse_answer};
 
 /// A question to the seat, with what it saw at that moment.
 #[derive(Default, Debug)]
@@ -98,28 +98,20 @@ impl<'a> Told<'a> {
     }
 
     fn setup(text: &str) -> Result<Told<'a>, String> {
-        let (rules, rest) = text.split_once(" goals ").ok_or("no setup")?;
-        let (goals, rest) = rest.split_once(" seat ").ok_or("no setup")?;
-        let (seat, rest) = rest.split_once(" bots ").ok_or("no setup")?;
-        let (bots, banned) = rest.split_once(" banned ").ok_or("no setup")?;
-        let &[players, board, rebalance, tournament, draft, initial_draft, corporations] = &numbers::<u8>(rules)[..] else { return Err("no setup".into()) };
-        let (tournament, draft, initial_draft) = (tournament == 1, draft == 1, initial_draft == 1);
-        let setup = Setup { players, board, first: 0, rebalance, tournament, draft, initial_draft, corporations, goals: parse_goals(goals)? };
-        let seat = seat.parse().map_err(|_| "no seat")?;
-        let fits = (2..=PLAYERS as u8).contains(&players) && (board as usize) < BOARDS.len() && (rebalance as usize) < ROWS.len() && seat < players as usize;
-        let fits = fits && setup.has_enough_corporations();
-        if !fits {
-            return Err("a setup that the bot can't play".into());
-        }
-        Ok(Told {
+        let mut words = Named::parse(text)?;
+        let setup = words.setup()?;
+        let seat = words.number("seat")?;
+        let told = Told {
             setup,
             seat,
-            bots: flags(bots),
-            banned: cards(banned).into_iter().collect(),
+            bots: flags(words.take("bots")?),
+            banned: cards(words.take("banned")?).into_iter().collect(),
             memory: Recall::default(),
             opened: CardSet::EMPTY,
             steps: Vec::new(),
-        })
+        };
+        words.end()?;
+        if seat < setup.players as usize { Ok(told) } else { Err(format!("no seat {seat}")) }
     }
 
     fn last(&mut self) -> Result<&mut Step<'a>, String> {
