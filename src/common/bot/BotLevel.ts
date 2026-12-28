@@ -25,7 +25,7 @@ type Level = {
  * level: all play by the same rules and see the same cards.
  */
 export const BOT_LEVELS: ReadonlyArray<Level> = [
-  {name: 'I\'ll Take Them All', description: 'Falls for nearly every card, buys far too many and never thinks ahead.', play: {work: 0, misjudge: 70}},
+  {name: 'I\'ll Take Them All', description: 'Falls for nearly every card, buys far too many and never thinks ahead.', play: {work: 0, misjudge: 78}},
   {name: 'This One Too', description: 'Overrates many cards, buys too many and never thinks ahead.', play: {work: 0, misjudge: 43}},
   {name: 'I Like This One', description: 'Overrates some cards and never thinks ahead.', play: {work: 0, misjudge: 23}},
   {name: 'Looks Good to Me', description: 'Judges cards well, but takes what looks best at first sight and never thinks ahead.', play: {work: 0}},
