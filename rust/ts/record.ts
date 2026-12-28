@@ -4,7 +4,7 @@
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
 // `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
-// `goals`: true deals any of the milestones and awards that can come up at random. With this or `boards` changes from outside help towards goals.
+// `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
 //
@@ -60,7 +60,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -717,7 +717,12 @@ function play(number: number) {
     const all = new Set(Object.keys(goals));
     const known = <T extends string>(names: ReadonlyArray<T>, manifest: MAManifest<T, unknown>) => names.filter((name) => all.has(name) && isCompatible(name, manifest, options));
     options.randomMA = RandomMAOptionType.MANUAL;
-    options.customMA = {milestones: dice.some(known(milestoneNames, milestoneManifest), 5), awards: dice.some(known(awardNames, awardManifest), 5)};
+    const always = typeof settings.goals === 'string' ? list(settings.goals) : [];
+    const deal = <T extends string>(names: ReadonlyArray<T>): Array<T> => {
+      const first = dice.some(names.filter((name) => always.includes(name)), 5);
+      return [...first, ...dice.some(names.filter((name) => !first.includes(name)), 5 - first.length)];
+    };
+    options.customMA = {milestones: deal(known(milestoneNames, milestoneManifest)), awards: deal(known(awardNames, awardManifest))};
   }
   const first = dice.below(count);
   const strong = dice.chance(0.3);
