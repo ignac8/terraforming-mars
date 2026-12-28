@@ -2,7 +2,7 @@
 
 use tm::bot::{Bot, Mind};
 use tm::data::BOARDS;
-use tm::def::{Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, module};
+use tm::def::{Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, Party, module};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -12,6 +12,7 @@ use tm::state::*;
 fn start(number: u32) -> Game {
     let tournament = number.is_multiple_of(3);
     let with_preludes = !tournament && number % 7 > 2;
+    let with_turmoil = !tournament && number % 3 == 1;
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
     // The goals of the map or any others, each at most once, and not always as many
@@ -31,7 +32,7 @@ fn start(number: u32) -> Game {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
-        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 },
+        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 } | if with_turmoil { module::TURMOIL } else { 0 },
         preludes: if with_preludes { 4 } else { 0 },
         prelude_draft: with_preludes && number.is_multiple_of(5),
         goals,
@@ -44,7 +45,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
     let (a, b, c) = (byte(), byte(), byte());
     let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
     let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, ..Payment::default() };
-    match a % 19 {
+    match a % 21 {
         0 => Answer::Start { corporation: Card(b as u16), cards },
         1 => Answer::Greenery(b),
         2 => Answer::Heat,
@@ -62,6 +63,8 @@ fn nonsense(rng: &mut Rng) -> Answer {
         14 => Answer::Amount(b as u16),
         15 => Answer::Player(b),
         16 => Answer::Pay(payment),
+        17 => Answer::Delegate(Party::ALL[b as usize % Party::COUNT]),
+        18 => Answer::Split([a % 3, b % 3, c % 3, 0, 0, 0]),
         _ => Answer::Option(b % 12, c as u16),
     }
 }

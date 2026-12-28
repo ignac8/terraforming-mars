@@ -67,7 +67,8 @@ impl Game {
         }
         player.rating += steps;
         player.raised_rating = true;
-        if matches!(self.phase, Phase::Action | Phase::Preludes) && self.has(p, TERRAFORMING_DEAL) {
+        let is_paid = matches!(self.phase, Phase::Action | Phase::Preludes) || self.turmoil().is_some_and(|government| government.is_phase);
+        if is_paid && self.has(p, TERRAFORMING_DEAL) {
             self.add_stock(p, MONEY, 2 * steps);
         }
     }
