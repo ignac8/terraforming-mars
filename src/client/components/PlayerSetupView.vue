@@ -189,3 +189,13 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped lang="less">
+.marsbot-corp-desc {
+  font-size: 12px;
+  color: #aaa;
+  font-style: italic;
+  margin-bottom: 6px;
+  contain: inline-size;
+}
+</style>
