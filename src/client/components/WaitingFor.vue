@@ -45,7 +45,7 @@ import {INVALID_REQUEST_ID, AppErrorResponse} from '@/common/app/AppErrorId';
 import {Color} from '@/common/Color';
 import {gameDocumentTitle} from '../utils/documentTitle';
 import {setFaviconStatus, setFaviconTurnFrame} from '@/client/utils/favicon';
-import {getPlayerName, humanPlayers} from '@/client/utils/modelUtils';
+import {getPlayerName} from '@/client/utils/modelUtils';
 
 let ui_update_timeout_id: number | undefined;
 let otherPlayersTimer: number | undefined;
