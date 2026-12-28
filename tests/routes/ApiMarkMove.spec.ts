@@ -111,8 +111,27 @@ describe('ApiMarkMove', () => {
     expect((await post(mark, game.judgeId + '&password=secret')).statusCode).eq(statusCode.ok);
   });
 
+  it('gives the positions of the marks of one game to the operator of the server', async () => {
+    await post(mark);
+    const scaffolding = new RouteTestScaffolding();
+    const res = new MockResponse();
+    scaffolding.url = '/api/move-marks?serverId=1&id=' + game.id;
+    await scaffolding.get(ApiMoveMarks.INSTANCE, res);
+    const [{text, position}] = JSON.parse(res.content);
+    expect(text).eq('too early');
+    expect(position.save.id).eq(game.id);
+    expect(position.answers[0].thought).deep.eq(thought);
+  });
+
+  it('keeps a mark whose position cannot be stored', async () => {
+    db.saveMarkedPosition = () => Promise.reject(new Error('full'));
+    expect((await post(mark)).statusCode).eq(statusCode.ok);
+    expect(await db.getMarksWithoutPosition()).has.length(1);
+  });
+
   for (const run of [
     {url: '/api/move-marks', expected: statusCode.forbidden},
+    {url: '/api/move-marks?id=g1', expected: statusCode.forbidden},
     {url: '/api/move-marks?serverId=1', expected: statusCode.ok},
   ] as const) {
     it('lists the marks only for the operator of the server ' + JSON.stringify(run), async () => {

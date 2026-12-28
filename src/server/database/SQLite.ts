@@ -9,9 +9,11 @@ import {GameId, ParticipantId} from '../../common/Types';
 import {SerializedGame} from '../SerializedGame';
 import {DEFAULT_COMPRESS_COMPLETED_GAMES_DAYS, compressCutoffSeconds, daysAgoToSeconds} from './utils';
 import {MultiMap} from 'mnemonist';
+import {compressToBrotli, decompressFromBrotli} from './compression';
 import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
+import {MarkedPosition} from '../replay/MarkedPosition';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 export const IN_MEMORY_SQLITE_PATH = ':memory:';
@@ -67,8 +69,13 @@ export class SQLite implements IDatabase {
         thought_index integer not null,
         viewer varchar not null,
         mark text not null,
+        position blob,
         PRIMARY KEY (game_id, save_id, thought_index, viewer)
       )`);
+    // For databases where the table already existed without it.
+    if (await this.asyncGet('SELECT 1 FROM pragma_table_info(\'move_mark\') WHERE name = \'position\'') === undefined) {
+      await this.asyncRun('ALTER TABLE move_mark ADD COLUMN position blob');
+    }
   }
 
   public async getPlayerCount(gameId: GameId): Promise<number> {
@@ -318,6 +325,23 @@ export class SQLite implements IDatabase {
     const rows = gameId === undefined ?
       await this.asyncAll<{mark: string}>('SELECT mark FROM move_mark') :
       await this.asyncAll<{mark: string}>('SELECT mark FROM move_mark WHERE game_id = ?', [gameId]);
+    return rows.map((row) => JSON.parse(row.mark));
+  }
+
+  public async saveMarkedPosition({gameId, saveId, index, viewer}: MoveMarkKey, position: MarkedPosition): Promise<void> {
+    await this.asyncRun(
+      'UPDATE move_mark SET position = ? WHERE game_id = ? AND save_id = ? AND thought_index = ? AND viewer = ?',
+      [compressToBrotli(JSON.stringify(position)), gameId, saveId, index, viewer]);
+  }
+
+  public async getMarkedPosition({gameId, saveId, index, viewer}: MoveMarkKey): Promise<MarkedPosition | undefined> {
+    const row = await this.asyncGet<{position: Buffer | null}>(
+      'SELECT position FROM move_mark WHERE game_id = ? AND save_id = ? AND thought_index = ? AND viewer = ?', [gameId, saveId, index, viewer]);
+    return row?.position ? JSON.parse(decompressFromBrotli(row.position)) : undefined;
+  }
+
+  public async getMarksWithoutPosition(): Promise<Array<MoveMark>> {
+    const rows = await this.asyncAll<{mark: string}>('SELECT mark FROM move_mark WHERE position IS NULL');
     return rows.map((row) => JSON.parse(row.mark));
   }
 

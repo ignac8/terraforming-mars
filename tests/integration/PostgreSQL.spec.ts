@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import {expect} from 'chai';
-import {describeDatabaseSuite, tableStatePatch} from '../database/databaseSuite';
+import {describeDatabaseSuite, tableStatePatch, PASS_MARK, saveGameWithThought} from '../database/databaseSuite';
+import {MarkedPositions} from '@/server/replay/MarkedPosition';
 import {ITestDatabase, Status} from '../database/ITestDatabase';
 import {IGame} from '../../src/server/IGame';
 import {Game} from '../../src/server/Game';
@@ -163,6 +164,19 @@ describeDatabaseSuite({
   },
 
   otherTests: (dbFactory: () => TestPostgreSQL) => {
+    it('adds the position to a table without it, and keeps the marks', async () => {
+      const db = dbFactory();
+      await saveGameWithThought(db, PASS_MARK.gameId);
+      await db.saveMoveMark(PASS_MARK);
+      await db.getPool().query('ALTER TABLE move_mark DROP COLUMN position');
+      await db.getPool().end();
+
+      await db.initialize();
+      await MarkedPositions.keepAll(db);
+      expect(await db.getMoveMarks()).deep.eq([PASS_MARK]);
+      expect(await db.getMarkedPosition(PASS_MARK)).deep.eq(await MarkedPositions.read(db, PASS_MARK));
+    });
+
     it('saveGame with the same saveID', async () => {
       const db = dbFactory();
       const player = TestPlayer.BLACK.newPlayer();
