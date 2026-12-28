@@ -47,6 +47,7 @@ export class Server {
       })),
       spectatorId: game.spectatorId,
       gameOptions: this.getGameOptionsAsModel(game.gameOptions),
+      mode: game.gameMode,
       lastSoloGeneration: game.lastSoloGeneration(),
       expectedPurgeTimeMs: game.expectedPurgeTimeMs(),
     };
@@ -81,6 +82,7 @@ export class Server {
       gameOptions: this.getGameOptionsAsModel(game.gameOptions),
       generation: game.getGeneration(),
       globalsPerGeneration: game.gameIsOver() ? game.globalsPerGeneration : [],
+      mode: game.gameMode,
       isSoloModeWin: game.isSoloModeWin(),
       isTerraformed: game.marsIsTerraformed(),
       lastSoloGeneration: game.lastSoloGeneration(),
@@ -334,7 +336,7 @@ export class Server {
     case 'all':
       return true;
     case 'yours':
-      return viewer === 'self' || game.isSoloMode();
+      return viewer === 'self' || game.gameMode === 'solo';
     case 'none':
       return false;
     }
