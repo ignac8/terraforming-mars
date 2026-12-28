@@ -17,6 +17,7 @@ import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProject
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
+import {GlobalParameter} from '@/common/GlobalParameter';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {Tag} from '@/common/cards/Tag';
 import {InputResponse} from '@/common/inputs/InputResponse';
@@ -29,7 +30,7 @@ import {BotRules} from './BotRules';
 
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
 const COLONIES = ['c01', 'c02'];
 
 type Named = {name: string};
@@ -148,7 +149,12 @@ export class BotWords {
     const rules = [players.length, BOARDS.indexOf(boardName), cardRebalance, flag(expansions.tournament), flag(draftVariant), flag(initialDraftVariant),
       // In a tournament all choose from the same ones, whatever the option says
       expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations];
-    return `${rules.join(' ')} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
+    return `${rules.join(' ')} goals ${BotWords.goals(game)} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
+  }
+
+  /** The milestones and awards of the game, by their names without spaces and dots. */
+  private static goals({milestones, awards}: IGame): string {
+    return [milestones, awards].map((goals) => goals.map(({name}) => name.replace(/[ .]/g, '')).join(',')).join('|');
   }
 
   /** The state of the game as `player` sees it. */
@@ -221,6 +227,7 @@ export class BotWords {
       `used=${this.sortedIds(Array.from(one.actionsThisGeneration, (name) => ({name})))}`,
       `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
+      `steps=${one.globalParameterSteps[GlobalParameter.TEMPERATURE]},${one.globalParameterSteps[GlobalParameter.OCEANS]}`,
       `corporation=${corporation === undefined ? '-' : this.played(corporation)}`,
       `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : `#${one.dealtCorporationCards.length}`}`,
       `picked=${picked === undefined ? '-' : this.id(picked)}`,

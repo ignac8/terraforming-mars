@@ -109,10 +109,11 @@ struct Table {
 impl Table {
     fn new(g: &Game, p: P) -> Table {
         let mut players = g.players;
+        let counts_money = g.goals().awards.contains(&Award::Collector);
         for (seat, player) in players.iter_mut().enumerate() {
             player.to_draft = false;
             if seat != p {
-                player.stock[MONEY] = 0;
+                player.stock[MONEY] = (counts_money && player.stock[MONEY] > 0) as i16;
             }
         }
         let mut order = 0u64;

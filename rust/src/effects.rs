@@ -87,6 +87,7 @@ impl Game {
         let steps = (steps as i8).min((MAX_TEMPERATURE - self.temperature) / 2);
         let (from, to) = (self.temperature, self.temperature + steps * 2);
         self.raise_rating(p, steps as i16);
+        self.players[p].steps[0] += steps as u8;
         for bonus in [-24, -20] {
             if from < bonus && to >= bonus {
                 self.add_production(p, HEAT, 1)?;
@@ -151,7 +152,7 @@ impl Game {
 
     fn gain_space(&mut self, p: P, space: u8) -> Done {
         let bonus = &self.board().bonus[space as usize];
-        for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT)] {
+        for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT), (bonus::ENERGY, ENERGY)] {
             self.add_stock(p, unit, bonus[kind] as i16);
         }
         if bonus[bonus::CARD] > 0 {
@@ -160,6 +161,9 @@ impl Game {
         if bonus[bonus::OCEAN] > 0 && self.can_add_ocean() {
             self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusOcean })?;
         }
+        if bonus[bonus::TEMPERATURE] > 0 && self.temperature < MAX_TEMPERATURE {
+            self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusTemperature })?;
+        }
         Ok(())
     }
 
@@ -167,6 +171,7 @@ impl Game {
         if self.can_add_ocean() {
             self.add_tile(p, space, tile::OCEAN, Card::NONE, bonuses)?;
             self.raise_rating(p, 1);
+            self.players[p].steps[1] += 1;
         }
         Ok(())
     }
@@ -389,6 +394,7 @@ impl Game {
                 Ok(())
             }
             Then::BonusOcean => self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing }),
+            Then::BonusTemperature => self.raise_temperature(p, 1),
             Then::Tiles(left, step) => self.defer(p, Act::Tiles { left, then: step }),
         }
     }

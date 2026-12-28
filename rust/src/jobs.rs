@@ -77,12 +77,14 @@ pub enum Then {
     Go(Step),
     /// The rest of declared effects.
     Rest(Part),
-    /// The milestone at this place on the board is claimed.
+    /// The milestone at this place in `Setup::goals` is claimed.
     Milestone(u8),
     /// Bought cards go into the hand: those with a bit in `bought`, the others are discarded.
     Keep(Drawn, u8),
     /// The ocean on Hellas.
     BonusOcean,
+    /// The step of temperature on Vastitas Borealis.
+    BonusTemperature,
     /// Other tiles of `Act::Tiles`.
     Tiles(u8, Step),
 }

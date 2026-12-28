@@ -1,8 +1,8 @@
 //! Whole games of random players: they end, and no answer, however wrong, breaks the state. Whether they are right is what `ts/record.ts` is for.
 
 use tm::cards::is_written;
-use tm::data::PROJECTS;
-use tm::def::Card;
+use tm::data::{BOARDS, PROJECTS};
+use tm::def::{Award, Card, Milestone};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::rng::Rng;
@@ -12,15 +12,24 @@ fn start(number: u32) -> Option<Game> {
     let banned: CardSet = (0..PROJECTS as u8).map(Card).filter(|&card| !is_written(card)).collect();
     let tournament = number.is_multiple_of(3);
     let players = 2 + (number % 4) as u8;
+    let mut dice = Rng::from_words([number, 1, 1, 1]);
+    // The goals of the map or any others, each at most once
+    let mut goals = BOARDS[number as usize / 4 % BOARDS.len()].goals;
+    if number % 7 > 2 {
+        let (mut milestones, mut awards) = (Milestone::ALL.to_vec(), Award::ALL.to_vec());
+        goals.milestones = std::array::from_fn(|_| milestones.swap_remove(dice.below(milestones.len())).0);
+        goals.awards = std::array::from_fn(|_| awards.swap_remove(dice.below(awards.len())).0);
+    }
     let setup = Setup {
         players,
-        board: (number / 4 % 3) as u8,
+        board: (number as usize / 4 % BOARDS.len()) as u8,
         first: (number % 2) as u8,
         rebalance: (number / 5 % 4) as u8,
         tournament,
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
+        goals,
     };
     let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
     // Nobody can choose a corporation that isn't written yet

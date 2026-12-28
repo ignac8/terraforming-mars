@@ -108,6 +108,7 @@ impl Game {
             add("used", ids(player.used.iter()));
             add("tags", join(&player.tags[..tag::EVENT], ","));
             add("events", player.events.to_string());
+            add("steps", join(player.steps, ","));
             add("corporation", if player.corporation == Card::NONE { "-".into() } else { played(player.corporation) });
             if let Some(seat) = seat {
                 let offered = self.corporations(p);
@@ -216,6 +217,16 @@ impl Game {
 
 pub(crate) fn numbers<T: std::str::FromStr>(text: &str) -> Vec<T> {
     text.split([' ', ',']).filter_map(|number| number.parse().ok()).collect()
+}
+
+/// Reads the goals of a game: `Terraformer,Mayor,...|Landlord,Scientist,...`.
+pub(crate) fn parse_goals(text: &str) -> Result<GoalSet, String> {
+    fn read<T: std::fmt::Debug>(names: &str, find: fn(&str) -> Option<T>) -> Result<[T; GOALS_EACH], String> {
+        let found = names.split(',').map(|name| find(name).ok_or(format!("the bot does not know the goal {name}"))).collect::<Result<Vec<T>, String>>()?;
+        found.try_into().map_err(|_| format!("the bot does not know games without {GOALS_EACH} milestones and {GOALS_EACH} awards"))
+    }
+    let (milestones, awards) = text.split_once('|').ok_or("no goals")?;
+    Ok(GoalSet { milestones: read(milestones, Milestone::named)?, awards: read(awards, Award::named)? })
 }
 
 /// Writes an answer.

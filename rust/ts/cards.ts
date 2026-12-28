@@ -4,7 +4,7 @@
 //   src/data.rs                  cards, corporations, boards and standard projects
 //   src/bot/data.rs              what the bot reads and the rules don't need
 //   ts/code.json                 a number for each method of a card that is code: src/cards has the same in Rust
-//   ts/goals.json                the same for milestones and awards, and how much a milestone needs: src/rules.rs and src/bot/goals.rs have it in Rust
+//   ts/goals.json                the same for milestones and awards, and how much a milestone needs: src/aims.rs has it in Rust
 //   ../src/server/bot/cards.json the names of the cards by their number
 // It stops at the first thing in the code that src/def.rs has no word for, so nothing is ever left out silently.
 import './setup';
@@ -29,12 +29,17 @@ import {SeededRandom} from '@/common/utils/Random';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {awardManifest} from '@/server/awards/Awards';
 import {newCard} from '@/server/createCard';
+import {ICard} from '@/server/cards/ICard';
+import {Space} from '@/server/boards/Space';
+import {getCandidates} from '@/server/ma/MilestoneAwardSelector';
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
 const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter'};
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic'};
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
+/** Places in `Board::bonus`. */
+const BONUSES = [SpaceBonus.STEEL, SpaceBonus.TITANIUM, SpaceBonus.PLANT, SpaceBonus.HEAT, SpaceBonus.DRAW_CARD, SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE, SpaceBonus.ENERGY];
 
 /** Something that the bot has no word for. */
 class Unknown extends Error {}
@@ -217,6 +222,12 @@ function code(card: object): Record<string, string> {
   return found;
 }
 
+/** Whether the milestone Philantropist counts the card, if it isn't an event. */
+function showsPoints(card: ICard): boolean {
+  const points = card.metadata.victoryPoints;
+  return points !== undefined && (typeof points === 'number' ? points : points.points) > 0;
+}
+
 const coded: Record<string, Record<string, string>> = {};
 function definition(name: string): string {
   const card = newCard(name as any) as any;
@@ -252,6 +263,7 @@ function definition(name: string): string {
     ['reserved_heat', p.reserveUnits?.heat ?? 0, 0],
     ['start_money', p.startingMegaCredits ?? 0, 0],
     ['coded', isCoded, false],
+    ['shows_points', showsPoints(card), false],
   ]);
 }
 
@@ -273,6 +285,14 @@ for (const mode of [false, true]) {
   same(cards.getCorporationCards().map((card) => card.name), mode ? [...printed, ...tournament] : printed);
 }
 
+/** What a space gives in games without Turmoil: no delegates. */
+function bonusesOf(space: Space): Array<SpaceBonus> {
+  return space.bonus.filter((bonus) => bonus !== SpaceBonus.DELEGATE);
+}
+
+/** The name of a milestone or award in `src/def.rs`. */
+const goal = (name: string) => name.replace(/[ .]/g, '');
+
 function board(name: BoardName): string {
   const b = GameSetup.newBoard(options(false, name), new SeededRandom(0));
   const mask = (test: (space: any) => boolean) => '0x' + b.spaces.reduce((sum, space, i) => test(space) ? sum | 1n << BigInt(i) : sum, 0n).toString(16);
@@ -280,9 +300,8 @@ function board(name: BoardName): string {
     fail(name, 'spaces with different costs');
   }
   const types = new Set([SpaceType.LAND, SpaceType.OCEAN, SpaceType.COLONY]);
-  const known: Array<SpaceBonus> = [SpaceBonus.STEEL, SpaceBonus.TITANIUM, SpaceBonus.PLANT, SpaceBonus.HEAT, SpaceBonus.DRAW_CARD, SpaceBonus.OCEAN];
   for (const space of b.spaces) {
-    if (!types.has(space.spaceType) || space.bonus.some((bonus) => !known.includes(bonus))) {
+    if (!types.has(space.spaceType) || bonusesOf(space).some((bonus) => !BONUSES.includes(bonus))) {
       fail(name, space);
     }
   }
@@ -294,13 +313,16 @@ function board(name: BoardName): string {
         volcanic: ${mask((space) => space.volcanic === true)},
         south: ${mask((space) => space.y > b.equatorRow)},
         bottom: ${mask((space) => space.y >= b.bottomRow - 1)},
+        edge: ${mask((space) => space.edge === true)},
         noctis: ${b.noctisCitySpaceId === undefined ? 'None' : `Some(${spaceIds.indexOf(b.noctisCitySpaceId)})`},
         costly: ${mask((space) => (b as any).spaceCosts(space).megacredits > 0)},
         cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
-        bonus: [${b.spaces.map((space) => `[${known.map((bonus) => space.bonus.filter((s) => s === bonus).length).join(', ')}]`).join(', ')}],
+        bonus: [${b.spaces.map((space) => `[${BONUSES.map((bonus) => bonusesOf(space).filter((s) => s === bonus).length).join(', ')}]`).join(', ')}],
         next: [${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}],
-        milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${m.replaceAll(' ', '')}`).join(', ')}],
-        awards: [${awardManifest.boards[name].map((a) => `Award::${a.replaceAll(' ', '')}`).join(', ')}],
+        goals: GoalSet {
+            milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${goal(m)}`).join(', ')}],
+            awards: [${awardManifest.boards[name].map((a) => `Award::${goal(a)}`).join(', ')}],
+        },
     }`;
 }
 
@@ -354,7 +376,6 @@ pub static BOARDS: [Board; ${BOARDS.length}] = [
     ${BOARDS.map(board).join(',\n    ')},
 ];
 `;
-const BONUSES = [SpaceBonus.STEEL, SpaceBonus.TITANIUM, SpaceBonus.PLANT, SpaceBonus.HEAT, SpaceBonus.DRAW_CARD, SpaceBonus.OCEAN];
 const titles: Array<string> = [];
 /** An option by its title: the same number for the same words, and what the bot thinks of it if the title is all it knows. */
 function option(title: string): string {
@@ -376,7 +397,7 @@ const extras = rows.map((name) => row(name, () => {
 }, ''));
 const bonuses = BOARDS.map((name) => {
   const {spaces} = GameSetup.newBoard(options(false, name), new SeededRandom(0));
-  return `    [${spaces.map((space) => `&[${space.bonus.map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}],`;
+  return `    [${spaces.map((space) => `&[${bonusesOf(space).map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}],`;
 });
 
 const botData = `// Made by ts/cards.ts from the code of the game. Don't edit it.
@@ -397,18 +418,26 @@ ${extras.join('\n')}
 ];
 
 /// What each space gives, in the order of the game's lists.
-pub static BONUSES: [[&[u8]; SPACES]; 3] = [
+pub static BONUSES: [[&[u8]; SPACES]; ${BOARDS.length}] = [
 ${bonuses.join('\n')}
 ];
 `;
 
-/** What a player has to do for the milestones and awards of the boards. */
+/** What a player has to do for the milestones and awards of the boards, and for those that can come up at random without goals of fans. */
 const goals: typeof coded = {};
-for (const name of BOARDS) {
-  for (const one of [...milestoneManifest.boards[name].map(milestoneManifest.create), ...awardManifest.boards[name].map(awardManifest.create)]) {
-    const {canClaim, getScore} = code(one);
-    goals[one.name] = {...'threshold' in one ? {threshold: String(one.threshold)} : {}, ...canClaim === undefined ? {} : {canClaim}, getScore};
-  }
+const [milestones, awards] = getCandidates({...options(false), modularMA: true});
+for (const name of new Set([...BOARDS.flatMap((board) => milestoneManifest.boards[board]), ...milestones])) {
+  const one = milestoneManifest.createOrThrow(name);
+  const {canClaim, ...others} = methodsOf(one);
+  const needs = [['threshold', (one as any).threshold], ['quantity', (one as any).quantity]].filter(([, value]) => value !== undefined);
+  goals[name] = {...Object.fromEntries(needs.map(([key, value]) => [key, String(value)])), ...canClaim === undefined ? {} : {canClaim}, ...others};
+}
+for (const name of new Set([...BOARDS.flatMap((board) => awardManifest.boards[board]), ...awards])) {
+  goals[name] = methodsOf(awardManifest.createOrThrow(name));
+}
+/** The methods of a milestone or award that count something for players. */
+function methodsOf(one: object): Record<string, string> {
+  return Object.fromEntries(Object.entries(code(one)).filter(([name]) => !['marsBotScore', 'marsBotCanClaim', 'stepsToMeet'].includes(name)));
 }
 
 const files: Record<string, string> = {
@@ -419,6 +448,8 @@ const files: Record<string, string> = {
   '../../src/server/bot/cards.json': JSON.stringify(names, null, 1) + '\n',
 };
 if (!process.argv.includes('--check')) {
+  const words = readFileSync(join(__dirname, '../src/def.rs'), 'utf8').split(/\W+/);
+  Object.keys(goals).filter((name) => !words.includes(goal(name))).forEach((name) => fail('goals', name));
   Object.entries(files).forEach(([file, text]) => writeFileSync(join(__dirname, file), text));
   console.log(`${names.length} cards, ${rows.length - names.length} changed copies, ${Object.keys(coded).length} with effects that are code`);
 } else {
@@ -443,7 +474,7 @@ if (!process.argv.includes('--check')) {
   const listsBefore = lists(readFileSync(join(__dirname, '../src/data.rs'), 'utf8'));
   lists(data).forEach((list, i) => list.filter((one, place) => one !== listsBefore[i][place]).forEach((one) => {
     const word = one.replace(/^\w+::/, '');
-    Object.keys(goals).filter((name) => name.replaceAll(' ', '') === word).forEach((name) => apart.add(name));
+    Object.keys(goals).filter((name) => goal(name) === word).forEach((name) => apart.add(name));
   }));
   for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json'].includes(file))) {
     const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));

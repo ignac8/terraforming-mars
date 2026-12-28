@@ -32,7 +32,7 @@ pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
     let player = &g.players[p];
     let mut left = budget.cost;
     let mut take = |unit: usize, value: i16, up: i16| {
-        let amount = ((left + up) / value).min(player.stock[unit]).max(0);
+        let amount = ((left + up) / value).min(player.stock[unit] - budget.reserved[unit]).max(0);
         left -= amount * value;
         amount as u16
     };
@@ -87,7 +87,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                 Ask::Space => Answer::Space(one_of(rng, q.spaces)),
                 Ask::Amount => Answer::Amount(q.least as u16 + rng.below((q.most - q.least as u16) as usize + 1) as u16),
                 Ask::Player => Answer::Player(one_of(rng, q.players as u64)),
-                Ask::Pay => Answer::Pay(simple_payment(g, p, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() })),
+                Ask::Pay => Answer::Pay(simple_payment(g, p, &g.bill(q))),
                 Ask::Options => {
                     let option = rng.below(q.choices().len());
                     let detail = match q.choices()[option].pick {
@@ -106,7 +106,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
 fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
     let menu = g.menu(p);
     let claimable = bits(menu.milestones as u64)
-        .filter(|&i| g.reaches(p, g.board().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p)))
+        .filter(|&i| g.reaches(p, g.goals().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p)))
         .fold(0, |sum, i| sum | 1u64 << i);
     let weights = [
         12 * (claimable != 0) as usize,
