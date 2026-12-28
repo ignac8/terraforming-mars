@@ -334,6 +334,18 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   return bad(input);
 }
 
+/** What is wrong with the words that the analysis of moves has for what a person answered. They have to give the same response again. */
+function whyNotWorded(site: BotWords, player: any, input: PlayerInput, response: InputResponse): string | undefined {
+  try {
+    const words = site.answer(player, input, response);
+    const again = site.response(player, input, words);
+    inOrder(input, again);
+    return JSON.stringify(plain(again)) === JSON.stringify(plain(response)) ? undefined : `the words ${words} give ${JSON.stringify(again)}`;
+  } catch (error) {
+    return String(error);
+  }
+}
+
 /** Selected cards in the order of the question: the Rust side answers with sets. */
 function inOrder(input: PlayerInput, response: any): void {
   if (input instanceof SelectInitialCards || input instanceof AndOptions) {
@@ -878,6 +890,10 @@ function play(number: number) {
     write(`a ${p} ${answered}`);
     if (JSON.stringify(plain(site.response(player, input, answered))) !== JSON.stringify(plain(response))) {
       write(`leak the answer ${answered} gives ${JSON.stringify(site.response(player, input, answered))}, not ${JSON.stringify(response)}`);
+    }
+    const why = whyNotWorded(site, player, input, response);
+    if (why !== undefined) {
+      write(`leak ${why}, not ${JSON.stringify(response)}`);
     }
     let refused: Error | undefined;
     try {
