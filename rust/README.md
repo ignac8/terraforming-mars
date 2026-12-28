@@ -36,9 +36,9 @@ What to do:
 
 A difference names the game, the answer and the first part of the state that isn't the same:
 
-    game 71: after answer 130 (a 1 play 38 7 0 0 0 0 Moss): the game has 1.stock=12,0,0,1,0,0, we have 1.stock=12,0,0,2,0,0
+    game 71: after answer 130 (a 1 play 38 7 0 0 0 0 0 0 Moss): the game has 1.stock=12,0,0,1,0,0, we have 1.stock=12,0,0,2,0,0
 
-`a 1 play 38 7 0 0 0 0` is player 1 (from 0) playing card 38 for 7 M€. `ts/record.ts` explains the lines and has more settings.
+`a 1 play 38 7 0 0 0 0 0 0` is player 1 (from 0) playing card 38 for 7 M€. `ts/record.ts` explains the lines and has more settings.
 
 ## New cards and expansions
 
@@ -47,6 +47,10 @@ A new project card or corporation of the base game, Corporate Era or the tournam
 draft, once for games of 2 and once for larger ones. Zeros are a fair start. Bots can't play with other expansions, and the form for a new game
 doesn't offer them there.
 
+The rules here know Prelude and Prelude 2 as well, with the preludes of the promo cards and without cards that need another expansion. Bots don't
+play it well yet, so the form doesn't offer it: nothing is learned about these cards, and `src/bot/preludes.rs` only has a first estimate for what
+they ask. `npm run bot:prove '{"first": 0, "last": 60, "preludes": 1}'` plays such games.
+
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
 - When the game does something at once, do it at once. For `player.defer(...)` and `game.defer(new X(...))` there is `g.defer(p, Act::X { .. })`, or
@@ -54,7 +58,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 - A question that `bespokePlay` returns is asked later, but what can be chosen is worked out now. If the game works it out later
   (`player.defer(() => new ...)`), use `Act::Go(step)` and return the question from `go`.
 - A card isn't on the table yet while it is played. For `on_card_played` it is, and a card reacts to itself.
-- Options come in the order of the game.
+- Options come in the order of the game. A resource together with an amount of it or a card for it is one option for each resource.
 - If the game makes a mistake, make the same one here and say so in a comment.
 
 ## What is where
@@ -63,6 +67,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 | --- | --- |
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
+| `src/preludes.rs` | how preludes are dealt, drafted and played, Head Start and Merger |
 | `src/cards` | effects of cards that are code |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
 | `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |
