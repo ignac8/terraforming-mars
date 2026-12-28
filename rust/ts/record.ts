@@ -2,7 +2,8 @@
 //   record.ts '{"first": 0, "last": 100, "bots": 0.5}'
 // `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
-// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€.
+// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€. On Amazonis
+// Planitia it leaves those that give any resource, for a mine and the tiles after it.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
@@ -585,6 +586,18 @@ class Tweaker {
         return;
       }
     }
+    if (settings.edge && game.gameOptions.boardName === BoardName.AMAZONIS_PLANITIA && dice.chance(0.5)) {
+      const free = (game.board.spaces as ReadonlyArray<any>).filter((space) => space.spaceType === 'land' && space.tile === undefined && space.player === undefined);
+      for (const space of free.filter((space) => !space.bonus.includes(SpaceBonus.STANDARD_RESOURCE))) {
+        const p = dice.below(game.players.length);
+        space.tile = {tileType: TileType.GREENERY};
+        space.player = game.players[p];
+        write(`t tile ${p} ${TileType.GREENERY} ${spaceAt(space)}`);
+      }
+      this.hand(turn, id(dice.one([CardName.MINING_RIGHTS, CardName.MINING_AREA])));
+      this.stock(turn, 0, 40 + dice.below(40));
+      return this.stock(turn, 3, 8 + dice.below(10));
+    }
     const count = game.players.length;
     const any = () => dice.chance(0.7) ? turn : dice.below(count);
     for (const card of dice.some(wanted, 2)) {
@@ -616,8 +629,8 @@ class Tweaker {
       }
       this.production(any(), 0, dice.below(8) - 5);
     } else if (what < 8) {
-      game.temperature = Math.max(game.temperature, -30 + 2 * dice.below(20));
-      game.oxygenLevel = Math.max(game.oxygenLevel, dice.below(15));
+      game.temperature = Math.max(game.temperature, -30 + 2 * dice.below((game.max.temperature + 30) / 2 + 1));
+      game.oxygenLevel = Math.max(game.oxygenLevel, dice.below(game.max.oxygen + 1));
       write(`t levels ${game.temperature} ${game.oxygenLevel}`);
     } else if (what < 9) {
       for (let i = dice.below(8); i > 0; i--) {
