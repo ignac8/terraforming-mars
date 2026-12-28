@@ -307,6 +307,10 @@ impl<'a> Named<'a> {
             prelude_draft: self.maybe("preludeDraft").is_some_and(|flag| flag == "1"),
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
+        let goals = &setup.goals;
+        if !ALL_MAPS && (board >= USUAL_MAPS || !goals.milestones.iter().all(|one| one.is_usual()) || !goals.awards.iter().all(|one| one.is_usual())) {
+            return Err(format!("this program does not know the board {name} or these goals"));
+        }
         let fits = (2..=PLAYERS as u8).contains(&setup.players) && (setup.rebalance as usize) < ROWS.len() && setup.has_enough_corporations();
         if fits { Ok(setup) } else { Err(format!("a setup that the bot can't play: {setup:?}")) }
     }
