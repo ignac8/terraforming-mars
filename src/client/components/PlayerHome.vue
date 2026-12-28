@@ -21,7 +21,7 @@
       :turmoil="game.turmoil"
       :moonData="game.moon"
       :gameOptions="game.gameOptions"
-      :playerNumber="humanPlayers.length"
+      :gameMode="game.mode"
       :lastSoloGeneration="game.lastSoloGeneration"
       :deckSize="game.deckSize"
       :discardPileSize="game.discardPileSize"
@@ -181,7 +181,6 @@ import {CardModel} from '@/common/models/CardModel';
 import {getCardOrThrow} from '../cards/ClientCardManifest';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
-import {humanPlayers} from '@/client/utils/modelUtils';
 
 type PlayerHomeModel = {
   showHand: boolean;
@@ -240,9 +239,6 @@ export default defineComponent({
     },
     game(): GameModel {
       return this.playerView.game;
-    },
-    humanPlayers(): Array<PublicPlayerModel> {
-      return humanPlayers(this.playerView.players);
     },
     CardType(): typeof CardType {
       return CardType;
@@ -308,7 +304,7 @@ export default defineComponent({
   },
   methods: {
     isPlayerActing(playerView: PlayerViewModel) : boolean {
-      return this.humanPlayers.length > 1 && playerView.waitingFor !== undefined && !playerView.waitingFor.optional;
+      return playerView.game.mode === 'multiplayer' && playerView.waitingFor !== undefined && !playerView.waitingFor.optional;
     },
     getFleetsCountRange(player: PublicPlayerModel): Array<number> {
       const fleetsRange = [];
