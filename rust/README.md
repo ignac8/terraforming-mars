@@ -72,6 +72,7 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 | `src/site.rs`, `src/told.rs`, `src/recall.rs`, `src/words.rs` | how the server asks and what it is told: only what the seat can see |
 | `src/replay.rs` | follows a recorded game and compares |
 | `wasm` | the interface to JavaScript |
+| `big` | the same sources as a second program with room for larger games, in the same wasm file. It is slower, so games that fit into the other one use that. A text for it begins with a line `big` |
 | `ts` | reads the cards, records games |
 
 How long and how hard bots think is set on the server with `BOT_THINKING`, see `.env.sample`. New values need no new build. The levels that people choose from are in `src/common/bot/BotLevel.ts`. They think less than the server allows, or don't think ahead and misjudge cards: `Mind::misjudging`.

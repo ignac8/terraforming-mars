@@ -401,12 +401,12 @@ pub enum Award {
 }
 
 /// How many spaces a map can have. Those of a smaller one come first.
-pub const SPACES: usize = if cfg!(feature = "big-map") { 93 } else { 63 };
+pub const SPACES: usize = if cfg!(feature = "big") { 93 } else { 63 };
 
 /// A set of spaces, a bit for each.
-#[cfg(not(feature = "big-map"))]
+#[cfg(not(feature = "big"))]
 pub type Spaces = u64;
-#[cfg(feature = "big-map")]
+#[cfg(feature = "big")]
 pub type Spaces = u128;
 
 /// A table with a row for each space, from the rows for the first ones.

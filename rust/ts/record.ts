@@ -4,6 +4,7 @@
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
 // `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas that costs 6 M€.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
+// `big`: with the program that has room for larger games.
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
@@ -50,11 +51,13 @@ import coded from './code.json';
 import {PlayerInput} from '@/server/PlayerInput';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, big?: boolean};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
 const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.only);
+/** The first line for that program. */
+const program = settings.big ? 'big\n' : '';
 const PROJECTS = names.indexOf('CrediCor');
 const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - PROJECTS;
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
@@ -746,7 +749,7 @@ function play(number: number) {
     const input = player.getWaitingFor()!;
     let response: InputResponse | undefined;
     if (isBot[p] && !input.optional) {
-      const [answer, memory] = bot.answer('plan work=0\n' + turns[p].ask(input), 0).split('\n');
+      const [answer, memory] = bot.answer(program + 'plan work=0\n' + turns[p].ask(input), 0).split('\n');
       turns[p].remember(memory);
       response = site.response(player, input, answer);
     }
@@ -783,7 +786,7 @@ function play(number: number) {
 }
 
 let bot = loadBot();
-const expected = bot.follow('');
+const expected = bot.follow(program);
 const seen = new Set<string>();
 const different: Array<string> = [];
 const numbers = settings.numbers ?? Array.from({length: settings.last - settings.first}, (_, i) => settings.first + i);
@@ -798,7 +801,7 @@ for (const number of numbers) {
   }
   try {
     questions += recording.filter((line) => line.startsWith('q ')).length;
-    const happened = bot.follow(recording.join('\n'));
+    const happened = bot.follow(program + recording.join('\n'));
     if (error !== undefined) {
       throw error;
     }
