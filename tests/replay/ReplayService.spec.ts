@@ -237,7 +237,9 @@ describe('ReplayService', () => {
     // The rollback removes the END save.
     db.games.get(game.id)!.pop();
 
+    await db.saveMoveAnalysis({gameId: game.id, saveId: 1, color: 'blue', analyses: []});
     forgetReplay(game.id);
+    expect(await db.getMoveAnalyses(game.id)).is.empty;
 
     expect(await getReplayMoves(game, player.id)).deep.eq({status: 'not-finished'});
     expect(await getReplayMoves(other, other.playersInGenerationOrder[0].id)).deep.eq(otherList);

@@ -5,6 +5,7 @@ import {SerializedGame} from '../SerializedGame';
 import {Session, SessionId} from '../auth/Session';
 import {TableStatePatch} from '../rewind/tableState';
 import {MarkedPosition} from '../replay/MarkedPosition';
+import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
 
 export type GameIdLedger = {gameId: GameId, participantIds: Array<ParticipantId>}
@@ -169,6 +170,11 @@ export interface IDatabase {
     /** The position of the mark, or undefined if none is stored. */
     getMarkedPosition(key: MoveMarkKey): Promise<MarkedPosition | undefined>;
     getMarksWithoutPosition(): Promise<Array<MoveMark>>;
+
+    /** Stores the analysis of a move, in place of an earlier one. It goes with the saves in the middle of the game. */
+    saveMoveAnalysis(analysis: StoredAnalysis): Promise<void>;
+    getMoveAnalyses(gameId: GameId): Promise<Array<StoredAnalysis>>;
+    deleteMoveAnalyses(gameId: GameId): Promise<void>;
 
     createSession(session: Session): Promise<void>;
     deleteSession(sessionId: SessionId): Promise<void>;
