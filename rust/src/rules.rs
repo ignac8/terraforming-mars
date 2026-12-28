@@ -241,12 +241,12 @@ impl Game {
         let mine = if c.all == Some(false) { self.owned[p] } else { Spaces::MAX };
         let mut sum = 0;
         if let Some(place) = c.cities {
-            let place = match place {
-                Where::OnMars => !board.colony,
-                Where::OffMars => board.colony,
-                Where::Everywhere => Spaces::MAX,
-            };
-            sum += (self.cities & place & near & mine).count_ones() as i16;
+            if place != Where::OffMars {
+                sum += (self.cities & near & mine).count_ones() as i16;
+            }
+            if place != Where::OnMars && !c.next_to_this {
+                sum += self.cities_off_mars((c.all == Some(false)).then_some(p));
+            }
         }
         if c.oceans {
             sum += (self.oceans & near).count_ones() as i16;
@@ -376,7 +376,7 @@ impl Game {
             Needs::Oxygen => self.oxygen as i16 + easier(1),
             Needs::Temperature => self.temperature as i16 + easier(2),
             Needs::Greeneries => (self.greeneries & mine).count_ones() as i16,
-            Needs::Cities => (self.cities & mine).count_ones() as i16,
+            Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
@@ -504,8 +504,8 @@ impl Game {
         {
             return false;
         }
-        if let Some(space) = b.city_at
-            && self.tiles >> space & 1 == 1
+        if let Some(place) = b.city_at
+            && self.off_mars[place as usize].is_some()
         {
             return false;
         }
@@ -548,7 +548,7 @@ impl Game {
         let milestone_tags = |tag| self.tag_count(p, tag, Tags::WithWild);
         match milestone {
             Milestone::Terraformer => player.rating >= 35,
-            Milestone::Mayor => spaces(self.cities) >= 3,
+            Milestone::Mayor => spaces(self.cities) + self.cities_off_mars(Some(p)) >= 3,
             Milestone::Gardener => spaces(self.greeneries) >= 3,
             Milestone::Builder => milestone_tags(tag::BUILDING) >= 8,
             Milestone::Planner => self.len(Zone::Hand, p) >= 16,
@@ -576,7 +576,7 @@ impl Game {
         let coming = |unit: usize| if last { 0 } else { player.production[unit] };
         let spaces = |spaces: Spaces| (spaces & own).count_ones() as i16;
         match award {
-            Award::Landlord => spaces(Spaces::MAX),
+            Award::Landlord => spaces(Spaces::MAX) + self.cities_off_mars(Some(p)),
             Award::Scientist => player.tags[tag::SCIENCE] as i16,
             Award::Banker => player.production[MONEY],
             Award::Thermalist => player.stock[HEAT] + coming(HEAT) + if last { 0 } else { player.stock[ENERGY] },

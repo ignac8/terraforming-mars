@@ -32,6 +32,8 @@ struct Facts {
     tiles: Spaces,
     cities: Spaces,
     greeneries: Spaces,
+    /// Own cities off Mars, which aren't in these sets.
+    off_mars: i16,
 }
 
 impl Facts {
@@ -53,6 +55,7 @@ impl Facts {
             tiles: own,
             cities: own & g.cities,
             greeneries: own & g.greeneries,
+            off_mars: g.cities_off_mars(Some(p)),
         }
     }
 
@@ -172,7 +175,7 @@ impl Goals {
         match what {
             What::Milestone(milestone) => match milestone {
                 Milestone::Terraformer => facts.rating,
-                Milestone::Mayor => count(facts.cities),
+                Milestone::Mayor => count(facts.cities) + facts.off_mars,
                 Milestone::Gardener => count(facts.greeneries),
                 Milestone::Builder => tags[tag::BUILDING] + tags[tag::WILD],
                 Milestone::Planner => facts.hand,
@@ -188,7 +191,7 @@ impl Goals {
                 Milestone::Legend => facts.events,
             },
             What::Award(award) => match award {
-                Award::Landlord => count(facts.tiles),
+                Award::Landlord => count(facts.tiles) + facts.off_mars,
                 Award::Scientist => tags[tag::SCIENCE],
                 Award::Banker => facts.production[MONEY],
                 Award::Thermalist => facts.stock[HEAT] + coming(HEAT) + if self.last { 0 } else { facts.stock[ENERGY] },

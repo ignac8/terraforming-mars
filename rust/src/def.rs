@@ -224,6 +224,7 @@ pub struct Behavior {
     pub temperature: u8,
     pub oxygen: u8,
     pub city: Option<Place>,
+    /// A city off Mars, by its place in `data::CITIES_OFF_MARS`.
     pub city_at: Option<u8>,
     pub greenery: Option<Place>,
     pub oceans: u8,
@@ -429,13 +430,16 @@ pub mod bonus {
     pub const OCEAN: usize = 5;
 }
 
-/// A map. Sets of spaces are bits: 0 and 1 are the two places off Mars, then row by row from the top left.
+/// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces: nobody ever chooses one, and
+/// they have no neighbours.
+pub const OFF_MARS: u8 = 200;
+
+/// A map. Sets of spaces are bits, from 2 on row by row from the top left: the number is one less than in the game.
 #[derive(Debug)]
 pub struct Board {
     pub name: &'static str,
     pub land: Spaces,
     pub ocean: Spaces,
-    pub colony: Spaces,
     pub volcanic: Spaces,
     /// Below the equator.
     pub south: Spaces,

@@ -29,6 +29,7 @@ import {SeededRandom} from '@/common/utils/Random';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {awardManifest} from '@/server/awards/Awards';
 import {newCard} from '@/server/createCard';
+import {OFF_MARS} from '@/server/bot/BotWords';
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
@@ -177,7 +178,7 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
     ['temperature', b.global?.temperature ?? 0, 0],
     ['oxygen', b.global?.oxygen ?? 0, 0],
     ['city', b.city && b.city.space === undefined ? `Some(${place(b.city.on ?? 'city')})` : undefined],
-    ['city_at', b.city?.space === undefined ? undefined : `Some(${spaceIds.indexOf(b.city.space)})`],
+    ['city_at', b.city?.space === undefined ? undefined : `Some(${index(where, OFF_MARS, b.city.space)})`],
     ['greenery', b.greenery && `Some(${place(b.greenery.on ?? 'greenery')})`],
     ['oceans', b.ocean === undefined ? 0 : b.ocean.count ?? 1, 0],
     ['ocean_on', b.ocean?.on && place(b.ocean.on), 'Place::Ocean'],
@@ -290,7 +291,6 @@ function board(name: BoardName): string {
         name: ${JSON.stringify(name)},
         land: ${mask((space) => space.spaceType === SpaceType.LAND)},
         ocean: ${mask((space) => space.spaceType === SpaceType.OCEAN)},
-        colony: ${mask((space) => space.spaceType === SpaceType.COLONY)},
         volcanic: ${mask((space) => space.volcanic === true)},
         south: ${mask((space) => space.y > b.equatorRow)},
         bottom: ${mask((space) => space.y >= b.bottomRow - 1)},
@@ -339,6 +339,9 @@ pub mod card {
     use crate::def::Card;
 ${names.map((name, i) => `    pub const ${constant(name)}: Card = Card(${i});`).join('\n')}
 }
+
+/// The cards that place a city off Mars, in the order of \`OFF_MARS\` in src/server/bot/BotWords.ts.
+pub const CITIES_OFF_MARS: [Card; ${OFF_MARS.length}] = [${OFF_MARS.map((space) => `card::${constant(names.find((name) => (newCard(name as any) as any).properties.behavior?.city?.space === space)!)}`).join(', ')}];
 
 /// Every printed card and corporation by its number, then the changed copies.
 pub static DEFS: [Def; ${rows.length}] = [

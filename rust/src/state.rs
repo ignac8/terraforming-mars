@@ -8,6 +8,7 @@ use crate::rng::Rng;
 pub const PLAYERS: usize = 5;
 /// Cards that can be in a hand or a deck. Corporations are kept elsewhere.
 pub const CARDS: usize = crate::data::PROJECTS;
+pub const OFF_MARS_CITIES: usize = crate::data::CITIES_OFF_MARS.len();
 pub const JOBS: usize = 40;
 /// One for each player and two that wait among the jobs.
 pub const QUESTIONS: usize = PLAYERS + 2;
@@ -138,6 +139,11 @@ pub fn bits(word: impl Into<Spaces>) -> impl Iterator<Item = u8> {
     })
 }
 
+/// Whether the space is in the set. A place off Mars never is.
+pub fn has(set: Spaces, space: u8) -> bool {
+    (space as u32) < Spaces::BITS && set >> space & 1 == 1
+}
+
 /// Where a player's cards lie, in an order that matters for later shuffles.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Zone {
@@ -257,6 +263,8 @@ pub struct Game {
     pub tile: [u8; SPACES],
     /// The card that placed a tile, where the game remembers it.
     pub tile_card: [Card; SPACES],
+    /// Whose the cities off Mars are, as in `data::CITIES_OFF_MARS`.
+    pub off_mars: [Option<u8>; OFF_MARS_CITIES],
 
     /// The draw pile is `deck[deck_start..deck_end]` with its top at the end.
     pub deck: [Card; CARDS],
@@ -361,6 +369,7 @@ impl Game {
             owned: [0; PLAYERS],
             tile: [tile::NONE; SPACES],
             tile_card: [Card::NONE; SPACES],
+            off_mars: [None; OFF_MARS_CITIES],
             deck: [Card::NONE; CARDS],
             deck_start: 0,
             deck_end: 0,
@@ -527,6 +536,21 @@ impl Game {
 
     pub fn stored_mut(&mut self, p: P, card: Card) -> &mut u8 {
         if card.is_corporation() { &mut self.players[p].on_corporation } else { &mut self.on_card[card.0 as usize] }
+    }
+
+    // Cities
+
+    /// Whether this is a space with a city, or a city off Mars that is there.
+    pub fn is_city(&self, space: u8) -> bool {
+        match space.checked_sub(OFF_MARS) {
+            Some(place) => self.off_mars[place as usize].is_some(),
+            None => has(self.cities, space),
+        }
+    }
+
+    /// How many cities off Mars this player has, or all players together.
+    pub fn cities_off_mars(&self, p: Option<P>) -> i16 {
+        self.off_mars.iter().flatten().filter(|&&owner| p.is_none_or(|p| owner as P == p)).count() as i16
     }
 
     // The decks

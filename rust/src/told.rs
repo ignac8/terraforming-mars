@@ -357,7 +357,15 @@ impl Game {
     /// `SPACE:TILE:OWNER:CARD`, each but the first `-` if there is none.
     fn read_tile(&mut self, text: &str) -> Option<()> {
         let mut parts = text.split(':');
-        let space: u8 = parts.next()?.parse().ok().filter(|&space| (space as usize) < SPACES)?;
+        let space: u8 = parts.next()?.parse().ok()?;
+        if let Some(place) = space.checked_sub(OFF_MARS) {
+            let owner = parts.nth(1)?.parse().ok().filter(|&owner: &u8| (owner as usize) < self.count())?;
+            *self.off_mars.get_mut(place as usize)? = Some(owner);
+            return Some(());
+        }
+        if space as usize >= SPACES {
+            return None;
+        }
         let bit: Spaces = 1 << space;
         let tile = parts.next()?;
         if tile != "-" {
