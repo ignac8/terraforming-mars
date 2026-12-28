@@ -2,7 +2,7 @@ import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from './getLocalVue';
 import PlayerSetupView from '@/client/components/PlayerSetupView.vue';
-import {fakeGameModel, fakePlayerViewModel, fakePublicPlayerModel} from './testHelpers';
+import {fakePlayerViewModel} from './testHelpers';
 import {CardName} from '@/common/cards/CardName';
 
 describe('PlayerSetupView', () => {

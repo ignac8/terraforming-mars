@@ -93,8 +93,10 @@ export default defineComponent({
 </script>
 
 <style scoped lang="less">
-// Nothing opens on click, unlike a player's name.
-.marsbot-row .player-info-details .player-info-name {
+// MarsBot's row in the player overview (MarsBotRow.vue).
+// Nothing opens on click, unlike a player's name and corporation.
+.marsbot-row .player-info-details .player-info-name,
+.marsbot-row .player-info-details .player-info-corp {
   cursor: default;
 }
 // A player's row has the card buttons here, which keep the VP off the last resource box.
