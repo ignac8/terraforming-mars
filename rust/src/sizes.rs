@@ -27,8 +27,8 @@ pub const WORDS: usize = NUMBERS.div_ceil(64);
 pub const JOBS: usize = 40;
 /// One for each player and two that wait among the jobs.
 pub const QUESTIONS: usize = PLAYERS + 2;
-/// `Zone` has six, each for every player.
-pub const ZONES: usize = 6 * PLAYERS;
+/// Zones of cards, each for every player. The last two of `Zone` are only for promo cards.
+pub const ZONES: usize = if HAS_EXPANSIONS { 6 } else { 4 } * PLAYERS;
 
 /// How many numbers these are.
 pub const fn count(ranges: &[Range<u16>]) -> usize {

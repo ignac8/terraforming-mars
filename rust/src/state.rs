@@ -64,9 +64,9 @@ impl CardSet {
         self.0[card.0 as usize >> 6] &= !(1 << (card.0 & 63));
     }
 
-    /// Whether the card is in it. `Card::NONE` never is.
+    /// Whether the card is in it. `Card::NONE` never is, nor a card that this program has no room for.
     pub fn has(&self, card: Card) -> bool {
-        self.0.get(card.0 as usize >> 6).is_some_and(|word| word >> (card.0 & 63) & 1 == 1)
+        (card.0 as usize) < NUMBERS && self.0[card.0 as usize >> 6] >> (card.0 & 63) & 1 == 1
     }
 
     pub fn len(&self) -> usize {
@@ -472,8 +472,13 @@ impl Game {
         zone as usize * PLAYERS + p
     }
 
+    /// Whether this program has the zone. If not, there is never a card in it.
+    fn has_zone(zone: Zone) -> bool {
+        (zone as usize) < ZONES / PLAYERS
+    }
+
     pub fn cards(&self, zone: Zone, p: P) -> impl Iterator<Item = Card> + '_ {
-        let mut at = self.zone_first[Game::zone(zone, p)];
+        let mut at = if Game::has_zone(zone) { self.zone_first[Game::zone(zone, p)] } else { Card::NONE };
         std::iter::from_fn(move || {
             let card = at;
             if card == Card::NONE {
@@ -485,7 +490,7 @@ impl Game {
     }
 
     pub fn len(&self, zone: Zone, p: P) -> usize {
-        self.zone_len[Game::zone(zone, p)] as usize
+        if Game::has_zone(zone) { self.zone_len[Game::zone(zone, p)] as usize } else { 0 }
     }
 
     pub fn holds(&self, zone: Zone, p: P, card: Card) -> bool {
@@ -508,6 +513,9 @@ impl Game {
 
     /// Whether the card was there.
     pub fn take(&mut self, zone: Zone, p: P, card: Card) -> bool {
+        if !Game::has_zone(zone) {
+            return false;
+        }
         let z = Game::zone(zone, p);
         let (mut before, mut at) = (Card::NONE, self.zone_first[z]);
         while at != card {

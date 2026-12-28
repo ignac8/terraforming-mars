@@ -173,6 +173,9 @@ fn pay_for(view: &View, budget: &Budget) -> Payment {
 
 /// What the resources of Carbon Nanosystems and Kuiper Cooperative pay without giving too much, and takes it off the price.
 fn from_cards(view: &View, budget: &Budget, rest: &mut i16) -> (u16, u16) {
+    if !view.g.has_promo() {
+        return (0, 0);
+    }
     let mut spend = |allowed: bool, card: Card, value: i16| {
         let count = if allowed { (view.g.stored_if_played(view.p, card) as i16).min(*rest / value).max(0) } else { 0 };
         *rest -= count * value;
@@ -183,6 +186,9 @@ fn from_cards(view: &View, budget: &Budget, rest: &mut i16) -> (u16, u16) {
 
 /// Pays the `rest` with graphene and plants, even if that is a little more.
 fn with_the_last(view: &View, budget: &Budget, mut payment: Payment, mut rest: i16) -> Payment {
+    if !view.g.has_promo() {
+        return payment;
+    }
     if budget.graphene && rest > 0 {
         let more = (rest as u16).div_ceil(4).min(view.g.stored_if_played(view.p, CARBON_NANOSYSTEMS) as u16 - payment.graphene);
         payment.graphene += more;

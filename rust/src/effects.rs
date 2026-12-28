@@ -78,7 +78,7 @@ impl Game {
             self.add_stock(p, unit, -(amount as i16));
         }
         for (card, amount) in [(CARBON_NANOSYSTEMS, payment.graphene), (KUIPER_COOPERATIVE, payment.asteroids)] {
-            if amount > 0 {
+            if self.has_promo() && amount > 0 {
                 self.remove_from_card(p, card, amount as u8);
             }
         }

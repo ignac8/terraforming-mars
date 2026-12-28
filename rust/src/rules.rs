@@ -101,14 +101,10 @@ impl Game {
         if budget.titanium {
             usable += left[TITANIUM] * player.titanium_value as i32;
         }
-        if budget.plants {
-            usable += left[PLANTS] * PLANT_VALUE;
-        }
-        if budget.graphene {
-            usable += self.stored_if_played(p, CARBON_NANOSYSTEMS) as i32 * GRAPHENE_VALUE;
-        }
-        if budget.asteroids {
-            usable += self.stored_if_played(p, KUIPER_COOPERATIVE) as i32;
+        if self.has_promo() {
+            let on = |allowed: bool, card: Card| if allowed { self.stored_if_played(p, card) as i32 } else { 0 };
+            usable += if budget.plants { left[PLANTS] * PLANT_VALUE } else { 0 };
+            usable += on(budget.graphene, CARBON_NANOSYSTEMS) * GRAPHENE_VALUE + on(budget.asteroids, KUIPER_COOPERATIVE);
         }
         left.iter().all(|&amount| amount >= 0) && budget.cost as i32 <= usable
     }
@@ -138,14 +134,11 @@ impl Game {
         if player.heat_is_money {
             value += payment.heat as i32;
         }
-        if budget.plants {
-            value += payment.plants as i32 * PLANT_VALUE;
-        }
-        if budget.graphene {
-            value += payment.graphene as i32 * GRAPHENE_VALUE;
-        }
-        if budget.asteroids {
-            value += payment.asteroids as i32;
+        if self.has_promo() {
+            let (plants, graphene, asteroids) = (payment.plants as i32, payment.graphene as i32, payment.asteroids as i32);
+            value += if budget.plants { plants * PLANT_VALUE } else { 0 };
+            value += if budget.graphene { graphene * GRAPHENE_VALUE } else { 0 };
+            value += if budget.asteroids { asteroids } else { 0 };
         }
         has(MONEY, payment.money)
             && has(STEEL, payment.steel)
@@ -165,6 +158,9 @@ impl Game {
     /// The same with discounts that are known already.
     pub fn price(&self, card: Card, discounts: &Discounts) -> i16 {
         let def = self.def(card);
+        if !self.has_promo() {
+            return discounts.cost(def, 0);
+        }
         let mut more = 0;
         if discounts.demanding > 0 && !def.requirements.is_empty() {
             more += discounts.demanding;
@@ -246,7 +242,7 @@ impl Game {
     }
 
     pub fn project_budget(&self, p: P, project: Project, printed: u8) -> Budget {
-        let asteroids = matches!(project, Project::Aquifer | Project::Asteroid) && self.has(p, KUIPER_COOPERATIVE);
+        let asteroids = self.has_promo() && matches!(project, Project::Aquifer | Project::Asteroid) && self.has(p, KUIPER_COOPERATIVE);
         Budget { cost: self.project_cost(p, project, printed), asteroids, ..Budget::default() }
     }
 
@@ -290,7 +286,7 @@ impl Game {
 
     /// Played events. Pharmacy Union counts as one once it lies face down.
     pub fn events(&self, p: P) -> i16 {
-        (self.players[p].events + self.players[p].is_disabled as u8) as i16
+        (self.players[p].events + (self.has_promo() && self.players[p].is_disabled) as u8) as i16
     }
 
     /// The player with Mons Insurance.
