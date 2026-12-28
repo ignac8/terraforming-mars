@@ -325,6 +325,8 @@ pub struct Def {
     pub start_money: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
     pub coded: bool,
+    /// Its picture has points above 0, whatever they come to at the end.
+    pub shows_points: bool,
 }
 
 impl Def {
@@ -346,6 +348,7 @@ impl Def {
         reserved_heat: 0,
         start_money: 0,
         coded: false,
+        shows_points: false,
     };
 
     pub fn has(&self, tag: usize) -> bool {
@@ -362,42 +365,56 @@ pub enum Project {
     City,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Milestone {
-    Terraformer,
-    Mayor,
-    Gardener,
-    Builder,
-    Planner,
-    Diversifier,
-    Tactician,
-    PolarExplorer,
-    Energizer,
-    RimSettler,
-    Generalist,
-    Specialist,
-    Ecologist,
-    Tycoon,
-    Legend,
+/// An enum that also knows the names of its values. The site tells goals by these names.
+macro_rules! named {
+    ($(#[$about:meta])* $name:ident: $($one:ident)*) => {
+        $(#[$about])*
+        #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+        pub enum $name { $($one),* }
+
+        impl $name {
+            pub const ALL: &[($name, &str)] = &[$(($name::$one, stringify!($one))),*];
+
+            pub fn named(name: &str) -> Option<$name> {
+                $name::ALL.iter().find(|one| one.1 == name).map(|one| one.0)
+            }
+        }
+    };
 }
 
+named! {
+    /// The names of the game without spaces and dots. One line for each map, then those that only come up at random.
+    Milestone:
+    Terraformer Mayor Gardener Builder Planner
+    Diversifier Tactician PolarExplorer Energizer RimSettler
+    Generalist Specialist Ecologist Tycoon Legend
+    LandSpecialist Pioneer Trader Smith Researcher
+    Agronomist VSpacefarer Geologist Engineer Farmer
+    Planetologist Architect Coastguard CForester Fundraiser
+    Briber Builder7 Hydrologist Landshaper Legend4 Merchant Metallurgist Philantropist
+    Producer Spacefarer Sponsor Tactician4 Terraformer29 Terran Thawer Tycoon10
+}
+
+named! {
+    /// As `Milestone`.
+    Award:
+    Landlord Scientist Banker Thermalist Miner
+    Cultivator Magnate SpaceBaron Excentric Contractor
+    Celebrity Industrialist DesertSettler EstateDealer Benefactor
+    Suburbian Investor Botanist Incorporator Metropolist
+    Traveller Landscaper Highlander Promoter Blacksmith
+    Electrician Founder Mogul AZoologist Forecaster
+    Administrator Biologist Collector Manufacturer Visionary
+}
+
+/// How many milestones and how many awards a game has. Only three of each can be claimed and funded.
+pub const GOALS_EACH: usize = 5;
+
+/// The milestones and awards of a game: those of its map, or random ones.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Award {
-    Landlord,
-    Scientist,
-    Banker,
-    Thermalist,
-    Miner,
-    Cultivator,
-    Magnate,
-    SpaceBaron,
-    Excentric,
-    Contractor,
-    Celebrity,
-    Industrialist,
-    DesertSettler,
-    EstateDealer,
-    Benefactor,
+pub struct GoalSet {
+    pub milestones: [Milestone; GOALS_EACH],
+    pub awards: [Award; GOALS_EACH],
 }
 
 /// How many spaces a map can have. Those of a smaller one come first.
@@ -428,6 +445,10 @@ pub mod bonus {
     pub const HEAT: usize = 3;
     pub const CARD: usize = 4;
     pub const OCEAN: usize = 5;
+    /// A step of temperature. As the ocean it has to be paid.
+    pub const TEMPERATURE: usize = 6;
+    pub const ENERGY: usize = 7;
+    pub const COUNT: usize = 8;
 }
 
 /// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces: the game never offers one, and
@@ -445,14 +466,16 @@ pub struct Board {
     pub south: Spaces,
     /// The two bottom rows.
     pub bottom: Spaces,
+    /// The outermost spaces.
+    pub edge: Spaces,
     /// The space that is kept for Noctis City.
     pub noctis: Option<u8>,
-    /// Spaces where placing a tile costs `cost` M€ because of an ocean that comes with it.
+    /// Spaces where placing a tile costs `cost` M€ because of the ocean or the step of temperature that comes with it.
     pub costly: Spaces,
     pub cost: u8,
-    pub bonus: [[u8; 6]; SPACES],
+    pub bonus: [[u8; bonus::COUNT]; SPACES],
     /// The neighbours of each space.
     pub next: [Spaces; SPACES],
-    pub milestones: [Milestone; 5],
-    pub awards: [Award; 5],
+    /// Those of a game without random milestones and awards.
+    pub goals: GoalSet,
 }

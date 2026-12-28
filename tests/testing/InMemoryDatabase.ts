@@ -7,6 +7,7 @@ import {Session, SessionId} from '../../src/server/auth/Session';
 import {Clock} from '../../src/common/Timer';
 import {TableStatePatch, withTableState} from '../../src/server/rewind/tableState';
 import {MarkedPosition} from '@/server/replay/MarkedPosition';
+import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '@/server/replay/MoveMark';
 
 export class InMemoryDatabase implements IDatabase {
@@ -16,6 +17,7 @@ export class InMemoryDatabase implements IDatabase {
   protected gameResults: Set<GameId> = new Set();
   protected sessions: Map<SessionId, Session> = new Map();
   protected moveMarks: Map<string, MoveMark> = new Map();
+  protected moveAnalyses: Map<GameId, Array<StoredAnalysis>> = new Map();
   protected markedPositions: Map<string, MarkedPosition> = new Map();
   private clock: Clock;
 
@@ -180,6 +182,21 @@ export class InMemoryDatabase implements IDatabase {
   getMarksWithoutPosition(): Promise<Array<MoveMark>> {
     return Promise.resolve(Array.from(this.moveMarks.entries()).filter(([id]) => !this.markedPositions.has(id)).map(([, mark]) => mark));
   }
+  saveMoveAnalysis(analysis: StoredAnalysis): Promise<void> {
+    const others = (this.moveAnalyses.get(analysis.gameId) ?? []).filter((one) => one.saveId !== analysis.saveId || one.color !== analysis.color);
+    this.moveAnalyses.set(analysis.gameId, [...others, structuredClone(analysis)]);
+    return Promise.resolve();
+  }
+
+  getMoveAnalyses(gameId: GameId): Promise<Array<StoredAnalysis>> {
+    return Promise.resolve([...this.moveAnalyses.get(gameId) ?? []]);
+  }
+
+  deleteMoveAnalyses(gameId: GameId): Promise<void> {
+    this.moveAnalyses.delete(gameId);
+    return Promise.resolve();
+  }
+
   private static markId({gameId, saveId, index, viewer}: MoveMarkKey): string {
     return [gameId, saveId, index, viewer].join('/');
   }

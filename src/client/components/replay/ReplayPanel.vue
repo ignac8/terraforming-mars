@@ -110,6 +110,20 @@
       <button class="replay-thoughts-save" type="button" @click="saveThoughts" v-i18n>Save the thoughts of the whole game as text</button>
     </details>
 
+    <div v-if="!collapsed && analyses !== undefined && movers.length > 0 && offer !== undefined && offer.status !== 'off'" class="replay-thoughts">
+      <!-- The key starts anew for another move. -->
+      <template v-if="offer.status === 'ready'">
+        <MoveAnalysis
+          v-for="color in movers.filter((one) => offer?.status === 'ready' && offer.movers.includes(one))"
+          :key="`${moves[index ?? 0].saveId}/${color}`"
+          :analyses="analyses"
+          :viewModel="viewModel"
+          :saveId="moves[index ?? 0].saveId"
+          :color="color" />
+      </template>
+      <p v-else class="move-analysis-refusal"><span v-i18n>The computer player cannot judge the moves of this game.</span> <span v-i18n>{{ offer.reason }}</span></p>
+    </div>
+
     <!-- The key forgets a half-made choice when another move is picked. -->
     <RewindControls
       v-if="(canRewind || votesOnSelected) && index !== undefined && (!selectedUndone || rewindsUndone) && !(live && collapsed)"
@@ -132,9 +146,12 @@
 import {defineComponent} from 'vue';
 import LogMessageComponent from '@/client/components/logpanel/LogMessageComponent.vue';
 import BotThoughts from '@/client/components/replay/BotThoughts.vue';
+import MoveAnalysis from '@/client/components/replay/MoveAnalysis.vue';
 import RewindControls from '@/client/components/replay/RewindControls.vue';
 import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
+import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {MoveMarks} from '@/client/utils/MoveMarks';
+import {MoveAnalysisOffer} from '@/common/bot/MoveAnalysis';
 import {PublicPlayerModel, ViewModel} from '@/common/models/PlayerModel';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {ReplayMove, ReplayPick, ReplayThought, ReplayViewAs, RewindCards, RewindClockRow, RewindClocks} from '@/common/replay/ReplayModel';
@@ -153,7 +170,7 @@ function isTyping(target: EventTarget | null): boolean {
 // collapsed. It owns nothing but whether the move list is collapsed; the screen decides what every control does.
 export default defineComponent({
   name: 'ReplayPanel',
-  components: {BotThoughts, LogMessageComponent, RewindControls},
+  components: {BotThoughts, LogMessageComponent, MoveAnalysis, RewindControls},
   props: {
     moves: {
       type: Array as () => Array<ReplayMove>,
@@ -193,6 +210,16 @@ export default defineComponent({
     /** The viewer's marks of bad moves by bots. */
     marks: {
       type: Object as () => MoveMarks,
+      default: undefined,
+    },
+    /** What the computer player would have done. Only for a finished game. */
+    analyses: {
+      type: Object as () => MoveAnalyses,
+      default: undefined,
+    },
+    /** Whether the server can tell that for this game. Undefined until it is known. */
+    offer: {
+      type: Object as () => MoveAnalysisOffer,
       default: undefined,
     },
     /** Whether the selected move can be rewound to. */
@@ -306,6 +333,10 @@ export default defineComponent({
         return index < 0 ? PLAYER_COLORS.length : index;
       };
       return [...this.players].sort((a, b) => rank(a) - rank(b));
+    },
+    /** Those who made the selected move, unless a rewind undid it. */
+    movers(): ReadonlyArray<Color> {
+      return this.index === undefined || this.selectedUndone ? [] : this.moves[this.index]?.movers ?? [];
     },
     /** The selected move is one that a rewind undid. */
     selectedUndone(): boolean {

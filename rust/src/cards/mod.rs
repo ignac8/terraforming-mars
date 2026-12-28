@@ -4,7 +4,7 @@
 
 use std::sync::LazyLock;
 
-use crate::data::{DEFS, PROJECTS, ROWS};
+use crate::data::{DEFS, ROWS};
 use crate::def::*;
 use crate::jobs::{Question, Reply, Step};
 use crate::rules::Budget;
@@ -98,27 +98,52 @@ pub(crate) struct Listeners {
     pub store: CardSet,
 }
 
-/// Sets of project cards for the goals, without events, at one level of the card rebalance.
-pub(crate) struct Sorts {
-    pub automated: CardSet,
-    pub active: CardSet,
-    /// Those with requirements, and those that cost 20 M€ or more.
-    pub demanding: CardSet,
-    pub dear: CardSet,
+/// What goals and the bot count of the played cards. None of it are events.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Sort {
+    Automated,
+    Active,
+    /// Project cards with requirements, those that cost 20 M€ or more, and those that cost 10 M€ or less.
+    Demanding,
+    Dear,
+    Cheap,
+    /// Cards and corporations without tags, or with only wild ones, and those with points above 0.
+    Untagged,
+    Pointed,
+}
+
+impl Sort {
+    pub const COUNT: usize = 7;
+    pub const ALL: [Sort; Sort::COUNT] = [Sort::Automated, Sort::Active, Sort::Demanding, Sort::Dear, Sort::Cheap, Sort::Untagged, Sort::Pointed];
+
+    pub fn has(self, def: &Def) -> bool {
+        let is_project = matches!(def.kind, Kind::Automated | Kind::Active);
+        match self {
+            Sort::Automated => def.kind == Kind::Automated,
+            Sort::Active => def.kind == Kind::Active,
+            Sort::Demanding => is_project && !def.requirements.is_empty(),
+            Sort::Dear => is_project && def.cost >= 20,
+            Sort::Cheap => is_project && def.cost <= 10,
+            Sort::Untagged => def.kind != Kind::Event && def.tags[..tag::WILD].iter().all(|&count| count == 0),
+            Sort::Pointed => def.kind != Kind::Event && def.shows_points,
+        }
+    }
+}
+
+/// The cards of each sort at one level of the card rebalance.
+pub(crate) struct Sorts([CardSet; Sort::COUNT]);
+
+impl std::ops::Index<Sort> for Sorts {
+    type Output = CardSet;
+    fn index(&self, sort: Sort) -> &CardSet {
+        &self.0[sort as usize]
+    }
 }
 
 static SORTS: LazyLock<[Sorts; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
-        let all = |test: &dyn Fn(&Def) -> bool| -> CardSet {
-            let is = |def: &Def| matches!(def.kind, Kind::Automated | Kind::Active) && test(def);
-            (0..PROJECTS).filter(|&i| is(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u16)).collect()
-        };
-        Sorts {
-            automated: all(&|def| def.kind == Kind::Automated),
-            active: all(&|def| def.kind == Kind::Active),
-            demanding: all(&|def| !def.requirements.is_empty()),
-            dear: all(&|def| def.cost >= 20),
-        }
+        let all = |sort: Sort| (0..ROWS[0].len()).filter(|&i| sort.has(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u16)).collect();
+        Sorts(Sort::ALL.map(all))
     })
 });
 

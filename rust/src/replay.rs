@@ -13,7 +13,7 @@ use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
 use crate::told::{Told, difference};
-use crate::words::{numbers, parse_answer};
+use crate::words::{numbers, parse_answer, parse_goals};
 
 /// Follows the recording of a game. What happened in it, or the first difference. Without a recording: everything that can happen.
 pub fn follow(recording: &str) -> Result<String, String> {
@@ -35,9 +35,10 @@ pub fn follow(recording: &str) -> Result<String, String> {
     Ok(Vec::from_iter(reader.seen).join("\n"))
 }
 
-/// Reads the line that starts a game: its number, setup, random numbers and banned cards.
+/// Reads the line that starts a game: its number, setup, random numbers, banned cards and goals.
 pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
-    let (setup, banned) = rest.split_once(':').ok_or("no list of banned cards")?;
+    let (setup, rest) = rest.split_once(':').ok_or("no list of banned cards")?;
+    let (banned, goals) = rest.split_once(':').ok_or("no list of goals")?;
     let n: Vec<u32> = numbers(setup);
     let banned: CardSet = numbers(banned).into_iter().map(Card).collect();
     let setup = Setup {
@@ -49,6 +50,7 @@ pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
         draft: n[6] == 1,
         initial_draft: n[7] == 1,
         corporations: n[8] as u8,
+        goals: parse_goals(goals.trim())?,
     };
     let rng = if n.len() > 10 { Rng::from_words([n[9], n[10], n[11], n[12]]) } else { Rng::Mulberry(n[9]) };
     Ok((setup, rng, banned))
@@ -63,6 +65,7 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
         "stock" => g.players[p].stock[n[1] as usize] = n[2],
         "production" => g.players[p].production[n[1] as usize] = n[2],
         "levels" => (g.temperature, g.oxygen) = (n[0] as i8, n[1] as u8),
+        "steps" => g.players[p].steps = [n[1] as u8, n[2] as u8],
         "on" => *g.stored_mut(p, Card(n[1] as u16)) = n[2] as u8,
         "hand" => {
             let card = Card(n[1] as u16);
@@ -83,7 +86,8 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
             match tile {
                 tile::OCEAN => g.oceans |= 1 << space,
                 tile::CITY => g.cities |= 1 << space,
-                _ => g.greeneries |= 1 << space,
+                tile::GREENERY => g.greeneries |= 1 << space,
+                _ => {}
             }
             if tile == tile::OCEAN {
                 g.owned[p] &= !(1 << space);
@@ -373,8 +377,8 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         Answer::Start { .. } => {}
         Answer::Action(card) => see(format!("action: {}{}", name(card), version(card))),
         Answer::Play(card, _) => see(format!("played: {}{}", name(card), version(card))),
-        Answer::Milestone(i) => see(format!("milestone: {:?}", before.board().milestones[i as usize])),
-        Answer::Award(i) => see(format!("award: {:?}", before.board().awards[i as usize])),
+        Answer::Milestone(i) => see(format!("milestone: {:?}", before.goals().milestones[i as usize])),
+        Answer::Award(i) => see(format!("award: {:?}", before.goals().awards[i as usize])),
         Answer::Project(i, _) => see(format!("project: {:?}", STANDARD_PROJECTS[i as usize].0)),
         Answer::Heat => see("heat for temperature".into()),
         Answer::Greenery(_) => see("plants for a greenery".into()),
@@ -430,7 +434,7 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     if after.is_over() {
         for p in after.seats() {
             for &(award, _) in &after.awards[..after.awards_count as usize] {
-                let award = after.board().awards[award as usize];
+                let award = after.goals().awards[award as usize];
                 if after.award_score(p, award) > 0 {
                     see(format!("award counted at the end: {award:?}"));
                 }
@@ -468,10 +472,11 @@ fn expected() -> Vec<String> {
             all.extend((0..behavior.or.len()).map(|tag| format!("option: {}{version}, tag {tag}", name(card))));
         }
     }
+    // Nobody can claim these without Colonies and Venus
+    let can_be = |milestone: &Milestone| !matches!(milestone, Milestone::Pioneer | Milestone::Planetologist);
+    all.extend(Milestone::ALL.iter().filter(|(milestone, _)| can_be(milestone)).map(|(_, name)| format!("milestone: {name}")));
+    all.extend(Award::ALL.iter().flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]));
     for board in &crate::data::BOARDS {
-        all.extend(board.milestones.iter().map(|milestone| format!("milestone: {milestone:?}")));
-        all.extend(board.awards.iter().map(|award| format!("award: {award:?}")));
-        all.extend(board.awards.iter().map(|award| format!("award counted at the end: {award:?}")));
         let reserved = board.noctis.map_or(0, |space| 1 << space);
         all.extend(bits(board.ocean).map(|space| format!("tile 1 on {} space {space}", board.name)));
         for tile in [tile::CITY, tile::GREENERY] {

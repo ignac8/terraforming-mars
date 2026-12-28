@@ -406,7 +406,7 @@ pub struct Places<'v, 'a> {
     view: &'v View<'a>,
     p: &'v Prices,
     /// What each kind of bonus is worth, by its number.
-    gives: [f64; 6],
+    gives: [f64; bonus::COUNT],
     /// Land without a tile, and that where a city could be.
     free: Spaces,
     free_for_city: Spaces,
@@ -417,14 +417,16 @@ pub struct Places<'v, 'a> {
 impl<'v, 'a> Places<'v, 'a> {
     pub fn new(view: &'v View<'a>) -> Places<'v, 'a> {
         let (g, p, board) = (view.g, view.now(), view.g.board());
-        let mut gives = [0.0; 6];
+        let mut gives = [0.0; bonus::COUNT];
         gives[bonus::STEEL] = p.stock[STEEL];
         gives[bonus::TITANIUM] = p.stock[TITANIUM];
         gives[bonus::PLANT] = p.stock[PLANTS];
         gives[bonus::HEAT] = p.stock[HEAT];
         gives[bonus::CARD] = p.card;
-        // Hellas asks for M€ if there is one left
+        gives[bonus::ENERGY] = p.stock[ENERGY];
+        // Hellas and Vastitas Borealis ask for M€ if there is a step left
         gives[bonus::OCEAN] = (p.ocean - board.cost as f64 * p.stock[MONEY]).max(0.0);
+        gives[bonus::TEMPERATURE] = (p.temperature - board.cost as f64 * p.stock[MONEY]).max(0.0);
         let free = !g.tiles & board.land;
         Places { view, p, gives, free, free_for_city: free & !around(board, g.cities), time: (p.n / 4.0).min(1.0) }
     }

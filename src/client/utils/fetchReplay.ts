@@ -1,4 +1,5 @@
 import {paths} from '@/common/app/paths';
+import {MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest} from '@/common/bot/MoveAnalysis';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
 import {MoveMarkRequest} from '@/common/replay/MoveMark';
 import {ReplayMovesModel, ReplayViewAs, ReplayViewModel, RewindCards, RewindClocks} from '@/common/replay/ReplayModel';
@@ -121,6 +122,20 @@ export function postJudgeFreeze(id: JudgeId, frozen: boolean, passwordFragment?:
 /** Marks a move of a bot in a finished game as bad, or takes the mark back. `passwordFragment` is as for `fetchReplayMoves`. */
 export function postMoveMark(id: ParticipantId, request: MoveMarkRequest, passwordFragment?: string): Promise<void> {
   return postJson(paths.API_REPLAY_MARK, id, request, passwordFragment);
+}
+
+/** Whether the server can tell what the computer player would have done in this finished game. `passwordFragment` is as for `fetchReplayMoves`. */
+export async function fetchAnalysisOffer(id: ParticipantId, passwordFragment?: string): Promise<MoveAnalysisOffer> {
+  return readJson(await fetch(`${paths.API_MOVE_ANALYSIS}?id=${id}${judgeCredentials(id, passwordFragment)}`));
+}
+
+/** Asks what the computer player would have done instead of a move, or whether it knows by now. */
+export async function postAnalysisRequest(id: ParticipantId, {saveId, color}: MoveAnalysisRequest, passwordFragment?: string): Promise<MoveAnalysisReply> {
+  return readJson(await fetch(`${paths.API_MOVE_ANALYSIS}?id=${id}${judgeCredentials(id, passwordFragment)}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({saveId, color: serverColor(color)}),
+  }));
 }
 
 /** What a player sends to the vote route: ask for a rewind, or answer the open vote. */

@@ -8,6 +8,7 @@ use std::sync::LazyLock;
 
 use super::learned::{PART, PLACE, SHIFT, WAYS};
 use super::view::View;
+use crate::cards::Sort;
 use crate::data::{DEFS, ROWS};
 use crate::def::*;
 use crate::state::*;
@@ -58,8 +59,8 @@ fn counts(g: &Game, p: P) -> [f64; PART[0].len()] {
         found[6 + tag] = me.tags[tag] as f64;
     }
     found[16] = me.events as f64;
-    found[17] = g.count_played(p, &g.sorts().active) as f64;
-    found[18] = g.count_played(p, &g.sorts().automated) as f64;
+    found[17] = g.count_played(p, &g.sorts()[Sort::Active]) as f64;
+    found[18] = g.count_played(p, &g.sorts()[Sort::Automated]) as f64;
     let own = g.owned[p] & g.tiles;
     found[20] = (own & g.greeneries).count_ones() as f64;
     found[21] = (own & g.cities).count_ones() as f64 + g.cities_off_mars(Some(p)) as f64;

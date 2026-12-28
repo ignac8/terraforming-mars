@@ -11,12 +11,14 @@ import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
+import {incognitoMask, unmaskColor} from '@/server/incognito/IncognitoMask';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
+import {GlobalParameter} from '@/common/GlobalParameter';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {Tag} from '@/common/cards/Tag';
 import {InputResponse} from '@/common/inputs/InputResponse';
@@ -30,7 +32,7 @@ import {BotRules} from './BotRules';
 
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
 /** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
 export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN];
 /** The number of the first of them. */
@@ -60,8 +62,11 @@ function unknown(input: PlayerInput): never {
 export class BotWords {
   private readonly numbers: ReadonlyMap<string, number>;
 
-  /** `names`: all cards in the order in which the Rust bot numbers them. */
-  constructor(names: ReadonlyArray<string>) {
+  /**
+   * `names`: all cards in the order in which the Rust bot numbers them.
+   * `picksOfBots`: whether a seat knows which corporations bots have picked. Bots do, people don't.
+   */
+  constructor(names: ReadonlyArray<string>, private readonly seats: {picksOfBots: boolean} = {picksOfBots: true}) {
     this.numbers = new Map(names.map((name, i) => [name, i]));
   }
 
@@ -135,6 +140,11 @@ export class BotWords {
     return points.total + escapeVelocityPenalty(one) - sum(unknown.map((card) => card.victoryPoint));
   }
 
+  /** Whether the seats know what `one` has picked. */
+  private tellsPick(one: IPlayer): boolean {
+    return one.isBot && this.seats.picksOfBots;
+  }
+
   /** The number of a space or a place off Mars on the Rust side. */
   public static spaceNumber(id: SpaceId): number {
     const place = OFF_MARS.indexOf(id);
@@ -150,11 +160,16 @@ export class BotWords {
     const {game} = player;
     const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, expansions, bannedCards} = game.gameOptions;
     const {players} = game;
-    const bots = players.map((one) => flag(one.isBot)).join('');
+    const bots = players.map((one) => flag(this.tellsPick(one))).join('');
     const rules = [players.length, BOARDS.indexOf(boardName), cardRebalance, flag(expansions.tournament), flag(draftVariant), flag(initialDraftVariant),
       // In a tournament all choose from the same ones, whatever the option says
       expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations];
-    return `${rules.join(' ')} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
+    return `${rules.join(' ')} goals ${BotWords.goals(game)} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
+  }
+
+  /** The milestones and awards of the game, by their names without spaces and dots. */
+  private static goals({milestones, awards}: IGame): string {
+    return [milestones, awards].map((goals) => goals.map(({name}) => name.replace(/[ .]/g, '')).join(',')).join('|');
   }
 
   /** The state of the game as `player` sees it. */
@@ -217,7 +232,7 @@ export class BotWords {
     const table = one.playedCards.asArray().filter((card) => card !== corporation && this.knows(card));
     const choosing = game.generation === 1 && game.phase === Phase.RESEARCH && corporation === undefined;
     // Bots tell each other which corporation they have picked, so that they pick different ones. People keep it to themselves.
-    const picked = own || one.isBot ? one.pickedCorporationCard : undefined;
+    const picked = own || this.tellsPick(one) ? one.pickedCorporationCard : undefined;
     const pile = (cards: ReadonlyArray<Named>) => own ? this.ids(cards) : `#${countHidden(cards.length)}`;
     const units = (amount: (unit: Resource) => number) => ALL_RESOURCES.map(amount).join(',');
     return [
@@ -228,6 +243,7 @@ export class BotWords {
       `used=${this.sortedIds(Array.from(one.actionsThisGeneration, (name) => ({name})))}`,
       `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
+      `steps=${one.globalParameterSteps[GlobalParameter.TEMPERATURE]},${one.globalParameterSteps[GlobalParameter.OCEANS]}`,
       `corporation=${corporation === undefined ? '-' : this.played(corporation)}`,
       `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : `#${one.dealtCorporationCards.length}`}`,
       `picked=${picked === undefined ? '-' : this.id(picked)}`,
@@ -473,6 +489,70 @@ export class BotWords {
 
   private chosen(input: SelectCard<ICard>, numbers: ReadonlyArray<number>): InputResponse {
     return {type: 'card', cards: numbers.map((number) => (input.cards.find((card) => this.hasNumber(card, number)) ?? unknown(input)).name)};
+  }
+
+  /** Turns a response to `input` into the words of the answer, as the Rust bot writes it. */
+  public answer(player: IPlayer, input: PlayerInput, response: InputResponse): string {
+    if (input instanceof SelectInitialCards && response.type === 'initialCards') {
+      const [corporation, cards] = response.responses.map((one) => this.sortedIds(BotWords.named(one)));
+      return `start ${corporation} ${cards}`;
+    }
+    if (input instanceof OrOptions && response.type === 'or') {
+      const option = input.options[response.index];
+      const inner = response.response;
+      if (BotWords.isMenu(input)) {
+        return this.entryAnswer(player, option, inner);
+      }
+      if (BotWords.isFirstAction(input)) {
+        return response.index === 0 ? 'first' : 'pass';
+      }
+      if (BotWords.isFinalGreenery(input)) {
+        return inner.type === 'space' ? `space ${BotWords.spaceNumber(inner.spaceId)}` : 'nogreenery';
+      }
+      return `option ${response.index} ${inner.type === 'option' ? 0 : this.detailOf(player, inner)}`;
+    }
+    switch (response.type) {
+    case 'card': return `cards ${this.sortedIds(BotWords.named(response))}`;
+    case 'payment': return `pay ${BotWords.paid(response.payment)}`;
+    case 'option': return 'option 0 0';
+    default: return `${response.type} ${this.detailOf(player, response)}`;
+    }
+  }
+
+  private entryAnswer(player: IPlayer, option: PlayerInput, response: InputResponse): string {
+    const entry = BotWords.entryOf(option);
+    if (option instanceof OrOptions && response.type === 'or') {
+      const place = entry === 'claim' ? BotWords.milestone : BotWords.award;
+      return `${entry} ${place(player.game, option.options[response.index])}`;
+    }
+    if (response.type === 'projectCard') {
+      const card = option instanceof SelectStandardProjectToPlay ? option.cards.findIndex(({name}) => name === response.card) : this.id({name: response.card});
+      return `${entry} ${card} ${BotWords.paid(response.payment)}`;
+    }
+    return response.type === 'option' ? entry : `${entry} ${this.detailOf(player, response)}`;
+  }
+
+  /** The things that a response names, as numbers. */
+  private detailOf(player: IPlayer, response: InputResponse): string | number {
+    switch (response.type) {
+    case 'card': return BotWords.sorted(response.cards.map((name) => this.id({name})).join(','));
+    case 'space': return BotWords.spaceNumber(response.spaceId);
+    case 'player': {
+      // People in an incognito game answer with the color that they were shown
+      const color = unmaskColor(response.player, incognitoMask(player.game, player.id));
+      return player.game.players.findIndex((one) => one.color === color);
+    }
+    case 'amount': return response.amount;
+    default: throw new Error(`the bot has no words for the answer ${response.type}`);
+    }
+  }
+
+  private static named(response: InputResponse): ReadonlyArray<Named> {
+    return response.type === 'card' ? response.cards.map((name) => ({name})) : [];
+  }
+
+  private static paid({megacredits, steel, titanium, heat, plants}: Payment): string {
+    return [megacredits, steel, titanium, heat, plants].join(' ');
   }
 
   private static space(number: number): InputResponse {

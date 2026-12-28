@@ -16,6 +16,7 @@ use crate::data::card::*;
 use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
+use crate::random::simple_payment;
 use crate::rules::{Budget, CARD_COST};
 use crate::state::*;
 
@@ -114,7 +115,7 @@ fn metal_for_awards(view: &View) -> [i16; 2] {
         return keep;
     }
     for &(award, _) in &g.awards[..g.awards_count as usize] {
-        let award = g.board().awards[award as usize];
+        let award = g.goals().awards[award as usize];
         if !matches!(award, Award::Miner | Award::Industrialist) {
             continue;
         }
@@ -358,10 +359,11 @@ impl<'a> Bot<'a> {
         let money = now.stock[MONEY];
         let mut best = Best { score: w.pass_at, answer: None, card: Card::NONE };
 
-        let claimable = bits(menu.milestones).find(|&i| g.reaches(p, g.board().milestones[i as usize]));
-        let claim = claimable.filter(|_| g.can_pay(p, g.milestone_cost(p)) && 5.0 * now.vp > g.milestone_cost(p) as f64 * money);
+        let can_claim = |i: u8| g.reaches(p, g.goals().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p));
+        let is_worth_it = |i: u8| 5.0 * now.vp > g.claim_cost(p, g.goals().milestones[i as usize]) as f64 * money;
+        let claim = bits(menu.milestones).find(|&i| can_claim(i) && is_worth_it(i));
         if self.ideas.is_some() {
-            for i in bits(menu.milestones).filter(|&i| g.reaches(p, g.board().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p))) {
+            for i in bits(menu.milestones).filter(|&i| can_claim(i)) {
                 self.idea(Answer::Milestone(i), Card::NONE, if claim == Some(i) { 1000.0 } else { 0.0 }, claim == Some(i));
             }
         }
@@ -475,7 +477,7 @@ impl<'a> Bot<'a> {
         let others = 2.0 / view.opponents;
         let mut best: Option<(f64, u8)> = None;
         for i in bits(offered) {
-            let award = g.board().awards[i as usize];
+            let award = g.goals().awards[i as usize];
             let own = g.award_score(view.p, award) as f64;
             let mut scores = [f64::NEG_INFINITY; PLAYERS];
             for (score, other) in scores.iter_mut().zip(g.others(view.p)) {
@@ -519,7 +521,12 @@ impl<'a> Bot<'a> {
                 let least = matches!(q.reaction, Reaction::Go(Step { card: POWER_INFRASTRUCTURE, .. })) && stock[ENERGY] > stock[MONEY];
                 Answer::Amount(if least { q.least as u16 } else { q.most })
             }
-            Ask::Pay => Answer::Pay(pay_for(view, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() })),
+            Ask::Pay => {
+                let bill = view.g.bill(q);
+                // What a milestone wants to be kept
+                let keeps = bill.reserved != [0; 6];
+                Answer::Pay(if keeps { simple_payment(view.g, view.p, &bill) } else { pay_for(view, &bill) })
+            }
             Ask::Options => {
                 let mut best: Option<(f64, Answer)> = None;
                 for (i, choice) in q.choices().iter().enumerate() {

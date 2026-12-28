@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {ApiReplayMoves} from '../../src/server/routes/ApiReplayMoves';
+import {incognitoMask} from '../../src/server/incognito/IncognitoMask';
 import {IGame} from '../../src/server/IGame';
 import {SerializedGame} from '../../src/server/SerializedGame';
 import {clearReplayCache} from '../../src/server/replay/ReplayService';
@@ -508,7 +509,10 @@ describe('ApiReplayMoves', () => {
         expect(res.statusCode).eq(statusCode.ok);
         expect(thoughts().map(({thought}) => thought.games)).deep.eq(options.judgeUndo ? [98765, 98766] : []);
         if (options.incognito) {
-          expect(thoughts().every(({color, thought}) => color === bot.color && thought.moves[0].color !== person.color)).is.true;
+          // By chance the hidden color can be the real one
+          const hidden = judged.judgeId && incognitoMask(judged, judged.judgeId)?.colors.get(person.color);
+          expect(hidden).is.not.undefined;
+          expect(thoughts().every(({color, thought}) => color === bot.color && thought.moves[0].color === hidden)).is.true;
         }
       });
 
