@@ -26,5 +26,25 @@ export type MoveAnalysisReply =
   | {status: 'busy', reason: string}
   | {status: 'cannot', reason: string | Message};
 
+/** Asks for all moves of the player of this color. */
+export type WholeGameRequest = {whole: true, color: Color};
+
+export type WholeGameSummary = {
+  /** How many moves the player made, and how many of them were looked at. */
+  moves: number,
+  seen: number,
+  /** How many answers have this verdict. A move can have several. */
+  verdicts: Record<MoveAnalysis['verdict'], number>,
+  /** Moves that the computer player can't judge. */
+  unread: number,
+  /** The moves with the clearest leads of another one, the largest first. */
+  differences: ReadonlyArray<{saveId: number, analyses: ReadonlyArray<MoveAnalysis>}>,
+};
+
+export type WholeGameReply =
+  /** `thinking`: with what is known so far. */
+  | {status: 'done' | 'thinking', summary: WholeGameSummary}
+  | Extract<MoveAnalysisReply, {status: 'busy' | 'cannot'}>;
+
 /** Whether the moves of a game can be analysed at all, and whose: those of `movers`. `off`: this server doesn't do it. */
 export type MoveAnalysisOffer = {status: 'ready', movers: ReadonlyArray<Color>} | {status: 'cannot', reason: string | Message} | {status: 'off'};

@@ -1,5 +1,5 @@
 import * as responses from '@/server/server/responses';
-import {MoveAnalysisRequest} from '@/common/bot/MoveAnalysis';
+import {MoveAnalysisRequest, WholeGameRequest} from '@/common/bot/MoveAnalysis';
 import {PLAYER_COLORS} from '@/common/Color';
 import {isJudgeId, ParticipantId} from '@/common/Types';
 import {isObject} from '@/common/utils/utils';
@@ -15,7 +15,7 @@ import {RouteError} from './RouteError';
 const MOST_BODY_BYTES = 200;
 
 /**
- * Tells whether the moves of a finished game can be analysed (`get`), and what the computer player would have done instead of one (`post`).
+ * Tells whether the moves of a finished game can be analysed (`get`), and what the computer player would have done instead of one or all of a player (`post`).
  *
  * Whoever may open the replay may ask. Nobody may while the game runs, not even its judge or the operator of the server.
  */
@@ -32,7 +32,10 @@ export class ApiMoveAnalysis extends Handler {
   public override async post(req: Request, res: Response, ctx: Context): Promise<void> {
     const game = await this.game(ctx);
     const request = ApiMoveAnalysis.parse(await readBody(req, MOST_BODY_BYTES));
-    responses.writeJson(res, await MoveAnalyzer.INSTANCE.ask(game, request, ApiMoveAnalysis.asker(ctx)));
+    const asker = ApiMoveAnalysis.asker(ctx);
+    responses.writeJson(res, 'whole' in request ?
+      await MoveAnalyzer.INSTANCE.askWholeGame(game, request.color, asker) :
+      await MoveAnalyzer.INSTANCE.ask(game, request, asker));
   }
 
   private async game(ctx: Context): Promise<IGame> {
@@ -52,12 +55,15 @@ export class ApiMoveAnalysis extends Handler {
     return isJudgeId(urlParams.get('id')) ? urlParams.judgeId('id') : urlParams.participantId('id');
   }
 
-  private static parse(body: string): MoveAnalysisRequest {
+  private static parse(body: string): MoveAnalysisRequest | WholeGameRequest {
     try {
       const entity: unknown = JSON.parse(body);
       if (isObject(entity)) {
-        const {saveId, color} = entity as Record<string, unknown>;
+        const {saveId, color, whole} = entity as Record<string, unknown>;
         const known = PLAYER_COLORS.find((one) => one === color);
+        if (known !== undefined && whole === true) {
+          return {whole, color: known};
+        }
         if (Number.isSafeInteger(saveId) && Number(saveId) >= 0 && known !== undefined) {
           return {saveId: Number(saveId), color: known};
         }
