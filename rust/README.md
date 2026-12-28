@@ -57,6 +57,19 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 - Options come in the order of the game.
 - If the game makes a mistake, make the same one here and say so in a comment.
 
+## Two programs
+
+`bot.wasm` holds two programs from the same sources. The larger one plays every game that the rules know. The smaller one is for the base game on
+Tharsis, Hellas and Elysium with the goals of these maps. It is faster, because thinking copies the whole state of a game all the time.
+
+- `BotWords.program` chooses for each game. An option that the smaller program doesn't know has to be asked there, and the smaller program has to refuse
+  it when it reads the setup, see `Named::setup` in `src/words.rs`.
+- In the sources `cfg!(feature = "big")` tells them apart. What only the larger one needs asks a constant like `ALL_MAPS` in `src/def.rs` first, so that
+  it isn't even there in the smaller one.
+- The server names the program in `Question.program`, and `RustBot` puts it in front of the text.
+- `cargo test` tests the smaller one, `cargo test --features big` the larger one. `npm run bot:prove` plays each game with the program that the server
+  would choose, and with `"big": true` always with the larger one. With `"both": true` both play the same games and have to give the same answers.
+
 ## Maps, milestones and awards
 
 The rules know the official maps and all milestones and awards of these maps, together with
@@ -64,14 +77,9 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 `src/common/game/validateNewGameConfig.ts`.
 
 - A new map goes into `BOARDS` in `ts/cards.ts` and `ts/record.ts`. `ts/cards.ts` stops at a bonus that the rules don't know.
-- There are two programs. The smaller one only has Tharsis, Hellas and Elysium with their own goals, and it refuses all else. `BotWords.program` sends
-  only games to it that it knows. Every option that it doesn't know has to be added there.
-- What only the larger program needs asks `ALL_MAPS` in `src/def.rs` first, so that the smaller one stays as fast as it was.
 - A new option of a game is a word in `BotWords.rules` on the server and in `Named::setup` in `src/words.rs`. The bot refuses a word that it doesn't know.
 - A new milestone or award needs a name in `src/def.rs` and lines in `src/aims.rs` and `src/bot/touch.rs`, where the compiler asks for them.
-- `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals. Each game goes to the program that
-  the server would choose. With `"big": true` the larger one plays all of them.
-- `cargo test` only tests the smaller program, `cargo test --features big` the larger one.
+- `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals.
 
 What the bot thinks a goal is worth was learned with the maps Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned
 about them yet.

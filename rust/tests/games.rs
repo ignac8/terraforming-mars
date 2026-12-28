@@ -164,6 +164,11 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
     assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
     assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
     assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
+    // Only the larger program has these
+    assert_eq!(parse_game(&line.replace("Elysium", "UtopiaPlanitia")).is_ok(), ALL_MAPS);
+    let goals = "Terraformer,Mayor,Gardener,Builder,Planner|Landlord,Scientist,Banker,Thermalist,";
+    assert!(parse_game(&format!("{line} goals={goals}Miner")).is_ok());
+    assert_eq!(parse_game(&format!("{line} goals={goals}Collector")).is_ok(), ALL_MAPS);
 }
 
 #[test]
