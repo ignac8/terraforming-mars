@@ -10,7 +10,7 @@ pub const PLAYERS: usize = 5;
 /// Cards of the project deck.
 pub const CARDS: usize = PROJECTS;
 /// Cards that a player holds or has on the table besides the corporation: projects and preludes.
-pub const HELD: usize = CORPORATIONS;
+pub const HELD: usize = CORPORATIONS + PRINTED_CORPORATIONS;
 pub const JOBS: usize = 40;
 /// One for each player and two that wait among the jobs.
 pub const QUESTIONS: usize = PLAYERS + 2;
@@ -58,6 +58,8 @@ pub enum Refused {
 
 pub type Done = Result<(), Refused>;
 
+/// Corporations that one player can have: Merger brings a second one, and Double Down a third.
+pub const FIRST_ACTIONS: usize = 3;
 /// Words of a `CardSet`: enough for every card that there is.
 const WORDS: usize = ROWS[0].len().div_ceil(64);
 
@@ -144,7 +146,7 @@ pub fn bits(mut word: u64) -> impl Iterator<Item = u8> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Zone {
     Hand,
-    /// Played project cards and preludes. The corporation comes before them.
+    /// Played project cards and preludes, and corporations that came later. The first corporation comes before them.
     Table,
     /// Picked in the draft, or dealt at the start.
     Drafted,
@@ -162,6 +164,8 @@ pub enum Phase {
     /// Everybody plays their preludes, before the first action.
     Preludes,
     Action,
+    /// Somebody acts for the World Government in the middle of their turn: they raise a parameter but gain nothing from it.
+    Solar,
     Production,
     Between,
     End,
@@ -192,8 +196,14 @@ pub struct Player {
     /// Helion.
     pub heat_is_money: bool,
     pub raised_rating: bool,
-    /// The first action of the corporation is still to be taken.
-    pub first_action: bool,
+    /// Whether they did so in this generation while it was a time for actions.
+    pub raised_in_action: bool,
+    /// Preservation Program: the next step of the rating in a time for actions is lost.
+    pub loses_step: bool,
+    /// Corporations whose first action is still to be taken, in the order in which they were played.
+    pub first_actions: [Card; FIRST_ACTIONS],
+    /// Steps by which requirements are easier while the game only looks at what would be possible.
+    pub easier: u8,
     /// Whether the player has to pick a card in this round of the draft.
     pub to_draft: bool,
 }
@@ -344,6 +354,14 @@ pub struct Barred {
 }
 
 impl Player {
+    /// Leaves out a corporation whose first action is taken or can't be taken any more.
+    pub(crate) fn drop_first_action(&mut self, card: Card) {
+        if let Some(at) = self.first_actions.iter().position(|&other| other == card) {
+            self.first_actions.copy_within(at + 1.., at);
+            self.first_actions[FIRST_ACTIONS - 1] = Card::NONE;
+        }
+    }
+
     pub const NEW: Player = Player {
         stock: [0; 6],
         production: [0; 6],
@@ -362,7 +380,10 @@ impl Player {
         actions: 0,
         heat_is_money: false,
         raised_rating: false,
-        first_action: false,
+        raised_in_action: false,
+        loses_step: false,
+        first_actions: [Card::NONE; FIRST_ACTIONS],
+        easier: 0,
         to_draft: false,
     };
 }
@@ -438,7 +459,7 @@ impl Game {
 
     /// Whether the players take turns, so that only one of them can have something to do.
     pub fn is_turn(&self) -> bool {
-        matches!(self.phase, Phase::Preludes | Phase::Action)
+        matches!(self.phase, Phase::Preludes | Phase::Action | Phase::Solar)
     }
 
     pub fn count(&self) -> usize {
@@ -569,13 +590,22 @@ impl Game {
         (corporation != Card::NONE).then_some(corporation).into_iter().chain(self.cards(Zone::Table, p))
     }
 
+    fn is_first_corporation(&self, p: P, card: Card) -> bool {
+        card.0 as usize >= HELD || card == self.players[p].corporation
+    }
+
+    /// The corporations whose first action the player still has to take.
+    pub fn first_actions(&self, p: P) -> impl Iterator<Item = Card> + use<> {
+        self.players[p].first_actions.into_iter().take_while(|&card| card != Card::NONE)
+    }
+
     /// Resources on a card of this player.
     pub fn stored(&self, p: P, card: Card) -> u8 {
-        if card.is_corporation() { self.players[p].on_corporation } else { self.on_card[card.0 as usize] }
+        if self.is_first_corporation(p, card) { self.players[p].on_corporation } else { self.on_card[card.0 as usize] }
     }
 
     pub fn stored_mut(&mut self, p: P, card: Card) -> &mut u8 {
-        if card.is_corporation() { &mut self.players[p].on_corporation } else { &mut self.on_card[card.0 as usize] }
+        if self.is_first_corporation(p, card) { &mut self.players[p].on_corporation } else { &mut self.on_card[card.0 as usize] }
     }
 
     // The decks

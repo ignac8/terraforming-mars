@@ -51,7 +51,7 @@ pub const CARDS: &[Entry] = &[
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
                 let bonus = &g.board().bonus[space as usize];
-                if owner == by && (bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0) {
+                if owner == by && g.phase != Phase::Solar && (bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0) {
                     g.defer(owner, Act::Production { unit: STEEL as u8, count: 1, then: Then::Nothing })?;
                 }
                 Ok(())
@@ -119,6 +119,9 @@ pub const CARDS: &[Entry] = &[
         Code {
             can_play: Some(|g, p, _, budget| beside(g, p, g.greeneries, Some(budget)) != 0),
             play: Some(|g, p, this| {
+                if follows_ecology_experts(g, p) {
+                    g.add_to_card(p, this, 1);
+                }
                 g.defer(p, Act::Tile { tile: tile::ECOLOGICAL_ZONE, card: this, on: On::Own(this), then: Then::Nothing })?;
                 Ok(None)
             }),

@@ -260,6 +260,7 @@ function definition(name: string): string {
     ['reserved_heat', p.reserveUnits?.heat ?? 0, 0],
     // For a prelude it is only what the game shows
     ['start_money', card.type === 'corporation' ? p.startingMegaCredits ?? 0 : 0, 0],
+    ['shows_points', (typeof card.metadata.victoryPoints === 'object' ? card.metadata.victoryPoints.points : card.metadata.victoryPoints ?? 0) > 0, false],
     ['coded', isCoded, false],
   ]);
 }

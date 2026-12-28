@@ -40,6 +40,8 @@ pub struct Part {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Which {
     Play,
+    /// Double Down plays a prelude again that lies on the table: it gets no new resources.
+    Again,
     Action,
     First,
 }
@@ -164,6 +166,8 @@ pub enum On {
 }
 
 impl On {
+    pub const OCEAN: On = On::Place(Place::Ocean);
+
     pub fn these(spaces: u64) -> On {
         On::These([spaces as u32, (spaces >> 32) as u32])
     }
@@ -189,7 +193,7 @@ pub enum Act {
         then: Then,
     },
     Ocean {
-        on: Place,
+        on: On,
         bonuses: bool,
         then: Then,
     },
@@ -264,9 +268,12 @@ pub enum Act {
     },
     DiscardCards {
         count: u8,
+        then: Then,
     },
     /// A prelude that couldn't be played leaves the game.
     Fizzled(Card),
+    /// The game goes on in this phase.
+    Phase(Phase),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -284,8 +291,10 @@ impl Job {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Cont {
     Nothing,
-    /// The player has used an action.
-    ActionDone(u8),
+    /// The player has used an action, or one of those that Head Start gives.
+    ActionDone(u8, bool),
+    /// The same for the first action of a corporation.
+    FirstActionDone(u8, bool),
     /// The next action of this player.
     TakeAction(u8),
     /// The player has played a prelude.
@@ -308,7 +317,7 @@ pub enum Waiting {
     DraftAgain,
     /// A prelude to play.
     Prelude,
-    /// The first action of the corporation.
+    /// The first action of a corporation.
     FirstAction,
     /// Any action: see `Game::menu`.
     Menu,
@@ -331,6 +340,8 @@ pub enum Pick {
     Player,
     /// One of `Question::spaces`.
     Space,
+    /// A number from `least` to `most`.
+    Amount,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -354,6 +365,10 @@ pub enum Ask {
     Pay,
     /// One of `choices`.
     Options,
+    /// One of `cards` from the hand, to play it for its price.
+    Play,
+    /// A standard project. `projects` are those that the player can use, but all are shown.
+    Project,
 }
 
 /// What to do with the answer.
@@ -377,7 +392,13 @@ pub enum Reaction {
     RemoveFrom(Store, u8, Whose, Then),
     Choose(Drawn, bool),
     Research(Drawn),
-    DiscardCards,
+    DiscardCards(Then),
+    Play,
+    Project(Then),
+    /// One of these preludes is played and the others are discarded. True: they lie on the table and one is played again.
+    Prelude(Drawn, bool),
+    /// Merger: one of these corporations comes into play and the others are discarded.
+    Merge(Drawn),
 }
 
 /// Sabotage has the most: three resources of each opponent, or none.
@@ -393,6 +414,8 @@ pub struct Question {
     pub cards: CardSet,
     pub spaces: u64,
     pub players: u8,
+    /// Bits by the place in `data::STANDARD_PROJECTS`.
+    pub projects: u8,
     pub least: u8,
     pub most: u16,
     pub reaction: Reaction,
@@ -408,9 +431,10 @@ impl Question {
         cards: CardSet::EMPTY,
         spaces: 0,
         players: 0,
+        projects: 0,
         least: 1,
         most: 1,
-        reaction: Reaction::DiscardCards,
+        reaction: Reaction::Play,
     };
 
     /// One of these spaces. Without any the whole answer is refused, as in the game.
@@ -478,6 +502,10 @@ pub struct Payment {
     pub heat: u16,
     /// Never worth anything with these cards, but the game takes them too.
     pub plants: u16,
+    /// From Psychrophiles.
+    pub microbes: u16,
+    /// From Spire.
+    pub science: u16,
 }
 
 /// An answer to what a player is asked. Cards of a set count in the order in which the question holds them.
@@ -503,14 +531,15 @@ pub enum Answer {
     EndTurn,
     // Also `Waiting::FirstAction`
     Pass,
-    FirstAction,
+    /// By its place in `Player::first_actions`.
+    FirstAction(u8),
     // Drafts and questions
     Cards(CardSet),
     Space(u8),
     Amount(u16),
     Player(u8),
     Pay(Payment),
-    /// By its place in `Question::choices`, with the card, player or space that it needs.
+    /// By its place in `Question::choices`, with the card, player, space or number that it needs.
     Option(u8, u16),
     // `Waiting::FinalGreenery` has `Space` and this
     NoGreenery,
@@ -620,6 +649,7 @@ impl Act {
             | Act::Tiles { .. }
             | Act::AddHere { .. }
             | Act::Fizzled(_) => Priority::Default,
+            Act::Phase(_) => Priority::BackOfTheLine,
         }
     }
 }

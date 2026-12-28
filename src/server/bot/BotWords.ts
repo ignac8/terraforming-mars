@@ -4,6 +4,8 @@ import {PlayerInput} from '@/server/PlayerInput';
 import {escapeVelocityPenalty} from '@/server/game/calculateVictoryPoints';
 import {Space} from '@/server/boards/Space';
 import {ICard} from '@/server/cards/ICard';
+import {HeadStart} from '@/server/cards/promo/HeadStart';
+import {AndOptions} from '@/server/inputs/AndOptions';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
@@ -232,18 +234,18 @@ export class BotWords {
     return [
       `stock=${units((unit) => unit === Resource.MEGACREDITS && before !== undefined ? before.megacredits : one.stock[unit])}`,
       `production=${units((unit) => one.production[unit])}`,
-      `rating=${one.terraformRating},${flag(one.hasIncreasedTerraformRatingThisGeneration)}`,
+      `rating=${one.terraformRating},${[one.hasIncreasedTerraformRatingThisGeneration, one.trThisGeneration > 0, one.preservationProgram].map(flag).join(',')}`,
       `values=${one.getSteelValue()},${one.getTitaniumValue()},${one.plantsNeededForGreenery},${flag(one.canUseHeatAsMegaCredits)}`,
       `used=${this.sortedIds(Array.from(one.actionsThisGeneration, (name) => ({name})))}`,
       `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
-      `corporation=${corporation === undefined ? '-' : this.played(corporation)}`,
+      `corporation=${corporation === undefined ? '-' : this.played(corporation, game)}`,
       `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : `#${one.dealtCorporationCards.length}`}`,
       `picked=${picked === undefined ? '-' : this.id(picked)}`,
       `last=${this.idOrNone(one.lastCardPlayed)}`,
-      `actions=${one.actionsTakenThisRound},${one.pendingInitialActions.length}`,
+      `actions=${[one.actionsTakenThisRound, ...one.pendingInitialActions.map((card) => this.id(card))].join(',')}`,
       `hand=${before === undefined ? pile(one.cardsInHand) : `#${countHidden(before.cards)}`}`,
-      `table=${table.map((card) => this.played(card)).join(',')}`,
+      `table=${table.map((card) => this.played(card, game)).join(',')}`,
       `drafted=${pile(draftsPreludes || choosing && one.pickedCorporationCard === undefined ? one.dealtProjectCards : one.draftedCards)}`,
       `pack=${draftsPreludes ? open(one.draftHand) : pile(one.draftHand)}`,
       `preludes=${open(preludes)}`,
@@ -251,11 +253,22 @@ export class BotWords {
     ];
   }
 
-  /** A played card with its resources, or with the metal that a mine has found. */
-  private played(card: ICard): string {
-    const [metal] = (card as {bonusResource?: ReadonlyArray<Resource>}).bonusResource ?? [];
-    const mined = metal === undefined ? 0 : ALL_RESOURCES.findIndex((unit) => unit === metal);
-    return `${this.id(card)}:${card.resourceType === undefined ? mined : card.resourceCount}`;
+  /** A played card with its resources, or with what else it has to remember. */
+  private played(card: ICard, game: IGame): string {
+    return `${this.id(card)}:${card.resourceType === undefined ? BotWords.noted(card, game) : card.resourceCount}`;
+  }
+
+  /** The metal that a mine has found, the actions that Head Start still gives, or whether an effect has already come in this action. */
+  private static noted(card: ICard, game: IGame): number {
+    const {bonusResource, oncePerAction} = card as {bonusResource?: ReadonlyArray<Resource>, oncePerAction?: {lastAction: number}};
+    if (card instanceof HeadStart) {
+      return card.data.actionsRemaining;
+    }
+    if (oncePerAction !== undefined) {
+      return oncePerAction.lastAction === game.getActionCount() ? 1 : 0;
+    }
+    const [metal] = bonusResource ?? [];
+    return metal === undefined ? 0 : ALL_RESOURCES.findIndex((unit) => unit === metal);
   }
 
   /** What `player` is asked, and the cards of it in the order of the game. */
@@ -321,19 +334,20 @@ export class BotWords {
 
   private simple(player: IPlayer, input: PlayerInput): string {
     if (BotWords.isFirstAction(input)) {
-      return `first ${input.options.length}`;
+      const {pendingInitialActions} = player;
+      return `first ${this.ids(pendingInitialActions)}${input.options.length > pendingInitialActions.length ? ' pass' : ''}`;
     }
     if (BotWords.isFinalGreenery(input)) {
       return `last ${this.simple(player, input.options[0]).replace('space ', '')}`;
     }
     if (input instanceof OrOptions) {
-      return `or(${input.options.map((option) => option instanceof SelectOption ? 'o' : this.simple(player, option)).join('|')})`;
+      return `or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
     }
-    if (input instanceof SelectOption) {
-      return 'or(o)';
+    if (input instanceof SelectOption || input instanceof SelectResource || input instanceof AndOptions) {
+      return `or(${this.choices(player, input).join('|')})`;
     }
-    if (input instanceof SelectResource) {
-      return `or(${input.include.map(() => 'o').join('|')})`;
+    if (input instanceof SelectStandardProjectToPlay || input instanceof SelectProjectCardToPlay) {
+      return this.prices(player, input);
     }
     if (input instanceof SelectCard) {
       return this.cards('cards', input);
@@ -351,6 +365,35 @@ export class BotWords {
       return `pay ${input.amount},${flag(input.paymentOptions.steel === true)},${flag(input.paymentOptions.titanium === true)}`;
     }
     return unknown(input);
+  }
+
+  /** What can be chosen with this option of a question: a resource and something else for it is a choice for each resource. */
+  private choices(player: IPlayer, option: PlayerInput): ReadonlyArray<string> {
+    const both = BotWords.resourceAnd(option);
+    if (both !== undefined) {
+      return both.resource.include.map(() => this.simple(player, both.other));
+    }
+    return option instanceof SelectResource ? option.include.map(() => 'o') : [option instanceof SelectOption ? 'o' : this.simple(player, option)];
+  }
+
+  /** The two parts of a question about a resource and an amount of it or a card for it. */
+  private static resourceAnd(input: PlayerInput): {resource: SelectResource, other: PlayerInput, isFirst: boolean} | undefined {
+    if (!(input instanceof AndOptions) || input.options.length !== 2) {
+      return undefined;
+    }
+    const [first, second] = input.options;
+    return first instanceof SelectResource ? {resource: first, other: second, isFirst: true} :
+      second instanceof SelectResource ? {resource: second, other: first, isFirst: false} : undefined;
+  }
+
+  /** What cards of the hand or the standard projects cost, with an `x` for those that can't be chosen. */
+  private prices(player: IPlayer, option: SelectStandardProjectToPlay | SelectProjectCardToPlay): string {
+    const isEnabled = (i: number) => option.config?.enabled === undefined || option.config.enabled[i];
+    if (option instanceof SelectStandardProjectToPlay) {
+      return `project=${option.cards.map((card, i) => isEnabled(i) ? card.getAdjustedCost(player) : 'x').join(',')}`;
+    }
+    const costs = option.cards.map((card, i) => ({card, cost: isEnabled(i) ? player.getCardCost(card) : 'x'})).filter((one) => this.knows(one.card));
+    return `play=${costs.sort((a, b) => this.id(a.card) - this.id(b.card)).map((one) => `${this.id(one.card)}:${one.cost}`).join(',')}`;
   }
 
   public static entryOf(option: PlayerInput): Entry {
@@ -398,12 +441,8 @@ export class BotWords {
       if (option instanceof SelectSpace) {
         return `${entry}=${BotWords.spaces(option.spaces)}`;
       }
-      if (option instanceof SelectStandardProjectToPlay) {
-        return `${entry}=${option.cards.map((card, i) => option.config?.enabled?.[i] ? card.getAdjustedCost(player) : 'x').join(',')}`;
-      }
-      if (option instanceof SelectProjectCardToPlay) {
-        const costs = option.cards.map((card, i) => ({card, cost: option.config?.enabled?.[i] ? player.getCardCost(card) : 'x'})).filter((one) => this.knows(one.card));
-        return `${entry}=${costs.sort((a, b) => this.id(a.card) - this.id(b.card)).map((one) => `${this.id(one.card)}:${one.cost}`).join(',')}`;
+      if (option instanceof SelectStandardProjectToPlay || option instanceof SelectProjectCardToPlay) {
+        return this.prices(player, option);
       }
       if (option instanceof SelectCard) {
         const known = option.cards.filter((card) => this.knows(card));
@@ -448,7 +487,7 @@ export class BotWords {
       return {type: 'or', index, response: this.entryResponse(game, input.options[index], numbers)};
     }
     if (BotWords.isFirstAction(input)) {
-      return {type: 'or', index: kind === 'first' ? 0 : 1, response: {type: 'option'}};
+      return {type: 'or', index: kind === 'first' ? numbers[0] : input.options.length - 1, response: {type: 'option'}};
     }
     if (BotWords.isFinalGreenery(input)) {
       return kind === 'space' ?
@@ -456,14 +495,24 @@ export class BotWords {
         {type: 'or', index: 1, response: {type: 'option'}};
     }
     if (input instanceof OrOptions) {
-      const [index, detail] = numbers;
-      return {type: 'or', index, response: this.detail(game, input.options[index], detail)};
+      let which = numbers[0];
+      for (const [index, option] of input.options.entries()) {
+        const count = this.choices(player, option).length;
+        if (which < count) {
+          return {type: 'or', index, response: this.choice(game, option, which, numbers[1])};
+        }
+        which -= count;
+      }
+      return unknown(input);
+    }
+    if (input instanceof SelectResource || input instanceof AndOptions) {
+      return this.choice(game, input, numbers[0], numbers[1]);
     }
     if (input instanceof SelectCard) {
       return this.chosen(input, numbers);
     }
-    if (input instanceof SelectAmount) {
-      return {type: 'amount', amount: numbers[0]};
+    if (input instanceof SelectStandardProjectToPlay || input instanceof SelectProjectCardToPlay) {
+      return this.entryResponse(game, input, numbers);
     }
     if (input instanceof SelectPayment) {
       return {type: 'payment', payment: BotWords.payment(numbers)};
@@ -486,6 +535,16 @@ export class BotWords {
     return option instanceof SelectCard ? this.chosen(option, numbers) : this.detail(game, option, numbers[0]);
   }
 
+  /** The response to an option for which `choices` has several things to choose. */
+  private choice(game: IGame, option: PlayerInput, which: number, detail: number): InputResponse {
+    const both = BotWords.resourceAnd(option);
+    if (both !== undefined) {
+      const responses = [this.detail(game, both.resource, which), this.detail(game, both.other, detail)];
+      return {type: 'and', responses: both.isFirst ? responses : responses.reverse()};
+    }
+    return this.detail(game, option, option instanceof SelectResource ? which : detail);
+  }
+
   /** The response to a question about one thing. */
   private detail(game: IGame, input: PlayerInput, number: number): InputResponse {
     if (input instanceof SelectCard) {
@@ -500,6 +559,9 @@ export class BotWords {
     if (input instanceof SelectResource) {
       return {type: 'resource', resource: input.include[number]};
     }
+    if (input instanceof SelectAmount) {
+      return {type: 'amount', amount: number};
+    }
     return input instanceof SelectOption ? {type: 'option'} : unknown(input);
   }
 
@@ -511,7 +573,7 @@ export class BotWords {
     return {type: 'space', spaceId: number < COLONIES.length ? COLONIES[number] as SpaceId : String(number + 1).padStart(2, '0') as SpaceId};
   }
 
-  private static payment([megacredits, steel, titanium, heat, plants]: ReadonlyArray<number>): Payment {
-    return Payment.of({megacredits, steel, titanium, heat, plants});
+  private static payment([megacredits, steel, titanium, heat, plants, microbes, spireScience]: ReadonlyArray<number>): Payment {
+    return Payment.of({megacredits, steel, titanium, heat, plants, microbes, spireScience});
   }
 }

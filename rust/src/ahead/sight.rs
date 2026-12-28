@@ -3,7 +3,7 @@
 //! A `Sight` has no place for hidden cards: only how many there are. It is all that thinking gets, so how the cards really lie can't
 //! have an influence. `Sight::imagine` draws them anew.
 
-use super::seat::{Seat, both, drawn_for, drawn_in, is_draft, minus, owners};
+use super::seat::{Seat, both, drawn_cards, drawn_for, drawn_in, is_draft, minus, owners};
 use crate::cards::is_written;
 use crate::data::card::MARS_UNIVERSITY;
 use crate::data::{BOARDS, CORPORATIONS, PROJECTS, ROWS};
@@ -272,7 +272,8 @@ impl Sight {
                 g.fill_corporations(others, self.corporation_deck);
             }
         } else if g.setup.preludes > 0 {
-            let mut others: Vec<Card> = seen.corporations.iter().filter(|&card| g.seats().all(|seat| !g.has(seat, card))).collect();
+            let drawn: CardSet = drawn_cards(&g).into_iter().map(|(_, card)| card).filter(|&card| card != Card::NONE).collect();
+            let mut others: Vec<Card> = seen.corporations.iter().filter(|&card| !drawn.has(card) && g.seats().all(|seat| !g.has(seat, card))).collect();
             rng.shuffle(&mut others);
             g.fill_corporations(others, self.corporation_deck);
         }
@@ -435,7 +436,10 @@ impl Sight {
                 Waiting::Draft | Waiting::DraftAgain => sure(is_draft(g.phase), "a draft")?,
                 Waiting::Start => sure(g.phase == Phase::Research && g.generation == 1, "a start")?,
                 Waiting::Prelude => sure(g.phase == Phase::Preludes && g.active as usize == seat && g.len(Zone::Preludes, seat) > 0, "a prelude")?,
-                Waiting::Menu | Waiting::FirstAction => sure(g.phase == Phase::Action && g.active as usize == seat, "a turn")?,
+                Waiting::Menu | Waiting::FirstAction => {
+                    let phase = g.phase == Phase::Action || g.phase == Phase::Preludes && g.has_head_start(seat);
+                    sure(phase && g.active as usize == seat, "a turn")?
+                }
                 Waiting::FinalGreenery => {}
             }
         }
@@ -458,7 +462,7 @@ impl Sight {
 
 /// Whether a question offers all cards of the player's hand.
 fn is_about_the_hand(reaction: &Reaction) -> bool {
-    matches!(reaction, Reaction::DiscardCards | Reaction::Go(Step { card: MARS_UNIVERSITY, .. }))
+    matches!(reaction, Reaction::DiscardCards(_) | Reaction::Go(Step { card: MARS_UNIVERSITY, .. }))
 }
 
 /// The cards of a question that are only a number here.

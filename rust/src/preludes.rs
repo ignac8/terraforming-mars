@@ -1,6 +1,7 @@
 //! Preludes: dealing, choosing and playing them, and the two small decks that they and the corporations are drawn from.
 
-use crate::cards::is_written;
+use crate::cards::{Asks, is_written};
+use crate::data::card::HEAD_START;
 use crate::data::{CORPORATIONS, PRELUDES, PRELUDES_WITHOUT_MODULE, PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
@@ -12,6 +13,8 @@ use crate::state::*;
 pub const PRELUDES_EACH: usize = 2;
 /// The M€ for a prelude that can't be played.
 const FIZZLED: i16 = 15;
+/// What Merger costs.
+pub const MERGER_COST: u8 = 42;
 
 /// A small deck with its discard pile. The cards are numbers that count from the first card of their kind.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -67,6 +70,18 @@ impl<const N: usize> Pile<N> {
         self.discarded += 1;
         self.cards[N - self.discarded as usize] = card;
         Ok(())
+    }
+
+    /// Takes this card out, wherever it is.
+    fn remove(&mut self, card: u8) -> bool {
+        let gone = |cards: &[u8]| cards.iter().copied().filter(|&other| other != card).collect::<Vec<u8>>();
+        let (deck, discards) = (gone(self.draw_pile()), gone(&self.discard_pile().collect::<Vec<u8>>()));
+        let found = deck.len() + discards.len() < (self.left + self.discarded) as usize;
+        if found {
+            let left = deck.len() as u8;
+            *self = Pile::of(deck.into_iter().chain(discards), left);
+        }
+        found
     }
 
     pub fn shuffle(&mut self, rng: &mut Rng) {
@@ -125,12 +140,38 @@ impl Game {
         }
     }
 
+    pub fn can_draw_prelude(&self) -> bool {
+        self.preludes.draw_pile().len() + self.preludes.discard_pile().len() > 0
+    }
+
     pub fn draw_prelude(&mut self) -> Option<Card> {
         self.preludes.draw(&mut self.rng).map(prelude)
     }
 
     pub fn discard_prelude(&mut self, card: Card) -> Done {
         self.preludes.discard((card.0 as usize - PROJECTS) as u8)
+    }
+
+    /// Puts this prelude or corporation on top of its deck, wherever it is hidden now from `p`.
+    pub(crate) fn stack_small(&mut self, p: P, card: Card) {
+        if card.is_corporation() {
+            let number = (card.0 as usize - CORPORATIONS) as u8;
+            self.corporation_pile.remove(number);
+            let _ = self.corporation_pile.put_on_top(number);
+            return;
+        }
+        let number = (card.0 as usize - PROJECTS) as u8;
+        if !self.preludes.remove(number) {
+            // Another player gets the lowest card of the deck for it
+            if let Some(q) = self.others(p).find(|&q| self.holds(Zone::Preludes, q, card))
+                && let Some(&instead) = self.preludes.draw_pile().first()
+            {
+                self.preludes.remove(instead);
+                self.take(Zone::Preludes, q, card);
+                self.put(Zone::Preludes, q, prelude(instead));
+            }
+        }
+        let _ = self.preludes.put_on_top(number);
     }
 
     /// Not in a tournament: there the players have chosen from the same corporations.
@@ -205,7 +246,56 @@ impl Game {
         if !is_written(card) {
             return Err(Refused::NotWritten(card));
         }
-        if self.can_play_prelude(p, card) { self.play_card(p, card) } else { self.fizzle(p, card) }
+        self.play_or_fizzle(p, card, Which::Play)
+    }
+
+    fn play_or_fizzle(&mut self, p: P, card: Card, which: Which) -> Done {
+        if self.can_play_prelude(p, card) { self.play_card(p, card, which) } else { self.fizzle(p, card) }
+    }
+
+    /// Asks which of the next preludes of the deck the player plays. The others are discarded.
+    pub(crate) fn offer_preludes(&mut self, count: usize) -> Asks {
+        let drawn = Drawn::of((0..count).map_while(|_| self.draw_prelude()))?;
+        Ok(Some(Question::cards(drawn.iter().collect(), 1, 1, Reaction::Prelude(drawn, false))))
+    }
+
+    /// `again`: the preludes lie on the table, and Double Down plays this one a second time.
+    pub(crate) fn chose_prelude(&mut self, p: P, drawn: &Drawn, card: Card, again: bool) -> Done {
+        // One that lies on the table and can't be played any more is discarded all the same, as in the game
+        self.play_or_fizzle(p, card, if again { Which::Again } else { Which::Play })?;
+        if again { Ok(()) } else { drawn.iter().filter(|&other| other != card).try_for_each(|other| self.discard_prelude(other)) }
+    }
+
+    // Head Start. The actions that it still gives lie on it.
+
+    pub fn has_head_start(&self, p: P) -> bool {
+        self.has(p, HEAD_START) && self.on_card[HEAD_START.0 as usize] > 0
+    }
+
+    /// Whether the player's turn in the phase of the preludes is over.
+    pub(crate) fn is_done_with_preludes(&self, p: P) -> bool {
+        self.phase == Phase::Preludes && self.len(Zone::Preludes, p) == 0 && !self.has_head_start(p)
+    }
+
+    /// Takes one of these actions away. How the game goes on then.
+    pub(crate) fn use_head_start(&mut self, p: u8) -> Cont {
+        let left = &mut self.on_card[HEAD_START.0 as usize];
+        *left = left.saturating_sub(1);
+        if self.is_done_with_preludes(p as P) { Cont::TurnDone } else { Cont::TakeAction(p) }
+    }
+
+    // Merger
+
+    /// The next corporations of the deck.
+    pub(crate) fn draw_corporations(&mut self, count: usize) -> Result<Drawn, Refused> {
+        Drawn::of((0..count).map_while(|_| self.corporation_pile.draw(&mut self.rng).map(corporation)))
+    }
+
+    /// This corporation comes into play next to that of the player, and then it is paid for.
+    pub(crate) fn merge(&mut self, p: P, drawn: &Drawn, card: Card) -> Done {
+        self.start_effects(p, card)?;
+        drawn.iter().filter(|&other| other != card).try_for_each(|other| self.discard_corporation(other))?;
+        self.defer(p, Act::Pay { amount: MERGER_COST, steel: false, titanium: false, then: Then::Nothing })
     }
 
     /// The player gets M€ instead of the effect.

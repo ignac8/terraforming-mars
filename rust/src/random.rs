@@ -1,11 +1,12 @@
 //! A player who answers at random with what is allowed: to measure speed and as an example of how to drive a game.
 
 use crate::data::STANDARD_PROJECTS;
+use crate::data::card::{PSYCHROPHILES, SPIRE};
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
-use crate::rules::{Budget, CARD_COST};
+use crate::rules::{Budget, CARD_COST, ON_CARD_VALUE};
 use crate::state::*;
 
 fn one_of(rng: &mut Rng, set: u64) -> u8 {
@@ -32,19 +33,26 @@ fn some_cards(rng: &mut Rng, mut cards: CardSet, count: usize) -> CardSet {
 pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
     let player = &g.players[p];
     let mut left = budget.cost;
-    let mut take = |unit: usize, value: i16, up: i16| {
-        let amount = ((left + up) / value).min(player.stock[unit]).max(0);
+    let mut take = |there: i16, value: i16| {
+        let amount = (left / value).min(there).max(0);
         left -= amount * value;
         amount as u16
     };
+    let on_card = |card: Card| g.stored_if_there(p, card) as i16;
     let mut payment = Payment::default();
     if budget.steel {
-        payment.steel = take(STEEL, player.steel_value as i16, 0);
+        payment.steel = take(player.stock[STEEL], player.steel_value as i16);
     }
     if budget.titanium {
-        payment.titanium = take(TITANIUM, player.titanium_value as i16, 0);
+        payment.titanium = take(player.stock[TITANIUM], player.titanium_value as i16);
     }
-    payment.money = take(MONEY, 1, 0);
+    if budget.microbes {
+        payment.microbes = take(on_card(PSYCHROPHILES), ON_CARD_VALUE as i16);
+    }
+    if budget.science {
+        payment.science = take(on_card(SPIRE), ON_CARD_VALUE as i16);
+    }
+    payment.money = take(player.stock[MONEY], 1);
     if player.heat_is_money {
         payment.heat = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
         left -= payment.heat as i16;
@@ -58,7 +66,24 @@ pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
             left -= value as i16;
         }
     }
+    for (allowed, card, amount) in [(budget.microbes, PSYCHROPHILES, &mut payment.microbes), (budget.science, SPIRE, &mut payment.science)] {
+        if allowed && left > 0 && (*amount as i16) < on_card(card) {
+            *amount += 1;
+            left -= ON_CARD_VALUE as i16;
+        }
+    }
     payment
+}
+
+fn play_one(g: &Game, p: P, rng: &mut Rng, cards: &CardSet) -> Answer {
+    let card = one_card(rng, cards);
+    Answer::Play(card, simple_payment(g, p, &g.budget(card, &g.discounts(p))))
+}
+
+fn do_one_project(g: &Game, p: P, rng: &mut Rng, projects: u8) -> Answer {
+    let i = one_of(rng, projects as u64);
+    let (project, printed) = STANDARD_PROJECTS[i as usize];
+    Answer::Project(i, simple_payment(g, p, &g.project_budget(p, project, printed)))
 }
 
 /// An allowed answer for a player who is asked something.
@@ -78,11 +103,12 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
         }
         Waiting::Draft | Waiting::DraftAgain => Answer::Cards(some_cards(rng, g.cards(Zone::Pack, p).collect(), 1)),
         Waiting::Prelude => Answer::Cards(some_cards(rng, g.cards(Zone::Preludes, p).collect(), 1)),
-        Waiting::FirstAction => Answer::FirstAction,
+        Waiting::FirstAction => Answer::FirstAction(rng.below(g.first_actions(p).count()) as u8),
         Waiting::FinalGreenery => Answer::Space(one_of(rng, g.spaces_for(p, Place::Greenery, None))),
         Waiting::Menu | Waiting::No => action(g, p, rng),
         Waiting::Question(place) => {
             let q = &g.questions[place as usize];
+            let amount = |rng: &mut Rng| q.least as u16 + rng.below((q.most - q.least as u16) as usize + 1) as u16;
             match q.ask {
                 Ask::Cards => {
                     let most = (q.most as usize).min(q.cards.len());
@@ -91,7 +117,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                     Answer::Cards(some_cards(rng, q.cards, count))
                 }
                 Ask::Space => Answer::Space(one_of(rng, q.spaces)),
-                Ask::Amount => Answer::Amount(q.least as u16 + rng.below((q.most - q.least as u16) as usize + 1) as u16),
+                Ask::Amount => Answer::Amount(amount(rng)),
                 Ask::Player => Answer::Player(one_of(rng, q.players as u64)),
                 Ask::Pay => Answer::Pay(simple_payment(g, p, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() })),
                 Ask::Options => {
@@ -101,9 +127,12 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                         pick @ (Pick::Card | Pick::CardOf(_)) => one_card(rng, &q.cards_of(g, pick)).0,
                         Pick::Player => one_of(rng, q.players as u64) as u16,
                         Pick::Space => one_of(rng, q.spaces) as u16,
+                        Pick::Amount => amount(rng),
                     };
                     Answer::Option(option as u8, detail)
                 }
+                Ask::Play => play_one(g, p, rng, &q.cards),
+                Ask::Project => do_one_project(g, p, rng, q.projects),
             }
         }
     }
@@ -124,7 +153,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         2 * (menu.awards != 0) as usize,
         3 * (menu.projects != 0) as usize,
         menu.sell as usize,
-        1,
+        menu.pass as usize,
     ];
     let mut at = rng.below(weights.iter().sum());
     let kind = weights.iter().position(|&weight| {
@@ -137,17 +166,10 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(1) => Answer::Greenery(one_of(rng, menu.greenery)),
         Some(2) => Answer::Heat,
         Some(3) => Answer::Action(one_card(rng, &menu.actions)),
-        Some(4) => {
-            let card = one_card(rng, &menu.cards);
-            Answer::Play(card, simple_payment(g, p, &g.budget(card, &g.discounts(p))))
-        }
+        Some(4) => play_one(g, p, rng, &menu.cards),
         Some(5) => Answer::EndTurn,
         Some(6) => Answer::Award(one_of(rng, menu.awards as u64)),
-        Some(7) => {
-            let i = one_of(rng, menu.projects as u64);
-            let (project, printed) = STANDARD_PROJECTS[i as usize];
-            Answer::Project(i, simple_payment(g, p, &Budget { cost: g.project_cost(p, project, printed), ..Budget::default() }))
-        }
+        Some(7) => do_one_project(g, p, rng, menu.projects),
         Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
         _ => Answer::Pass,
     }

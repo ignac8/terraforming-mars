@@ -3,12 +3,13 @@
 use std::ops::Range;
 
 use crate::cards::code;
+use crate::data::card::{PRESERVATION_PROGRAM, SUITABLE_INFRASTRUCTURE, VITOR};
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
-use crate::rules::CARD_COST;
+use crate::rules::{CARD_COST, GOALS};
 use crate::state::*;
 
 impl Game {
@@ -132,13 +133,20 @@ impl Game {
             return Err(Refused::NotWritten(card));
         }
         let def = self.def(card);
-        self.players[p].corporation = card;
+        let is_first = self.players[p].corporation == Card::NONE;
         // Its own effects already see it on the table
+        if is_first {
+            self.players[p].corporation = card;
+        } else {
+            self.put(Zone::Table, p, card);
+            self.on_card[card.0 as usize] = 0;
+        }
         self.players[p].played.add(card);
         for (count, more) in self.players[p].tags.iter_mut().zip(def.tags) {
             *count += more;
         }
-        let bought = self.len(Zone::Hand, p) as i16 * CARD_COST;
+        // Merger comes when the cards in the hand are paid already
+        let bought = if is_first { self.len(Zone::Hand, p) as i16 * CARD_COST } else { 0 };
         self.add_stock(p, MONEY, def.start_money as i16);
         self.add_stock(p, MONEY, -bought);
         if def.behavior.is_some() {
@@ -148,7 +156,10 @@ impl Game {
             let question = play(self, p, card)?;
             self.ask_if_any(p, question)?;
         }
-        self.players[p].first_action = def.first.is_some() || code(card).first.is_some();
+        if def.first.is_some() || code(card).first.is_some() {
+            let place = self.first_actions(p).count();
+            *self.players[p].first_actions.get_mut(place).ok_or(Refused::Full)? = card;
+        }
         self.tell_card_played(p, card)
     }
 
@@ -312,32 +323,43 @@ impl Game {
     fn step(&mut self, cont: Cont) -> Result<Cont, Refused> {
         match cont {
             Cont::Nothing => {}
-            Cont::ActionDone(p) => {
-                // Who passes instead of the first action still has it
-                if !self.players[p as usize].first_action {
-                    self.players[p as usize].actions += 1;
-                }
-                return Ok(Cont::TakeAction(p));
+            Cont::ActionDone(p, head_start) => return Ok(self.finish_action(p, head_start)),
+            Cont::FirstActionDone(p, head_start) => {
+                // The first actions of all corporations together are one action. Who passes instead of one still has it.
+                return Ok(if self.first_actions(p as P).next().is_some() { Cont::TakeAction(p) } else { self.finish_action(p, head_start) });
             }
             Cont::TakeAction(seat) => {
                 let p = seat as P;
-                if self.len(Zone::Preludes, p) > 0 {
-                    self.phase = Phase::Preludes;
-                    self.waiting[p] = Waiting::Prelude;
-                    self.cont[p] = Cont::PreludeDone(seat);
-                    return Ok(Cont::Nothing);
+                let head_start = self.has_head_start(p);
+                if !head_start {
+                    if self.len(Zone::Preludes, p) > 0 {
+                        self.phase = Phase::Preludes;
+                        self.waiting[p] = Waiting::Prelude;
+                        self.cont[p] = Cont::PreludeDone(seat);
+                        return Ok(Cont::Nothing);
+                    }
+                    self.phase = Phase::Action;
+                    if self.passed >> p & 1 == 1 || !self.others_have_passed(p) && self.players[p].actions >= 2 {
+                        self.players[p].actions = 0;
+                        return Ok(Cont::TurnDone);
+                    }
                 }
-                self.phase = Phase::Action;
-                if self.passed >> p & 1 == 1 || !self.others_have_passed(p) && self.players[p].actions >= 2 {
-                    self.players[p].actions = 0;
-                    return Ok(Cont::TurnDone);
+                if self.awards_count == GOALS {
+                    self.players[p].drop_first_action(VITOR);
                 }
-                self.waiting[p] = if self.players[p].first_action { Waiting::FirstAction } else { Waiting::Menu };
-                self.cont[p] = Cont::ActionDone(seat);
+                if self.first_actions(p).next().is_some() {
+                    self.waiting[p] = Waiting::FirstAction;
+                    self.cont[p] = Cont::FirstActionDone(seat, head_start);
+                } else if head_start && self.menu(p).is_empty() {
+                    return Ok(self.use_head_start(seat));
+                } else {
+                    self.waiting[p] = Waiting::Menu;
+                    self.cont[p] = Cont::ActionDone(seat, head_start);
+                }
             }
             Cont::PreludeDone(p) => {
-                self.players[p as usize].actions += 1;
-                return Ok(if self.len(Zone::Preludes, p as P) > 0 { Cont::TakeAction(p) } else { Cont::TurnDone });
+                self.count_action(p as P);
+                return Ok(if self.is_done_with_preludes(p as P) { Cont::TurnDone } else { Cont::TakeAction(p) });
             }
             Cont::TurnDone => {
                 if self.passed.count_ones() as usize == self.count() {
@@ -356,7 +378,10 @@ impl Game {
                 self.phase = Phase::Between;
                 self.generation += 1;
                 self.first = self.after(self.first as P) as u8;
-                self.players.iter_mut().for_each(|player| player.raised_rating = false);
+                for player in &mut self.players {
+                    (player.raised_rating, player.raised_in_action) = (false, false);
+                    player.loses_step |= player.played.has(PRESERVATION_PROGRAM);
+                }
                 if self.setup.draft {
                     self.phase = Phase::Drafting;
                     self.draft_round = 1;
@@ -394,6 +419,27 @@ impl Game {
             }
         }
         Ok(Cont::Nothing)
+    }
+
+    /// Counts the action that the player has just taken.
+    fn count_action(&mut self, p: P) {
+        self.players[p].actions += 1;
+        self.action_is_over();
+    }
+
+    /// What cards remember only during one action is over.
+    fn action_is_over(&mut self) {
+        self.on_card[SUITABLE_INFRASTRUCTURE.0 as usize] = 0;
+    }
+
+    /// `head_start`: the action was one that Head Start gives, which doesn't count for the turn.
+    fn finish_action(&mut self, p: u8, head_start: bool) -> Cont {
+        if head_start {
+            self.action_is_over();
+            return self.use_head_start(p);
+        }
+        self.count_action(p as P);
+        Cont::TakeAction(p)
     }
 
     fn start_turn(&mut self, p: u8) -> Cont {

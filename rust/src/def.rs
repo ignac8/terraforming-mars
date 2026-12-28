@@ -346,6 +346,8 @@ pub struct Def {
     pub easier_next_only: bool,
     pub reserved_heat: u8,
     pub start_money: u8,
+    /// Whether points are printed on it, at least 1 for whatever they are for.
+    pub shows_points: bool,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
     pub coded: bool,
 }
@@ -368,6 +370,7 @@ impl Def {
         easier_next_only: false,
         reserved_heat: 0,
         start_money: 0,
+        shows_points: false,
         coded: false,
     };
 

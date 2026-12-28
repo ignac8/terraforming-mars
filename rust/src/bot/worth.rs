@@ -388,6 +388,9 @@ impl View<'_> {
                 }
             }
         }
+        if only != Only::Production && b.any_resource > 0 {
+            value += b.any_resource as f64 * p.stock.iter().copied().fold(0.0, f64::max);
+        }
         if let Some(production) = &b.production {
             for (unit, count) in production.some() {
                 let count = self.count_of(card, count, p);

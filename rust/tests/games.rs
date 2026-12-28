@@ -35,7 +35,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
     let mut byte = || rng.below(256) as u8;
     let (a, b, c) = (byte(), byte(), byte());
     let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
-    let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, heat: 0, plants: 0 };
+    let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, ..Payment::default() };
     match a % 19 {
         0 => Answer::Start { corporation: Card(b as u16), cards },
         1 => Answer::Greenery(b),
@@ -48,7 +48,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
         8 => Answer::Sell(cards),
         9 => Answer::EndTurn,
         10 => Answer::NoGreenery,
-        11 => Answer::FirstAction,
+        11 => Answer::FirstAction(a % 2),
         12 => Answer::Cards(cards),
         13 => Answer::Space(b),
         14 => Answer::Amount(b as u16),

@@ -386,7 +386,7 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         Answer::Sell(_) => see("sold cards".into()),
         Answer::EndTurn => see("ended a turn".into()),
         Answer::Pass => see("passed".into()),
-        Answer::FirstAction => see(format!("first action: {}", name(before.players[p].corporation))),
+        Answer::FirstAction(which) => see(format!("first action: {}", name(before.players[p].first_actions[which as usize]))),
         Answer::NoGreenery => see("no final greenery".into()),
         _ => match (before.waiting[p], answer) {
             (Waiting::Draft, _) => see("drafted".into()),

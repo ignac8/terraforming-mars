@@ -4,6 +4,7 @@
 
 use std::sync::LazyLock;
 
+use crate::data::card::ECOLOGY_EXPERTS;
 use crate::data::{DEFS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::jobs::{Question, Reply, Step};
@@ -12,6 +13,7 @@ use crate::state::*;
 
 mod actions;
 mod attacks;
+mod preludes;
 mod tags;
 mod tiles;
 mod various;
@@ -48,6 +50,8 @@ pub struct Code {
     pub on_tile_placed: Option<fn(&mut Game, P, Card, P, u8) -> Done>,
     /// `onProductionGain`: the production of this resource was changed by so much. Also called with 0 and less.
     pub on_production: Option<fn(&mut Game, P, Card, usize, i16) -> Done>,
+    /// `onResourceAdded` when so many resources came to this card.
+    pub on_added: Option<fn(&mut Game, P, Card, u8)>,
     /// `onStandardProject`.
     pub on_standard_project: Option<fn(&mut Game, P, Card, Project) -> Done>,
     /// `getStandardProjectDiscount`.
@@ -73,12 +77,18 @@ impl Code {
         on_card_played_by_any: None,
         on_tile_placed: None,
         on_production: None,
+        on_added: None,
         on_standard_project: None,
         standard_project_discount: None,
         discount: None,
         points: None,
         production_box: None,
     };
+}
+
+/// Whether this card is played with Ecology Experts. It then counts the tags of that prelude too.
+fn follows_ecology_experts(g: &Game, p: P) -> bool {
+    g.phase == Phase::Preludes && g.table(p).last() == Some(ECOLOGY_EXPERTS)
 }
 
 pub type Entry = (Card, Code);
@@ -135,7 +145,7 @@ struct Tables {
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     let mut codes = [Code::NONE; ROWS[0].len()];
     let mut written = CardSet::EMPTY;
-    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS].concat() {
+    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS, preludes::CARDS].concat() {
         assert!(!written.has(card), "{} is written twice", DEFS[card.0 as usize].name);
         written.add(card);
         codes[card.0 as usize] = code;

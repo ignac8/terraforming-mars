@@ -79,7 +79,8 @@ impl<'a> Told<'a> {
             };
             match kind {
                 "memory" => told.memory = Recall::parse(rest),
-                "opened" => told.opened = cards(rest).into_iter().collect(),
+                // Nobody remembers other cards than projects
+                "opened" => told.opened = cards(rest).into_iter().filter(|card| card.is_project()).collect(),
                 "drawn" => told.steps.push(Step { drawn: cards(rest), ..Step::default() }),
                 "state" => {
                     if told.steps.last().is_none_or(|step| !step.state.is_empty()) {
@@ -229,6 +230,7 @@ impl<'a> Told<'a> {
             "initial_drafting" => Phase::InitialDrafting,
             "preludes" => Phase::Preludes,
             "action" => Phase::Action,
+            "solar" => Phase::Solar,
             "production" => Phase::Production,
             other => return Err(format!("nobody is asked in the phase {other}")),
         };
@@ -412,7 +414,8 @@ impl Game {
         }
         let card = |text: &str| if text == "-" { Ok(Card::NONE) } else { text.parse().map(Card).map_err(|_| String::from("no card")) };
         let mut player = Player { stock: exact(numbers(field("stock")?))?, production: exact(numbers(field("production")?))?, ..Player::NEW };
-        let [rating, raised] = exact(numbers(field("rating")?))?;
+        let [rating, raised, in_action, loses_step] = exact(numbers(field("rating")?))?;
+        (player.raised_in_action, player.loses_step) = (in_action == 1, loses_step == 1);
         (player.rating, player.raised_rating) = (rating, raised == 1);
         let [steel, titanium, greenery, heat] = exact(numbers(field("values")?))?;
         (player.steel_value, player.titanium_value, player.greenery_cost) = (steel as u8, titanium as u8, greenery as u8);
@@ -423,8 +426,10 @@ impl Game {
         player.events = field("events")?.parse().map_err(|_| "no number of events")?;
         player.picked = card(field("picked")?)?;
         player.last_played = card(field("last")?)?;
-        let [actions, first] = exact(numbers(field("actions")?))?;
-        (player.actions, player.first_action) = (actions as u8, first > 0);
+        let (actions, first) = field("actions")?.split_once(',').unwrap_or((field("actions")?, ""));
+        player.actions = actions.parse().map_err(|_| "no number of actions")?;
+        let first = cards(first);
+        player.first_actions.get_mut(..first.len()).ok_or("too many first actions")?.copy_from_slice(&first);
         if field("corporation")? != "-" {
             let &[corporation, stored] = &numbers::<u16>(&field("corporation")?.replace(':', " "))[..] else { return Err("no corporation".into()) };
             player.corporation = Card(corporation);
@@ -469,7 +474,8 @@ impl Game {
             _ => return Err("a question in the middle of an effect without what came before".into()),
         };
         self.cont[p] = match kind {
-            "first" | "menu" => Cont::ActionDone(p as u8),
+            "first" => Cont::FirstActionDone(p as u8, self.has_head_start(p)),
+            "menu" => Cont::ActionDone(p as u8, self.has_head_start(p)),
             "prelude" => Cont::PreludeDone(p as u8),
             _ => Cont::Nothing,
         };
@@ -514,8 +520,10 @@ impl Game {
 
     /// Puts cards on top of the deck, the first to be drawn uppermost, wherever they are hidden now.
     fn stack(&mut self, p: P, drawn: &[Card]) {
+        drawn.iter().rev().filter(|card| !card.is_project()).for_each(|&card| self.stack_small(p, card));
+        let drawn: Vec<Card> = drawn.iter().copied().filter(|card| card.is_project()).collect();
         let mut deck: Vec<Card> = self.draw_pile().to_vec();
-        for &card in drawn {
+        for &card in &drawn {
             if let Some(at) = deck.iter().position(|&other| other == card) {
                 deck.remove(at);
                 continue;

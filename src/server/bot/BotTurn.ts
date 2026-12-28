@@ -93,7 +93,7 @@ export class BotTurn {
 
   private isOwnTurn(): boolean {
     const {game} = this.player;
-    return (game.phase === Phase.ACTION || game.phase === Phase.PRELUDES) && game.activePlayer === this.player;
+    return (game.phase === Phase.ACTION || game.phase === Phase.PRELUDES || game.phase === Phase.SOLAR) && game.activePlayer === this.player;
   }
 
   /** Whether the deck has run out since `before`, so that the discard pile was shuffled. */
@@ -123,14 +123,17 @@ export class BotTurn {
     return this.isShuffled(before) ? [...fromTop, ...seen.filter((card) => discardedBefore.has(card)), ...again] : [...fromTop, ...again];
   }
 
-  /** The same of preludes and corporations. The player sees all that come up in the own turn. */
+  /** The same of preludes and corporations: they are offered, played or discarded at once. */
   private drawnFromOthers({cards: before}: Step, now: Cards): Array<ICard> {
-    return now.others.flatMap(({drawPile, discardPile}, i) => {
+    if (!this.isOwnTurn()) {
+      return [];
+    }
+    return now.others.flatMap(({discardPile}, i) => {
       const {drawPile: drawPileBefore, discardPile: discardPileBefore} = before.others[i];
-      const left = new Set(drawPile);
-      const top = [...drawPileBefore].reverse().filter((card) => !left.has(card));
-      const again = discardPileBefore.filter((card) => !discardPile.includes(card) && !left.has(card));
-      return this.isOwnTurn() ? [...top, ...again] : [];
+      const seen = new Set([...now.own, ...this.player.playedCards.asArray(), ...discardPile]);
+      const fromTop = [...drawPileBefore].reverse().filter((card) => seen.has(card));
+      // The deck ran out and was shuffled
+      return [...fromTop, ...discardPileBefore.filter((card) => seen.has(card) && !discardPile.includes(card))];
     });
   }
 }

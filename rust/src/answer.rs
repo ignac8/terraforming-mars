@@ -18,12 +18,22 @@ pub struct Menu {
     pub actions: CardSet,
     pub cards: CardSet,
     pub end_turn: bool,
+    /// Not with an action that Head Start gives.
+    pub pass: bool,
     /// Bits by the place on the board.
     pub awards: u8,
     /// Bits by the place in `data::STANDARD_PROJECTS`.
     pub projects: u8,
     /// Whether there is something to sell.
     pub sell: bool,
+}
+
+impl Menu {
+    /// Whether there is nothing to do but to pass.
+    pub fn is_empty(&self) -> bool {
+        let goals = self.milestones | self.awards;
+        goals | self.projects == 0 && self.greenery == 0 && !self.heat && !self.sell && self.actions.is_empty() && self.cards.is_empty()
+    }
 }
 
 impl Game {
@@ -33,18 +43,17 @@ impl Game {
         let set = |test: &dyn Fn(u8) -> bool| (0..5).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
         let can_claim = self.milestones_count < GOALS && (self.setup.tournament || self.can_pay(p, self.milestone_cost(p)));
         let barred = &self.barred;
+        let must_act = self.has_head_start(p);
         let mut menu = Menu {
             milestones: if can_claim { set(&|i| self.may_claim(p, i)) } else { 0 },
             greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
             heat: player.stock[HEAT] >= 8 && !self.is_short(p),
             actions: self.usable_actions(p),
             cards: self.playable_cards(p),
-            end_turn: player.actions > 0 && !self.others_have_passed(p),
+            end_turn: player.actions > 0 && !self.others_have_passed(p) && !must_act,
+            pass: !must_act,
             awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(&|i| !self.is_funded(i)) } else { 0 },
-            projects: set(&|i| {
-                let (project, printed) = STANDARD_PROJECTS[i as usize];
-                self.can_do_project(p, project, printed)
-            }),
+            projects: self.usable_projects(p),
             sell: self.len(Zone::Hand, p) > 0 && !self.is_short(p),
         };
         if *barred != Barred::default() {
@@ -105,9 +114,8 @@ impl Game {
                 allow(cards.len() == 1 && self.holds(Zone::Preludes, p, card))?;
                 self.play_prelude(p, card)?;
             }
-            (Waiting::FirstAction, Answer::FirstAction) => {
-                self.players[p].first_action = false;
-                let corporation = self.players[p].corporation;
+            (Waiting::FirstAction, &Answer::FirstAction(which)) => {
+                let corporation = self.first_actions(p).nth(which as usize).ok_or(Refused::NotAllowed)?;
                 if self.def(corporation).first.is_some() {
                     self.execute(p, Part::of(corporation, Which::First))?;
                 }
@@ -115,8 +123,10 @@ impl Game {
                     let question = first(self, p, corporation)?;
                     self.ask_if_any(p, question)?;
                 }
+                self.players[p].drop_first_action(corporation);
             }
             (Waiting::FirstAction | Waiting::Menu, Answer::Pass) => {
+                allow(!self.has_head_start(p))?;
                 self.passed |= 1 << p;
                 self.players[p].last_played = Card::NONE;
             }
@@ -165,8 +175,7 @@ impl Game {
                 if !self.pays_for(p, card, &payment, &discounts) {
                     return Err(Refused::Payment);
                 }
-                self.pay(p, &payment);
-                self.play_card(p, card)?;
+                self.pay_and_play(p, card, &payment)?;
             }
             Answer::Milestone(milestone) => {
                 let cost = self.milestone_cost(p);
@@ -184,7 +193,7 @@ impl Game {
             Answer::Project(project, payment) => {
                 let &(project, printed) = STANDARD_PROJECTS.get(project as usize).ok_or(Refused::NotAllowed)?;
                 allow(self.can_do_project(p, project, printed))?;
-                if !self.is_enough(p, &payment, &Budget { cost: self.project_cost(p, project, printed), ..Budget::default() }) {
+                if !self.is_enough(p, &payment, &self.project_budget(p, project, printed)) {
                     return Err(Refused::Payment);
                 }
                 self.pay(p, &payment);
@@ -197,7 +206,7 @@ impl Game {
                 self.discard_from_hand(p, |card| cards.has(card));
             }
             Answer::EndTurn => {
-                allow(self.players[p].actions > 0 && !self.others_have_passed(p))?;
+                allow(self.players[p].actions > 0 && !self.others_have_passed(p) && !self.has_head_start(p))?;
                 self.players[p].actions = 2;
             }
             _ => return Err(Refused::NotAllowed),
@@ -228,6 +237,7 @@ impl Game {
                 reply.player = player;
             }
             (Ask::Pay, Answer::Pay(paid)) => {
+                allow(paid.microbes == 0 && paid.science == 0)?;
                 if !self.is_enough(p, paid, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() }) {
                     return Err(Refused::Payment);
                 }
@@ -251,7 +261,26 @@ impl Game {
                         reply.space = u8::try_from(detail).unwrap_or(u8::MAX);
                         allow(has(q.spaces, reply.space))?;
                     }
+                    Pick::Amount => {
+                        reply.amount = detail;
+                        allow(detail >= q.least as u16 && detail <= q.most)?;
+                    }
                 }
+            }
+            (Ask::Play, &Answer::Play(card, paid)) => {
+                allow(q.cards.has(card))?;
+                if !self.pays_for(p, card, &paid, &self.discounts(p)) {
+                    return Err(Refused::Payment);
+                }
+                (reply.card, payment) = (card, paid);
+            }
+            (Ask::Project, &Answer::Project(place, paid)) => {
+                let &(project, printed) = STANDARD_PROJECTS.get(place as usize).ok_or(Refused::NotAllowed)?;
+                allow(self.can_do_project(p, project, printed))?;
+                if !self.is_enough(p, &paid, &self.project_budget(p, project, printed)) {
+                    return Err(Refused::Payment);
+                }
+                (reply.tag, payment) = (place, paid);
             }
             _ => return Err(Refused::NotAllowed),
         }
