@@ -399,6 +399,8 @@ pub struct Def {
     pub start_money: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
     pub coded: bool,
+    /// What the game checks before it is played, where that isn't what `behavior` raises.
+    pub raises: Option<Raises>,
     /// Its picture has points above 0, whatever they come to at the end.
     pub shows_points: bool,
 }
@@ -421,6 +423,7 @@ impl Def {
         reserved_heat: 0,
         start_money: 0,
         coded: false,
+        raises: None,
         shows_points: false,
     };
 
@@ -564,6 +567,28 @@ impl Parameter {
     pub const STEP: [i8; Parameter::COUNT] = [2, 1, 1, 2];
 }
 
+/// What effects raise for a player, in steps of the rating and of each parameter. The game's `TRSource`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Raises {
+    pub rating: i16,
+    pub steps: [i8; Parameter::COUNT],
+}
+
+impl Raises {
+    pub const NONE: Raises = Raises { rating: 0, steps: [0; Parameter::COUNT] };
+
+    /// One step of a parameter.
+    pub const fn one(what: Parameter) -> Raises {
+        let mut steps = [0; Parameter::COUNT];
+        steps[what as usize] = 1;
+        Raises { rating: 0, steps }
+    }
+
+    pub const fn rating(rating: i16) -> Raises {
+        Raises { rating, ..Raises::NONE }
+    }
+}
+
 /// What a parameter gives when it is raised to a certain level.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TrackBonus {
@@ -621,6 +646,8 @@ pub struct Board {
     /// Spaces where placing a tile costs `cost` M€ because of the ocean or the step of temperature that comes with it.
     pub costly: Spaces,
     pub cost: u8,
+    /// Spaces with so many delegates, which only games with Turmoil give.
+    pub delegates: &'static [(u8, u8)],
     pub bonus: [[u8; bonus::COUNT]; SPACES],
     /// The neighbours of each space.
     pub next: [Spaces; SPACES],

@@ -4,7 +4,7 @@ use crate::cards::code;
 use crate::data::STANDARD_PROJECTS;
 use crate::def::*;
 use crate::jobs::*;
-use crate::rules::GOALS;
+use crate::rules::{Budget, GOALS};
 use crate::state::*;
 
 /// What a player can do in a turn.
@@ -57,8 +57,8 @@ impl Game {
         let must_act = self.has_head_start(p);
         let mut menu = Menu {
             milestones: if can_claim { set(self.goals().milestones.len(), &|i| self.may_claim(p, i)) } else { 0 },
-            greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
-            heat: player.stock[HEAT] >= 8 && !self.is_short(p),
+            greenery: if self.can_convert_plants(p) { self.spaces_for(p, Place::Greenery, None) } else { 0 },
+            heat: self.can_convert_heat(p),
             actions: self.usable_actions(p),
             cards: self.playable_cards(p),
             end_turn: player.actions > 0 && !self.others_have_passed(p) && !must_act,
@@ -79,6 +79,19 @@ impl Game {
             menu.heat &= !barred.heat;
         }
         menu
+    }
+
+    /// Whether the player has the plants for a greenery, and the M€ for the Reds.
+    fn can_convert_plants(&self, p: P) -> bool {
+        let player = &self.players[p];
+        let reds = self.reds_cost(p, &Raises::one(Parameter::Oxygen));
+        player.stock[PLANTS] >= player.greenery_cost as i16 && (reds == 0 || self.can_afford(p, &Budget { reds, ..Budget::default() }))
+    }
+
+    fn can_convert_heat(&self, p: P) -> bool {
+        let mut reserved = [0; 6];
+        reserved[HEAT] = 8;
+        self.can_afford(p, &Budget { reds: self.reds_cost(p, &Raises::one(Parameter::Temperature)), reserved, ..Budget::default() })
     }
 
     fn may_claim(&self, p: P, milestone: u8) -> bool {
@@ -169,12 +182,12 @@ impl Game {
         match *answer {
             Answer::Greenery(space) => {
                 let cost = self.players[p].greenery_cost as i16;
-                allow(self.players[p].stock[PLANTS] >= cost && has(self.spaces_for(p, Place::Greenery, None), space))?;
+                allow(self.can_convert_plants(p) && has(self.spaces_for(p, Place::Greenery, None), space))?;
                 self.add_greenery(p, space, true, true)?;
                 self.add_stock(p, PLANTS, -cost);
             }
             Answer::Heat => {
-                allow(self.players[p].stock[HEAT] >= 8 && !self.is_short(p))?;
+                allow(self.can_convert_heat(p))?;
                 self.add_stock(p, HEAT, -8);
                 self.change_level(Cause::Player(p), Parameter::Temperature, 1)?;
             }

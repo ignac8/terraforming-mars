@@ -196,7 +196,7 @@ pub(super) fn pay_for(view: &View, budget: &Budget) -> Payment {
 /// The same for a card. If that leaves too few M€ for the space of its tile, metal pays as much as it can.
 pub(super) fn pay_for_card(view: &View, card: Card) -> Payment {
     let (g, p, me) = (view.g, view.p, view.me());
-    let budget = g.budget(card, view.discounts());
+    let budget = g.budget(p, card, view.discounts());
     let paid = pay_for(view, &budget);
     if g.pays_for(p, card, &paid, view.discounts()) {
         return paid;

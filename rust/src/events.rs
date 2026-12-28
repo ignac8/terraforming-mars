@@ -131,8 +131,8 @@ impl Game {
             VOLCANIC_ERUPTIONS => self.change_level(self.cause(first), Parameter::Temperature, 2)?,
             SNOW_COVER => self.change_level(self.cause(first), Parameter::Temperature, -2)?,
             AQUIFER_RELEASED_BY_PUBLIC_COUNCIL => self.defer(first, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing })?,
-            ELECTION => self.rank(2, |g, p| tags(g, p, tag::BUILDING) + cities(g, p) + g.influence(p)),
-            REVOLUTION => self.rank(-2, |g, p| tags(g, p, tag::EARTH) + g.influence(p)),
+            ELECTION => self.rank(2, |g, p| tags(g, p, tag::BUILDING) + cities(g, p) + g.influence(p))?,
+            REVOLUTION => self.rank(-2, |g, p| tags(g, p, tag::EARTH) + g.influence(p))?,
             DRY_DESERTS => self.dry_deserts()?,
             _ => {}
         }
@@ -151,7 +151,7 @@ impl Game {
     /// Changes the rating of who has the highest score by `best`, and of the second by half of it. After several first ones nobody is second.
     ///
     /// Without a score above 0 nobody loses anything.
-    fn rank(&mut self, best: i16, score: fn(&Game, P) -> i16) {
+    fn rank(&mut self, best: i16, score: fn(&Game, P) -> i16) -> Done {
         let mut scores = [0; PLAYERS];
         self.seats().for_each(|p| scores[p] = score(self, p));
         for p in self.seats() {
@@ -162,11 +162,12 @@ impl Game {
                 _ => 0,
             };
             if best > 0 && change > 0 {
-                self.raise_rating(p, change);
+                self.raise_rating(p, change)?;
             } else if scores[p] > 0 {
                 self.players[p].rating += change;
             }
         }
+        Ok(())
     }
 
     // Questions of events. `told.rs` asks them again from the state alone, so what waits behind each has to follow from it too.

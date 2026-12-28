@@ -17,6 +17,8 @@ pub struct Budget {
     pub microbes: bool,
     /// The science of Spire.
     pub science: bool,
+    /// M€ for the Reds, see `Game::reds_cost`. Neither metal nor what is on cards can pay for them.
+    pub reds: i16,
     /// What is no longer there to pay with: heat that the card itself takes, or what was paid already.
     pub reserved: [i16; 6],
 }
@@ -84,6 +86,9 @@ impl Game {
         if player.heat_is_money {
             usable += left[HEAT];
         }
+        if (budget.reds as i32) > usable {
+            return false;
+        }
         if budget.steel {
             usable += left[STEEL] * player.steel_value as i32;
         }
@@ -96,7 +101,7 @@ impl Game {
         if budget.science {
             usable += ON_CARD_VALUE * self.stored_if_there(p, SPIRE) as i32;
         }
-        left.iter().all(|&amount| amount >= 0) && budget.cost as i32 <= usable
+        left.iter().all(|&amount| amount >= 0) && budget.cost as i32 + budget.reds as i32 <= usable
     }
 
     /// Whether anything in the stock is below zero, which Moss can do to the plants. Then nothing is affordable but a
@@ -184,7 +189,7 @@ impl Game {
         sorts(self.setup.rebalance)
     }
 
-    pub fn budget(&self, card: Card, discounts: &Discounts) -> Budget {
+    pub fn budget(&self, p: P, card: Card, discounts: &Discounts) -> Budget {
         let def = self.def(card);
         let mut reserved = [0; 6];
         reserved[HEAT] = def.reserved_heat as i16;
@@ -194,6 +199,7 @@ impl Game {
             titanium: def.has(tag::SPACE),
             microbes: def.has(tag::PLANT),
             science: false,
+            reds: if self.is_policy(Party::Reds) { self.reds_cost(p, &self.raised_by_card(p, card)) } else { 0 },
             reserved,
         }
     }
@@ -208,7 +214,13 @@ impl Game {
 
     /// What a standard project costs the player and what it can be paid with.
     pub fn project_budget(&self, p: P, project: Project, printed: u8) -> Budget {
-        Budget { cost: self.project_cost(p, project, printed), science: true, ..Budget::default() }
+        let raises = match project {
+            Project::Asteroid => Raises::one(Parameter::Temperature),
+            Project::Aquifer => Raises::one(Parameter::Oceans),
+            Project::Greenery => Raises::one(Parameter::Oxygen),
+            Project::PowerPlant | Project::City => Raises::NONE,
+        };
+        Budget { cost: self.project_cost(p, project, printed), science: true, reds: self.reds_cost(p, &raises), ..Budget::default() }
     }
 
     /// The standard projects that the player can use, as bits by their places in `data::STANDARD_PROJECTS`.
@@ -338,8 +350,11 @@ impl Game {
         }
         let mut budget = budget.copied().unwrap_or_default();
         budget.cost += board.cost as i16;
+        // The game looks at what the space raises instead of what the card does, not at both
+        let gives_ocean = bits(board.costly).any(|space| board.bonus[space as usize][bonus::OCEAN] > 0);
+        budget.reds = self.reds_cost(p, &Raises::one(if gives_ocean { Parameter::Oceans } else { Parameter::Temperature }));
         // Metal can pay for a card, but not for the space of its tile
-        let space_alone = Budget { cost: board.cost as i16, reserved: budget.reserved, ..Budget::default() };
+        let space_alone = Budget { cost: board.cost as i16, reds: budget.reds, reserved: budget.reserved, ..Budget::default() };
         if self.can_afford(p, &budget) && self.can_afford(p, &space_alone) { spaces } else { spaces & !board.costly }
     }
 
@@ -350,7 +365,7 @@ impl Game {
 
     pub fn land_for(&self, p: P, budget: Option<&Budget>) -> Spaces {
         let reserved = self.board().noctis.map_or(0, |space| 1 << space);
-        self.payable(p, self.board().land & !reserved & self.unclaimed(p), budget)
+        self.payable(p, self.board().land & !reserved & self.unclaimed(p) & !self.too_many_delegates(p), budget)
     }
 
     /// Where the player can place a tile, with `budget` for what has to be paid besides the costs of the space.
@@ -444,7 +459,7 @@ impl Game {
 
     pub fn can_play(&self, p: P, card: Card, discounts: &Discounts) -> bool {
         // Cheapest test first: most cards in a hand are too expensive
-        let budget = self.budget(card, discounts);
+        let budget = self.budget(p, card, discounts);
         self.can_afford(p, &budget) && self.meets_requirements(p, card) && self.has_effects(p, card, &budget)
     }
 
@@ -456,7 +471,7 @@ impl Game {
 
     /// Whether this payment for the card is enough and leaves the M€ for the space of its tile.
     pub fn pays_for(&self, p: P, card: Card, payment: &Payment, discounts: &Discounts) -> bool {
-        let budget = self.budget(card, discounts);
+        let budget = self.budget(p, card, discounts);
         let mut reserved = budget.reserved;
         for (unit, amount) in [(MONEY, payment.money), (STEEL, payment.steel), (TITANIUM, payment.titanium), (PLANTS, payment.plants), (HEAT, payment.heat)] {
             reserved[unit] = reserved[unit].saturating_add(amount.min(i16::MAX as u16) as i16);
@@ -535,8 +550,18 @@ impl Game {
         }
         if let Some(spend) = &b.spend {
             let money = spend.units[MONEY];
-            if money > 0 && !self.can_afford(p, &Budget { cost: money as i16, steel: spend.steel_too, titanium: spend.titanium_too, ..Budget::default() }) {
+            let reds = self.reds_cost(p, &self.raised_by(p, card, b));
+            if money > 0 && !self.can_afford(p, &Budget { cost: money as i16, steel: spend.steel_too, titanium: spend.titanium_too, reds, ..Budget::default() })
+            {
                 return false;
+            }
+            if reds > 0 {
+                // Each thing that is spent is looked at alone
+                let mut reserved = [0; 6];
+                reserved[HEAT] = spend.units[HEAT] as i16;
+                if !self.can_afford(p, &Budget { reds, reserved, ..Budget::default() }) {
+                    return false;
+                }
             }
             if (STEEL..=HEAT).any(|unit| player.stock[unit] < spend.units[unit] as i16) || self.stored(p, card) < spend.here {
                 return false;

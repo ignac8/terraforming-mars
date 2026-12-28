@@ -250,6 +250,12 @@ function showsPoints(card: ICard): boolean {
   return points !== undefined && (typeof points === 'number' ? points : points.points) > 0;
 }
 
+/** What a card says that it raises. For most cards that follows from their effects. */
+function raises(where: string, tr: any): string {
+  only(where, tr, ['tr', 'temperature', 'oxygen', 'oceans', 'venus']);
+  return `Raises { rating: ${tr.tr ?? 0}, steps: [${[tr.temperature, tr.oxygen, tr.oceans, tr.venus].map((steps) => steps ?? 0).join(', ')}] }`;
+}
+
 const coded: Record<string, Record<string, string>> = {};
 function definition(name: string): string {
   const card = newCard(name as any) as any;
@@ -280,6 +286,7 @@ function definition(name: string): string {
     ['points', vp === undefined || vp === 0 ? undefined : vp === 'special' ? 'Points::Code' : typeof vp === 'number' ? `Points::N(${vp})` : `Points::Of(&${counter(name, vp)})`],
     ['store', p.resourceType && `Some(Store::${word(name, CARD_RESOURCES, p.resourceType)})`],
     ['protected', p.protectedResources === true, false],
+    ['raises', p.tr && `Some(${raises(name, p.tr)})`],
     ['discounts', discounts.length === 0 ? undefined : `&[${discounts.map((d: any) =>
       `Discount { tag: ${d.tag === undefined ? 'None' : `Some(${index(name, TAGS, d.tag)})`}, amount: ${d.amount}, once: ${d.per === 'card'} }`).join(', ')}]`],
     ['easier', easier && `Some(Easier { steps: ${easier.steps}, what: ${easier.parameter === undefined ? 'None' :
@@ -338,7 +345,7 @@ const ofTournament = new GameCards(options(true));
 same(ofTournament.getProjectCards().map((card) => card.name), decks[0].projects);
 same(ofTournament.getCorporationCards().map((card) => card.name), [...decks[0].corporations, ...tournament]);
 
-/** What a space gives in games without Turmoil: no delegates. */
+/** What a space gives, but for delegates: those are only there with Turmoil and have a list of their own. */
 function bonusesOf(space: Space): Array<SpaceBonus> {
   return space.bonus.filter((bonus) => bonus !== SpaceBonus.DELEGATE);
 }
@@ -375,6 +382,7 @@ function board(name: BoardName): string {
         noctis: ${b.noctisCitySpaceId === undefined ? 'None' : `Some(${spaceIds.indexOf(b.noctisCitySpaceId)})`},
         costly: ${mask((space) => (b as any).spaceCosts(space).megacredits > 0)},
         cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
+        delegates: &[${b.spaces.flatMap((space, i) => space.bonus.includes(SpaceBonus.DELEGATE) ? [`(${i}, ${space.bonus.filter((bonus) => bonus === SpaceBonus.DELEGATE).length})`] : []).join(', ')}],
         bonus: for_spaces([${b.spaces.map((space) => `[${BONUSES.map((bonus) => bonusesOf(space).filter((s) => s === bonus).length).join(', ')}]`).join(', ')}], [0; bonus::COUNT]),
         next: for_spaces([${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}], 0),
         max: [${PARAMETERS.map((parameter) => b.max[parameter]).join(', ')}],

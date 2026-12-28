@@ -481,6 +481,9 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
                 see(format!("event: {}", event.name));
             }
         }
+        if before.is_policy(Party::Reds) && after.seats().any(|p| after.players[p].rating > before.players[p].rating) {
+            see("paid the Reds".into());
+        }
         if new.dominant != old.dominant && new.is_phase == old.is_phase && old.current == new.current {
             see("another party is dominant".into());
         }

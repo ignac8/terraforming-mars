@@ -29,6 +29,8 @@ pub type Asks = Result<Option<Question>, Refused>;
 pub struct Code {
     /// `bespokeCanPlay`, asked after the requirements and the declared effects.
     pub can_play: Option<fn(&Game, P, Card, &Budget) -> bool>,
+    /// `computeTr`: what the card raises when the player plays it now.
+    pub raises: Option<fn(&Game, P) -> Raises>,
     /// `bespokePlay`. A question that it returns is asked later, with what can be chosen now.
     pub play: Option<fn(&mut Game, P, Card) -> Asks>,
     /// `canAct` or `bespokeCanAct`.
@@ -67,6 +69,7 @@ pub struct Code {
 impl Code {
     pub const NONE: Code = Code {
         can_play: None,
+        raises: None,
         play: None,
         can_act: None,
         act: None,

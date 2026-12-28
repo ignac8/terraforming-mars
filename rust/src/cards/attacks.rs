@@ -51,9 +51,10 @@ pub const CARDS: &[Entry] = &[
     (
         TERRAFORMING_GANYMEDE,
         Code {
+            // The card isn't on the table yet, so its own tag is the 1
+            raises: Some(|g, p| Raises::rating(1 + g.tag_count(p, tag::JOVIAN, Tags::WithWild))),
             play: Some(|g, p, _| {
-                // The card isn't on the table yet, so its own tag is the 1
-                g.raise_rating(p, 1 + g.tag_count(p, tag::JOVIAN, Tags::WithWild));
+                g.raise_rating(p, 1 + g.tag_count(p, tag::JOVIAN, Tags::WithWild))?;
                 Ok(None)
             }),
             ..Code::NONE

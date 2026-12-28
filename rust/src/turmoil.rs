@@ -1,5 +1,6 @@
 //! The government of Turmoil: parties with their delegates, the chairman, and what happens between two generations.
 
+use crate::cards::code;
 use crate::data::EVENTS;
 use crate::def::*;
 use crate::jobs::*;
@@ -22,6 +23,8 @@ const NEUTRAL_DELEGATES: u8 = 14;
 pub const DELEGATE_COST: i16 = 5;
 /// What the Scientists ask for three cards, and the Kelvinists for energy and heat production.
 pub const POLICY_COST: i16 = 10;
+/// What the Reds ask for each step of the rating.
+const REDS_COST: i16 = 3;
 
 /// The government and the global events.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -217,6 +220,13 @@ impl Game {
         (count > 0).then(|| Party::ALL.iter().fold(Question::options(Reaction::Delegates(count)), |question, &party| question.option(party as u8)))
     }
 
+    /// Spaces that give more delegates than the player has left. The game doesn't offer them for a tile.
+    pub(crate) fn too_many_delegates(&self, p: P) -> Spaces {
+        let Some(government) = self.turmoil() else { return 0 };
+        let spaces = self.board().delegates.iter().filter(|&&(_, count)| count > government.reserve[p]);
+        spaces.fold(0, |sum, &(space, _)| sum | 1 << space)
+    }
+
     /// The entry of the menu.
     pub(crate) fn send_from_menu(&mut self, p: P, party: Party) -> Done {
         let is_free = self.turmoil().is_some_and(|government| government.sent >> p & 1 == 0);
@@ -282,7 +292,7 @@ impl Game {
         government.reserve[before.chairman as usize] += 1;
         government.chairman = chairman;
 
-        self.party_bonus(ruling);
+        self.party_bonus(ruling)?;
         self.start_policy(ruling);
         if chairman != NEUTRAL {
             self.later(chairman as P, Priority::Default, Act::Rating { steps: 1 })?;
@@ -312,16 +322,16 @@ impl Game {
     }
 
     /// What everybody gets when the party comes to power.
-    fn party_bonus(&mut self, party: Party) {
+    fn party_bonus(&mut self, party: Party) -> Done {
         let tags = |g: &Game, p: P, tags: &[usize]| tags.iter().map(|&tag| g.tag_count(p, tag, Tags::Raw)).sum::<i16>();
         if party == Party::Reds {
             let lowest = self.seats().map(|p| self.players[p].rating).min().unwrap_or(0);
             for p in self.seats() {
                 if self.players[p].rating == lowest {
-                    self.raise_rating(p, 1);
+                    self.raise_rating(p, 1)?;
                 }
             }
-            return;
+            return Ok(());
         }
         for p in self.in_order() {
             let money = match party {
@@ -333,6 +343,7 @@ impl Game {
             };
             self.add_stock(p, MONEY, money);
         }
+        Ok(())
     }
 
     fn start_policy(&mut self, party: Party) {
@@ -371,6 +382,68 @@ impl Game {
         }
         self.add_production(p, ENERGY, 1)?;
         self.add_production(p, HEAT, 1)
+    }
+
+    // The Reds
+
+    /// M€ that the player has to pay when these effects raise the rating, with what they set off on the tracks. Always 0 unless the Reds rule.
+    pub fn reds_cost(&self, p: P, raises: &Raises) -> i16 {
+        if !self.is_policy(Party::Reds) {
+            return 0;
+        }
+        let (mut wanted, mut rating) = (raises.steps, raises.rating);
+        // In this order, because what one gives can raise the next
+        for what in [Parameter::Oxygen, Parameter::Temperature, Parameter::Oceans, Parameter::Venus] {
+            let steps = wanted[what as usize].min(self.steps_left(what)).max(0);
+            rating += steps as i16;
+            let from = self.level(what);
+            let to = from + steps * Parameter::STEP[what as usize];
+            for &(level, bonus) in self.board().track[what as usize] {
+                if from < level && to >= level {
+                    match bonus {
+                        TrackBonus::Temperature => wanted[Parameter::Temperature as usize] += 1,
+                        TrackBonus::Ocean => wanted[Parameter::Oceans as usize] += 1,
+                        TrackBonus::Rating => rating += 1,
+                        _ => {}
+                    }
+                }
+            }
+        }
+        if self.players[p].loses_step {
+            rating = (rating - 1).max(0);
+        }
+        REDS_COST * rating
+    }
+
+    /// What the card raises when the player plays it, as the game looks at it before that.
+    pub fn raised_by_card(&self, p: P, card: Card) -> Raises {
+        let def = self.def(card);
+        if let Some(raises) = def.raises {
+            return raises;
+        }
+        match (code(card).raises, def.behavior) {
+            (Some(raises), _) => raises(self, p),
+            (None, Some(behavior)) => self.raised_by(p, card, behavior),
+            (None, None) => Raises::NONE,
+        }
+    }
+
+    /// What declared effects raise.
+    pub fn raised_by(&self, p: P, card: Card, b: &Behavior) -> Raises {
+        let mut raises = Raises::rating(b.tr.as_ref().map_or(0, |count| self.count_for(p, card, count, false)));
+        raises.steps[Parameter::Temperature as usize] = b.temperature as i8;
+        raises.steps[Parameter::Oxygen as usize] = b.oxygen as i8 + b.greenery.is_some() as i8;
+        raises.steps[Parameter::Oceans as usize] = b.oceans as i8;
+        raises
+    }
+
+    /// The player pays the Reds for these steps and gains them then. Without enough M€ the rating does not rise at all.
+    pub(crate) fn pay_reds(&mut self, p: P, steps: i16) -> Done {
+        let cost = REDS_COST * steps;
+        if !self.can_pay(p, cost) {
+            return Ok(());
+        }
+        self.later(p, Priority::Cost, Act::Pay { amount: cost.max(0) as u8, steel: false, titanium: false, then: Then::Rating(steps as u8) })
     }
 
     /// Whether the policy of the party holds now. It does only in the phase of actions.

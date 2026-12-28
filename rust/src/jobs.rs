@@ -87,6 +87,8 @@ pub enum Then {
     BonusOcean,
     /// The step of temperature on Vastitas Borealis.
     BonusTemperature,
+    /// The Reds are paid for so many steps of the rating.
+    Rating(u8),
     /// What the player gets for the policy of the ruling party.
     Policy,
     /// Other tiles of `Act::Tiles`.

@@ -209,7 +209,7 @@ pub const CARDS: &[Entry] = &[
 ];
 
 fn unmi_can_act(g: &Game, p: P, _: Card) -> bool {
-    g.players[p].raised_rating && g.can_afford(p, &Budget { cost: 3, ..Budget::default() })
+    g.players[p].raised_rating && g.can_afford(p, &Budget { cost: 3, reds: g.reds_cost(p, &Raises::rating(1)), ..Budget::default() })
 }
 
 fn unmi_act(g: &mut Game, p: P, this: Card) -> Asks {
@@ -222,7 +222,7 @@ fn unmi(g: &mut Game, p: P, step: Step, _: &Reply) -> Asks {
     if step.step == 0 {
         g.defer(p, Act::DiscardCards { count: 3, then: Then::Nothing })?;
     } else {
-        g.raise_rating(p, 1);
+        g.raise_rating(p, 1)?;
     }
     Ok(None)
 }

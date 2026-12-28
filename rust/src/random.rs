@@ -77,7 +77,7 @@ pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
 
 fn play_one(g: &Game, p: P, rng: &mut Rng, cards: &CardSet) -> Answer {
     let card = one_card(rng, cards);
-    Answer::Play(card, simple_payment(g, p, &g.budget(card, &g.discounts(p))))
+    Answer::Play(card, simple_payment(g, p, &g.budget(p, card, &g.discounts(p))))
 }
 
 fn do_one_project(g: &Game, p: P, rng: &mut Rng, projects: u8) -> Answer {

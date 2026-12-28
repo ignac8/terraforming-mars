@@ -51,7 +51,8 @@ impl Game {
         (0..6).try_for_each(|unit| self.add_production(p, unit, units[unit]))
     }
 
-    pub fn raise_rating(&mut self, p: P, mut steps: i16) {
+    /// The rating of the player rises, unless something takes the steps or the Reds have to be paid first.
+    pub fn raise_rating(&mut self, p: P, mut steps: i16) -> Done {
         let player = &mut self.players[p];
         if self.phase == Phase::Action {
             let is_first = !player.raised_in_action;
@@ -61,10 +62,19 @@ impl Game {
                 // The game does this for no steps too, and then the rating falls
                 steps -= 1;
                 if steps == 0 {
-                    return;
+                    return Ok(());
                 }
             }
         }
+        if self.is_policy(Party::Reds) {
+            return self.pay_reds(p, steps);
+        }
+        self.gain_rating(p, steps);
+        Ok(())
+    }
+
+    fn gain_rating(&mut self, p: P, steps: i16) {
+        let player = &mut self.players[p];
         player.rating += steps;
         player.raised_rating = true;
         let is_paid = matches!(self.phase, Phase::Action | Phase::Preludes) || self.turmoil().is_some_and(|government| government.is_phase);
@@ -124,7 +134,7 @@ impl Game {
         }
         let steps = steps.min(left);
         let to = from + steps * step;
-        self.count_steps(cause, what, steps);
+        self.count_steps(cause, what, steps)?;
         for &(level, bonus) in self.board().track[at] {
             if from < level && to >= level {
                 self.gain_from_track(cause, bonus)?;
@@ -139,11 +149,12 @@ impl Game {
         if self.phase == Phase::Solar { Cause::Nobody(p) } else { Cause::Player(p) }
     }
 
-    fn count_steps(&mut self, cause: Cause, what: Parameter, steps: i8) {
+    fn count_steps(&mut self, cause: Cause, what: Parameter, steps: i8) -> Done {
         if let Cause::Player(p) = cause {
-            self.raise_rating(p, steps as i16);
+            self.raise_rating(p, steps as i16)?;
             self.players[p].steps[what as usize] += steps as u8;
         }
+        Ok(())
     }
 
     fn gain_from_track(&mut self, cause: Cause, bonus: TrackBonus) -> Done {
@@ -158,7 +169,7 @@ impl Game {
                 Ok(())
             }
             (TrackBonus::Rating, Cause::Player(p)) => {
-                self.raise_rating(p, 1);
+                self.raise_rating(p, 1)?;
                 Ok(())
             }
             (TrackBonus::Colony, Cause::Player(_)) => Err(Refused::Broken("no colonies in these rules")),
@@ -230,6 +241,11 @@ impl Game {
         if bonus[bonus::CARD] > 0 {
             self.draw_cards(p, bonus[bonus::CARD] as usize);
         }
+        if self.turmoil().is_some()
+            && let Some(&(_, count)) = self.board().delegates.iter().find(|&&(other, _)| other == space)
+        {
+            self.defer(p, Act::Delegates { count })?;
+        }
         if bonus[bonus::OCEAN] > 0 && self.can_add_ocean() {
             self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusOcean })?;
         }
@@ -242,7 +258,7 @@ impl Game {
     pub fn add_ocean(&mut self, p: P, space: u8, bonuses: bool) -> Done {
         if self.can_add_ocean() {
             self.add_tile(p, space, tile::OCEAN, Card::NONE, bonuses)?;
-            self.count_steps(self.cause(p), Parameter::Oceans, 1);
+            self.count_steps(self.cause(p), Parameter::Oceans, 1)?;
         }
         Ok(())
     }
@@ -440,7 +456,7 @@ impl Game {
         }
         if let Some(tr) = &b.tr {
             let steps = self.count_for(p, card, tr, false);
-            self.raise_rating(p, steps);
+            self.raise_rating(p, steps)?;
         }
         if let Some(count) = &b.add_here
             && part.which != Which::Again
@@ -496,6 +512,10 @@ impl Game {
             }
             Then::BonusOcean => self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing }),
             Then::BonusTemperature => self.change_level(Cause::Player(p), Parameter::Temperature, 1),
+            Then::Rating(steps) => {
+                self.gain_rating(p, steps as i16);
+                Ok(())
+            }
             Then::Policy => self.gain_from_policy(p),
             Then::Tiles(left, step) => self.defer(p, Act::Tiles { left, then: step }),
         }
@@ -652,7 +672,7 @@ impl Game {
                 self.then(p, then, &Reply::NONE)?;
             }
             Act::Fizzled(card) => self.remove_prelude(p, card)?,
-            Act::Rating { steps } => self.raise_rating(p, steps as i16),
+            Act::Rating { steps } => self.raise_rating(p, steps as i16)?,
             Act::Delegates { count } => return Ok(self.ask_party(p, count)),
             Act::RemoveOcean => return Ok(if self.oceans == 0 { None } else { Some(Question::space(self.oceans, Reaction::RemoveOcean)?) }),
             Act::Split { count } => return Ok(Some(Question { ask: Ask::Split, most: count as u16, reaction: Reaction::Split, ..Question::NONE })),
