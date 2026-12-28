@@ -17,8 +17,8 @@ pub struct Recall {
     /// Of the draft then, both 0 outside of one.
     iteration: u8,
     round: u8,
-    deck: u8,
-    discards: u8,
+    deck: u16,
+    discards: u16,
     /// Cards that the player held or could keep then, without the pack.
     own: CardSet,
     // As in `Seat`
@@ -31,14 +31,14 @@ pub struct Recall {
 impl Recall {
     /// Reads the words of `describe`. Anything else is an empty memory: that only makes a player a little weaker.
     pub fn parse(text: &str) -> Recall {
-        let cards = |text: &str| numbers::<u8>(text).into_iter().filter(|&id| (id as usize) < PROJECTS).map(Card).collect::<CardSet>();
+        let cards = |text: &str| numbers::<u16>(text).into_iter().filter(|&id| (id as usize) < PROJECTS).map(Card).collect::<CardSet>();
         let parts: Vec<&str> = text.split('|').collect();
         let &[times, own, discarded, passed, fresh, ref packs @ ..] = &parts[..] else { return Recall::default() };
-        let &[generation, iteration, round, deck, discards] = &numbers::<u8>(times)[..] else { return Recall::default() };
+        let &[generation, iteration, round, deck, discards] = &numbers::<u16>(times)[..] else { return Recall::default() };
         Recall {
-            generation,
-            iteration,
-            round,
+            generation: generation as u8,
+            iteration: iteration as u8,
+            round: round as u8,
             deck,
             discards,
             own: cards(own),
@@ -50,7 +50,7 @@ impl Recall {
     }
 
     pub fn describe(&self) -> String {
-        let times = join([self.generation, self.iteration, self.round, self.deck, self.discards], ",");
+        let times = join([self.generation as u16, self.iteration as u16, self.round as u16, self.deck, self.discards], ",");
         let sets = [self.own, self.discarded, self.passed, self.fresh].into_iter().chain(self.packs);
         std::iter::once(times).chain(sets.map(|cards| ids(cards.iter()))).collect::<Vec<_>>().join("|")
     }
@@ -62,7 +62,7 @@ impl Recall {
         let (drafted, pack) = (cards(Zone::Drafted), cards(Zone::Pack));
         let own = plus(plus(cards(Zone::Hand), drafted), waiting);
         let played = g.seats().fold(CardSet::EMPTY, |all, seat| plus(all, g.players[seat].played));
-        let (deck, discards) = (g.draw_pile().len() as u8, g.discard_pile().len() as u8);
+        let (deck, discards) = (g.draw_pile().len() as u16, g.discard_pile().len() as u16);
 
         let table = plus(plus(own, pack), played);
         let gone = minus(plus(self.own, opened), table);

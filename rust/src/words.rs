@@ -250,14 +250,14 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
     let n: Vec<u16> = numbers(rest);
     let at = |i: usize| n.get(i).copied();
     let small = |i: usize| at(i).map(|number| number as u8);
-    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card as u8)).collect::<CardSet>();
+    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card)).collect::<CardSet>();
     let payment = |from: usize| Some(Payment { money: at(from)?, steel: at(from + 1)?, titanium: at(from + 2)?, heat: at(from + 3)?, plants: at(from + 4)? });
     Some(match kind {
-        "start" => Answer::Start { corporation: Card(small(0)?), cards: cards(1) },
+        "start" => Answer::Start { corporation: Card(at(0)?), cards: cards(1) },
         "greenery" => Answer::Greenery(small(0)?),
         "heat" => Answer::Heat,
-        "action" => Answer::Action(Card(small(0)?)),
-        "play" => Answer::Play(Card(small(0)?), payment(1)?),
+        "action" => Answer::Action(Card(at(0)?)),
+        "play" => Answer::Play(Card(at(0)?), payment(1)?),
         "claim" => Answer::Milestone(small(0)?),
         "award" => Answer::Award(small(0)?),
         "project" => Answer::Project(small(0)?, payment(1)?),
@@ -270,7 +270,7 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "amount" => Answer::Amount(at(0)?),
         "player" => Answer::Player(small(0)?),
         "pay" => Answer::Pay(payment(0)?),
-        "option" => Answer::Option(small(0)?, small(1)?),
+        "option" => Answer::Option(small(0)?, at(1)?),
         "nogreenery" => Answer::NoGreenery,
         _ => return None,
     })

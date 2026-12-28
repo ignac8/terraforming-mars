@@ -17,7 +17,7 @@ impl Game {
             return Err(Refused::Broken("not enough corporations"));
         }
         let mut g = Game::empty(setup, rng);
-        for card in (0..CARDS as u8).map(Card).filter(|&card| !banned.has(card)) {
+        for card in (0..CARDS as u16).map(Card).filter(|&card| !banned.has(card)) {
             g.deck[g.deck_end as usize] = card;
             g.deck_end += 1;
         }
@@ -27,7 +27,7 @@ impl Game {
         let mut corporations = [Card::NONE; PRINTED_CORPORATIONS + TOURNAMENT_CORPORATIONS];
         let in_deck = if setup.tournament { corporations.len() } else { PRINTED_CORPORATIONS };
         let mut left = 0;
-        for card in (0..in_deck).map(|i| Card((PROJECTS + i) as u8)).filter(|&card| !banned.has(card)) {
+        for card in (0..in_deck).map(|i| Card((PROJECTS + i) as u16)).filter(|&card| !banned.has(card)) {
             corporations[left] = card;
             left += 1;
         }
@@ -36,7 +36,7 @@ impl Game {
             g.rng.word();
         }
         if setup.tournament {
-            let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((PROJECTS + PRINTED_CORPORATIONS + i) as u8));
+            let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((PROJECTS + PRINTED_CORPORATIONS + i) as u16));
             g.rng.shuffle(&mut pool);
             g.offered[..Setup::TOURNAMENT_POOL].copy_from_slice(&pool[..Setup::TOURNAMENT_POOL]);
         }

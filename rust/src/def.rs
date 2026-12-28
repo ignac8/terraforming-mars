@@ -2,10 +2,10 @@
 
 /// A card by its number in `data::DEFS`. A changed copy has the number of its printed card.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
-pub struct Card(pub u8);
+pub struct Card(pub u16);
 
 impl Card {
-    pub const NONE: Card = Card(255);
+    pub const NONE: Card = Card(u16::MAX);
 
     pub fn is_corporation(self) -> bool {
         self.0 as usize >= crate::data::PROJECTS && self != Card::NONE

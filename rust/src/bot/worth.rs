@@ -140,13 +140,13 @@ pub struct Special {
 pub static SPECIAL: LazyLock<[Special; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
         let def = |i: usize| &DEFS[ROWS[level][i] as usize];
-        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..ROWS[0].len()).filter(|&i| test(Card(i as u8), def(i))).map(|i| Card(i as u8)).collect();
+        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..ROWS[0].len()).filter(|&i| test(Card(i as u16), def(i))).map(|i| Card(i as u16)).collect();
         Special {
             paying: all(&pays),
             hungry: all(&|_, def| energy_for_action(def) > 0),
-            waits_for: std::array::from_fn(|i| waits_for(Card(i as u8), def(i))),
+            waits_for: std::array::from_fn(|i| waits_for(Card(i as u16), def(i))),
             touches: std::array::from_fn(|i| touch::of_card(def(i))),
-            looks_at: std::array::from_fn(|i| touch::of_payer(printed(Card(i as u8)), counted(def(i)).map_or(0, |points| points.tags as Touch))),
+            looks_at: std::array::from_fn(|i| touch::of_payer(printed(Card(i as u16)), counted(def(i)).map_or(0, |points| points.tags as Touch))),
         }
     })
 });

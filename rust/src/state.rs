@@ -55,12 +55,15 @@ pub enum Refused {
 
 pub type Done = Result<(), Refused>;
 
+/// Words of a `CardSet`: enough for every card that there is.
+const WORDS: usize = ROWS[0].len().div_ceil(64);
+
 /// A set of cards, a bit for each.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct CardSet(pub [u64; 4]);
+pub struct CardSet(pub [u64; WORDS]);
 
 impl CardSet {
-    pub const EMPTY: CardSet = CardSet([0; 4]);
+    pub const EMPTY: CardSet = CardSet([0; WORDS]);
 
     pub fn add(&mut self, card: Card) {
         self.0[card.0 as usize >> 6] |= 1 << (card.0 & 63);
@@ -70,8 +73,9 @@ impl CardSet {
         self.0[card.0 as usize >> 6] &= !(1 << (card.0 & 63));
     }
 
+    /// Whether the card is in it. `Card::NONE` never is.
     pub fn has(&self, card: Card) -> bool {
-        self.0[card.0 as usize >> 6] >> (card.0 & 63) & 1 == 1
+        self.0.get(card.0 as usize >> 6).is_some_and(|word| word >> (card.0 & 63) & 1 == 1)
     }
 
     pub fn len(&self) -> usize {
@@ -79,11 +83,11 @@ impl CardSet {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0 == [0; 4]
+        self.0 == [0; WORDS]
     }
 
     pub fn is_within(&self, other: &CardSet) -> bool {
-        (0..4).all(|i| self.0[i] & !other.0[i] == 0)
+        (0..WORDS).all(|i| self.0[i] & !other.0[i] == 0)
     }
 
     /// The cards that are in both sets.
@@ -101,14 +105,14 @@ impl CardSet {
         let mut at = 0;
         std::iter::from_fn(move || {
             while words[at] == 0 {
-                if at == 3 {
+                if at == WORDS - 1 {
                     return None;
                 }
                 at += 1;
             }
             let bit = words[at].trailing_zeros() as usize;
             words[at] &= words[at] - 1;
-            Some(Card((at << 6 | bit) as u8))
+            Some(Card((at << 6 | bit) as u16))
         })
     }
 }
@@ -255,10 +259,10 @@ pub struct Game {
 
     /// The draw pile is `deck[deck_start..deck_end]` with its top at the end.
     pub deck: [Card; CARDS],
-    pub deck_start: u8,
-    pub deck_end: u8,
+    pub deck_start: u16,
+    pub deck_end: u16,
     pub discards: [Card; CARDS],
-    pub discards_count: u8,
+    pub discards_count: u16,
 
     /// The next card in the same zone.
     next: [Card; CARDS],
