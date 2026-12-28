@@ -57,7 +57,7 @@ impl Part {
 pub struct Step {
     pub card: Card,
     pub step: u8,
-    pub data: u8,
+    pub data: u16,
 }
 
 impl Step {
@@ -65,7 +65,7 @@ impl Step {
         Step { card, step, data: 0 }
     }
 
-    pub const fn with(card: Card, step: u8, data: u8) -> Step {
+    pub const fn with(card: Card, step: u8, data: u16) -> Step {
         Step { card, step, data }
     }
 }
@@ -106,15 +106,15 @@ impl Drawn {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum On {
     Place(Place),
-    /// These, as two halves of the bits.
-    These([u32; 2]),
+    /// These, as words of the bits.
+    These([u32; SPACES.div_ceil(32)]),
     /// Those that `Code::spaces` of the card finds when the tile is placed.
     Own(Card),
 }
 
 impl On {
-    pub fn these(spaces: u64) -> On {
-        On::These([spaces as u32, (spaces >> 32) as u32])
+    pub fn these(spaces: Spaces) -> On {
+        On::These(std::array::from_fn(|word| (spaces >> (32 * word)) as u32))
     }
 }
 
@@ -332,7 +332,7 @@ pub struct Question {
     pub choices_count: u8,
     pub choices: [Choice; CHOICES],
     pub cards: CardSet,
-    pub spaces: u64,
+    pub spaces: Spaces,
     pub players: u8,
     pub least: u8,
     pub most: u16,
@@ -355,7 +355,7 @@ impl Question {
     };
 
     /// One of these spaces. Without any the whole answer is refused, as in the game.
-    pub fn space(spaces: u64, reaction: Reaction) -> Result<Question, Refused> {
+    pub fn space(spaces: Spaces, reaction: Reaction) -> Result<Question, Refused> {
         if spaces == 0 {
             return Err(Refused::NoSpace);
         }
@@ -451,7 +451,7 @@ pub enum Answer {
     Player(u8),
     Pay(Payment),
     /// By its place in `Question::choices`, with the card, player or space that it needs.
-    Option(u8, u8),
+    Option(u8, u16),
     // `Waiting::FinalGreenery` has `Space` and this
     NoGreenery,
 }

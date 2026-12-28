@@ -39,7 +39,7 @@ pub struct Code {
     /// question, or what follows another job.
     pub go: Option<fn(&mut Game, P, Step, &Reply) -> Asks>,
     /// Spaces for a tile with `On::Own`.
-    pub spaces: Option<fn(&Game, P, Card) -> u64>,
+    pub spaces: Option<fn(&Game, P, Card) -> Spaces>,
     /// `onCardPlayed`: the owner has played `Card`, which can be this card.
     pub on_card_played: Option<fn(&mut Game, P, Card, Card) -> Asks>,
     /// `onCardPlayedByAnyPlayer`: the last one has played the card.
@@ -142,7 +142,7 @@ impl std::ops::Index<Sort> for Sorts {
 
 static SORTS: LazyLock<[Sorts; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
-        let all = |sort: Sort| (0..ROWS[0].len()).filter(|&i| sort.has(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u8)).collect();
+        let all = |sort: Sort| (0..ROWS[0].len()).filter(|&i| sort.has(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u16)).collect();
         Sorts(Sort::ALL.map(all))
     })
 });
@@ -167,7 +167,7 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     }
     let all = |test: &dyn Fn(&Code, &Def) -> bool| -> CardSet {
         let is = |i: usize| ROWS.iter().any(|rows| test(&codes[i], &DEFS[rows[i] as usize]));
-        (0..codes.len()).filter(|&i| is(i)).map(|i| Card(i as u8)).collect()
+        (0..codes.len()).filter(|&i| is(i)).map(|i| Card(i as u16)).collect()
     };
     let listeners = Listeners {
         card_played: all(&|code, _| code.on_card_played.is_some()),

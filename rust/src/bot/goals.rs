@@ -25,11 +25,13 @@ struct Facts {
     rating: i16,
     production: [i16; 6],
     /// Own tiles, and which of them are cities and greeneries.
-    tiles: u64,
-    cities: u64,
-    greeneries: u64,
+    tiles: Spaces,
+    cities: Spaces,
+    greeneries: Spaces,
     /// A new special tile.
-    more_special: u64,
+    more_special: Spaces,
+    /// Own cities off Mars, which aren't in these sets.
+    off_mars: i16,
 }
 
 impl Facts {
@@ -46,6 +48,7 @@ impl Facts {
             cities: own & g.cities,
             greeneries: own & g.greeneries,
             more_special: 0,
+            off_mars: g.cities_off_mars(Some(p)),
         }
     }
 
@@ -97,6 +100,9 @@ impl Counts for After<'_> {
     fn greeneries(&self) -> u64 {
         self.facts.greeneries
     }
+    fn off_mars(&self) -> i16 {
+        self.facts.off_mars
+    }
     fn special(&self) -> u64 {
         self.g.special_tiles() | self.facts.more_special
     }
@@ -131,7 +137,7 @@ const OF_PRODUCTION: usize = PROJECTS;
 const STEPS: usize = 17;
 const OF_RATING: usize = OF_PRODUCTION + 6 * STEPS;
 const OF_TILES: usize = OF_RATING + STEPS;
-pub const KNOWN: usize = OF_TILES + 3 * 64;
+pub const KNOWN: usize = OF_TILES + 3 * SPACES;
 
 /// The place for this many steps, if it has one.
 fn place_of(first: usize, steps: i16) -> Option<usize> {
@@ -264,7 +270,7 @@ impl Goals {
             TileKind::City | TileKind::OceanNeighbour => (1, TileKind::City),
             _ => (2, TileKind::Other), // a nuclear zone is neither
         };
-        self.worth_of(view, Some(OF_TILES + slot * 64 + space as usize), touch::TILES, |facts| {
+        self.worth_of(view, Some(OF_TILES + slot * SPACES + space as usize), touch::TILES, |facts| {
             let bit = 1 << space;
             facts.tiles |= bit;
             match kind {

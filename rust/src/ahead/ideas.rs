@@ -125,7 +125,7 @@ pub fn ideas(bot: &Bot, g: &Game, p: P, most: usize) -> Result<Vec<Answer>, NoAn
                         neighbours(&cards, &question.cards, least, most).into_iter().for_each(|cards| add(Answer::Cards(cards)));
                     }
                 }
-                (Ask::Player, _) => bits(question.players as u64).for_each(|player| add(Answer::Player(player))),
+                (Ask::Player, _) => bits(question.players).for_each(|player| add(Answer::Player(player))),
                 (Ask::Amount, _) => {
                     let (least, most) = (question.least as u16, question.most);
                     [most, least, least.midpoint(most)].into_iter().for_each(|amount| add(Answer::Amount(amount)));

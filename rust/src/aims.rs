@@ -12,12 +12,12 @@ const MERCHANT: i16 = 2;
 /// M€ that the milestone Briber costs more than others.
 const BRIBE: i16 = 12;
 
-fn count(spaces: u64) -> i16 {
+fn count(spaces: Spaces) -> i16 {
     spaces.count_ones() as i16
 }
 
 /// The most of these spaces that hang together.
-fn largest_group(board: &Board, mut left: u64) -> i16 {
+fn largest_group(board: &Board, mut left: Spaces) -> i16 {
     let mut most = 0;
     while left != 0 {
         let mut group = left & left.wrapping_neg();
@@ -44,11 +44,13 @@ pub(crate) trait Counts {
     fn rating(&self) -> i16;
     fn production(&self, unit: usize) -> i16;
     /// Own tiles, and which of them are cities and greeneries.
-    fn tiles(&self) -> u64;
-    fn cities(&self) -> u64;
-    fn greeneries(&self) -> u64;
+    fn tiles(&self) -> Spaces;
+    fn cities(&self) -> Spaces;
+    fn greeneries(&self) -> Spaces;
+    /// Own cities off Mars, which are in none of these sets.
+    fn off_mars(&self) -> i16;
     /// The special tiles of everybody.
-    fn special(&self) -> u64;
+    fn special(&self) -> Spaces;
 
     /// What the milestone counts: with `Milestone::needs` it is reached, but for Briber and Merchant.
     fn milestone(&self, milestone: Milestone) -> i16 {
@@ -57,7 +59,7 @@ pub(crate) trait Counts {
         let with_wild = |tag: usize| self.tag(tag) + self.tag(tag::WILD);
         match milestone {
             Milestone::Terraformer | Milestone::Terraformer29 => self.rating(),
-            Milestone::Mayor => count(self.cities()),
+            Milestone::Mayor => count(self.cities()) + self.off_mars(),
             Milestone::Gardener => count(self.greeneries()),
             Milestone::Builder | Milestone::Builder7 => with_wild(tag::BUILDING),
             Milestone::Planner => g.len(Zone::Hand, p) as i16,
@@ -97,7 +99,9 @@ pub(crate) trait Counts {
             Milestone::Fundraiser => self.production(MONEY),
             Milestone::Briber => 0,
             Milestone::Hydrologist => me.steps[1] as i16,
-            Milestone::Landshaper => (self.tiles() & self.special() != 0) as i16 + (self.cities() != 0) as i16 + (self.greeneries() != 0) as i16,
+            Milestone::Landshaper => {
+                (self.tiles() & self.special() != 0) as i16 + (self.cities() != 0 || self.off_mars() > 0) as i16 + (self.greeneries() != 0) as i16
+            }
             Milestone::Merchant => me.stock.iter().filter(|&&amount| amount >= MERCHANT).count() as i16,
             Milestone::Philantropist => self.cards(Sort::Pointed),
             Milestone::Producer => (0..6).map(|unit| self.production(unit)).sum(),
@@ -113,7 +117,7 @@ pub(crate) trait Counts {
         let last = g.phase == Phase::End || g.phase == Phase::Production && g.is_terraformed();
         let coming = |unit: usize| if last { 0 } else { self.production(unit) };
         match award {
-            Award::Landlord => count(self.tiles()),
+            Award::Landlord => count(self.tiles()) + self.off_mars(),
             Award::Scientist => self.tag(tag::SCIENCE),
             Award::Banker => self.production(MONEY),
             Award::Thermalist => me.stock[HEAT] + coming(HEAT) + if last { 0 } else { me.stock[ENERGY] },
@@ -132,10 +136,11 @@ pub(crate) trait Counts {
             Award::Investor => self.tag(tag::EARTH),
             Award::Botanist => self.production(PLANTS),
             Award::Incorporator => self.cards(Sort::Cheap),
-            Award::Metropolist => count(self.cities()),
+            Award::Metropolist => count(self.cities()) + self.off_mars(),
             Award::Traveller => self.tag(tag::JOVIAN) + self.tag(tag::EARTH),
-            Award::Landscaper => largest_group(g.board(), self.tiles()),
-            Award::Highlander => count(self.tiles() & !around(g.board(), g.oceans)),
+            // Each city off Mars is a group of its own
+            Award::Landscaper => largest_group(g.board(), self.tiles()).max((self.off_mars() > 0) as i16),
+            Award::Highlander => count(self.tiles() & !around(g.board(), g.oceans)) + self.off_mars(),
             Award::Promoter => self.events(),
             Award::Blacksmith => self.production(STEEL) + self.production(TITANIUM),
             Award::Electrician => self.tag(tag::POWER),
@@ -180,16 +185,19 @@ impl Counts for Now<'_> {
     fn production(&self, unit: usize) -> i16 {
         self.g.players[self.p].production[unit]
     }
-    fn tiles(&self) -> u64 {
+    fn tiles(&self) -> Spaces {
         self.g.owned[self.p] & self.g.tiles
     }
-    fn cities(&self) -> u64 {
+    fn cities(&self) -> Spaces {
         self.tiles() & self.g.cities
     }
-    fn greeneries(&self) -> u64 {
+    fn greeneries(&self) -> Spaces {
         self.tiles() & self.g.greeneries
     }
-    fn special(&self) -> u64 {
+    fn off_mars(&self) -> i16 {
+        self.g.cities_off_mars(Some(self.p))
+    }
+    fn special(&self) -> Spaces {
         self.g.special_tiles()
     }
 }
@@ -245,7 +253,7 @@ impl Game {
     }
 
     /// Tiles that are no oceans, greeneries or plain cities.
-    pub(crate) fn special_tiles(&self) -> u64 {
+    pub(crate) fn special_tiles(&self) -> Spaces {
         bits(self.tiles & !self.oceans & !self.greeneries).filter(|&space| self.tile[space as usize] != tile::CITY).fold(0, |sum, space| sum | 1 << space)
     }
 

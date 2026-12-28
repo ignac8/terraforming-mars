@@ -90,7 +90,9 @@ impl Game {
             let owner = self.seats().find(|&p| self.owned[p] >> space & 1 == 1).map_or("-".into(), |p| p.to_string());
             format!("{space}:{tile}:{owner}:{}", or_dash(self.tile_card[space as usize]))
         });
-        add("tiles", join(tiles, ";"));
+        let cities = (0u8..).zip(self.off_mars).zip(crate::data::CITIES_OFF_MARS);
+        let off_mars = cities.filter_map(|((place, owner), card)| Some(format!("{}:{}:{}:{}", OFF_MARS + place, tile::CITY, owner?, card.0)));
+        add("tiles", join(tiles.chain(off_mars), ";"));
         for p in self.seats() {
             let player = &self.players[p];
             let mut add = |name: &str, value: String| {
@@ -148,7 +150,7 @@ impl Game {
             Waiting::Question(place) => {
                 let q = &self.questions[place as usize];
                 let cards = |cards: &CardSet| ids(cards.iter());
-                let players = join(bits(q.players as u64), ",");
+                let players = join(bits(q.players), ",");
                 match q.ask {
                     Ask::Cards => {
                         let kind = if matches!(q.reaction, Reaction::Research(_)) { "buy" } else { "cards" };
@@ -175,7 +177,7 @@ impl Game {
     fn describe_menu(&self, p: P) -> String {
         let menu = self.menu(p);
         let mut parts = vec!["menu".to_string()];
-        let claim = format!("claim={}", join(bits(menu.milestones as u64), ","));
+        let claim = format!("claim={}", join(bits(menu.milestones), ","));
         if menu.milestones != 0 && !self.setup.tournament {
             parts.push(claim.clone());
         }
@@ -197,7 +199,7 @@ impl Game {
             parts.push("end".into());
         }
         if menu.awards != 0 {
-            parts.push(format!("award={}", join(bits(menu.awards as u64), ",")));
+            parts.push(format!("award={}", join(bits(menu.awards), ",")));
         }
         let costs = STANDARD_PROJECTS
             .iter()
@@ -261,14 +263,14 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
     let n: Vec<u16> = numbers(rest);
     let at = |i: usize| n.get(i).copied();
     let small = |i: usize| at(i).map(|number| number as u8);
-    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card as u8)).collect::<CardSet>();
+    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card)).collect::<CardSet>();
     let payment = |from: usize| Some(Payment { money: at(from)?, steel: at(from + 1)?, titanium: at(from + 2)?, heat: at(from + 3)?, plants: at(from + 4)? });
     Some(match kind {
-        "start" => Answer::Start { corporation: Card(small(0)?), cards: cards(1) },
+        "start" => Answer::Start { corporation: Card(at(0)?), cards: cards(1) },
         "greenery" => Answer::Greenery(small(0)?),
         "heat" => Answer::Heat,
-        "action" => Answer::Action(Card(small(0)?)),
-        "play" => Answer::Play(Card(small(0)?), payment(1)?),
+        "action" => Answer::Action(Card(at(0)?)),
+        "play" => Answer::Play(Card(at(0)?), payment(1)?),
         "claim" => Answer::Milestone(small(0)?),
         "award" => Answer::Award(small(0)?),
         "project" => Answer::Project(small(0)?, payment(1)?),
@@ -281,7 +283,7 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "amount" => Answer::Amount(at(0)?),
         "player" => Answer::Player(small(0)?),
         "pay" => Answer::Pay(payment(0)?),
-        "option" => Answer::Option(small(0)?, small(1)?),
+        "option" => Answer::Option(small(0)?, at(1)?),
         "nogreenery" => Answer::NoGreenery,
         _ => return None,
     })

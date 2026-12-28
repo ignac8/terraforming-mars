@@ -32,7 +32,7 @@ pub const MILESTONE_COST: i16 = 8;
 pub const GOALS: u8 = 3;
 
 /// All bits of the spaces that are next to one of `spaces`.
-pub fn around(board: &Board, spaces: u64) -> u64 {
+pub fn around(board: &Board, spaces: Spaces) -> Spaces {
     bits(spaces).fold(0, |sum, space| sum | board.next[space as usize])
 }
 
@@ -237,16 +237,16 @@ impl Game {
 
     pub fn count_by(&self, p: P, card: Card, c: &Counter, points: bool) -> i16 {
         let board = self.board();
-        let near = if !c.next_to_this { u64::MAX } else { self.space_of(card).map_or(0, |space| board.next[space as usize]) };
-        let mine = if c.all == Some(false) { self.owned[p] } else { u64::MAX };
+        let near = if !c.next_to_this { Spaces::MAX } else { self.space_of(card).map_or(0, |space| board.next[space as usize]) };
+        let mine = if c.all == Some(false) { self.owned[p] } else { Spaces::MAX };
         let mut sum = 0;
         if let Some(place) = c.cities {
-            let place = match place {
-                Where::OnMars => !board.colony,
-                Where::OffMars => board.colony,
-                Where::Everywhere => u64::MAX,
-            };
-            sum += (self.cities & place & near & mine).count_ones() as i16;
+            if place != Where::OffMars {
+                sum += (self.cities & near & mine).count_ones() as i16;
+            }
+            if place != Where::OnMars && !c.next_to_this {
+                sum += self.cities_off_mars((c.all == Some(false)).then_some(p));
+            }
         }
         if c.oceans {
             sum += (self.oceans & near).count_ones() as i16;
@@ -265,7 +265,7 @@ impl Game {
                     sum += self.others(p).map(|other| self.tag_count(other, tag, Tags::Raw)).sum::<i16>();
                 }
             } else {
-                for tag in bits(c.tags as u64) {
+                for tag in bits(c.tags) {
                     sum += (self.players[p].tags[tag as usize] + on_card[tag as usize]) as i16;
                 }
                 sum += self.players[p].tags[tag::WILD] as i16;
@@ -288,7 +288,7 @@ impl Game {
 
     // Spaces
 
-    fn payable(&self, p: P, spaces: u64, budget: Option<&Budget>) -> u64 {
+    fn payable(&self, p: P, spaces: Spaces, budget: Option<&Budget>) -> Spaces {
         let board = self.board();
         if spaces & board.costly == 0 {
             return spaces;
@@ -301,17 +301,17 @@ impl Game {
     }
 
     /// Spaces that nobody else has claimed or built on.
-    pub fn unclaimed(&self, p: P) -> u64 {
+    pub fn unclaimed(&self, p: P) -> Spaces {
         !self.others(p).fold(self.tiles, |sum, other| sum | self.owned[other])
     }
 
-    pub fn land_for(&self, p: P, budget: Option<&Budget>) -> u64 {
+    pub fn land_for(&self, p: P, budget: Option<&Budget>) -> Spaces {
         let reserved = self.board().noctis.map_or(0, |space| 1 << space);
         self.payable(p, self.board().land & !reserved & self.unclaimed(p), budget)
     }
 
     /// Where the player can place a tile, with `budget` for what has to be paid besides the costs of the space.
-    pub fn spaces_for(&self, p: P, place: Place, budget: Option<&Budget>) -> u64 {
+    pub fn spaces_for(&self, p: P, place: Place, budget: Option<&Budget>) -> Spaces {
         let board = self.board();
         if place == Place::Ocean {
             return self.payable(p, board.ocean & self.unclaimed(p), budget);
@@ -365,7 +365,7 @@ impl Game {
 
     /// Whether the player meets this requirement, looked at alone.
     pub fn meets(&self, p: P, r: &Requirement) -> bool {
-        let mine = if r.all { u64::MAX } else { self.owned[p] };
+        let mine = if r.all { Spaces::MAX } else { self.owned[p] };
         let easier = |scale: i16| if r.max { -self.easier(p) * scale } else { self.easier(p) * scale };
         let level = match r.kind {
             Needs::Tag(tag) => {
@@ -376,7 +376,7 @@ impl Game {
             Needs::Oxygen => self.oxygen as i16 + easier(1),
             Needs::Temperature => self.temperature as i16 + easier(2),
             Needs::Greeneries => (self.greeneries & mine).count_ones() as i16,
-            Needs::Cities => (self.cities & mine).count_ones() as i16,
+            Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
@@ -504,8 +504,8 @@ impl Game {
         {
             return false;
         }
-        if let Some(space) = b.city_at
-            && self.tiles >> space & 1 == 1
+        if let Some(place) = b.city_at
+            && self.off_mars[place as usize].is_some()
         {
             return false;
         }
@@ -569,7 +569,7 @@ impl Game {
     /// The points for the rating, milestones, awards, greeneries, cities and cards.
     pub fn points_by_kind(&self, p: P) -> [i16; 6] {
         let own = self.owned[p];
-        let count = |spaces: u64| spaces.count_ones() as i16;
+        let count = |spaces: Spaces| spaces.count_ones() as i16;
         let milestones = self.milestones[..self.milestones_count as usize].iter().filter(|&&(_, by)| by as usize == p).count() as i16;
         let cities = bits(own & self.cities).map(|city| count(self.board().next[city as usize] & self.greeneries)).sum();
         let cards = self.listening(p, &listeners().points).map(|card| match &self.def(card).points {

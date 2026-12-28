@@ -25,6 +25,7 @@ import {CardName} from '@/common/cards/CardName';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Payment} from '@/common/inputs/Payment';
 import {SeededRandom, StrongRandom} from '@/common/utils/Random';
+import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {printedCardName} from '@/common/cards/CardRebalance';
@@ -92,7 +93,7 @@ function id(name: string): number {
 }
 const idOf = (card: {name: string}) => id(card.name);
 const sorted = (numbers: Array<number>) => [...new Set(numbers)].sort((a, b) => a - b).join(',');
-const spaceAt = (space: {id: string}) => space.id === 'c01' ? 0 : space.id === 'c02' ? 1 : Number(space.id) - 1;
+const spaceAt = (space: {id: string}) => BotWords.spaceNumber(space.id as SpaceId);
 const mask = (spaces: ReadonlyArray<{id: string}>) => spaces.reduce((sum, space) => sum | 1n << BigInt(spaceAt(space)), 0n).toString(16);
 const flag = (value: unknown) => value ? 1 : 0;
 
@@ -124,7 +125,7 @@ function stateOf(game: any): string {
     `waiting=${game.deferredActions.length}`,
   ];
   const tiles = [];
-  for (const space of board.spaces) {
+  for (const space of board.spaces.toSorted((a: any, b: any) => spaceAt(a) - spaceAt(b))) {
     if (space.tile !== undefined || space.player !== undefined) {
       const {tile, player} = space;
       tiles.push(`${spaceAt(space)}:${tile === undefined ? '-' : tile.tileType}:${player === undefined ? '-' : seat(player)}:${tile?.card === undefined ? '-' : id(tile.card)}`);

@@ -27,7 +27,7 @@ pub struct Sight {
     pub hands: [u8; PLAYERS],
     pub drafted: [u8; PLAYERS],
     pub packs: [u8; PLAYERS],
-    pub deck: u8,
+    pub deck: u16,
     /// All project cards of this game that the player can't see now, wherever they are. Those that aren't with others or in the deck
     /// were discarded face down.
     pub hidden: CardSet,
@@ -54,7 +54,7 @@ impl Sight {
         (g.placer, g.waiting_placers, g.waiting_placers_count) = (real.placer, real.waiting_placers, real.waiting_placers_count);
         (g.milestones, g.milestones_count, g.awards, g.awards_count) = (real.milestones, real.milestones_count, real.awards, real.awards_count);
         (g.tiles, g.oceans, g.cities, g.greeneries) = (real.tiles, real.oceans, real.cities, real.greeneries);
-        (g.owned, g.tile, g.tile_card) = (real.owned, real.tile, real.tile_card);
+        (g.owned, g.tile, g.tile_card, g.off_mars) = (real.owned, real.tile, real.tile_card, real.off_mars);
         (g.players, g.waiting, g.cont) = (real.players, real.waiting, real.cont);
         (g.offered, g.barred) = (real.offered, real.barred);
         if !real.setup.tournament {
@@ -99,7 +99,7 @@ impl Sight {
         }
         g.questions_taken = real.questions_taken;
         let owners = owners(real);
-        for place in bits(real.questions_taken as u64) {
+        for place in bits(real.questions_taken) {
             let question = &mut g.questions[place as usize];
             *question = real.questions[place as usize];
             if owners[place as usize] != Some(p) {
@@ -112,7 +112,7 @@ impl Sight {
             }
         }
         // Whatever else others are asked, it may only name cards that lie open
-        for place in bits(real.questions_taken as u64).filter(|&place| owners[place as usize] != Some(p)) {
+        for place in bits(real.questions_taken).filter(|&place| owners[place as usize] != Some(p)) {
             let question = &mut g.questions[place as usize];
             question.cards = minus(question.cards, hidden);
         }
@@ -123,7 +123,7 @@ impl Sight {
             hands: count(Zone::Hand),
             drafted: count(Zone::Drafted),
             packs: count(Zone::Pack),
-            deck: real.draw_pile().len() as u8,
+            deck: real.draw_pile().len() as u16,
             hidden,
         };
         sight.take_back();
@@ -227,7 +227,7 @@ impl Sight {
             }
         }
         let owners = owners(&g);
-        for place in bits(g.questions_taken as u64).map(|place| place as usize) {
+        for place in bits(g.questions_taken).map(|place| place as usize) {
             if let Some(owner) = owners[place].filter(|&owner| owner != p)
                 && is_about_the_hand(&g.questions[place].reaction)
             {
@@ -280,7 +280,7 @@ impl Sight {
         sure(g.oceans.count_ones() <= 9 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=3).contains(&g.initial_draft), "oceans or drafts")?;
 
         // The board
-        let all = (1u64 << SPACES) - 1;
+        let all: Spaces = (1 << SPACES) - 1;
         let spaces = g.owned.iter().fold(g.tiles, |sum, owned| sum | owned);
         sure(spaces & !all == 0 && (g.oceans | g.cities | g.greeneries) & !g.tiles == 0, "a space")?;
         for i in 0..SPACES {
@@ -289,6 +289,7 @@ impl Sight {
             let card = g.tile_card[i];
             sure(card == Card::NONE || (card.0 as usize) < ROWS[0].len(), "the card of a tile")?;
         }
+        sure(g.off_mars.iter().flatten().all(|&owner| (owner as usize) < players), "a city off Mars")?;
         for (goals, count) in [(&g.milestones, g.milestones_count), (&g.awards, g.awards_count)] {
             sure(count <= 3 && goals.iter().all(|&(which, by)| which < 5 && (by as usize) < players), "a milestone or an award")?;
         }
@@ -319,7 +320,7 @@ impl Sight {
         sure(g.discard_pile().iter().all(|&card| once(card)), "a discarded card")?;
         let own_drawn = |reaction: &mut Reaction| drawn_in(reaction).map_or(CardSet::EMPTY, |drawn| drawn.iter().filter(|&card| card != Card::NONE).collect());
         let mut own = CardSet::EMPTY;
-        for place in bits(g.questions_taken as u64) {
+        for place in bits(g.questions_taken) {
             sure((place as usize) < QUESTIONS, "a question")?;
             own_drawn(&mut g.questions[place as usize].reaction.clone()).iter().for_each(|card| own.add(card));
         }
@@ -342,10 +343,11 @@ impl Sight {
             sure(player.production.iter().all(|&count| count <= 1000) && (0..=1000).contains(&player.rating), "a production or a rating")?;
             sure((1..=8).contains(&player.greenery_cost) && (1..=10).contains(&player.steel_value) && (1..=10).contains(&player.titanium_value), "a price")?;
             sure(player.actions <= 200 && player.events as usize <= PROJECTS && player.tags.iter().all(|&count| count < 200), "actions or tags")?;
+            let corporation = player.corporation;
+            sure(corporation == Card::NONE || (corporation.0 as usize) < ROWS[0].len(), "a corporation")?;
             let on_table: CardSet = g.table(seat).collect();
             sure(player.played == on_table, "the played cards of a player")?;
             sure(player.last_played == Card::NONE || (player.last_played.0 as usize) < ROWS[0].len(), "the last card")?;
-            let corporation = player.corporation;
             let before_start = g.generation == 1 && (g.waiting[p] == Waiting::Start || g.phase == Phase::InitialDrafting);
             sure(if before_start { corporation == Card::NONE } else { is_corporation(corporation) }, "a corporation")?;
             sure(player.picked == Card::NONE || is_corporation(player.picked), "a corporation")?;
