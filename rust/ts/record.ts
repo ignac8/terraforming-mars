@@ -504,7 +504,9 @@ class RandomPlayer {
       return {type: 'resource', resource: dice.one(input.include)};
     }
     if (input instanceof SelectSpace) {
-      const space = dice.chance(wrong / 2) ? dice.one(player.game.board.spaces as ReadonlyArray<any>) : dice.one(input.spaces);
+      // The words have no name for the cities of some promo cards outside of Mars
+      const known = (player.game.board.spaces as ReadonlyArray<any>).filter((space) => !Number.isNaN(spaceAt(space)));
+      const space = dice.chance(wrong / 2) ? dice.one(known) : dice.one(input.spaces);
       return {type: 'space', spaceId: space.id};
     }
     if (input instanceof SelectAmount) {
@@ -620,7 +622,8 @@ class Tweaker {
     const preludes = game.gameOptions.expansions.prelude ? (game.preludeDeck.drawPile as ReadonlyArray<any>).map((card) => card.name as string) : [];
     if (preludes.length > 0 && dice.chance(0.5)) {
       const favourites = preludes.filter((name) => wanted.includes(name));
-      this.prelude(turn, id(dice.one(favourites.length > 0 ? favourites : preludes)));
+      // Often two, so that one can be about the other
+      dice.some(favourites.length > 0 ? favourites : preludes, 1 + dice.below(2)).forEach((name) => this.prelude(turn, id(name)));
     }
     const count = game.players.length;
     const any = () => dice.chance(0.7) ? turn : dice.below(count);
@@ -764,7 +767,13 @@ function play(number: number) {
   // Cards that are new in the game. The bot does without them, and everything else should still be the same
   const deck = new GameCards(options);
   const bannedCards: Array<CardName> = [...deck.getProjectCards(), ...deck.getCorporationCards(), ...deck.getPreludeCards()].map((card) => card.name).filter((name) => !ids.has(name));
-  bannedCards.push(...list(settings.without) as Array<CardName>);
+  const without = list(settings.without) as Array<CardName>;
+  // The game deals nothing to the last players when there are too few preludes. Nobody plays like that
+  const preludes = deck.getPreludeCards().map((card) => card.name).filter((name) => ids.has(name) && !without.includes(name)).length;
+  if (!withPreludes || preludes >= count * 4) {
+    bannedCards.push(...without);
+    options.startingPreludes = Math.min(options.startingPreludes, Math.floor(preludes / count));
+  }
   // Any number of corporations that there are enough of, with some of them banned
   const printed = deck.getCorporationCards().map((card) => card.name).filter((name) => ids.has(name) && id(name) < CORPORATIONS + PRINTED_CORPORATIONS);
   if (!tournament && dice.chance(0.2)) {

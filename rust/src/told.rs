@@ -520,7 +520,7 @@ impl Game {
 
     /// Puts cards on top of the deck, the first to be drawn uppermost, wherever they are hidden now.
     fn stack(&mut self, p: P, drawn: &[Card]) {
-        drawn.iter().rev().filter(|card| !card.is_project()).for_each(|&card| self.stack_small(p, card));
+        drawn.iter().rev().filter(|card| !card.is_project()).for_each(|&card| self.stack_small(p, card, drawn));
         let drawn: Vec<Card> = drawn.iter().copied().filter(|card| card.is_project()).collect();
         let mut deck: Vec<Card> = self.draw_pile().to_vec();
         for &card in &drawn {
@@ -544,13 +544,14 @@ impl Game {
                 self.discards_count -= 1;
                 continue;
             }
-            for q in self.others(p) {
-                for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
-                    if self.take(zone, q, card)
-                        && let Some(other) = instead(self)
-                    {
-                        self.put(zone, q, other);
-                    }
+            let places = self.others(p).flat_map(|q| [Zone::Hand, Zone::Drafted, Zone::Pack].map(|zone| (zone, q)));
+            let from = places.into_iter().find(|&(zone, q)| self.holds(zone, q, card));
+            // Also for a card that was nowhere: there are still as many
+            let other = instead(self);
+            if let Some((zone, q)) = from {
+                self.take(zone, q, card);
+                if let Some(other) = other {
+                    self.put(zone, q, other);
                 }
             }
         }

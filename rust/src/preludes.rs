@@ -152,8 +152,8 @@ impl Game {
         self.preludes.discard((card.0 as usize - PROJECTS) as u8)
     }
 
-    /// Puts this prelude or corporation on top of its deck, wherever it is hidden now from `p`.
-    pub(crate) fn stack_small(&mut self, p: P, card: Card) {
+    /// Puts this prelude or corporation on top of its deck, wherever it is hidden now from `p`. `drawn`: all that will be drawn.
+    pub(crate) fn stack_small(&mut self, p: P, card: Card, drawn: &[Card]) {
         if card.is_corporation() {
             let number = (card.0 as usize - CORPORATIONS) as u8;
             self.corporation_pile.remove(number);
@@ -162,9 +162,10 @@ impl Game {
         }
         let number = (card.0 as usize - PROJECTS) as u8;
         if !self.preludes.remove(number) {
-            // Another player gets the lowest card of the deck for it
+            // Another player gets some other card for it
+            let instead = self.preludes.draw_pile().iter().copied().chain(self.preludes.discard_pile()).find(|&other| !drawn.contains(&prelude(other)));
             if let Some(q) = self.others(p).find(|&q| self.holds(Zone::Preludes, q, card))
-                && let Some(&instead) = self.preludes.draw_pile().first()
+                && let Some(instead) = instead
             {
                 self.preludes.remove(instead);
                 self.take(Zone::Preludes, q, card);

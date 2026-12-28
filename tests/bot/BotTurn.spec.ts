@@ -78,18 +78,18 @@ describe('BotTurn', () => {
 
   it('tells a question in the middle of an effect with the way there', () => {
     const before = ask();
-    answer('play 3 7 0 0 0 0');
+    answer('play 3 7 0 0 0 0 0 0');
 
     const lines = ask().split('\n');
     expect(lines.slice(0, 3).join('\n')).to.eq(before);
-    expect(lines[3]).to.eq('answer play 3 7 0 0 0 0');
+    expect(lines[3]).to.eq('answer play 3 7 0 0 0 0 0 0');
     expect(lines[4]).to.eq('drawn 0,4,2,1');
     expect(lines[6]).to.match(/^ask cards\[2,2\]0,1,2,4 offer /);
   });
 
   it('starts again with the next turn', () => {
     ask();
-    answer('play 3 7 0 0 0 0');
+    answer('play 3 7 0 0 0 0 0 0');
     ask();
     answer('cards 0,4');
 

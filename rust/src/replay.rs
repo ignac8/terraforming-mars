@@ -76,7 +76,7 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
         }
         "prelude" => {
             let card = Card(n[1] as u16);
-            g.stack_small(p, card);
+            g.stack_small(p, card, &[card]);
             g.draw_prelude()?;
             g.put(Zone::Preludes, p, card);
             if !g.has_head_start(p) {
