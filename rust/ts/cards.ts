@@ -31,6 +31,7 @@ import {SeededRandom} from '@/common/utils/Random';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {awardManifest} from '@/server/awards/Awards';
 import {newCard} from '@/server/createCard';
+import {OFF_MARS} from '@/server/bot/BotWords';
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
@@ -188,7 +189,7 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
     ['temperature', b.global?.temperature ?? 0, 0],
     ['oxygen', b.global?.oxygen ?? 0, 0],
     ['city', b.city && b.city.space === undefined ? `Some(${place(b.city.on ?? 'city')})` : undefined],
-    ['city_at', b.city?.space === undefined ? undefined : `Some(${spaceIds.indexOf(b.city.space)})`],
+    ['city_at', b.city?.space === undefined ? undefined : `Some(${index(where, OFF_MARS, b.city.space)})`],
     ['greenery', b.greenery && `Some(${place(b.greenery.on ?? 'greenery')})`],
     ['oceans', b.ocean === undefined ? 0 : b.ocean.count ?? 1, 0],
     ['ocean_on', b.ocean?.on && place(b.ocean.on), 'Place::Ocean'],
@@ -275,8 +276,7 @@ const SETS = Array.from({length: 1 << EXPANSIONS.length}, (_, set) => EXPANSIONS
 const options = (tournament: boolean, boardName = BoardName.THARSIS, set = SETS[0]): GameOptions => ({
   ...DEFAULT_GAME_OPTIONS, boardName, expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament, ...Object.fromEntries(set.map(({name}) => [name, true]))},
 });
-/** With the places that expansions add behind the others. */
-const newBoard = (name: BoardName) => GameSetup.newBoard(options(false, name, SETS[SETS.length - 1]), new SeededRandom(0));
+const newBoard = (name: BoardName) => GameSetup.newBoard(options(false, name), new SeededRandom(0));
 const spaceIds = newBoard(BoardName.THARSIS).spaces.map((space) => space.id as string);
 
 const projectsOf = (...manifests: ReadonlyArray<ModuleManifest>) => manifests.flatMap((manifest) => Object.keys(manifest.projectCards));
@@ -339,15 +339,14 @@ function board(name: BoardName): string {
         name: ${JSON.stringify(name)},
         land: ${mask((space) => space.spaceType === SpaceType.LAND)},
         ocean: ${mask((space) => space.spaceType === SpaceType.OCEAN)},
-        colony: ${mask((space) => space.spaceType === SpaceType.COLONY)},
         volcanic: ${mask((space) => space.volcanic === true)},
         south: ${mask((space) => space.y > b.equatorRow)},
         bottom: ${mask((space) => space.y >= b.bottomRow - 1)},
         noctis: ${b.noctisCitySpaceId === undefined ? 'None' : `Some(${spaceIds.indexOf(b.noctisCitySpaceId)})`},
         costly: ${mask((space) => (b as any).spaceCosts(space).megacredits > 0)},
         cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
-        bonus: [${b.spaces.map((space) => `[${known.map((bonus) => space.bonus.filter((s) => s === bonus).length).join(', ')}]`).join(', ')}],
-        next: [${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}],
+        bonus: for_spaces([${b.spaces.map((space) => `[${known.map((bonus) => space.bonus.filter((s) => s === bonus).length).join(', ')}]`).join(', ')}], [0; 6]),
+        next: for_spaces([${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}], 0),
         milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${m.replaceAll(' ', '')}`).join(', ')}],
         awards: [${awardManifest.boards[name].map((a) => `Award::${a.replaceAll(' ', '')}`).join(', ')}],
     }`;
@@ -401,6 +400,9 @@ pub mod card {
 ${names.map((name, i) => `    pub const ${constant(name)}: Card = Card(${i});`).join('\n')}
 }
 
+/// The cards that place a city off Mars, in the order of \`OFF_MARS\` in src/server/bot/BotWords.ts.
+pub const CITIES_OFF_MARS: [Card; ${OFF_MARS.length}] = [${OFF_MARS.map((space) => `card::${constant(names.find((name) => (newCard(name as any) as any).properties.behavior?.city?.space === space)!)}`).join(', ')}];
+
 /// Every printed card and corporation by its number, then the changed copies.
 pub static DEFS: [Def; ${rows.length}] = [
 ${rows.map((name) => row(name, () => `    ${definition(name)},`, '')).join('\n')}
@@ -437,12 +439,12 @@ const extras = rows.map((name) => row(name, () => {
 }, ''));
 const bonuses = BOARDS.map((name) => {
   const {spaces} = newBoard(name);
-  return `    [${spaces.map((space) => `&[${space.bonus.map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}],`;
+  return `    for_spaces([${spaces.map((space) => `&[${space.bonus.map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}], &[]),`;
 });
 
 const botData = `// Made by ts/cards.ts from the code of the game. Don't edit it.
 #![cfg_attr(rustfmt, rustfmt_skip)]
-use crate::def::SPACES;
+use crate::def::{SPACES, for_spaces};
 
 pub struct Extra {
     /// The tags in the order of the card. Sums of numbers with many digits depend on it.

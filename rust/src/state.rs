@@ -117,7 +117,8 @@ impl FromIterator<Card> for CardSet {
 }
 
 /// The places of the bits that are set.
-pub fn bits(mut word: u64) -> impl Iterator<Item = u8> {
+pub fn bits(word: impl Into<Spaces>) -> impl Iterator<Item = u8> {
+    let mut word: Spaces = word.into();
     std::iter::from_fn(move || {
         if word == 0 {
             return None;
@@ -126,6 +127,11 @@ pub fn bits(mut word: u64) -> impl Iterator<Item = u8> {
         word &= word - 1;
         Some(bit)
     })
+}
+
+/// Whether the space is in the set. A place off Mars never is.
+pub fn has(set: Spaces, space: u8) -> bool {
+    (space as u32) < Spaces::BITS && set >> space & 1 == 1
 }
 
 /// Where a player's cards lie, in an order that matters for later shuffles.
@@ -276,19 +282,21 @@ pub struct Game {
     pub plants_removed: bool,
 
     // Sets of spaces
-    pub tiles: u64,
-    pub oceans: u64,
-    pub cities: u64,
-    pub greeneries: u64,
+    pub tiles: Spaces,
+    pub oceans: Spaces,
+    pub cities: Spaces,
+    pub greeneries: Spaces,
     /// Spaces with a marker of each player: own tiles and claimed land.
-    pub owned: [u64; PLAYERS],
+    pub owned: [Spaces; PLAYERS],
     pub tile: [u8; SPACES],
     /// The card that placed a tile, where the game remembers it.
     pub tile_card: [Card; SPACES],
+    /// Whose the cities off Mars are, as in `data::CITIES_OFF_MARS`.
+    pub off_mars: [Option<u8>; OFF_MARS_CITIES],
     /// The space of Mars Nomads.
-    pub nomads: u64,
-    /// Cities with a cathedral of St. Joseph.
-    pub cathedrals: u64,
+    pub nomads: Spaces,
+    /// Cities with a cathedral of St. Joseph: on Mars, and off Mars as bits by their place.
+    pub cathedrals: (Spaces, u8),
 
     /// The draw pile is `deck[deck_start..deck_end]` with its top at the end.
     pub deck: [Card; DECK],
@@ -396,8 +404,9 @@ impl Game {
             owned: [0; PLAYERS],
             tile: [tile::NONE; SPACES],
             tile_card: [Card::NONE; SPACES],
+            off_mars: [None; OFF_MARS_CITIES],
             nomads: 0,
-            cathedrals: 0,
+            cathedrals: (0, 0),
             deck: [Card::NONE; DECK],
             deck_start: 0,
             deck_end: 0,
@@ -577,6 +586,33 @@ impl Game {
 
     pub fn stored_mut(&mut self, p: P, card: Card) -> &mut u8 {
         if card.is_corporation() { &mut self.players[p].on_corporation } else { &mut self.on_card[card.0 as usize] }
+    }
+
+    // Cities
+
+    /// Whether this is a space with a city, or a city off Mars that is there.
+    pub fn is_city(&self, space: u8) -> bool {
+        match space.checked_sub(OFF_MARS) {
+            Some(place) => self.off_mars[place as usize].is_some(),
+            None => has(self.cities, space),
+        }
+    }
+
+    /// The city gets a cathedral, if there is one that has none.
+    pub fn add_cathedral(&mut self, city: u8) -> Option<()> {
+        if !self.is_city(city) {
+            return None;
+        }
+        match city.checked_sub(OFF_MARS) {
+            Some(place) => self.cathedrals.1 |= 1 << place,
+            None => self.cathedrals.0 |= 1 << city,
+        }
+        Some(())
+    }
+
+    /// How many cities off Mars this player has, or all players together.
+    pub fn cities_off_mars(&self, p: Option<P>) -> i16 {
+        self.off_mars.iter().flatten().filter(|&&owner| p.is_none_or(|p| owner as P == p)).count() as i16
     }
 
     // The decks

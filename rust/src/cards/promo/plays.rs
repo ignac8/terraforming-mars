@@ -164,7 +164,7 @@ pub const CARDS: &[Entry] = &[
         Code {
             play: Some(|g, p, _| {
                 let board = g.board();
-                let empty = around(board, g.owned[p] & g.tiles) & !g.tiles & !board.colony;
+                let empty = around(board, g.owned[p] & g.tiles) & !g.tiles;
                 g.add_stock(p, MONEY, empty.count_ones() as i16);
                 Ok(None)
             }),

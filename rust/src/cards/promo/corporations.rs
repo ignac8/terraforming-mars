@@ -46,7 +46,7 @@ pub const CARDS: &[Entry] = &[
         Code {
             on_tile_placed: Some(|g, owner, this, by, space| {
                 let owned = g.owned.iter().fold(0, |sum, spaces| sum | spaces);
-                if owned >> space & 1 == 0 {
+                if !has(owned, space) {
                     return Ok(());
                 }
                 let others = if owner == by { owned & !g.owned[owner] } else { g.owned[owner] };
@@ -130,7 +130,7 @@ pub const CARDS: &[Entry] = &[
 ];
 
 /// Free land beside a tile or marker of the player.
-fn land_for_a_marker(g: &Game, p: P) -> u64 {
+fn land_for_a_marker(g: &Game, p: P) -> Spaces {
     g.free_land() & around(g.board(), g.owned[p])
 }
 

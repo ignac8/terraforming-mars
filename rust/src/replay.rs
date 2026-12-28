@@ -317,7 +317,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         })* };
     }
     same!(phase generation temperature oxygen first active passed draft_round initial_draft milestones milestones_count awards awards_count);
-    same!(tiles oceans cities greeneries owned tile tile_card plants_removed nomads cathedrals);
+    same!(tiles oceans cities greeneries owned tile tile_card off_mars plants_removed nomads cathedrals);
     if !secret {
         same!(researched done);
         if real.discard_pile().len() != ours.discard_pile().len() {

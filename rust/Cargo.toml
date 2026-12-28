@@ -8,6 +8,10 @@ edition = "2024"
 license = "GPL-3.0"
 publish = false
 
+[features]
+# A map with up to 93 spaces and not only 63: a program of its own, since larger sets of spaces take time
+big-map = []
+
 [lints.rust]
 unsafe_code = "forbid"
 

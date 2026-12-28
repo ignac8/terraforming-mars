@@ -40,7 +40,7 @@ pub struct Code {
     /// question, or what follows another job.
     pub go: Option<fn(&mut Game, P, Step, &Reply) -> Asks>,
     /// Spaces for a tile with `On::Own`.
-    pub spaces: Option<fn(&Game, P, Card) -> u64>,
+    pub spaces: Option<fn(&Game, P, Card) -> Spaces>,
     /// `onCardPlayed`: the owner has played `Card`, which can be this card.
     pub on_card_played: Option<fn(&mut Game, P, Card, Card) -> Asks>,
     /// `onCardPlayedByAnyPlayer`: the last one has played the card.

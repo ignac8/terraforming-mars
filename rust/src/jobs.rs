@@ -107,15 +107,15 @@ impl Drawn {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum On {
     Place(Place),
-    /// These, as two halves of the bits.
-    These([u32; 2]),
+    /// These, as words of the bits.
+    These([u32; SPACES.div_ceil(32)]),
     /// Those that `Code::spaces` of the card finds when the tile is placed.
     Own(Card),
 }
 
 impl On {
-    pub fn these(spaces: u64) -> On {
-        On::These([spaces as u32, (spaces >> 32) as u32])
+    pub fn these(spaces: Spaces) -> On {
+        On::These(std::array::from_fn(|word| (spaces >> (32 * word)) as u32))
     }
 }
 
@@ -354,7 +354,9 @@ pub struct Question {
     pub choices_count: u8,
     pub choices: [Choice; CHOICES],
     pub cards: CardSet,
-    pub spaces: u64,
+    pub spaces: Spaces,
+    /// Cities off Mars that can be chosen besides `spaces`, as bits by their place.
+    pub off_mars: u8,
     pub players: u8,
     pub least: u8,
     pub most: u16,
@@ -370,6 +372,7 @@ impl Question {
         choices: [Choice { pick: Pick::Nothing, tag: 0 }; CHOICES],
         cards: CardSet::EMPTY,
         spaces: 0,
+        off_mars: 0,
         players: 0,
         least: 1,
         most: 1,
@@ -377,11 +380,23 @@ impl Question {
     };
 
     /// One of these spaces. Without any the whole answer is refused, as in the game.
-    pub fn space(spaces: u64, reaction: Reaction) -> Result<Question, Refused> {
+    pub fn space(spaces: Spaces, reaction: Reaction) -> Result<Question, Refused> {
         if spaces == 0 {
             return Err(Refused::NoSpace);
         }
         Ok(Question { ask: Ask::Space, spaces, reaction, ..Question::NONE })
+    }
+
+    /// Everything that can be chosen as a space.
+    pub fn places(&self) -> impl Iterator<Item = u8> + use<> {
+        bits(self.spaces).chain(bits(self.off_mars).map(|place| OFF_MARS + place))
+    }
+
+    pub fn leave_out(&mut self, space: u8) {
+        match space.checked_sub(OFF_MARS) {
+            Some(place) => self.off_mars &= !(1 << place),
+            None => self.spaces &= !(1 << space),
+        }
     }
 
     pub fn cards(cards: CardSet, least: usize, most: usize, reaction: Reaction) -> Question {

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::data::card::*;
-use crate::jobs::{Act, On, Pick, Priority, Reaction, Then};
+use crate::jobs::{Act, Ask, On, Pick, Priority, Reaction, Then};
 use crate::rules::around;
 
 pub const CARDS: &[Entry] = &[
@@ -23,13 +23,13 @@ pub const CARDS: &[Entry] = &[
     (
         ST_JOSEPH_OF_CUPERTINO_MISSION,
         Code {
-            can_act: Some(|g, p, _| g.cities & !g.cathedrals != 0 && g.can_afford(p, &Budget { cost: 5, steel: true, ..Budget::default() })),
+            can_act: Some(|g, p, _| without_cathedral(g) != (0, 0) && g.can_afford(p, &Budget { cost: 5, steel: true, ..Budget::default() })),
             act: Some(|g, p, this| {
                 g.defer(p, Act::Pay { amount: 5, steel: true, titanium: false, then: Then::Go(Step::new(this, MISSION_PAID)) })?;
                 Ok(None)
             }),
             go: Some(st_joseph),
-            points: Some(|g, _, _| g.cathedrals.count_ones() as i16),
+            points: Some(|g, _, _| (g.cathedrals.0.count_ones() + g.cathedrals.1.count_ones()) as i16),
             ..Code::NONE
         },
     ),
@@ -71,7 +71,7 @@ pub const CARDS: &[Entry] = &[
         NEPTUNIAN_POWER_CONSULTANTS,
         Code {
             on_tile_placed: Some(|g, owner, this, by, space| {
-                if g.oceans >> space & 1 == 1 {
+                if has(g.oceans, space) {
                     let priority = if owner == by { Priority::Lose } else { Priority::OpponentTrigger };
                     g.later(owner, priority, Act::Go(Step::new(this, 0)))?;
                 }
@@ -110,7 +110,7 @@ pub const CARDS: &[Entry] = &[
 
 /// A resource here for each city of anybody, at once.
 const ONE_FOR_EACH_CITY: Code =
-    Code { on_tile_placed: Some(|g, owner, this, _, space| if g.cities >> space & 1 == 1 { g.add_to_card(owner, this, 1) } else { Ok(()) }), ..Code::NONE };
+    Code { on_tile_placed: Some(|g, owner, this, _, space| if g.is_city(space) { g.add_to_card(owner, this, 1) } else { Ok(()) }), ..Code::NONE };
 
 /// The option to pay in the two questions below.
 const PAID: u8 = 0;
@@ -123,12 +123,27 @@ const MISSION_PAID: u8 = 0;
 const MISSION_CITY: u8 = 1;
 const MISSION_DONATION: u8 = 2;
 
+/// Cities where a cathedral can be built, on Mars and off Mars.
+fn without_cathedral(g: &Game) -> (Spaces, u8) {
+    let off_mars = (0..OFF_MARS_CITIES).filter(|&place| g.off_mars[place].is_some()).fold(0, |sum, place| sum | 1 << place);
+    (g.cities & !g.cathedrals.0, off_mars & !g.cathedrals.1)
+}
+
 fn st_joseph(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     match step.step {
-        MISSION_PAID => return Question::space(g.cities & !g.cathedrals, Reaction::Go(Step::new(step.card, MISSION_CITY))).map(Some),
+        MISSION_PAID => {
+            let ((spaces, off_mars), reaction) = (without_cathedral(g), Reaction::Go(Step::new(step.card, MISSION_CITY)));
+            if off_mars == 0 {
+                return Question::space(spaces, reaction).map(Some);
+            }
+            return Ok(Some(Question { ask: Ask::Space, spaces, off_mars, reaction, ..Question::NONE }));
+        }
         MISSION_CITY => {
-            g.cathedrals |= 1 << reply.space;
-            let owner = g.seats().find(|&owner| g.owned[owner] >> reply.space & 1 == 1);
+            g.add_cathedral(reply.space).ok_or(Refused::NoSpace)?;
+            let owner = match reply.space.checked_sub(OFF_MARS) {
+                Some(place) => g.off_mars[place as usize].map(|owner| owner as P),
+                None => g.seats().find(|&owner| has(g.owned[owner], reply.space)),
+            };
             if let Some(owner) = owner.filter(|&owner| g.can_pay(owner, DONATION as i16)) {
                 g.ask_later(owner, Priority::Default, donation())?;
             }
@@ -155,7 +170,7 @@ pub(crate) fn ocean_for(g: &Game, p: P, owner: P) -> Result<Question, Refused> {
     Question::space(g.spaces_for(p, Place::Ocean, None), Reaction::OceanFor(owner as u8))
 }
 
-fn own_greeneries(g: &Game, p: P, budget: Option<&Budget>) -> u64 {
+fn own_greeneries(g: &Game, p: P, budget: Option<&Budget>) -> Spaces {
     g.payable(p, g.greeneries & g.owned[p], budget)
 }
 
@@ -163,7 +178,7 @@ const NOMADS_COME: u8 = 0;
 const NOMADS_MOVE: u8 = 1;
 
 /// Free land beside the nomads. The space that costs M€ on Hellas is free for them once all oceans are placed, but not for tiles.
-fn ways_of_nomads(g: &Game, p: P) -> u64 {
+fn ways_of_nomads(g: &Game, p: P) -> Spaces {
     let spaces = g.free_land() & around(g.board(), g.nomads);
     if g.can_add_ocean() { g.payable(p, spaces, None) } else { spaces }
 }

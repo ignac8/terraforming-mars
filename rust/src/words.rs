@@ -86,7 +86,7 @@ impl Game {
         if self.has_promo() {
             add("removed", (self.plants_removed as u8).to_string());
             add("nomads", bits(self.nomads).next().map_or("-".into(), |space| space.to_string()));
-            add("cathedrals", join(bits(self.cathedrals), ","));
+            add("cathedrals", join(bits(self.cathedrals.0).chain(bits(self.cathedrals.1).map(|place| OFF_MARS + place)), ","));
         }
         let owned = self.owned.iter().fold(0, |sum, spaces| sum | spaces);
         let tiles = bits(self.tiles | owned).map(|space| {
@@ -95,7 +95,9 @@ impl Game {
             let owner = self.seats().find(|&p| self.owned[p] >> space & 1 == 1).map_or("-".into(), |p| p.to_string());
             format!("{space}:{tile}:{owner}:{}", or_dash(self.tile_card[space as usize]))
         });
-        add("tiles", join(tiles, ";"));
+        let cities = (0u8..).zip(self.off_mars).zip(crate::data::CITIES_OFF_MARS);
+        let off_mars = cities.filter_map(|((place, owner), card)| Some(format!("{}:{}:{}:{}", OFF_MARS + place, tile::CITY, owner?, card.0)));
+        add("tiles", join(tiles.chain(off_mars), ";"));
         for p in self.seats() {
             let player = &self.players[p];
             let mut add = |name: &str, value: String| {
@@ -157,13 +159,13 @@ impl Game {
             Waiting::Question(place) => {
                 let q = &self.questions[place as usize];
                 let cards = |cards: &CardSet| ids(cards.iter());
-                let players = join(bits(q.players as u64), ",");
+                let players = join(bits(q.players), ",");
                 match q.ask {
                     Ask::Cards => {
                         let kind = if matches!(q.reaction, Reaction::Research(_)) { "buy" } else { "cards" };
                         format!("{kind}[{},{}]{}", q.least, q.most, cards(&q.cards))
                     }
-                    Ask::Space => format!("space {:x}", q.spaces),
+                    Ask::Space => format!("space {}", offered(q)),
                     Ask::Amount => format!("amount[{},{}]", q.least, q.most),
                     Ask::Player => format!("player {players}"),
                     Ask::Pay => format!("pay {},{},{}", q.most, q.steel as u8, q.titanium as u8),
@@ -174,7 +176,7 @@ impl Game {
                             Pick::Pay => format!("pay {},{},{}", q.most, q.steel as u8, q.titanium as u8),
                             Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted => format!("cards[1,1]{}", cards(&q.cards_of(self, choice.pick))),
                             Pick::Player => format!("player {players}"),
-                            Pick::Space => format!("space {:x}", q.spaces),
+                            Pick::Space => format!("space {}", offered(q)),
                         };
                         format!("or({})", join(q.choices().iter().map(choice), "|"))
                     }
@@ -186,7 +188,7 @@ impl Game {
     fn describe_menu(&self, p: P) -> String {
         let menu = self.menu(p);
         let mut parts = vec!["menu".to_string()];
-        let claim = format!("claim={}", join(bits(menu.milestones as u64), ","));
+        let claim = format!("claim={}", join(bits(menu.milestones), ","));
         if menu.milestones != 0 && !self.setup.tournament {
             parts.push(claim.clone());
         }
@@ -208,7 +210,7 @@ impl Game {
             parts.push("end".into());
         }
         if menu.awards != 0 {
-            parts.push(format!("award={}", join(bits(menu.awards as u64), ",")));
+            parts.push(format!("award={}", join(bits(menu.awards), ",")));
         }
         let costs = STANDARD_PROJECTS
             .iter()
@@ -228,6 +230,12 @@ impl Game {
 
 pub(crate) fn numbers<T: std::str::FromStr>(text: &str) -> Vec<T> {
     text.split([' ', ',']).filter_map(|number| number.parse().ok()).collect()
+}
+
+/// The spaces to choose from as one number with a bit for each, `OFF_MARS` and more for the cities there.
+fn offered(q: &Question) -> String {
+    const DIGITS: usize = OFF_MARS as usize / 4;
+    if q.off_mars == 0 { format!("{:x}", q.spaces) } else { format!("{:x}{:0DIGITS$x}", q.off_mars, q.spaces) }
 }
 
 /// Writes an answer.

@@ -151,7 +151,7 @@ impl Game {
 
     /// `card`: the card whose tile it is, where the game remembers it. `bonuses`: whether what is printed on the space is gained.
     pub fn add_tile(&mut self, p: P, space: u8, tile: u8, card: Card, bonuses: bool) -> Done {
-        let bit = 1u64 << space;
+        let bit: Spaces = 1 << space;
         if self.unclaimed(p) & bit == 0 {
             return Err(Refused::NoSpace);
         }
@@ -179,7 +179,7 @@ impl Game {
 
     /// Takes a tile and its owner's marker off the board.
     pub fn remove_tile(&mut self, space: u8) {
-        let kept = !(1u64 << space);
+        let kept = !(1 << space);
         for spaces in [&mut self.tiles, &mut self.oceans, &mut self.cities, &mut self.greeneries].into_iter().chain(&mut self.owned) {
             *spaces &= kept;
         }
@@ -194,6 +194,16 @@ impl Game {
         }
         self.add_stock(p, MONEY, 2 * (self.board().next[space as usize] & self.oceans).count_ones() as i16);
         Ok(())
+    }
+
+    /// `place`: see `data::CITIES_OFF_MARS`.
+    fn add_city_off_mars(&mut self, p: P, place: u8) -> Done {
+        let owner = &mut self.off_mars[place as usize];
+        if owner.is_some() {
+            return Err(Refused::NoSpace);
+        }
+        *owner = Some(p as u8);
+        self.tell_tile_placed(p, OFF_MARS + place)
     }
 
     /// Everybody's cards react to what the player has put on the space. Mars Nomads aren't a tile, so there may be none.
@@ -435,9 +445,8 @@ impl Game {
             }
             self.defer(p, Act::Ocean { on: b.ocean_on, bonuses: true, then: Then::Nothing })?;
         }
-        if let Some(space) = b.city_at {
-            self.add_tile(p, space, tile::CITY, Card::NONE, true)?;
-            self.tile_card[space as usize] = card;
+        if let Some(place) = b.city_at {
+            self.add_city_off_mars(p, place)?;
         }
         if let Some(place) = b.city {
             self.defer(p, Act::City { on: On::Place(place), bonuses: true, then: Then::Nothing })?;
@@ -543,7 +552,7 @@ impl Game {
             Act::Tiles { left, then } => match left.count_ones() {
                 0 => return self.go(p, then, &Reply::NONE),
                 1 => self.place_any(p, left, left, then)?,
-                _ => return Ok(Some(bits(left as u64).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
+                _ => return Ok(Some(bits(left).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
             },
             Act::AddTo { store, count, min, robots } => {
                 let cards = self.cards_or_robots(p, store, min, robots);
@@ -640,10 +649,10 @@ impl Game {
         Ok(None)
     }
 
-    fn spaces_on(&self, p: P, on: On) -> u64 {
+    fn spaces_on(&self, p: P, on: On) -> Spaces {
         match on {
             On::Place(place) => self.spaces_for(p, place, None),
-            On::These([low, high]) => low as u64 | (high as u64) << 32,
+            On::These(words) => words.iter().rev().fold(0, |sum: Spaces, &word| sum << 32 | word as Spaces),
             On::Own(card) => code(card).spaces.map_or(0, |spaces| spaces(self, p, card)),
         }
     }

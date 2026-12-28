@@ -33,10 +33,10 @@ struct Step<'a> {
 
 impl Step<'_> {
     /// Spaces with a tile.
-    fn tiles(&self) -> u64 {
+    fn tiles(&self) -> Spaces {
         let tiles = self.state.split(' ').find_map(|field| field.strip_prefix("tiles=")).unwrap_or("");
         let spaces = tiles.split(';').filter_map(|tile| tile.split(':').next()?.parse::<u32>().ok());
-        spaces.fold(0, |sum, space| sum | 1u64.checked_shl(space).unwrap_or(0))
+        spaces.fold(0, |sum, space| sum | Spaces::checked_shl(1, space).unwrap_or(0))
     }
 }
 
@@ -64,9 +64,9 @@ fn flags(text: &str) -> u8 {
 }
 
 /// The bits of these spaces, `-` for none.
-fn spaces(text: &str) -> Option<u64> {
+fn spaces(text: &str) -> Option<Spaces> {
     let all = text.split(',').filter(|space| !matches!(*space, "" | "-"));
-    all.map(|space| space.parse().ok().filter(|&space: &usize| space < SPACES)).try_fold(0, |sum, space| Some(sum | 1u64 << space?))
+    all.map(|space| space.parse().ok().filter(|&space: &usize| space < SPACES)).try_fold(0, |sum, space| Some(sum | 1 << space?))
 }
 
 /// Cards that the seat has drawn or bought and that wait for a choice or a payment.
@@ -261,10 +261,14 @@ impl<'a> Told<'a> {
         if g.has_promo() {
             g.plants_removed = field("removed")? == "1";
             g.nomads = spaces(field("nomads")?).ok_or("no space of nomads")?;
-            g.cathedrals = spaces(field("cathedrals")?).ok_or("no spaces of cathedrals")?;
         }
         for tile in field("tiles")?.split(';').filter(|tile| !tile.is_empty()) {
             g.read_tile(tile).ok_or(format!("no tile: {tile}"))?;
+        }
+        if g.has_promo() {
+            for city in numbers::<u8>(field("cathedrals")?) {
+                g.add_cathedral(city).ok_or("no city for a cathedral")?;
+            }
         }
         // Whom others wait for
         match g.phase {
@@ -387,8 +391,16 @@ impl Game {
     /// `SPACE:TILE:OWNER:CARD`, each but the first `-` if there is none.
     fn read_tile(&mut self, text: &str) -> Option<()> {
         let mut parts = text.split(':');
-        let space: u8 = parts.next()?.parse().ok().filter(|&space| (space as usize) < SPACES)?;
-        let bit = 1u64 << space;
+        let space: u8 = parts.next()?.parse().ok()?;
+        if let Some(place) = space.checked_sub(OFF_MARS) {
+            let owner = parts.nth(1)?.parse().ok().filter(|&owner: &u8| (owner as usize) < self.count())?;
+            *self.off_mars.get_mut(place as usize)? = Some(owner);
+            return Some(());
+        }
+        if space as usize >= SPACES {
+            return None;
+        }
+        let bit: Spaces = 1 << space;
         let tile = parts.next()?;
         if tile != "-" {
             self.tiles |= bit;
@@ -516,7 +528,7 @@ impl Game {
     /// Lets others answer something, until this player is asked again. What the site tells next has their real answers.
     ///
     /// `tiles`: the spaces with a tile there. Where another player has put one can decide what is asked next.
-    fn skip_others(&mut self, p: P, tiles: u64) -> Result<(), String> {
+    fn skip_others(&mut self, p: P, tiles: Spaces) -> Result<(), String> {
         let mut rng = Rng::Mulberry(0);
         while self.phase != Phase::Research && self.waiting[p] == Waiting::No {
             let Some(other) = self.others(p).find(|&other| matches!(self.waiting[other], Waiting::Question(_))) else { break };

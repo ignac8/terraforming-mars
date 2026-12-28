@@ -11,7 +11,7 @@ pub const CARDS: &[Entry] = &[
         ARCTIC_ALGAE,
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
-                if g.oceans >> space & 1 == 1 {
+                if has(g.oceans, space) {
                     g.later(owner, trigger(owner, by), Act::Stock { unit: PLANTS as u8, count: 2 })?;
                 }
                 Ok(())
@@ -24,7 +24,7 @@ pub const CARDS: &[Entry] = &[
         HERBIVORES,
         Code {
             on_tile_placed: Some(|g, owner, this, by, space| {
-                if owner == by && g.greeneries >> space & 1 == 1 {
+                if owner == by && has(g.greeneries, space) {
                     g.later(owner, Priority::Gain, Act::AddHere { card: this, count: 1 })?;
                 }
                 Ok(())
@@ -37,7 +37,7 @@ pub const CARDS: &[Entry] = &[
         ROVER_CONSTRUCTION,
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
-                if g.cities >> space & 1 == 1 {
+                if g.is_city(space) {
                     g.later(owner, trigger(owner, by), Act::Stock { unit: MONEY as u8, count: 2 })?;
                 }
                 Ok(())
@@ -50,8 +50,8 @@ pub const CARDS: &[Entry] = &[
         MINING_GUILD,
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
-                let bonus = &g.board().bonus[space as usize];
-                if owner == by && g.tiles >> space & 1 == 1 && (bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0) {
+                let has_metal = g.board().bonus.get(space as usize).is_some_and(|bonus| bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0);
+                if owner == by && has(g.tiles, space) && has_metal {
                     g.defer(owner, Act::Production { unit: STEEL as u8, count: 1, then: Then::Nothing })?;
                 }
                 Ok(())
@@ -74,7 +74,7 @@ pub const CARDS: &[Entry] = &[
                 Ok(None)
             }),
             on_tile_placed: Some(|g, owner, _, by, space| {
-                if g.cities >> space & 1 == 1 {
+                if g.is_city(space) {
                     g.later(owner, trigger(owner, by), Act::Production { unit: MONEY as u8, count: 1, then: Then::Nothing })?;
                 }
                 Ok(())
@@ -154,17 +154,17 @@ fn trigger(owner: P, by: P) -> Priority {
 }
 
 /// Land for the player's tile next to one of `of`.
-fn beside(g: &Game, p: P, of: u64, budget: Option<&Budget>) -> u64 {
+fn beside(g: &Game, p: P, of: Spaces, budget: Option<&Budget>) -> Spaces {
     g.land_for(p, budget) & around(g.board(), of)
 }
 
-fn beside_two_cities(g: &Game, p: P, budget: Option<&Budget>) -> u64 {
+fn beside_two_cities(g: &Game, p: P, budget: Option<&Budget>) -> Spaces {
     let two = |&space: &u8| (g.board().next[space as usize] & g.cities).count_ones() >= 2;
     bits(g.land_for(p, budget)).filter(two).fold(0, |sum, space| sum | 1 << space)
 }
 
 /// A city on one of `spaces`, as they are now, and then step 0 of the card. Without any space the step comes all the same.
-fn city_then_step(g: &mut Game, p: P, this: Card, spaces: u64) -> Asks {
+fn city_then_step(g: &mut Game, p: P, this: Card, spaces: Spaces) -> Asks {
     g.defer(p, Act::City { on: On::these(spaces), bonuses: true, then: Then::Go(Step::new(this, 0)) })?;
     Ok(None)
 }

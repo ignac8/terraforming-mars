@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use crate::data::{CORPORATIONS, EXPANSIONS, PROJECTS, ROWS, TOURNAMENT_CORPORATIONS, USUAL, USUAL_PROJECTS};
+use crate::data::{CITIES_OFF_MARS, CORPORATIONS, EXPANSIONS, PROJECTS, ROWS, TOURNAMENT_CORPORATIONS, USUAL, USUAL_PROJECTS};
 
 /// Whether this program plays games with expansions.
 ///
@@ -24,6 +24,8 @@ pub const TOURNAMENT: usize = count(&TOURNAMENT_CORPORATIONS);
 pub const SETS: usize = if HAS_EXPANSIONS { 1 << EXPANSIONS.len() } else { 1 };
 /// Words of a `CardSet`.
 pub const WORDS: usize = NUMBERS.div_ceil(64);
+/// Cities off Mars, see `data::CITIES_OFF_MARS`. The first two are of the base game.
+pub const OFF_MARS_CITIES: usize = if HAS_EXPANSIONS { CITIES_OFF_MARS.len() } else { 2 };
 pub const JOBS: usize = 40;
 /// One for each player and two that wait among the jobs.
 pub const QUESTIONS: usize = PLAYERS + 2;

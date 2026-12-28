@@ -325,7 +325,7 @@ impl<'a> View<'a> {
     }
 
     /// The best of these places for a tile of this kind and what it is worth.
-    pub fn choose(&self, spaces: u64, kind: TileKind) -> Option<(u8, f64)> {
+    pub fn choose(&self, spaces: Spaces, kind: TileKind) -> Option<(u8, f64)> {
         // The best five, those with the lower number first if they are equal
         let mut best = [(0, 0.0); 5];
         let mut count = 0;
@@ -408,8 +408,8 @@ pub struct Places<'v, 'a> {
     /// What each kind of bonus is worth, by its number.
     gives: [f64; 6],
     /// Land without a tile, and that where a city could be.
-    free: u64,
-    free_for_city: u64,
+    free: Spaces,
+    free_for_city: Spaces,
     /// How much of the usual time is left for neighbours to come, at most 1.
     time: f64,
 }
@@ -437,7 +437,7 @@ impl<'v, 'a> Places<'v, 'a> {
         let mut value = bonuses.iter().fold(0.0, |sum, &given| sum + self.gives[given as usize]);
         let near = board.next[space as usize];
         let (built, mine) = (near & g.tiles, g.owned[view.p]);
-        let count = |spaces: u64| spaces.count_ones() as f64;
+        let count = |spaces: Spaces| spaces.count_ones() as f64;
         let own_cities = count(built & g.cities & mine);
         let other_cities = count(built & g.cities & !mine);
         let greeneries = count(built & g.greeneries);
