@@ -42,9 +42,17 @@ export type WholeGameSummary = {
 };
 
 export type WholeGameReply =
-  /** `thinking`: with what is known so far. */
-  | {status: 'done' | 'thinking', summary: WholeGameSummary}
-  | Extract<MoveAnalysisReply, {status: 'busy' | 'cannot'}>;
+  /** `thinking`: with what is known so far. `partial`: the same, but nobody goes on with the other moves. */
+  | {status: 'done' | 'thinking' | 'partial', summary: WholeGameSummary}
+  /** The summary has what is known already. */
+  | {status: 'busy', reason: string, summary: WholeGameSummary}
+  | Extract<MoveAnalysisReply, {status: 'cannot'}>;
 
 /** Whether the moves of a game can be analysed at all, and whose: those of `movers`. `off`: this server doesn't do it. */
 export type MoveAnalysisOffer = {status: 'ready', movers: ReadonlyArray<Color>} | {status: 'cannot', reason: string | Message} | {status: 'off'};
+
+/** What is known about all moves of the player of this color. */
+export type KnownMoves = {color: Color, reply: WholeGameReply};
+
+/** The offer, with what is known already about the moves of `movers`. Players without any known move are left out. */
+export type OpenedAnalysis = MoveAnalysisOffer & {known?: ReadonlyArray<KnownMoves>};

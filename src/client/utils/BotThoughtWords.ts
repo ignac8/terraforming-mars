@@ -157,9 +157,10 @@ export class BotThoughtWords {
       say('About equal. The computer player leaned towards this, but cannot tell which move is better: ${0}.', [other]);
   }
 
-  /** How far the computer player has come with the moves of a game. */
-  public progress({seen, moves}: WholeGameSummary): string {
-    return say('Looked at ${0} of ${1} moves. This takes many minutes and goes on when you leave the page.', [String(seen), String(moves)]);
+  /** How far the computer player has come with the moves of a game. `isRunning`: it goes on with the others. */
+  public progress({seen, moves}: WholeGameSummary, isRunning: boolean): string {
+    const text = isRunning ? 'Looked at ${0} of ${1} moves. This takes many minutes and goes on when you leave the page.' : 'Looked at ${0} of ${1} moves.';
+    return say(text, [String(seen), String(moves)]);
   }
 
   public verdicts({verdicts, unread}: WholeGameSummary): string {

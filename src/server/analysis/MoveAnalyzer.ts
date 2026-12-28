@@ -1,6 +1,6 @@
 import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {BotThought} from '@/common/bot/BotThought';
-import {MoveAnalysis, MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest, WholeGameReply} from '@/common/bot/MoveAnalysis';
+import {KnownMoves, MoveAnalysis, MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest, OpenedAnalysis, WholeGameReply} from '@/common/bot/MoveAnalysis';
 import {whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 import {Message} from '@/common/logs/Message';
 import {Phase} from '@/common/Phase';
@@ -91,6 +91,23 @@ export class MoveAnalyzer {
       {status: 'ready', movers: game.players.filter((player) => !player.isBot).map(({color}) => color)};
   }
 
+  /** The offer for a game, with what is known already. Starts nothing. */
+  public async open(game: IGame): Promise<OpenedAnalysis> {
+    const offer = await this.offer(game);
+    if (offer.status !== 'ready') {
+      return offer;
+    }
+    const known: Array<KnownMoves> = [];
+    for (const color of offer.movers) {
+      const wholeGame = this.running(game, color) ?? await MoveAnalyzer.stored(game, color);
+      const summary = wholeGame.summary();
+      if (summary.seen > 0 || wholeGame.asker !== undefined) {
+        known.push({color, reply: {status: wholeGame.next === undefined ? 'done' : wholeGame.asker === undefined ? 'partial' : 'thinking', summary}});
+      }
+    }
+    return {...offer, known};
+  }
+
   /**
    * What came out for the answers to this move, or that it isn't ready yet. The first one who asks starts it.
    *
@@ -154,10 +171,8 @@ export class MoveAnalyzer {
       }
       return ended.reply;
     }
-    const wholeGame = new WholeGame(game, color, await SeatWalk.saveIds(game, color), asker);
-    const stored = await Database.getInstance().getMoveAnalyses(game.id).catch(() => []);
-    stored.filter((one) => one.color === color).forEach(({saveId, analyses}) => wholeGame.add(saveId, analyses));
-    const running = this.wholeGames.find((one) => one.game === game && one.color === color);
+    const wholeGame = await MoveAnalyzer.stored(game, color, asker);
+    const running = this.running(game, color);
     if (running !== undefined) {
       return {status: 'thinking', summary: running.summary()};
     }
@@ -165,11 +180,22 @@ export class MoveAnalyzer {
       return {status: 'done', summary: wholeGame.summary()};
     }
     if (this.wholeGames.length >= MOST_WHOLE_GAMES || this.wholeGames.some((one) => one.asker === asker)) {
-      return {status: 'busy', reason: 'The computer player is still going through another game. Try again later.'};
+      return {status: 'busy', reason: 'The computer player is still going through another game. Try again later.', summary: wholeGame.summary()};
     }
     this.wholeGames.push(wholeGame);
     void this.work();
     return {status: 'thinking', summary: wholeGame.summary()};
+  }
+
+  private running(game: IGame, color: Color): WholeGame | undefined {
+    return this.wholeGames.find((one) => one.game === game && one.color === color);
+  }
+
+  private static async stored(game: IGame, color: Color, asker?: ParticipantId): Promise<WholeGame> {
+    const wholeGame = new WholeGame(game, color, await SeatWalk.saveIds(game, color), asker);
+    const stored = await Database.getInstance().getMoveAnalyses(game.id).catch(() => []);
+    stored.filter((one) => one.color === color).forEach(({saveId, analyses}) => wholeGame.add(saveId, analyses));
+    return wholeGame;
   }
 
   /** Resolves when nothing is left to do. */
@@ -252,7 +278,7 @@ export class MoveAnalyzer {
       this.replies.set(job.key, reply);
       if (reply.status === 'done') {
         await MoveAnalyzer.store(job.game, {gameId: job.game.id, ...job.request, analyses: reply.analyses});
-        this.wholeGames.find(({game, color}) => game === job.game && color === job.request.color)?.add(job.request.saveId, reply.analyses);
+        this.running(job.game, job.request.color)?.add(job.request.saveId, reply.analyses);
       }
       this.jobs.shift();
     }
@@ -280,7 +306,11 @@ export class MoveAnalyzer {
     const {game, color} = wholeGame;
     const reply = await this.analyse(game, {saveId, color});
     if (reply.status === 'busy') {
-      return reply;
+      return {
+        status: 'busy',
+        reason: 'The computer player had to stop, because games that are being played need all the time. What it has done is kept, and asking again goes on from there.',
+        summary: wholeGame.summary(),
+      };
     }
     const analyses = reply.status === 'done' ? reply.analyses : [];
     wholeGame.add(saveId, analyses);

@@ -54,7 +54,7 @@ describe('ApiMoveAnalysis', () => {
 
   it('offers the moves of people in a finished game', async () => {
     const offer = JSON.parse((await request(game.spectatorId)).content);
-    expect(offer).deep.eq({status: 'ready', movers: game.players.map(({color}) => color)});
+    expect(offer).deep.eq({status: 'ready', movers: game.players.map(({color}) => color), known: []});
   });
 
   it('tells about a whole game', async () => {

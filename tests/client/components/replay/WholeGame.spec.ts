@@ -62,6 +62,33 @@ describe('WholeGame', () => {
     expect(analyses.get(7, 'red')).deep.eq({status: 'done', analyses: [better]});
   });
 
+  it('shows what is known when the page is opened, and asks for nothing until somebody wants the rest', async () => {
+    const offer = {status: 'ready', movers: ['red', 'blue'], known: [{color: 'red', reply: {status: 'partial', summary}}]};
+    vi.stubGlobal('fetch', async (_url: string, init?: {body: string}) => {
+      bodies.push(init?.body);
+      return new Response(JSON.stringify(offer));
+    });
+    const analyses = new MoveAnalyses('p-viewer');
+    await analyses.offer();
+    expect(analyses.knowsWholeGame).is.true;
+    const wrapper = mountWhole(undefined, analyses);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(bodies).deep.eq([undefined]);
+    expect(wrapper.text()).includes('Looked at 4 of 9 moves.').and.does.not.include('takes many minutes');
+    expect(wrapper.find('li').text()).includes('Move 2');
+    expect(wrapper.find('.move-analysis-ask').text()).includes('Go on with the other moves');
+  });
+
+  it('keeps showing what is done when the computer player had to stop', async () => {
+    replies = [{status: 'thinking', summary}, {status: 'busy', reason: 'It is kept.', summary}];
+    const wrapper = mountWhole();
+    await press(wrapper);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(wrapper.text()).includes('It is kept.').and.includes('Move 2');
+    expect(wrapper.find('.move-analysis-ask').text()).includes('Go on with the other moves');
+  });
+
   it('tells no percentage points where nobody has measured what they mean', async () => {
     replies = [{status: 'done', summary}];
     const wrapper = mountWhole(['red', 'blue', 'green']);
@@ -84,7 +111,7 @@ describe('WholeGame', () => {
   });
 
   it('can be asked again when the computer player was busy, and after an error', async () => {
-    replies = [{status: 'busy', reason: 'Try again later.'}];
+    replies = [{status: 'busy', reason: 'Try again later.', summary: {...summary, seen: 0}}];
     const wrapper = mountWhole();
     await press(wrapper);
     expect(wrapper.text()).includes('Try again later.');

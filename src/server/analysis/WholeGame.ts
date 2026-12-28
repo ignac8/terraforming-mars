@@ -11,12 +11,12 @@ const BAD_LUCK = 2;
 export class WholeGame {
   private readonly found = new Map<number, ReadonlyArray<MoveAnalysis>>();
 
-  /** `saveIds`: the saves from which the player made a move. `asker`: who wants to know. */
+  /** `saveIds`: the saves from which the player made a move. `asker`: who wants to know the rest. */
   constructor(
     public readonly game: IGame,
     public readonly color: Color,
     private readonly saveIds: ReadonlyArray<number>,
-    public readonly asker: ParticipantId) {}
+    public readonly asker?: ParticipantId) {}
 
   /** The save of the first move that nothing is known about. */
   public get next(): number | undefined {

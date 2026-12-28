@@ -355,6 +355,30 @@ describe('MoveAnalyzer', () => {
       expect(bot.thoughts).has.length(length);
     }).timeout(20_000);
 
+    it('tells what is known when a replay is opened, and starts nothing', async () => {
+      const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+      const analyzer = newAnalyzer(bot);
+      expect(await analyzer.open(game)).deep.include({status: 'ready', known: []});
+      const [first, second] = [...own()];
+      await db.saveMoveAnalysis({gameId: game.id, saveId: first, color: color(), analyses: [], whole: true});
+      const partial = await analyzer.open(game);
+      expect(partial.known).has.length(1);
+      expect(partial.known?.[0]).deep.include({color: color()}).and.has.nested.property('reply.status', 'partial');
+      expect(partial.known?.[0]).has.nested.property('reply.summary.seen', 1);
+      expect(bot.thoughts).is.empty;
+
+      bot.next = () => new Promise((_, reject) => bot.onStop = () => reject(new Error('stopped')));
+      await analyzer.askWholeGame(game, color(), 'p-one');
+      expect((await analyzer.open(game)).known).has.nested.property('[0].reply.status', 'thinking');
+      analyzer.resetForTesting();
+      bot.onStop();
+
+      for (const saveId of [second, ...own()]) {
+        await db.saveMoveAnalysis({gameId: game.id, saveId, color: color(), analyses: [], whole: true});
+      }
+      expect((await newAnalyzer(bot).open(game)).known).has.nested.property('[0].reply.status', 'done');
+    });
+
     it('goes on where it was after a restart', async () => {
       const bot = new FakeBot(quick, ...PASS_IS_BETTER);
       const known = [...own()].slice(1);
@@ -410,6 +434,7 @@ describe('MoveAnalyzer', () => {
       statuses.push(await analyzer.askWholeGame(game, color(), 'p-one'), await analyzer.askWholeGame(game, color(), 'p-one'));
       Reflect.deleteProperty(botRunner, 'isThinking');
       expect(statuses.map(({status}) => status)).deep.eq(['thinking', 'busy', 'busy', 'thinking']);
+      expect(statuses[2]).has.property('reason').that.includes('is kept').and.not.eq(statuses[1].status === 'busy' && statuses[1].reason);
       await analyzer.whenDone();
     }).timeout(20_000);
 

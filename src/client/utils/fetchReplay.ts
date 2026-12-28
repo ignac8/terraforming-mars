@@ -1,5 +1,5 @@
 import {paths} from '@/common/app/paths';
-import {MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest, WholeGameReply, WholeGameRequest} from '@/common/bot/MoveAnalysis';
+import {MoveAnalysisReply, MoveAnalysisRequest, OpenedAnalysis, WholeGameReply, WholeGameRequest} from '@/common/bot/MoveAnalysis';
 import {Color} from '@/common/Color';
 import {PlayerViewModel} from '@/common/models/PlayerModel';
 import {MoveMarkRequest} from '@/common/replay/MoveMark';
@@ -125,8 +125,8 @@ export function postMoveMark(id: ParticipantId, request: MoveMarkRequest, passwo
   return postJson(paths.API_REPLAY_MARK, id, request, passwordFragment);
 }
 
-/** Whether the server can tell what the computer player would have done in this finished game. `passwordFragment` is as for `fetchReplayMoves`. */
-export async function fetchAnalysisOffer(id: ParticipantId, passwordFragment?: string): Promise<MoveAnalysisOffer> {
+/** Whether the server can tell what the computer player would have done in this finished game, and what is known already. `passwordFragment` is as for `fetchReplayMoves`. */
+export async function fetchAnalysisOffer(id: ParticipantId, passwordFragment?: string): Promise<OpenedAnalysis> {
   return readJson(await fetch(`${paths.API_MOVE_ANALYSIS}?id=${id}${judgeCredentials(id, passwordFragment)}`));
 }
 
