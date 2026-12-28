@@ -476,7 +476,7 @@ export class BotWords {
   }
 
   private static space(number: number): InputResponse {
-    return {type: 'space', spaceId: String(number + 1).padStart(2, '0') as SpaceId};
+    return {type: 'space', spaceId: OFF_MARS[number - FIRST_OFF_MARS] ?? String(number + 1).padStart(2, '0') as SpaceId};
   }
 
   private static payment([megacredits, steel, titanium, heat, plants]: ReadonlyArray<number>): Payment {

@@ -430,7 +430,7 @@ pub mod bonus {
     pub const OCEAN: usize = 5;
 }
 
-/// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces: nobody ever chooses one, and
+/// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces: the game never offers one, and
 /// they have no neighbours.
 pub const OFF_MARS: u8 = 200;
 
