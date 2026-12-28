@@ -11,7 +11,7 @@ pub struct Extra {
 }
 
 /// By the rows of `data::DEFS`.
-pub static EXTRAS: [Extra; 301] = [
+pub static EXTRAS: [Extra; 377] = [
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology
     Extra { tags: &[6], play: &[], action: &[] }, // Adapted Lichen
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems
@@ -220,6 +220,72 @@ pub static EXTRAS: [Extra; 301] = [
     Extra { tags: &[5, 1], play: &[], action: &[] }, // Vesta Shipyard
     Extra { tags: &[2, 7], play: &[], action: &[] }, // Viral Enhancers
     Extra { tags: &[7], play: &[], action: &[] }, // Virus
+    Extra { tags: &[0], play: &[], action: &[] }, // SF Memorial
+    Extra { tags: &[0], play: &[], action: &[] }, // House Printing
+    Extra { tags: &[1, 4], play: &[], action: &[] }, // Space Hotels
+    Extra { tags: &[2], play: &[], action: &[] }, // Martian Survey
+    Extra { tags: &[10], play: &[], action: &[] }, // Research Coordination
+    Extra { tags: &[0, 9], play: &[], action: &[] }, // Lava Tube Settlement
+    Extra { tags: &[7], play: &[], action: &[] }, // Psychrophiles
+    Extra { tags: &[4], play: &[], action: &[] }, // Allied Bank
+    Extra { tags: &[6], play: &[], action: &[] }, // Biosphere Support
+    Extra { tags: &[3], play: &[], action: &[] }, // Aquifer Turbines
+    Extra { tags: &[0], play: &[], action: &[] }, // Mohole Excavation
+    Extra { tags: &[0, 9], play: &[], action: &[] }, // Early Settlement
+    Extra { tags: &[7], play: &[], action: &[] }, // Biofuels
+    Extra { tags: &[3], play: &[], action: &[] }, // Power Generation
+    Extra { tags: &[0, 9], play: &[], action: &[] }, // Self-Sufficient Settlement
+    Extra { tags: &[0], play: &[], action: &[] }, // Mining Operations
+    Extra { tags: &[4], play: &[], action: &[] }, // UNMI Contractor
+    Extra { tags: &[6, 0], play: &[], action: &[] }, // Dome Farming
+    Extra { tags: &[4], play: &[], action: &[] }, // Business Empire
+    Extra { tags: &[], play: &[], action: &[] }, // Donation
+    Extra { tags: &[], play: &[], action: &[] }, // Nitrogen Shipment
+    Extra { tags: &[0], play: &[], action: &[] }, // Smelting Plant
+    Extra { tags: &[3], play: &[], action: &[] }, // Supplier
+    Extra { tags: &[], play: &[], action: &[] }, // Supply Drop
+    Extra { tags: &[], play: &[], action: &[] }, // Great Aquifer
+    Extra { tags: &[2], play: &[], action: &[] }, // Biolab
+    Extra { tags: &[0], play: &[], action: &[] }, // Martian Industries
+    Extra { tags: &[5, 2], play: &[], action: &[] }, // Io Research Outpost
+    Extra { tags: &[0], play: &[], action: &[] }, // Polar Industries
+    Extra { tags: &[], play: &[], action: &[] }, // Society Support
+    Extra { tags: &[5], play: &[], action: &[] }, // Galilean Mining
+    Extra { tags: &[], play: &[], action: &[] }, // Huge Asteroid
+    Extra { tags: &[], play: &[], action: &[] }, // Metals Company
+    Extra { tags: &[], play: &[], action: &[] }, // Loan
+    Extra { tags: &[0], play: &[], action: &[] }, // Mohole
+    Extra { tags: &[], play: &[], action: &[] }, // Metal-Rich Asteroid
+    Extra { tags: &[1], play: &[], action: &[] }, // Orbital Construction Yard
+    Extra { tags: &[], play: &[], action: &[] }, // Acquired Space Agency
+    Extra { tags: &[10], play: &[], action: &[] }, // Research Network
+    Extra { tags: &[], play: &[], action: &[] }, // Eccentric Sponsor
+    Extra { tags: &[6, 7], play: &[], action: &[] }, // Ecology Experts
+    Extra { tags: &[6], play: &[], action: &[] }, // Experimental Forest
+    Extra { tags: &[10], play: &[], action: &[(8, 1.0), (9, 1.0)] }, // Applied Science
+    Extra { tags: &[4], play: &[], action: &[] }, // Board of Directors
+    Extra { tags: &[1], play: &[], action: &[] }, // Floating Trade Hub
+    Extra { tags: &[], play: &[], action: &[] }, // Focused Organization
+    Extra { tags: &[0], play: &[], action: &[] }, // Industrial Complex
+    Extra { tags: &[1], play: &[], action: &[] }, // Main Belt Asteroids
+    Extra { tags: &[10], play: &[], action: &[] }, // Nobel Prize
+    Extra { tags: &[], play: &[], action: &[] }, // Preservation Program
+    Extra { tags: &[9, 6], play: &[], action: &[] }, // Project Eden
+    Extra { tags: &[], play: &[], action: &[] }, // Recession
+    Extra { tags: &[7], play: &[], action: &[] }, // Soil Bacteria
+    Extra { tags: &[1], play: &[], action: &[] }, // Space Lanes
+    Extra { tags: &[0], play: &[], action: &[] }, // Suitable Infrastructure
+    Extra { tags: &[4], play: &[], action: &[] }, // Terraforming Deal
+    Extra { tags: &[4], play: &[], action: &[] }, // World Government Advisor
+    Extra { tags: &[], play: &[], action: &[] }, // New Partner
+    Extra { tags: &[], play: &[], action: &[] }, // Merger
+    Extra { tags: &[2], play: &[], action: &[] }, // Corporate Archives
+    Extra { tags: &[], play: &[], action: &[] }, // Double Down
+    Extra { tags: &[], play: &[], action: &[] }, // Head Start
+    Extra { tags: &[7, 6], play: &[], action: &[] }, // Anti-desertification Techniques
+    Extra { tags: &[], play: &[], action: &[] }, // Established Methods
+    Extra { tags: &[6], play: &[], action: &[] }, // Albedo Plants
+    Extra { tags: &[0, 9], play: &[], action: &[] }, // Boom Town
     Extra { tags: &[], play: &[], action: &[] }, // CrediCor
     Extra { tags: &[6], play: &[], action: &[] }, // Ecoline
     Extra { tags: &[1], play: &[], action: &[] }, // Helion
@@ -232,6 +298,16 @@ pub static EXTRAS: [Extra; 301] = [
     Extra { tags: &[4], play: &[], action: &[] }, // United Nations Mars Initiative
     Extra { tags: &[5], play: &[], action: &[] }, // Saturn Systems
     Extra { tags: &[4], play: &[], action: &[] }, // Teractor
+    Extra { tags: &[0], play: &[], action: &[] }, // Cheung Shing MARS
+    Extra { tags: &[1, 4], play: &[], action: &[] }, // Point Luna
+    Extra { tags: &[], play: &[], action: &[] }, // Robinson Industries
+    Extra { tags: &[4], play: &[], action: &[] }, // Valley Trust
+    Extra { tags: &[4], play: &[], action: &[] }, // Vitor
+    Extra { tags: &[3, 6, 0], play: &[], action: &[] }, // Nirgal Enterprises
+    Extra { tags: &[1], play: &[], action: &[] }, // Palladin Shipping
+    Extra { tags: &[], play: &[], action: &[] }, // Sagitta Frontier Services
+    Extra { tags: &[7, 6], play: &[], action: &[] }, // EcoTec
+    Extra { tags: &[9, 4], play: &[], action: &[] }, // Spire
     Extra { tags: &[0, 2], play: &[], action: &[] }, // Inventrix:tournament
     Extra { tags: &[6, 0], play: &[], action: &[] }, // Sagitta Frontier Services:tournament
     Extra { tags: &[1], play: &[], action: &[] }, // PhoboLog:tournament
@@ -247,7 +323,7 @@ pub static EXTRAS: [Extra; 301] = [
     Extra { tags: &[10, 1], play: &[], action: &[] }, // Palladin Shipping:tournament
     Extra { tags: &[0, 7, 6], play: &[], action: &[] }, // EcoTec:tournament
     Extra { tags: &[9, 6, 4], play: &[], action: &[] }, // United Nations Mars Initiative:tournament
-    Extra { tags: &[3, 0], play: &[], action: &[(8, 1.0), (9, 1.0), (10, 1.0), (11, 1.0), (12, 1.0), (13, 1.0)] }, // Utopia Invest:tournament
+    Extra { tags: &[3, 0], play: &[], action: &[(10, 1.0), (11, 1.0), (12, 1.0), (13, 1.0), (14, 1.0), (15, 1.0)] }, // Utopia Invest:tournament
     Extra { tags: &[], play: &[], action: &[] }, // Micro-Mills:rebalanced
     Extra { tags: &[0], play: &[], action: &[] }, // Carbonate Processing:rebalanced
     Extra { tags: &[1], play: &[], action: &[] }, // Soletta:rebalanced

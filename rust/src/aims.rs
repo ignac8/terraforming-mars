@@ -249,7 +249,7 @@ impl Game {
     /// What a question about a payment asks for.
     pub fn bill(&self, q: &Question) -> Budget {
         let keeps = matches!(q.reaction, Reaction::Pay(Then::Milestone(place)) if self.goals().milestones[place as usize] == Milestone::Merchant);
-        Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, reserved: [if keeps { MERCHANT } else { 0 }; 6] }
+        Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, reserved: [if keeps { MERCHANT } else { 0 }; 6], ..Budget::default() }
     }
 
     /// Tiles that are no oceans, greeneries or plain cities.

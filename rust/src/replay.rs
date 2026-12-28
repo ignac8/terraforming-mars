@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
-use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, PROJECTS, STANDARD_PROJECTS};
+use crate::data::{BOARDS, DEFS, PRINTED_CORPORATIONS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
@@ -23,7 +23,7 @@ pub fn follow(recording: &str) -> Result<String, String> {
     let mut reader = Reader::new();
     for line in recording.lines() {
         if let Err(what) = reader.line(line) {
-            let name = |card: u8| DEFS.get(card as usize).map_or("", |def| def.name);
+            let name = |card: u16| DEFS.get(card as usize).map_or("", |def| def.name);
             let words: Vec<&str> = reader.last.split(' ').collect();
             let card = if let [_, _, "play" | "action", id, ..] = words[..] { id.parse().map_or("", name) } else { "" };
             return Err(format!("after answer {} ({} {card}): {what}", reader.answers, reader.last));
@@ -86,6 +86,16 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
             g.deck.copy_within(at + 1..g.deck_end as usize, at);
             g.deck_end -= 1;
             g.put(Zone::Hand, p, card);
+        }
+        "prelude" => {
+            let card = Card(n[1] as u16);
+            g.stack_small(p, card, &[card]);
+            g.draw_prelude()?;
+            g.put(Zone::Preludes, p, card);
+            if !g.has_head_start(p) {
+                g.phase = Phase::Preludes;
+                (g.waiting[p], g.cont[p]) = (Waiting::Prelude, Cont::PreludeDone(p as u8));
+            }
         }
         "drop" => {
             g.deck_start += n[0] as u16;
@@ -226,6 +236,8 @@ impl Reader {
                 let real = told.sight(g, &memory);
                 if !secret
                     && (sight.hands, sight.drafted, sight.packs, sight.deck, sight.hidden) != (real.hands, real.drafted, real.packs, real.deck, real.hidden)
+                    || (sight.preludes, sight.prelude_deck, sight.hidden_preludes, sight.corporation_deck)
+                        != (real.preludes, real.prelude_deck, real.hidden_preludes, real.corporation_deck)
                 {
                     let apart = |a: CardSet, b: CardSet| a.iter().filter(|&card| !b.has(card)).collect::<Vec<_>>();
                     return Err(format!(
@@ -350,7 +362,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         if !real.table(q).eq(ours.table(q)) || real.table(q).any(|card| real.stored(q, card) != ours.stored(q, card)) {
             return Some(format!("table of {q}"));
         }
-        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Preludes] {
             if q == p && !real.cards(zone, q).eq(ours.cards(zone, q)) || !secret && real.len(zone, q) != ours.len(zone, q) {
                 return Some(format!("{zone:?} of {q}"));
             }
@@ -369,7 +381,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
     }
     let jobs = |g: &Game| {
-        let mine = g.jobs[..g.jobs_count as usize].iter().filter(|job| job.player as P == p || g.phase == Phase::Action).copied();
+        let mine = g.jobs[..g.jobs_count as usize].iter().filter(|job| job.player as P == p || g.is_turn()).copied();
         mine.map(|job| if let Act::Ask(place) = job.act { (Job { act: Act::Ask(0), ..job }, Some(g.questions[place as usize])) } else { (job, None) })
             .collect::<Vec<_>>()
     };
@@ -398,14 +410,30 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         Answer::Sell(_) => see("sold cards".into()),
         Answer::EndTurn => see("ended a turn".into()),
         Answer::Pass => see("passed".into()),
-        Answer::FirstAction => see(format!("first action: {}", name(before.players[p].corporation))),
+        Answer::FirstAction(which) => see(format!("first action: {}", name(before.players[p].first_actions[which as usize]))),
         Answer::NoGreenery => see("no final greenery".into()),
         _ => match (before.waiting[p], answer) {
             (Waiting::Draft, _) => see("drafted".into()),
             (Waiting::DraftAgain, _) => see("drafted again".into()),
+            (Waiting::Prelude, Answer::Cards(cards)) => {
+                let card = cards.first().unwrap_or(Card::NONE);
+                see(format!("{}: {}", if before.can_play_prelude(p, card) { "played" } else { "fizzled" }, name(card)));
+            }
             (Waiting::FinalGreenery, _) => see("final greenery".into()),
             (Waiting::Question(place), _) => {
                 let q = &before.questions[place as usize];
+                if let (Reaction::Prelude(_, again), Answer::Cards(cards)) = (q.reaction, answer) {
+                    let card = cards.first().unwrap_or(Card::NONE);
+                    let how = match (before.can_play_prelude(p, card), again) {
+                        (false, _) => "fizzled",
+                        (true, true) => "played again",
+                        (true, false) => "played",
+                    };
+                    return see(format!("{how}: {}", name(card)));
+                }
+                if let (Reaction::Merge(_), Answer::Cards(cards)) = (q.reaction, answer) {
+                    return see(format!("merged: {}", name(cards.first().unwrap_or(Card::NONE))));
+                }
                 let about = match q.reaction {
                     Reaction::Go(step) | Reaction::Tiles(_, step) => format!("{} step {}", name(step.card), step.step),
                     Reaction::Or(part) => format!("{}{}", name(part.card), version(part.card)),
@@ -471,9 +499,15 @@ fn expected() -> Vec<String> {
             continue;
         }
         let acts = def.action.is_some() || crate::cards::code(card).act.is_some();
-        all.push(if (card.0 as usize) < PROJECTS { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
+        all.push(if !card.is_corporation() { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
         if acts {
             all.push(format!("action: {}{version}", name(card)));
+        }
+        if card.is_prelude() && card != crate::data::card::DOUBLE_DOWN {
+            all.push(format!("played again: {}", name(card)));
+        }
+        if card.is_corporation() && (card.0 as usize) < HELD {
+            all.push(format!("merged: {}", name(card)));
         }
         if def.first.is_some() || crate::cards::code(card).first.is_some() {
             all.push(format!("first action: {}", name(card)));

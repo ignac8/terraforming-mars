@@ -11,7 +11,7 @@ use super::pace::*;
 use super::touch::{self, Touch};
 use super::view::{Prices, TileKind, View};
 use crate::data::card::*;
-use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
+use crate::data::{CORPORATIONS, DEFS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::state::*;
 
@@ -42,12 +42,15 @@ pub const PARTS: [&str; 13] =
 pub const IN_DRAFT: usize = 11;
 
 pub fn is_tournament(card: Card) -> bool {
-    card.0 as usize >= PROJECTS + PRINTED_CORPORATIONS
+    card.0 as usize >= CORPORATIONS + PRINTED_CORPORATIONS
 }
 
-/// The printed corporation that a tournament corporation is a copy of, if these games have it. Otherwise the card itself.
+/// The card with the same effect that the estimates here name: of a corporation and its copy for tournaments they know one.
 fn printed(card: Card) -> Card {
     match card {
+        ECOTEC => ECOTEC_TOURNAMENT,
+        PALLADIN_SHIPPING => PALLADIN_SHIPPING_TOURNAMENT,
+        SAGITTA_FRONTIER_SERVICES => SAGITTA_FRONTIER_SERVICES_TOURNAMENT,
         CREDICOR_TOURNAMENT => CREDICOR,
         INTERPLANETARY_CINEMATICS_TOURNAMENT => INTERPLANETARY_CINEMATICS,
         INVENTRIX_TOURNAMENT => INVENTRIX,
@@ -399,6 +402,9 @@ impl View<'_> {
                     }
                 }
             }
+        }
+        if only != Only::Production && b.any_resource > 0 {
+            value += b.any_resource as f64 * p.stock.iter().copied().fold(0.0, f64::max);
         }
         if let Some(production) = &b.production {
             for (unit, count) in production.some() {
@@ -993,9 +999,11 @@ impl View<'_> {
         let wanted = need.count as f64;
         // Steps to the level, and steps left of this parameter
         let steps = match need.kind {
-            Needs::Oxygen => Some((wanted - g.level(Parameter::Oxygen) as f64, self.left[1])),
-            Needs::Temperature => Some(((wanted - g.level(Parameter::Temperature) as f64) / 2.0, self.left[0])),
-            Needs::Oceans => Some((wanted - g.board().max[Parameter::Oceans as usize] as f64 + self.left[2], self.left[2])),
+            Needs::Level(Parameter::Oceans) => Some((wanted - g.board().max[Parameter::Oceans as usize] as f64 + self.left[2], self.left[2])),
+            Needs::Level(what) => {
+                let left = self.left.get(what as usize).copied().unwrap_or(0.0);
+                Some(((wanted - g.level(what) as f64) / Parameter::STEP[what as usize] as f64, left))
+            }
             _ => None,
         };
         if need.max {

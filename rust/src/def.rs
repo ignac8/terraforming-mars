@@ -8,7 +8,15 @@ impl Card {
     pub const NONE: Card = Card(u16::MAX);
 
     pub fn is_corporation(self) -> bool {
-        self.0 as usize >= crate::data::PROJECTS && self != Card::NONE
+        self.0 as usize >= crate::data::CORPORATIONS && self != Card::NONE
+    }
+
+    pub fn is_project(self) -> bool {
+        (self.0 as usize) < crate::data::PROJECTS
+    }
+
+    pub fn is_prelude(self) -> bool {
+        !self.is_project() && (self.0 as usize) < crate::data::CORPORATIONS
     }
 }
 
@@ -18,6 +26,15 @@ pub const TITANIUM: usize = 2;
 pub const PLANTS: usize = 3;
 pub const ENERGY: usize = 4;
 pub const HEAT: usize = 5;
+
+/// What a game has besides the base game and Corporate Era, as bits.
+pub mod module {
+    pub const PRELUDE: u8 = 1;
+    pub const PRELUDE_2: u8 = 2;
+    pub const PROMO: u8 = 4;
+    /// The game's names for them, in the order of the bits.
+    pub const NAMES: [&str; 3] = ["prelude", "prelude2", "promo"];
+}
 
 /// Tags as places in `Def::tags`.
 pub mod tag {
@@ -55,6 +72,7 @@ pub enum Kind {
     Active,
     Automated,
     Corporation,
+    Prelude,
 }
 
 /// What a card collects on itself.
@@ -64,6 +82,9 @@ pub enum Store {
     Animal,
     Science,
     Fighter,
+    Asteroid,
+    Floater,
+    Director,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -201,10 +222,12 @@ pub struct Draw {
     /// 0: all.
     pub keep: u8,
     pub pay: bool,
+    /// Only cards with this tag. Others that come up are discarded.
+    pub tag: Option<usize>,
 }
 
 impl Draw {
-    pub const NONE: Draw = Draw { count: Count::N(0), keep: 0, pay: false };
+    pub const NONE: Draw = Draw { count: Count::N(0), keep: 0, pay: false, tag: None };
 }
 
 /// Declared effects. The game's `Behavior`.
@@ -234,6 +257,8 @@ pub struct Behavior {
     pub steel_value: i8,
     pub draw: Option<Draw>,
     pub greenery_discount: u8,
+    /// So many of one resource that the player chooses.
+    pub any_resource: u8,
 }
 
 impl Behavior {
@@ -261,18 +286,30 @@ impl Behavior {
         steel_value: 0,
         draw: None,
         greenery_discount: 0,
+        any_resource: 0,
     };
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Needs {
     Tag(usize),
-    Oceans,
-    Oxygen,
-    Temperature,
+    Level(Parameter),
     Greeneries,
     Cities,
     Production(usize),
+    Rating,
+    /// On all cards of the player together.
+    Stored(Store),
+}
+
+/// Makes requirements for the levels of parameters easier.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Easier {
+    pub steps: u8,
+    /// Only for this one, or for all.
+    pub what: Option<Parameter>,
+    /// Only for the card that is played right after this one.
+    pub next_only: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -318,9 +355,7 @@ pub struct Def {
     /// Nobody can take the resources on it.
     pub protected: bool,
     pub discounts: &'static [Discount],
-    /// Steps by which the requirements for temperature, oxygen and oceans get easier.
-    pub easier: u8,
-    pub easier_next_only: bool,
+    pub easier: Option<Easier>,
     pub reserved_heat: u8,
     pub start_money: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
@@ -343,8 +378,7 @@ impl Def {
         store: None,
         protected: false,
         discounts: &[],
-        easier: 0,
-        easier_next_only: false,
+        easier: None,
         reserved_heat: 0,
         start_money: 0,
         coded: false,

@@ -220,7 +220,7 @@ fn unmi_act(g: &mut Game, p: P, this: Card) -> Asks {
 /// Step 0: the tiles at the start are placed. 1: the action is paid.
 fn unmi(g: &mut Game, p: P, step: Step, _: &Reply) -> Asks {
     if step.step == 0 {
-        g.defer(p, Act::DiscardCards { count: 3 })?;
+        g.defer(p, Act::DiscardCards { count: 3, then: Then::Nothing })?;
     } else {
         g.raise_rating(p, 1);
     }

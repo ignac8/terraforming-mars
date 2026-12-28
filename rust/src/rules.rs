@@ -1,7 +1,8 @@
 //! Questions about a state that change nothing: costs, what is allowed, what counts.
 
 use crate::cards::{Sorts, code, listeners, sorts};
-use crate::data::TAGS_IN_GAME;
+use crate::data::card::*;
+use crate::data::{STANDARD_PROJECTS, TAGS_IN_GAME};
 use crate::def::*;
 use crate::jobs::{Part, Payment, Which};
 use crate::state::*;
@@ -12,6 +13,10 @@ pub struct Budget {
     pub cost: i16,
     pub steel: bool,
     pub titanium: bool,
+    /// The microbes of Psychrophiles.
+    pub microbes: bool,
+    /// The science of Spire.
+    pub science: bool,
     /// What is no longer there to pay with: heat that the card itself takes, or what was paid already.
     pub reserved: [i16; 6],
 }
@@ -27,6 +32,10 @@ pub enum Tags {
 pub const CARD_COST: i16 = 3;
 pub const MILESTONE_COST: i16 = 8;
 pub const GOALS: u8 = 3;
+/// So many steps that a requirement for temperature, oxygen or oceans is always met.
+pub const ANY_REQUIREMENT: u8 = 50;
+/// What a microbe of Psychrophiles and a science resource of Spire pay.
+pub const ON_CARD_VALUE: i32 = 2;
 
 /// All bits of the spaces that are next to one of `spaces`.
 pub fn around(board: &Board, spaces: Spaces) -> Spaces {
@@ -81,6 +90,12 @@ impl Game {
         if budget.titanium {
             usable += left[TITANIUM] * player.titanium_value as i32;
         }
+        if budget.microbes {
+            usable += ON_CARD_VALUE * self.stored_if_there(p, PSYCHROPHILES) as i32;
+        }
+        if budget.science {
+            usable += ON_CARD_VALUE * self.stored_if_there(p, SPIRE) as i32;
+        }
         left.iter().all(|&amount| amount >= 0) && budget.cost as i32 <= usable
     }
 
@@ -106,6 +121,12 @@ impl Game {
         if budget.titanium {
             value += payment.titanium as i32 * player.titanium_value as i32;
         }
+        if budget.microbes {
+            value += payment.microbes as i32 * ON_CARD_VALUE;
+        }
+        if budget.science {
+            value += payment.science as i32 * ON_CARD_VALUE;
+        }
         if player.heat_is_money {
             value += payment.heat as i32;
         }
@@ -114,7 +135,14 @@ impl Game {
             && has(TITANIUM, payment.titanium)
             && has(PLANTS, payment.plants)
             && has(HEAT, payment.heat)
+            && payment.microbes <= self.stored_if_there(p, PSYCHROPHILES) as u16
+            && payment.science <= self.stored_if_there(p, SPIRE) as u16
             && value >= budget.cost as i32
+    }
+
+    /// Resources on a card that can pay for something, 0 if the player doesn't have it.
+    pub fn stored_if_there(&self, p: P, card: Card) -> u8 {
+        if self.has(p, card) { self.stored(p, card) } else { 0 }
     }
 
     /// What the player pays for a card, in M€.
@@ -160,7 +188,14 @@ impl Game {
         let def = self.def(card);
         let mut reserved = [0; 6];
         reserved[HEAT] = def.reserved_heat as i16;
-        Budget { cost: discounts.cost(def), steel: def.has(tag::BUILDING), titanium: def.has(tag::SPACE), reserved }
+        Budget {
+            cost: discounts.cost(def),
+            steel: def.has(tag::BUILDING),
+            titanium: def.has(tag::SPACE),
+            microbes: def.has(tag::PLANT),
+            science: false,
+            reserved,
+        }
     }
 
     pub fn project_cost(&self, p: P, project: Project, printed: u8) -> i16 {
@@ -171,8 +206,19 @@ impl Game {
         (printed as i16 - discount).max(0)
     }
 
+    /// What a standard project costs the player and what it can be paid with.
+    pub fn project_budget(&self, p: P, project: Project, printed: u8) -> Budget {
+        Budget { cost: self.project_cost(p, project, printed), science: true, ..Budget::default() }
+    }
+
+    /// The standard projects that the player can use, as bits by their places in `data::STANDARD_PROJECTS`.
+    pub fn usable_projects(&self, p: P) -> u8 {
+        let usable = |&i: &usize| self.can_do_project(p, STANDARD_PROJECTS[i].0, STANDARD_PROJECTS[i].1);
+        (0..STANDARD_PROJECTS.len()).filter(usable).fold(0, |sum, i| sum | 1 << i)
+    }
+
     pub fn can_do_project(&self, p: P, project: Project, printed: u8) -> bool {
-        let budget = Budget { cost: self.project_cost(p, project, printed), ..Budget::default() };
+        let budget = self.project_budget(p, project, printed);
         self.can_afford(p, &budget)
             && match project {
                 Project::City => self.spaces_for(p, Place::City, Some(&budget)) != 0,
@@ -182,11 +228,11 @@ impl Game {
     }
 
     pub fn milestone_cost(&self, p: P) -> i16 {
-        if self.has(p, crate::data::card::NIRGAL_ENTERPRISES_TOURNAMENT) { 0 } else { MILESTONE_COST }
+        if self.has(p, NIRGAL_ENTERPRISES) || self.has(p, NIRGAL_ENTERPRISES_TOURNAMENT) { 0 } else { MILESTONE_COST }
     }
 
     pub fn award_cost(&self, p: P) -> i16 {
-        if self.has(p, crate::data::card::NIRGAL_ENTERPRISES_TOURNAMENT) { 0 } else { 8 + 6 * self.awards_count as i16 }
+        if self.has(p, NIRGAL_ENTERPRISES) || self.has(p, NIRGAL_ENTERPRISES_TOURNAMENT) { 0 } else { 8 + 6 * self.awards_count as i16 }
     }
 
     // What counts
@@ -204,7 +250,7 @@ impl Game {
     }
 
     pub fn is_protected(&self, p: P, unit: usize) -> bool {
-        unit == PLANTS && self.has(p, crate::data::card::PROTECTED_HABITATS)
+        unit == PLANTS && self.has(p, PROTECTED_HABITATS)
     }
 
     pub fn lowest_production(unit: usize) -> i16 {
@@ -363,27 +409,37 @@ impl Game {
     /// Whether the player meets this requirement, looked at alone.
     pub fn meets(&self, p: P, r: &Requirement) -> bool {
         let mine = if r.all { Spaces::MAX } else { self.owned[p] };
-        let easier = |scale: i16| if r.max { -self.easier(p) * scale } else { self.easier(p) * scale };
         let level = match r.kind {
             Needs::Tag(tag) => {
                 let others: i16 = if r.all { self.others(p).map(|other| self.tag_count(other, tag, Tags::Raw)).sum() } else { 0 };
                 others + self.tag_count(p, tag, if r.max { Tags::Raw } else { Tags::WithWild })
             }
-            Needs::Oceans => self.level(Parameter::Oceans) as i16 + easier(1),
-            Needs::Oxygen => self.level(Parameter::Oxygen) as i16 + easier(1),
-            Needs::Temperature => self.level(Parameter::Temperature) as i16 + easier(2),
+            Needs::Level(what) => {
+                let easier = self.easier(p, what) * Parameter::STEP[what as usize] as i16;
+                self.level(what) as i16 + if r.max { -easier } else { easier }
+            }
             Needs::Greeneries => (self.greeneries & mine).count_ones() as i16,
             Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
+            Needs::Rating => self.players[p].rating,
+            Needs::Stored(store) => {
+                self.listening(p, &listeners().store).filter(|&card| self.def(card).store == Some(store)).map(|card| self.stored(p, card) as i16).sum()
+            }
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
     }
 
-    fn easier(&self, p: P) -> i16 {
-        self.listening(p, &listeners().easier)
-            .filter(|&card| !self.def(card).easier_next_only || self.players[p].last_played == card)
-            .map(|card| self.def(card).easier as i16)
-            .sum()
+    /// By how many steps the player's requirements for this parameter are easier now.
+    fn easier(&self, p: P, what: Parameter) -> i16 {
+        let player = &self.players[p];
+        let next = if player.last_played == ECOLOGY_EXPERTS { ANY_REQUIREMENT } else { 0 };
+        let others: i16 = self
+            .listening(p, &listeners().easier)
+            .filter_map(|card| self.def(card).easier.filter(|easier| !easier.next_only || player.last_played == card))
+            .filter(|easier| easier.what.is_none_or(|only| only == what))
+            .map(|easier| easier.steps as i16)
+            .sum();
+        others + (next + player.easier) as i16
     }
 
     pub fn can_play(&self, p: P, card: Card, discounts: &Discounts) -> bool {
@@ -393,7 +449,7 @@ impl Game {
     }
 
     /// Whether the effects of the card can take place next to what `budget` takes.
-    fn has_effects(&self, p: P, card: Card, budget: &Budget) -> bool {
+    pub(crate) fn has_effects(&self, p: P, card: Card, budget: &Budget) -> bool {
         self.def(card).behavior.is_none_or(|behavior| self.can_execute(p, card, behavior, Some(budget)))
             && code(card).can_play.is_none_or(|can_play| can_play(self, p, card, budget))
     }
@@ -432,7 +488,7 @@ impl Game {
     pub fn behavior(&self, part: &Part) -> Result<&'static Behavior, Refused> {
         let def = self.def(part.card);
         let whole = match part.which {
-            Which::Play => def.behavior,
+            Which::Play | Which::Again => def.behavior,
             Which::Action => def.action,
             Which::First => def.first,
         }
@@ -450,7 +506,7 @@ impl Game {
     pub fn cards_to_take_from(&self, p: P, store: Store, whose: Whose, min: i16) -> impl Iterator<Item = (P, Card)> + '_ {
         let owners = self.seats().filter(move |&owner| if owner == p { whose != Whose::Others } else { whose != Whose::Own });
         owners.flat_map(move |owner| {
-            let safe = owner != p && matches!(store, Store::Animal | Store::Microbe) && self.has(owner, crate::data::card::PROTECTED_HABITATS);
+            let safe = owner != p && matches!(store, Store::Animal | Store::Microbe) && self.has(owner, PROTECTED_HABITATS);
             self.listening(owner, &listeners().store)
                 .filter(move |&card| {
                     let (def, stored) = (self.def(card), self.stored(owner, card) as i16);

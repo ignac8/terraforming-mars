@@ -16,8 +16,8 @@ use crate::state::*;
 
 /// Half generations that prices are kept for. A game never has this many left: `Mind` checks the number for its length.
 pub const TIMES: usize = 40;
-/// All cards of one player: every project card and a corporation.
-const MOST_CARDS: usize = crate::data::PROJECTS + 1;
+/// All cards of one player: every project card and prelude, and a corporation.
+const MOST_CARDS: usize = HELD + 1;
 const CARD_NUMBERS: usize = crate::data::ROWS[0].len();
 
 /// Cards in order.
@@ -99,7 +99,7 @@ struct Table {
     tile: [u8; SPACES],
     tile_card: [Card; SPACES],
     off_mars: [Option<u8>; OFF_MARS_CITIES],
-    on_card: [u8; CARDS],
+    on_card: [u8; HELD],
     players: [Player; PLAYERS],
     /// The order in which cards were played, made one number.
     order: u64,

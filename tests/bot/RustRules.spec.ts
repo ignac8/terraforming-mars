@@ -25,11 +25,11 @@ function run(script: string, setting: string): Promise<void> {
   });
 }
 
-/** Picked from 1,200 games: nearly everything that the cards of the base game can do happens in them. */
+/** Picked from 1,200 games, and the last ones from 150 with Prelude: nearly everything that the cards can do happens in them. */
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '21798c38c0542069534b807cb60312b79e2a637e0222575cceab6885cc5f9f5c'};
+const KNOWN = {bot: 2, hash: 'e43ca0f933083e6d3c08222331033b814c8c113baf0648dd2bd12143ff7b83e1'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

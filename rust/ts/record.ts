@@ -6,6 +6,8 @@
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
 // `each`: with `goals`, how many milestones and how many awards a game has. 5 if it isn't there.
+// `preludes`: 0 leaves them out, 1 has them in every game, and in between in a part of them. Tournament games have none.
+// `without`: card names: these are banned.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
 //
@@ -42,6 +44,7 @@ import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
+import {SelectResource} from '@/server/inputs/SelectResource';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {Player} from '@/server/Player';
@@ -61,13 +64,14 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
 const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.only);
-const PROJECTS = names.indexOf('CrediCor');
-const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - PROJECTS;
+const PROJECTS = names.indexOf('Allied Bank');
+const CORPORATIONS = names.indexOf('CrediCor');
+const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - CORPORATIONS;
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
@@ -106,6 +110,9 @@ function pile(cards: ReadonlyArray<{name: string}>): string {
   return `${cards.length}:${(hash >>> 0).toString(16)}:${cards.slice(-3).map(idOf).join(',')}`;
 }
 
+/** Whether the players draft their preludes. */
+const draftsPreludes = (game: any) => game.phase === 'initial_drafting' && game.gameOptions.expansions.prelude && game.initialDraftIteration === 3;
+
 function stateOf(game: any): string {
   const players: Array<any> = game.players;
   const seat = (player: any) => players.indexOf(player);
@@ -122,6 +129,8 @@ function stateOf(game: any): string {
     `awards=${game.fundedAwards.map((one: any) => `${game.awards.findIndex((a: any) => a.name === one.award.name)}:${seat(one.player)}`).join(',')}`,
     `rng=${words.map((word: number) => word.toString(16)).join(',')}`,
     `deck=${pile(game.projectDeck.drawPile)}`, `discards=${pile(game.projectDeck.discardPile)}`,
+    ...game.gameOptions.expansions.prelude ? [`preludes=${pile(game.preludeDeck.drawPile)}/${pile(game.preludeDeck.discardPile)}`] : [],
+    ...game.gameOptions.expansions.tournament ? [] : [`corporations=${pile(game.corporationDeck.drawPile)}/${pile(game.corporationDeck.discardPile)}`],
     `waiting=${game.deferredActions.length}`,
   ];
   const tiles = [];
@@ -137,9 +146,10 @@ function stateOf(game: any): string {
     const add = (name: string, value: unknown) => parts.push(`${p}.${name}=${value}`);
     const [corporation] = player.playedCards.corporations();
     const table = player.playedCards.asArray().filter((card: any) => card !== corporation);
+    const noted = (card: any) => card.name === 'Head Start' ? card.data.actionsRemaining : flag(card.oncePerAction?.lastAction === game.getActionCount());
     add('stock', RESOURCES.map((unit) => player.stock[unit]).join(','));
     add('production', RESOURCES.map((unit) => player.production[unit]).join(','));
-    add('rating', `${player.terraformRating},${flag(player.hasIncreasedTerraformRatingThisGeneration)}`);
+    add('rating', `${player.terraformRating},${[player.hasIncreasedTerraformRatingThisGeneration, player.trThisGeneration > 0, player.preservationProgram].map(flag).join(',')}`);
     add('values', `${player.steelValue},${player.titaniumValue},${player.plantsNeededForGreenery},${flag(player.canUseHeatAsMegaCredits)}`);
     add('used', sorted([...player.actionsThisGeneration].map((name) => id(name as string))));
     add('tags', TAGS.map((tag) => player.playedCards.tags[tag]).join(','));
@@ -148,12 +158,15 @@ function stateOf(game: any): string {
     add('corporation', corporation === undefined ? '-' : `${idOf(corporation)}:${corporation.resourceType === undefined ? 0 : corporation.resourceCount}`);
     add('picked', player.pickedCorporationCard === undefined ? '-' : idOf(player.pickedCorporationCard));
     add('last', player.lastCardPlayed === undefined ? '-' : id(player.lastCardPlayed));
-    add('actions', `${player.actionsTakenThisRound},${player.pendingInitialActions.length}`);
+    add('actions', [player.actionsTakenThisRound, ...player.pendingInitialActions.map(idOf)].join(','));
     add('hand', player.cardsInHand.map(idOf).join(','));
-    add('table', table.map((card: any) => `${idOf(card)}:${card.resourceType === undefined ? 0 : card.resourceCount}`).join(','));
-    const drafted = choosing && player.pickedCorporationCard === undefined ? player.dealtProjectCards : player.draftedCards;
+    add('table', table.map((card: any) => `${idOf(card)}:${card.resourceType === undefined ? noted(card) : card.resourceCount}`).join(','));
+    const hasChosen = player.pickedCorporationCard !== undefined;
+    const drafted = draftsPreludes(game) || choosing && !hasChosen ? player.dealtProjectCards : player.draftedCards;
+    const preludes = draftsPreludes(game) ? player.draftedCards : hasChosen ? player.preludeCardsInHand : player.dealtPreludeCards;
     add('drafted', drafted.map(idOf).join(','));
     add('pack', player.draftHand.map(idOf).join(','));
+    add('preludes', preludes.map(idOf).join(','));
     add('points', player.getVictoryPoints().total);
   });
   return parts.join(' ');
@@ -191,11 +204,39 @@ function bad(input: PlayerInput): never {
 const milestoneAt = (game: any, option: PlayerInput) => game.milestones.findIndex((milestone: any) => milestone.name === textOf(option));
 const awardAt = (game: any, option: PlayerInput) => game.awards.findIndex((award: any) => award.name === textOf(option));
 
+/** What cards of the hand or the standard projects cost, with an x for those that can't be chosen. */
+function pricesOf(player: any, input: SelectProjectCardToPlay | SelectStandardProjectToPlay): string {
+  const enabled = (at: number) => input.config?.enabled?.[at] !== false;
+  if (input instanceof SelectStandardProjectToPlay) {
+    return `project=${input.cards.map((card, at) => enabled(at) ? card.getAdjustedCost(player) : 'x').join(',')}`;
+  }
+  const costs = input.cards.map((card, at) => ({at: idOf(card), text: `${idOf(card)}:${enabled(at) ? player.getCardCost(card) : 'x'}`}));
+  return `play=${costs.sort((a, b) => a.at - b.at).map((one) => one.text).join(',')}`;
+}
+
+/** The parts of an option that is about a resource and an amount of it, or about a resource and a card. */
+function resourceAnd(input: PlayerInput): {resource: SelectResource, other: PlayerInput} | undefined {
+  if (!(input instanceof AndOptions)) {
+    return undefined;
+  }
+  const resource = input.options.find((option) => option instanceof SelectResource) as SelectResource;
+  return {resource, other: input.options.find((option) => option !== resource)!};
+}
+
+/** What can be chosen with an option. The Rust side has an option for each resource. */
+function choicesOf(game: any, player: any, option: PlayerInput): Array<string> {
+  const both = resourceAnd(option);
+  if (both !== undefined) {
+    return both.resource.include.map(() => questionOf(game, player, both.other, true));
+  }
+  return option instanceof SelectResource ? option.include.map(() => 'o') : [option instanceof SelectOption ? 'o' : questionOf(game, player, option, true)];
+}
+
 /** A question in the words that src/replay.rs uses too. */
 function questionOf(game: any, player: any, input: PlayerInput, inside = false): string {
   if (input instanceof SelectInitialCards) {
-    const {corp, project} = input.inputs as any as {corp: SelectCard<any>, project: SelectCard<any>};
-    return `start ${sorted(corp.cards.map(idOf))} ${sorted(project.cards.map(idOf))}`;
+    const {corp, project, prelude} = input.inputs as any as {[key: string]: SelectCard<any>};
+    return ['start', ...[corp, project, prelude].filter((one) => one !== undefined).map((one) => sorted(one.cards.map(idOf)))].join(' ');
   }
   if (isMenu(input)) {
     const {options} = input as OrOptions;
@@ -215,15 +256,9 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
         return `greenery=${mask((option as SelectSpace).spaces)}`;
       case 'action':
         return `action=${sorted((option as SelectCard<any>).cards.map(idOf))}`;
-      case 'play': {
-        const {cards, config} = option as SelectProjectCardToPlay;
-        const costs = cards.map((card, at) => ({at: idOf(card), text: `${idOf(card)}:${config!.enabled![at] ? player.getCardCost(card) : 'x'}`}));
-        return `play=${costs.sort((a, b) => a.at - b.at).map((one) => one.text).join(',')}`;
-      }
-      case 'project': {
-        const {cards, config} = option as SelectStandardProjectToPlay;
-        return `project=${cards.map((card, at) => config!.enabled![at] ? card.getAdjustedCost(player) : 'x').join(',')}`;
-      }
+      case 'play':
+      case 'project':
+        return pricesOf(player, option as SelectProjectCardToPlay | SelectStandardProjectToPlay);
       case 'sell':
         return `sell=${(option as SelectCard<any>).cards.length}`;
       default:
@@ -232,22 +267,28 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
     }).join(' ');
   }
   if (input instanceof OrOptions && textOf(input.options[0]).startsWith('Take first action of')) {
-    return `first ${input.options.length}`;
+    const pending = player.pendingInitialActions;
+    return `first ${pending.map(idOf).join(',')}${input.options.length > pending.length ? ' pass' : ''}`;
   }
   if (input instanceof OrOptions && textOf(input) === 'Place any final greenery from plants') {
     return `last ${mask((input.options[0] as SelectSpace).spaces)}`;
   }
   if (input instanceof OrOptions) {
-    return `or(${input.options.map((option) => option instanceof SelectOption ? 'o' : questionOf(game, player, option, true)).join('|')})`;
+    return `or(${input.options.flatMap((option) => choicesOf(game, player, option)).join('|')})`;
   }
   // An action with one thing to do can ask for it all the same: Factorum. The Rust side words it as options with one entry.
-  if (input instanceof SelectOption) {
-    return 'or(o)';
+  if (input instanceof SelectOption || input instanceof SelectResource || input instanceof AndOptions) {
+    return `or(${choicesOf(game, player, input).join('|')})`;
+  }
+  if (input instanceof SelectProjectCardToPlay || input instanceof SelectStandardProjectToPlay) {
+    return pricesOf(player, input);
   }
   if (input instanceof SelectCard) {
     const {cards, config} = input;
     const enabled = cards.filter((_, i) => config.enabled?.[i] !== false);
-    const kind = input.optional ? 'again' : !inside && /draft/.test(game.phase) ? 'draft' : !inside && game.phase === 'research' && game.generation > 1 ? 'buy' : 'cards';
+    const {preludeCardsInHand} = player;
+    const isNextPrelude = game.phase === 'preludes' && textOf(input) === 'Select prelude card to play' && cards.map(idOf).join() === preludeCardsInHand.map(idOf).join();
+    const kind = input.optional ? 'again' : isNextPrelude ? 'prelude' : !inside && /draft/.test(game.phase) ? 'draft' : !inside && game.phase === 'research' && game.generation > 1 ? 'buy' : 'cards';
     return `${kind}[${config.min},${config.max}]${sorted(enabled.map(idOf))}`;
   }
   if (input instanceof SelectSpace) {
@@ -265,12 +306,30 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
   return bad(input);
 }
 
-const paid = (payment: Payment) => [payment.megacredits, payment.steel, payment.titanium, payment.heat, payment.plants].join(' ');
+const paid = (payment: Payment) => [payment.megacredits, payment.steel, payment.titanium, payment.heat, payment.plants, payment.microbes, payment.spireScience].join(' ');
+
+/** Which of the choices of an option was taken, and the card, space, player or number for it. */
+function choiceOf(game: any, option: PlayerInput, response: any): [number, number] {
+  const both = resourceAnd(option);
+  if (both !== undefined) {
+    const {options} = option as AndOptions;
+    const [resource, other] = [both.resource, both.other].map((one) => response.responses[options.indexOf(one)]);
+    return [both.resource.include.indexOf(resource.resource), choiceOf(game, both.other, other)[1]];
+  }
+  switch (response.type) {
+  case 'card': return [0, id(response.cards[0])];
+  case 'space': return [0, spaceAt({id: response.spaceId})];
+  case 'player': return [0, game.players.findIndex((p: any) => p.color === response.player)];
+  case 'amount': return [0, response.amount];
+  default: return [0, 0];
+  }
+}
 
 /** An answer in the words that src/replay.rs reads. */
-function answerOf(game: any, input: PlayerInput, response: any): string {
+function answerOf(game: any, player: any, input: PlayerInput, response: any): string {
   if (input instanceof SelectInitialCards) {
-    return `start ${id(response.responses[0].cards[0])} ${response.responses[1].cards.map(id).join(',')}`;
+    const [corporation, ...others] = response.responses;
+    return `start ${id(corporation.cards[0])} ${others.flatMap((one: any) => one.cards.map(id)).join(',')}`;
   }
   if (isMenu(input)) {
     const option = (input as OrOptions).options[response.index];
@@ -289,15 +348,18 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
     }
   }
   if (input instanceof OrOptions && textOf(input.options[0]).startsWith('Take first action of')) {
-    return response.index === 0 ? 'first' : 'pass';
+    return textOf(input.options[response.index]).startsWith('Take first') ? `first ${response.index}` : 'pass';
   }
   if (input instanceof OrOptions && textOf(input) === 'Place any final greenery from plants') {
     return response.index === 0 ? `space ${spaceAt({id: response.response.spaceId})}` : 'nogreenery';
   }
   if (input instanceof OrOptions) {
-    const inner = response.response;
-    const detail = inner.type === 'card' ? id(inner.cards[0]) : inner.type === 'space' ? spaceAt({id: inner.spaceId}) : inner.type === 'player' ? game.players.findIndex((p: any) => p.color === inner.player) : 0;
-    return `option ${response.index} ${detail}`;
+    const before = input.options.slice(0, response.index).flatMap((option) => choicesOf(game, player, option)).length;
+    const [which, detail] = choiceOf(game, input.options[response.index], response.response);
+    return `option ${before + which} ${detail}`;
+  }
+  if (input instanceof AndOptions) {
+    return `option ${choiceOf(game, input, response).join(' ')}`;
   }
   switch (response.type) {
   case 'card': return `cards ${response.cards.map(id).join(',')}`;
@@ -306,6 +368,8 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   case 'player': return `player ${game.players.findIndex((p: any) => p.color === response.player)}`;
   case 'payment': return `pay ${paid(response.payment)}`;
   case 'option': return 'option 0 0';
+  case 'projectCard': return `${input instanceof SelectProjectCardToPlay ? `play ${id(response.card)}` : `project ${(input as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === response.card)}`} ${paid(response.payment)}`;
+  case 'resource': return `option ${(input as SelectResource).include.indexOf(response.resource)} 0`;
   }
   return bad(input);
 }
@@ -361,7 +425,7 @@ class RandomPlayer {
     this.weights = Object.fromEntries(Object.entries(often).map(([kind, weight]) => [kind, weight * dice.one([0.3, 1, 1, 1, 3])])) as Record<Kind, number>;
   }
 
-  private pay(cost: number, can: {steel?: boolean, titanium?: boolean}, reservedHeat = 0): Payment {
+  private pay(cost: number, can: {steel?: boolean, titanium?: boolean, microbes?: boolean, spireScience?: boolean}, reservedHeat = 0): Payment {
     const {dice, player} = this;
     const payment = {...EMPTY_PAYMENT};
     const kinds = [{unit: 'megacredits', value: 1, most: player.megaCredits}];
@@ -370,6 +434,11 @@ class RandomPlayer {
     }
     if (can.titanium) {
       kinds.push({unit: 'titanium', value: player.getTitaniumValue(), most: player.titanium});
+    }
+    for (const unit of ['microbes', 'spireScience'] as const) {
+      if (can[unit] && player.getSpendable(unit) > 0) {
+        kinds.push({unit, value: 2, most: player.getSpendable(unit)});
+      }
     }
     if (player.canUseHeatAsMegaCredits) {
       // Not below zero: Local Heat Trapping keeps 5 back, and a payment can't say -3
@@ -400,10 +469,13 @@ class RandomPlayer {
   answer(input: PlayerInput): any {
     const {dice, player, wrong} = this;
     if (input instanceof SelectInitialCards) {
-      const {corp, project} = input.inputs as any as {corp: SelectCard<any>, project: SelectCard<any>};
+      const {corp, project, prelude} = input.inputs as any as {[key: string]: SelectCard<any>};
       const corporation = dice.one(corp.cards);
       const most = dice.chance(0.1) ? 10 : Math.min(10, Math.floor(corporation.startingMegaCredits / 3));
-      return {type: 'initialCards', responses: [{type: 'card', cards: [corporation.name]}, {type: 'card', cards: dice.some(project.cards, dice.below(most + 1)).map((card) => card.name)}]};
+      const cards = (from: ReadonlyArray<any>) => ({type: 'card', cards: from.map((card) => card.name)});
+      const projects = dice.some(project.cards, dice.below(most + 1));
+      const preludes = prelude === undefined ? [] : [dice.some(this.favourites(prelude.cards), dice.chance(wrong) ? dice.one([1, 3]) : 2)];
+      return {type: 'initialCards', responses: [cards([corporation]), ...preludes.map(cards), cards(projects)]};
     }
     if (input instanceof OrOptions) {
       const option = isMenu(input) ? dice.weighted(input.options, (option) => this.weightOf(option)) : dice.one(input.options);
@@ -417,7 +489,7 @@ class RandomPlayer {
       const card = dice.one(enabled.length === 0 || dice.chance(wrong) ? input.cards as ReadonlyArray<any> : enabled);
       const project = input instanceof SelectStandardProjectToPlay;
       const cost = project ? card.getAdjustedCost(player) : player.getCardCost(card);
-      const can = project ? {} : {steel: card.tags.includes('building'), titanium: card.tags.includes('space')};
+      const can = project ? {spireScience: true} : {steel: card.tags.includes('building'), titanium: card.tags.includes('space'), microbes: card.tags.includes('plant')};
       const payment = this.pay(cost, can, card.reserveUnits.heat);
       // Plants wasted in this payment are the only way for Moss to leave them below zero
       if ((card.name === CardName.MOSS || card.name === CardName.NITROPHILIC_MOSS) && dice.chance(0.3)) {
@@ -438,8 +510,16 @@ class RandomPlayer {
       }
       return {type: 'card', cards: dice.some(dice.chance(wrong / 4) ? input.cards : enabled, count).map((card) => card.name)};
     }
+    if (input instanceof AndOptions) {
+      return {type: 'and', responses: input.options.map((option) => this.answer(option))};
+    }
+    if (input instanceof SelectResource) {
+      return {type: 'resource', resource: dice.one(input.include)};
+    }
     if (input instanceof SelectSpace) {
-      const space = dice.chance(wrong / 2) ? dice.one(player.game.board.spaces as ReadonlyArray<any>) : dice.one(input.spaces);
+      // The words have no name for the cities of some promo cards outside of Mars
+      const known = (player.game.board.spaces as ReadonlyArray<any>).filter((space) => !Number.isNaN(spaceAt(space)));
+      const space = dice.chance(wrong / 2) ? dice.one(known) : dice.one(input.spaces);
       return {type: 'space', spaceId: space.id};
     }
     if (input instanceof SelectAmount) {
@@ -453,6 +533,12 @@ class RandomPlayer {
       return {type: 'payment', payment: this.pay(input.amount, input.paymentOptions)};
     }
     return bad(input);
+  }
+
+  /** The preludes among these that `only` names, if there are enough. */
+  private favourites(cards: ReadonlyArray<any>): ReadonlyArray<any> {
+    const found = cards.filter((card) => wanted.includes(card.name));
+    return found.length < 2 ? cards : found;
   }
 
   private weightOf(option: PlayerInput): number {
@@ -486,6 +572,16 @@ class Tweaker {
     write(`t hand ${p} ${card}`);
     return true;
   }
+  /** Another prelude to play before anything else. */
+  private prelude(p: number, card: number) {
+    const {drawPile} = this.game.preludeDeck;
+    const at = drawPile.findIndex((one: any) => idOf(one) === card);
+    if (at !== -1) {
+      this.game.players[p].preludeCardsInHand.push(...drawPile.splice(at, 1));
+      write(`t prelude ${p} ${card}`);
+    }
+  }
+
   private place(tile: TileType, p: number) {
     const {game, dice} = this;
     const {board} = game;
@@ -575,6 +671,12 @@ class Tweaker {
         return;
       }
     }
+    const preludes = game.gameOptions.expansions.prelude ? (game.preludeDeck.drawPile as ReadonlyArray<any>).map((card) => card.name as string) : [];
+    if (preludes.length > 0 && dice.chance(0.5)) {
+      const favourites = preludes.filter((name) => wanted.includes(name));
+      // Often two, so that one can be about the other
+      dice.some(favourites.length > 0 ? favourites : preludes, 1 + dice.below(2)).forEach((name) => this.prelude(turn, id(name)));
+    }
     const count = game.players.length;
     const any = () => dice.chance(0.7) ? turn : dice.below(count);
     for (const card of dice.some(wanted, 2)) {
@@ -651,7 +753,7 @@ function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): 
   const {projectDeck, rng} = game;
   const others = game.players.filter((player: any) => player !== viewer);
   // In its own turn a player has seen what went from the deck to the discard pile
-  const own = game.phase === 'action' && game.activePlayer === viewer;
+  const own = ['action', 'preludes', 'solar'].includes(game.phase) && game.activePlayer === viewer;
   const piles: Array<[any, string]> = [[projectDeck, 'drawPile'], ...own ? [] : [[projectDeck, 'discardPile']] as Array<[any, string]>,
     ...others.flatMap((other: any) => ['cardsInHand', 'draftedCards', 'draftHand', 'dealtProjectCards'].map((key) => [other, key]))];
   const all = piles.flatMap(([object, key]) => object[key]);
@@ -661,6 +763,16 @@ function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): 
   }
   if (own) {
     set(projectDeck, 'discardPile', [...projectDeck.discardPile]);
+  }
+  const secretPreludes = [...own ? [] : ['discardPile'], 'drawPile'].map((key) => [game.preludeDeck, key]);
+  for (const other of others) {
+    secretPreludes.push(...['dealtPreludeCards', 'preludeCardsInHand'].map((key) => [other, key]));
+  }
+  const mixedPreludes = secretPreludes.flatMap(([object, key]) => object[key]);
+  const otherPreludes = dice.some(mixedPreludes, mixedPreludes.length);
+  secretPreludes.forEach(([object, key]) => set(object, key, otherPreludes.splice(0, object[key].length)));
+  if (!own && !game.gameOptions.expansions.tournament) {
+    set(game.corporationDeck, 'drawPile', dice.some(game.corporationDeck.drawPile, game.corporationDeck.drawPile.length));
   }
   for (const other of others) {
     set(other, 'dealtCorporationCards', other.dealtCorporationCards.map(() => viewer.dealtCorporationCards[0]));
@@ -688,6 +800,7 @@ function play(number: number) {
   const tournament = settings.goals ? false : settings.tournament ?? dice.chance(0.3);
   const rebalance = settings.level ?? dice.one([0, 0, 1, 2, 3]);
   const players = COLORS.slice(0, count).map((color, seat) => new Player('Player ' + seat, color, false, 0, `p-${number}-${seat}` as any));
+  const withPreludes = settings.preludes !== undefined && !tournament && dice.chance(settings.preludes);
   const options: GameOptions = {
     ...DEFAULT_GAME_OPTIONS, boardName: BOARDS[board], expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true},
     draftVariant: dice.chance(0.7), initialDraftVariant: dice.chance(0.3),
@@ -696,16 +809,29 @@ function play(number: number) {
     applyTournamentPreset(options);
   }
   options.boardName = BOARDS[board];
+  if (withPreludes) {
+    Object.assign(options.expansions, {prelude: true, prelude2: dice.chance(0.7), promo: dice.chance(0.5)});
+    options.startingPreludes = dice.one([4, 4, 4, 5, 6]);
+    options.preludeDraftVariant = dice.chance(0.6);
+  }
   options.cardRebalance = rebalance as any;
   options.undoOption = false;
   // Cards that are new in the game. The bot does without them, and everything else should still be the same
   const deck = new GameCards(options);
-  options.bannedCards = [...deck.getProjectCards(), ...deck.getCorporationCards()].map((card) => card.name).filter((name) => !ids.has(name));
-  // Any number of corporations that there are enough of, with some of them banned
-  const printed = names.slice(PROJECTS, PROJECTS + PRINTED_CORPORATIONS) as Array<CardName>;
-  if (!tournament && dice.chance(0.2)) {
-    options.bannedCards.push(...dice.some(printed, 1 + dice.below(PRINTED_CORPORATIONS - count)));
+  const bannedCards: Array<CardName> = [...deck.getProjectCards(), ...deck.getCorporationCards(), ...deck.getPreludeCards()].map((card) => card.name).filter((name) => !ids.has(name));
+  const without = list(settings.without) as Array<CardName>;
+  // The game deals nothing to the last players when there are too few preludes. Nobody plays like that
+  const preludes = deck.getPreludeCards().map((card) => card.name).filter((name) => ids.has(name) && !without.includes(name)).length;
+  if (!withPreludes || preludes >= count * 4) {
+    bannedCards.push(...without);
+    options.startingPreludes = Math.min(options.startingPreludes, Math.floor(preludes / count));
   }
+  // Any number of corporations that there are enough of, with some of them banned
+  const printed = deck.getCorporationCards().map((card) => card.name).filter((name) => ids.has(name) && id(name) < CORPORATIONS + PRINTED_CORPORATIONS);
+  if (!tournament && dice.chance(0.2)) {
+    bannedCards.push(...dice.some(printed, 1 + dice.below(printed.length - count)));
+  }
+  options.bannedCards = bannedCards;
   const most = Math.floor(printed.filter((name) => !options.bannedCards.includes(name)).length / count);
   options.startingCorporations = dice.chance(0.5) ? Math.min(2, most) : 1 + dice.below(most);
   if (settings.goals) {
@@ -734,8 +860,8 @@ function play(number: number) {
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
   game.log = () => {};
-  const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
-  if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
+  const {boardName, expansions} = game.gameOptions as GameOptions;
+  if (boardName !== BOARDS[board] || expansions.prelude !== withPreludes || expansions.venus) {
     throw new Error('wrong options');
   }
   const banned = options.bannedCards.filter((name) => ids.has(name)).map(id).join(',');
@@ -818,7 +944,7 @@ function play(number: number) {
     }
     response ??= randoms[p].answer(input) as InputResponse;
     inOrder(input, response);
-    const answered = answerOf(game, input, response);
+    const answered = answerOf(game, player, input, response);
     write(`a ${p} ${answered}`);
     if (JSON.stringify(plain(site.response(player, input, answered))) !== JSON.stringify(plain(response))) {
       write(`leak the answer ${answered} gives ${JSON.stringify(site.response(player, input, answered))}, not ${JSON.stringify(response)}`);

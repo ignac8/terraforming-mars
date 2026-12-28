@@ -1,18 +1,17 @@
 //! Whole games of random players: they end, and no answer, however wrong, breaks the state. Whether they are right is what `ts/record.ts` is for.
 
 use tm::bot::{Bot, Mind};
-use tm::cards::is_written;
-use tm::data::{BOARDS, PROJECTS};
-use tm::def::{Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter};
+use tm::data::BOARDS;
+use tm::def::{Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, module};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
 use tm::rng::Rng;
 use tm::state::*;
 
-fn start(number: u32) -> Option<Game> {
-    let banned: CardSet = (0..PROJECTS as u16).map(Card).filter(|&card| !is_written(card)).collect();
+fn start(number: u32) -> Game {
     let tournament = number.is_multiple_of(3);
+    let with_preludes = !tournament && number % 7 > 2;
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
     // The goals of the map or any others, each at most once, and not always as many
@@ -32,18 +31,19 @@ fn start(number: u32) -> Option<Game> {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
+        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 },
+        preludes: if with_preludes { 4 } else { 0 },
+        prelude_draft: with_preludes && number.is_multiple_of(5),
         goals,
     };
-    let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
-    // Nobody can choose a corporation that isn't written yet
-    game.seats().all(|p| game.corporations(p).iter().any(|&card| is_written(card))).then_some(game)
+    Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap()
 }
 
 fn nonsense(rng: &mut Rng) -> Answer {
     let mut byte = || rng.below(256) as u8;
     let (a, b, c) = (byte(), byte(), byte());
     let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
-    let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, heat: 0, plants: 0 };
+    let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, ..Payment::default() };
     match a % 19 {
         0 => Answer::Start { corporation: Card(b as u16), cards },
         1 => Answer::Greenery(b),
@@ -56,7 +56,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
         8 => Answer::Sell(cards),
         9 => Answer::EndTurn,
         10 => Answer::NoGreenery,
-        11 => Answer::FirstAction,
+        11 => Answer::FirstAction(a % 2),
         12 => Answer::Cards(cards),
         13 => Answer::Space(b),
         14 => Answer::Amount(b as u16),
@@ -68,9 +68,8 @@ fn nonsense(rng: &mut Rng) -> Answer {
 
 #[test]
 fn games_end_and_refused_answers_change_nothing() {
-    let mut played = 0;
     for number in 0..400 {
-        let Some(mut game) = start(number) else { continue };
+        let mut game = start(number);
         let mut rng = Rng::from_words([number, 5, 6, 7]);
         while let Some(p) = game.next_player() {
             let before = game;
@@ -82,34 +81,47 @@ fn games_end_and_refused_answers_change_nothing() {
             game.answer(p, &answer).unwrap_or_else(|why| panic!("game {number}: {answer:?} is refused: {why:?}"));
         }
         assert!(game.is_over());
-        played += 1;
     }
-    assert!(played > 200);
+}
+
+/// Without `--release` this also checks that `bot/touch.rs` names all that the estimates look at.
+#[test]
+fn bots_play_with_every_module() {
+    for number in 0..40 {
+        let mut game = start(number);
+        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+        while let Some(p) = game.next_player() {
+            let answer = bot.answer(&game, p).unwrap_or_else(|why| panic!("game {number}: no answer: {why:?}"));
+            game.answer(p, &answer).unwrap_or_else(|why| panic!("game {number}: {answer:?} is refused: {why:?}"));
+        }
+        assert!(game.is_over());
+    }
 }
 
 #[test]
 fn every_card_lies_in_one_place() {
     for number in 0..60 {
-        let Some(mut game) = start(number) else { continue };
+        let mut game = start(number);
         let all = game.draw_pile().len() + game.seats().map(|p| game.len(Zone::Drafted, p) + game.len(Zone::Pack, p)).sum::<usize>();
         let mut rng = Rng::from_words([number, 8, 9, 10]);
         while let Some(p) = game.next_player() {
             let answer = random_answer(&game, p, &mut rng);
             game.answer(p, &answer).unwrap();
             let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack];
-            let with_players: usize = game.seats().map(|p| zones.iter().map(|&zone| game.len(zone, p)).sum::<usize>()).sum();
+            let with_players: usize =
+                game.seats().map(|p| zones.iter().map(|&zone| game.cards(zone, p).filter(|card| card.is_project()).count()).sum::<usize>()).sum();
             let offered: usize = game
                 .seats()
                 .filter_map(|p| game.question(p))
                 .map(|q| match q.reaction {
-                    Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.count as usize,
+                    Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.len(),
                     _ => 0,
                 })
                 .sum();
             let waiting: usize = game.jobs[..game.jobs_count as usize]
                 .iter()
                 .map(|job| match job.act {
-                    Act::Choose { drawn, .. } | Act::Pay { then: Then::Keep(drawn, _), .. } => drawn.count as usize,
+                    Act::Choose { drawn, .. } | Act::Pay { then: Then::Keep(drawn, _), .. } => drawn.len(),
                     _ => 0,
                 })
                 .sum();
@@ -130,7 +142,7 @@ fn random_numbers_are_those_of_the_game() {
 /// With assertions on, this also stops where `bot/touch.rs` does not know that a card changes a goal.
 #[test]
 fn what_a_bot_remembers_does_not_change_its_answers() {
-    for game in (0..300).filter_map(start) {
+    for game in (0..300).map(start) {
         let mut game = game;
         let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
         let mut used = [Card::NONE; PLAYERS];
@@ -167,7 +179,7 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
 
 #[test]
 fn a_parameter_goes_up_and_down_and_only_players_gain_from_it() {
-    let begin = (0..).find_map(start).unwrap();
+    let begin = start(0);
     // The cause, the level, the steps, and then: the level, the rating gained, the steps counted, the heat production and jobs that wait
     for (cause, from, steps, expected) in [
         (Cause::Player(0), -30, 3, (-24, 3, 3, 1, 0)),

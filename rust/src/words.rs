@@ -39,7 +39,9 @@ impl Game {
             Phase::Research => "research",
             Phase::Drafting => "drafting",
             Phase::InitialDrafting => "initial_drafting",
+            Phase::Preludes => "preludes",
             Phase::Action => "action",
+            Phase::Solar => "solar",
             Phase::Production => "production",
             Phase::Between => "intergeneration",
             Phase::End => "end",
@@ -78,10 +80,16 @@ impl Game {
             add("rng", rng);
             add("deck", pile(self.draw_pile()));
             add("discards", pile(self.discard_pile()));
+            for (name, [draw, discards]) in self.small_piles() {
+                add(name, format!("{}/{}", pile(&draw), pile(&discards)));
+            }
             add("waiting", self.jobs_count.to_string());
         } else {
             add("deck", self.draw_pile().len().to_string());
             add("discards", self.discard_pile().len().to_string());
+            for (name, [draw, _]) in self.small_piles() {
+                add(name, draw.len().to_string());
+            }
         }
         let owned = self.owned.iter().fold(0, |sum, spaces| sum | spaces);
         let tiles = bits(self.tiles | owned).map(|space| {
@@ -99,13 +107,15 @@ impl Game {
                 let _ = write!(text, " {p}.{name}={value}");
             };
             let played = |card: Card| {
-                let shown = self.def(card).store.is_some() || seat.is_some() && matches!(card, card::MINING_AREA | card::MINING_RIGHTS);
+                let shown = self.def(card).store.is_some()
+                    || matches!(card, card::HEAD_START | card::SUITABLE_INFRASTRUCTURE)
+                    || seat.is_some() && matches!(card, card::MINING_AREA | card::MINING_RIGHTS);
                 format!("{}:{}", card.0, if shown { self.stored(p, card) } else { 0 })
             };
             let zone = |zone: Zone| if seat.is_none_or(|seat| seat == p) { ids(self.cards(zone, p)) } else { format!("#{}", self.len(zone, p)) };
             add("stock", join(player.stock, ","));
             add("production", join(player.production, ","));
-            add("rating", format!("{},{}", player.rating, player.raised_rating as u8));
+            add("rating", format!("{},{},{},{}", player.rating, player.raised_rating as u8, player.raised_in_action as u8, player.loses_step as u8));
             add("values", format!("{},{},{},{}", player.steel_value, player.titanium_value, player.greenery_cost, player.heat_is_money as u8));
             add("used", ids(player.used.iter()));
             add("tags", join(&player.tags[..tag::EVENT], ","));
@@ -119,14 +129,22 @@ impl Game {
             }
             add("picked", or_dash(player.picked));
             add("last", or_dash(player.last_played));
-            add("actions", format!("{},{}", player.actions, player.first_action as u8));
+            add("actions", join(std::iter::once(player.actions as u16).chain(self.first_actions(p).map(|card| card.0)), ","));
             add("hand", zone(Zone::Hand));
             add("table", join(self.cards(Zone::Table, p).map(played), ","));
             add("drafted", zone(Zone::Drafted));
             add("pack", zone(Zone::Pack));
+            add("preludes", zone(Zone::Preludes));
             add("points", self.points(p).to_string());
         }
         text
+    }
+
+    /// The piles of the small decks that this game uses, by the names that the words of a state have for them.
+    fn small_piles(&self) -> Vec<(&'static str, [Vec<Card>; 2])> {
+        let preludes = (self.setup.preludes > 0).then(|| ("preludes", self.prelude_piles()));
+        let corporations = (!self.setup.tournament).then(|| ("corporations", self.corporation_piles()));
+        preludes.into_iter().chain(corporations).collect()
     }
 
     /// Who has to answer something, as bits.
@@ -140,11 +158,14 @@ impl Game {
             Waiting::No => return None,
             Waiting::Start => {
                 let corporations: CardSet = self.corporations(p).iter().copied().collect();
-                format!("start {} {}", ids(corporations.iter()), ids(self.cards(Zone::Drafted, p).collect::<CardSet>().iter()))
+                let sorted = |zone: Zone| ids(self.cards(zone, p).collect::<CardSet>().iter());
+                let preludes = if self.setup.preludes > 0 { format!(" {}", sorted(Zone::Preludes)) } else { String::new() };
+                format!("start {} {}{preludes}", ids(corporations.iter()), sorted(Zone::Drafted))
             }
             Waiting::Draft => format!("draft[1,1]{}", ids(self.cards(Zone::Pack, p).collect::<CardSet>().iter())),
             Waiting::DraftAgain => format!("again[1,1]{}", ids(self.cards(Zone::Pack, p).collect::<CardSet>().iter())),
-            Waiting::FirstAction => "first 2".into(),
+            Waiting::Prelude => format!("prelude[1,1]{}", ids(self.cards(Zone::Preludes, p).collect::<CardSet>().iter())),
+            Waiting::FirstAction => format!("first {}{}", ids(self.first_actions(p)), if self.has_head_start(p) { "" } else { " pass" }),
             Waiting::FinalGreenery => format!("last {:x}", self.spaces_for(p, Place::Greenery, None)),
             Waiting::Menu => self.describe_menu(p),
             Waiting::Question(place) => {
@@ -166,12 +187,29 @@ impl Game {
                             Pick::Card | Pick::CardOf(_) => format!("cards[1,1]{}", cards(&q.cards_of(self, choice.pick))),
                             Pick::Player => format!("player {players}"),
                             Pick::Space => format!("space {:x}", q.spaces),
+                            Pick::Amount => format!("amount[{},{}]", q.least, q.most),
                         };
                         format!("or({})", join(q.choices().iter().map(choice), "|"))
                     }
+                    Ask::Play => format!("play={}", self.prices(p, &q.cards, &q.cards)),
+                    Ask::Project => format!("project={}", self.project_prices(p, q.projects)),
                 }
             }
         })
+    }
+
+    /// The cards with what they cost, those that can't be played with an `x`.
+    fn prices(&self, p: P, cards: &CardSet, playable: &CardSet) -> String {
+        let cost = |card: Card| if playable.has(card) { self.card_cost(p, card).to_string() } else { "x".into() };
+        join(cards.iter().map(|card| format!("{}:{}", card.0, cost(card))), ",")
+    }
+
+    /// The same of all standard projects.
+    fn project_prices(&self, p: P, usable: u8) -> String {
+        let cost = |(i, &(project, printed)): (usize, &(Project, u8))| {
+            if usable >> i & 1 == 1 { self.project_cost(p, project, printed).to_string() } else { "x".into() }
+        };
+        join(STANDARD_PROJECTS.iter().enumerate().map(cost), ",")
     }
 
     fn describe_menu(&self, p: P) -> String {
@@ -192,8 +230,7 @@ impl Game {
         }
         if !menu.cards.is_empty() {
             let hand: CardSet = self.cards(Zone::Hand, p).collect();
-            let cost = |card: Card| if menu.cards.has(card) { self.card_cost(p, card).to_string() } else { "x".into() };
-            parts.push(format!("play={}", join(hand.iter().map(|card| format!("{}:{}", card.0, cost(card))), ",")));
+            parts.push(format!("play={}", self.prices(p, &hand, &menu.cards)));
         }
         if menu.end_turn {
             parts.push("end".into());
@@ -201,15 +238,15 @@ impl Game {
         if menu.awards != 0 {
             parts.push(format!("award={}", join(bits(menu.awards), ",")));
         }
-        let costs = STANDARD_PROJECTS
-            .iter()
-            .enumerate()
-            .map(|(i, &(project, printed))| if menu.projects >> i & 1 == 1 { self.project_cost(p, project, printed).to_string() } else { "x".into() });
-        parts.push(format!("project={}", join(costs, ",")));
+        if menu.projects != 0 || menu.pass {
+            parts.push(format!("project={}", self.project_prices(p, menu.projects)));
+        }
         if menu.milestones != 0 && self.setup.tournament {
             parts.push(claim);
         }
-        parts.push("pass".into());
+        if menu.pass {
+            parts.push("pass".into());
+        }
         if menu.sell {
             parts.push(format!("sell={}", self.len(Zone::Hand, p)));
         }
@@ -265,6 +302,9 @@ impl<'a> Named<'a> {
             draft: self.flag("draft")?,
             initial_draft: self.flag("initialDraft")?,
             corporations: self.number("corporations")?,
+            modules: self.maybe("expansions").map_or(Ok(0), parse_modules)?,
+            preludes: self.maybe("preludes").map_or(Ok(0), |count| count.parse().map_err(|_| format!("no number: preludes={count}")))?,
+            prelude_draft: self.maybe("preludeDraft").is_some_and(|flag| flag == "1"),
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
         let fits = (2..=PLAYERS as u8).contains(&setup.players) && (setup.rebalance as usize) < ROWS.len() && setup.has_enough_corporations();
@@ -274,6 +314,14 @@ impl<'a> Named<'a> {
     pub fn end(self) -> Result<(), String> {
         self.0.first().map_or(Ok(()), |(name, value)| Err(format!("the bot does not know the option {name}={value}")))
     }
+}
+
+/// Reads whose cards a game has: `prelude,promo`.
+fn parse_modules(text: &str) -> Result<u8, String> {
+    text.split(',').filter(|name| !name.is_empty()).try_fold(0, |sum, name| match module::NAMES.iter().position(|&other| other == name) {
+        Some(place) => Ok(sum | 1 << place),
+        None => Err(format!("the bot does not know the expansion {name}")),
+    })
 }
 
 /// Reads the goals of a game: `Terraformer,Mayor,...|Landlord,Scientist,...`.
@@ -288,7 +336,7 @@ fn parse_goals(text: &str) -> Result<GoalSet, String> {
 
 /// Writes an answer.
 pub fn describe_answer(answer: &Answer) -> String {
-    let paid = |payment: &Payment| format!("{} {} {} {} {}", payment.money, payment.steel, payment.titanium, payment.heat, payment.plants);
+    let paid = |payment: &Payment| join([payment.money, payment.steel, payment.titanium, payment.heat, payment.plants, payment.microbes, payment.science], " ");
     match answer {
         Answer::Start { corporation, cards } => format!("start {} {}", corporation.0, ids(cards.iter())),
         Answer::Greenery(space) => format!("greenery {space}"),
@@ -301,7 +349,7 @@ pub fn describe_answer(answer: &Answer) -> String {
         Answer::Sell(cards) => format!("sell {}", ids(cards.iter())),
         Answer::EndTurn => "end".into(),
         Answer::Pass => "pass".into(),
-        Answer::FirstAction => "first".into(),
+        Answer::FirstAction(which) => format!("first {which}"),
         Answer::Cards(cards) => format!("cards {}", ids(cards.iter())),
         Answer::Space(space) => format!("space {space}"),
         Answer::Amount(amount) => format!("amount {amount}"),
@@ -319,7 +367,10 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
     let at = |i: usize| n.get(i).copied();
     let small = |i: usize| at(i).map(|number| number as u8);
     let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card)).collect::<CardSet>();
-    let payment = |from: usize| Some(Payment { money: at(from)?, steel: at(from + 1)?, titanium: at(from + 2)?, heat: at(from + 3)?, plants: at(from + 4)? });
+    let payment = |from: usize| {
+        let &[money, steel, titanium, heat, plants, microbes, science] = n.get(from..from + 7)? else { return None };
+        Some(Payment { money, steel, titanium, heat, plants, microbes, science })
+    };
     Some(match kind {
         "start" => Answer::Start { corporation: Card(at(0)?), cards: cards(1) },
         "greenery" => Answer::Greenery(small(0)?),
@@ -332,7 +383,7 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "sell" => Answer::Sell(cards(0)),
         "end" => Answer::EndTurn,
         "pass" => Answer::Pass,
-        "first" => Answer::FirstAction,
+        "first" => Answer::FirstAction(small(0)?),
         "cards" => Answer::Cards(cards(0)),
         "space" => Answer::Space(small(0)?),
         "amount" => Answer::Amount(at(0)?),
