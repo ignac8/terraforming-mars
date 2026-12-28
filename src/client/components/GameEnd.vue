@@ -298,7 +298,7 @@ export default defineComponent({
     },
     /** The players of a table with Player undo vote to rewind a finished game. The judge rewinds without one. */
     votesOnRewind(): boolean {
-      return isPlayerId(this.participant.id) && this.participant.players.length > 1 && this.game.gameOptions.undoOption;
+      return isPlayerId(this.participant.id) && this.game.mode === 'multiplayer' && this.game.gameOptions.undoOption;
     },
     /** A rewind reopens the game for every page on this screen. The vote banner reloads players who vote, so the others poll. */
     pollsForRewind(): boolean {
