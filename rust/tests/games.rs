@@ -2,7 +2,7 @@
 
 use tm::bot::{Bot, Mind};
 use tm::data::BOARDS;
-use tm::def::{Award, Card, Cause, HEAT, Milestone, Parameter, module};
+use tm::def::{Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, module};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -14,12 +14,13 @@ fn start(number: u32) -> Game {
     let with_preludes = !tournament && number % 7 > 2;
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
-    // The goals of the map or any others, each at most once
+    // The goals of the map or any others, each at most once, and not always as many
     let mut goals = BOARDS[number as usize / 4 % BOARDS.len()].goals;
     if number % 7 > 2 {
         let (mut milestones, mut awards) = (Milestone::ALL.to_vec(), Award::ALL.to_vec());
-        goals.milestones = std::array::from_fn(|_| milestones.swap_remove(dice.below(milestones.len())).0);
-        goals.awards = std::array::from_fn(|_| awards.swap_remove(dice.below(awards.len())).0);
+        let count = 1 + dice.below(MOST_GOALS);
+        goals.milestones = Few::from_slice(&Vec::from_iter((0..count).map(|_| milestones.swap_remove(dice.below(milestones.len())).0))).unwrap();
+        goals.awards = Few::from_slice(&Vec::from_iter((0..count).map(|_| awards.swap_remove(dice.below(awards.len())).0))).unwrap();
     }
     let setup = Setup {
         players,

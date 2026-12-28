@@ -745,8 +745,8 @@ pub static BOARDS: [Board; 6] = [
         max: [8, 14, 9, 30],
         track: [&[(-24, TrackBonus::HeatProduction), (-20, TrackBonus::HeatProduction), (0, TrackBonus::Ocean)], &[(8, TrackBonus::Temperature)], &[], &[(8, TrackBonus::Card), (16, TrackBonus::Rating)]],
         goals: GoalSet {
-            milestones: [Milestone::Terraformer, Milestone::Mayor, Milestone::Gardener, Milestone::Builder, Milestone::Planner],
-            awards: [Award::Landlord, Award::Scientist, Award::Banker, Award::Thermalist, Award::Miner],
+            milestones: Few::of([Milestone::Terraformer, Milestone::Mayor, Milestone::Gardener, Milestone::Builder, Milestone::Planner]),
+            awards: Few::of([Award::Landlord, Award::Scientist, Award::Banker, Award::Thermalist, Award::Miner]),
         },
     },
     Board {
@@ -765,8 +765,8 @@ pub static BOARDS: [Board; 6] = [
         max: [8, 14, 9, 30],
         track: [&[(-24, TrackBonus::HeatProduction), (-20, TrackBonus::HeatProduction), (0, TrackBonus::Ocean)], &[(8, TrackBonus::Temperature)], &[], &[(8, TrackBonus::Card), (16, TrackBonus::Rating)]],
         goals: GoalSet {
-            milestones: [Milestone::Diversifier, Milestone::Tactician, Milestone::PolarExplorer, Milestone::Energizer, Milestone::RimSettler],
-            awards: [Award::Cultivator, Award::Magnate, Award::SpaceBaron, Award::Excentric, Award::Contractor],
+            milestones: Few::of([Milestone::Diversifier, Milestone::Tactician, Milestone::PolarExplorer, Milestone::Energizer, Milestone::RimSettler]),
+            awards: Few::of([Award::Cultivator, Award::Magnate, Award::SpaceBaron, Award::Excentric, Award::Contractor]),
         },
     },
     Board {
@@ -785,8 +785,8 @@ pub static BOARDS: [Board; 6] = [
         max: [8, 14, 9, 30],
         track: [&[(-24, TrackBonus::HeatProduction), (-20, TrackBonus::HeatProduction), (0, TrackBonus::Ocean)], &[(8, TrackBonus::Temperature)], &[], &[(8, TrackBonus::Card), (16, TrackBonus::Rating)]],
         goals: GoalSet {
-            milestones: [Milestone::Generalist, Milestone::Specialist, Milestone::Ecologist, Milestone::Tycoon, Milestone::Legend],
-            awards: [Award::Celebrity, Award::Industrialist, Award::DesertSettler, Award::EstateDealer, Award::Benefactor],
+            milestones: Few::of([Milestone::Generalist, Milestone::Specialist, Milestone::Ecologist, Milestone::Tycoon, Milestone::Legend]),
+            awards: Few::of([Award::Celebrity, Award::Industrialist, Award::DesertSettler, Award::EstateDealer, Award::Benefactor]),
         },
     },
     Board {
@@ -805,8 +805,8 @@ pub static BOARDS: [Board; 6] = [
         max: [8, 14, 9, 30],
         track: [&[(-24, TrackBonus::HeatProduction), (-20, TrackBonus::HeatProduction), (0, TrackBonus::Ocean)], &[(8, TrackBonus::Temperature)], &[], &[(8, TrackBonus::Card), (16, TrackBonus::Rating)]],
         goals: GoalSet {
-            milestones: [Milestone::LandSpecialist, Milestone::Pioneer, Milestone::Trader, Milestone::Smith, Milestone::Researcher],
-            awards: [Award::Suburbian, Award::Investor, Award::Botanist, Award::Incorporator, Award::Metropolist],
+            milestones: Few::of([Milestone::LandSpecialist, Milestone::Pioneer, Milestone::Trader, Milestone::Smith, Milestone::Researcher]),
+            awards: Few::of([Award::Suburbian, Award::Investor, Award::Botanist, Award::Incorporator, Award::Metropolist]),
         },
     },
     Board {
@@ -825,8 +825,8 @@ pub static BOARDS: [Board; 6] = [
         max: [8, 14, 9, 30],
         track: [&[(-24, TrackBonus::HeatProduction), (-20, TrackBonus::HeatProduction), (0, TrackBonus::Ocean)], &[(8, TrackBonus::Temperature)], &[], &[(8, TrackBonus::Card), (16, TrackBonus::Rating)]],
         goals: GoalSet {
-            milestones: [Milestone::Agronomist, Milestone::VSpacefarer, Milestone::Geologist, Milestone::Engineer, Milestone::Farmer],
-            awards: [Award::Traveller, Award::Landscaper, Award::Highlander, Award::Promoter, Award::Blacksmith],
+            milestones: Few::of([Milestone::Agronomist, Milestone::VSpacefarer, Milestone::Geologist, Milestone::Engineer, Milestone::Farmer]),
+            awards: Few::of([Award::Traveller, Award::Landscaper, Award::Highlander, Award::Promoter, Award::Blacksmith]),
         },
     },
     Board {
@@ -845,8 +845,8 @@ pub static BOARDS: [Board; 6] = [
         max: [8, 14, 9, 30],
         track: [&[(-24, TrackBonus::HeatProduction), (-20, TrackBonus::HeatProduction), (0, TrackBonus::Ocean)], &[(8, TrackBonus::Temperature)], &[], &[(8, TrackBonus::Card), (16, TrackBonus::Rating)]],
         goals: GoalSet {
-            milestones: [Milestone::Planetologist, Milestone::Architect, Milestone::Coastguard, Milestone::CForester, Milestone::Fundraiser],
-            awards: [Award::Electrician, Award::Founder, Award::Mogul, Award::AZoologist, Award::Forecaster],
+            milestones: Few::of([Milestone::Planetologist, Milestone::Architect, Milestone::Coastguard, Milestone::CForester, Milestone::Fundraiser]),
+            awards: Few::of([Award::Electrician, Award::Founder, Award::Mogul, Award::AZoologist, Award::Forecaster]),
         },
     },
 ];

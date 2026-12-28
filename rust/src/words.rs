@@ -326,9 +326,9 @@ fn parse_modules(text: &str) -> Result<u8, String> {
 
 /// Reads the goals of a game: `Terraformer,Mayor,...|Landlord,Scientist,...`.
 fn parse_goals(text: &str) -> Result<GoalSet, String> {
-    fn read<T: std::fmt::Debug>(names: &str, find: fn(&str) -> Option<T>) -> Result<[T; GOALS_EACH], String> {
+    fn read<T: Copy>(names: &str, find: fn(&str) -> Option<T>) -> Result<Few<T>, String> {
         let found = names.split(',').map(|name| find(name).ok_or(format!("the bot does not know the goal {name}"))).collect::<Result<Vec<T>, String>>()?;
-        found.try_into().map_err(|_| format!("the bot does not know games without {GOALS_EACH} milestones and {GOALS_EACH} awards"))
+        Few::from_slice(&found).ok_or(format!("the bot does not know games with {} milestones or awards", found.len()))
     }
     let (milestones, awards) = text.split_once('|').ok_or("no goals")?;
     Ok(GoalSet { milestones: read(milestones, Milestone::named)?, awards: read(awards, Award::named)? })

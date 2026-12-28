@@ -81,7 +81,7 @@ fn play_one(g: &Game, p: P, rng: &mut Rng, cards: &CardSet) -> Answer {
 }
 
 fn do_one_project(g: &Game, p: P, rng: &mut Rng, projects: u8) -> Answer {
-    let i = one_of(rng, projects as u64);
+    let i = one_of(rng, projects as Spaces);
     let (project, printed) = STANDARD_PROJECTS[i as usize];
     Answer::Project(i, simple_payment(g, p, &g.project_budget(p, project, printed)))
 }

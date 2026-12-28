@@ -370,8 +370,8 @@ function board(name: BoardName): string {
         max: [${PARAMETERS.map((parameter) => b.max[parameter]).join(', ')}],
         track: [${PARAMETERS.map((parameter) => `&[${bonusesOnTrack(name, parameter)}]`).join(', ')}],
         goals: GoalSet {
-            milestones: [${milestoneManifest.boards[name].map((m) => `Milestone::${BotWords.oneWord(m)}`).join(', ')}],
-            awards: [${awardManifest.boards[name].map((a) => `Award::${BotWords.oneWord(a)}`).join(', ')}],
+            milestones: Few::of([${milestoneManifest.boards[name].map((m) => `Milestone::${BotWords.oneWord(m)}`).join(', ')}]),
+            awards: Few::of([${awardManifest.boards[name].map((a) => `Award::${BotWords.oneWord(a)}`).join(', ')}]),
         },
     }`;
 }
@@ -539,7 +539,7 @@ if (!process.argv.includes('--check')) {
     }
   }
   // A board can have a milestone or award of another board, or the same ones at other places
-  const lists = (text: string) => Array.from(text.matchAll(/^ +(?:milestones|awards): \[(.*)\]/gm), ([, list]) => list.split(', '));
+  const lists = (text: string) => Array.from(text.matchAll(/^ +(?:milestones|awards): Few::of\(\[(.*)\]\)/gm), ([, list]) => list.split(', '));
   const listsBefore = lists(readFileSync(join(__dirname, '../src/data.rs'), 'utf8'));
   lists(data).forEach((list, i) => list.filter((one, place) => one !== listsBefore[i][place]).forEach((one) => {
     const word = one.replace(/^\w+::/, '');

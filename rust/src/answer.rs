@@ -40,19 +40,19 @@ impl Game {
     /// What the player whose turn it is can do.
     pub fn menu(&self, p: P) -> Menu {
         let player = &self.players[p];
-        let set = |test: &dyn Fn(u8) -> bool| (0..GOALS_EACH as u8).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
+        let set = |count: usize, test: &dyn Fn(u8) -> bool| (0..count as u8).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
         let can_claim = self.milestones_count < GOALS && (self.setup.tournament || self.can_pay(p, self.milestone_cost(p)));
         let barred = &self.barred;
         let must_act = self.has_head_start(p);
         let mut menu = Menu {
-            milestones: if can_claim { set(&|i| self.may_claim(p, i)) } else { 0 },
+            milestones: if can_claim { set(self.goals().milestones.len(), &|i| self.may_claim(p, i)) } else { 0 },
             greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
             heat: player.stock[HEAT] >= 8 && !self.is_short(p),
             actions: self.usable_actions(p),
             cards: self.playable_cards(p),
             end_turn: player.actions > 0 && !self.others_have_passed(p) && !must_act,
             pass: !must_act,
-            awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(&|i| !self.is_funded(i)) } else { 0 },
+            awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(self.goals().awards.len(), &|i| !self.is_funded(i)) } else { 0 },
             projects: self.usable_projects(p),
             sell: self.len(Zone::Hand, p) > 0 && !self.is_short(p),
         };
@@ -178,14 +178,14 @@ impl Game {
                 self.pay_and_play(p, card, &payment)?;
             }
             Answer::Milestone(milestone) => {
-                allow((milestone as usize) < GOALS_EACH && self.milestones_count < GOALS && !self.is_claimed(milestone))?;
+                allow((milestone as usize) < self.goals().milestones.len() && self.milestones_count < GOALS && !self.is_claimed(milestone))?;
                 let which = self.goals().milestones[milestone as usize];
                 allow(self.reaches(p, which) && self.can_pay(p, self.milestone_cost(p)))?;
                 self.defer(p, Act::Pay { amount: self.claim_cost(p, which) as u8, steel: false, titanium: false, then: Then::Milestone(milestone) })?;
             }
             Answer::Award(award) => {
                 let cost = self.award_cost(p);
-                allow((award as usize) < GOALS_EACH && self.awards_count < GOALS && !self.is_funded(award) && self.can_pay(p, cost))?;
+                allow((award as usize) < self.goals().awards.len() && self.awards_count < GOALS && !self.is_funded(award) && self.can_pay(p, cost))?;
                 self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Nothing })?;
                 self.awards[self.awards_count as usize] = (award, p as u8);
                 self.awards_count += 1;
