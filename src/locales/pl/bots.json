@@ -95,5 +95,21 @@
   "Marked as a bad move. Better:": "Oznaczono jako zły ruch. Lepszy:",
   "Change": "Zmień",
   "Take back": "Wycofaj",
-  "This game already has as many marks as it can hold.": "Ta gra ma już tyle oznaczeń, ile może pomieścić."
+  "This game already has as many marks as it can hold.": "Ta gra ma już tyle oznaczeń, ile może pomieścić.",
+  "What would the computer player have done?": "Co zrobiłby gracz komputerowy?",
+  "The computer player is thinking. This can take a minute.": "Gracz komputerowy się zastanawia. Może to potrwać minutę.",
+  "The computer player would have done the same: ${0}.": "Gracz komputerowy zrobiłby to samo: ${0}.",
+  "The computer player would have chosen this instead: ${0}.": "Gracz komputerowy wybrałby zamiast tego: ${0}.",
+  "About equal. The computer player leaned towards this, but cannot tell which move is better: ${0}.": "Mniej więcej równe. Gracz komputerowy skłaniał się ku temu, ale nie umie powiedzieć, który ruch jest lepszy: ${0}.",
+  "Lead of the first move over the second: ${0} ± ${1} percentage points.": "Przewaga pierwszego ruchu nad drugim: ${0} ± ${1} punktu procentowego.",
+  "What the first move changes: ${0}.": "Co zmienia pierwszy ruch: ${0}.",
+  "(played)": "(zagrany)",
+  "The chance to win is corrected by how often computer players won against each other in test games.": "Szansa na wygraną jest poprawiona o to, jak często gracze komputerowi wygrywali ze sobą w grach testowych.",
+  "After this move computer players play for everyone, so a plan of several moves can look worse than it was.": "Po tym ruchu za wszystkich grają gracze komputerowi, więc plan na kilka ruchów może wyglądać gorzej, niż był.",
+  "The computer player cannot judge the moves of this game.": "Gracz komputerowy nie może ocenić ruchów w tej grze.",
+  "The computer player cannot judge this move.": "Gracz komputerowy nie może ocenić tego ruchu.",
+  "The game has not ended.": "Gra się nie skończyła.",
+  "The game that this one was copied from is still running.": "Gra, z której skopiowano tę grę, jeszcze trwa.",
+  "No more moves of this game can be analysed.": "Nie można przeanalizować więcej ruchów tej gry.",
+  "Many moves are waiting for the computer player. Try again later.": "Wiele ruchów czeka na gracza komputerowego. Spróbuj ponownie później."
 }

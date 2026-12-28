@@ -182,6 +182,7 @@ describe('ReplayScreen', () => {
     expect(calls).to.deep.equal([
       `api/replay/moves?id=${id}`,
       `api/replay/view?id=${id}&save=10&as=all`,
+      `api/move-analysis?id=${id}`,
     ]);
     const home = wrapper.findComponent(SpectatorHome);
     expect(home.exists()).is.true;

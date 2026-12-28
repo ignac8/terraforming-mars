@@ -3,8 +3,10 @@ import {expect} from 'chai';
 import {afterEach} from 'vitest';
 import {nextTick} from 'vue';
 import {globalConfig} from '../getLocalVue';
+import MoveAnalysis from '@/client/components/replay/MoveAnalysis.vue';
 import ReplayPanel from '@/client/components/replay/ReplayPanel.vue';
 import RewindControls from '@/client/components/replay/RewindControls.vue';
+import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {fakeGameModel, fakePublicPlayerModel, fakeViewModel} from '../testHelpers';
 import {ReplayMove} from '@/common/replay/ReplayModel';
 import {LogMessage} from '@/common/logs/LogMessage';
@@ -82,6 +84,20 @@ describe('ReplayPanel', () => {
     restoreLayout?.();
     restoreLayout = undefined;
   });
+
+  for (const run of [
+    {what: 'a person', color: 'blue', offer: {status: 'ready', movers: ['blue']}, expected: 1},
+    {what: 'a bot', color: 'red', offer: {status: 'ready', movers: ['blue']}, expected: 0},
+    {what: 'a person, undone', color: 'blue', undone: true, offer: {status: 'ready', movers: ['blue']}, expected: 0},
+    {what: 'a person in a game that the bot does not know', color: 'blue', offer: {status: 'cannot', reason: 'Too many cards'}, expected: 0},
+  ] as const) {
+    it('offers to analyse a move of ' + run.what, () => {
+      const made: Array<ReplayMove> = [{saveId: 1, messages: [], movers: [run.color], ...('undone' in run ? {undone: true} : {})}];
+      const wrapper = mountPanel({moves: made, analyses: new MoveAnalyses('p-viewer'), offer: run.offer});
+      expect(wrapper.findAllComponents(MoveAnalysis)).has.length(run.expected);
+      expect(wrapper.text().includes('Too many cards')).eq(run.offer.status === 'cannot');
+    });
+  }
 
   it('lists the view-as players in the same order whatever order the view lists them in', () => {
     const colors = (players: Array<typeof blue>) => mountPanel({players}).findAll('.replay-view-player').map((b) => b.text());
