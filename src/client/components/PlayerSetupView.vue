@@ -57,12 +57,12 @@
 
     <DynamicTitle title="Game details" :color="thisPlayer.color" />
 
-    <div class="player-home-block" v-if="playerView.players.length > 1">
+    <div class="player-home-block" v-if="game.mode !== 'solo'">
       <Milestones :showScores="false" :milestones="game.milestones" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
       <Awards :show-scores="false" :awards="game.awards" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
     </div>
 
-    <div class="player-home-block player-home-block--turnorder nofloat" v-if="playerView.players.length > 1 && marsBotPlayer === undefined">
+    <div class="player-home-block player-home-block--turnorder nofloat" v-if="game.mode === 'multiplayer'">
       <DynamicTitle title="Turn order" :color="thisPlayer.color" />
       <div class="player-item" v-for="(p, idx) in playerView.players" :key="idx">
         <div class="player-name-cont" :class="getPlayerCssForTurnOrder(p, true)">

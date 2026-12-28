@@ -180,7 +180,7 @@ describe('MarsBotReload', () => {
 
     expect(restored.marsBotPlayer).is.not.undefined;
     expect(restored.automaHooks).is.not.undefined;
-    expect(restored.isSoloMode()).is.false;
+    expect(restored.gameMode).eq('automa');
     expect(restored.gameOptions.automa).is.true;
     expect(restored.gameOptions).not.to.have.property('automaOption');
   });

@@ -5,7 +5,7 @@ import PlayerSetupView from '@/client/components/PlayerSetupView.vue';
 import Milestones from '@/client/components/Milestones.vue';
 import Awards from '@/client/components/Awards.vue';
 import {CardName} from '@/common/cards/CardName';
-import {fakePlayerViewModel, fakePublicPlayerModel} from './testHelpers';
+import {fakeGameModel, fakePlayerViewModel, fakePublicPlayerModel} from './testHelpers';
 
 describe('PlayerSetupView', () => {
   it('mounts without errors', () => {
@@ -23,7 +23,7 @@ describe('PlayerSetupView', () => {
     const wrapper = shallowMount(PlayerSetupView, {
       ...globalConfig,
       props: {
-        playerView: fakePlayerViewModel({players: [fakePublicPlayerModel(), fakePublicPlayerModel({color: 'bronze', marsBot: {}})]}),
+        playerView: fakePlayerViewModel({game: fakeGameModel({mode: 'automa'}), players: [fakePublicPlayerModel(), fakePublicPlayerModel({color: 'bronze', marsBot: {}})]}),
         tileView: 'show',
       },
     });

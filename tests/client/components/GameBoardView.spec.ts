@@ -24,7 +24,7 @@ describe('GameBoardView', () => {
     const wrapper = shallowMount(GameBoardView, {
       ...globalConfig,
       props: {
-        game: fakeGameModel(),
+        game: fakeGameModel({mode: 'multiplayer'}),
         tileView: 'show',
         players: [fakePublicPlayerModel(), fakePublicPlayerModel()],
       },
@@ -37,7 +37,7 @@ describe('GameBoardView', () => {
     const wrapper = shallowMount(GameBoardView, {
       ...globalConfig,
       props: {
-        game: fakeGameModel(),
+        game: fakeGameModel({mode: 'automa'}),
         tileView: 'show',
         players: [fakePublicPlayerModel(), fakePublicPlayerModel({color: 'bronze', marsBot: {}})],
       },

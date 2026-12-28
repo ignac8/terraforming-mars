@@ -186,9 +186,8 @@ export default defineComponent({
       return this.replayLog === undefined ? shown : Math.min(shown, latestLoggedGeneration(this.replayLog));
     },
     lastSoloGeneration(): number | undefined {
-      const {game, players} = this.viewModel;
-      const hasLastGeneration = players.length === 1 || players.some((player) => player.marsBot !== undefined);
-      return hasLastGeneration && !game.gameOptions.automaNoGenerationLimit ? game.lastSoloGeneration : undefined;
+      const {game} = this.viewModel;
+      return game.mode === 'multiplayer' || game.gameOptions.automaNoGenerationLimit ? undefined : game.lastSoloGeneration;
     },
     titleClasses(): string {
       const classes = ['log-title'];

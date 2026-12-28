@@ -29,7 +29,7 @@ function mountAutomaGame(
     globalParameterSteps: {'temperature': 2, 'oceans': 1},
     marsBot: {difficulty: 'normal', tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin: false, ...marsBot},
   });
-  const participant = fakePlayerViewModel();
+  const participant = fakePlayerViewModel({game: fakeGameModel({mode: 'automa'})});
   participant.players[0].megacredits = 10;
   participant.players.push(marsBotPlayer);
   return shallowMount(GameEnd, {

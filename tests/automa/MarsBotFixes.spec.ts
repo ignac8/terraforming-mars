@@ -38,15 +38,15 @@ function makeBoardWithTrack1Action(pos: number, action: string): ReadonlyArray<T
 }
 
 describe('MarsBot Fixes', () => {
-  describe('isSoloMode returns false for automa', () => {
+  describe('gameMode tells automa from solo', () => {
     it('automa game is not solo mode', () => {
       const {game} = createAutomaGame();
-      expect(game.isSoloMode()).to.be.false;
+      expect(game.gameMode).eq('automa');
     });
 
     it('normal 1-player game IS solo mode', () => {
       const [game] = testGame(1);
-      expect(game.isSoloMode()).to.be.true;
+      expect(game.gameMode).eq('solo');
     });
   });
 
