@@ -10,6 +10,7 @@ use crate::data::{BOARDS, PROJECTS, ROWS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
+use crate::rules::GOALS;
 use crate::state::*;
 
 /// What is wrong with a sight that no game can have.
@@ -294,8 +295,9 @@ impl Sight {
             sure(card == Card::NONE || (card.0 as usize) < ROWS[0].len(), "the card of a tile")?;
         }
         sure(g.off_mars.iter().flatten().all(|&owner| (owner as usize) < players), "a city off Mars")?;
-        for (goals, count) in [(&g.milestones, g.milestones_count), (&g.awards, g.awards_count)] {
-            sure(count <= 3 && goals.iter().all(|&(which, by)| which < 5 && (by as usize) < players), "a milestone or an award")?;
+        let there = g.goals();
+        for (goals, count, most) in [(&g.milestones, g.milestones_count, there.milestones.len()), (&g.awards, g.awards_count, there.awards.len())] {
+            sure(count <= GOALS && goals.iter().all(|&(which, by)| (which as usize) < most && (by as usize) < players), "a milestone or an award")?;
         }
 
         // Cards: each at most once

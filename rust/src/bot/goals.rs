@@ -128,7 +128,9 @@ struct Goal {
 }
 
 pub struct Goals {
-    list: [Option<Goal>; 2 * GOALS_EACH],
+    /// Only the first `count` are there.
+    list: [Option<Goal>; 2 * MOST_GOALS],
+    count: usize,
     facts: Facts,
 }
 
@@ -147,26 +149,32 @@ fn place_of(first: usize, steps: i16) -> Option<usize> {
 impl Goals {
     pub fn new(view: &View) -> Goals {
         let (g, p, w, vp) = (view.g, view.p, view.w, view.now().vp);
-        let mut goals = Goals { list: [const { None }; 2 * GOALS_EACH], facts: Facts::new(g, p) };
+        let mut goals = Goals { list: [const { None }; 2 * MOST_GOALS], count: 0, facts: Facts::new(g, p) };
         if g.milestones_count < GOALS {
             for (i, &milestone) in g.goals().milestones.iter().enumerate() {
                 let what = What::Milestone(milestone);
                 let worth = w.milestone * (5.0 * vp - g.claim_cost(p, milestone) as f64);
                 let before = goals.score(view, what, &goals.facts);
                 if before < milestone.needs() && !g.is_claimed(i as u8) {
-                    goals.list[i] =
-                        Some(Goal { what, looks_at: touch::of_milestone(milestone), before, near: Default::default(), worth, other: milestone.needs() as f64 });
+                    goals.add(Goal {
+                        what,
+                        looks_at: touch::of_milestone(milestone),
+                        before,
+                        near: Default::default(),
+                        worth,
+                        other: milestone.needs() as f64,
+                    });
                 }
             }
         }
         let worth = w.award_push * 5.0 * vp;
         let funded = g.awards_count as f64;
         for (i, &award) in g.goals().awards.iter().enumerate() {
-            let chance = if g.is_funded(i as u8) { 1.0 } else { w.award_hope * (GOALS as f64 - funded) / (5.0 - funded).max(1.0) };
+            let chance = if g.is_funded(i as u8) { 1.0 } else { w.award_hope * (GOALS as f64 - funded) / (g.goals().awards.len() as f64 - funded).max(1.0) };
             if chance > 0.0 {
                 let best = g.others(p).map(|other| g.award_score(other, award)).max().unwrap_or(0);
                 let what = What::Award(award);
-                goals.list[GOALS_EACH + i] = Some(Goal {
+                goals.add(Goal {
                     what,
                     looks_at: touch::of_award(award),
                     before: goals.score(view, what, &goals.facts),
@@ -177,6 +185,15 @@ impl Goals {
             }
         }
         goals
+    }
+
+    fn add(&mut self, goal: Goal) {
+        self.list[self.count] = Some(goal);
+        self.count += 1;
+    }
+
+    fn there(&self) -> impl Iterator<Item = &Goal> {
+        self.list[..self.count].iter().flatten()
     }
 
     fn score(&self, view: &View, what: What, facts: &Facts) -> i16 {
@@ -220,12 +237,12 @@ impl Goals {
                 return view.notes.known[place].get();
             }
         }
-        let mut goals = self.list.iter().flatten().filter(|goal| goal.looks_at & touched != 0).peekable();
+        let mut goals = self.there().filter(|goal| goal.looks_at & touched != 0).peekable();
         let mut facts = self.facts;
         if goals.peek().is_some() {
             change(&mut facts);
         }
-        debug_assert!(self.list.iter().flatten().all(|goal| goal.looks_at & touched != 0 || self.score(view, goal.what, &facts) == goal.before));
+        debug_assert!(self.there().all(|goal| goal.looks_at & touched != 0 || self.score(view, goal.what, &facts) == goal.before));
         let mut value = 0.0;
         for goal in goals {
             let after = self.score(view, goal.what, &facts);
