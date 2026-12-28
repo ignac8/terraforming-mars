@@ -1091,6 +1091,7 @@ describe('Game', () => {
     const unserializedFieldsInGame: Array<keyof Game | 'onSandboxSave' | 'lastWrite' | 'lastPatch'> = [
       'createdTime',
       'discardedColonies',
+      'gameMode',
       'inDoubleDown',
       'inputsSinceSave', // Serialized as `inputs`.
       'inputsThisRound',
