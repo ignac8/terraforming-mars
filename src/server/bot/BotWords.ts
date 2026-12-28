@@ -16,6 +16,7 @@ import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
 import {SelectResource} from '@/server/inputs/SelectResource';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
+import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
 import {GlobalParameter} from '@/common/GlobalParameter';
@@ -174,6 +175,11 @@ export class BotWords {
       `corporations=${expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations}`,
       `goals=${goals}`,
     ].join(' ');
+  }
+
+  /** What a question about this game begins with: the Rust bot has a slower program of its own for maps with more spaces, see `rust/big`. */
+  public static program({gameOptions}: IGame): string {
+    return gameOptions.boardName === BoardName.AMAZONIS_PLANITIA ? 'big\n' : '';
   }
 
   /** A name of a board, milestone or award without spaces and dots, as in `rust/src/def.rs`. */
