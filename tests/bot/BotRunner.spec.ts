@@ -4,7 +4,6 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {BotRules} from '@/server/bot/BotRules';
 import {botRunner} from '@/server/bot/BotRunner';
-import {BotThoughts} from '@/server/bot/BotThoughts';
 import {RustBot} from '@/server/bot/RustBot';
 import {Thinking} from '@/server/bot/Thinking';
 import {fallbackAnswer, passAnswer} from '@/server/bot/fallbackAnswer';
