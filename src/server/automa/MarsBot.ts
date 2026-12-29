@@ -68,6 +68,8 @@ export class MarsBot implements IMarsBot {
   public corpSpecificState: Map<string, number> = new Map();
   /** The last generation whose first turn the bot has started. 0 before its first. */
   public firstTurnCheckedGeneration: number = 0;
+  /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
+  public beforeActionPhasePending: boolean = false;
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
@@ -198,7 +200,10 @@ export class MarsBot implements IMarsBot {
       return;
     }
     this.megacredits += amount;
-    this.corp?.onMcGained?.(this, amount);
+    // M€ that Government Intervention takes back doesn't count for the corp
+    if (this.mcKeptThroughIntervention === undefined) {
+      this.corp?.onMcGained?.(this, amount);
+    }
   }
 
   public loseMc(amount: number): number {
@@ -315,6 +320,7 @@ export class MarsBot implements IMarsBot {
   public placeNeuralInstance(space: Space): void {
     this.game.simpleAddTile(this.player, space, {tileType: TileType.NEURAL_INSTANCE});
     this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
+    this.hooks.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
     this.neuralInstanceSpace = space;
   }
 
@@ -601,6 +607,7 @@ export class MarsBot implements IMarsBot {
       corpId: this.corp?.name,
       triggeredCubePositions: Array.from(this.triggeredCubePositions),
       vpByGeneration: [...this.player.victoryPointsByGeneration],
+      beforeActionPhasePending: this.beforeActionPhasePending,
     };
   }
 
@@ -631,6 +638,7 @@ export class MarsBot implements IMarsBot {
     }
     marsBot.triggeredCubePositions = new Set(d.triggeredCubePositions);
     marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
+    marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     return marsBot;
   }
 }

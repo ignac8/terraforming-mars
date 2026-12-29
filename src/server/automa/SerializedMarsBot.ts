@@ -32,4 +32,5 @@ export type SerializedMarsBot = {
   triggeredCubePositions: Array<string>;
   /** The VP of MarsBot's player at the end of each generation. */
   vpByGeneration: Array<number>;
+  beforeActionPhasePending: boolean;
 };
