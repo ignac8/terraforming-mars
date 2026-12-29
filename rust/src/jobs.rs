@@ -293,12 +293,8 @@ pub enum Cont {
     /// All jobs of this player, not those of others.
     ResearchDone(u8),
     FinalGreenery(u8),
-    /// So many bonuses of a colony tile are left for this player. `Colonies::then` waits until all owners have theirs.
-    Bonuses {
-        player: u8,
-        tile: u8,
-        left: u8,
-    },
+    /// The next of the bonuses in `Colonies::giving` for this player.
+    Bonuses(u8),
 }
 
 /// What a player is asked. Everything but `Question` follows from the state.

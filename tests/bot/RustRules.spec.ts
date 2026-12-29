@@ -45,7 +45,7 @@ const COLONIES_GAMES = {
 };
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '3736ec458b85cbf1e1d9d1f59de348e0cc0a0195eecd2d718076874edbe67b67'};
+const KNOWN = {bot: 2, hash: '6e9becb95396480b5131ed7f769141ca2d4289fcd9b3522e5915fc9f170111fd'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

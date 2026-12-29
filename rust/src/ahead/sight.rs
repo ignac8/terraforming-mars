@@ -418,7 +418,7 @@ impl Sight {
                 Waiting::Draft | Waiting::DraftAgain => g.waiting[other] == Waiting::Draft,
                 Waiting::Question(_) if g.phase == Phase::Research => matches!(g.waiting[other], Waiting::No | Waiting::Question(_)),
                 // All owners of a colony tile choose at the same time
-                Waiting::Question(_) if matches!(g.cont[other], Cont::Bonuses { .. }) => matches!(g.waiting[other], Waiting::Question(_)),
+                Waiting::Question(_) if matches!(g.cont[other], Cont::Bonuses(_)) => matches!(g.waiting[other], Waiting::Question(_)),
                 _ => g.waiting[other] == Waiting::No,
             };
             sure(fits, "what the others are asked")?;

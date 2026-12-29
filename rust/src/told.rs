@@ -10,7 +10,7 @@ use crate::ahead::seat::{drawn_cards, drawn_in, plus};
 use crate::ahead::sight::is_about_the_hand;
 use crate::ahead::{Seat, Sight};
 use crate::cards::promo;
-use crate::colonies::{Tile, Trader};
+use crate::colonies::{Giving, Tile, Trader};
 use crate::data::COLONIES;
 use crate::def::*;
 use crate::jobs::*;
@@ -602,11 +602,11 @@ impl Game {
         let fits = |tile: &&Tile| tile.visitor == Some(active) && tile.colonies_of(p) > 0 && gives(tile);
         let tile = *self.colony_tiles().iter().find(fits).ok_or("a question that no colony asks")?;
         let (Benefit::Add(store), count) = tile.printed().owner else { return Err("no resources".into()) };
-        self.colonies_mut().ok_or("no colonies")?.then = turn;
+        self.colonies_mut().ok_or("no colonies")?.giving = Giving { tile: tile.number, then: turn, ..Giving::NONE };
         for q in bits(step.asked()?) {
             let question = Question::cards(self.cards_to_add(q as P, Some(store), 0), 1, 1, Reaction::AddTo(count));
             self.waiting[q as usize] = Waiting::Question(why("questions", self.keep_question(question))?);
-            self.cont[q as usize] = Cont::Bonuses { player: q, tile: tile.number, left: 0 };
+            self.cont[q as usize] = Cont::Bonuses(q);
         }
         why("the marker", self.defer(active as P, Act::LowerMarker { tile: tile.number }))
     }
@@ -616,6 +616,9 @@ impl Game {
         if self.phase != Phase::Action {
             return Ok(());
         }
+        if let (Some(ours), Some(theirs)) = (self.colonies_mut(), then.colonies()) {
+            ours.giving = theirs.giving;
+        }
         for other in self.others(p) {
             let is_asked = asked >> other & 1 == 1;
             if is_asked {
@@ -623,8 +626,9 @@ impl Game {
                 self.waiting[other] = Waiting::Question(why("questions", self.keep_question(then.questions[place as usize]))?);
                 self.cont[other] = then.cont[other];
             }
-            if let Cont::Bonuses { player, tile, left } = then.cont[other]
-                && let (Benefit::Add(store), count) = COLONIES[tile as usize].owner
+            if then.cont[other] == Cont::Bonuses(other as u8)
+                && let Some(giving) = then.colonies().map(|colonies| colonies.giving)
+                && let (Benefit::Add(store), count) = COLONIES[giving.tile as usize].owner
             {
                 // Some may have come since then: they lie on cards for everybody to see
                 let mut come = 0;
@@ -633,13 +637,10 @@ impl Game {
                     why("what waits for others", (0..bonuses).try_for_each(|_| self.tell_resource_added(other, card, count)))?;
                     come += bonuses;
                 }
-                if is_asked {
-                    self.cont[other] = Cont::Bonuses { player, tile, left: left.saturating_sub(come) };
+                if let Some(ours) = self.colonies_mut() {
+                    ours.giving.left[other] = if is_asked { giving.left[other].saturating_sub(come) } else { 0 };
                 }
             }
-        }
-        if let (Some(ours), Some(theirs)) = (self.colonies_mut(), then.colonies()) {
-            ours.then = theirs.then;
         }
         Ok(())
     }

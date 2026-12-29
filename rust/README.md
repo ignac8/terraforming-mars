@@ -99,7 +99,7 @@ npm run bot:prove '{"first": 0, "last": 60, "colonies": true, "only": "colonies"
 ```
 
 - A tile goes by its number in `data::COLONIES`, which is its place in the list that the game deals from.
-- When several players have a colony where somebody trades, all choose at the same time, and the turn goes on after the last one: `Cont::Bonuses`.
+- When several players have a colony where somebody trades, all choose at the same time, and the turn goes on after the last one: `Colonies::giving`.
   A seat that is asked there isn't told how many more bonuses the others get, so while thinking ahead it takes this one to be the last.
 - Floaters of Stormcraft Incorporated are heat. Everything that spends heat asks `Game::spend_heat`, and what is allowed looks at `available_heat`.
 

@@ -401,7 +401,8 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         // Somebody else's turn asks. What waits there can't be told.
         return None;
     }
-    if real.cont[p] != ours.cont[p] {
+    let bonuses = |g: &Game| g.colonies().map_or(0, |colonies| colonies.giving.left[p]);
+    if (real.cont[p], bonuses(real)) != (ours.cont[p], bonuses(ours)) {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
     }
     if real.phase == Phase::Action && real.active as P != p {

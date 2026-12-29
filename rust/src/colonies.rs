@@ -50,8 +50,21 @@ pub struct Colonies {
     pub tiles: [Tile; TILES],
     pub count: u8,
     pub traders: [Trader; PLAYERS],
-    /// How the game goes on when all owners of a tile have got their bonuses.
+    pub giving: Giving,
+}
+
+/// The bonuses for the owners of a tile, while some of them still choose.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Giving {
+    pub tile: u8,
+    /// How many each player still gets after the one that they choose something for now.
+    pub left: [u8; PLAYERS],
+    /// How the game goes on when all have got theirs.
     pub then: Cont,
+}
+
+impl Giving {
+    pub const NONE: Giving = Giving { tile: 0, left: [0; PLAYERS], then: Cont::Nothing };
 }
 
 /// What a trade can be paid with, in the order of the game.
@@ -104,7 +117,7 @@ impl Tile {
 
 impl Colonies {
     pub const NONE: Colonies =
-        Colonies { tiles: [Tile::NONE; TILES], count: 0, traders: [Trader { fleets: 1, used: 0, offset: 0, discount: 0 }; PLAYERS], then: Cont::Nothing };
+        Colonies { tiles: [Tile::NONE; TILES], count: 0, traders: [Trader { fleets: 1, used: 0, offset: 0, discount: 0 }; PLAYERS], giving: Giving::NONE };
 
     pub fn tiles(&self) -> &[Tile] {
         &self.tiles[..self.count as usize]
@@ -359,7 +372,7 @@ impl Game {
     pub(crate) fn start_bonuses(&mut self, number: u8, then: Cont) -> Result<bool, Refused> {
         let tile = *self.tile_mut(number)?;
         if let Some(colonies) = self.colonies_mut() {
-            colonies.then = then;
+            colonies.giving = Giving { tile: number, then, ..Giving::NONE };
         }
         for (i, &owner) in tile.owners().iter().enumerate() {
             if !tile.owners[..i].contains(&owner) {
@@ -379,7 +392,8 @@ impl Game {
                     return Err(Refused::Broken("two questions for one player"));
                 }
                 self.waiting[p] = Waiting::Question(self.keep_question(question)?);
-                self.cont[p] = Cont::Bonuses { player: owner, tile, left };
+                self.colonies_mut().ok_or(Refused::NotAllowed)?.giving.left[p] = left;
+                self.cont[p] = Cont::Bonuses(owner);
                 return Ok(());
             }
         }
@@ -387,16 +401,18 @@ impl Game {
     }
 
     fn is_giving_bonuses(&self) -> bool {
-        self.seats().any(|p| matches!(self.cont[p], Cont::Bonuses { .. }))
+        self.seats().any(|p| matches!(self.cont[p], Cont::Bonuses(_)))
     }
 
     /// After an owner has chosen: what comes next, once all have got everything.
-    pub(crate) fn go_on_with_bonuses(&mut self, owner: u8, tile: u8, left: u8) -> Result<Cont, Refused> {
+    pub(crate) fn go_on_with_bonuses(&mut self, owner: u8) -> Result<Cont, Refused> {
+        let giving = &mut self.colonies_mut().ok_or(Refused::NotAllowed)?.giving;
+        let (tile, left) = (giving.tile, std::mem::take(&mut giving.left[owner as usize]));
         self.next_bonuses(owner, tile, left)?;
         if self.is_giving_bonuses() {
             return Ok(Cont::Nothing);
         }
-        Ok(self.colonies_mut().map_or(Cont::Nothing, |colonies| std::mem::replace(&mut colonies.then, Cont::Nothing)))
+        Ok(self.colonies_mut().map_or(Cont::Nothing, |colonies| std::mem::replace(&mut colonies.giving, Giving::NONE).then))
     }
 
     // The space on Terra Cimmeria that comes with a colony

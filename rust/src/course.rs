@@ -281,8 +281,8 @@ impl Game {
             let only = match cont {
                 Cont::Nothing => return Ok(()),
                 // Other jobs wait until all owners have their bonuses
-                Cont::Bonuses { player, tile, left } => {
-                    cont = self.go_on_with_bonuses(player, tile, left)?;
+                Cont::Bonuses(player) => {
+                    cont = self.go_on_with_bonuses(player)?;
                     continue;
                 }
                 Cont::ResearchDone(p) => Some(p),
@@ -312,7 +312,7 @@ impl Game {
     fn step(&mut self, cont: Cont) -> Result<Cont, Refused> {
         match cont {
             // The bonuses of owners are never the step after all jobs: see `go_on`
-            Cont::Nothing | Cont::Bonuses { .. } => {}
+            Cont::Nothing | Cont::Bonuses(_) => {}
             Cont::ActionDone(p) => {
                 // Who passes instead of the first action still has it
                 if !self.players[p as usize].first_action {
