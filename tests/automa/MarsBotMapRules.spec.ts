@@ -43,7 +43,7 @@ describe('MarsBotMapRules', () => {
     {boardName: BoardName.THARSIS, prelude: true, expected: {10: 8, 11: 7, 17: 1, 18: undefined}},
   ]) {
     it('counts M€ per VP back from the generation limit ' + JSON.stringify(run), () => {
-      const [game] = testGame(1, {automa: true, boardName: run.boardName, expansions: {prelude: run.prelude}});
+      const [game] = testGame(1, {automa: {enabled: true}, boardName: run.boardName, expansions: {prelude: run.prelude}});
       for (const [generation, expected] of Object.entries(run.expected)) {
         game.generation = Number(generation);
         expect(MarsBotScoring.currentMcPerVP(game), generation).eq(expected);
@@ -53,34 +53,34 @@ describe('MarsBotMapRules', () => {
 
   describe('game', () => {
     function setup(boardName: BoardName, prelude: boolean) {
-      const [game] = testGame(1, {automa: true, boardName, expansions: {prelude}});
-      return {game, marsBot: game.automaHooks!.marsBot};
+      const [game] = testGame(1, {automa: {enabled: true}, boardName, expansions: {prelude}});
+      return {game, marsBot: game.marsBot!};
     }
 
     it('lets MarsBot win at generation 22 on Amazonis Planitia', () => {
       const {game, marsBot} = setup(BoardName.AMAZONIS_PLANITIA, false);
-      expect(game.automaHooks!.lastSoloGeneration()).eq(22);
+      expect(game.marsBot!.hooks.lastSoloGeneration()).eq(22);
 
       game.generation = 21;
       expect(marsBot.isInstantWin()).is.false;
-      expect(game.automaHooks!.isGameOver()).is.false;
+      expect(game.marsBot!.hooks.isGameOver()).is.false;
 
       game.generation = 22;
       expect(marsBot.isInstantWin()).is.true;
-      expect(game.automaHooks!.isGameOver()).is.true;
+      expect(game.marsBot!.hooks.isGameOver()).is.true;
     });
 
     it('lets MarsBot win at generation 20 on Amazonis Planitia with Prelude', () => {
       const {game, marsBot} = setup(BoardName.AMAZONIS_PLANITIA, true);
-      expect(game.automaHooks!.lastSoloGeneration()).eq(20);
+      expect(game.marsBot!.hooks.lastSoloGeneration()).eq(20);
 
       game.generation = 19;
       expect(marsBot.isInstantWin()).is.false;
-      expect(game.automaHooks!.isGameOver()).is.false;
+      expect(game.marsBot!.hooks.isGameOver()).is.false;
 
       game.generation = 20;
       expect(marsBot.isInstantWin()).is.true;
-      expect(game.automaHooks!.isGameOver()).is.true;
+      expect(game.marsBot!.hooks.isGameOver()).is.true;
     });
 
     it('still lets MarsBot win at generation 20 on Tharsis', () => {
@@ -139,8 +139,8 @@ describe('MarsBotMapRules', () => {
       {boardName: BoardName.THARSIS, expected: 9},
     ] as const) {
       it('unlocks the 2nd Trade Fleet on its Energy track space: ' + JSON.stringify(run), () => {
-        const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: run.boardName});
-        const marsBot = game.automaHooks!.marsBot;
+        const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: run.boardName});
+        const marsBot = game.marsBot!;
         const energyTrack = marsBot.marsBotBoard.tagToTrack[Tag.POWER]!;
         const track = marsBot.marsBotBoard.tracks[energyTrack];
 

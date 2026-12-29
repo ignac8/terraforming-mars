@@ -28,10 +28,11 @@ import {newProjectCard} from '../../src/server/createCard';
 import {isIActionCard} from '../../src/server/cards/ICard';
 import {addGreenery, runAllActions} from '../TestingUtils';
 import {cast} from '../../src/common/utils/utils';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function createAutomaGame(): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName: BoardName.THARSIS});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  const [game, human] = testGame(1, {automa: {enabled: true, difficulty: Difficulty.NORMAL}, boardName: BoardName.THARSIS});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBot Resource Interaction (rules page 4-5)', () => {
@@ -282,10 +283,10 @@ describe('MarsBot Resource Interaction (rules page 4-5)', () => {
     for (const {name, action} of cards) {
       it(name, () => {
         const [game, human] = testGame(1, {
-          automa: true, automaDifficulty: 'normal', boardName: BoardName.THARSIS,
+          automa: {enabled: true, difficulty: Difficulty.NORMAL}, boardName: BoardName.THARSIS,
           expansions: {venus: true, colonies: true, turmoil: true, promo: true, prelude2: true},
         });
-        const marsBot = game.automaHooks!.marsBot;
+        const marsBot = game.marsBot!;
         marsBot.megacredits = 20;
         for (const track of marsBot.marsBotBoard.tracks) {
           track.advance();

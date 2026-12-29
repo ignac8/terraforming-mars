@@ -8,6 +8,7 @@ import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {Resource} from '@/common/Resource';
 import TagCount from '@/client/components/TagCount.vue';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 const player = fakePublicPlayerModel({
   name: 'MarsBot',
@@ -19,7 +20,7 @@ const player = fakePublicPlayerModel({
 
 function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
   return {
-    difficulty: 'normal',
+    difficulty: Difficulty.NORMAL,
     tracks: [
       {tags: [Tag.POWER, Tag.JOVIAN], productions: [Resource.ENERGY], position: 7},
       {tags: [Tag.VENUS], productions: [], position: 8},
@@ -77,7 +78,7 @@ describe('MarsBotRow', () => {
   });
 
   it('shows MarsBot\'s difficulty', () => {
-    expect(mount(fakeMarsBot({difficulty: 'hard'})).find('.player-action-status').text()).eq('hard');
+    expect(mount(fakeMarsBot({difficulty: Difficulty.HARD})).find('.player-action-status').text()).eq('hard');
   });
 
   it('leaves the production slot empty without M€ per VP', () => {

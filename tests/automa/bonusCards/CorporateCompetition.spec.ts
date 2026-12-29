@@ -311,8 +311,8 @@ describe('CorporateCompetition', () => {
   });
 
   it('takes no more than MarsBot has when the helper itself cost M€ (colony cube, rulebook C, p.14)', () => {
-    const [game, human] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     const ceres = new Ceres();
     game.colonies = [ceres];
     game.fundAward(human, game.awards.find((a) => a.name === 'Miner')!);
@@ -449,8 +449,8 @@ describe('CorporateCompetition', () => {
   });
 
   it('Forecaster in a full Corporate Competition costs nothing', () => {
-    const [game, human] = testGame(1, {automa: true, boardName: BoardName.TERRA_CIMMERIA});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true}, boardName: BoardName.TERRA_CIMMERIA});
+    const marsBot = game.marsBot!;
     game.fundAward(human, game.awards.find((a) => a.name === 'Forecaster')!);
     stackDeck(game, new Mine(), new Algae());
     marsBot.megacredits = 5;
@@ -463,8 +463,8 @@ describe('CorporateCompetition', () => {
 
   // B12: "If MarsBot has at least 5 MC" has no exception for Forecaster
   it('Forecaster in a full Corporate Competition still needs 5 M€', () => {
-    const [game, human] = testGame(1, {automa: true, boardName: BoardName.TERRA_CIMMERIA});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true}, boardName: BoardName.TERRA_CIMMERIA});
+    const marsBot = game.marsBot!;
     game.fundAward(human, game.awards.find((a) => a.name === 'Forecaster')!);
     stackDeck(game, new Mine(), new Algae());
     marsBot.bonusDeck.drawPile.push(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_SUBSIDY));
@@ -578,15 +578,15 @@ describe('CorporateCompetition', () => {
       }
     };
 
-    const [vastitas, vastitasHuman] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS});
+    const [vastitas, vastitasHuman] = testGame(1, {automa: {enabled: true}, boardName: BoardName.VASTITAS_BOREALIS});
     fillAwayFromReservedOceans(vastitas, vastitasHuman);
-    expect(helper(vastitas.automaHooks!.marsBot, 'Highlander')).is.false;
+    expect(helper(vastitas.marsBot!, 'Highlander')).is.false;
 
     const [modular, modularHuman] = testGame(1, {
-      automa: true, boardName: BoardName.VASTITAS_BOREALIS, randomMA: RandomMAOptionType.UNLIMITED, modularMA: true,
+      automa: {enabled: true}, boardName: BoardName.VASTITAS_BOREALIS, randomMA: RandomMAOptionType.UNLIMITED, modularMA: true,
     });
     fillAwayFromReservedOceans(modular, modularHuman);
-    expect(helper(modular.automaHooks!.marsBot, 'Highlander')).is.true;
+    expect(helper(modular.marsBot!, 'Highlander')).is.true;
   });
 
   it('Founder helper places its city next to a special tile', () => {

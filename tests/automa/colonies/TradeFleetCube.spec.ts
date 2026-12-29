@@ -1,6 +1,5 @@
 import {expect} from 'chai';
 import {testGame} from '../../TestGame';
-import {AutomaGameHooks} from '../../../src/server/automa/AutomaGameHooks';
 import {MarsBot} from '../../../src/server/automa/MarsBot';
 import {MarsBotCorpTrackCubes} from '../../../src/server/automa/MarsBotCorpTrackCubes';
 import {Tag} from '../../../src/common/cards/Tag';
@@ -9,12 +8,12 @@ import {CardName} from '../../../src/common/cards/CardName';
 import {MarsBotCorps} from '../../../src/server/automa/corps/MarsBotCorps';
 
 function getMarsBotFromGame(game: ReturnType<typeof testGame>[0]): MarsBot {
-  return (game.automaHooks as AutomaGameHooks).marsBot;
+  return game.marsBot!;
 }
 
 describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   it('places white cube at Energy track position 9 when coloniesExtension enabled (rulebook C, p.4)', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
 
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER];
@@ -27,7 +26,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('does NOT place trade fleet cube when coloniesExtension is disabled', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: false}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: false}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER];
     expect(energyTrackIdx).to.not.be.undefined;
@@ -36,13 +35,13 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('tradeFleetCubeKey is set when coloniesExtension enabled', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     expect(marsBot.tradeFleetCubeKey).to.eq('4:9');
   });
 
   it('follows the Energy track on Vastitas Borealis, where it also carries the City tag', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.VASTITAS_BOREALIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.VASTITAS_BOREALIS});
     const marsBot = getMarsBotFromGame(game);
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER]!;
     expect(marsBot.marsBotBoard.tagToTrack[Tag.CITY]).to.eq(energyTrackIdx);
@@ -50,13 +49,13 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('starts with 1 trade fleet', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     expect(marsBot.player.colonies.getFleetSize()).to.eq(1);
   });
 
   it('unlocks 2nd trade fleet when Energy track reaches position 9 (rulebook C, p.6)', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER]!;
     while (marsBot.marsBotBoard.tracks[energyTrackIdx].position < 9) {
@@ -66,7 +65,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('does not unlock 2nd trade fleet on Event track position 9', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const eventTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.EVENT]!;
     while (marsBot.marsBotBoard.tracks[eventTrackIdx].position < 9) {
@@ -76,7 +75,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('still resolves the printed space: Energy 9 raises the temperature', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     marsBot.marsBotBoard.tracks[4].position = 8;
     const temperature = game.getTemperature();
@@ -88,7 +87,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it("shares Energy 9 with Helion's white cube: the card replaces the temperature and the fleet unlocks", () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     marsBot.marsBotBoard.tracks[4].position = 8;
@@ -103,7 +102,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('keeps the Event track cube in games saved before the cube moved', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const state = marsBot.serialize();
     state.trackCubePositions = [{trackIndex: 2, position: 9, cubeType: 'white'}];
@@ -118,7 +117,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it("keeps the Event track cube of an old Helion save, where Energy 9 holds Helion's own cube", () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     const state = marsBot.serialize();
@@ -138,7 +137,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('keeps the Energy track cube of a save from after the move when a corporation has white cubes on Event 9', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const state = marsBot.serialize();
     state.trackCubePositions = [
@@ -153,7 +152,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('keeps a new Helion game working: one shared cube on Energy 9, saved and restored', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.HELION)!);
     const state = marsBot.serialize();
@@ -168,7 +167,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('serializes and restores the fleet cube key', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     marsBot.tradeFleetCubeKey = '2:9';
 
@@ -181,7 +180,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('does NOT unlock 2nd trade fleet without coloniesExtension', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: false}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: false}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const energyTrackIdx = marsBot.marsBotBoard.tagToTrack[Tag.POWER]!;
     while (marsBot.marsBotBoard.tracks[energyTrackIdx].position < 9) {
@@ -191,7 +190,7 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('serializes and restores the 2nd trade fleet', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     marsBot.player.colonies.increaseFleetSize();
 
@@ -204,14 +203,14 @@ describe('MarsBot Colonies — 2nd Trade Fleet Cube', () => {
   });
 
   it('does not serialize hasSecondTradeFleet with 1 trade fleet', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const state = marsBot.serialize();
     expect(state.hasSecondTradeFleet).to.be.undefined;
   });
 
   it('serializes trade fleet cube in trackCubePositions even without a corp', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBotFromGame(game);
     const state = marsBot.serialize();
     expect(state.trackCubePositions).to.not.be.undefined;

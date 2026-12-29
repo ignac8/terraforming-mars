@@ -9,6 +9,8 @@ import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
 import {SimpleGameModel} from '../../src/common/models/SimpleGameModel';
 import {FakeClock} from '../common/FakeClock';
 import {CardName} from '../../src/common/cards/CardName';
+import {Difficulty} from '@/common/automa/AutomaTypes';
+import {DEFAULT_GAME_OPTIONS} from '@/server/game/GameOptions';
 
 // A complete create-game request for a one-player game.
 function newGameConfigForTest(): NewGameConfig {
@@ -116,40 +118,40 @@ describe('ApiCreateGame', () => {
   });
 
   it('passes the MarsBot colony VP option on to the game', async () => {
-    for (const automaColonyVP of [true, false]) {
+    for (const colonyVP of [true, false]) {
       const config = newGameConfigForTest();
       config.expansions.colonies = true;
-      await postConfig({...config, automa: true, automaColonyVP});
+      await postConfig({...config, automa: {enabled: true, colonyVP}});
       expect(res.statusCode).eq(statusCode.ok);
       const model = JSON.parse(res.content) as SimpleGameModel;
       const game = await scaffolding.ctx.gameLoader.getGame(model.id);
-      expect(game!.gameOptions.automaColonyVP).eq(automaColonyVP);
+      expect(game!.gameOptions.automa.colonyVP).eq(colonyVP);
       res = new MockResponse();
     }
   });
 
   it('passes the MarsBot final greenery option on to the game', async () => {
-    for (const automaFinalGreeneryNoCorpEffects of [true, false]) {
-      await postConfig({...newGameConfigForTest(), automa: true, automaFinalGreeneryNoCorpEffects});
+    for (const finalGreeneryNoCorpEffects of [true, false]) {
+      await postConfig({...newGameConfigForTest(), automa: {enabled: true, finalGreeneryNoCorpEffects}});
       expect(res.statusCode).eq(statusCode.ok);
       const model = JSON.parse(res.content) as SimpleGameModel;
       const game = await scaffolding.ctx.gameLoader.getGame(model.id);
-      expect(game!.gameOptions.automaFinalGreeneryNoCorpEffects).eq(automaFinalGreeneryNoCorpEffects);
+      expect(game!.gameOptions.automa.finalGreeneryNoCorpEffects).eq(finalGreeneryNoCorpEffects);
       res = new MockResponse();
     }
   });
 
-  for (const option of ['automaNoGenerationLimit', 'automaColonyVP', 'automaFinalGreeneryNoCorpEffects'] as const) {
+  for (const option of ['noGenerationLimit', 'colonyVP', 'finalGreeneryNoCorpEffects'] as const) {
     it(`leaves ${option} off in a solo game without MarsBot`, async () => {
-      await postConfig({...newGameConfigForTest(), automa: false, [option]: true});
+      await postConfig({...newGameConfigForTest(), automa: {enabled: false, [option]: true}});
       const model = JSON.parse(res.content) as SimpleGameModel;
       const game = await scaffolding.ctx.gameLoader.getGame(model.id);
-      expect(game!.gameOptions[option]).is.false;
+      expect(game!.gameOptions.automa[option]).is.false;
     });
   }
 
   it('picks a MarsBot game board only from the selected boards MarsBot supports', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.HELLAS, BoardName.ARABIA_TERRA]});
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.HELLAS, BoardName.ARABIA_TERRA]});
     expect(res.statusCode).eq(statusCode.ok);
     const model = JSON.parse(res.content) as SimpleGameModel;
     const game = await scaffolding.ctx.gameLoader.getGame(model.id);
@@ -157,7 +159,7 @@ describe('ApiCreateGame', () => {
   });
 
   it('plays Amazonis Planitia against MarsBot when it is the only supported board selected', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.AMAZONIS_PLANITIA, BoardName.ARABIA_TERRA]});
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, boards: [BoardName.AMAZONIS_PLANITIA, BoardName.ARABIA_TERRA]});
     expect(res.statusCode).eq(statusCode.ok);
     const model = JSON.parse(res.content) as SimpleGameModel;
     const game = await scaffolding.ctx.gameLoader.getGame(model.id);
@@ -167,7 +169,7 @@ describe('ApiCreateGame', () => {
   describe('with the Milestones & Awards expansion', () => {
     const modularMAConfig = {
       ...newGameConfigForTest(),
-      automa: true,
+      automa: {enabled: true},
       modularMA: true,
       randomMA: RandomMAOptionType.LIMITED,
     };
@@ -198,7 +200,7 @@ describe('ApiCreateGame', () => {
   });
 
   it('falls back to Tharsis when no selected board supports MarsBot', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.ARABIA_TERRA]});
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.ARABIA_TERRA]});
     expect(res.statusCode).eq(statusCode.ok);
     const model = JSON.parse(res.content) as SimpleGameModel;
     const game = await scaffolding.ctx.gameLoader.getGame(model.id);
@@ -292,7 +294,7 @@ describe('ApiCreateGame', () => {
       milestones: ['Terraformer', 'Gardener', 'Builder', 'Mayor', 'Networker'],
       awards: ['Banker', 'Scientist', 'Thermalist', 'Miner', 'Entrepreneur'],
     };
-    await postConfig({...newGameConfigForTest(), automa: true, randomMA: RandomMAOptionType.MANUAL, customMA: unplayable});
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, randomMA: RandomMAOptionType.MANUAL, customMA: unplayable});
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('MarsBot can\'t play these milestones and awards: Networker, Entrepreneur');
   });
@@ -303,7 +305,7 @@ describe('ApiCreateGame', () => {
     {goals: null, expected: 'randomMA Manual requires customMA'},
   ] as const) {
     it('rejects hand-picked MarsBot goals that are missing or need an expansion that is off ' + JSON.stringify(run), async () => {
-      await postConfig({...newGameConfigForTest(), automa: true, randomMA: RandomMAOptionType.MANUAL, customMA: run.goals});
+      await postConfig({...newGameConfigForTest(), automa: {enabled: true}, randomMA: RandomMAOptionType.MANUAL, customMA: run.goals});
 
       expect(res.statusCode).eq(statusCode.badRequest);
       expect(res.content).contains(run.expected);
@@ -315,19 +317,19 @@ describe('ApiCreateGame', () => {
     {customMA: {milestones: ['Networker', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']}},
   ] as const) {
     it('ignores customMA in a MarsBot game without hand-picked goals ' + JSON.stringify(run), async () => {
-      await postConfig({...newGameConfigForTest(), automa: true, customMA: run.customMA});
+      await postConfig({...newGameConfigForTest(), automa: {enabled: true}, customMA: run.customMA});
 
       expect(res.statusCode).eq(statusCode.ok);
     });
   }
 
   for (const run of [
-    {options: {automaDifficulty: 'bogus'}, expected: 'MarsBot\'s difficulty is easy, normal, hard or brutal'},
-    {options: {automaTurmoilTRReduction: 0}, expected: 'Turmoil lowers MarsBot\'s TR by 7 or 10'},
-    {options: {automaTurmoilSetupDelegates: 1000}, expected: 'MarsBot can start with at most 2 delegates in parties'},
+    {options: {difficulty: 'bogus'}, expected: 'MarsBot\'s difficulty is easy, normal, hard or brutal'},
+    {options: {turmoilTRReduction: 0}, expected: 'Turmoil lowers MarsBot\'s TR by 7 or 10'},
+    {options: {turmoilSetupDelegates: 1000}, expected: 'MarsBot can start with at most 2 delegates in parties'},
   ] as const) {
     it('rejects the MarsBot options ' + JSON.stringify(run.options), async () => {
-      await postConfig({...newGameConfigForTest(), automa: true, ...run.options});
+      await postConfig({...newGameConfigForTest(), automa: {enabled: true, ...run.options}});
 
       expect(res.statusCode).eq(statusCode.badRequest);
       expect(res.content).contains(run.expected);
@@ -341,7 +343,7 @@ describe('ApiCreateGame', () => {
     it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
       await postConfig({
         ...newGameConfigForTest(),
-        automa: run.automa,
+        automa: {enabled: run.automa},
         customCorporationsList: [CardName.MONS_INSURANCE],
         startingCorporations: 1,
       });
@@ -351,7 +353,7 @@ describe('ApiCreateGame', () => {
   }
 
   it('starts no MarsBot game when automa is not true', async () => {
-    await postConfig({...twoPlayerConfig, automa: 'yes'});
+    await postConfig({...twoPlayerConfig, automa: {enabled: 'yes'}});
 
     expect(res.statusCode).eq(statusCode.ok);
     const game = await scaffolding.ctx.gameLoader.getGame(JSON.parse(res.content).id);
@@ -361,7 +363,7 @@ describe('ApiCreateGame', () => {
   it('rejects MarsBot with more than one player', async () => {
     const config = newGameConfigForTest();
     const players = [config.players[0], {...config.players[0], name: 'Robot 2', color: 'red', first: false}];
-    await postConfig({...config, players, automa: true});
+    await postConfig({...config, players, automa: {enabled: true}});
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('MarsBot plays against one player only');
   });
@@ -582,5 +584,13 @@ describe('ApiCreateGame', () => {
     const game = await scaffolding.ctx.gameLoader.getGame(model.id);
     expect(game!.players[0].name).eq('Blue');
     expect(game!.players[0].handicap).eq(0);
+  });
+
+  it('accepts the MarsBot options from before the automa bucket', async () => {
+    await postConfig({...newGameConfigForTest(), automa: true, automaDifficulty: 'hard', automaCorpOption: true});
+
+    expect(res.statusCode).eq(statusCode.ok);
+    const game = await scaffolding.ctx.gameLoader.getGame(JSON.parse(res.content).id);
+    expect(game!.gameOptions.automa).deep.eq({...DEFAULT_GAME_OPTIONS.automa, enabled: true, difficulty: Difficulty.HARD, corporation: true});
   });
 });

@@ -3,14 +3,13 @@ import {Phase} from '@/common/Phase';
 import {Resource} from '@/common/Resource';
 import {TileType} from '@/common/TileType';
 import {PlayerId} from '@/common/Types';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {copyAndClear, inplaceRemove, toName} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
-import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {Space} from '@/server/boards/Space';
@@ -24,8 +23,7 @@ import {message} from '@/server/logs/MessageBuilder';
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
  *
- * `Game` holds them as `automaHooks`, which is undefined in a game without MarsBot. A hook that can
- * decline returns whether it handled the call.
+ * A hook that can decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
   /**
@@ -35,7 +33,7 @@ export class AutomaGameHooks {
    */
   private venusColonyDue: boolean = false;
 
-  constructor(public readonly marsBot: MarsBot) {}
+  constructor(private readonly marsBot: MarsBot) {}
 
   private get game(): IGame {
     return this.marsBot.game;
@@ -128,7 +126,7 @@ export class AutomaGameHooks {
   private buildResearchDeckFromDraft(): void {
     const {actionDeck, corp, player} = this.marsBot;
     const drafted = copyAndClear(player.draftedCards);
-    const isBrutal = this.marsBot.difficulty === 'brutal';
+    const isBrutal = this.marsBot.difficulty === Difficulty.BRUTAL;
     const canSpend = this.canSpendFloatersForExtraCard();
     if (canSpend && !isBrutal) {
       this.spendFloatersForCard('MarsBot spends 5 floaters to keep 4th drafted card');
@@ -199,7 +197,7 @@ export class AutomaGameHooks {
    * initial draft. It is never one the player was dealt, so it can't turn out to be the player's.
    */
   public revealCorporation(): void {
-    if (!this.game.gameOptions.automaCorpOption) {
+    if (!this.game.gameOptions.automa.corporation) {
       return;
     }
     const dealt = this.marsBot.humanPlayer.dealtCorporationCards.map(toName);
@@ -276,7 +274,7 @@ export class AutomaGameHooks {
   /** Chooses and sets up MarsBot's corporation, if the game has corporations for it. */
   private handlePostCorporationSetup(): void {
     const humanCorp = this.marsBot.humanPlayer.pickedCorporationCard;
-    if (!this.game.gameOptions.automaCorpOption || humanCorp === undefined) {
+    if (!this.game.gameOptions.automa.corporation || humanCorp === undefined) {
       return;
     }
     const corp = this.marsBot.revealedCorp ?? MarsBotCorps.choose(humanCorp.name, this.game.gameOptions.expansions, this.game.rng);
@@ -566,21 +564,5 @@ export class AutomaGameHooks {
     const position = this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN);
     const excess = Math.ceil(position / 2);
     player.production.add(Resource.MEGACREDITS, -excess, {log: true});
-  }
-
-  // ---- Client model ----
-
-  public toModel(): MarsBotModel {
-    return this.marsBot.toModel();
-  }
-
-  // ---- Save and restore ----
-
-  public serialize(): SerializedAutomaState {
-    return this.marsBot.serialize();
-  }
-
-  public restoreState(state: SerializedAutomaState): void {
-    this.marsBot.restoreState(state);
   }
 }

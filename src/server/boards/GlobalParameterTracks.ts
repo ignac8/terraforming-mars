@@ -98,33 +98,33 @@ export function grantGlobalParameterTrackBonuses(
     }
     switch (bonus) {
     case 'drawcard':
-      if (!solar && !player.game.automaHooks?.handleVenusCardBonus(player)) {
+      if (!solar && !player.game.marsBot?.hooks.handleVenusCardBonus(player)) {
         player.drawCard();
       }
       break;
     case 'heatproduction':
-      if (!solar && !player.game.automaHooks?.handleTemperatureHeatBonus(player)) {
+      if (!solar && !player.game.marsBot?.hooks.handleTemperatureHeatBonus(player)) {
         player.production.add('heat', 1, {log: true});
       }
       break;
     case 'plant':
-      if (!solar && !player.game.automaHooks?.handleTemperaturePlantBonus(player)) {
+      if (!solar && !player.game.marsBot?.hooks.handleTemperaturePlantBonus(player)) {
         player.production.add('plants', 1, {log: true});
       }
       break;
     case 'colony':
-      if (!solar && !player.game.automaHooks?.handleVenusColonyBonus(player)) {
+      if (!solar && !player.game.marsBot?.hooks.handleVenusColonyBonus(player)) {
         player.game.defer(new BuildColony(player));
       }
       break;
     case 'ocean':
-      if (!player.game.automaHooks?.handleTemperatureOceanBonus(player)) {
+      if (!player.game.marsBot?.hooks.handleTemperatureOceanBonus(player)) {
         player.game.defer(new PlaceOceanTile(player, {title: 'Select space for ocean from temperature increase'}));
       }
       break;
     case 'temperature':
       if (player.game.getTemperature() >= player.game.max.temperature) {
-        player.game.automaHooks?.handleUnresolvableTerraformingBonus(player);
+        player.game.marsBot?.hooks.handleUnresolvableTerraformingBonus(player);
       } else {
         player.game.increaseTemperature(player, 1);
       }

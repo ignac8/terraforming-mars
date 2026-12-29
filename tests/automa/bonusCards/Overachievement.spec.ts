@@ -140,7 +140,7 @@ describe('Overachievement', () => {
     corp.beforeActionPhase!(marsBot);
     expect(bonusCardsInActionDeck(marsBot)).does.not.include(BonusCardName.OVERACHIEVEMENT);
 
-    const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
+    const restored = Game.deserialize(game.serialize()).marsBot!;
     restored.corp!.beforeActionPhase!(restored);
     expect(bonusCardsInActionDeck(restored)).does.not.include(BonusCardName.OVERACHIEVEMENT);
     expect(bonusCardsInBonusDeck(restored)).does.not.include(BonusCardName.OVERACHIEVEMENT);

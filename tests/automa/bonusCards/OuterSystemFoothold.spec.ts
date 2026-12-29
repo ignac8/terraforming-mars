@@ -43,7 +43,7 @@ describe('OuterSystemFoothold', () => {
   });
 
   it('places colony and gains 2 resources', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];
@@ -60,7 +60,7 @@ describe('OuterSystemFoothold', () => {
   });
 
   it('draws and discards a bonus card (not resolves)', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     game.colonies = [new Luna()];
 

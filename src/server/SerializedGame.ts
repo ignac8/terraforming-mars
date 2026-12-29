@@ -1,4 +1,3 @@
-import {DifficultyLevel} from '../common/automa/AutomaTypes';
 import {BonusCardName} from '../common/automa/BonusCardName';
 import {CardName} from '../common/cards/CardName';
 import {ColonyName} from '../common/colonies/ColonyName';
@@ -107,7 +106,8 @@ export type SerializedAutomaState = {
     /** The spaces each track regressed from and has not advanced back onto, in board order. */
     trackRegressedPositions: Array<Array<number>>;
     megacredits: number;
-    difficulty: DifficultyLevel;
+    /** The difficulty's name. Loading takes it from the game options. */
+    difficulty: string;
     /** Saves made before BonusCardName hold bonus cards here by legacy id. */
     actionDeckCardNames: Array<string>;
     /** Saves made before BonusCardName hold bonus cards here by name with an ':automa' suffix. */

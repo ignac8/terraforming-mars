@@ -993,7 +993,7 @@ export class Player implements IPlayer {
     PathfindersExpansion.onCardPlayed(this, card);
 
     // Notify MarsBot corp of human card play (Saturn Systems, Pharmacy Union, Splice, etc.)
-    this.game.automaHooks?.handleHumanCardPlayed(card as IProjectCard);
+    this.game.marsBot?.hooks.handleHumanCardPlayed(card as IProjectCard);
   }
 
   private getPlayCeoOPGAction(): PlayerInput | undefined {
@@ -1472,7 +1472,7 @@ export class Player implements IPlayer {
       const headStartIsInEffect = this.headStartIsInEffect();
       this.game.inDoubleDown = false;
 
-      if (headStartIsInEffect && game.automaHooks?.handleActionPhaseStart()) {
+      if (headStartIsInEffect && game.marsBot?.hooks.handleActionPhaseStart()) {
         // Head Start's actions come before the preludes finish, but MarsBot's corporation still goes first
         this.takeAction();
         return;
@@ -1514,7 +1514,7 @@ export class Player implements IPlayer {
         } else {
           game.phase = Phase.ACTION;
           // MarsBot's corporation resolves its before-action-phase box once the preludes are done
-          if (game.automaHooks?.handleActionPhaseStart()) {
+          if (game.marsBot?.hooks.handleActionPhaseStart()) {
             this.takeAction();
             return;
           }

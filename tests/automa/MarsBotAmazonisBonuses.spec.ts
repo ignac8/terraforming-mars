@@ -14,11 +14,11 @@ import {formatMessage, maxOutOceans, setOxygenLevel, setTemperature, setVenusSca
 
 function amazonisGame(options: {colonies: boolean}) {
   const [game, human] = testGame(1, {
-    automa: true,
+    automa: {enabled: true},
     expansions: {venus: true, colonies: options.colonies},
     boardName: BoardName.AMAZONIS_PLANITIA,
   });
-  const marsBot = game.automaHooks!.marsBot;
+  const marsBot = game.marsBot!;
   const luna = new Luna();
   game.colonies = [luna];
   return {game, human, marsBot, luna};

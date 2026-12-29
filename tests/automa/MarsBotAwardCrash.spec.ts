@@ -7,10 +7,11 @@ import {BoardName} from '../../src/common/boards/BoardName';
 import {TileType} from '../../src/common/TileType';
 import {calculateVictoryPoints} from '../../src/server/game/calculateVictoryPoints';
 import {AwardScorer} from '../../src/server/awards/AwardScorer';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function createAutomaGame(): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName: BoardName.THARSIS});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  const [game, human] = testGame(1, {automa: {enabled: true, difficulty: Difficulty.NORMAL}, boardName: BoardName.THARSIS});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBot Award Crash Fix', () => {

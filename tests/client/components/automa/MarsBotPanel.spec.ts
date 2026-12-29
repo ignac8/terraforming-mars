@@ -5,10 +5,11 @@ import {fakePublicPlayerModel, fakeVictoryPointsBreakdown} from '../testHelpers'
 import MarsBotPanel from '@/client/components/automa/MarsBotPanel.vue';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {Tag} from '@/common/cards/Tag';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
   return {
-    difficulty: 'normal',
+    difficulty: Difficulty.NORMAL,
     tracks: [],
     actionDeckSize: 0,
     bonusDeckSize: 0,

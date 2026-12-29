@@ -4,7 +4,6 @@ import {setTemperature} from '../TestingUtils';
 import {IGame} from '../../src/server/IGame';
 import {Space} from '../../src/server/boards/Space';
 import {Board} from '../../src/server/boards/Board';
-import {AutomaGameHooks} from '../../src/server/automa/AutomaGameHooks';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {MarsBotTilePlacer} from '../../src/server/automa/MarsBotTilePlacer';
 import {Luna} from '../../src/server/colonies/Luna';
@@ -35,8 +34,8 @@ type Setup = {
 const COSTLY_BONUSES = [SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE, SpaceBonus.COLONY, SpaceBonus.DELEGATE];
 
 function setup(boardName: BoardName, options: Partial<TestGameOptions> = {}): Setup {
-  const [game] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName, ...options});
-  const marsBot = (game.automaHooks as AutomaGameHooks).marsBot;
+  const [game] = testGame(1, {boardName, ...options, automa: {enabled: true, ...options.automa}});
+  const marsBot = game.marsBot!;
   return {game, marsBot, placer: marsBot.tilePlacer};
 }
 

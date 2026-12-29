@@ -10,15 +10,15 @@ import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {MorningStarIncMarsBot} from '@/server/automa/corps/venusNext/MorningStarIncMarsBot';
 import {testGame} from '../../../TestGame';
 import {recordingMarsBot, trackCubes} from '../RecordingMarsBot';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function createVenusAutomaGame(): {game: IGame, marsBot: MarsBot} {
   const [game] = testGame(1, {
-    automa: true,
-    automaDifficulty: 'normal',
+    automa: {enabled: true, difficulty: Difficulty.NORMAL},
     expansions: {venus: true},
     boardName: BoardName.THARSIS,
   });
-  return {game, marsBot: game.automaHooks!.marsBot};
+  return {game, marsBot: game.marsBot!};
 }
 
 describe('MorningStarIncMarsBot', () => {

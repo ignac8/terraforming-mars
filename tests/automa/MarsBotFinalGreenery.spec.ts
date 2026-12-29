@@ -27,8 +27,8 @@ import {setTrack} from './FakeMarsBot';
 // nothing, and nothing overflows on the Shipping Board.
 describe('MarsBot final greenery', () => {
   function setup(boardName: BoardName, options: Partial<TestGameOptions> = {}): {game: IGame, marsBot: MarsBot} {
-    const [game] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName, ...options});
-    return {game, marsBot: game.automaHooks!.marsBot};
+    const [game] = testGame(1, {boardName, ...options, automa: {enabled: true, ...options.automa}});
+    return {game, marsBot: game.marsBot!};
   }
 
   /** The state placeFinalGreeneries runs in: the last generation's production phase. */
@@ -165,8 +165,8 @@ describe('MarsBot final greenery', () => {
       expect(marsBot.megacredits).to.eq(mc + placementMc() + 2);
     });
 
-    it('skips the corp cubes with automaFinalGreeneryNoCorpEffects', () => {
-      const {marsBot, mc, placementMc} = finalGreenery(CardName.TERACTOR, {automaFinalGreeneryNoCorpEffects: true});
+    it('skips the corp cubes with finalGreeneryNoCorpEffects', () => {
+      const {marsBot, mc, placementMc} = finalGreenery(CardName.TERACTOR, {automa: {finalGreeneryNoCorpEffects: true}});
 
       marsBot.placeFinalGreeneries();
 
@@ -307,7 +307,7 @@ describe('MarsBot final greenery', () => {
     {generation: 20, noCorpEffects: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
   ] as const) {
     it('gives the human what it earns them before the game ends, ' + JSON.stringify(run), () => {
-      const {game, marsBot} = setup(BoardName.THARSIS, {automaFinalGreeneryNoCorpEffects: run.noCorpEffects});
+      const {game, marsBot} = setup(BoardName.THARSIS, {automa: {finalGreeneryNoCorpEffects: run.noCorpEffects}});
       const human = marsBot.humanPlayer;
       endGame(game);
       game.generation = run.generation;

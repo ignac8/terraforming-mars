@@ -1,7 +1,7 @@
 import {expect} from 'chai';
 import {definedOrThrow} from '@/common/utils/utils';
 import {IPlayer} from '@/server/IPlayer';
-import {TrackAction, TrackDefinition} from '@/common/automa/AutomaTypes';
+import {Difficulty, TrackAction, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {CardResource} from '@/common/CardResource';
 import {CardType} from '@/common/cards/CardType';
 import {Tag} from '@/common/cards/Tag';
@@ -275,7 +275,7 @@ describe('MarsBotTurnResolver', () => {
   let resolver: MarsBotTurnResolver;
 
   beforeEach(() => {
-    [game, human] = testGame(1, {automa: true});
+    [game, human] = testGame(1, {automa: {enabled: true}});
     botPlayer = definedOrThrow(game.marsBotPlayer);
     marsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD);
     marsBotBoard = marsBot.marsBotBoard;
@@ -392,7 +392,7 @@ describe('MarsBotTurnResolver', () => {
     });
 
     it('gives 3 MC in easy mode', () => {
-      const easyMarsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD, 'easy');
+      const easyMarsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD, Difficulty.EASY);
       const easyResolver = easyMarsBot.turnResolver;
       const track = easyMarsBot.marsBotBoard.tracks[6];
       for (let i = 0; i < 18; i++) {
@@ -442,7 +442,7 @@ describe('MarsBotTurnResolver', () => {
 
     it('advance action ignored in easy mode', () => {
       const boardData = makeBoardWithTrack1Action(1, 'advance');
-      const marsBot = standaloneMarsBot(game, boardData, 'easy');
+      const marsBot = standaloneMarsBot(game, boardData, Difficulty.EASY);
       const b = marsBot.marsBotBoard;
       const r = marsBot.turnResolver;
 
@@ -477,7 +477,7 @@ describe('MarsBotTurnResolver', () => {
     it('TR1 through TR8 all work', () => {
       for (let n = 1; n <= 8; n++) {
         const boardData = makeBoardWithTrack1Action(1, `tr${n}`);
-        const [freshGame] = testGame(1, {automa: true});
+        const [freshGame] = testGame(1, {automa: {enabled: true}});
         const freshBotPlayer = definedOrThrow(freshGame.marsBotPlayer);
         const r = standaloneMarsBot(freshGame, boardData).turnResolver;
 
@@ -620,7 +620,7 @@ describe('MarsBotTurnResolver', () => {
     });
 
     it('easy mode reduces award values by 5', () => {
-      const easyMarsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD, 'easy');
+      const easyMarsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD, Difficulty.EASY);
       botPlayer.tags = new MarsBotTags(botPlayer, easyMarsBot.marsBotBoard);
       for (let i = 0; i < 3; i++) {
         easyMarsBot.marsBotBoard.tracks[3].advance();

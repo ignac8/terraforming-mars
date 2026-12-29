@@ -144,20 +144,19 @@ describe('MarsBotAmazonisRules', () => {
     ] as const) {
       it(`starts MarsBot at ${run.expected} TR with reduction ${run.reduction} on ${run.boardName}`, () => {
         const [game] = testGame(1, {
-          automa: true,
+          automa: {enabled: true, turmoilTRReduction: run.reduction},
           expansions: {turmoil: true},
           boardName: run.boardName,
-          automaTurmoilTRReduction: run.reduction,
         });
 
-        expect(game.automaHooks!.marsBot.player.terraformRating).eq(run.expected);
+        expect(game.marsBot!.player.terraformRating).eq(run.expected);
       });
     }
 
     it('starts MarsBot at 20 TR on Amazonis Planitia without Turmoil', () => {
-      const [game] = testGame(1, {automa: true, boardName: BoardName.AMAZONIS_PLANITIA});
+      const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.AMAZONIS_PLANITIA});
 
-      expect(game.automaHooks!.marsBot.player.terraformRating).eq(MARSBOT_STARTING_TR);
+      expect(game.marsBot!.player.terraformRating).eq(MARSBOT_STARTING_TR);
     });
   });
 

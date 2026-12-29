@@ -14,6 +14,7 @@ import {Protection} from '@/common/models/PlayerModel';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
 import {PoliticalAgendasModel} from '@/common/models/TurmoilModel';
 import {SpectatorModel} from '@/common/models/SpectatorModel';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function emptyProtection(): Record<Resource, Protection> {
   return {
@@ -80,6 +81,11 @@ export function fakeGameOptionsModel(overrides?: RecursivePartial<GameOptionsMod
     startingCeos: 3,
     startingCorporations: 2,
     startingPreludes: 4,
+    automa: {
+      enabled: false,
+      difficulty: Difficulty.NORMAL,
+      corporation: false,
+    },
     ...overrides,
   } as GameOptionsModel;
 }

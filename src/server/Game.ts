@@ -44,6 +44,7 @@ import {SpaceBonus} from '../common/boards/SpaceBonus';
 import {TileType} from '../common/TileType';
 import {Turmoil} from './turmoil/Turmoil';
 import {AutomaGameSetup} from './automa/AutomaGameSetup';
+import {MarsBot} from './automa/MarsBot';
 import {GameMode} from '@/common/game/GameMode';
 import {RandomMAOptionType} from '../common/ma/RandomMAOptionType';
 import {AresHandler} from './ares/AresHandler';
@@ -95,12 +96,12 @@ import {hazardSeverity} from '../common/AresTileType';
 import {IStandardProjectCard} from './cards/IStandardProjectCard';
 import {BoardName, normalizeBoardName} from '../common/boards/BoardName';
 import {SpaceType} from '../common/boards/SpaceType';
-import {AutomaGameHooks} from './automa/AutomaGameHooks';
 import {ICard} from './cards/ICard';
 import {generateGameName} from './GameName';
 import {byKey} from '@/common/utils/Ordering';
 import {sanitizeEscapeVelocityOptions} from '@/common/game/escapeVelocity';
 import {ColoniesHandler} from './colonies/ColoniesHandler';
+import {moveIntoAutomaBucket} from '@/common/automa/legacyAutomaOptions';
 
 // Can be overridden by tests
 let createGameLog: () => Array<LogMessage> = () => [];
@@ -241,7 +242,7 @@ export class Game implements IGame, Logger {
   public readonly globalParameterTracks: GlobalParameterTracks;
   public readonly standardProjects: ReadonlyArray<IStandardProjectCard>;
 
-  public automaHooks: AutomaGameHooks | undefined;
+  public marsBot: MarsBot | undefined;
 
   private constructor(
     id: GameId,
@@ -266,7 +267,7 @@ export class Game implements IGame, Logger {
     // Set before the active player is looked up, since MarsBot can be the active player.
     this.marsBotPlayer = marsBotPlayer;
     this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
-    if (gameOptions.automa) {
+    if (gameOptions.automa.enabled) {
       this.gameMode = 'automa';
     } else {
       this.gameMode = players.length === 1 ? 'solo' : 'multiplayer';
@@ -314,7 +315,7 @@ export class Game implements IGame, Logger {
 
   private setFirstPlayer(first: IPlayer) {
     if (this.gameMode !== 'solo') {
-      const opener = this.automaHooks?.getFirstPlayerForActionPhase() ?? first;
+      const opener = this.marsBot?.hooks.getFirstPlayerForActionPhase() ?? first;
       this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
     this.first = first;
@@ -330,7 +331,7 @@ export class Game implements IGame, Logger {
     partialOptions: Partial<GameOptions> = {},
     rng: GameRandom = new SeededRandom(0)): Game {
     const gameOptions = {...DEFAULT_GAME_OPTIONS, ...partialOptions};
-    if (gameOptions.automa) {
+    if (gameOptions.automa.enabled) {
       AutomaGameSetup.sanitizeGameOptions(gameOptions);
     }
     if (gameOptions.clonedGamedId !== undefined) {
@@ -350,14 +351,14 @@ export class Game implements IGame, Logger {
     projectDeck.shuffle();
 
     let corporationCards = gameCards.getCorporationCards();
-    if (gameOptions.automa) {
+    if (gameOptions.automa.enabled) {
       corporationCards = AutomaGameSetup.filterCorporationCards(corporationCards);
     }
     const corporationDeck = new CorporationDeck(corporationCards, [], rng);
     corporationDeck.shuffle();
 
     let preludeCards = gameCards.getPreludeCards();
-    if (gameOptions.automa) {
+    if (gameOptions.automa.enabled) {
       preludeCards = AutomaGameSetup.filterPreludeCards(preludeCards);
     }
     const preludeDeck = new PreludeDeck(preludeCards, [], rng);
@@ -377,7 +378,7 @@ export class Game implements IGame, Logger {
       }
     }
 
-    if (players.length === 1 && !gameOptions.automa) {
+    if (players.length === 1 && !gameOptions.automa.enabled) {
       gameOptions.draftVariant = false;
       gameOptions.initialDraftVariant = false;
       gameOptions.preludeDraftVariant = false;
@@ -389,7 +390,7 @@ export class Game implements IGame, Logger {
     }
 
     const name = generateGameName(UnseededRandom.INSTANCE);
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
+    const marsBotPlayer = gameOptions.automa.enabled ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
     const game = new Game(id, name, players, marsBotPlayer, firstPlayer, activePlayer, spectatorId, gameOptions, rng, board, projectDeck, corporationDeck, preludeDeck, ceoDeck, Array.from(tags));
     // This evaluation of created time doesn't match what's stored in the database, but that's fine.
     game.createdTime = new Date();
@@ -399,7 +400,7 @@ export class Game implements IGame, Logger {
     }
 
     const drawn = chooseMilestonesAndAwards(gameOptions);
-    const {milestones, awards} = gameOptions.automa ? replaceUnsupportedAgainstMarsBot(drawn, gameOptions, rng) : drawn;
+    const {milestones, awards} = gameOptions.automa.enabled ? replaceUnsupportedAgainstMarsBot(drawn, gameOptions, rng) : drawn;
     game.milestones = milestones.map(milestoneManifest.createOrThrow);
     game.awards = awards.map(awardManifest.createOrThrow);
 
@@ -424,7 +425,7 @@ export class Game implements IGame, Logger {
 
     if (players.length === 1) {
       if (marsBotPlayer !== undefined) {
-        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ false);
+        game.marsBot = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ false);
       } else {
         //  Setup solo player's starting tiles
         GameSetup.setupNeutralPlayer(game);
@@ -524,7 +525,7 @@ export class Game implements IGame, Logger {
     // Initial Draft
     if (this.gameOptions.initialDraftVariant) {
       this.phase = Phase.INITIALDRAFTING;
-      this.automaHooks?.revealCorporation();
+      this.marsBot?.hooks.revealCorporation();
       newInitialDraft(this).startDraft();
     } else {
       this.gotoInitialResearchPhase();
@@ -690,8 +691,8 @@ export class Game implements IGame, Logger {
     if (this.turmoil !== undefined) {
       result.turmoil = this.turmoil.serialize();
     }
-    if (this.automaHooks !== undefined) {
-      result.automaState = this.automaHooks.serialize();
+    if (this.marsBot !== undefined) {
+      result.automaState = this.marsBot.serialize();
     }
     return result;
   }
@@ -768,8 +769,8 @@ export class Game implements IGame, Logger {
   }
 
   public lastSoloGeneration(): number {
-    if (this.automaHooks !== undefined) {
-      return this.automaHooks.lastSoloGeneration();
+    if (this.marsBot !== undefined) {
+      return this.marsBot.hooks.lastSoloGeneration();
     }
     const options = this.gameOptions;
     let lastGeneration = 14;
@@ -928,7 +929,7 @@ export class Game implements IGame, Logger {
       }
     }
     // Skip solo-mode colony penalty for automa games (automa uses 2-player setup, rulebook C, p.4)
-    if (this.players.length === 1 && this.gameOptions.expansions.colonies && !this.gameOptions.automa) {
+    if (this.players.length === 1 && this.gameOptions.expansions.colonies && !this.gameOptions.automa.enabled) {
       this.players[0].production.add(Resource.MEGACREDITS, -2);
       this.defer(new RemoveColonyFromGame(this.players[0]));
     }
@@ -938,7 +939,7 @@ export class Game implements IGame, Logger {
     this.phase = Phase.RESEARCH;
     this.researchedPlayers.clear();
     this.save();
-    this.automaHooks?.handleResearchPhase();
+    this.marsBot?.hooks.handleResearchPhase();
     this.players.forEach((player) => {
       player.runResearchPhase();
     });
@@ -951,8 +952,8 @@ export class Game implements IGame, Logger {
   }
 
   public gameIsOver(): boolean {
-    if (this.automaHooks !== undefined) {
-      return this.automaHooks.isGameOver();
+    if (this.marsBot !== undefined) {
+      return this.marsBot.hooks.isGameOver();
     }
     if (this.gameMode === 'solo') {
       // Solo games continue until the designated generation end even if Mars is already terraformed
@@ -1043,7 +1044,7 @@ export class Game implements IGame, Logger {
     this.players.forEach((player) => {
       player.victoryPointsByGeneration.push(player.getVictoryPoints().total);
     });
-    this.automaHooks?.updateVPForGeneration();
+    this.marsBot?.hooks.updateVPForGeneration();
   }
 
   private updateGlobalsForTheGeneration(): void {
@@ -1073,7 +1074,7 @@ export class Game implements IGame, Logger {
     this.generation++;
     this.log('Generation ${0}', (b) => b.forNewGeneration().number(this.generation));
 
-    if (this.automaHooks?.marsBot.isInstantWin()) {
+    if (this.marsBot?.isInstantWin()) {
       this.log('MarsBot wins! (Generation limit reached)');
       this.finishing = this.gotoEndGame();
       return;
@@ -1243,8 +1244,8 @@ export class Game implements IGame, Logger {
         this.passedPlayers.clear();
         this.potentiallyChangeFirstPlayer();
 
-        this.automaHooks?.handleBeforeActionPhase();
-        this.startActionsForPlayer(this.automaHooks?.getFirstPlayerForActionPhase() ?? this.first);
+        this.marsBot?.hooks.handleBeforeActionPhase();
+        this.startActionsForPlayer(this.marsBot?.hooks.getFirstPlayerForActionPhase() ?? this.first);
       }
     });
   }
@@ -1351,12 +1352,12 @@ export class Game implements IGame, Logger {
    * If nobody can add a greenery, end the game.
    */
   public /* for testing */ takeNextFinalGreeneryAction(): void {
-    for (const player of this.automaHooks?.playersInGenerationOrder ?? this.playersInGenerationOrder) {
+    for (const player of this.marsBot?.hooks.playersInGenerationOrder ?? this.playersInGenerationOrder) {
       if (this.donePlayers.has(player.id)) {
         continue;
       }
 
-      if (this.automaHooks?.handleFinalGreenery(player)) {
+      if (this.marsBot?.hooks.handleFinalGreenery(player)) {
         return;
       }
 
@@ -1388,7 +1389,7 @@ export class Game implements IGame, Logger {
     player.actionsTakenThisGame++;
     player.actionsTakenThisRound = 0;
 
-    if (this.automaHooks?.handleStartActions(player)) {
+    if (this.marsBot?.hooks.handleStartActions(player)) {
       return;
     }
     player.takeAction();
@@ -1476,7 +1477,7 @@ export class Game implements IGame, Logger {
 
     this.venusScaleLevel = newValue;
 
-    this.automaHooks?.handleVenusRaised(steps);
+    this.marsBot?.hooks.handleVenusRaised(steps);
 
     return steps;
   }
@@ -1601,7 +1602,7 @@ export class Game implements IGame, Logger {
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
-    this.automaHooks?.handleTilePlaced(player, tile.tileType, space);
+    this.marsBot?.hooks.handleTilePlaced(player, tile.tileType, space);
 
     if (initialTileType !== undefined) {
       AresHandler.ifAres(this, () => {
@@ -1930,12 +1931,7 @@ export class Game implements IGame, Logger {
   public static deserialize(d: SerializedGame, options: DeserializeOptions = {}): Game {
     const gameOptions = d.gameOptions;
     gameOptions.boardName = normalizeBoardName(gameOptions.boardName);
-    // Saves from before the automaOption option was renamed to automa.
-    const renamed: Partial<GameOptions> & {automaOption?: boolean} = gameOptions;
-    if (renamed.automaOption !== undefined) {
-      renamed.automa ??= renamed.automaOption;
-      delete renamed.automaOption;
-    }
+    moveIntoAutomaBucket(gameOptions);
     if (gameOptions.escapeVelocity !== undefined) {
       gameOptions.escapeVelocity = sanitizeEscapeVelocityOptions(gameOptions.escapeVelocity);
     }
@@ -2054,8 +2050,8 @@ export class Game implements IGame, Logger {
 
     // Restore automa with pre-created player, then set real activePlayer
     if (d.automaState !== undefined && marsBotPlayer !== undefined) {
-      game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ true);
-      game.automaHooks.restoreState(d.automaState);
+      game.marsBot = AutomaGameSetup.setup(game, marsBotPlayer, /* restoring= */ true);
+      game.marsBot.restoreState(d.automaState);
     }
 
     game.activePlayer = game.getPlayerById(d.activePlayer);
@@ -2095,7 +2091,7 @@ export class Game implements IGame, Logger {
       newStandardDraft(game).restoreDraft();
     } else if (game.phase === Phase.RESEARCH) {
       // TODO: Remove after 2027-03-01. A MarsBot draft used to be saved as a research phase with nothing drafted.
-      if (game.automaHooks?.isResearchDraftMissing() === true) {
+      if (game.marsBot?.hooks.isResearchDraftMissing() === true) {
         game.gotoDraftPhase();
       } else {
         game.gotoResearchPhase();

@@ -168,8 +168,8 @@ describe('InvasiveSpecies', () => {
   });
 
   it('with Venus Next gains 2 M€ and 1 floater instead of 5 M€', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
 
     marsBot.actionDeck.playCard(invasiveSpecies());
 
@@ -179,10 +179,10 @@ describe('InvasiveSpecies', () => {
 
   it('with Colonies and no Venus Next puts the floater in Titan storage', () => {
     const [game] = testGame(1, {
-      automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS,
+      automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS,
       customColoniesList: [ColonyName.TITAN, ColonyName.CERES, ColonyName.LUNA, ColonyName.IO, ColonyName.GANYMEDE],
     });
-    const marsBot = game.automaHooks!.marsBot;
+    const marsBot = game.marsBot!;
 
     marsBot.actionDeck.playCard(invasiveSpecies());
 
@@ -193,10 +193,10 @@ describe('InvasiveSpecies', () => {
   // Nick, BGG 3341542: without Venus Next and Titan the floater is ignored; the card's 2 M€ stays
   it('with Colonies, no Venus Next and no Titan gains 2 M€ and ignores the floater', () => {
     const [game] = testGame(1, {
-      automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS,
+      automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS,
       customColoniesList: [ColonyName.CALLISTO, ColonyName.CERES, ColonyName.LUNA, ColonyName.IO, ColonyName.GANYMEDE],
     });
-    const marsBot = game.automaHooks!.marsBot;
+    const marsBot = game.marsBot!;
 
     marsBot.actionDeck.playCard(invasiveSpecies());
 

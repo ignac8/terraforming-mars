@@ -191,7 +191,7 @@ export class Server {
           score: milestone.getScore(player),
           claimable: milestone.canClaim(player),
         }));
-        const marsBot = game.automaHooks?.marsBot;
+        const marsBot = game.marsBot;
         if (marsBot !== undefined) {
           scores.push({
             color: marsBot.player.color,
@@ -371,7 +371,7 @@ export class Server {
 
   /** Fills in the VP of `player`, which a model for anyone else leaves at zero while the game runs. */
   public static addVictoryPoints(model: PublicPlayerModel, player: IPlayer): void {
-    const marsBot = player.isMarsBot ? player.game.automaHooks?.marsBot : undefined;
+    const marsBot = player.isMarsBot ? player.game.marsBot : undefined;
     model.victoryPointsBreakdown = (marsBot ?? player).getVictoryPoints();
     model.victoryPointsByGeneration = player.victoryPointsByGeneration;
     model.globalParameterSteps = player.globalParameterSteps;
@@ -379,7 +379,7 @@ export class Server {
 
   /** Fills in what MarsBot keeps outside its player: its M€, and what only MarsBot has. */
   private static addMarsBot(model: PublicPlayerModel, game: IGame): void {
-    const marsBot = game.automaHooks?.marsBot;
+    const marsBot = game.marsBot;
     if (marsBot !== undefined) {
       model.megacredits = marsBot.megacredits;
       model.marsBot = marsBot.toModel();
@@ -539,13 +539,6 @@ export class Server {
       twoCorpsVariant: options.twoCorpsVariant,
       undoOption: options.undoOption,
       automa: options.automa,
-      automaNoGenerationLimit: options.automaNoGenerationLimit ?? false,
-      automaDifficulty: options.automaDifficulty,
-      automaCorpOption: options.automaCorpOption,
-      automaTurmoilTRReduction: options.automaTurmoilTRReduction ?? 10,
-      automaTurmoilSetupDelegates: options.automaTurmoilSetupDelegates ?? 0,
-      automaColonyVP: options.automaColonyVP ?? false,
-      automaFinalGreeneryNoCorpEffects: options.automaFinalGreeneryNoCorpEffects ?? false,
 
       // These are only supplied for the JSON, and
       // some of them can be a bit large.

@@ -16,8 +16,8 @@ describe('MarsBotTrackCubes model', () => {
     {title: 'sends a colony cube that shares a square with a corp cube', corp: CardName.HELION, colony: 5, advances: 0, expected: ['5 white', '5 black', '9 white', '9 white']},
   ] as const) {
     it(run.title, () => {
-      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+      const marsBot = game.marsBot!;
       game.colonies = [new Luna()];
       const key = `${ENERGY}:${run.colony}`;
       marsBot.colonyCubePositions.add(key);

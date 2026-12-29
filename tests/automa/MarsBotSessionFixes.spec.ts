@@ -32,15 +32,15 @@ import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {setMarsBotRandom} from './MarsBotRandom';
 import {vpLine} from './vpLine';
 import {formatMessage} from '../TestingUtils';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: difficulty,
+    automa: {enabled: true, difficulty: difficulty},
     boardName: BoardName.THARSIS,
   });
-  expect(game.automaHooks?.marsBot).to.not.be.undefined;
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  expect(game.marsBot).to.not.be.undefined;
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBotSessionFixes', () => {
@@ -139,7 +139,7 @@ describe('MarsBotSessionFixes', () => {
     const {game, marsBot} = createAutomaGame();
     expect(marsBot.player.victoryPointsByGeneration.length).to.eq(0);
 
-    game.automaHooks!.updateVPForGeneration();
+    game.marsBot!.hooks.updateVPForGeneration();
 
     expect(marsBot.player.victoryPointsByGeneration.length).to.eq(1);
   });
@@ -160,8 +160,8 @@ describe('MarsBotSessionFixes', () => {
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
 
-    expect(restored.automaHooks?.marsBot).to.not.be.undefined;
-    expect(restored.automaHooks!.marsBot.player.victoryPointsByGeneration).to.deep.eq([20, 25, 30]);
+    expect(restored.marsBot).to.not.be.undefined;
+    expect(restored.marsBot!.player.victoryPointsByGeneration).to.deep.eq([20, 25, 30]);
   });
 
   it('serialization roundtrip preserves both game name and MarsBot (upstream merge regression)', () => {
@@ -174,8 +174,8 @@ describe('MarsBotSessionFixes', () => {
     const restored = Game.deserialize(serialized);
 
     expect(restored.name).to.eq(game.name);
-    expect(restored.automaHooks?.marsBot).to.not.be.undefined;
-    expect(restored.automaHooks!.marsBot.marsBotBoard.tracks[0].position).to.eq(1);
+    expect(restored.marsBot).to.not.be.undefined;
+    expect(restored.marsBot!.marsBotBoard.tracks[0].position).to.eq(1);
   });
 
   it('deserialization works when activePlayer is MarsBot', () => {
@@ -189,10 +189,10 @@ describe('MarsBotSessionFixes', () => {
     expect(serialized.activePlayer).to.eq(marsBot.player.id);
 
     const restored = Game.deserialize(serialized);
-    expect(restored.automaHooks?.marsBot).to.not.be.undefined;
+    expect(restored.marsBot).to.not.be.undefined;
     expect(restored.activePlayer.id).to.eq(marsBot.player.id);
-    expect(restored.automaHooks!.marsBot.marsBotBoard.tracks[0].position).to.eq(1);
-    expect(restored.automaHooks!.marsBot.megacredits).to.eq(15);
+    expect(restored.marsBot!.marsBotBoard.tracks[0].position).to.eq(1);
+    expect(restored.marsBot!.megacredits).to.eq(15);
   });
 
   it('deserialization works when activePlayer is human', () => {
@@ -204,7 +204,7 @@ describe('MarsBotSessionFixes', () => {
 
     const restored = Game.deserialize(serialized);
     expect(restored.activePlayer.id).to.eq(human.id);
-    expect(restored.automaHooks?.marsBot).to.not.be.undefined;
+    expect(restored.marsBot).to.not.be.undefined;
   });
 
   it('deserialization works when MarsBot has claimed milestones', () => {
@@ -236,7 +236,7 @@ describe('MarsBotSessionFixes', () => {
 
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
-    expect(restored.automaHooks!.marsBot.actionDeck.cards.length).to.eq(deckSize);
+    expect(restored.marsBot!.actionDeck.cards.length).to.eq(deckSize);
   });
 
   it('bonus deck roundtrip preserves draw and discard piles', () => {
@@ -249,8 +249,8 @@ describe('MarsBotSessionFixes', () => {
 
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
-    expect(restored.automaHooks!.marsBot.bonusDeck.drawPile.length).to.eq(drawSize - 1);
-    expect(restored.automaHooks!.marsBot.bonusDeck.discardPile.length).to.eq(1);
+    expect(restored.marsBot!.bonusDeck.drawPile.length).to.eq(drawSize - 1);
+    expect(restored.marsBot!.bonusDeck.discardPile.length).to.eq(1);
   });
 
   it('bonus deck roundtrip preserves total card count (draw + discard - destroyed)', () => {
@@ -259,7 +259,7 @@ describe('MarsBotSessionFixes', () => {
 
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
-    const restoredDeck = restored.automaHooks!.marsBot.bonusDeck;
+    const restoredDeck = restored.marsBot!.bonusDeck;
     const totalAfter = restoredDeck.drawPile.length + restoredDeck.discardPile.length;
     expect(totalAfter).to.eq(totalBefore);
   });
@@ -274,7 +274,7 @@ describe('MarsBotSessionFixes', () => {
 
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
-    expect(restored.automaHooks!.marsBot.playedProjectCards.length).to.eq(count);
+    expect(restored.marsBot!.playedProjectCards.length).to.eq(count);
   });
 
   it('floater count roundtrip', () => {
@@ -283,7 +283,7 @@ describe('MarsBotSessionFixes', () => {
 
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
-    expect(restored.automaHooks!.marsBot.floaters).to.eq(7);
+    expect(restored.marsBot!.floaters).to.eq(7);
   });
 
   it('temperature raises roundtrip', () => {
@@ -292,7 +292,7 @@ describe('MarsBotSessionFixes', () => {
 
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
-    expect(restored.automaHooks!.marsBot.temperatureRaises).to.eq(4);
+    expect(restored.marsBot!.temperatureRaises).to.eq(4);
   });
 
   it('deserialization does not re-log MarsBot is ready', () => {
@@ -313,7 +313,7 @@ describe('MarsBotSessionFixes', () => {
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
     // Should still be empty, not rebuilt
-    expect(restored.automaHooks!.marsBot.actionDeck.cards.length).to.eq(0);
+    expect(restored.marsBot!.actionDeck.cards.length).to.eq(0);
   });
 
   it('comprehensive roundtrip: all MarsBot state preserved', () => {
@@ -347,7 +347,7 @@ describe('MarsBotSessionFixes', () => {
 
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
-    const rm = restored.automaHooks!.marsBot;
+    const rm = restored.marsBot!;
 
     expect(restored.activePlayer.id).to.eq(marsBot.player.id);
     expect(restored.claimedMilestones[0].player.id).to.eq(marsBot.player.id);
@@ -408,8 +408,8 @@ describe('MarsBotSessionFixes', () => {
 
   for (const awardName of awardManifest.boards[BoardName.THARSIS]) {
     it('award values reduced by 5 in easy mode: ' + awardName, () => {
-      const {marsBot} = createAutomaGame('easy');
-      const normalMarsBot = createAutomaGame('normal').marsBot;
+      const {marsBot} = createAutomaGame(Difficulty.EASY);
+      const normalMarsBot = createAutomaGame(Difficulty.NORMAL).marsBot;
       const award = marsBot.game.awards.find((a) => a.name === awardName)!;
       const easyVal = marsBot.awardValue(award);
       const normalVal = normalMarsBot.awardValue(
@@ -696,15 +696,14 @@ describe('MarsBotSessionFixes', () => {
   });
 });
 
-function createVenusAutomaGame(difficulty: 'normal' | 'hard' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+function createVenusAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: difficulty,
+    automa: {enabled: true, difficulty: difficulty},
     boardName: BoardName.THARSIS,
     expansions: {venus: true},
   });
-  expect(game.automaHooks?.marsBot).to.not.be.undefined;
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  expect(game.marsBot).to.not.be.undefined;
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBotVenusNext', () => {
@@ -782,7 +781,7 @@ describe('MarsBotVenusNext', () => {
     const serialized = game.serialize();
     const restored = Game.deserialize(serialized);
 
-    const restoredMarsBot = restored.automaHooks!.marsBot;
+    const restoredMarsBot = restored.marsBot!;
     expect(restoredMarsBot.marsBotBoard.tracks.length).to.eq(8);
     expect(restoredMarsBot.marsBotBoard.tracks[7].position).to.eq(3);
     expect(restoredMarsBot.floaters).to.eq(4);
@@ -804,7 +803,7 @@ describe('MarsBotVenusNext', () => {
       game.claimedMilestones.push({player: marsBot.player, milestone: m});
     }
     // handleResearchPhase calls actionDeck.buildResearchDeck + handleFloaterExtraCard
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
     // Non-draft: should have spent 5 floaters and drawn 1 extra card
     expect(marsBot.floaters).to.eq(5);
   });
@@ -815,20 +814,20 @@ describe('MarsBotVenusNext', () => {
     for (const m of game.milestones.slice(0, 3)) {
       game.claimedMilestones.push({player: marsBot.player, milestone: m});
     }
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
     marsBot.floaters = 10;
     setMarsBotRandom(marsBot, {nextInt: () => 0} as unknown as Random);
     const extra = new Asteroid();
     game.projectDeck.drawPile.push(extra);
 
-    game.automaHooks!['handleFloaterExtraCard']();
+    game.marsBot!.hooks['handleFloaterExtraCard']();
 
     expect(marsBot.actionDeck.cards[0]).to.eq(extra);
   });
 
   describe('Hoverlord is considered last among tied milestones', () => {
     // MarsBot meets Terraformer and Hoverlord; the player is 7 away from both.
-    function setUpTie(difficulty: 'normal' | 'hard' = 'normal') {
+    function setUpTie(difficulty: Difficulty = Difficulty.NORMAL) {
       const {game, human, marsBot} = createVenusAutomaGame(difficulty);
       const hoverlord = game.milestones.find((m) => m.name === 'Hoverlord')!;
       inplaceRemove(game.milestones, hoverlord);
@@ -840,7 +839,7 @@ describe('MarsBotVenusNext', () => {
     }
 
     it('Hard mode first-turn claim', () => {
-      const {game, human, marsBot} = setUpTie('hard');
+      const {game, human, marsBot} = setUpTie(Difficulty.HARD);
       for (const name of ['Mayor', 'Gardener']) {
         const milestone = game.milestones.find((m) => m.name === name)!;
         game.claimedMilestones.push({player: human, milestone});
@@ -856,18 +855,17 @@ describe('MarsBotVenusNext', () => {
 
   it('floater spending: Brutal non-draft spends only 5 floaters (not 10)', () => {
     const [game] = testGame(1, {
-      automa: true,
-      automaDifficulty: 'brutal',
+      automa: {enabled: true, difficulty: Difficulty.BRUTAL},
       boardName: BoardName.THARSIS,
       expansions: {venus: true},
     });
-    const marsBot = game.automaHooks!.marsBot;
+    const marsBot = game.marsBot!;
     marsBot.floaters = 15;
     // Make Hoverlord unavailable
     for (const m of game.milestones.slice(0, 3)) {
       game.claimedMilestones.push({player: marsBot.player, milestone: m});
     }
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
     // Brutal: 4 project cards normally + spend 5 floaters for 1 extra = 5 spent
     expect(marsBot.floaters).to.eq(10);
   });
@@ -879,9 +877,9 @@ describe('MarsBotVenusNext', () => {
       game.claimedMilestones.push({player: marsBot.player, milestone: m});
     }
     // Test canSpendFloatersForExtraCard directly (called in draft path)
-    expect(game.automaHooks?.['canSpendFloatersForExtraCard']()).to.be.true;
+    expect(game.marsBot?.hooks['canSpendFloatersForExtraCard']()).to.be.true;
     // Drafting is async, so only the non-draft path is checked end to end.
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
     expect(marsBot.floaters).to.eq(5);
   });
 
@@ -890,7 +888,7 @@ describe('MarsBotVenusNext', () => {
     marsBot.floaters = 10;
     game.milestones = game.milestones.filter((m) => m.name !== 'Hoverlord');
     // Hoverlord not in game → considered unavailable → floaters should be spent
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
     expect(marsBot.floaters).to.eq(5);
   });
 
@@ -900,7 +898,7 @@ describe('MarsBotVenusNext', () => {
     for (const m of game.milestones.slice(0, 3)) {
       game.claimedMilestones.push({player: marsBot.player, milestone: m});
     }
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
     // Not enough floaters, should not spend
     expect(marsBot.floaters).to.eq(4);
   });

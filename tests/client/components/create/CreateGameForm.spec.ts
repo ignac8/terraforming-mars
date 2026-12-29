@@ -16,6 +16,7 @@ import {ValidationErrors} from '@/common/game/validateNewGameConfig';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {PreferencesManager} from '@/client/utils/PreferencesManager';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 // Minimal serialized Create Game payload used by settings restore tests.
 function createNewGameConfig(overrides: JSONObject = {}): NewGameConfig & JSONObject {
@@ -120,7 +121,7 @@ describe('CreateGameForm', () => {
     expect(vm.automaCorpOption).to.be.true;
     expect(vm.automaNoGenerationLimit).to.be.false;
     expect(wrapper.find('#automa-no-generation-limit-checkbox').exists()).to.be.true;
-    expect(vm.automaDifficulty).to.eq('normal');
+    expect(vm.automaDifficulty).to.eq(Difficulty.NORMAL);
     expect(vm.draftVariant).to.be.true;
     expect(vm.allOfficialExpansions).to.be.true;
 
@@ -159,9 +160,9 @@ describe('CreateGameForm', () => {
     const vm = wrapper.vm;
 
     expect(wrapper.find('#automa-final-greenery-no-corp-checkbox').exists()).to.be.true;
-    expect(vm.newGameConfig.automaFinalGreeneryNoCorpEffects).to.be.false;
+    expect(vm.newGameConfig.automa?.finalGreeneryNoCorpEffects).to.be.false;
     vm.automaFinalGreeneryNoCorpEffects = true;
-    expect(vm.newGameConfig.automaFinalGreeneryNoCorpEffects).to.be.true;
+    expect(vm.newGameConfig.automa?.finalGreeneryNoCorpEffects).to.be.true;
   });
 
   it('offers keeping the original cards only with Promos, off by default', async () => {
@@ -194,11 +195,11 @@ describe('CreateGameForm', () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     const vm = wrapper.vm;
 
-    expect(vm.newGameConfig.automaColonyVP).to.be.false;
+    expect(vm.newGameConfig.automa?.colonyVP).to.be.false;
     vm.automaColonyVP = true;
-    expect(vm.newGameConfig.automaColonyVP).to.be.true;
+    expect(vm.newGameConfig.automa?.colonyVP).to.be.true;
     vm.expansions.colonies = false;
-    expect(vm.newGameConfig.automaColonyVP).to.be.false;
+    expect(vm.newGameConfig.automa?.colonyVP).to.be.false;
   });
 
   it('groups the MarsBot options under Multiplayer Options, solo only', async () => {
@@ -227,9 +228,9 @@ describe('CreateGameForm', () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     const vm = wrapper.vm;
 
-    expect(vm.automaDifficultyChoice).to.eq('normal');
+    expect(vm.automaDifficultyChoice).to.eq(Difficulty.NORMAL);
     vm.automaDifficultyChoice = 'easiest';
-    expect(vm.automaDifficulty).to.eq('easy');
+    expect(vm.automaDifficulty).to.eq(Difficulty.EASY);
     expect(vm.automaCorpOption).to.be.false;
     expect(vm.automaNoGenerationLimit).to.be.true;
     expect(vm.automaFinalGreeneryNoCorpEffects).to.be.true;
@@ -240,7 +241,7 @@ describe('CreateGameForm', () => {
 
     // Changing any one option leaves the preset, and the dropdown shows the plain difficulty again.
     vm.automaCorpOption = true;
-    expect(vm.automaDifficultyChoice).to.eq('easy');
+    expect(vm.automaDifficultyChoice).to.eq(Difficulty.EASY);
   });
 
   it('Hardest sets every MarsBot option to its hardest value', () => {
@@ -248,7 +249,7 @@ describe('CreateGameForm', () => {
     const vm = wrapper.vm;
 
     vm.automaDifficultyChoice = 'hardest';
-    expect(vm.automaDifficulty).to.eq('brutal');
+    expect(vm.automaDifficulty).to.eq(Difficulty.BRUTAL);
     expect(vm.automaCorpOption).to.be.true;
     expect(vm.automaNoGenerationLimit).to.be.false;
     expect(vm.automaFinalGreeneryNoCorpEffects).to.be.false;
@@ -258,10 +259,10 @@ describe('CreateGameForm', () => {
     expect(vm.automaDifficultyChoice).to.eq('hardest');
 
     // A plain difficulty changes only the difficulty.
-    vm.automaDifficultyChoice = 'hard';
-    expect(vm.automaDifficulty).to.eq('hard');
+    vm.automaDifficultyChoice = Difficulty.HARD;
+    expect(vm.automaDifficulty).to.eq(Difficulty.HARD);
     expect(vm.automaTurmoilSetupDelegates).to.eq(2);
-    expect(vm.automaDifficultyChoice).to.eq('hard');
+    expect(vm.automaDifficultyChoice).to.eq(Difficulty.HARD);
   });
 
   it('default (automa-on) state disables options incompatible with automa', () => {
@@ -414,7 +415,6 @@ describe('CreateGameForm', () => {
       expect(model.showColoniesList).is.true;
       expect(after).deep.include({
         ...before,
-        automa: false,
         startingCorporations: 4,
         players: after.players,
         draftVariant: after.draftVariant,
@@ -464,7 +464,7 @@ describe('CreateGameForm', () => {
         wrapper.vm.applySettings(createNewGameConfig({
           players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
           fastModeOption: run.loadedFastMode,
-          automa: true,
+          automa: {enabled: true, difficulty: Difficulty.NORMAL, corporation: false},
         }));
       }
       await wrapper.vm.$nextTick();
@@ -508,7 +508,7 @@ describe('CreateGameForm', () => {
       players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
       expansions: {...DEFAULT_EXPANSIONS, ares: true},
       fastModeOption: true,
-      automa: false,
+      automa: {enabled: false, difficulty: Difficulty.NORMAL, corporation: false},
     }));
     await wrapper.vm.$nextTick();
     await wrapper.vm.$nextTick();
@@ -529,7 +529,7 @@ describe('CreateGameForm', () => {
       boards: [BoardName.ARABIA_TERRA],
       politicalAgendasExtension: 'Random',
       fastModeOption: true,
-      automa: true,
+      automa: {enabled: true, difficulty: Difficulty.NORMAL, corporation: false},
     }));
     await wrapper.vm.$nextTick();
     await wrapper.vm.$nextTick();

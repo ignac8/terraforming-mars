@@ -26,17 +26,17 @@ import {vpLine} from '../vpLine';
 
 /** The turmoil helper for this game. */
 function turmoilHelper(game: IGame): MarsBotTurmoilHelper {
-  return new MarsBotTurmoilHelper(game.automaHooks!.marsBot);
+  return new MarsBotTurmoilHelper(game.marsBot!);
 }
 
 /** Creates a Turmoil-enabled automa game, returning `{game, humanPlayer, marsBot}`. */
 function createTurmoilGame(): {game: IGame, humanPlayer: TestPlayer, marsBot: MarsBot} {
   const [game, humanPlayer] = testGame(1, {
-    automa: true,
+    automa: {enabled: true},
     expansions: {turmoil: true},
     boardName: BoardName.THARSIS,
   });
-  const marsBot = game.automaHooks!.marsBot;
+  const marsBot = game.marsBot!;
   return {game, humanPlayer, marsBot};
 }
 
@@ -70,8 +70,8 @@ describe('MarsBot Turmoil — Setup', () => {
   });
 
   it('Without Turmoil, MarsBot starting TR is 20', () => {
-    const [game] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
-    expect(game.automaHooks!.marsBot.player.terraformRating).to.equal(MARSBOT_STARTING_TR);
+    const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.THARSIS});
+    expect(game.marsBot!.player.terraformRating).to.equal(MARSBOT_STARTING_TR);
   });
 
   it('Party Politics is in action deck on generation 2 (rulebook C, p.6)', () => {
@@ -241,8 +241,8 @@ describe('MarsBot Turmoil — End-of-game VP (rulebook C, p.7)', () => {
   });
 
   it('turmoilVP is 0 without Turmoil extension', () => {
-    const [game] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     const vp = marsBot.getVictoryPoints();
     expect(vpLine(vp, 'Turmoil Points')).to.equal(0);
   });
@@ -333,7 +333,7 @@ describe('MarsBot Turmoil — serialization', () => {
     // Turmoil resolves owners against.
     const restored = Game.deserialize(game.serialize());
 
-    const restoredBot = restored.automaHooks!.marsBot.player;
+    const restoredBot = restored.marsBot!.player;
     const restoredTurmoil = Turmoil.getTurmoil(restored);
     expect(restoredTurmoil.getPartyByName(PartyName.MARS).delegates.get(restoredBot)).to.eq(2);
     expect(restoredTurmoil.getPartyByName(PartyName.SCIENTISTS).delegates.get(restoredBot)).to.eq(1);
@@ -349,7 +349,7 @@ describe('MarsBot Turmoil — serialization', () => {
 
     const restored = Game.deserialize(game.serialize());
 
-    const restoredBot = restored.automaHooks!.marsBot.player;
+    const restoredBot = restored.marsBot!.player;
     expect(Turmoil.getTurmoil(restored).getPartyByName(PartyName.GREENS).partyLeader).to.eq(restoredBot);
   });
 
@@ -361,7 +361,7 @@ describe('MarsBot Turmoil — serialization', () => {
 
     const restored = Game.deserialize(game.serialize());
 
-    const restoredBot = restored.automaHooks!.marsBot.player;
+    const restoredBot = restored.marsBot!.player;
     expect(Turmoil.getTurmoil(restored).delegateReserve.get(restoredBot)).to.eq(remaining);
   });
 
@@ -586,7 +586,7 @@ describe('MarsBot Turmoil — Chairman rules (rulebook C, p.7)', () => {
 describe('MarsBot Turmoil — Difficulty options (rulebook C, p.7)', () => {
   function delegatesInParties(game: ReturnType<typeof testGame>[0]): number {
     const turmoil = Turmoil.getTurmoil(game);
-    const marsBotPlayer = game.automaHooks!.marsBot.player;
+    const marsBotPlayer = game.marsBot!.player;
     let inParties = 0;
     for (const party of turmoil.parties) {
       inParties += party.delegates.get(marsBotPlayer);
@@ -596,56 +596,53 @@ describe('MarsBot Turmoil — Difficulty options (rulebook C, p.7)', () => {
 
   it('by default MarsBot starts at 10 TR (reduced by 10) with no seeded delegates', () => {
     const [game] = testGame(1, {
-      automa: true,
+      automa: {enabled: true},
       expansions: {turmoil: true},
       boardName: BoardName.THARSIS,
     });
-    expect(game.automaHooks!.marsBot.player.terraformRating).to.equal(MARSBOT_STARTING_TR - 10);
+    expect(game.marsBot!.player.terraformRating).to.equal(MARSBOT_STARTING_TR - 10);
     expect(delegatesInParties(game)).to.equal(0);
-    const marsBotPlayer = game.automaHooks!.marsBot.player;
+    const marsBotPlayer = game.marsBot!.player;
     expect(Turmoil.getTurmoil(game).delegateReserve.get(marsBotPlayer)).to.equal(DELEGATES_PER_PLAYER);
   });
 
-  it('automaTurmoilTRReduction=7 → MarsBot starts at 13 TR and still seeds no delegates', () => {
+  it('turmoilTRReduction=7 → MarsBot starts at 13 TR and still seeds no delegates', () => {
     const [game] = testGame(1, {
-      automa: true,
+      automa: {enabled: true, turmoilTRReduction: 7},
       expansions: {turmoil: true},
       boardName: BoardName.THARSIS,
-      automaTurmoilTRReduction: 7,
     });
-    expect(game.automaHooks!.marsBot.player.terraformRating).to.equal(MARSBOT_STARTING_TR - 7);
+    expect(game.marsBot!.player.terraformRating).to.equal(MARSBOT_STARTING_TR - 7);
     expect(delegatesInParties(game)).to.equal(0);
   });
 
-  it('automaTurmoilSetupDelegates=1 → 1 MarsBot delegate seeded, TR reduction unchanged', () => {
+  it('turmoilSetupDelegates=1 → 1 MarsBot delegate seeded, TR reduction unchanged', () => {
     const [game] = testGame(1, {
-      automa: true,
+      automa: {enabled: true, turmoilSetupDelegates: 1},
       expansions: {turmoil: true},
       boardName: BoardName.THARSIS,
-      automaTurmoilSetupDelegates: 1,
     });
-    const marsBotPlayer = game.automaHooks!.marsBot.player;
+    const marsBotPlayer = game.marsBot!.player;
     expect(delegatesInParties(game)).to.equal(1);
     expect(Turmoil.getTurmoil(game).delegateReserve.get(marsBotPlayer)).to.equal(DELEGATES_PER_PLAYER - 1);
     expect(marsBotPlayer.terraformRating).to.equal(MARSBOT_STARTING_TR - 10);
   });
 
-  it('automaTurmoilSetupDelegates=2 → 2 MarsBot delegates seeded', () => {
+  it('turmoilSetupDelegates=2 → 2 MarsBot delegates seeded', () => {
     const [game] = testGame(1, {
-      automa: true,
+      automa: {enabled: true, turmoilSetupDelegates: 2},
       expansions: {turmoil: true},
       boardName: BoardName.THARSIS,
-      automaTurmoilSetupDelegates: 2,
     });
-    const marsBotPlayer = game.automaHooks!.marsBot.player;
+    const marsBotPlayer = game.marsBot!.player;
     expect(delegatesInParties(game)).to.equal(2);
     expect(Turmoil.getTurmoil(game).delegateReserve.get(marsBotPlayer)).to.equal(DELEGATES_PER_PLAYER - 2);
   });
 
   it('seeds each delegate in the party the cost of its discarded card points to', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}, automaTurmoilSetupDelegates: 2});
+    const [game] = testGame(1, {automa: {enabled: true, turmoilSetupDelegates: 2}, expansions: {turmoil: true}});
     const {parties} = Turmoil.getTurmoil(game);
-    const marsBotPlayer = game.automaHooks!.marsBot.player;
+    const marsBotPlayer = game.marsBot!.player;
 
     const pointedTo = game.projectDeck.discardPile.map((card) => parties[(card.cost - 1 + parties.length) % parties.length].name);
     const seeded = parties.flatMap((party) => Array(party.delegates.get(marsBotPlayer)).fill(party.name));
@@ -655,26 +652,22 @@ describe('MarsBot Turmoil — Difficulty options (rulebook C, p.7)', () => {
 
   it('both difficulty options combine: reduction 7 and 2 seeded delegates', () => {
     const [game] = testGame(1, {
-      automa: true,
+      automa: {enabled: true, turmoilTRReduction: 7, turmoilSetupDelegates: 2},
       expansions: {turmoil: true},
       boardName: BoardName.THARSIS,
-      automaTurmoilTRReduction: 7,
-      automaTurmoilSetupDelegates: 2,
     });
-    expect(game.automaHooks!.marsBot.player.terraformRating).to.equal(MARSBOT_STARTING_TR - 7);
+    expect(game.marsBot!.player.terraformRating).to.equal(MARSBOT_STARTING_TR - 7);
     expect(delegatesInParties(game)).to.equal(2);
   });
 
   it('Turmoil difficulty options have no effect without turmoilExtension', () => {
     const [game] = testGame(1, {
-      automa: true,
+      automa: {enabled: true, turmoilTRReduction: 7, turmoilSetupDelegates: 2},
       expansions: {turmoil: false},
       boardName: BoardName.THARSIS,
-      automaTurmoilTRReduction: 7,
-      automaTurmoilSetupDelegates: 2,
     });
     // Without Turmoil, starting TR is the base MARSBOT_STARTING_TR (no reduction)
-    expect(game.automaHooks!.marsBot.player.terraformRating).to.equal(MARSBOT_STARTING_TR);
+    expect(game.marsBot!.player.terraformRating).to.equal(MARSBOT_STARTING_TR);
   });
 });
 
@@ -699,8 +692,8 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
   });
 
   it('C37: sets up without Turmoil', () => {
-    const [game] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
 
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SEPTUM_TRIBUS)!);
 
@@ -734,7 +727,7 @@ describe('MarsBot C37 Septem Tribus — Turmoil interaction (Rules-covered: C37)
     marsBot.setCorpAndSetup(septumTribus);
     game.generation = 2;
     marsBot.actionDeck.buildResearchDeck();
-    game.automaHooks!.handleBeforeActionPhase();
+    game.marsBot!.hooks.handleBeforeActionPhase();
 
     // The generation effect adds it whether or not the bonus draw already did.
     const grayEminences = marsBot.actionDeck.cards.filter((c) => hasBonusCard([c], BonusCardName.GRAY_EMINENCE));

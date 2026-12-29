@@ -16,6 +16,7 @@ import {restoreTestDatabase, restoreTestGameLoader, setTestDatabase} from '../te
 import {SnapshotDatabase} from '../testing/SnapshotDatabase';
 import {TestPlayer} from '../TestPlayer';
 import {testGame} from '../TestingUtils';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function choose(p: IPlayer, title: string) {
   const action = cast(p.getWaitingFor(), OrOptions);
@@ -49,7 +50,7 @@ describe('Rewinding a MarsBot game', () => {
     clearReplayCache();
     db = new SnapshotDatabase();
     setTestDatabase(db);
-    [game, player] = testGame(1, {undoOption: true, automa: true, automaDifficulty: 'easy', boardName: BoardName.THARSIS, draftVariant: true});
+    [game, player] = testGame(1, {undoOption: true, automa: {enabled: true, difficulty: Difficulty.EASY}, boardName: BoardName.THARSIS, draftVariant: true});
     await GameLoader.getInstance().add(game);
     player.heat = 40;
     player.takeAction();
@@ -118,7 +119,7 @@ describe('Rewinding a MarsBot game', () => {
     expect(await rebuilds('replayed')).eq(replayed + 1);
     expect(await rebuilds('mismatch')).eq(mismatches);
     expect(restored.getPlayerById(player.id).heat).eq(saved.players[0].heat);
-    expect(restored.automaHooks!.marsBot.serialize()).deep.eq(saved.automaState);
+    expect(restored.marsBot!.serialize()).deep.eq(saved.automaState);
   });
 
   it("brings back the moves an earlier rewind undid, MarsBot's draft picks with them", async () => {
@@ -131,7 +132,7 @@ describe('Rewinding a MarsBot game', () => {
 
     expect(await rebuilds('mismatch')).eq(mismatches);
     expect(restored.getPlayerById(player.id).heat).eq(saved.players[0].heat);
-    expect(restored.automaHooks!.marsBot.serialize()).deep.eq(saved.automaState);
+    expect(restored.marsBot!.serialize()).deep.eq(saved.automaState);
     const lastMessage = restored.gameLog[restored.gameLog.length - 1].message;
     expect(lastMessage).eq('${0} brought back undone moves and rewound the game to generation ${1}');
   });

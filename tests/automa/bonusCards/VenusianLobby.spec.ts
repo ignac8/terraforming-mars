@@ -49,8 +49,8 @@ describe('VenusianLobby', () => {
   });
 
   it('raises Venus, advances the Venus track and raises the furthest parameter', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.VENUSIAN_LOBBY));
     expect(game.getVenusScaleLevel()).to.eq(2);
     expect(marsBot.marsBotBoard.tracks[7].position).to.eq(1);
@@ -62,8 +62,8 @@ describe('VenusianLobby', () => {
   // A bonus card that can't resolve takes no Failed Action (rulebook A p.5 B.a; BGG 3599965 and
   // 3623553, njshaw2). Project cards still do.
   it('takes no Failed Action when advancing a maxed track', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     maxTracks(marsBot);
     marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.VENUSIAN_LOBBY));
     expect(game.getVenusScaleLevel()).to.eq(2);

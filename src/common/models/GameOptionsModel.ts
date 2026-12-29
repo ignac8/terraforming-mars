@@ -1,4 +1,3 @@
-import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import {BoardName} from '../boards/BoardName';
 import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 import {AgendaStyle} from '../turmoil/Types';
@@ -8,6 +7,7 @@ import {ColonyName} from '../colonies/ColonyName';
 import {GameId} from '../Types';
 import {ShowVP} from '../game/ShowVP';
 import {Expansions} from '@/common/cards/GameModule';
+import {AutomaOptions} from '@/common/game/NewGameConfig';
 
 export type GameOptionsModel = {
   aresExtremeVariant: boolean,
@@ -37,14 +37,7 @@ export type GameOptionsModel = {
   requiresVenusTrackCompletion: boolean,
   twoCorpsVariant: boolean,
   undoOption: boolean,
-  automa: boolean,
-  automaNoGenerationLimit: boolean,
-  automaDifficulty: DifficultyLevel,
-  automaCorpOption: boolean,
-  automaTurmoilTRReduction: 7 | 10,
-  automaTurmoilSetupDelegates: 0 | 1 | 2,
-  automaColonyVP: boolean,
-  automaFinalGreeneryNoCorpEffects: boolean,
+  automa: AutomaOptions,
 
   // These are only supplied for the JSON, and
   // some of them can be a bit large.

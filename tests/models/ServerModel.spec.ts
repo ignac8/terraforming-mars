@@ -105,7 +105,7 @@ describe('ServerModel', () => {
       {name: 'MarsBot', players: 1, automa: true, spectatorSeesId: false},
     ];
     for (const {name, players, automa, spectatorSeesId} of cases) {
-      [game, player] = testGame(players, {automa});
+      [game, player] = testGame(players, {automa: {enabled: automa}});
       game.phase = Phase.END;
 
       expect(Server.getPlayerModel(player).players.map((p) => p.id), name).includes(player.id);
@@ -204,7 +204,7 @@ describe('ServerModel', () => {
   });
 
   it('sends MarsBot after the other players', () => {
-    [game, player] = testGame(1, {automa: true, showVP: 'all'});
+    [game, player] = testGame(1, {automa: {enabled: true}, showVP: 'all'});
 
     for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {
       expect(model.players.map((p) => p.color)).deep.eq([player.color, 'bronze']);
@@ -218,8 +218,8 @@ describe('ServerModel', () => {
     {showVP: 'none', phase: Phase.END, expected: {total: 22, vpByGeneration: [20]}},
   ] as const) {
     it('sends MarsBot\'s VP ' + JSON.stringify(run), () => {
-      [game, player] = testGame(1, {automa: true, showVP: run.showVP});
-      const marsBot = game.automaHooks!.marsBot;
+      [game, player] = testGame(1, {automa: {enabled: true}, showVP: run.showVP});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = 17;
       marsBot.player.victoryPointsByGeneration = [20];
       game.phase = run.phase;

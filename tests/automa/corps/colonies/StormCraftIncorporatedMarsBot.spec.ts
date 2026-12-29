@@ -12,16 +12,16 @@ import {testGame} from '../../../TestGame';
 import {setTemperature} from '../../../TestingUtils';
 import {AutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function createVenusGame(draftVariant: boolean): AutomaGame {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: 'normal',
+    automa: {enabled: true, difficulty: Difficulty.NORMAL},
     expansions: {venus: true},
     draftVariant,
     boardName: BoardName.THARSIS,
   });
-  const marsBot = game.automaHooks!.marsBot;
+  const marsBot = game.marsBot!;
   marsBot.corp = MarsBotCorps.get(CardName.STORMCRAFT_INCORPORATED)!;
   // Hoverlord gone, so MarsBot may spend its floaters on an extra card.
   game.milestones = game.milestones.filter((milestone) => milestone.name !== 'Hoverlord');
@@ -46,7 +46,7 @@ describe('StormCraftIncorporatedMarsBot', () => {
     game.generation = 2;
     const temperature = game.getTemperature();
 
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
 
     expect(marsBot.floaters).to.eq(1); // 5 + 1 at round start - 5
     expect(game.getTemperature()).to.eq(temperature + 2);
@@ -71,7 +71,7 @@ describe('StormCraftIncorporatedMarsBot', () => {
     const {game, marsBot} = createVenusGame(false);
     game.generation = 2;
 
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
 
     expect(marsBot.temperatureRaises).to.eq(1);
   });
@@ -81,7 +81,7 @@ describe('StormCraftIncorporatedMarsBot', () => {
     setTemperature(game, MAX_TEMPERATURE);
     game.generation = 2;
 
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
 
     expect(marsBot.temperatureRaises).to.eq(0);
   });
@@ -92,7 +92,7 @@ describe('StormCraftIncorporatedMarsBot', () => {
     game.generation = 2;
     const temperature = game.getTemperature();
 
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
 
     expect(game.getTemperature()).to.eq(temperature);
   });

@@ -5,6 +5,7 @@ import {BoardName} from '@/common/boards/BoardName';
 import {JSONObject} from '@/common/Types';
 import {CreateGameModel} from '@/client/components/create/CreateGameModel';
 import {CardName} from '@/common/cards/CardName';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 type Case = {
   description: string,
@@ -161,7 +162,7 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   preludeDraftVariant: false,
   ceosDraftVariant: false,
   automa: true,
-  automaDifficulty: 'normal',
+  automaDifficulty: Difficulty.NORMAL,
   automaCorpOption: true,
   automaTurmoilTRReduction: 10,
   automaTurmoilSetupDelegates: 0,
@@ -253,6 +254,33 @@ const cases: Array<Case> = [
     expected: {
       ...TEMPLATE_EXPECTED,
       automa: false,
+    },
+  },
+  {
+    description: 'the automa bucket',
+    input: {
+      ...TEMPLATE_INPUT,
+      automa: {enabled: false, difficulty: Difficulty.HARD, corporation: false, turmoilTRReduction: 7, colonyVP: true},
+    },
+    expected: {
+      ...TEMPLATE_EXPECTED,
+      automa: false,
+      automaDifficulty: Difficulty.HARD,
+      automaCorpOption: false,
+      automaTurmoilTRReduction: 7,
+      automaColonyVP: true,
+    },
+  },
+  {
+    description: 'settings from before the automa bucket',
+    input: {
+      ...TEMPLATE_INPUT,
+      automa: true,
+      automaDifficulty: 'brutal',
+    },
+    expected: {
+      ...TEMPLATE_EXPECTED,
+      automaDifficulty: Difficulty.BRUTAL,
     },
   },
   {

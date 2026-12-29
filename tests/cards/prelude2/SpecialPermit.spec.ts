@@ -93,8 +93,8 @@ describe('SpecialPermit', () => {
     {supply: 10, onCard: 4, stored: 0, source: 1, expected: {playable: true, supply: 6, onCard: 4, stored: 0, plants: 4}},
   ] as const) {
     it('steals all of it from one of MarsBot\'s sources ' + JSON.stringify(run), () => {
-      const [game, player] = testGame(1, {automa: true});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game, player] = testGame(1, {automa: {enabled: true}});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = run.supply;
       marsBot.setCorpState('plantResources', run.onCard);
       marsBot.shippingBoard.add(ColonyName.GANYMEDE, run.stored);

@@ -16,22 +16,22 @@ import {MarsBot} from '../../src/server/automa/MarsBot';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {TileType} from '../../src/common/TileType';
 import {fakeCard, maxOutOceans, setOxygenLevel, setTemperature} from '../TestingUtils';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: difficulty,
+    automa: {enabled: true, difficulty: difficulty},
     boardName: BoardName.THARSIS,
   });
 
-  expect(game.automaHooks?.marsBot).to.not.be.undefined;
+  expect(game.marsBot).to.not.be.undefined;
 
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBot', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
-    const [game] = testGame(1, {automa: true, ...options});
+    const [game] = testGame(1, {...options, automa: {enabled: true, ...options.automa}});
     return new MarsBot(game, THARSIS_MARSBOT_BOARD);
   }
 
@@ -85,7 +85,7 @@ describe('MarsBot', () => {
     });
 
     it('brutal mode builds with 5 cards (4 project + 1 bonus)', () => {
-      const {marsBot} = createAutomaGame('brutal');
+      const {marsBot} = createAutomaGame(Difficulty.BRUTAL);
       marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(5);
     });

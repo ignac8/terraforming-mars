@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {DIFFICULTY_NAMES, Difficulty, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {marsBotMapRules} from '@/common/automa/MarsBotMapRules';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
@@ -21,6 +21,7 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {cardsFromJSON, newProjectCard} from '@/server/createCard';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {IMarsBot} from '@/server/automa/IMarsBot';
+import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
@@ -61,6 +62,8 @@ export class MarsBot implements IMarsBot {
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
   public readonly draftResolver: MarsBotDraftResolver = new MarsBotDraftResolver(this);
+  /** Where the game calls MarsBot. */
+  public readonly hooks: AutomaGameHooks = new AutomaGameHooks(this);
 
   public megacredits: number = 0;
   public mcKeptThroughIntervention: number | undefined = undefined;
@@ -126,12 +129,12 @@ export class MarsBot implements IMarsBot {
     this.player.setProduction(new MarsBotProduction(this));
   }
 
-  public get difficulty(): DifficultyLevel {
-    return this.game.gameOptions.automaDifficulty;
+  public get difficulty(): Difficulty {
+    return this.game.gameOptions.automa.difficulty;
   }
 
   public get failedActionMc(): number {
-    return this.difficulty === 'easy' ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
+    return this.difficulty === Difficulty.EASY ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
   }
 
   /**
@@ -157,7 +160,7 @@ export class MarsBot implements IMarsBot {
    * meets add up to 3 or more (rulebook A p.11).
    */
   private hardModeFirstTurnMilestone(): void {
-    if ((this.difficulty !== 'hard' && this.difficulty !== 'brutal') || this.megacredits < 8) {
+    if (this.difficulty < Difficulty.HARD || this.megacredits < 8) {
       return;
     }
     const claimable = this.milestoneAwardEval.getClaimableMilestones();
@@ -176,7 +179,7 @@ export class MarsBot implements IMarsBot {
   /**
    * Places the bot's final greeneries, one for each track whose next space is a greenery.
    *
-   * The track moves onto that space and the corp's cube there triggers, unless `automaFinalGreeneryNoCorpEffects`
+   * The track moves onto that space and the corp's cube there triggers, unless `finalGreeneryNoCorpEffects`
    * is on (the designers leave it to the players). Nothing chains from that space
    * (BGG 3385156): the game has ended, so a cube's track advances and card draws do nothing, while its
    * M€ and temperature step still count. With no legal space for the tile the track stays, and the bot
@@ -199,7 +202,7 @@ export class MarsBot implements IMarsBot {
       this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
       track.advance();
       this.game.log('${0} places final greenery (${1} track)', (b) => b.player(this.player).string(name));
-      if (!this.game.gameOptions.automaFinalGreeneryNoCorpEffects) {
+      if (!this.game.gameOptions.automa.finalGreeneryNoCorpEffects) {
         MarsBotCorpResolver.onTrackAdvanced(this, trackIndex, track.position, true);
       }
     }
@@ -225,7 +228,7 @@ export class MarsBot implements IMarsBot {
    * The limit is 20, or 18 with Prelude, and two more on Amazonis Planitia. Without one the bot never wins this way.
    */
   public isInstantWin(): boolean {
-    if (this.game.gameOptions.automaNoGenerationLimit) {
+    if (this.game.gameOptions.automa.noGenerationLimit) {
       return false;
     }
     return this.game.generation >= this.maxGeneration;
@@ -372,7 +375,7 @@ export class MarsBot implements IMarsBot {
   public placeNeuralInstance(space: Space): void {
     this.game.simpleAddTile(this.player, space, {tileType: TileType.NEURAL_INSTANCE});
     this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
-    this.game.automaHooks?.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
+    this.hooks.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
     this.neuralInstanceSpace = space;
   }
 
@@ -461,7 +464,7 @@ export class MarsBot implements IMarsBot {
 
   public awardValue(award: IAward): number {
     const score = award.marsBotScore?.(this) ?? award.getScore(this.player);
-    const handicap = this.difficulty === 'easy' ? -5 : 0;
+    const handicap = this.difficulty === Difficulty.EASY ? -5 : 0;
     return score + handicap + (this.corp?.awardScoreBonus?.(this) ?? 0);
   }
 
@@ -710,7 +713,7 @@ export class MarsBot implements IMarsBot {
       trackPositions: this.marsBotBoard.tracks.map((track) => track.position),
       trackRegressedPositions: this.marsBotBoard.tracks.map((track) => Array.from(track.regressedPositions)),
       megacredits: this.megacredits,
-      difficulty: this.difficulty,
+      difficulty: DIFFICULTY_NAMES[this.difficulty],
       ...this.actionDeck.serialize(),
       bonusDeck: this.bonusDeck.serialize(),
       playedProjectCardNames: this.playedProjectCards.map(toName),

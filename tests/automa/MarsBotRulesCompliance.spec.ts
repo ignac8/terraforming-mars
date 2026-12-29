@@ -18,10 +18,11 @@ import {vpLine} from './vpLine';
 import {Briber} from '../../src/server/milestones/Briber';
 import {Gardener} from '../../src/server/milestones/Gardener';
 import {Mayor} from '../../src/server/milestones/Mayor';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+  const [game, human] = testGame(1, {automa: {enabled: true, difficulty: difficulty}, boardName: BoardName.THARSIS});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 function makeBoard(track1Layout: ReadonlyArray<TrackAction | undefined>): ReadonlyArray<TrackDefinition> {
@@ -34,8 +35,8 @@ function emptyLayout(): Array<TrackAction | undefined> {
   return new Array(19).fill(undefined);
 }
 
-function makeResolver(game: IGame, boardData: ReadonlyArray<TrackDefinition>, difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal') {
-  Object.assign(game.gameOptions, {automaDifficulty: difficulty});
+function makeResolver(game: IGame, boardData: ReadonlyArray<TrackDefinition>, difficulty: Difficulty = Difficulty.NORMAL) {
+  Object.assign(game.gameOptions, {automa: {...game.gameOptions.automa, difficulty}});
   const marsBot = new MarsBot(game, boardData);
   return {marsBot, board: marsBot.marsBotBoard, resolver: marsBot.turnResolver};
 }
@@ -43,7 +44,7 @@ function makeResolver(game: IGame, boardData: ReadonlyArray<TrackDefinition>, di
 describe('MarsBot Rules Compliance', () => {
   describe('Rule 2.6: Greenery track action places tile + raises oxygen + grants TR', () => {
     it('greenery action places a greenery tile', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
       // Need a tile owned by bot for greenery placement rules
       const spaces = game.board.getAvailableSpacesOnLand(botPlayer);
@@ -66,7 +67,7 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: Ocean track action places ocean + grants TR', () => {
     it('ocean action places an ocean tile and raises TR', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
@@ -85,7 +86,7 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: City track action places city', () => {
     it('city action places a city tile', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
@@ -100,7 +101,7 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: Temperature track action raises temp + grants TR', () => {
     it('temperature action raises temperature and TR', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const layout = emptyLayout();
@@ -124,7 +125,7 @@ describe('MarsBot Rules Compliance', () => {
       {ocean: true, expected: 4},
     ]) {
       it('a city pays 1 MC per bonus icon and 2 MC per adjacent ocean: ' + JSON.stringify(run), () => {
-        const [game, human] = testGame(1, {automa: true});
+        const [game, human] = testGame(1, {automa: {enabled: true}});
         const botPlayer = definedOrThrow(game.marsBotPlayer);
         for (const space of game.board.spaces) {
           if (space.tile === undefined && space.spaceType === SpaceType.LAND && space.id !== '03') {
@@ -149,7 +150,7 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.5: Failed Action scenarios', () => {
     it('greenery action with no available space = failed action', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       for (const s of game.board.spaces) {
@@ -166,7 +167,7 @@ describe('MarsBot Rules Compliance', () => {
     });
 
     it('city action with no available space = failed action', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const availableSpaces = game.board.getAvailableSpacesOnLand(botPlayer);
@@ -184,7 +185,7 @@ describe('MarsBot Rules Compliance', () => {
 
   describe('Rule 2.6: Award funding tiebreakers', () => {
     it('MarsBot gets failed action when tied but not ahead on any award', () => {
-      const [game, human] = testGame(1, {automa: true});
+      const [game, human] = testGame(1, {automa: {enabled: true}});
       // MarsBot starts at 5 on Thermalist and Miner, and the card's Building tag puts it at 1 on Banker.
       human.heat = 5;
       human.steel = 5;
@@ -243,14 +244,14 @@ describe('MarsBot Rules Compliance', () => {
         const {game} = createAutomaGame();
         game.generation = run.generation;
 
-        expect(game.automaHooks!.getFirstPlayerForActionPhase().isMarsBot).eq(run.marsBotFirst);
+        expect(game.marsBot!.hooks.getFirstPlayerForActionPhase().isMarsBot).eq(run.marsBotFirst);
       });
     }
   });
 
   describe('Rule 2.12: Hard mode milestone conditions', () => {
     it('does not claim when 0 milestones claimed and MarsBot meets <3', () => {
-      const {game, marsBot} = createAutomaGame('hard');
+      const {game, marsBot} = createAutomaGame(Difficulty.HARD);
       marsBot.megacredits = 10;
       marsBot.player.setTerraformRating(35); // Meets Terraformer only (1 milestone)
       marsBot.player.actionsTakenThisRound = 0;
@@ -261,7 +262,7 @@ describe('MarsBot Rules Compliance', () => {
     });
 
     it('claims when 2 milestones claimed and MarsBot meets any', () => {
-      const {game, human, marsBot} = createAutomaGame('hard');
+      const {game, human, marsBot} = createAutomaGame(Difficulty.HARD);
       marsBot.megacredits = 10;
       marsBot.player.setTerraformRating(35); // Meets Terraformer
 
@@ -277,7 +278,7 @@ describe('MarsBot Rules Compliance', () => {
     });
 
     it('does not claim when not enough MC', () => {
-      const {game, human, marsBot} = createAutomaGame('hard');
+      const {game, human, marsBot} = createAutomaGame(Difficulty.HARD);
       marsBot.megacredits = 5; // Less than 8
       marsBot.player.setTerraformRating(35);
       game.claimedMilestones.push({player: human, milestone: game.milestones[0]});
@@ -294,7 +295,7 @@ describe('MarsBot Rules Compliance', () => {
     {megacredits: 20, expected: {claimed: 3, megacredits: 0}},
   ]) {
     it("pays Briber's 12 M€ on top of the Hard mode 8 M€, " + JSON.stringify(run), () => {
-      const {game, human, marsBot} = createAutomaGame('hard');
+      const {game, human, marsBot} = createAutomaGame(Difficulty.HARD);
       game.milestones = [new Briber()];
       game.claimedMilestones.push({player: human, milestone: new Gardener()}, {player: human, milestone: new Mayor()});
       marsBot.megacredits = run.megacredits;

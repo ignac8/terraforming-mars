@@ -27,8 +27,8 @@ import {bonusCardsInActionDeck, bonusCardsInBonusDeck} from './bonusCards/BonusC
 import {setMarsBotRandom} from './MarsBotRandom';
 
 function createAutomaGame(options: Partial<TestGameOptions> = {}): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, boardName: BoardName.THARSIS, ...options});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  const [game, human] = testGame(1, {boardName: BoardName.THARSIS, ...options, automa: {enabled: true, ...options.automa}});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 /** Puts `cards` on top of the project deck, the first one on top. */
@@ -53,7 +53,7 @@ describe('MarsBot decks', () => {
     const {game, marsBot} = createAutomaGame({expansions: {venus: true}});
     marsBot.bonusDeck.discardPile.push(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
-    const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
+    const restored = Game.deserialize(game.serialize()).marsBot!;
 
     expect(bonusCardsInBonusDeck(restored)).does.not.include(BonusCardName.GOVERNMENT_INTERVENTION);
   });
@@ -154,7 +154,7 @@ describe('MarsBot decks', () => {
       marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.INVENTRIX)!);
       const ids = bonusCardsInActionDeck(marsBot);
 
-      const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
+      const restored = Game.deserialize(game.serialize()).marsBot!;
 
       expect(bonusCardsInActionDeck(restored)).deep.eq(ids);
     });
@@ -247,7 +247,7 @@ describe('MarsBot decks', () => {
     marsBot.bonusDeck.drawPile.push(new Asteroid());
     marsBot.bonusDeck.discardPile.push(new Tardigrades());
 
-    const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
+    const restored = Game.deserialize(game.serialize()).marsBot!;
 
     const drawNames = marsBot.bonusDeck.drawPile.map((c) => c.name);
     const restoredDrawNames = restored.bonusDeck.drawPile.map((c) => c.name);
@@ -268,7 +268,7 @@ describe('MarsBot decks', () => {
       MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT),
     ];
 
-    const restored = Game.deserialize(game.serialize()).automaHooks!.marsBot;
+    const restored = Game.deserialize(game.serialize()).marsBot!;
 
     const names = marsBot.actionDeck.cards.map((c) => c.name);
     const restoredNames = restored.actionDeck.cards.map((c) => c.name);
@@ -294,7 +294,7 @@ describe('MarsBot decks', () => {
     state.bonusDeckDrawPile = marsBot.bonusDeck.drawPile.map(legacyEntry);
     state.bonusDeckDiscardPile = marsBot.bonusDeck.discardPile.map(legacyEntry);
 
-    const restored = Game.deserialize(serialized).automaHooks!.marsBot;
+    const restored = Game.deserialize(serialized).marsBot!;
 
     expect(restored.bonusDeck.drawPile).deep.eq(marsBot.bonusDeck.drawPile);
     expect(restored.bonusDeck.discardPile).deep.eq(marsBot.bonusDeck.discardPile);

@@ -77,8 +77,8 @@ describe('Virus', () => {
     {animalCard: false, supply: 10, miranda: 2, pick: 'Remove 2 Animal from MarsBot\'s Miranda colony storage', expected: {supply: 10, miranda: 0}},
   ] as const) {
     it('takes animals from MarsBot ' + JSON.stringify(run), () => {
-      const [game, player] = testGame(1, {automa: true});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game, player] = testGame(1, {automa: {enabled: true}});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = run.supply;
       marsBot.shippingBoard.add(ColonyName.MIRANDA, run.miranda);
       if (run.animalCard) {
@@ -104,8 +104,8 @@ describe('Virus', () => {
     {animalCard: true, miranda: 2},
   ] as const) {
     it("preselects MarsBot's plants " + JSON.stringify(run), () => {
-      const [game, player] = testGame(1, {automa: true});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game, player] = testGame(1, {automa: {enabled: true}});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = 10;
       marsBot.shippingBoard.add(ColonyName.MIRANDA, run.miranda);
       if (run.animalCard) {

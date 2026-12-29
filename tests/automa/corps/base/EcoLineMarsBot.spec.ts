@@ -101,7 +101,7 @@ describe('EcoLineMarsBot', () => {
     const serialized = JSON.parse(JSON.stringify(game.serialize()));
     serialized.automaState.corpSpecificState = {plantOnCard: 1};
 
-    const restored = Game.deserialize(serialized).automaHooks!.marsBot;
+    const restored = Game.deserialize(serialized).marsBot!;
 
     expect(restored.getCorpState('plantResources')).eq(1);
     expect(restored.corpSpecificState.has('plantOnCard')).is.false;

@@ -252,7 +252,7 @@ describe('ApiGameLogs', () => {
   });
 
   it('marks a line reserved for MarsBot with its color once the game has ended', async () => {
-    const [game, player] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
+    const [game, player] = testGame(1, {automa: {enabled: true}, boardName: BoardName.THARSIS});
     await scaffolding.ctx.gameLoader.add(game);
     game.gameLog.length = 0;
     game.log('MarsBot only.', (_b) => {}, {reservedFor: game.marsBotPlayer});

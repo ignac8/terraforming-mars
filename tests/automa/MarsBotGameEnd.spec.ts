@@ -11,10 +11,11 @@ import {calculateVictoryPoints} from '../../src/server/game/calculateVictoryPoin
 import {restoreTestDatabase, setTestDatabase} from '../testing/setup';
 import {InMemoryDatabase} from '../testing/InMemoryDatabase';
 import {vpLine} from './vpLine';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+  const [game, human] = testGame(1, {automa: {enabled: true, difficulty: difficulty}, boardName: BoardName.THARSIS});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBot Game End Model', () => {
@@ -161,8 +162,8 @@ describe('MarsBot Game End Model', () => {
 
   describe('Model always includes core fields', () => {
     it('has difficulty', () => {
-      const {marsBot} = createAutomaGame('hard');
-      expect(marsBot.toModel().difficulty).to.eq('hard');
+      const {marsBot} = createAutomaGame(Difficulty.HARD);
+      expect(marsBot.toModel().difficulty).to.eq(Difficulty.HARD);
     });
 
     it('has tracks with correct count', () => {

@@ -70,7 +70,7 @@ export class RemoveResourcesFromCard extends DeferredAction<Response> {
 
     const cards = RemoveResourcesFromCard.getAvailableTargetCards(this.player, this.cardResource, this.source, this.min);
 
-    const marsBotOptions = this.player.game.automaHooks?.getRemoveResourceOptions(
+    const marsBotOptions = this.player.game.marsBot?.hooks.getRemoveResourceOptions(
       this.player, this.count, this.source, () => this.cb({card: undefined, owner: undefined, proceed: true}), this.cardResource) ?? [];
 
     if (cards.length === 0 && marsBotOptions.length === 0) {
@@ -134,7 +134,7 @@ export class RemoveResourcesFromCard extends DeferredAction<Response> {
 
   /** True when a card, or MarsBot's M€ supply or colony storage, can be removed from. */
   public static hasAvailableTargets(player: IPlayer, resourceType: CardResource | undefined, source: Source = 'all', min: number = 1): boolean {
-    return player.game.automaHooks?.hasRemoveResourceTarget(source, resourceType) === true ||
+    return player.game.marsBot?.hooks.hasRemoveResourceTarget(source, resourceType) === true ||
       RemoveResourcesFromCard.getAvailableTargetCards(player, resourceType, source, min).length > 0;
   }
 

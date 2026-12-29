@@ -24,8 +24,8 @@ describe('MediaArchives', () => {
   // MarsBot has no played events: its event track counts instead (automa rulebook A p.5).
   it('counts MarsBot\'s event track', () => {
     const card = new MediaArchives();
-    const [game, player] = testGame(1, {automa: true});
-    setTrack(game.automaHooks!.marsBot, Tag.EVENT, 4);
+    const [game, player] = testGame(1, {automa: {enabled: true}});
+    setTrack(game.marsBot!, Tag.EVENT, 4);
     player.playedCards.push(card, new Virus());
 
     cast(card.play(player), undefined);

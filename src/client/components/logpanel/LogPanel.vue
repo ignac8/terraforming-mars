@@ -187,7 +187,7 @@ export default defineComponent({
     },
     lastSoloGeneration(): number | undefined {
       const {game} = this.viewModel;
-      return game.mode === 'multiplayer' || game.gameOptions.automaNoGenerationLimit ? undefined : game.lastSoloGeneration;
+      return game.mode === 'multiplayer' || game.gameOptions.automa.noGenerationLimit ? undefined : game.lastSoloGeneration;
     },
     titleClasses(): string {
       const classes = ['log-title'];

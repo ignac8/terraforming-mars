@@ -21,6 +21,7 @@ import {standaloneMarsBot} from './corps/CorpGame';
 import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsBot';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {vpLine} from './vpLine';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /** Builds a fake MarsBot on a 2-player game, scoring each award from `awardValues`. */
 function setup(fields: Partial<IMarsBot> = {}, awardValues: Record<string, number> = {}) {
@@ -30,6 +31,7 @@ function setup(fields: Partial<IMarsBot> = {}, awardValues: Record<string, numbe
     player: botPlayer,
     humanPlayer: human,
     megacredits: 0,
+    difficulty: Difficulty.NORMAL,
     neuralInstanceSpace: undefined,
     awardValue: (award) => awardValues[award.name] ?? 0,
     ...fields,
@@ -141,7 +143,7 @@ describe('MarsBotScoring', () => {
   let marsBot: MarsBot;
 
   beforeEach(() => {
-    [game, human] = testGame(1, {automa: true});
+    [game, human] = testGame(1, {automa: {enabled: true}});
     botPlayer = definedOrThrow(game.marsBotPlayer);
     marsBot = standaloneMarsBot(game, THARSIS_MARSBOT_BOARD);
   });
@@ -345,11 +347,11 @@ describe('MarsBotScoring', () => {
 
   // TDaver, BGG 3408751 and 3373832: the resources MarsBot has left on the Colonies shipping board,
   // and its floaters on the Venus board, score half a VP each, rounded down
-  describe('Leftover resources VP (automaColonyVP)', () => {
-    function leftoverGame(options: {automaColonyVP?: boolean, colonies?: boolean, venus?: boolean} = {}) {
-      const {colonies = true, venus = false, ...rest} = options;
-      const [game] = testGame(1, {automa: true, expansions: {colonies, venus}, ...rest});
-      return {game, marsBot: game.automaHooks!.marsBot};
+  describe('Leftover resources VP (colonyVP)', () => {
+    function leftoverGame(options: {colonyVP?: boolean, colonies?: boolean, venus?: boolean} = {}) {
+      const {colonyVP = false, colonies = true, venus = false} = options;
+      const [game] = testGame(1, {automa: {enabled: true, colonyVP}, expansions: {colonies, venus}});
+      return {game, marsBot: game.marsBot!};
     }
 
     for (const run of [
@@ -360,7 +362,7 @@ describe('MarsBotScoring', () => {
       {cubes: 7, expected: 3},
     ] as const) {
       it('scores 1 VP for every 2 resources left on the shipping board, rounded down: ' + JSON.stringify(run), () => {
-        const {marsBot} = leftoverGame({automaColonyVP: true});
+        const {marsBot} = leftoverGame({colonyVP: true});
         marsBot.shippingBoard.storage.set(ColonyName.CERES, Math.min(run.cubes, 4));
         marsBot.shippingBoard.storage.set(ColonyName.LUNA, Math.max(0, run.cubes - 4));
         const vp = marsBot.getVictoryPoints();
@@ -369,14 +371,14 @@ describe('MarsBotScoring', () => {
     }
 
     it('counts the floaters on the Venus board too', () => {
-      const {marsBot} = leftoverGame({automaColonyVP: true, venus: true});
+      const {marsBot} = leftoverGame({colonyVP: true, venus: true});
       marsBot.shippingBoard.storage.set(ColonyName.CERES, 2);
       marsBot.floaters = 3;
       expect(vpLine(marsBot.getVictoryPoints(), 'Leftover resources')).to.eq(2);
     });
 
     it("does not score MarsBot's colonies", () => {
-      const {game, marsBot} = leftoverGame({automaColonyVP: true});
+      const {game, marsBot} = leftoverGame({colonyVP: true});
       for (let i = 0; i < 4; i++) {
         game.colonies[i].colonies.push(marsBot.player.id);
       }
@@ -385,7 +387,7 @@ describe('MarsBotScoring', () => {
 
     it('adds to the total', () => {
       const without = leftoverGame();
-      const withOption = leftoverGame({automaColonyVP: true});
+      const withOption = leftoverGame({colonyVP: true});
       for (const {marsBot} of [without, withOption]) {
         marsBot.shippingBoard.storage.set(ColonyName.CERES, 4);
       }
@@ -401,7 +403,7 @@ describe('MarsBotScoring', () => {
     });
 
     it('scores nothing without Colonies', () => {
-      const {marsBot} = leftoverGame({automaColonyVP: true, colonies: false, venus: true});
+      const {marsBot} = leftoverGame({colonyVP: true, colonies: false, venus: true});
       marsBot.floaters = 4;
       expect(vpLine(marsBot.getVictoryPoints(), 'Leftover resources')).to.eq(0);
     });

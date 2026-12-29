@@ -9,6 +9,7 @@ import {MarsBotTrackCube} from '../../../src/server/automa/MarsBotCorpTypes';
 import {Tag} from '../../../src/common/cards/Tag';
 import {CardName} from '../../../src/common/cards/CardName';
 import {BoardName} from '../../../src/common/boards/BoardName';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function createTestCorp(overrides: Partial<MarsBotCorp> & {name: CardName}): MarsBotCorp {
   return {
@@ -18,14 +19,13 @@ function createTestCorp(overrides: Partial<MarsBotCorp> & {name: CardName}): Mar
   };
 }
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: difficulty,
+    automa: {enabled: true, difficulty: difficulty},
     boardName: BoardName.THARSIS,
   });
-  expect(game.automaHooks?.marsBot).to.not.be.undefined;
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  expect(game.marsBot).to.not.be.undefined;
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBotCorpResolver', () => {

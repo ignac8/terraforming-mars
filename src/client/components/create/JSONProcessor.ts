@@ -3,7 +3,7 @@ import {Expansion} from '@/common/cards/GameModule';
 import {JSONObject, JSONValue} from '../../../common/Types';
 import {CreateGameModel} from './CreateGameModel';
 import {PLAYER_COLORS} from '@/common/Color';
-import {NewPlayerModel} from '@/common/game/NewGameConfig';
+import {AutomaOptions, NewPlayerModel} from '@/common/game/NewGameConfig';
 import {CardName} from '@/common/cards/CardName';
 import {cast, isObject} from '@/common/utils/utils';
 import {CARD_RENAMES} from '@/common/cards/CardRenames';
@@ -15,6 +15,7 @@ import {fromGameOptions, toGameOptions} from './goals/conversions';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {CustomMA} from '@/common/ma/CustomMA';
 import {isShowVP, showVPFromLegacy} from '@/common/game/ShowVP';
+import {LEGACY_AUTOMA_NAMES, difficultyFromLegacy} from '@/common/automa/legacyAutomaOptions';
 
 function safeBoolean(val: JSONValue): boolean {
   if (typeof val === 'boolean') {
@@ -95,6 +96,16 @@ export class JSONProcessor {
     if (json.automaOption !== undefined) {
       json.automa ??= json.automaOption;
       delete json.automaOption;
+    }
+    if (isObject(json.automa)) {
+      const {automa} = json;
+      delete json.automa;
+      for (const [key, value] of Object.entries(automa)) {
+        json[LEGACY_AUTOMA_NAMES[key as keyof AutomaOptions] ?? `automa.${key}`] = value;
+      }
+    } else if (json.automaDifficulty !== undefined) {
+      // Settings saved before the `automa` bucket have the difficulty as a word.
+      json.automaDifficulty = difficultyFromLegacy(json.automaDifficulty);
     }
     const ev = json.escapeVelocity as JSONObject;
     if (isObject(ev)) {

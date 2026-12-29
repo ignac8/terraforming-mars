@@ -15,6 +15,7 @@ import {getGlobalParameterMaximums} from '@/common/boards/GlobalParameterMaximum
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {ViewModel} from '@/common/models/PlayerModel';
 import {SpectatorModel} from '@/common/models/SpectatorModel';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function mountAutomaGame(
   victoryPoints: Partial<VictoryPointsBreakdown>,
@@ -27,7 +28,7 @@ function mountAutomaGame(
     victoryPointsBreakdown: fakeVictoryPointsBreakdown(victoryPoints),
     victoryPointsByGeneration,
     globalParameterSteps: {'temperature': 2, 'oceans': 1},
-    marsBot: {difficulty: 'normal', tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin: false, ...marsBot},
+    marsBot: {difficulty: Difficulty.NORMAL, tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin: false, ...marsBot},
   });
   const participant = fakePlayerViewModel({game: fakeGameModel({mode: 'automa'})});
   participant.players[0].megacredits = 10;

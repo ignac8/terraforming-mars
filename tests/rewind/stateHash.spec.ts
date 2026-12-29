@@ -48,19 +48,29 @@ describe('stateHash', () => {
     expect(sameState(a, b)).is.true;
   });
 
-  it('matches a save from before automaOption was renamed to automa', () => {
-    const [game] = testGame(1, {automa: true});
+  it('matches a save from before the automa bucket', () => {
+    const [game] = testGame(1, {automa: {enabled: true}});
     const a = game.serialize();
     const b = structuredClone(a);
-    const {automa, ...gameOptions} = b.gameOptions;
-    b.gameOptions = {...gameOptions, automaOption: automa} as unknown as typeof b.gameOptions;
+    const {automa: _automa, ...gameOptions} = b.gameOptions;
+    b.gameOptions = {
+      ...gameOptions,
+      automaOption: true,
+      automaDifficulty: 'normal',
+      automaCorpOption: false,
+      automaTurmoilTRReduction: 10,
+      automaTurmoilSetupDelegates: 0,
+      automaFinalGreeneryNoCorpEffects: false,
+      automaColonyVP: false,
+      automaNoGenerationLimit: false,
+    } as unknown as typeof b.gameOptions;
     expect(stateHash(b)).eq(stateHash(a));
     expect(sameState(a, b)).is.true;
   });
 
   it('matches a save from before the bonus deck was saved like the other decks', () => {
-    const [game] = testGame(1, {automa: true});
-    const bonusDeck = game.automaHooks!.marsBot.bonusDeck;
+    const [game] = testGame(1, {automa: {enabled: true}});
+    const bonusDeck = game.marsBot!.bonusDeck;
     bonusDeck.discard(bonusDeck.draw(game)!, new Asteroid());
     const a = game.serialize();
     const b = structuredClone(a);

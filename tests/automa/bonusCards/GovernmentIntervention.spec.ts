@@ -10,8 +10,8 @@ import {recordingMarsBot} from '../corps/RecordingMarsBot';
 import {bonusCardsInBonusDeck} from './BonusCardGame';
 
 function venusGame() {
-  const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-  const marsBot = game.automaHooks!.marsBot;
+  const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+  const marsBot = game.marsBot!;
   setVenusScaleLevel(game, 6);
   return {game, marsBot, hand: marsBot.player.cardsInHand.length, deck: game.projectDeck.drawPile.length};
 }
@@ -46,8 +46,8 @@ describe('GovernmentIntervention', () => {
   }
 
   it('gives MarsBot neither TR nor M€, even from a temperature bonus', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     game.generation = 2;
     setOxygenLevel(game, 14);
     maxOutOceans(game.players[0]);
@@ -63,8 +63,8 @@ describe('GovernmentIntervention', () => {
   });
 
   it('raises Venus instead when every Martian parameter is complete on an even generation', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     game.generation = 2;
     setOxygenLevel(game, 14);
     maxOutOceans(game.players[0]);
@@ -77,8 +77,8 @@ describe('GovernmentIntervention', () => {
   });
 
   it('advances the parameter with the most steps remaining, not the lowest fraction done', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     game.generation = 2;
     // Oxygen 7 is 50% done with 7 steps left, temperature -10 is 52% done with 9 steps left
     setOxygenLevel(game, 7);

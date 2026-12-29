@@ -20,10 +20,11 @@ import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE, MAX_VENUS_SCALE} from '../../src/comm
 import {cast, definedOrThrow} from '../../src/common/utils/utils';
 import {SelectSpace} from '../../src/server/inputs/SelectSpace';
 import {vpLine} from './vpLine';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+  const [game, human] = testGame(1, {automa: {enabled: true, difficulty: difficulty}, boardName: BoardName.THARSIS});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 function makeBoardWithTrack1Action(pos: number, action: string): ReadonlyArray<TrackDefinition> {
@@ -121,7 +122,7 @@ describe('MarsBot Fixes', () => {
     }
 
     it('ends the game when the three Mars parameters are maxed even though Venus is not', () => {
-      const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
+      const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
       terraformMars(game, human);
 
       expect(game.getVenusScaleLevel()).to.be.lessThan(MAX_VENUS_SCALE);
@@ -130,7 +131,7 @@ describe('MarsBot Fixes', () => {
     });
 
     it('still waits for Venus in a game created when MarsBot games could require the Venus track', () => {
-      const [created] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
+      const [created] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
       const saved = created.serialize();
       const game = Game.deserialize({...saved, gameOptions: {...saved.gameOptions, requiresVenusTrackCompletion: true}});
       const human = game.players[0] as TestPlayer;
@@ -314,10 +315,10 @@ describe('MarsBot Fixes', () => {
 
   describe('Easy mode', () => {
     it('advance action is ignored in easy mode', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
 
       const boardData = makeBoardWithTrack1Action(1, 'advance');
-      const marsBot = standaloneMarsBot(game, boardData, 'easy');
+      const marsBot = standaloneMarsBot(game, boardData, Difficulty.EASY);
       const marsBotBoard = marsBot.marsBotBoard;
       const resolver = marsBot.turnResolver;
 
@@ -329,7 +330,7 @@ describe('MarsBot Fixes', () => {
     });
 
     it('failed action gives 3 MC in easy mode', () => {
-      const {marsBot} = createAutomaGame('easy');
+      const {marsBot} = createAutomaGame(Difficulty.EASY);
       const track = marsBot.marsBotBoard.tracks[6];
       for (let i = 0; i < 18; i++) {
         track.advance();
@@ -341,7 +342,7 @@ describe('MarsBot Fixes', () => {
     });
 
     it('award values reduced by 5 in easy mode', () => {
-      const {marsBot, game} = createAutomaGame('easy');
+      const {marsBot, game} = createAutomaGame(Difficulty.EASY);
       // Scientist award = track 4 position + offset
       marsBot.marsBotBoard.tracks[3].advance(); // position 1
       const award = game.awards.find((a) => a.name === 'Scientist');
@@ -380,7 +381,7 @@ describe('MarsBot Fixes', () => {
 
   describe('Brutal mode', () => {
     it('builds action deck with 5 cards', () => {
-      const {marsBot} = createAutomaGame('brutal');
+      const {marsBot} = createAutomaGame(Difficulty.BRUTAL);
       marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
@@ -409,7 +410,7 @@ describe('MarsBot Fixes', () => {
 
   describe('Track chain actions', () => {
     it('tag_N action advances another track', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
 
       const boardData = makeBoardWithTrack1Action(1, 'tag_1');
       const marsBot = standaloneMarsBot(game, boardData);
@@ -424,7 +425,7 @@ describe('MarsBot Fixes', () => {
     });
 
     it('advance action moves same track forward again', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
 
       const boardData = makeBoardWithTrack1Action(1, 'advance');
       const marsBot = standaloneMarsBot(game, boardData);
@@ -438,7 +439,7 @@ describe('MarsBot Fixes', () => {
     });
 
     it('TR action increases terraform rating', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       const boardData = makeBoardWithTrack1Action(1, 'tr3');
@@ -469,7 +470,7 @@ describe('MarsBot Fixes', () => {
 
   describe('Hard mode milestone uses track-based criteria', () => {
     it('hardModeFirstTurnMilestone uses marsBotMeetsMilestone not canClaim', () => {
-      const {game, marsBot} = createAutomaGame('hard');
+      const {game, marsBot} = createAutomaGame(Difficulty.HARD);
       // Advance building track to 8 (Builder milestone requires track 0 >= 8)
       for (let i = 0; i < 8; i++) {
         marsBot.marsBotBoard.tracks[0].advance();

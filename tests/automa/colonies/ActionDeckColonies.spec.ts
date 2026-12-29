@@ -1,6 +1,5 @@
 import {expect} from 'chai';
 import {testGame} from '../../TestGame';
-import {AutomaGameHooks} from '../../../src/server/automa/AutomaGameHooks';
 import {MarsBot} from '../../../src/server/automa/MarsBot';
 import {BonusCardName} from '../../../src/common/automa/BonusCardName';
 import {BoardName} from '../../../src/common/boards/BoardName';
@@ -8,7 +7,7 @@ import {MarsBotBonusCard} from '../../../src/server/automa/bonusCards/MarsBotBon
 import {IProjectCard} from '../../../src/server/cards/IProjectCard';
 
 function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
-  return (game.automaHooks as AutomaGameHooks).marsBot;
+  return game.marsBot!;
 }
 
 function hasBonusCard(deck: Array<IProjectCard | MarsBotBonusCard>, id: BonusCardName): boolean {
@@ -17,7 +16,7 @@ function hasBonusCard(deck: Array<IProjectCard | MarsBotBonusCard>, id: BonusCar
 
 describe('ActionDeckColonies', () => {
   it('Shipping Lines (B19) injected into action deck from gen 2+', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
@@ -27,7 +26,7 @@ describe('ActionDeckColonies', () => {
   });
 
   it('Shipping Lines NOT added in gen 1', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     // Gen 1 (initial deck, no shipping lines)
@@ -38,7 +37,7 @@ describe('ActionDeckColonies', () => {
   });
 
   it('Extended Shipping Lines (B20) added with a 2nd trade fleet', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
@@ -50,7 +49,7 @@ describe('ActionDeckColonies', () => {
   });
 
   it('Extended Shipping Lines NOT added with 1 trade fleet', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
@@ -60,7 +59,7 @@ describe('ActionDeckColonies', () => {
   });
 
   it('Shipping Lines NOT added without coloniesExtension', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: false}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: false}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     game.generation = 2;
@@ -70,7 +69,7 @@ describe('ActionDeckColonies', () => {
   });
 
   it('Shipping Lines injected via buildResearchDeckFromDraft', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
 
     game.generation = 2;

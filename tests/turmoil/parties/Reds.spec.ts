@@ -68,7 +68,7 @@ describe('Reds', () => {
   // MarsBot games use the 2-player rules (Nick, BGG 3594202): MarsBot's TR is compared,
   // but MarsBot itself ignores the ruling bonus (automa rulebook C).
   it('Ruling bonus 1: MarsBot\'s TR counts', () => {
-    const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
 
     human.setTerraformRating(30);
@@ -84,7 +84,7 @@ describe('Reds', () => {
   });
 
   it('Ruling bonus 2: MarsBot\'s TR counts', () => {
-    const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
 
     human.setTerraformRating(20);
@@ -158,7 +158,7 @@ describe('Reds', () => {
   });
 
   it('Ruling bonus 1: MarsBot\'s TR counts', () => {
-    const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
 
     human.setTerraformRating(30);
@@ -174,7 +174,7 @@ describe('Reds', () => {
   });
 
   it('Ruling bonus 2: MarsBot\'s TR counts', () => {
-    const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
 
     human.setTerraformRating(20);
@@ -199,11 +199,11 @@ describe('Reds', () => {
   });
 
   it('Ruling policy 1: MarsBot raises its TR without paying', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     setRulingParty(game, PartyName.REDS, 'rp01');
 
-    game.automaHooks!.marsBot.megacredits = 3;
+    game.marsBot!.megacredits = 3;
     botPlayer.setTerraformRating(20);
     botPlayer.increaseTerraformRating();
     runAllActions(game);

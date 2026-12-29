@@ -54,7 +54,7 @@ describe('ExpeditedConstructionColonies', () => {
   }
 
   it('gains 2 resources if colony placed', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];
@@ -67,7 +67,7 @@ describe('ExpeditedConstructionColonies', () => {
   });
 
   it('no effect if MarsBot already has 2+ colonies', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     luna.colonies = [marsBot.player.id];

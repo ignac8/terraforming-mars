@@ -95,7 +95,7 @@ describe('ReplayService', () => {
   });
 
   it('lists the moves of a finished game against MarsBot, with a line reserved for it marked with its color', async () => {
-    [game, player] = testGame(1, {automa: true, boardName: BoardName.THARSIS});
+    [game, player] = testGame(1, {automa: {enabled: true}, boardName: BoardName.THARSIS});
     base = game.serialize();
     const log = logOf(5);
     log[2].playerId = game.marsBotPlayer!.id;
@@ -431,7 +431,7 @@ describe('ReplayService', () => {
     });
 
     it('lists the moves of a game against MarsBot for its player', async () => {
-      const [solo, soloPlayer] = testGame(1, {undoOption: true, automa: true, boardName: BoardName.THARSIS});
+      const [solo, soloPlayer] = testGame(1, {undoOption: true, automa: {enabled: true}, boardName: BoardName.THARSIS});
       act(soloPlayer);
       act(soloPlayer);
       const r = await getReplayMoves(solo, soloPlayer.id);

@@ -3,6 +3,7 @@ import {expect} from 'chai';
 import {globalConfig} from './getLocalVue';
 import GameSetupDetail from '@/client/components/GameSetupDetail.vue';
 import {fakeGameOptionsModel} from './testHelpers';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('GameSetupDetail', () => {
   it('mounts without errors', () => {
@@ -22,7 +23,7 @@ describe('GameSetupDetail', () => {
       ...globalConfig,
       props: {
         gameMode: 'automa',
-        gameOptions: {...fakeGameOptionsModel(), automa: true},
+        gameOptions: {...fakeGameOptionsModel(), automa: {enabled: true, difficulty: Difficulty.NORMAL, corporation: false}},
         lastSoloGeneration: 20,
       },
     });

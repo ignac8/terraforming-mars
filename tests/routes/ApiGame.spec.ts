@@ -7,6 +7,7 @@ import {RouteTestScaffolding} from './RouteTestScaffolding';
 import {statusCode} from '../../src/common/http/statusCode';
 import {Phase} from '../../src/common/Phase';
 import {testGame} from '../TestGame';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('ApiGame', () => {
   let scaffolding: RouteTestScaffolding;
@@ -102,14 +103,16 @@ describe('ApiGame', () => {
           'soloTR': false,
           'twoCorpsVariant': false,
           'undoOption': false,
-          'automa': false,
-          'automaDifficulty': 'normal',
-          'automaCorpOption': false,
-          'automaTurmoilTRReduction': 10,
-          'automaTurmoilSetupDelegates': 0,
-          'automaNoGenerationLimit': false,
-          'automaColonyVP': false,
-          'automaFinalGreeneryNoCorpEffects': false,
+          'automa': {
+            'enabled': false,
+            'difficulty': Difficulty.NORMAL,
+            'corporation': false,
+            'turmoilTRReduction': 10,
+            'turmoilSetupDelegates': 0,
+            'finalGreeneryNoCorpEffects': false,
+            'colonyVP': false,
+            'noGenerationLimit': false,
+          },
 
           'aresHazards': true,
           'customCeos': [],
@@ -134,7 +137,7 @@ describe('ApiGame', () => {
       {name: 'MarsBot', players: 1, automa: true, showsIds: false},
     ];
     for (const {name, players, automa, showsIds} of cases) {
-      const [game, player] = testGame(players, {automa});
+      const [game, player] = testGame(players, {automa: {enabled: automa}});
       game.phase = Phase.END;
       scaffolding = new RouteTestScaffolding();
       res = new MockResponse();

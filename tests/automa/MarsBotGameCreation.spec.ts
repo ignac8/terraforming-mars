@@ -12,7 +12,7 @@ describe('MarsBotGameCreation', () => {
   describe('Server-side expansion gating', () => {
     it('automa game keeps Venus Next on', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {venus: true},
         boardName: BoardName.THARSIS,
       });
@@ -21,7 +21,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game supports Colonies', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {colonies: true},
         boardName: BoardName.THARSIS,
       });
@@ -33,7 +33,7 @@ describe('MarsBotGameCreation', () => {
     it('starts Titan, Enceladus and Miranda active on their second step (rulebook C, p.4)', () => {
       const customColoniesList = [ColonyName.TITAN, ColonyName.ENCELADUS, ColonyName.MIRANDA, ColonyName.LUNA, ColonyName.CERES];
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {colonies: true},
         customColoniesList,
         boardName: BoardName.THARSIS,
@@ -55,7 +55,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game supports Turmoil', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {turmoil: true},
         boardName: BoardName.THARSIS,
       });
@@ -64,7 +64,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game forces Ares off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {ares: true},
         boardName: BoardName.THARSIS,
       });
@@ -79,7 +79,7 @@ describe('MarsBotGameCreation', () => {
         ...game.players.flatMap((player) => player.dealtCorporationCards),
       ].map((card) => card.name);
       const [automaGame] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {promo: true},
         boardName: BoardName.THARSIS,
         skipInitialCardSelection: false,
@@ -93,7 +93,7 @@ describe('MarsBotGameCreation', () => {
     // Both would ask MarsBot to choose, and nobody answers for it.
     it('automa game forces the alternate Venus board off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {venus: true},
         altVenusBoard: true,
         boardName: BoardName.THARSIS,
@@ -103,7 +103,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game uses the standard political agendas', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {turmoil: true},
         politicalAgendasExtension: 'Chairman',
         boardName: BoardName.THARSIS,
@@ -113,7 +113,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game forces Moon off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {moon: true},
         boardName: BoardName.THARSIS,
       });
@@ -122,7 +122,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game forces Pathfinders off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {pathfinders: true},
         boardName: BoardName.THARSIS,
       });
@@ -131,7 +131,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game forces CEOs off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {ceo: true},
         boardName: BoardName.THARSIS,
       });
@@ -140,7 +140,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game forces Star Wars off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {starwars: true},
         boardName: BoardName.THARSIS,
       });
@@ -149,7 +149,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game forces Underworld off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {underworld: true},
         boardName: BoardName.THARSIS,
       });
@@ -158,7 +158,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game forces Delta Project off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {deltaProject: true},
         boardName: BoardName.THARSIS,
       });
@@ -167,7 +167,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game allows Prelude', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {prelude: true},
         boardName: BoardName.THARSIS,
       });
@@ -176,7 +176,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game allows Prelude 2', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {prelude: true, prelude2: true},
         boardName: BoardName.THARSIS,
       });
@@ -185,7 +185,7 @@ describe('MarsBotGameCreation', () => {
 
     it('automa game allows Promo cards', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         expansions: {promo: true},
         boardName: BoardName.THARSIS,
       });
@@ -194,14 +194,14 @@ describe('MarsBotGameCreation', () => {
 
     for (const boardName of MARSBOT_BOARD_NAMES) {
       it('automa game keeps every map that has a MarsBot board: ' + boardName, () => {
-        const [game] = testGame(1, {automa: true, boardName});
+        const [game] = testGame(1, {automa: {enabled: true}, boardName});
         expect(game.gameOptions.boardName).to.eq(boardName);
       });
     }
 
     it('automa game falls back to Tharsis on a map without a MarsBot board', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         boardName: BoardName.ARABIA_TERRA,
       });
       expect(game.gameOptions.boardName).to.eq(BoardName.THARSIS);
@@ -209,13 +209,13 @@ describe('MarsBotGameCreation', () => {
 
     it('ignores a leftover modularMA when random milestones and awards are off', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         boardName: BoardName.HELLAS,
         modularMA: true,
         randomMA: RandomMAOptionType.NONE,
       });
 
-      const board = game.automaHooks!.marsBot.marsBotBoard;
+      const board = game.marsBot!.marsBotBoard;
       expect(game.gameOptions.modularMA).to.be.false;
       expect(board.tracks[board.tagToTrack[Tag.SCIENCE]!].definition.tags).to.include(Tag.JOVIAN);
     });
@@ -223,7 +223,7 @@ describe('MarsBotGameCreation', () => {
     for (const randomMA of [RandomMAOptionType.LIMITED, RandomMAOptionType.UNLIMITED]) {
       it('falls back to Tharsis from Amazonis Planitia with the Milestones & Awards expansion: ' + randomMA, () => {
         const [game] = testGame(1, {
-          automa: true,
+          automa: {enabled: true},
           boardName: BoardName.AMAZONIS_PLANITIA,
           modularMA: true,
           randomMA,
@@ -235,7 +235,7 @@ describe('MarsBotGameCreation', () => {
 
     it('stays on Amazonis Planitia with random milestones and awards off, whatever modularMA says', () => {
       const [game] = testGame(1, {
-        automa: true,
+        automa: {enabled: true},
         boardName: BoardName.AMAZONIS_PLANITIA,
         modularMA: true,
         randomMA: RandomMAOptionType.NONE,
@@ -247,7 +247,7 @@ describe('MarsBotGameCreation', () => {
     for (const boardName of MARSBOT_BOARD_NAMES.filter((name) => name !== BoardName.AMAZONIS_PLANITIA)) {
       it('keeps ' + boardName + ' with the Milestones & Awards expansion', () => {
         const [game] = testGame(1, {
-          automa: true,
+          automa: {enabled: true},
           boardName,
           modularMA: true,
           randomMA: RandomMAOptionType.LIMITED,

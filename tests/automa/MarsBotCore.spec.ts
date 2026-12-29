@@ -8,7 +8,7 @@ import {THARSIS_MARSBOT_BOARD} from '../../src/server/automa/boards/TharsisMarsB
 import {testGame} from '../TestGame';
 
 function createMarsBot(): MarsBot {
-  const [game] = testGame(1, {automa: true});
+  const [game] = testGame(1, {automa: {enabled: true}});
   return new MarsBot(game, THARSIS_MARSBOT_BOARD);
 }
 
