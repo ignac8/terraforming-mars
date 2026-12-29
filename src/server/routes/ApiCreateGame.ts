@@ -274,6 +274,14 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
     }
   }
 
+  // Nothing but its own device can reach the offline app's server, so no seat there gets a password.
+  if (process.env.ONLY_THIS_DEVICE === '1') {
+    gameOptions.playerPasswords = false;
+    if (source !== undefined) {
+      source.gameOptions.playerPasswords = false;
+    }
+  }
+
   if (source !== undefined) {
     // Requiring login is a choice about the new game, not a part of the setup being cloned.
     source.gameOptions.experiment = gameOptions.experiment;

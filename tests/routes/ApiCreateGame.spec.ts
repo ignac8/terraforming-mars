@@ -263,6 +263,23 @@ describe('ApiCreateGame', () => {
     }
   });
 
+  for (const run of [
+    {label: 'with Player undo', undoOption: true, tournament: false},
+    {label: 'with tournament rules', undoOption: false, tournament: true},
+  ]) {
+    it('gives no seat a password on a server that nothing but its own device can reach, ' + run.label, async () => {
+      process.env.ONLY_THIS_DEVICE = '1';
+      try {
+        const config = newGameConfigForTest();
+        const game = await createGame({...config, players: TWO_PLAYERS, undoOption: run.undoOption, expansions: {...config.expansions, tournament: run.tournament}});
+
+        expect(game.gameOptions.playerPasswords).is.false;
+      } finally {
+        delete process.env.ONLY_THIS_DEVICE;
+      }
+    });
+  }
+
   const FOUR_PLAYERS = [
     {name: 'a', color: 'red', beginner: false, handicap: 0, first: false},
     {name: 'b', color: 'blue', beginner: false, handicap: 0, first: false},
