@@ -86,7 +86,8 @@ impl Game {
         player.stock[MONEY] + if player.heat_is_money { player.stock[HEAT] } else { 0 }
     }
 
-    // Inline, as `budget`, `can_play` and `has_effects`: thinking asks them all the time, and with more callers the compiler stops doing it by itself
+    // Inline, as `price`, `budget`, `can_play` and `has_effects`: thinking asks them all the time, and with more callers the compiler stops doing it
+    // by itself
     #[inline(always)]
     pub fn can_afford(&self, p: P, budget: &Budget) -> bool {
         let player = &self.players[p];
@@ -147,6 +148,7 @@ impl Game {
     }
 
     /// The same with discounts that are known already.
+    #[inline(always)]
     pub fn price(&self, card: Card, discounts: &Discounts) -> i16 {
         let def = self.def(card);
         if !self.has_promo() {
@@ -216,8 +218,8 @@ impl Game {
         reserved[HEAT] = def.reserved_heat as i16;
         let (is_building, is_space) = (def.has(tag::BUILDING), def.has(tag::SPACE));
         let with = source::metals(is_building, is_space)
-            | source::only_if(discounts.plants && is_building, source::PLANTS)
-            | source::only_if(discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
+            | source::only_if(HAS_EXPANSIONS && discounts.plants && is_building, source::PLANTS)
+            | source::only_if(HAS_EXPANSIONS && discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
         Budget { cost: self.price(card, discounts), with, reserved }
     }
 
@@ -471,7 +473,13 @@ impl Game {
             Needs::Greeneries => (self.greeneries & mine).count_ones() as i16,
             Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
-            Needs::ResourceTypes => self.resource_types(p),
+            Needs::ResourceTypes => {
+                if HAS_EXPANSIONS {
+                    self.resource_types(p)
+                } else {
+                    0
+                }
+            }
             Needs::PlantsRemoved => self.plants_removed as i16,
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
@@ -608,7 +616,8 @@ impl Game {
             if (STEEL..=HEAT).any(|unit| player.stock[unit] < spend.units[unit] as i16) || self.stored(p, card) < spend.here {
                 return false;
             }
-            if let Some(store) = spend.from_any
+            if HAS_EXPANSIONS
+                && let Some(store) = spend.from_any
                 && self.cards_to_add(p, Some(store), 1).is_empty()
             {
                 return false;

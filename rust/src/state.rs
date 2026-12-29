@@ -8,13 +8,14 @@ use crate::jobs::{Cont, Job, Question, Waiting};
 use crate::rng::Rng;
 pub use crate::sizes::*;
 
-/// For each level of the card rebalance what each card declares: `DEFS` in the order of `ROWS`.
-static BY_LEVEL: [[&Def; ROWS[0].len()]; ROWS.len()] = {
-    let mut found = [[&DEFS[0]; ROWS[0].len()]; ROWS.len()];
+/// For each level of the card rebalance what each card declares: `DEFS` in the order of `ROWS`. As long as the other tables by card, so one check of the
+/// number is enough for all of them.
+static BY_LEVEL: [[&Def; NUMBERS]; ROWS.len()] = {
+    let mut found = [[&DEFS[0]; NUMBERS]; ROWS.len()];
     let mut level = 0;
     while level < ROWS.len() {
         let mut card = 0;
-        while card < ROWS[0].len() {
+        while card < NUMBERS {
             found[level][card] = &DEFS[ROWS[level][card] as usize];
             card += 1;
         }
