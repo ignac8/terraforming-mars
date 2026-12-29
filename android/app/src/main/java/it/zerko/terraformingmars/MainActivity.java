@@ -22,6 +22,7 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.URL;
 
@@ -42,6 +43,8 @@ public class MainActivity extends Activity {
   private static final String ADMIN_PATH = "/admin?serverId=" + SERVER_ID;
   private static final String SAVED_GAMES_PATH = "/games-overview?serverId=" + SERVER_ID;
   private static final long SERVER_TIMEOUT_MS = 90_000;
+  /** The page's origin includes the port, so the browser keeps what pages store only while the port stays. */
+  private static final int PREFERRED_PORT = 8386;
 
   /** The port the server listens on, chosen once per process. */
   private static int port = 0;
@@ -196,9 +199,20 @@ public class MainActivity extends Activity {
     }, "diagnostics").start();
   }
 
+  /** {@link #PREFERRED_PORT}, or any free port when that one is taken. */
   private static int pickFreePort() throws IOException {
-    try (ServerSocket socket = new ServerSocket(0)) {
+    try {
+      return freePort(PREFERRED_PORT);
+    } catch (IOException e) {
+      AppLog.w("Port " + PREFERRED_PORT + " is taken: " + e.getMessage());
+      return freePort(0);
+    }
+  }
+
+  private static int freePort(int wanted) throws IOException {
+    try (ServerSocket socket = new ServerSocket()) {
       socket.setReuseAddress(true);
+      socket.bind(new InetSocketAddress("127.0.0.1", wanted));
       return socket.getLocalPort();
     }
   }

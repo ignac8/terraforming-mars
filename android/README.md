@@ -1,9 +1,14 @@
-# Android app (offline)
+# Android app against computer players (offline)
 
 A standalone Android APK of Terraforming Mars: the game server, its database,
-the web client and a Node.js runtime, all inside one app. Nothing talks to
-the network, so it plays on a plane. Games are MarsBot games only: one human
-seat on this phone against the bot.
+the web client, the computer players and a Node.js runtime, all inside one app.
+Nothing talks to the network, so it plays on a plane. Every game is one person
+on this phone against 1 to 4 computer players.
+
+It is the sister of the app on the `automa-android` branch (one person against
+MarsBot) and installs beside it: its id is
+`it.zerko.terraformingmars.tournament`, its name "TM Tournament", its icon
+blue, and it has its own saved games.
 
 ## How it works
 
@@ -15,8 +20,9 @@ APK
 └── assets/nodejs-project.zip     unzipped into the app's files dir on first launch:
     ├── main.js                   launcher: polyfills, env, chdir, require('./server.js')
     ├── server.js                 the game server, esbuild-bundled into one file
+    ├── botThread.js              a thread in which a computer player thinks
     ├── build/                    client: index.html, main-<hash>.js, chunks/, client-<hash>.css
-    ├── assets/                   images, fonts
+    ├── assets/                   images, fonts, bot/bot.wasm (the computer players)
     └── db/files/                 the LocalFilesystem database (created at runtime, kept across updates)
 ```
 
@@ -43,21 +49,29 @@ APK
   environment the launcher sets: `HOST=127.0.0.1`, `LOCAL_FS_DB` (the
   JSON-files database), `NODE_ENV=production`, `SERVER_ID=offline` (fixed,
   so the admin button works; the server only listens on the phone's own
-  loopback). The one game-code change on this branch is a build-time
-  switch: `vite.config.mts` defines `process.env.TM_MARSBOT_ONLY`, off by
-  default. When it is `1`, `CreateGameForm.vue` fixes one human seat with
-  MarsBot on and hides, rather than greys out, everything that cannot be
-  changed in such a game: the player count, the MarsBot toggle, the board
-  (Tharsis), the first player, the options and fan expansions MarsBot
-  disables, the Discord invite. `build-apk.sh` always rebuilds the client
-  with the switch on, so a normal `npm run build` of this branch behaves like
-  `automa`.
+  loopback), `ONLY_THIS_DEVICE=1` (seats need no passwords, so that the list
+  of saved games can open them) and `LOG_BOT_TIMES=1` (one log line for each
+  thought of a computer player).
+- `vite.config.mts` defines `process.env.TM_BOTS_ONLY`, off by default. When
+  it is `1`, the create-game page is `BotsCreateGameForm.vue` (one person,
+  computer players with their levels, and only the boards, expansions and
+  options that computer players can play, taken from
+  `validateNewGameConfig.ts`), and the start page hides links to other sites.
+  `build-apk.sh` always builds the client with the switch on.
+- The computer players are the server's own (`src/server/bot/`): their program
+  is `assets/bot/bot.wasm` and they think in threads, one fewer than the
+  phone's processors and at most 6, for up to 8 s a question. When Android
+  stops the app, the next start loads the game and they go on.
+- The server listens on port 8386, or any free one when that is taken. A page's
+  storage in the browser belongs to the port, so preferences such as the
+  language are kept only while the port stays the same.
 - nodejs-mobile only ships Node 18, so `main.js` polyfills the ES2023
   array methods (`toSorted` and friends) the server uses, and `build-apk.sh`
   bundles the server with esbuild because Node 18 cannot `require()` the
   ESM-only packages (`uuid`, `html-escaper`, `ansi-escape-sequences`) the
-  server depends on. The native database drivers (`pg`, `better-sqlite3`)
-  are replaced by empty stubs; the app never uses them.
+  server depends on. It also gives `crypto` to the server as a global. The
+  native database drivers (`pg`, `better-sqlite3`) are replaced by empty
+  stubs; the app never uses them.
 
 ## Building
 
@@ -78,26 +92,17 @@ SKIP_GAME_BUILD=1 android/build-apk.sh   # reuse node_modules and the server bui
 ANDROID_ABIS=arm64-v8a,x86_64 android/build-apk.sh   # add an emulator ABI (about 65 MB more)
 ```
 
-The APK lands in `android/out/` as `terraforming-mars-<date>-<game sha>-<abis>.apk`
-(and a copy named `terraforming-mars.apk`). The first build downloads
+The APK lands in `android/out/` as
+`terraforming-mars-tournament-<date>-<game sha>-<abis>.apk` (and a copy named
+`terraforming-mars-tournament.apk`). The first build downloads
 Gradle, the Android Gradle plugin and the nodejs-mobile zip (57 MB, cached
 in `android/.cache/`).
 
 `android/smoke-test.sh` boots the assembled project (`android/build/nodejs-project`)
-with the `node` on PATH, fetches the client bundle, creates a game, checks
-that the admin panel lists it, plays its first move, restarts the server and
-finds the game again behind the same player id. Run it under Node 18 (`nvm use 18`) to exercise the runtime
-major the app embeds; CI does the same after every build.
-
-### GitHub Actions
-
-`.github/workflows/android-apk.yml` builds the same thing on GitHub. Run it
-from the Actions tab on the branch to build (this branch, `automa-android`,
-carries the app; the branch picker is the game version); it uploads the APK
-as a workflow artifact and, for manual runs, publishes it on the rolling
-`android-latest` release, so the phone can download `terraforming-mars.apk`
-from that release page directly. It also runs on pushes to `automa-android`
-that touch `android/`.
+with the `node` on PATH, fetches the client bundle, plays a generation against a
+computer player, restarts the server while the computer player thinks and checks
+that the game goes on. It fails when the computer player's program did not play.
+Run it under Node 18 (`nvm use 18`) to exercise the runtime major the app embeds.
 
 ### Signing
 
@@ -116,8 +121,8 @@ needs an uninstall before it takes the next one (saved games go with it).
 1. Copy the APK to the phone (or open the release link in its browser) and
    open it; allow installs from that source when Android asks.
 2. Start the app; the first launch takes a few seconds longer while it
-   unpacks the project. Create a game as usual; the form only shows what a
-   MarsBot game lets you change.
+   unpacks the project. Create a game: choose how many computer players, their
+   levels, the board and the options.
 3. The round button in the corner is the way out of a game page: "Main
    menu" for the start screen, "Saved games" to get back into a game.
 4. The client is laid out for a 1260px desktop viewport and is scaled to the
@@ -125,7 +130,7 @@ needs an uninstall before it takes the next one (saved games go with it).
    comfortable size.
 
 Saved games live in the app's private storage
-(`/data/data/it.zerko.terraformingmars/files/nodejs-project/db/files/`) and
+(`/data/data/it.zerko.terraformingmars.tournament/files/nodejs-project/db/files/`) and
 survive app updates; uninstalling the app deletes them.
 
 ## Getting logs
@@ -141,11 +146,16 @@ troubleshoot:
   console messages such as client-side JavaScript errors).
 - `logcat.txt`: this process's logcat lines, including native crash
   information when the runtime itself died.
-- `info.txt`: app version, Android version, device, ABIs, memory page size.
+- `info.txt`: app version, Android version, device, ABIs, memory page size,
+  processors.
+- `bots.txt`: how strong the computer players were on this phone: the number of
+  thoughts, their mean time and work (imagined games), why they stopped, and
+  how many stopped by time instead of work. A thought that stopped by time had
+  less work than the computer player wanted.
 - `games/*.json`: the saved games, so a state can be reproduced.
 
 Both log folders survive app updates. With a computer, `adb logcat -s
-TerraformingMars` shows the same output live.
+TMTournament` shows the same output live.
 
 ## Known limits
 

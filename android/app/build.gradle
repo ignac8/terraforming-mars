@@ -16,7 +16,8 @@ android {
     ndkVersion '27.2.12479018'
 
     defaultConfig {
-        applicationId 'it.zerko.terraformingmars'
+        // Differs from the automa app's id, so both can be installed, each with its own saved games.
+        applicationId 'it.zerko.terraformingmars.tournament'
         minSdk 26
         targetSdk 35
         versionCode versionCodeValue

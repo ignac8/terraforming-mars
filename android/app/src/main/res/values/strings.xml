@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Terraforming Mars</string>
+    <string name="app_name">TM Tournament</string>
     <string name="server_starting">Starting the game server…</string>
     <string name="menu_button">Menu: main menu, saved games, admin panel, diagnostics</string>
     <string name="menu_main">Main menu</string>

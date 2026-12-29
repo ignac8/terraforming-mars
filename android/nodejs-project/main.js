@@ -2,7 +2,8 @@
 //
 // The app runs this with nodejs-mobile as `node main.js --port <port>`. The
 // folder it lives in is the copy of the packaged nodejs-project: server.js (the
-// esbuild bundle of the game server), build/ (index.html, the client bundle
+// esbuild bundle of the game server), botThread.js (the threads in which the
+// computer players think, which run assets/bot/bot.wasm), build/ (index.html, the client bundle
 // and styles) and assets/ (images, fonts). The server serves everything
 // relative to its working directory, so this script changes into its own
 // folder before starting it.
@@ -40,6 +41,11 @@ polyfill(Array.prototype, 'with', function(index, value) {
   return copy;
 });
 
+// Node 18 has Web Crypto only as a module's export, not as a global.
+if (globalThis.crypto === undefined) {
+  globalThis.crypto = require('crypto').webcrypto;
+}
+
 function argument(name, fallback) {
   const i = process.argv.indexOf(name);
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : fallback;
@@ -58,6 +64,10 @@ process.env.LOCAL_FS_DB = '1';
 // A fixed id so the app can open the admin panel (games overview, stats) at
 // /admin?serverId=offline. The server only listens on this phone's loopback.
 process.env.SERVER_ID = 'offline';
+// Nobody but this phone reaches the server, so seats need no passwords.
+process.env.ONLY_THIS_DEVICE = '1';
+// One line for each thought of a computer player, which the diagnostics sum up.
+process.env.LOG_BOT_TIMES = '1';
 
 // Keep a copy of the server's output on disk, next to the database, so the
 // app can share it for troubleshooting without adb. Rotates at 2 MB; the app

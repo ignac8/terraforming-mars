@@ -18,9 +18,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -32,6 +37,9 @@ import java.util.zip.ZipOutputStream;
 final class Diagnostics {
   private static final String[] LOG_FILES = {"server.log", "server.log.1", "app.log", "app.log.1"};
   private static final SimpleDateFormat STAMP = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US);
+
+  /** A line of `BotRunner`: why it stopped to think, the games it imagined, the moves it tried and the time. */
+  private static final Pattern THOUGHT = Pattern.compile("bot: thought (\\w+) (\\d+) \\d+ in (\\d+) ms");
 
   private Diagnostics() {
   }
@@ -48,10 +56,11 @@ final class Diagnostics {
         AppLog.w("Cannot delete the earlier bundle " + old);
       }
     }
-    File zipFile = new File(dir, "terraforming-mars-diagnostics-" + STAMP.format(new Date()) + ".zip");
+    File zipFile = new File(dir, "tm-tournament-diagnostics-" + STAMP.format(new Date()) + ".zip");
     try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(zipFile)))) {
       putText(zip, "info.txt", info());
       File logs = new File(projectDir, "logs");
+      putText(zip, "bots.txt", thoughts(logs));
       for (String name : LOG_FILES) {
         File file = new File(logs, name);
         if (file.isFile()) {
@@ -85,7 +94,40 @@ final class Diagnostics {
         + "device " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
         + "abis " + TextUtils.join(",", Build.SUPPORTED_ABIS) + "\n"
         + "page size " + Os.sysconf(OsConstants._SC_PAGESIZE) + "\n"
+        + "processors " + Runtime.getRuntime().availableProcessors() + "\n"
         + "time " + new Date() + "\n";
+  }
+
+  /**
+   * How much the computer players thought, from the lines in the server's logs: how many thoughts, their mean time and
+   * work (imagined games), and why they stopped. One that stopped by "time" had less work than one that stopped by "work".
+   */
+  private static String thoughts(File logs) throws IOException {
+    int count = 0;
+    long ms = 0;
+    long games = 0;
+    Map<String, Integer> ends = new TreeMap<>();
+    for (String name : new String[] {"server.log.1", "server.log"}) {
+      File file = new File(logs, name);
+      if (!file.isFile()) {
+        continue;
+      }
+      Matcher line = THOUGHT.matcher(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+      while (line.find()) {
+        count++;
+        ends.merge(line.group(1), 1, Integer::sum);
+        games += Long.parseLong(line.group(2));
+        ms += Long.parseLong(line.group(3));
+      }
+    }
+    if (count == 0) {
+      return "no thoughts in the logs yet\n";
+    }
+    return "thoughts " + count + "\n"
+        + "mean time " + ms / count + " ms\n"
+        + "mean work " + games / count + " imagined games\n"
+        + "stopped by " + ends + "\n"
+        + "stopped by time instead of work: " + ends.getOrDefault("time", 0) + "\n";
   }
 
   /** This process's logcat lines; an app may read its own without any permission. */

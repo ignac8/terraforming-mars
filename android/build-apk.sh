@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the standalone Android APK of Terraforming Mars.
+# Builds the standalone Android APK of Terraforming Mars with computer players.
 #
 # The APK carries the game server (bundled into one file), the client and its
 # assets, and a Node.js runtime, so the game runs entirely on the phone with
@@ -54,7 +54,7 @@ if [ -z "${SKIP_GAME_BUILD:-}" ]; then
 fi
 # The static files (the generated settings.json the server compiles
 # against) and the client (bundle and stylesheet) are always built, so the
-# APK never carries a stale stylesheet, and because TM_MARSBOT_ONLY is a
+# APK never carries a stale stylesheet, and because TM_BOTS_ONLY is a
 # build-time switch (vite.config.mts) that is off in a normal build and on
 # in the app. The server build needs the static files first.
 log "Building the static files"
@@ -63,9 +63,9 @@ if [ -z "${SKIP_GAME_BUILD:-}" ]; then
     log "Building the server"
     (cd "$MAIN_CHECKOUT" && npm run build:server)
 fi
-log "Building the client with TM_MARSBOT_ONLY=1"
-(cd "$MAIN_CHECKOUT" && TM_MARSBOT_ONLY=1 npm run build:client)
-for f in build/src/server/server.js build/index.html; do
+log "Building the client with TM_BOTS_ONLY=1"
+(cd "$MAIN_CHECKOUT" && TM_BOTS_ONLY=1 npm run build:client)
+for f in build/src/server/server.js build/src/server/bot/botThread.js build/index.html assets/bot/bot.wasm; do
     [ -f "$MAIN_CHECKOUT/$f" ] || die "$MAIN_CHECKOUT/$f is missing; run npm run build there"
 done
 # Vite names the entry and the stylesheet by content hash (build/index.html links them).
@@ -85,6 +85,10 @@ mkdir -p "$PROJECT"
     --alias:pg="$ANDROID_DIR/nodejs-project/stubs/empty.js" \
     --alias:better-sqlite3="$ANDROID_DIR/nodejs-project/stubs/empty.js" \
     --outfile="$PROJECT/server.js")
+# The computer players think in threads, which the server starts from a file beside its own.
+(cd "$MAIN_CHECKOUT" && npx --yes "esbuild@$ESBUILD_VERSION" build/src/server/bot/botThread.js \
+    --bundle --platform=node --target=node18 --format=cjs --log-level=warning \
+    --outfile="$PROJECT/botThread.js")
 
 cp "$ANDROID_DIR/nodejs-project/main.js" "$PROJECT/main.js"
 
@@ -131,8 +135,8 @@ log "Building the APK ($ANDROID_ABIS, $VERSION_NAME, versionCode $VERSION_CODE)"
 
 OUT="$ANDROID_DIR/out"
 mkdir -p "$OUT"
-APK="$OUT/terraforming-mars-$VERSION_NAME-$(echo "$ANDROID_ABIS" | tr ',' '+').apk"
+APK="$OUT/terraforming-mars-tournament-$VERSION_NAME-$(echo "$ANDROID_ABIS" | tr ',' '+').apk"
 cp "$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk" "$APK"
-cp "$APK" "$OUT/terraforming-mars.apk"
+cp "$APK" "$OUT/terraforming-mars-tournament.apk"
 log "APK: $APK"
 ls -la "$APK"

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = 'terraforming-mars-android'
+rootProject.name = 'terraforming-mars-tournament-android'
 include ':app'

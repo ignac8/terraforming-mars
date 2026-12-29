@@ -16,7 +16,7 @@ import java.util.Locale;
  * The file is rotated to app.log.1 past 1 MB.
  */
 final class AppLog {
-  static final String TAG = "TerraformingMars";
+  static final String TAG = "TMTournament";
   private static final long LIMIT = 1024 * 1024;
   private static final SimpleDateFormat TIMESTAMP = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US);
 
