@@ -24,8 +24,9 @@
     document.querySelectorAll('a[href]').forEach(disarm);
   }).observe(document.documentElement, {childList: true, subtree: true, attributes: true, attributeFilter: ['href']});
 
-  // The help page's tab of rulebooks holds nothing but links to them.
+  // The help page's tab of rulebooks holds nothing but links to them. The game's own
+  // styles load after this one.
   var style = document.createElement('style');
-  style.textContent = '#radio-rulebooks, label[for="radio-rulebooks"] { display: none; }';
+  style.textContent = '#radio-rulebooks, label[for="radio-rulebooks"] { display: none !important; }';
   document.head.appendChild(style);
 })();
