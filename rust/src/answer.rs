@@ -243,7 +243,7 @@ impl Game {
                 reply.space = tile;
             }
             (Ask::Heat, &Answer::Heats(paid)) => {
-                allow(self.is_right_heat(p, q.most, paid))?;
+                allow(q.is_right_heat(paid))?;
                 (reply.amount, reply.tag) = (paid[0], paid[1] as u8);
             }
             (Ask::Amount, &Answer::Amount(amount)) => {

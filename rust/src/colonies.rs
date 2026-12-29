@@ -452,27 +452,39 @@ impl Game {
 
     /// Takes the heat, or asks how much of it to take in floaters. `then` comes after that.
     pub(crate) fn spend_heat(&mut self, p: P, amount: i16, then: Then) -> Done {
-        if self.floaters_for_heat(p) > 0 {
-            return self.ask_later(
-                p,
-                Priority::Default,
-                Question { ask: Ask::Heat, most: amount as u16, reaction: Reaction::SpendHeat(then), ..Question::NONE },
-            );
+        let floaters = self.floaters_for_heat(p);
+        if floaters > 0 {
+            // What there is now. When the player answers, it can be less: Local Heat Trapping asks before heat for its price is gone
+            let limits = [self.players[p].stock[HEAT].clamp(0, amount), floaters.min((amount + 1) / 2)].map(|most| most as u16);
+            return self.ask_later(p, Priority::Default, Question::heat(amount as u16, limits, Reaction::SpendHeat(then)));
         }
         self.add_stock(p, HEAT, -amount);
         self.then(p, then, &Reply::NONE)
     }
+}
 
-    /// Whether this pays for `amount` heat, with nothing left out that isn't needed.
-    pub fn is_right_heat(&self, p: P, amount: u16, [heat, floaters]: [u16; 2]) -> bool {
-        let is_there = heat as i16 <= self.players[p].stock[HEAT] && floaters as i16 <= self.floaters_for_heat(p);
+impl Question {
+    /// How to spend so much heat, with at most `limits` of heat and of floaters.
+    fn heat(amount: u16, [heat, floaters]: [u16; 2], reaction: Reaction) -> Question {
+        Question { ask: Ask::Heat, most: amount, spaces: heat as Spaces | (floaters as Spaces) << 16, reaction, ..Question::NONE }
+    }
+
+    /// The most heat and the most floaters that the question allows.
+    pub fn heat_limits(&self) -> [u16; 2] {
+        [self.spaces as u16, (self.spaces >> 16) as u16]
+    }
+
+    /// Whether this pays for the heat, with nothing left out that isn't needed.
+    pub fn is_right_heat(&self, [heat, floaters]: [u16; 2]) -> bool {
+        let limits = self.heat_limits();
+        let is_there = heat <= limits[0] && floaters <= limits[1];
         let value = heat as u32 + 2 * floaters as u32;
-        let amount = amount as u32;
+        let amount = self.most as u32;
         is_there && value >= amount && (heat == 0 || value - 1 < amount) && (floaters == 0 || value - 2 < amount)
     }
 
     /// All right ways to pay so much, the one with the most heat first.
-    pub fn ways_to_spend_heat(&self, p: P, amount: u16) -> impl Iterator<Item = [u16; 2]> + '_ {
-        (0..=amount.div_ceil(2)).map(move |floaters| [amount.saturating_sub(2 * floaters), floaters]).filter(move |&way| self.is_right_heat(p, amount, way))
+    pub fn ways_to_spend_heat(&self) -> impl Iterator<Item = [u16; 2]> + '_ {
+        (0..=self.most.div_ceil(2)).map(|floaters| [self.most.saturating_sub(2 * floaters), floaters]).filter(|&way| self.is_right_heat(way))
     }
 }

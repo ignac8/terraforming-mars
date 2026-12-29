@@ -498,7 +498,7 @@ export class BotWords {
       return `${kind}or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
     }
     if (BotWords.isHeat(input)) {
-      return `heat ${input.title.data[0].value}`;
+      return `heat ${[input.title.data[0].value, ...input.options.flatMap((option) => option instanceof SelectAmount ? [option.max] : [])].join(',')}`;
     }
     if (input instanceof SelectOption || input instanceof SelectResource || input instanceof AndOptions) {
       return `or(${this.choices(player, input).join('|')})`;

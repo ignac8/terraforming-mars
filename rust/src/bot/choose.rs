@@ -608,7 +608,7 @@ impl<'a> Bot<'a> {
                 let now = view.now();
                 let floater = view.resource_worth(STORMCRAFT_INCORPORATED, now);
                 let price = |[heat, floaters]: [u16; 2]| heat as f64 * now.stock[HEAT] + floaters as f64 * floater;
-                let ways = view.g.ways_to_spend_heat(view.p, q.most).reduce(|a, b| if price(b) < price(a) { b } else { a });
+                let ways = q.ways_to_spend_heat().reduce(|a, b| if price(b) < price(a) { b } else { a });
                 Answer::Heats(ways.ok_or(NoAnswer::Nothing)?)
             }
             Ask::Resources => {
@@ -620,7 +620,8 @@ impl<'a> Bot<'a> {
             }
             Ask::Options => {
                 let mut best: Option<(f64, Answer)> = None;
-                for (i, choice) in q.choices().iter().enumerate() {
+                let can_pay = !view.g.is_short(view.p);
+                for (i, choice) in q.choices().iter().enumerate().filter(|(_, choice)| can_pay || choice.pick != Pick::Pay) {
                     let (score, detail) = self.option(view, q, choice)?;
                     if best.is_none_or(|(most, _)| score > most) {
                         let answer = if choice.pick == Pick::Pay {

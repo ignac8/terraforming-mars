@@ -35,16 +35,19 @@ const PROMO_GAMES: ReadonlyArray<object> = [
   {numbers: [73228], bots: 0.4, promo: 1, only: 'promo', boards: 'all', goals: true},
 ];
 
-/** The same for the expansion Colonies: its cards, the way home of the fleets before the World Government acts, and Mars Nomads beside the space with a colony. */
+/** The same for the expansion Colonies: its cards, the way home of the fleets before the World Government acts, Mars Nomads beside the space with a colony, a debt of plants, resources that another player chooses, and heat paid with floaters. */
 const COLONIES_GAMES: ReadonlyArray<object> = [
   {numbers: [2000, 2019, 2027, 2047, 2052, 2053, 2066, 2110, 2114, 2117], bots: 0.3, colonies: true, only: 'colonies'},
   {numbers: [2000, 2006, 2010, 2020], colonies: true, venus: 1, government: 1},
   {numbers: [10214], bots: 0.3, colonies: true, preludes: 1, promo: 1, venus: 1, government: 0.5, boards: 'all', goals: true, only: 'colonies', short: true},
+  {numbers: [20006], bots: 0.3, colonies: true, preludes: 0.7, promo: 0.7, venus: 0.7, government: 0.5, boards: 'all', goals: true},
+  {numbers: [20647], bots: 0.3, colonies: true, preludes: 1, promo: 1, venus: 1, government: 0.5, boards: 'all', goals: true, only: 'venus', short: true},
+  {numbers: [20814], bots: 0.3, colonies: true, preludes: 1, promo: 1, venus: 1, government: 0.5, boards: 'all', goals: true, only: 'Merger', pairs: true, corporations: 'Aridor,Viron,Stormcraft Incorporated,Celestic,Helion,Morning Star Inc.,Manutech,Poseidon,Arklight,Polyphemos'},
 ];
 
-/** Where promo cards and those of Prelude meet: an action that needs cards in the hand, a bill paid with what is worth nothing for it, and questions to others in all parts of a turn. */
+/** Where promo cards and those of Prelude meet: an action that needs cards in the hand, a bill paid with what is worth nothing for it, questions to others in all parts of a turn, and one to another player while World Government Advisor acts. */
 const BOTH_GAMES: ReadonlyArray<object> = [
-  {numbers: [50402, 57011], bots: 0.4, preludes: 1, promo: 1, tournament: false},
+  {numbers: [50402, 57011, 50431], bots: 0.4, preludes: 1, promo: 1, tournament: false},
   {numbers: [9321, 9457], bots: 0.3, preludes: 1, promo: 1, tournament: false, only: 'Double Down,Merger', pairs: true, generations: 1},
 ];
 
@@ -61,7 +64,7 @@ const VENUS_GAMES = {
 };
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '3850f991d1135b70b24ba88de3da51f5b8a9967308ac64ce3a6719cf1518bc4d'};
+const KNOWN = {bot: 2, hash: '3e47c1be80a02f2faf2a61e54bd20880db68768308e8fb4e005d7d4ddbc3fada'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

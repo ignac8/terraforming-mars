@@ -210,7 +210,10 @@ impl Game {
                     Ask::Player => format!("player {players}"),
                     Ask::Pay => format!("pay {},{},{}", q.most, q.steel as u8, q.titanium as u8),
                     Ask::Resources => format!("resources {}", q.most),
-                    Ask::Heat => format!("heat {}", q.most),
+                    Ask::Heat => {
+                        let [heat, floaters] = q.heat_limits();
+                        format!("heat {},{heat},{floaters}", q.most)
+                    }
                     Ask::Options => {
                         let choice = |choice: &Choice| match choice.pick {
                             Pick::Nothing | Pick::OnlyCardOf(_) => "o".into(),

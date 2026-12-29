@@ -164,6 +164,7 @@ pub const CARDS: &[Entry] = &[
     (
         ATMOSPHERIC_ENHANCERS,
         Code {
+            can_play: Some(|g, p, _, _| !g.is_short(p)),
             play: Some(|g, p, _| {
                 draw_floater_cards(g, p);
                 Ok(None)

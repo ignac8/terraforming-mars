@@ -39,6 +39,13 @@ impl Step<'_> {
         let spaces = tiles.split(';').filter_map(|tile| tile.split(':').next()?.parse::<u32>().ok());
         spaces.fold(0, |sum, space| sum | Spaces::checked_shl(1, space).unwrap_or(0))
     }
+
+    /// The resources of a player.
+    fn stock(&self, p: P) -> Option<[i16; 6]> {
+        let name = format!("{p}.stock=");
+        let stock = self.state.split(' ').find_map(|field| field.strip_prefix(name.as_str()))?;
+        numbers(stock).try_into().ok()
+    }
 }
 
 /// All that the site tells for one answer.
@@ -186,7 +193,7 @@ impl<'a> Told<'a> {
                 (Some(mut then), Some(answer)) => {
                     then.stack(p, &step.drawn);
                     why("an answer that the site took", then.answer(p, &answer))?;
-                    then.skip_others(p, step.tiles())?;
+                    then.skip_others(p, step)?;
                     let mut now = self.read(step, waiting_cards(&then, p))?;
                     now.wait_like(p, &then)?;
                     now.others_wait_like(p, &then, step.asked()?)?;
@@ -605,14 +612,21 @@ impl Game {
 
     /// Lets others answer something, until this player is asked again. What the site tells next has their real answers.
     ///
-    /// `tiles`: the spaces with a tile there. Where another player has put one can decide what is asked next.
-    fn skip_others(&mut self, p: P, tiles: Spaces) -> Result<(), String> {
+    /// What they did can decide what is asked next, so tiles and resources of their choice are those of `next`.
+    fn skip_others(&mut self, p: P, next: &Step) -> Result<(), String> {
+        let tiles = next.tiles();
         let mut rng = Rng::Mulberry(0);
         while self.phase != Phase::Research && self.waiting[p] == Waiting::No {
             let Some(other) = self.others(p).find(|&other| matches!(self.waiting[other], Waiting::Question(_))) else { break };
             let Waiting::Question(place) = self.waiting[other] else { break };
-            let placed = self.questions[place as usize].spaces & tiles & !self.tiles;
-            let answer = if placed == 0 { random_answer(self, other, &mut rng) } else { Answer::Space(placed.trailing_zeros() as u8) };
+            let question = &self.questions[place as usize];
+            let placed = question.spaces & tiles & !self.tiles;
+            let gained = next.stock(other).map(|stock| std::array::from_fn(|unit| (stock[unit] - self.players[other].stock[unit]).max(0) as u8));
+            let answer = match (question.ask, gained) {
+                (Ask::Space, _) if placed != 0 => Answer::Space(placed.trailing_zeros() as u8),
+                (Ask::Resources, Some(gained)) if gained.iter().map(|&count| count as u16).sum::<u16>() == question.most => Answer::Units(gained),
+                _ => random_answer(self, other, &mut rng),
+            };
             why("an answer of another player", self.answer(other, &answer))?;
         }
         Ok(())

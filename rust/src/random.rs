@@ -125,7 +125,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                 Ask::Player => Answer::Player(one_of(rng, q.players as Spaces)),
                 Ask::Pay => Answer::Pay(simple_payment(g, p, &g.bill(q))),
                 Ask::Heat => {
-                    let ways: Vec<_> = g.ways_to_spend_heat(p, q.most).collect();
+                    let ways: Vec<_> = q.ways_to_spend_heat().collect();
                     Answer::Heats(ways[rng.below(ways.len())])
                 }
                 Ask::Resources => {
