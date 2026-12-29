@@ -18,6 +18,7 @@ use super::{promo, venus};
 use crate::colonies::Fee;
 use crate::data::card::*;
 use crate::def::*;
+use crate::events::RAIN_MONEY;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::random::simple_payment;
@@ -820,6 +821,12 @@ impl<'a> Bot<'a> {
             // Nobody gains by it, and there is no estimate yet for what it does to the length of the game
             Reaction::WorldGovernment if choice.pick == Pick::Space => (0.0, view.choose(q.spaces, TileKind::Ocean).ok_or(NoAnswer::Nothing)?.0 as u16),
             Reaction::WorldGovernment => (0.0, 0),
+            Reaction::LoseFloaters if tag == 0 => (-(p.stock[MONEY] * g.players[view.p].stock[MONEY].min(RAIN_MONEY) as f64), 0),
+            Reaction::LoseFloaters => {
+                let worths = q.cards.iter().map(|card| (view.resource_worth(card, p), card));
+                let (worth, card) = worths.min_by(|a, b| a.0.total_cmp(&b.0)).ok_or(NoAnswer::Nothing)?;
+                (-2.0 * worth, card.0)
+            }
             Reaction::Delegates(_) => (g.turmoil().map_or(0.0, |government| view.party(government, Party::ALL[tag as usize])), 0),
             _ => return Err(NoAnswer::Nothing),
         })

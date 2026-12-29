@@ -361,6 +361,8 @@ pub enum Act {
     },
     /// An ocean leaves the board.
     RemoveOcean,
+    /// Corrosive Rain takes floaters from a card, or M€.
+    LoseFloaters,
     /// So many resources of any kinds.
     Split {
         count: u8,
@@ -558,6 +560,7 @@ pub enum Reaction {
     /// So many delegates. The tag of the choice is a party.
     Delegates(u8),
     RemoveOcean,
+    LoseFloaters,
     Split,
 }
 
@@ -874,6 +877,7 @@ impl Act {
             | Act::Rating { .. }
             | Act::Delegates { .. }
             | Act::RemoveOcean
+            | Act::LoseFloaters
             | Act::Split { .. } => Priority::Default,
             Act::Phase(_) => Priority::BackOfTheLine,
         }

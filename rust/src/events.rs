@@ -11,6 +11,9 @@ use crate::state::*;
 const MOST: i16 = 5;
 /// Different tags and influence together that Diversity asks for.
 const DIVERSE: i16 = 9;
+/// What Corrosive Rain takes from a card, and in M€.
+const RAIN_FLOATERS: u8 = 2;
+pub(crate) const RAIN_MONEY: i16 = 10;
 
 /// What an event does with each player, one after the other in the order of the generation.
 #[derive(Clone, Copy)]
@@ -35,12 +38,14 @@ fn effect(event: Event) -> Result<Effect, Refused> {
         CELEBRITY_LEADERS => Gain(MONEY, 2, |g, p| g.events(p)),
         SPIN_OFF_PRODUCTS => Gain(MONEY, 2, |g, p| tags(g, p, tag::SCIENCE)),
         STRONG_SOCIETY => Gain(MONEY, 2, cities),
+        VENUS_INFRASTRUCTURE => Gain(MONEY, 2, |g, p| tags(g, p, tag::VENUS)),
         MINERS_ON_STRIKE => Lose(TITANIUM, 1, |g, p| tags(g, p, tag::JOVIAN)),
         MUD_SLIDES => Lose(MONEY, 4, |g, p| (g.owned[p] & g.tiles & around(g.board(), g.oceans)).count_ones() as i16),
         RIOTS => Lose(MONEY, 4, cities),
         PANDEMIC => Lose(MONEY, 3, |g, p| tags(g, p, tag::BUILDING)),
         SOLARNET_SHUTDOWN => Lose(MONEY, 3, |g, p| g.count_played(p, &g.sorts()[Sort::Active])),
         SOLAR_FLARE => Lose(MONEY, 3, |g, p| tags(g, p, tag::SPACE)),
+        MICROGRAVITY_HEALTH_PROBLEMS => Lose(MONEY, 3, |g, p| g.count_colonies(Some(p))),
         SPONSORED_PROJECTS => Each(|g, p, influence| {
             g.draw_cards(p, influence as usize);
             for card in g.listeners_in_order(p, &listeners().store) {
@@ -52,7 +57,7 @@ fn effect(event: Event) -> Result<Effect, Refused> {
         }),
         VOLCANIC_ERUPTIONS => Each(|g, p, influence| g.add_production(p, HEAT, influence)),
         DIVERSITY => Each(|g, p, influence| {
-            let different = (0..tag::WILD).filter(|&tag| g.players[p].tags[tag] > 0).count() as i16;
+            let different = tag::kinds().filter(|&tag| g.players[p].tags[tag] > 0).count() as i16;
             if different + influence >= DIVERSE {
                 g.add_stock(p, MONEY, 10);
             }
@@ -101,9 +106,25 @@ fn effect(event: Event) -> Result<Effect, Refused> {
             g.add_stock(p, MONEY, -3 * (g.players[p].rating - 10).div_euclid(5).clamp(0, MOST));
             Ok(())
         }),
+        JOVIAN_TAX_RIGHTS => Each(|g, p, influence| {
+            g.add_stock(p, TITANIUM, influence);
+            g.add_production(p, MONEY, g.count_colonies(Some(p)))
+        }),
+        CLOUD_SOCIETIES => Each(|g, p, _| {
+            for card in g.listeners_in_order(p, &listeners().store) {
+                if g.def(card).store == Some(Store::Floater) {
+                    g.add_to_card(p, card, 1)?;
+                }
+            }
+            g.add_floaters_for_event(p)
+        }),
+        CORROSIVE_RAIN => Each(|g, p, influence| {
+            g.draw_cards(p, influence as usize);
+            g.defer(p, Act::LoseFloaters)
+        }),
         // Their effects come before those for each player, see `resolve_event`
         ELECTION | REVOLUTION | DRY_DESERTS => Each(|_, _, _| Ok(())),
-        _ => return Err(Refused::Broken("an event that isn't written yet")),
+        _ => return Err(Refused::Broken("an event that these rules don't know")),
     })
 }
 
@@ -194,6 +215,31 @@ impl Game {
         }
     }
 
+    fn add_floaters_for_event(&mut self, p: P) -> Done {
+        match self.influence(p) {
+            0 => Ok(()),
+            count => self.defer(p, Act::AddTo { store: Some(Store::Floater), count: count as u8, min: 0, robots: false, tag: None }),
+        }
+    }
+
+    /// Two floaters of a card or M€. Without such a card the M€ are lost at once.
+    pub(crate) fn lose_floaters(&mut self, p: P) -> Option<Question> {
+        let cards = self.cards_to_add(p, Some(Store::Floater), RAIN_FLOATERS);
+        if cards.is_empty() {
+            self.lose_to_rain(p, None);
+            return None;
+        }
+        Some(Question { cards, ..Question::options(Reaction::LoseFloaters) }.option(0).option_with(1, Pick::Card))
+    }
+
+    /// With a card its floaters are lost, and otherwise the M€.
+    pub(crate) fn lose_to_rain(&mut self, p: P, card: Option<Card>) {
+        match card {
+            Some(card) => self.remove_from_card(p, card, RAIN_FLOATERS),
+            None => self.add_stock(p, MONEY, -RAIN_MONEY),
+        }
+    }
+
     /// The jobs that wait while the current event asks this player, with their own question first. `kind`: the first word of the question.
     pub(crate) fn wait_for_event(&mut self, p: P, kind: &str) -> Done {
         let event = self.turmoil().map_or(Event::NONE, |government| government.current);
@@ -202,6 +248,8 @@ impl Game {
             (DRY_DESERTS, "space") => self.dry_deserts(),
             (DRY_DESERTS, "resources") => from(self).into_iter().try_for_each(|other| self.split_for_event(other)),
             (PARADIGM_BREAKDOWN, "cards") => from(self).into_iter().try_for_each(|other| self.discard_for_event(other)),
+            (CLOUD_SOCIETIES, "cards") => from(self).into_iter().try_for_each(|other| self.add_floaters_for_event(other)),
+            (CORROSIVE_RAIN, _) => from(self).into_iter().try_for_each(|other| self.defer(other, Act::LoseFloaters)),
             (VOLCANIC_ERUPTIONS | AQUIFER_RELEASED_BY_PUBLIC_COUNCIL, "space") => {
                 self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing })
             }

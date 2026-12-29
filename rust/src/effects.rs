@@ -874,6 +874,7 @@ impl Game {
             Act::Rating { steps } => self.raise_rating(p, steps as i16)?,
             Act::Delegates { count } => return Ok(self.ask_party(p, count)),
             Act::RemoveOcean => return Ok(if self.oceans == 0 { None } else { Some(Question::space(self.oceans, Reaction::RemoveOcean)?) }),
+            Act::LoseFloaters => return Ok(self.lose_floaters(p)),
             Act::Split { count } => return Ok(Some(Question { ask: Ask::Resources, most: count as u16, reaction: Reaction::Split, ..Question::NONE })),
             Act::Phase(phase) => self.phase = phase,
         }
@@ -1025,6 +1026,10 @@ impl Game {
             Reaction::Delegates(count) => (0..count).try_for_each(|_| self.send_delegate(p as u8, Party::ALL[reply.tag as usize])),
             Reaction::RemoveOcean => {
                 self.remove_ocean(reply.space);
+                Ok(())
+            }
+            Reaction::LoseFloaters => {
+                self.lose_to_rain(p, (reply.tag == 1).then_some(reply.card));
                 Ok(())
             }
             Reaction::Split => {

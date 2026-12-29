@@ -11,6 +11,7 @@ use crate::ahead::sight::is_about_the_hand;
 use crate::ahead::{Seat, Sight};
 use crate::cards::promo;
 use crate::colonies::{Giving, Tile, Trader};
+use crate::data::event::CORROSIVE_RAIN;
 use crate::data::{COLONIES, EVENTS};
 use crate::def::*;
 use crate::jobs::*;
@@ -610,7 +611,7 @@ impl Game {
             let place = BETWEEN.iter().position(|&step| step == Between::NewGovernment).ok_or("no government")?;
             let then = Cont::Between(place as u8);
             // A card asks because of the ocean of an event
-            if question.starts_with("or(") {
+            if question.starts_with("or(") && self.turmoil().is_none_or(|government| government.current != CORROSIVE_RAIN) {
                 let asked = self.of_another(p, question).ok_or("a question that no card asks")?;
                 self.waiting[p] = Waiting::Question(why("questions", self.keep_question(asked))?);
                 self.cont[p] = then;

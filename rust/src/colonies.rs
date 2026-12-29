@@ -218,8 +218,10 @@ impl Game {
     /// Tiles where the player can build, with `budget` for what has to be paid besides. `again`: also where the player has a colony already.
     pub fn tiles_to_build(&self, p: P, again: bool, budget: &Budget) -> Tiles {
         let is_open = |tile: &&Tile| tile.awake && tile.has_room() && (again || tile.colonies_of(p) == 0);
-        // The game asks here whether the ocean can be paid, which only fails if nothing at all is affordable
-        let can_have = |tile: &&Tile| tile.printed().build[0].0 != Benefit::Ocean || self.can_afford(p, budget);
+        let can_have = |tile: &&Tile| {
+            let ocean = || Budget { reds: self.reds_cost(p, &Raises::one(Parameter::Oceans)), ..*budget };
+            tile.printed().build[0].0 != Benefit::Ocean || self.can_afford(p, &ocean())
+        };
         self.colony_tiles().iter().filter(is_open).filter(can_have).fold(0, |sum, tile| sum | 1 << tile.number)
     }
 

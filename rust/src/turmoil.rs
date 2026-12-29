@@ -397,7 +397,7 @@ impl Game {
             let money = match party {
                 Party::MarsFirst => tags(self, p, &[tag::BUILDING]),
                 Party::Scientists => tags(self, p, &[tag::SCIENCE]),
-                Party::Unity => tags(self, p, &[tag::EARTH, tag::JOVIAN]),
+                Party::Unity => tags(self, p, &[tag::VENUS, tag::EARTH, tag::JOVIAN]),
                 Party::Greens => tags(self, p, &[tag::PLANT, tag::MICROBE, tag::ANIMAL]),
                 Party::Kelvinists | Party::Reds => self.players[p].production[HEAT],
             };

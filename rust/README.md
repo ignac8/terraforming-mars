@@ -61,8 +61,7 @@ unless it thinks ahead: what the choice does to the length of the game isn't est
 Venus is known with its cards, its tag, its two goals and the standard project Air Scrapping. Bots have learned nothing about it either.
 `npm run bot:prove '{"first": 0, "last": 60, "venus": 1, "only": "venus"}'` proves it, and with `"short": true` players often have just too little M€.
 
-They know Turmoil too, with its cards and corporations, those of Prelude 2 that need it, and all global events that need neither Venus nor Colonies, but
-no random political agendas. Colonial Representation, Colonial Envoys and Envoys From Venus wait for these two expansions as well.
+They know Turmoil too, with its cards and corporations, those of Prelude 2 that need it, and all global events, but no random political agendas.
 The form doesn't offer it either: `src/bot/government.rs` only has a first estimate for delegates, and bots don't keep M€ back for the Reds.
 `npm run bot:prove '{"first": 0, "last": 60, "turmoil": 1}'` plays such games. What to look out for:
 
