@@ -40,7 +40,8 @@ type Bot = {
 };
 
 // On Linux this is about this thread alone: the server, which answers people, goes first. Elsewhere it would slow down the server too.
-if (process.platform === 'linux') {
+// An Android phone runs Linux, though Node says 'android' there.
+if (process.platform === 'linux' || process.platform === 'android') {
   try {
     setPriority(19);
   } catch (e) {
