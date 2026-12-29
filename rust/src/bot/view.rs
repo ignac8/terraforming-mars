@@ -461,9 +461,9 @@ impl<'v, 'a> Places<'v, 'a> {
         gives[bonus::CARD] = p.card;
         gives[bonus::ENERGY] = p.stock[ENERGY];
         gives[bonus::ANY] = p.stock.iter().copied().fold(0.0, f64::max);
-        // Hellas asks for M€ even if there is no step left, Vastitas Borealis only if there is one
+        // Hellas and Vastitas Borealis ask for M€ even if there is no step left
         gives[bonus::OCEAN] = p.ocean - board.cost as f64 * p.stock[MONEY];
-        gives[bonus::TEMPERATURE] = (p.temperature - board.cost as f64 * p.stock[MONEY]).max(0.0);
+        gives[bonus::TEMPERATURE] = p.temperature - board.cost as f64 * p.stock[MONEY];
         let free = !g.tiles & board.land;
         Places { view, p, gives, free, free_for_city: free & !around(board, g.cities), time: (p.n / 4.0).min(1.0) }
     }

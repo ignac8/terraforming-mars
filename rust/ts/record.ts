@@ -2,8 +2,8 @@
 //   record.ts '{"first": 0, "last": 100, "bots": 0.5}'
 // `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
-// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€. "full": and all
-// oceans are placed, so that the one on Hellas is paid for nothing. On Amazonis
+// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€. "full": and its
+// bonus can't happen any more, so that it's paid for nothing. On Amazonis
 // Planitia it leaves those that give any resource, for a mine and the tiles after it.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
@@ -1012,7 +1012,7 @@ class Tweaker {
           write(`t tile ${p} ${tile} ${spaceAt(space)}`);
         };
         for (const space of game.board.spaces as ReadonlyArray<any>) {
-          if ((full || isMaxed) && space.spaceType === 'ocean' && space.tile === undefined && game.canAddOcean()) {
+          if ((full || isMaxed && !isVastitas) && space.spaceType === 'ocean' && space.tile === undefined && game.canAddOcean()) {
             set(space, TileType.OCEAN, turn);
           }
           if (space.spaceType === 'land' && space.tile === undefined && space.player === undefined && (space !== spot || full)) {
@@ -1027,7 +1027,7 @@ class Tweaker {
         this.stock(turn, 2, 0);
         this.production(turn, 4, 1 + dice.below(3));
         this.production(turn, 0, dice.below(6) - 3);
-        game.temperature = Math.max(game.temperature, isVastitas ? dice.one([-26, -22, -2, 6, 8]) : -6);
+        game.temperature = Math.max(game.temperature, isVastitas ? isMaxed ? 8 : dice.one([-26, -22, -2, 6, 8]) : -6);
         this.levels();
         return;
       }
