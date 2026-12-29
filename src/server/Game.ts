@@ -11,7 +11,7 @@ import {inplaceShuffle} from './utils/shuffle';
 import {ClaimedMilestone, serializeClaimedMilestones, deserializeClaimedMilestones} from './milestones/ClaimedMilestone';
 import {ColonyDealer} from './colonies/ColonyDealer';
 import {IColony} from './colonies/IColony';
-import {BotLevel} from '@/common/bot/BotLevel';
+import {BOT_LEVELS, BotLevel} from '@/common/bot/BotLevel';
 import {Color} from '../common/Color';
 import {ICorporationCard, isICorporationCard} from './cards/corporation/ICorporationCard';
 import {Database} from './database/Database';
@@ -563,6 +563,20 @@ export class Game implements IGame, Logger {
     game.gotoInitialPhase();
 
     return game;
+  }
+
+  /**
+   * Logs how hard each bot plays.
+   *
+   * A new game gets these lines after its first save, so that a clone doesn't have those of its source. Who replays from that save adds them.
+   */
+  public logBotLevels(): void {
+    for (const player of this.players) {
+      const {botLevel} = player;
+      if (botLevel !== undefined) {
+        this.log('Level of ${0}: ${1}. ${2}', (b) => b.player(player).number(botLevel).string(BOT_LEVELS[botLevel - 1].name));
+      }
+    }
   }
 
   /** Properly starts the game with the project draft, or initial research phase. */
