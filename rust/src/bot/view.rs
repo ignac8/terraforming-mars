@@ -13,7 +13,7 @@ use super::pace::{PLAYS, Play};
 use crate::data::DEFS;
 use crate::data::card::*;
 use crate::def::*;
-use crate::rules::{Discounts, MAX_OCEANS, MAX_OXYGEN, MAX_TEMPERATURE, around};
+use crate::rules::{Discounts, around};
 use crate::state::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -24,13 +24,6 @@ pub enum TileKind {
     CityNeighbour,
     OceanNeighbour,
     Other,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Level {
-    Temperature,
-    Oxygen,
-    Oceans,
 }
 
 /// What things are worth some generations from now, in M€ of that time.
@@ -149,11 +142,7 @@ impl<'a> View<'a> {
     /// With notes that fit this state and this seat.
     pub fn with(g: &'a Game, p: P, mind: &'a Mind, powers: &'a Powers, notes: Box<Notes>) -> View<'a> {
         let w = &mind.weights;
-        let left = [
-            ((MAX_TEMPERATURE as f64 - g.temperature as f64) / 2.0).max(0.0),
-            (MAX_OXYGEN as f64 - g.oxygen as f64).max(0.0),
-            (MAX_OCEANS as f64 - g.oceans.count_ones() as f64).max(0.0),
-        ];
+        let left = [Parameter::Temperature, Parameter::Oxygen, Parameter::Oceans].map(|what| (g.steps_left(what) as f64).max(0.0));
         let steps = left[0] + left[1] + left[2];
         let (length, end) = (&LENGTH[g.count() - 2], &END[g.count() - 2]);
         let generation = g.generation as f64;
@@ -246,12 +235,12 @@ impl<'a> View<'a> {
     }
 
     /// Steps of a parameter that will probably be left after `delay` generations.
-    pub fn left_later(&self, what: Level, delay: f64) -> f64 {
+    pub fn left_later(&self, what: Parameter, delay: f64) -> f64 {
         (self.left[what as usize] * (1.0 - delay / (self.remaining + 0.7))).max(0.0)
     }
 
     /// The part of a parameter's steps that is still open after `delay` generations, at most 1.
-    fn open(&self, what: Level, delay: f64) -> f64 {
+    fn open(&self, what: Parameter, delay: f64) -> f64 {
         let steps = self.left[what as usize];
         if steps <= 0.0 {
             0.0
@@ -269,9 +258,9 @@ impl<'a> View<'a> {
         let money = if delay == 0.0 { self.money } else { 1.0 };
         let vp = w.vp_end * self.powers.fade.get(n, |n| w.vp_fade.powf(n));
         let tr = t + vp;
-        let temperature = tr * self.open(Level::Temperature, delay);
-        let oxygen = tr * self.open(Level::Oxygen, delay);
-        let ocean = (tr + w.ocean_spot) * self.open(Level::Oceans, delay);
+        let temperature = tr * self.open(Parameter::Temperature, delay);
+        let oxygen = tr * self.open(Parameter::Oxygen, delay);
+        let ocean = (tr + w.ocean_spot) * self.open(Parameter::Oceans, delay);
         // Who holds many cards already can't pay for more of them
         let card = w.card * n / (n + w.card_half) / (1.0 + w.hand_full * self.hand().len() as f64 / 10.0);
         let mut greenery = vp * (1.0 + w.greenery_adj) + 2.0 + oxygen;
@@ -283,7 +272,7 @@ impl<'a> View<'a> {
         let helion = if me.heat_is_money { 0.95 * money } else { 0.03 };
         let heat = (w.heat * temperature / 8.0).max(helion);
         // Heat made later may find the temperature full
-        let heat_later = (w.heat * tr / 8.0 * self.open(Level::Temperature, delay + n * 0.4)).max(if me.heat_is_money { 0.95 } else { 0.03 });
+        let heat_later = (w.heat * tr / 8.0 * self.open(Parameter::Temperature, delay + n * 0.4)).max(if me.heat_is_money { 0.95 } else { 0.03 });
         let metal = money * (0.35 + 0.65 * later);
         let steel = me.steel_value as f64 * w.steel;
         let titanium = me.titanium_value as f64 * w.titanium;
@@ -325,7 +314,7 @@ impl<'a> View<'a> {
     }
 
     /// The best of these places for a tile of this kind and what it is worth.
-    pub fn choose(&self, spaces: u64, kind: TileKind) -> Option<(u8, f64)> {
+    pub fn choose(&self, spaces: Spaces, kind: TileKind) -> Option<(u8, f64)> {
         // The best five, those with the lower number first if they are equal
         let mut best = [(0, 0.0); 5];
         let mut count = 0;
@@ -406,10 +395,10 @@ pub struct Places<'v, 'a> {
     view: &'v View<'a>,
     p: &'v Prices,
     /// What each kind of bonus is worth, by its number.
-    gives: [f64; 6],
+    gives: [f64; bonus::COUNT],
     /// Land without a tile, and that where a city could be.
-    free: u64,
-    free_for_city: u64,
+    free: Spaces,
+    free_for_city: Spaces,
     /// How much of the usual time is left for neighbours to come, at most 1.
     time: f64,
 }
@@ -417,14 +406,16 @@ pub struct Places<'v, 'a> {
 impl<'v, 'a> Places<'v, 'a> {
     pub fn new(view: &'v View<'a>) -> Places<'v, 'a> {
         let (g, p, board) = (view.g, view.now(), view.g.board());
-        let mut gives = [0.0; 6];
+        let mut gives = [0.0; bonus::COUNT];
         gives[bonus::STEEL] = p.stock[STEEL];
         gives[bonus::TITANIUM] = p.stock[TITANIUM];
         gives[bonus::PLANT] = p.stock[PLANTS];
         gives[bonus::HEAT] = p.stock[HEAT];
         gives[bonus::CARD] = p.card;
-        // Hellas asks for M€ even if there is none left
+        gives[bonus::ENERGY] = p.stock[ENERGY];
+        // Hellas and Vastitas Borealis ask for M€ even if there is no step left
         gives[bonus::OCEAN] = p.ocean - board.cost as f64 * p.stock[MONEY];
+        gives[bonus::TEMPERATURE] = p.temperature - board.cost as f64 * p.stock[MONEY];
         let free = !g.tiles & board.land;
         Places { view, p, gives, free, free_for_city: free & !around(board, g.cities), time: (p.n / 4.0).min(1.0) }
     }
@@ -437,7 +428,7 @@ impl<'v, 'a> Places<'v, 'a> {
         let mut value = bonuses.iter().fold(0.0, |sum, &given| sum + self.gives[given as usize]);
         let near = board.next[space as usize];
         let (built, mine) = (near & g.tiles, g.owned[view.p]);
-        let count = |spaces: u64| spaces.count_ones() as f64;
+        let count = |spaces: Spaces| spaces.count_ones() as f64;
         let own_cities = count(built & g.cities & mine);
         let other_cities = count(built & g.cities & !mine);
         let greeneries = count(built & g.greeneries);

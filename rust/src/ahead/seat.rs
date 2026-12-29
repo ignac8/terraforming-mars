@@ -78,7 +78,7 @@ pub(super) fn drawn_for(act: &mut Act) -> Option<&mut Drawn> {
 pub(crate) fn drawn_cards(g: &Game) -> Vec<(P, Card)> {
     let mut found = Vec::new();
     let owners = owners(g);
-    for place in bits(g.questions_taken as u64) {
+    for place in bits(g.questions_taken) {
         let mut question = g.questions[place as usize];
         if let (Some(owner), Some(drawn)) = (owners[place as usize], drawn_in(&mut question.reaction)) {
             found.extend(drawn.iter().map(|card| (owner, card)));
@@ -95,7 +95,7 @@ pub(crate) fn drawn_cards(g: &Game) -> Vec<(P, Card)> {
 impl Seat {
     /// The seat at the start of a game. `banned` are the cards and corporations that these games don't have.
     pub fn new(g: &Game, p: P, banned: &CardSet) -> Seat {
-        let corporations = (PROJECTS..PROJECTS + PRINTED_CORPORATIONS).map(|i| Card(i as u8)).filter(|&card| !banned.has(card)).collect();
+        let corporations = (PROJECTS..PROJECTS + PRINTED_CORPORATIONS).map(|i| Card(i as u16)).filter(|&card| !banned.has(card)).collect();
         let mut seat = Seat { p, corporations, discarded: CardSet::EMPTY, passed: CardSet::EMPTY, fresh: CardSet::EMPTY, packs: [CardSet::EMPTY; PLAYERS] };
         seat.packs[p] = cards_of(g, Zone::Pack, p);
         seat.fresh = seat.packs[p];

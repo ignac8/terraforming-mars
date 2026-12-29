@@ -1,5 +1,7 @@
 [
  {"numbers": [139, 324, 658, 776, 987, 1037], "bots": 0.5},
  {"numbers": [81, 90, 134, 163, 166, 266, 390, 395, 442, 455, 472, 519, 552, 555], "bots": 0.2, "only": "coded", "edge": true},
- {"numbers": [5, 16, 40], "bots": 0.2, "only": "coded", "edge": "full"}
+ {"numbers": [5, 16, 40], "bots": 0.2, "only": "coded", "edge": "full"},
+ {"numbers": [13, 16, 24], "bots": 0.2, "only": "coded", "edge": "full", "boards": "Vastitas Borealis"},
+ {"numbers": [1000, 1002, 1007, 1011, 1033, 1093], "bots": 0.4, "boards": "all", "goals": true}
 ]

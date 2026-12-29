@@ -2,10 +2,10 @@
 
 /// A card by its number in `data::DEFS`. A changed copy has the number of its printed card.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
-pub struct Card(pub u8);
+pub struct Card(pub u16);
 
 impl Card {
-    pub const NONE: Card = Card(255);
+    pub const NONE: Card = Card(u16::MAX);
 
     pub fn is_corporation(self) -> bool {
         self.0 as usize >= crate::data::PROJECTS && self != Card::NONE
@@ -156,7 +156,7 @@ pub const fn units(counts: [Count; 6]) -> Units {
 impl Units {
     /// The resources whose count isn't 0, in order, with their counts.
     pub fn some(&self) -> impl Iterator<Item = (usize, &Count)> {
-        crate::state::bits(self.some as u64).map(|unit| (unit as usize, &self.counts[unit as usize]))
+        crate::state::bits(self.some).map(|unit| (unit as usize, &self.counts[unit as usize]))
     }
 }
 
@@ -224,6 +224,7 @@ pub struct Behavior {
     pub temperature: u8,
     pub oxygen: u8,
     pub city: Option<Place>,
+    /// A city off Mars, by its place in `data::CITIES_OFF_MARS`.
     pub city_at: Option<u8>,
     pub greenery: Option<Place>,
     pub oceans: u8,
@@ -324,6 +325,8 @@ pub struct Def {
     pub start_money: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
     pub coded: bool,
+    /// Its picture has points above 0, whatever they come to at the end.
+    pub shows_points: bool,
 }
 
 impl Def {
@@ -345,6 +348,7 @@ impl Def {
         reserved_heat: 0,
         start_money: 0,
         coded: false,
+        shows_points: false,
     };
 
     pub fn has(&self, tag: usize) -> bool {
@@ -361,45 +365,182 @@ pub enum Project {
     City,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Milestone {
-    Terraformer,
-    Mayor,
-    Gardener,
-    Builder,
-    Planner,
-    Diversifier,
-    Tactician,
-    PolarExplorer,
-    Energizer,
-    RimSettler,
-    Generalist,
-    Specialist,
-    Ecologist,
-    Tycoon,
-    Legend,
+/// An enum that also knows the names of its values. The site tells goals by these names.
+macro_rules! named {
+    ($(#[$about:meta])* $name:ident: $($one:ident)*) => {
+        $(#[$about])*
+        #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+        pub enum $name { $($one),* }
+
+        impl $name {
+            pub const ALL: &[($name, &str)] = &[$(($name::$one, stringify!($one))),*];
+
+            pub fn named(name: &str) -> Option<$name> {
+                $name::ALL.iter().find(|one| one.1 == name).map(|one| one.0)
+            }
+        }
+    };
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Award {
-    Landlord,
-    Scientist,
-    Banker,
-    Thermalist,
-    Miner,
-    Cultivator,
-    Magnate,
-    SpaceBaron,
-    Excentric,
-    Contractor,
-    Celebrity,
-    Industrialist,
-    DesertSettler,
-    EstateDealer,
-    Benefactor,
+named! {
+    /// The names of the game without spaces and dots. One line for each map, then those that only come up at random.
+    Milestone:
+    Terraformer Mayor Gardener Builder Planner
+    Diversifier Tactician PolarExplorer Energizer RimSettler
+    Generalist Specialist Ecologist Tycoon Legend
+    LandSpecialist Pioneer Trader Smith Researcher
+    Agronomist VSpacefarer Geologist Engineer Farmer
+    Planetologist Architect Coastguard CForester Fundraiser
+    Briber Builder7 Hydrologist Landshaper Legend4 Merchant Metallurgist Philantropist
+    Producer Spacefarer Sponsor Tactician4 Terraformer29 Terran Thawer Tycoon10
 }
 
-pub const SPACES: usize = 63;
+named! {
+    /// As `Milestone`.
+    Award:
+    Landlord Scientist Banker Thermalist Miner
+    Cultivator Magnate SpaceBaron Excentric Contractor
+    Celebrity Industrialist DesertSettler EstateDealer Benefactor
+    Suburbian Investor Botanist Incorporator Metropolist
+    Traveller Landscaper Highlander Promoter Blacksmith
+    Electrician Founder Mogul AZoologist Forecaster
+    Administrator Biologist Collector Manufacturer Visionary
+}
+
+/// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
+///
+/// What only the others need asks this first, so that it isn't even there in a program without them. It can follow the switch for the larger program
+/// once the server chooses between the two.
+pub const ALL_MAPS: bool = true;
+/// How many maps in `data::BOARDS` every program knows: the first ones.
+pub const USUAL_MAPS: usize = 3;
+
+impl Milestone {
+    /// Whether it belongs to Tharsis, Hellas or Elysium.
+    pub fn is_usual(self) -> bool {
+        (self as usize) < Milestone::LandSpecialist as usize
+    }
+}
+
+impl Award {
+    /// As for milestones.
+    pub fn is_usual(self) -> bool {
+        (self as usize) < Award::Suburbian as usize
+    }
+}
+
+/// The most milestones and the most awards of a game. It is 5 of each, and one more with Venus. Only three of each can be claimed and funded.
+///
+/// The program for smaller games has no room for the sixth, since each place takes time.
+pub const MOST_GOALS: usize = if cfg!(feature = "big-map") { 6 } else { 5 };
+
+/// The milestones or the awards of a game, from 1 to `MOST_GOALS`, but always 5 in the smaller program. It is read as a slice.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Few<T> {
+    /// Beyond `count` the first one again.
+    all: [T; MOST_GOALS],
+    count: u8,
+}
+
+const fn is_possible(count: usize) -> bool {
+    count == MOST_GOALS || cfg!(feature = "big-map") && count > 0 && count < MOST_GOALS
+}
+
+impl<T: Copy> Few<T> {
+    /// It doesn't compile with a number that no game has.
+    pub const fn of<const COUNT: usize>(goals: [T; COUNT]) -> Few<T> {
+        const { assert!(is_possible(COUNT)) };
+        let mut all = [goals[0]; MOST_GOALS];
+        let mut place = 0;
+        while place < COUNT {
+            all[place] = goals[place];
+            place += 1;
+        }
+        Few { all, count: COUNT as u8 }
+    }
+
+    pub fn from_slice(goals: &[T]) -> Option<Few<T>> {
+        if !is_possible(goals.len()) {
+            return None;
+        }
+        let mut all = [goals[0]; MOST_GOALS];
+        all[..goals.len()].copy_from_slice(goals);
+        Some(Few { all, count: goals.len() as u8 })
+    }
+}
+
+impl<T> std::ops::Deref for Few<T> {
+    type Target = [T];
+    fn deref(&self) -> &[T] {
+        let count = if cfg!(feature = "big-map") { self.count as usize } else { MOST_GOALS };
+        &self.all[..count]
+    }
+}
+
+/// The milestones and awards of a game: those of its map, or random ones.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct GoalSet {
+    pub milestones: Few<Milestone>,
+    pub awards: Few<Award>,
+}
+
+/// How many spaces a map can have. Those of a smaller one come first.
+pub const SPACES: usize = if cfg!(feature = "big-map") { 93 } else { 63 };
+
+/// A set of spaces, a bit for each.
+#[cfg(not(feature = "big-map"))]
+pub type Spaces = u64;
+#[cfg(feature = "big-map")]
+pub type Spaces = u128;
+
+/// A table with a row for each space, from the rows for the first ones.
+pub const fn for_spaces<T: Copy, const COUNT: usize>(rows: [T; COUNT], none: T) -> [T; SPACES] {
+    let mut all = [none; SPACES];
+    let mut space = 0;
+    while space < COUNT {
+        all[space] = rows[space];
+        space += 1;
+    }
+    all
+}
+
+/// A global parameter, by its place in `Game::levels`, `Board::max`, `Board::track` and `Player::steps`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Parameter {
+    Temperature,
+    Oxygen,
+    Oceans,
+    /// Nothing raises it without that expansion.
+    Venus,
+}
+
+impl Parameter {
+    pub const COUNT: usize = 4;
+    /// Where they begin, and how much one step is.
+    pub const START: [i8; Parameter::COUNT] = [-30, 0, 0, 0];
+    pub const STEP: [i8; Parameter::COUNT] = [2, 1, 1, 2];
+}
+
+/// What a parameter gives when it is raised to a certain level.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TrackBonus {
+    HeatProduction,
+    PlantProduction,
+    Card,
+    Rating,
+    Colony,
+    Ocean,
+    Temperature,
+}
+
+/// Who raises or lowers a parameter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Cause {
+    /// A player, who gains the rating and all bonuses.
+    Player(usize),
+    /// Nobody, as the World Government. This player only chooses the space if an ocean comes with it.
+    Nobody(usize),
+}
 
 /// What a space gives, as places in `Board::bonus`. The first four are STEEL, TITANIUM, PLANTS and HEAT.
 pub mod bonus {
@@ -409,28 +550,41 @@ pub mod bonus {
     pub const HEAT: usize = 3;
     pub const CARD: usize = 4;
     pub const OCEAN: usize = 5;
+    /// A step of temperature. As the ocean it has to be paid.
+    pub const TEMPERATURE: usize = 6;
+    pub const ENERGY: usize = 7;
+    pub const COUNT: usize = 8;
 }
 
-/// A map. Sets of spaces are bits: 0 and 1 are the two places off Mars, then row by row from the top left.
+/// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces: the game never offers one, and
+/// they have no neighbours.
+pub const OFF_MARS: u8 = 200;
+
+/// A map. Sets of spaces are bits, from 2 on row by row from the top left: the number is one less than in the game.
 #[derive(Debug)]
 pub struct Board {
     pub name: &'static str,
-    pub land: u64,
-    pub ocean: u64,
-    pub colony: u64,
-    pub volcanic: u64,
+    pub land: Spaces,
+    pub ocean: Spaces,
+    pub volcanic: Spaces,
     /// Below the equator.
-    pub south: u64,
+    pub south: Spaces,
     /// The two bottom rows.
-    pub bottom: u64,
+    pub bottom: Spaces,
+    /// The outermost spaces.
+    pub edge: Spaces,
     /// The space that is kept for Noctis City.
     pub noctis: Option<u8>,
-    /// Spaces where placing a tile costs `cost` M€ because of an ocean that comes with it.
-    pub costly: u64,
+    /// Spaces where placing a tile costs `cost` M€ because of the ocean or the step of temperature that comes with it.
+    pub costly: Spaces,
     pub cost: u8,
-    pub bonus: [[u8; 6]; SPACES],
+    pub bonus: [[u8; bonus::COUNT]; SPACES],
     /// The neighbours of each space.
-    pub next: [u64; SPACES],
-    pub milestones: [Milestone; 5],
-    pub awards: [Award; 5],
+    pub next: [Spaces; SPACES],
+    /// The highest level of each parameter.
+    pub max: [i8; Parameter::COUNT],
+    /// The levels at which each parameter gives something.
+    pub track: [&'static [(i8, TrackBonus)]; Parameter::COUNT],
+    /// Those of a game without random milestones and awards.
+    pub goals: GoalSet,
 }

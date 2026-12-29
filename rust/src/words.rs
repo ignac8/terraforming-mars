@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use crate::data::{STANDARD_PROJECTS, card};
+use crate::data::{BOARDS, ROWS, STANDARD_PROJECTS, card};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -49,8 +49,8 @@ impl Game {
         let mut text = format!(
             "phase={phase} generation={} temperature={} oxygen={} first={} active={} passed={}",
             self.generation,
-            self.temperature,
-            self.oxygen,
+            self.level(Parameter::Temperature),
+            self.level(Parameter::Oxygen),
             self.first,
             self.active,
             seats(self.passed)
@@ -90,7 +90,9 @@ impl Game {
             let owner = self.seats().find(|&p| self.owned[p] >> space & 1 == 1).map_or("-".into(), |p| p.to_string());
             format!("{space}:{tile}:{owner}:{}", or_dash(self.tile_card[space as usize]))
         });
-        add("tiles", join(tiles, ";"));
+        let cities = (0u8..).zip(self.off_mars).zip(crate::data::CITIES_OFF_MARS);
+        let off_mars = cities.filter_map(|((place, owner), card)| Some(format!("{}:{}:{}:{}", OFF_MARS + place, tile::CITY, owner?, card.0)));
+        add("tiles", join(tiles.chain(off_mars), ";"));
         for p in self.seats() {
             let player = &self.players[p];
             let mut add = |name: &str, value: String| {
@@ -108,6 +110,7 @@ impl Game {
             add("used", ids(player.used.iter()));
             add("tags", join(&player.tags[..tag::EVENT], ","));
             add("events", player.events.to_string());
+            add("steps", join(player.steps, ","));
             add("corporation", if player.corporation == Card::NONE { "-".into() } else { played(player.corporation) });
             if let Some(seat) = seat {
                 let offered = self.corporations(p);
@@ -147,7 +150,7 @@ impl Game {
             Waiting::Question(place) => {
                 let q = &self.questions[place as usize];
                 let cards = |cards: &CardSet| ids(cards.iter());
-                let players = join(bits(q.players as u64), ",");
+                let players = join(bits(q.players), ",");
                 match q.ask {
                     Ask::Cards => {
                         let kind = if matches!(q.reaction, Reaction::Research(_)) { "buy" } else { "cards" };
@@ -174,7 +177,7 @@ impl Game {
     fn describe_menu(&self, p: P) -> String {
         let menu = self.menu(p);
         let mut parts = vec!["menu".to_string()];
-        let claim = format!("claim={}", join(bits(menu.milestones as u64), ","));
+        let claim = format!("claim={}", join(bits(menu.milestones), ","));
         if menu.milestones != 0 && !self.setup.tournament {
             parts.push(claim.clone());
         }
@@ -196,7 +199,7 @@ impl Game {
             parts.push("end".into());
         }
         if menu.awards != 0 {
-            parts.push(format!("award={}", join(bits(menu.awards as u64), ",")));
+            parts.push(format!("award={}", join(bits(menu.awards), ",")));
         }
         let costs = STANDARD_PROJECTS
             .iter()
@@ -216,6 +219,75 @@ impl Game {
 
 pub(crate) fn numbers<T: std::str::FromStr>(text: &str) -> Vec<T> {
     text.split([' ', ',']).filter_map(|number| number.parse().ok()).collect()
+}
+
+/// Words with a name, as `players=2 board=Tharsis`, in any order.
+///
+/// Each is taken once. One that nobody takes is an option that these rules don't know, and `end` refuses it.
+pub(crate) struct Named<'a>(Vec<(&'a str, &'a str)>);
+
+impl<'a> Named<'a> {
+    pub fn parse(text: &'a str) -> Result<Named<'a>, String> {
+        text.split_whitespace().map(|word| word.split_once('=').ok_or(format!("a word without a name: {word}"))).collect::<Result<_, _>>().map(Named)
+    }
+
+    pub fn maybe(&mut self, name: &str) -> Option<&'a str> {
+        self.0.iter().position(|word| word.0 == name).map(|at| self.0.swap_remove(at).1)
+    }
+
+    pub fn take(&mut self, name: &str) -> Result<&'a str, String> {
+        self.maybe(name).ok_or(format!("nothing says {name}"))
+    }
+
+    pub fn number<T: std::str::FromStr>(&mut self, name: &str) -> Result<T, String> {
+        let text = self.take(name)?;
+        text.parse().map_err(|_| format!("no number: {name}={text}"))
+    }
+
+    fn flag(&mut self, name: &str) -> Result<bool, String> {
+        match self.take(name)? {
+            "0" => Ok(false),
+            "1" => Ok(true),
+            other => Err(format!("neither 0 nor 1: {name}={other}")),
+        }
+    }
+
+    /// The rules of a game. An option that comes later should be one for `maybe`, so that older recordings can still be read.
+    pub fn setup(&mut self) -> Result<Setup, String> {
+        let name = self.take("board")?;
+        let board = BOARDS.iter().position(|board| board.name.replace(' ', "") == name).ok_or(format!("the bot does not know the board {name}"))?;
+        let setup = Setup {
+            players: self.number("players")?,
+            board: board as u8,
+            first: 0,
+            rebalance: self.number("rebalance")?,
+            tournament: self.flag("tournament")?,
+            draft: self.flag("draft")?,
+            initial_draft: self.flag("initialDraft")?,
+            corporations: self.number("corporations")?,
+            goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
+        };
+        let goals = &setup.goals;
+        if !ALL_MAPS && (board >= USUAL_MAPS || !goals.milestones.iter().all(|one| one.is_usual()) || !goals.awards.iter().all(|one| one.is_usual())) {
+            return Err(format!("this program does not know the board {name} or these goals"));
+        }
+        let fits = (2..=PLAYERS as u8).contains(&setup.players) && (setup.rebalance as usize) < ROWS.len() && setup.has_enough_corporations();
+        if fits { Ok(setup) } else { Err(format!("a setup that the bot can't play: {setup:?}")) }
+    }
+
+    pub fn end(self) -> Result<(), String> {
+        self.0.first().map_or(Ok(()), |(name, value)| Err(format!("the bot does not know the option {name}={value}")))
+    }
+}
+
+/// Reads the goals of a game: `Terraformer,Mayor,...|Landlord,Scientist,...`.
+fn parse_goals(text: &str) -> Result<GoalSet, String> {
+    fn read<T: Copy>(names: &str, find: fn(&str) -> Option<T>) -> Result<Few<T>, String> {
+        let found = names.split(',').map(|name| find(name).ok_or(format!("the bot does not know the goal {name}"))).collect::<Result<Vec<T>, String>>()?;
+        Few::from_slice(&found).ok_or(format!("the bot does not know games with {} milestones or awards", found.len()))
+    }
+    let (milestones, awards) = text.split_once('|').ok_or("no goals")?;
+    Ok(GoalSet { milestones: read(milestones, Milestone::named)?, awards: read(awards, Award::named)? })
 }
 
 /// Writes an answer.
@@ -250,14 +322,14 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
     let n: Vec<u16> = numbers(rest);
     let at = |i: usize| n.get(i).copied();
     let small = |i: usize| at(i).map(|number| number as u8);
-    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card as u8)).collect::<CardSet>();
+    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card)).collect::<CardSet>();
     let payment = |from: usize| Some(Payment { money: at(from)?, steel: at(from + 1)?, titanium: at(from + 2)?, heat: at(from + 3)?, plants: at(from + 4)? });
     Some(match kind {
-        "start" => Answer::Start { corporation: Card(small(0)?), cards: cards(1) },
+        "start" => Answer::Start { corporation: Card(at(0)?), cards: cards(1) },
         "greenery" => Answer::Greenery(small(0)?),
         "heat" => Answer::Heat,
-        "action" => Answer::Action(Card(small(0)?)),
-        "play" => Answer::Play(Card(small(0)?), payment(1)?),
+        "action" => Answer::Action(Card(at(0)?)),
+        "play" => Answer::Play(Card(at(0)?), payment(1)?),
         "claim" => Answer::Milestone(small(0)?),
         "award" => Answer::Award(small(0)?),
         "project" => Answer::Project(small(0)?, payment(1)?),
@@ -270,7 +342,7 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "amount" => Answer::Amount(at(0)?),
         "player" => Answer::Player(small(0)?),
         "pay" => Answer::Pay(payment(0)?),
-        "option" => Answer::Option(small(0)?, small(1)?),
+        "option" => Answer::Option(small(0)?, at(1)?),
         "nogreenery" => Answer::NoGreenery,
         _ => return None,
     })

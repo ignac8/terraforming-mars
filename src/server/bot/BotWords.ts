@@ -15,9 +15,9 @@ import {incognitoMask, unmaskColor} from '@/server/incognito/IncognitoMask';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
-import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
+import {GlobalParameter} from '@/common/GlobalParameter';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {Tag} from '@/common/cards/Tag';
 import {InputResponse} from '@/common/inputs/InputResponse';
@@ -25,13 +25,17 @@ import {Payment} from '@/common/inputs/Payment';
 import {Phase} from '@/common/Phase';
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
 import {SpaceId} from '@/common/Types';
+import {SpaceName} from '@/common/boards/SpaceName';
 import {cast, sum} from '@/common/utils/utils';
 import {BotRules} from './BotRules';
 
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
-const COLONIES = ['c01', 'c02'];
+export const PARAMETERS = [GlobalParameter.TEMPERATURE, GlobalParameter.OXYGEN, GlobalParameter.OCEANS, GlobalParameter.VENUS] as const;
+/** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
+export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN];
+/** The number of the first of them. */
+const FIRST_OFF_MARS = 200;
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
@@ -140,24 +144,49 @@ export class BotWords {
     return one.isBot && this.seats.picksOfBots;
   }
 
-  private static spaceNumber(id: SpaceId): number {
-    return COLONIES.includes(id) ? COLONIES.indexOf(id) : Number(id) - 1;
+  /** The number of a space or a place off Mars on the Rust side. */
+  public static spaceNumber(id: SpaceId): number {
+    const place = OFF_MARS.indexOf(id);
+    return place === -1 ? Number(id) - 1 : FIRST_OFF_MARS + place;
   }
 
   private static spaces(spaces: ReadonlyArray<Space>): string {
     return spaces.reduce((sum, space) => sum | 1n << BigInt(BotWords.spaceNumber(space.id)), 0n).toString(16);
   }
 
+  /**
+   * The rules of the game, each as a word with a name: `players=2 board=Tharsis`.
+   *
+   * The Rust bot refuses a name that it doesn't know. `rust/ts/record.ts` starts its games with the same words.
+   */
+  public static rules(game: IGame): string {
+    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, expansions} = game.gameOptions;
+    const goals = [game.milestones, game.awards].map((goals) => goals.map(({name}) => BotWords.oneWord(name)).join(',')).join('|');
+    return [
+      `players=${game.players.length}`,
+      `board=${BotWords.oneWord(boardName)}`,
+      `rebalance=${cardRebalance}`,
+      `tournament=${flag(expansions.tournament)}`,
+      `draft=${flag(draftVariant)}`,
+      `initialDraft=${flag(initialDraftVariant)}`,
+      // In a tournament all choose from the same ones, whatever the option says
+      `corporations=${expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations}`,
+      `goals=${goals}`,
+    ].join(' ');
+  }
+
+  /** A name of a board, milestone or award without spaces and dots, as in `rust/src/def.rs`. */
+  public static oneWord(name: string): string {
+    return name.replace(/[ .]/g, '');
+  }
+
   /** The rules of the game and whose seat it is. */
   public setup(player: IPlayer): string {
     const {game} = player;
-    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, expansions, bannedCards} = game.gameOptions;
     const {players} = game;
     const bots = players.map((one) => flag(this.tellsPick(one))).join('');
-    const rules = [players.length, BOARDS.indexOf(boardName), cardRebalance, flag(expansions.tournament), flag(draftVariant), flag(initialDraftVariant),
-      // In a tournament all choose from the same ones, whatever the option says
-      expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations];
-    return `${rules.join(' ')} seat ${players.indexOf(player)} bots ${bots} banned ${this.ids(bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)))}`;
+    const banned = this.ids(game.gameOptions.bannedCards.map((name) => ({name})).filter((card) => this.numbers.has(card.name)));
+    return `${BotWords.rules(game)} seat=${players.indexOf(player)} bots=${bots} banned=${banned}`;
   }
 
   /** The state of the game as `player` sees it. */
@@ -176,12 +205,13 @@ export class BotWords {
     const seat = (one: IPlayer) => players.indexOf(one);
     const seats = (is: (one: IPlayer) => boolean) => players.map((one) => flag(is(one))).join('');
     const passed = game.getPassedPlayers();
-    const tiles = board.spaces.filter((space) => space.tile !== undefined || space.player !== undefined).map((space) => [
-      BotWords.spaceNumber(space.id),
-      space.tile?.tileType ?? '-',
-      space.player === undefined ? '-' : seat(space.player),
-      this.idOrNone(space.tile?.card),
-    ].join(':'));
+    const tiles = board.spaces.filter((space) => space.tile !== undefined || space.player !== undefined)
+      .toSorted((a, b) => BotWords.spaceNumber(a.id) - BotWords.spaceNumber(b.id)).map((space) => [
+        BotWords.spaceNumber(space.id),
+        space.tile?.tileType ?? '-',
+        space.player === undefined ? '-' : seat(space.player),
+        this.idOrNone(space.tile?.card),
+      ].join(':'));
     return [
       `phase=${game.phase}`,
       `generation=${game.generation}`,
@@ -230,6 +260,7 @@ export class BotWords {
       `used=${this.sortedIds(Array.from(one.actionsThisGeneration, (name) => ({name})))}`,
       `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
+      `steps=${PARAMETERS.map((parameter) => one.globalParameterSteps[parameter])}`,
       `corporation=${corporation === undefined ? '-' : this.played(corporation)}`,
       `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : `#${one.dealtCorporationCards.length}`}`,
       `picked=${picked === undefined ? '-' : this.id(picked)}`,
@@ -542,7 +573,7 @@ export class BotWords {
   }
 
   private static space(number: number): InputResponse {
-    return {type: 'space', spaceId: number < COLONIES.length ? COLONIES[number] as SpaceId : String(number + 1).padStart(2, '0') as SpaceId};
+    return {type: 'space', spaceId: OFF_MARS[number - FIRST_OFF_MARS] ?? String(number + 1).padStart(2, '0') as SpaceId};
   }
 
   private static payment([megacredits, steel, titanium, heat, plants]: ReadonlyArray<number>): Payment {

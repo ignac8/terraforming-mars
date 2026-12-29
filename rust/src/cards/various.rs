@@ -49,7 +49,7 @@ pub const CARDS: &[Entry] = &[
         PETS,
         Code {
             on_tile_placed: Some(|g, owner, this, by, space| {
-                if g.cities >> space & 1 == 1 {
+                if g.is_city(space) {
                     g.later(owner, trigger(owner, by), Act::AddHere { card: this, count: 1 })?;
                 }
                 Ok(())
@@ -233,20 +233,20 @@ fn trigger(owner: P, by: P) -> Priority {
 }
 
 fn tharsis_republic(g: &mut Game, owner: P, _: Card, by: P, space: u8) -> Done {
-    if g.cities >> space & 1 == 0 {
+    if !g.is_city(space) {
         return Ok(());
     }
     if owner == by {
         g.defer(owner, Act::Stock { unit: MONEY as u8, count: 3 })?;
     }
-    if g.board().colony >> space & 1 == 0 {
+    if space < OFF_MARS {
         g.later(owner, trigger(owner, by), Act::Production { unit: MONEY as u8, count: 1, then: Then::Nothing })?;
     }
     Ok(())
 }
 
 /// Land without a tile or a marker, also of the player's own.
-fn free_land(g: &Game) -> u64 {
+fn free_land(g: &Game) -> Spaces {
     let taken = g.owned.iter().fold(g.tiles, |sum, spaces| sum | spaces);
     g.board().land & !taken & !g.board().noctis.map_or(0, |space| 1 << space)
 }
@@ -265,7 +265,7 @@ const MINING: Code = Code {
     ..Code::NONE
 };
 
-fn mining_spaces(g: &Game, p: P, this: Card, budget: Option<&Budget>) -> u64 {
+fn mining_spaces(g: &Game, p: P, this: Card, budget: Option<&Budget>) -> Spaces {
     let bonus = &g.board().bonus;
     let metal = bits(g.land_for(p, budget)).filter(|&space| bonus[space as usize][bonus::STEEL] + bonus[space as usize][bonus::TITANIUM] > 0);
     let spaces = metal.fold(0, |sum, space| sum | 1 << space);
@@ -276,16 +276,16 @@ fn mining_spaces(g: &Game, p: P, this: Card, budget: Option<&Budget>) -> u64 {
 fn mining(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     let this = step.card;
     if step.step == 0 {
-        g.defer(p, Act::Go(Step::with(this, 1, reply.space)))?;
+        g.defer(p, Act::Go(Step::with(this, 1, reply.space as u16)))?;
         return Ok(None);
     }
-    let space = step.data;
+    let space = step.data as u8;
     let bonus = &g.board().bonus[space as usize];
     let unit = match (step.step, bonus[bonus::STEEL], bonus[bonus::TITANIUM]) {
         (2, ..) => reply.tag as usize,
         (_, 0, _) => TITANIUM,
         (_, _, 0) => STEEL,
-        _ => return Ok(Some(Question::options(Reaction::Go(Step::with(this, 2, space))).option(STEEL as u8).option(TITANIUM as u8))),
+        _ => return Ok(Some(Question::options(Reaction::Go(Step::with(this, 2, space as u16))).option(STEEL as u8).option(TITANIUM as u8))),
     };
     g.add_production(p, unit, 1)?;
     *g.stored_mut(p, this) = unit as u8;

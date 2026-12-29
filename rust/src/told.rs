@@ -13,9 +13,8 @@ use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
 use crate::rng::Rng;
-use crate::rules::MAX_OCEANS;
 use crate::state::*;
-use crate::words::{numbers, parse_answer};
+use crate::words::{Named, numbers, parse_answer};
 
 /// A question to the seat, with what it saw at that moment.
 #[derive(Default, Debug)]
@@ -68,7 +67,10 @@ impl<'a> Told<'a> {
         for line in text.lines() {
             let (kind, rest) = line.split_once(' ').unwrap_or((line, ""));
             let Some(told) = &mut told else {
-                told = Some(Told::setup(rest).filter(|_| kind == "setup").ok_or("no setup")?);
+                if kind != "setup" {
+                    return Err("no setup".into());
+                }
+                told = Some(Told::setup(rest)?);
                 continue;
             };
             match kind {
@@ -94,25 +96,21 @@ impl<'a> Told<'a> {
             .ok_or("nothing asked".into())
     }
 
-    fn setup(text: &str) -> Option<Told<'a>> {
-        let (rules, rest) = text.split_once(" seat ")?;
-        let (seat, rest) = rest.split_once(" bots ")?;
-        let (bots, banned) = rest.split_once(" banned ")?;
-        let &[players, board, rebalance, tournament, draft, initial_draft, corporations] = &numbers::<u8>(rules)[..] else { return None };
-        let (tournament, draft, initial_draft) = (tournament == 1, draft == 1, initial_draft == 1);
-        let setup = Setup { players, board, first: 0, rebalance, tournament, draft, initial_draft, corporations };
-        let seat = seat.parse().ok()?;
-        let fits = (2..=PLAYERS as u8).contains(&players) && (board as usize) < BOARDS.len() && (rebalance as usize) < ROWS.len() && seat < players as usize;
-        let fits = fits && setup.has_enough_corporations();
-        fits.then(|| Told {
+    fn setup(text: &str) -> Result<Told<'a>, String> {
+        let mut words = Named::parse(text)?;
+        let setup = words.setup()?;
+        let seat = words.number("seat")?;
+        let told = Told {
             setup,
             seat,
-            bots: flags(bots),
-            banned: cards(banned).into_iter().collect(),
+            bots: flags(words.take("bots")?),
+            banned: cards(words.take("banned")?).into_iter().collect(),
             memory: Recall::default(),
             opened: CardSet::EMPTY,
             steps: Vec::new(),
-        })
+        };
+        words.end()?;
+        if seat < setup.players as usize { Ok(told) } else { Err(format!("no seat {seat}")) }
     }
 
     fn last(&mut self) -> Result<&mut Step<'a>, String> {
@@ -194,7 +192,7 @@ impl<'a> Told<'a> {
                 sight.open.discard(card);
                 seen.add(card);
             }
-            sight.hidden = (0..PROJECTS as u8).map(Card).filter(|&card| !seen.has(card)).collect();
+            sight.hidden = (0..PROJECTS as u16).map(Card).filter(|&card| !seen.has(card)).collect();
             // A pack with a card that the bot doesn't know is smaller here than those of others, but a draft needs equal ones
             for (zone, counts) in [(Zone::Pack, &mut sight.packs), (Zone::Drafted, &mut sight.drafted)] {
                 let own = sight.open.len(zone, p) as u8;
@@ -221,7 +219,9 @@ impl<'a> Told<'a> {
             "production" => Phase::Production,
             other => return Err(format!("nobody is asked in the phase {other}")),
         };
-        (g.generation, g.temperature, g.oxygen) = (number("generation")? as u8, number("temperature")? as i8, number("oxygen")? as u8);
+        g.generation = number("generation")? as u8;
+        g.levels[Parameter::Temperature as usize] = number("temperature")? as i8;
+        g.levels[Parameter::Oxygen as usize] = number("oxygen")? as i8;
         (g.first, g.active) = (number("first")? as u8, number("active")? as u8);
         g.setup.first = g.first;
         g.passed = flags(field("passed")?);
@@ -309,7 +309,7 @@ impl<'a> Told<'a> {
         let p = self.seat;
         let mut seen = self.seen(g, waiting);
         g.corporations(p).iter().chain(&step.offer).filter(|&&card| card != Card::NONE).for_each(|&card| seen.add(card));
-        let mut others = (0..PROJECTS as u8).map(Card).filter(|&card| !seen.has(card));
+        let mut others = (0..PROJECTS as u16).map(Card).filter(|&card| !seen.has(card));
         let mut other = || others.next().ok_or(String::from("more cards than there are"));
         for &(zone, q, count) in hidden {
             for _ in 0..count {
@@ -319,7 +319,7 @@ impl<'a> Told<'a> {
         for i in 0..deck {
             g.deck[i] = other()?;
         }
-        g.deck_end = deck as u8;
+        g.deck_end = deck as u16;
         for _ in 0..discards {
             let card = other()?;
             g.discard(card);
@@ -340,8 +340,8 @@ impl<'a> Told<'a> {
             }
         }
         // Corporations that others could choose from
-        let corporations = PRINTED_CORPORATIONS as u8;
-        let mut others = (0..corporations).map(|i| Card(PROJECTS as u8 + i)).filter(|card| !seen.has(*card));
+        let corporations = PRINTED_CORPORATIONS as u16;
+        let mut others = (0..corporations).map(|i| Card(PROJECTS as u16 + i)).filter(|card| !seen.has(*card));
         for q in g.others(p) {
             if !self.setup.tournament {
                 for place in g.offered_to(q) {
@@ -357,8 +357,16 @@ impl Game {
     /// `SPACE:TILE:OWNER:CARD`, each but the first `-` if there is none.
     fn read_tile(&mut self, text: &str) -> Option<()> {
         let mut parts = text.split(':');
-        let space: u8 = parts.next()?.parse().ok().filter(|&space| (space as usize) < SPACES)?;
-        let bit = 1u64 << space;
+        let space: u8 = parts.next()?.parse().ok()?;
+        if let Some(place) = space.checked_sub(OFF_MARS) {
+            let owner = parts.nth(1)?.parse().ok().filter(|&owner: &u8| (owner as usize) < self.count())?;
+            *self.off_mars.get_mut(place as usize)? = Some(owner);
+            return Some(());
+        }
+        if space as usize >= SPACES {
+            return None;
+        }
+        let bit: Spaces = 1 << space;
         let tile = parts.next()?;
         if tile != "-" {
             self.tiles |= bit;
@@ -378,7 +386,7 @@ impl Game {
         if card != "-" {
             self.tile_card[space as usize] = Card(card.parse().ok()?);
         }
-        (self.oceans.count_ones() <= MAX_OCEANS).then_some(())
+        (self.steps_left(Parameter::Oceans) >= 0).then_some(())
     }
 
     fn read_player<'b>(&mut self, p: P, field: &dyn Fn(&str) -> Result<&'b str, String>) -> Result<(), String> {
@@ -396,24 +404,25 @@ impl Game {
         let tags: [i16; tag::EVENT] = exact(numbers(field("tags")?))?;
         (0..tag::EVENT).for_each(|tag| player.tags[tag] = tags[tag] as u8);
         player.events = field("events")?.parse().map_err(|_| "no number of events")?;
+        player.steps = exact(numbers(field("steps")?))?.map(|steps: i16| steps as u8);
         player.picked = card(field("picked")?)?;
         player.last_played = card(field("last")?)?;
         let [actions, first] = exact(numbers(field("actions")?))?;
         (player.actions, player.first_action) = (actions as u8, first > 0);
         if field("corporation")? != "-" {
-            let &[corporation, stored] = &numbers::<u8>(&field("corporation")?.replace(':', " "))[..] else { return Err("no corporation".into()) };
+            let &[corporation, stored] = &numbers::<u16>(&field("corporation")?.replace(':', " "))[..] else { return Err("no corporation".into()) };
             player.corporation = Card(corporation);
-            player.on_corporation = stored;
+            player.on_corporation = stored.try_into().map_err(|_| "too much on a card")?;
             player.played.add(player.corporation);
         }
         for played in field("table")?.split(',').filter(|played| !played.is_empty()) {
-            let &[id, stored] = &numbers::<u8>(&played.replace(':', " "))[..] else { return Err("no played card".into()) };
+            let &[id, stored] = &numbers::<u16>(&played.replace(':', " "))[..] else { return Err("no played card".into()) };
             if id as usize >= PROJECTS {
                 return Err("a corporation among the projects".into());
             }
             player.played.add(Card(id));
             self.put(Zone::Table, p, Card(id));
-            self.on_card[id as usize] = stored;
+            self.on_card[id as usize] = stored.try_into().map_err(|_| "too much on a card")?;
         }
         self.players[p] = player;
         Ok(())
@@ -522,7 +531,7 @@ impl Game {
         }
         deck.extend(drawn.iter().rev());
         self.deck[..deck.len()].copy_from_slice(&deck);
-        (self.deck_start, self.deck_end) = (0, deck.len() as u8);
+        (self.deck_start, self.deck_end) = (0, deck.len() as u16);
     }
 
     /// Compares the words of this state and its question with those of the site.

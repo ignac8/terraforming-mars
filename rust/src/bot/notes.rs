@@ -92,12 +92,13 @@ struct Table {
     seat: P,
     over: bool,
     generation: u8,
-    steps: (i8, u8),
+    levels: [i8; Parameter::COUNT],
     goals: ([(u8, u8); 3], u8, [(u8, u8); 3], u8),
-    spaces: [u64; 4],
-    owned: [u64; PLAYERS],
+    spaces: [Spaces; 4],
+    owned: [Spaces; PLAYERS],
     tile: [u8; SPACES],
     tile_card: [Card; SPACES],
+    off_mars: [Option<u8>; OFF_MARS_CITIES],
     on_card: [u8; CARDS],
     players: [Player; PLAYERS],
     /// The order in which cards were played, made one number.
@@ -109,10 +110,11 @@ struct Table {
 impl Table {
     fn new(g: &Game, p: P) -> Table {
         let mut players = g.players;
+        let counts_money = ALL_MAPS && g.goals().awards.contains(&Award::Collector);
         for (seat, player) in players.iter_mut().enumerate() {
             player.to_draft = false;
             if seat != p {
-                player.stock[MONEY] = 0;
+                player.stock[MONEY] = (counts_money && player.stock[MONEY] > 0) as i16;
             }
         }
         let mut order = 0u64;
@@ -126,12 +128,13 @@ impl Table {
             seat: p,
             over: g.phase == Phase::End || g.phase == Phase::Production,
             generation: g.generation,
-            steps: (g.temperature, g.oxygen),
+            levels: g.levels,
             goals: (g.milestones, g.milestones_count, g.awards, g.awards_count),
             spaces: [g.tiles, g.oceans, g.cities, g.greeneries],
             owned: g.owned,
             tile: g.tile,
             tile_card: g.tile_card,
+            off_mars: g.off_mars,
             on_card: g.on_card,
             players,
             order,

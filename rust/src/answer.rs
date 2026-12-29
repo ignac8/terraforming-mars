@@ -10,15 +10,15 @@ use crate::state::*;
 /// What a player can do in a turn.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Menu {
-    /// Bits by the place on the board. In a tournament game all that nobody has, whether or not the player can claim them.
+    /// Bits by the place in `Setup::goals`. In a tournament game all that nobody has, whether or not the player can claim them.
     pub milestones: u8,
     /// Spaces for a greenery from plants.
-    pub greenery: u64,
+    pub greenery: Spaces,
     pub heat: bool,
     pub actions: CardSet,
     pub cards: CardSet,
     pub end_turn: bool,
-    /// Bits by the place on the board.
+    /// Bits by the place in `Setup::goals`.
     pub awards: u8,
     /// Bits by the place in `data::STANDARD_PROJECTS`.
     pub projects: u8,
@@ -30,18 +30,18 @@ impl Game {
     /// What the player whose turn it is can do.
     pub fn menu(&self, p: P) -> Menu {
         let player = &self.players[p];
-        let set = |test: &dyn Fn(u8) -> bool| (0..5).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
+        let set = |count: usize, test: &dyn Fn(u8) -> bool| (0..count as u8).filter(|&i| test(i)).fold(0, |sum, i| sum | 1 << i);
         let can_claim = self.milestones_count < GOALS && (self.setup.tournament || self.can_pay(p, self.milestone_cost(p)));
         let barred = &self.barred;
         let mut menu = Menu {
-            milestones: if can_claim { set(&|i| self.may_claim(p, i)) } else { 0 },
+            milestones: if can_claim { set(self.goals().milestones.len(), &|i| self.may_claim(p, i)) } else { 0 },
             greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
             heat: player.stock[HEAT] >= 8 && !self.is_short(p),
             actions: self.usable_actions(p),
             cards: self.playable_cards(p),
             end_turn: player.actions > 0 && !self.others_have_passed(p),
-            awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(&|i| !self.is_funded(i)) } else { 0 },
-            projects: set(&|i| {
+            awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(self.goals().awards.len(), &|i| !self.is_funded(i)) } else { 0 },
+            projects: set(STANDARD_PROJECTS.len(), &|i| {
                 let (project, printed) = STANDARD_PROJECTS[i as usize];
                 self.can_do_project(p, project, printed)
             }),
@@ -53,14 +53,14 @@ impl Game {
             menu.projects &= !barred.projects;
             menu.milestones &= !barred.milestones;
             menu.awards &= !barred.awards;
-            menu.greenery *= !barred.greenery as u64;
+            menu.greenery *= !barred.greenery as Spaces;
             menu.heat &= !barred.heat;
         }
         menu
     }
 
     fn may_claim(&self, p: P, milestone: u8) -> bool {
-        !self.is_claimed(milestone) && (self.setup.tournament || self.reaches(p, self.board().milestones[milestone as usize]))
+        !self.is_claimed(milestone) && (self.setup.tournament || self.reaches(p, self.goals().milestones[milestone as usize]))
     }
 
     /// The first player in the order of this generation who has to answer. Another pick in a draft isn't necessary.
@@ -148,7 +148,7 @@ impl Game {
             Answer::Heat => {
                 allow(self.players[p].stock[HEAT] >= 8 && !self.is_short(p))?;
                 self.add_stock(p, HEAT, -8);
-                self.raise_temperature(p, 1)?;
+                self.change_level(Cause::Player(p), Parameter::Temperature, 1)?;
             }
             Answer::Action(card) => {
                 allow(card != Card::NONE && self.can_use(p, card))?;
@@ -164,14 +164,14 @@ impl Game {
                 self.play_card(p, card)?;
             }
             Answer::Milestone(milestone) => {
-                let cost = self.milestone_cost(p);
-                allow(milestone < 5 && self.milestones_count < GOALS && !self.is_claimed(milestone))?;
-                allow(self.reaches(p, self.board().milestones[milestone as usize]) && self.can_pay(p, cost))?;
-                self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Milestone(milestone) })?;
+                allow((milestone as usize) < self.goals().milestones.len() && self.milestones_count < GOALS && !self.is_claimed(milestone))?;
+                let which = self.goals().milestones[milestone as usize];
+                allow(self.reaches(p, which) && self.can_pay(p, self.milestone_cost(p)))?;
+                self.defer(p, Act::Pay { amount: self.claim_cost(p, which) as u8, steel: false, titanium: false, then: Then::Milestone(milestone) })?;
             }
             Answer::Award(award) => {
                 let cost = self.award_cost(p);
-                allow(award < 5 && self.awards_count < GOALS && !self.is_funded(award) && self.can_pay(p, cost))?;
+                allow((award as usize) < self.goals().awards.len() && self.awards_count < GOALS && !self.is_funded(award) && self.can_pay(p, cost))?;
                 self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Nothing })?;
                 self.awards[self.awards_count as usize] = (award, p as u8);
                 self.awards_count += 1;
@@ -219,11 +219,11 @@ impl Game {
                 reply.amount = amount;
             }
             (Ask::Player, &Answer::Player(player)) => {
-                allow(has(q.players as u64, player))?;
+                allow(has(q.players as Spaces, player))?;
                 reply.player = player;
             }
             (Ask::Pay, Answer::Pay(paid)) => {
-                if !self.is_enough(p, paid, &Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, ..Budget::default() }) {
+                if !self.is_enough(p, paid, &self.bill(q)) {
                     return Err(Refused::Payment);
                 }
                 payment = *paid;
@@ -239,12 +239,12 @@ impl Game {
                         allow(reply.card != Card::NONE && q.cards_of(self, choice.pick).has(reply.card))?;
                     }
                     Pick::Player => {
-                        reply.player = detail;
-                        allow(has(q.players as u64, detail))?;
+                        reply.player = u8::try_from(detail).unwrap_or(u8::MAX);
+                        allow(has(q.players as Spaces, reply.player))?;
                     }
                     Pick::Space => {
-                        reply.space = detail;
-                        allow(has(q.spaces, detail))?;
+                        reply.space = u8::try_from(detail).unwrap_or(u8::MAX);
+                        allow(has(q.spaces, reply.space))?;
                     }
                 }
             }
@@ -256,8 +256,4 @@ impl Game {
 
 fn allow(allowed: bool) -> Done {
     if allowed { Ok(()) } else { Err(Refused::NotAllowed) }
-}
-
-fn has(set: u64, bit: u8) -> bool {
-    bit < 64 && set >> bit & 1 == 1
 }

@@ -8,6 +8,7 @@ use crate::rng::Rng;
 pub const PLAYERS: usize = 5;
 /// Cards that can be in a hand or a deck. Corporations are kept elsewhere.
 pub const CARDS: usize = crate::data::PROJECTS;
+pub const OFF_MARS_CITIES: usize = crate::data::CITIES_OFF_MARS.len();
 pub const JOBS: usize = 40;
 /// One for each player and two that wait among the jobs.
 pub const QUESTIONS: usize = PLAYERS + 2;
@@ -55,12 +56,15 @@ pub enum Refused {
 
 pub type Done = Result<(), Refused>;
 
+/// Words of a `CardSet`: enough for every card that there is.
+const WORDS: usize = ROWS[0].len().div_ceil(64);
+
 /// A set of cards, a bit for each.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct CardSet(pub [u64; 4]);
+pub struct CardSet(pub [u64; WORDS]);
 
 impl CardSet {
-    pub const EMPTY: CardSet = CardSet([0; 4]);
+    pub const EMPTY: CardSet = CardSet([0; WORDS]);
 
     pub fn add(&mut self, card: Card) {
         self.0[card.0 as usize >> 6] |= 1 << (card.0 & 63);
@@ -70,8 +74,9 @@ impl CardSet {
         self.0[card.0 as usize >> 6] &= !(1 << (card.0 & 63));
     }
 
+    /// Whether the card is in it. `Card::NONE` never is.
     pub fn has(&self, card: Card) -> bool {
-        self.0[card.0 as usize >> 6] >> (card.0 & 63) & 1 == 1
+        self.0.get(card.0 as usize >> 6).is_some_and(|word| word >> (card.0 & 63) & 1 == 1)
     }
 
     pub fn len(&self) -> usize {
@@ -79,11 +84,11 @@ impl CardSet {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0 == [0; 4]
+        self.0 == [0; WORDS]
     }
 
     pub fn is_within(&self, other: &CardSet) -> bool {
-        (0..4).all(|i| self.0[i] & !other.0[i] == 0)
+        (0..WORDS).all(|i| self.0[i] & !other.0[i] == 0)
     }
 
     /// The cards that are in both sets.
@@ -101,14 +106,14 @@ impl CardSet {
         let mut at = 0;
         std::iter::from_fn(move || {
             while words[at] == 0 {
-                if at == 3 {
+                if at == WORDS - 1 {
                     return None;
                 }
                 at += 1;
             }
             let bit = words[at].trailing_zeros() as usize;
             words[at] &= words[at] - 1;
-            Some(Card((at << 6 | bit) as u8))
+            Some(Card((at << 6 | bit) as u16))
         })
     }
 }
@@ -122,7 +127,8 @@ impl FromIterator<Card> for CardSet {
 }
 
 /// The places of the bits that are set.
-pub fn bits(mut word: u64) -> impl Iterator<Item = u8> {
+pub fn bits(word: impl Into<Spaces>) -> impl Iterator<Item = u8> {
+    let mut word: Spaces = word.into();
     std::iter::from_fn(move || {
         if word == 0 {
             return None;
@@ -131,6 +137,11 @@ pub fn bits(mut word: u64) -> impl Iterator<Item = u8> {
         word &= word - 1;
         Some(bit)
     })
+}
+
+/// Whether the space is in the set. A place off Mars never is.
+pub fn has(set: Spaces, space: u8) -> bool {
+    (space as u32) < Spaces::BITS && set >> space & 1 == 1
 }
 
 /// Where a player's cards lie, in an order that matters for later shuffles.
@@ -167,6 +178,8 @@ pub struct Player {
     /// Tags of all played cards but events.
     pub tags: [u8; tag::COUNT],
     pub events: u8,
+    /// Steps of each parameter that the player has raised.
+    pub steps: [u8; Parameter::COUNT],
     pub steel_value: u8,
     pub titanium_value: u8,
     /// Plants for a greenery.
@@ -203,6 +216,7 @@ pub struct Setup {
     pub initial_draft: bool,
     /// How many corporations each player chooses from, unless it is a tournament game.
     pub corporations: u8,
+    pub goals: GoalSet,
 }
 
 impl Setup {
@@ -221,8 +235,8 @@ pub struct Game {
     pub rng: Rng,
     pub phase: Phase,
     pub generation: u8,
-    pub temperature: i8,
-    pub oxygen: u8,
+    /// Each parameter but the oceans, whose place stays 0: `level` counts their tiles.
+    pub levels: [i8; Parameter::COUNT],
     pub first: u8,
     pub active: u8,
     /// Bits of players.
@@ -236,29 +250,31 @@ pub struct Game {
     pub waiting_placers: [u8; PLAYERS],
     pub waiting_placers_count: u8,
 
-    /// Claimed milestones and funded awards of the board: which and by whom, in order.
+    /// Claimed milestones and funded awards: their places in `Setup::goals` and by whom, in order.
     pub milestones: [(u8, u8); 3],
     pub milestones_count: u8,
     pub awards: [(u8, u8); 3],
     pub awards_count: u8,
 
     // Sets of spaces
-    pub tiles: u64,
-    pub oceans: u64,
-    pub cities: u64,
-    pub greeneries: u64,
+    pub tiles: Spaces,
+    pub oceans: Spaces,
+    pub cities: Spaces,
+    pub greeneries: Spaces,
     /// Spaces with a marker of each player: own tiles and claimed land.
-    pub owned: [u64; PLAYERS],
+    pub owned: [Spaces; PLAYERS],
     pub tile: [u8; SPACES],
     /// The card that placed a tile, where the game remembers it.
     pub tile_card: [Card; SPACES],
+    /// Whose the cities off Mars are, as in `data::CITIES_OFF_MARS`.
+    pub off_mars: [Option<u8>; OFF_MARS_CITIES],
 
     /// The draw pile is `deck[deck_start..deck_end]` with its top at the end.
     pub deck: [Card; CARDS],
-    pub deck_start: u8,
-    pub deck_end: u8,
+    pub deck_start: u16,
+    pub deck_end: u16,
     pub discards: [Card; CARDS],
-    pub discards_count: u8,
+    pub discards_count: u16,
 
     /// The next card in the same zone.
     next: [Card; CARDS],
@@ -294,7 +310,7 @@ pub struct Barred {
     pub actions: CardSet,
     /// Bits by the place in `data::STANDARD_PROJECTS`.
     pub projects: u8,
-    /// Bits by the place on the board.
+    /// Bits by the place in `Setup::goals`.
     pub milestones: u8,
     pub awards: u8,
     pub greenery: bool,
@@ -310,6 +326,7 @@ impl Player {
         played: CardSet::EMPTY,
         tags: [0; tag::COUNT],
         events: 0,
+        steps: [0; Parameter::COUNT],
         steel_value: 2,
         titanium_value: 3,
         greenery_cost: 8,
@@ -333,8 +350,7 @@ impl Game {
             rng,
             phase: Phase::Research,
             generation: 1,
-            temperature: -30,
-            oxygen: 0,
+            levels: Parameter::START,
             first: setup.first,
             active: setup.first,
             passed: 0,
@@ -356,6 +372,7 @@ impl Game {
             owned: [0; PLAYERS],
             tile: [tile::NONE; SPACES],
             tile_card: [Card::NONE; SPACES],
+            off_mars: [None; OFF_MARS_CITIES],
             deck: [Card::NONE; CARDS],
             deck_start: 0,
             deck_end: 0,
@@ -380,6 +397,19 @@ impl Game {
 
     pub fn board(&self) -> &'static Board {
         &BOARDS[self.setup.board as usize]
+    }
+
+    pub fn goals(&self) -> &GoalSet {
+        &self.setup.goals
+    }
+
+    pub fn level(&self, what: Parameter) -> i8 {
+        if what == Parameter::Oceans { self.oceans.count_ones() as i8 } else { self.levels[what as usize] }
+    }
+
+    /// How many steps are left until the parameter is at its highest level.
+    pub fn steps_left(&self, what: Parameter) -> i8 {
+        (self.board().max[what as usize] - self.level(what)) / Parameter::STEP[what as usize]
     }
 
     /// What the card declares under the rules of this game.
@@ -522,6 +552,21 @@ impl Game {
 
     pub fn stored_mut(&mut self, p: P, card: Card) -> &mut u8 {
         if card.is_corporation() { &mut self.players[p].on_corporation } else { &mut self.on_card[card.0 as usize] }
+    }
+
+    // Cities
+
+    /// Whether this is a space with a city, or a city off Mars that is there.
+    pub fn is_city(&self, space: u8) -> bool {
+        match space.checked_sub(OFF_MARS) {
+            Some(place) => self.off_mars[place as usize].is_some(),
+            None => has(self.cities, space),
+        }
+    }
+
+    /// How many cities off Mars this player has, or all players together.
+    pub fn cities_off_mars(&self, p: Option<P>) -> i16 {
+        self.off_mars.iter().flatten().filter(|&&owner| p.is_none_or(|p| owner as P == p)).count() as i16
     }
 
     // The decks

@@ -7,7 +7,8 @@ use tm::bot::Bot;
 use tm::bot::Mind;
 use tm::bot::view::{Places, Powers, TileKind, View};
 use tm::bot::worth::PARTS;
-use tm::def::{MONEY, Place};
+use tm::data::BOARDS;
+use tm::def::{MONEY, Parameter, Place, bonus};
 use tm::jobs::{Answer, Waiting};
 use tm::recall::Recall;
 use tm::rng::Rng;
@@ -26,6 +27,7 @@ fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
             draft: true,
             initial_draft: false,
             corporations: 2,
+            goals: BOARDS[number as usize % 3].goals,
         };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
@@ -187,7 +189,7 @@ fn thinking_ends_earlier_where_little_depends_on_it() {
 #[test]
 fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
     let mut now = Game::start(
-        Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2 },
+        Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2, goals: BOARDS[0].goals },
         Rng::from_words([1, 2, 3, 4]),
         &CardSet::EMPTY,
     )
@@ -249,25 +251,41 @@ fn the_last_greenery_goes_to_the_best_place() {
     assert!(count > 20 && better > 0, "{count} {better}");
 }
 
-/// The south pole of Hellas is a good place while it gives an ocean, and the worst when its M€ are paid for nothing.
+/// The poles of Hellas and Vastitas Borealis are good places while they give a step, and the worst when their M€ are paid for nothing.
 #[test]
-fn nobody_wants_to_pay_for_an_ocean_that_does_not_come() {
-    let hellas = 1;
-    let setup = Setup { players: 2, board: hellas, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
-    let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
-    let (mind, board) = (Mind::of(&game.setup), game.board());
-    let rank = |game: &Game| {
-        let powers = Powers::new(&mind);
-        let view = View::new(game, 0, &mind, &powers);
-        let places = Places::new(&view);
-        let worth = |space: u8| places.worth(space, TileKind::Greenery);
-        let pole = worth(board.costly.trailing_zeros() as u8);
-        bits(board.land & !board.costly).filter(|&space| worth(space) > pole).count() as u32
-    };
-    assert!(rank(&game) < 5);
-    game.oceans = bits(board.ocean).take(9).fold(0, |sum, space| sum | 1 << space);
-    game.tiles |= game.oceans;
-    assert_eq!(rank(&game), board.land.count_ones() - 1);
+fn nobody_wants_to_pay_for_a_step_that_does_not_come() {
+    for number in (0..BOARDS.len()).filter(|&number| BOARDS[number].costly != 0) {
+        let board = &BOARDS[number];
+        let setup = Setup {
+            players: 2,
+            board: number as u8,
+            first: 0,
+            rebalance: 0,
+            tournament: false,
+            draft: true,
+            initial_draft: false,
+            corporations: 2,
+            goals: board.goals,
+        };
+        let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+        let mind = Mind::of(&game.setup);
+        let better = |game: &Game| {
+            let powers = Powers::new(&mind);
+            let view = View::new(game, 0, &mind, &powers);
+            let places = Places::new(&view);
+            let worth = |space: u8| places.worth(space, TileKind::Greenery);
+            let pole = worth(board.costly.trailing_zeros() as u8);
+            bits(board.land & !board.costly).filter(|&space| worth(space) > pole).count() as u32
+        };
+        assert!(better(&game) < 5, "{}", board.name);
+        if board.bonus[board.costly.trailing_zeros() as usize][bonus::OCEAN] > 0 {
+            game.oceans = bits(board.ocean).take(9).fold(0, |sum, space| sum | 1 << space);
+            game.tiles |= game.oceans;
+        } else {
+            game.levels[Parameter::Temperature as usize] = board.max[Parameter::Temperature as usize];
+        }
+        assert_eq!(better(&game), board.land.count_ones() - 1, "{}", board.name);
+    }
 }
 
 /// A player who misjudges cards buys more of them and loses, and the same person always has the same opinions.
@@ -276,8 +294,17 @@ fn who_misjudges_cards_buys_more_and_loses() {
     let mut lead = 0;
     let mut played = [0, 0];
     for number in 0..200 {
-        let setup =
-            Setup { players: 2, board: (number % 3) as u8, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
+        let setup = Setup {
+            players: 2,
+            board: (number % 3) as u8,
+            first: 0,
+            rebalance: 0,
+            tournament: false,
+            draft: true,
+            initial_draft: false,
+            corporations: 2,
+            goals: BOARDS[number as usize % 3].goals,
+        };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mind = Mind::of(&setup);
         let misjudging = mind.misjudging(40.0, number);
