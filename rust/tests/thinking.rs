@@ -204,7 +204,7 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
     }
     let mut memory = Recall::default();
     let mut look = |now: &Game| {
-        memory.look(now, 0, CardSet::EMPTY, CardSet::EMPTY);
+        memory.look(now, 0, CardSet::EMPTY, CardSet::EMPTY, 0);
         memory.seat(now, 0, &CardSet::EMPTY).discarded
     };
     look(&now);
@@ -217,9 +217,24 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
 }
 
 #[test]
+fn nobody_remembers_cards_over_a_shuffle_that_left_piles_of_the_same_size() {
+    let setup = Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2 };
+    let now = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+    let hidden: Vec<_> = now.draw_pile().iter().copied().take(3).collect();
+    let look = |shuffles| {
+        let mut memory = Recall::parse(&format!("0,0,0,{},0,1||{}|{}|{}|", now.draw_pile().len(), hidden[0].0, hidden[1].0, hidden[2].0));
+        memory.look(&now, 0, CardSet::EMPTY, CardSet::EMPTY, shuffles);
+        let seat = memory.seat(&now, 0, &CardSet::EMPTY);
+        [seat.discarded, seat.passed, seat.fresh]
+    };
+    assert_eq!(look(1), [[hidden[0]].into_iter().collect(), [hidden[1], hidden[2]].into_iter().collect(), CardSet::EMPTY]);
+    assert_eq!(look(2), [CardSet::EMPTY; 3]);
+}
+
+#[test]
 fn a_memory_with_packs_for_four_players_is_still_read() {
     let memory = "3,1,2,100,50|1,2|3|4|5|6|7|8|9";
-    assert_eq!(Recall::parse(memory).describe(), memory.to_string() + "|");
+    assert_eq!(Recall::parse(memory).describe(), "3,1,2,100,50,0|1,2|3|4|5|6|7|8|9|");
 }
 
 /// The last greeneries go where the game ends best: nobody can do better by putting one elsewhere.

@@ -668,7 +668,7 @@ function play(number: number) {
   Game.prototype.save = saved;
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
-  game.log = () => {};
+  game.log = (message: string) => message.includes('shuffled') && log.call(game, message); // The bot is told of these
   const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
   if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
     throw new Error('wrong options');

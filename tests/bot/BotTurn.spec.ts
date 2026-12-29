@@ -120,6 +120,16 @@ describe('BotTurn', () => {
     expect(ask()).to.contain('\ndrawn 1\n');
   });
 
+  it('tells how often the discard pile has become the deck', () => {
+    expect(ask()).to.not.contain('shuffled');
+
+    for (const expected of [1, 2]) {
+      game.projectDeck.discard(...game.projectDeck.drawPile.splice(0));
+      game.projectDeck.draw(game);
+      expect(ask()).to.contain('\nshuffled ' + expected + '\n');
+    }
+  });
+
   it('tells people nothing about the corporation that a bot has picked', () => {
     Object.assign(player2, {isBot: true});
     player2.pickedCorporationCard = new Helion();

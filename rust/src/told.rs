@@ -41,6 +41,8 @@ pub struct Told<'a> {
     pub memory: Recall,
     /// Cards that the seat has drawn since then and that were discarded at once.
     opened: CardSet,
+    /// How often the discard pile has become the deck.
+    shuffles: u8,
     steps: Vec<Step<'a>>,
 }
 
@@ -74,6 +76,7 @@ impl<'a> Told<'a> {
             match kind {
                 "memory" => told.memory = Recall::parse(rest),
                 "opened" => told.opened = cards(rest).into_iter().collect(),
+                "shuffled" => told.shuffles = rest.parse().map_err(|_| "shuffled is no number")?,
                 "drawn" => told.steps.push(Step { drawn: cards(rest), ..Step::default() }),
                 "state" => {
                     if told.steps.last().is_none_or(|step| !step.state.is_empty()) {
@@ -111,6 +114,7 @@ impl<'a> Told<'a> {
             banned: cards(banned).into_iter().collect(),
             memory: Recall::default(),
             opened: CardSet::EMPTY,
+            shuffles: 0,
             steps: Vec::new(),
         })
     }
@@ -177,7 +181,7 @@ impl<'a> Told<'a> {
     /// What the seat remembers at this question, to be kept for the next one.
     pub fn look(&self, game: &Game) -> Recall {
         let mut memory = self.memory.clone();
-        memory.look(game, self.seat, waiting_cards(game, self.seat), self.opened);
+        memory.look(game, self.seat, waiting_cards(game, self.seat), self.opened, self.shuffles);
         memory
     }
 

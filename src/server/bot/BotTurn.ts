@@ -5,6 +5,9 @@ import {SelectCard} from '@/server/inputs/SelectCard';
 import {Phase} from '@/common/Phase';
 import {BotWords} from './BotWords';
 
+/** What the log tells everybody when the project deck has run out, see `Deck`. */
+const SHUFFLED = 'The project discard pile has been shuffled to form a new deck.';
+
 /** The piles and the own cards when a question was asked. */
 type Cards = {
   drawPile: ReadonlyArray<IProjectCard>,
@@ -53,12 +56,14 @@ export class BotTurn {
     // The same question again, maybe after an answer of somebody else
     this.steps = BotWords.isWhole(question) ? [] : this.steps.filter((step) => step.answer !== undefined);
     const before = this.steps[this.steps.length - 1];
+    const shuffles = this.player.game.gameLog.filter((entry) => entry?.message === SHUFFLED).length;
     const drawn = before === undefined ? [] : ['drawn ' + this.words.ids(this.drawn(before, cards))];
     this.steps.push({cards, isOwnTurn: this.isOwnTurn(), question, lines: [...drawn, 'state ' + this.words.state(this.player), 'ask ' + question]});
     return [
       'setup ' + this.words.setup(this.player),
       ...this.player.botMemory === undefined ? [] : ['memory ' + this.player.botMemory],
       ...this.opened.length === 0 ? [] : ['opened ' + this.words.ids(this.opened)],
+      ...shuffles === 0 ? [] : ['shuffled ' + shuffles],
       ...this.steps.flatMap(({lines, answer}) => answer === undefined ? lines : [...lines, 'answer ' + answer]),
     ].join('\n');
   }
