@@ -1,7 +1,7 @@
 import {paths} from '@/common/app/paths';
 import {MoveAnalysisReply, MoveAnalysisRequest, OpenedAnalysis, WholeGameReply, WholeGameRequest} from '@/common/bot/MoveAnalysis';
 import {Color} from '@/common/Color';
-import {PlayerViewModel} from '@/common/models/PlayerModel';
+import {PlayerViewModel, ViewModel} from '@/common/models/PlayerModel';
 import {MoveMarkRequest} from '@/common/replay/MoveMark';
 import {ReplayMovesModel, ReplayViewAs, ReplayViewModel, RewindCards, RewindClocks} from '@/common/replay/ReplayModel';
 import {RewindVotePoll} from '@/common/rewind/RewindVoteModel';
@@ -152,6 +152,11 @@ async function postAnalysis<T>(id: ParticipantId, body: MoveAnalysisRequest | Wh
 export type VoteBody =
   | {action: 'request', saveId: number, cards: RewindCards}
   | {action: 'yes' | 'no' | 'cancel', voteId: number};
+
+/** Whether the players of this game vote on a rewind, which takes at least two people. Nobody has to ask a bot. */
+export function isRewindPutToVote({game, players}: ViewModel): boolean {
+  return game.mode === 'multiplayer' && game.gameOptions.undoOption && players.length - (game.gameOptions.bots ?? 0) > 1;
+}
 
 /** The open rewind vote of the table, if any, and whether this player may still ask for one. `password` is the seat's, as `passwordParam` makes it. */
 export async function fetchVote(id: PlayerId, password: string): Promise<RewindVotePoll> {

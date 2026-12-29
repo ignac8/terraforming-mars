@@ -33,7 +33,7 @@ const UNLOADABLE = 'That moment can\'t be restored with this version of the game
 const PICK_EARLIER = 'Pick an earlier move.';
 const GAME_REWOUND = 'This game was rewound. Refresh this page.';
 
-/** Who rewinds: the player of a solo game, the judge, or the player whose request a vote accepted. */
+/** Who rewinds: the only person in the game, the judge, or the player whose request a vote accepted. */
 export type RewindActor = {kind: 'player', player: IPlayer} | {kind: 'judge'} | {kind: 'vote', requester: IPlayer};
 
 export type RewindOptions = {
@@ -55,7 +55,7 @@ export function rewindTable(game: IGame, saveId: number, options: RewindOptions,
   return withTableLock(game.id, () => rewind(game, saveId, options, by));
 }
 
-/** The rewind of a solo or MarsBot game by its player, who keeps the time already spent. */
+/** The rewind of a game by the only person in it, who keeps the time already spent. */
 export async function rewindGame(game: IGame, player: IPlayer, saveId: number, cards: RewindCards): Promise<IGame> {
   if (!canRewind(game, player.id)) {
     throw RouteError.forbidden();

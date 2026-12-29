@@ -123,9 +123,6 @@ export class VoteService {
     this.arm(game);
     console.log(`rewind vote ${vote.id} of ${game.id} opened by ${player.id} for save ${saveId}`);
     const asked = vote.yes.length;
-    if (everyoneAgreed(vote, game)) {
-      return this.pass(game, vote, player);
-    }
     if (!await this.write(game)) {
       // Only a vote still as it was opened is taken back. Later changes to it are being written.
       if (game.rewindVote === vote && vote.status === 'open' && vote.yes.length === asked) {
