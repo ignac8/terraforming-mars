@@ -545,11 +545,16 @@ impl Game {
 
     fn fill_deck(&mut self) {
         if self.deck_start == self.deck_end && self.discards_count > 0 {
-            let count = self.discards_count as usize;
-            self.deck[..count].copy_from_slice(&self.discards[..count]);
+            // When a turn is told again, a card that was discarded and came back can be in a hand already, see `Told::stack`
+            let held: CardSet = self.seats().flat_map(|p| self.cards(Zone::Hand, p)).collect();
+            let mut count = 0;
+            for &card in self.discards[..self.discards_count as usize].iter().filter(|&&card| !held.has(card)) {
+                self.deck[count] = card;
+                count += 1;
+            }
             self.rng.shuffle(&mut self.deck[..count]);
             self.deck_start = 0;
-            self.deck_end = self.discards_count;
+            self.deck_end = count as u8;
             self.discards_count = 0;
         }
     }

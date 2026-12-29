@@ -3,8 +3,8 @@
 //! Only cards that were in front of the player go in: the own ones, those of a pack or to choose from, and those that the player drew openly.
 //! `Seat` in `ahead/` is what thinking needs of it.
 
-use crate::ahead::Seat;
 use crate::ahead::seat::{is_draft, minus, plus};
+use crate::ahead::{Seat, Taken};
 use crate::data::PROJECTS;
 use crate::def::*;
 use crate::state::*;
@@ -28,6 +28,21 @@ pub struct Recall {
     passed: CardSet,
     fresh: CardSet,
     packs: [CardSet; PLAYERS],
+    /// What others took in drafts. How many of the cards they bought comes with `Heard`.
+    taken: Vec<Taken>,
+    /// What the other of two players has taken in the draft that goes on.
+    picks: CardSet,
+    /// `Heard::thrown` then.
+    thrown: [u8; PLAYERS],
+}
+
+/// What everybody at the table hears of the cards of others, for each player.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Heard {
+    /// Cards bought after the draft of this generation, if that is over.
+    pub bought: [Option<u8>; PLAYERS],
+    /// Cards discarded from the hand in this game.
+    pub thrown: [u8; PLAYERS],
 }
 
 impl Recall {
@@ -35,9 +50,10 @@ impl Recall {
     pub fn parse(text: &str) -> Recall {
         let cards = |text: &str| numbers::<u8>(text).into_iter().filter(|&id| (id as usize) < PROJECTS).map(Card).collect::<CardSet>();
         let parts: Vec<&str> = text.split('|').collect();
-        let &[times, own, discarded, passed, fresh, ref packs @ ..] = &parts[..] else { return Recall::default() };
+        let &[times, own, discarded, passed, fresh, ref others @ ..] = &parts[..] else { return Recall::default() };
         // Those of older saves don't count the shuffles
         let &[generation, iteration, round, deck, discards, ref shuffles @ ..] = &numbers::<u8>(times)[..] else { return Recall::default() };
+        let thrown: Vec<u8> = others.get(PLAYERS + 1).map_or(Vec::new(), |thrown| numbers(thrown));
         Recall {
             generation,
             iteration,
@@ -49,19 +65,28 @@ impl Recall {
             discarded: cards(discarded),
             passed: cards(passed),
             fresh: cards(fresh),
-            packs: std::array::from_fn(|p| packs.get(p).map_or(CardSet::EMPTY, |pack| cards(pack))),
+            packs: std::array::from_fn(|p| others.get(p).map_or(CardSet::EMPTY, |pack| cards(pack))),
+            picks: others.get(PLAYERS).map_or(CardSet::EMPTY, |picks| cards(picks)),
+            thrown: std::array::from_fn(|p| thrown.get(p).copied().unwrap_or(0)),
+            taken: others.iter().skip(PLAYERS + 2).filter_map(|text| Taken::parse(text)).collect(),
         }
     }
 
     pub fn describe(&self) -> String {
         let times = join([self.generation, self.iteration, self.round, self.deck, self.discards, self.shuffles], ",");
-        let sets = [self.own, self.discarded, self.passed, self.fresh].into_iter().chain(self.packs);
-        std::iter::once(times).chain(sets.map(|cards| ids(cards.iter()))).collect::<Vec<_>>().join("|")
+        let sets = [self.own, self.discarded, self.passed, self.fresh].into_iter().chain(self.packs).chain([self.picks]);
+        let thrown = join(self.thrown, ",");
+        std::iter::once(times)
+            .chain(sets.map(|cards| ids(cards.iter())))
+            .chain([thrown])
+            .chain(self.taken.iter().map(Taken::describe))
+            .collect::<Vec<_>>()
+            .join("|")
     }
 
     /// Looks at the table when `p` is asked something. `waiting`: cards to choose or to pay for. `opened`: cards that the player has drawn
     /// since the last question and that went to the discard pile. `shuffles`: how often the discard pile has become the deck in this game.
-    pub fn look(&mut self, g: &Game, p: P, waiting: CardSet, opened: CardSet, shuffles: u8) {
+    pub fn look(&mut self, g: &Game, p: P, waiting: CardSet, opened: CardSet, shuffles: u8, heard: &Heard) {
         let cards = |zone: Zone| g.cards(zone, p).collect::<CardSet>();
         let (drafted, pack) = (cards(Zone::Drafted), cards(Zone::Pack));
         let own = plus(plus(cards(Zone::Hand), drafted), waiting);
@@ -70,15 +95,36 @@ impl Recall {
 
         let table = plus(plus(own, pack), played);
         let gone = minus(plus(self.own, opened), table);
+        let is_back = minus(self.discarded, table) != self.discarded;
+        let shuffled = shuffles != self.shuffles || deck > self.deck || discards < self.discards || is_back;
+        if shuffled {
+            // The discarded cards were shuffled. From now on these cards can be anywhere.
+            (self.discarded, self.passed) = (CardSet::EMPTY, CardSet::EMPTY);
+        } else {
+            self.discarded = plus(self.discarded, gone);
+        }
 
         let (iteration, round) = if is_draft(g.phase) { (g.initial_draft, g.draft_round) } else { (0, 0) };
+        if self.round > 0 && (self.generation, self.iteration) != (g.generation, iteration) {
+            self.draft_ends(g, p, iteration, plus(table, self.discarded), waiting.len().max(drafted.len()) as u8);
+        }
         if (self.generation, self.iteration) != (g.generation, iteration) || round == 0 {
             self.passed = plus(self.passed, self.fresh);
             (self.fresh, self.packs) = (CardSet::EMPTY, [CardSet::EMPTY; PLAYERS]);
+            if shuffled {
+                self.passed = CardSet::EMPTY;
+            }
         } else if round == self.round + 1 {
             self.packs[p] = minus(self.packs[p], drafted);
             let packs = &mut self.packs[..g.count()];
-            if g.passes_up() { packs.rotate_right(1) } else { packs.rotate_left(1) }
+            if g.passes_up() {
+                packs.rotate_right(1)
+            } else {
+                packs.rotate_left(1)
+            }
+            if g.count() == 2 {
+                self.picks = plus(self.picks, minus(self.packs[p], pack));
+            }
         } else if round != self.round {
             self.packs = [CardSet::EMPTY; PLAYERS];
         }
@@ -87,24 +133,51 @@ impl Recall {
             self.fresh = plus(self.fresh, pack);
         }
 
-        let is_back = minus(self.discarded, table) != self.discarded;
-        if shuffles != self.shuffles || deck > self.deck || discards < self.discards || is_back {
-            // The discarded cards were shuffled. From now on these cards can be anywhere.
-            (self.discarded, self.passed) = (CardSet::EMPTY, CardSet::EMPTY);
-        } else {
-            self.discarded = plus(self.discarded, gone);
-        }
-
         let seen = plus(own, played);
         self.discarded = minus(self.discarded, plus(seen, pack));
         self.passed = minus(self.passed, plus(plus(seen, pack), self.discarded));
         self.fresh = minus(self.fresh, seen);
+        let open = plus(plus(seen, pack), self.discarded);
+        for taken in &mut self.taken {
+            if let Some(count) = heard.bought[taken.by] {
+                taken.bought(count);
+            }
+            if heard.thrown[taken.by] > self.thrown[taken.by] {
+                taken.lost();
+            }
+            taken.saw(open, g.players[taken.by].played);
+        }
+        // After a shuffle the cards that were thrown away can be anywhere. Without word of a purchase nothing is known
+        let is_choosing = g.phase == Phase::Research;
+        self.taken.retain(|taken| !taken.cards.is_empty() && taken.held.map_or(is_choosing, |held| held > 0 || !shuffled));
+        self.thrown = heard.thrown;
         (self.generation, self.iteration, self.round) = (g.generation, iteration, round);
         (self.deck, self.discards, self.shuffles, self.own) = (deck, discards, shuffles, own);
     }
 
+    /// A draft is over that went on when the player was asked last. `known`: cards that lie open or that the player has. `count`: how many each has taken.
+    fn draft_ends(&mut self, g: &Game, p: P, iteration: u8, known: CardSet, count: u8) {
+        // The last card of a pack goes to the next player without a choice
+        let last = minus(self.packs[p], known);
+        if g.count() == 2 {
+            self.picks = plus(self.picks, minus(self.fresh, known));
+        }
+        // The first cards can come in two drafts that are bought together
+        if iteration > 0 {
+            return;
+        }
+        if g.count() == 2 {
+            self.taken.push(Taken::new(g.after(p), std::mem::take(&mut self.picks), count));
+        } else if last.len() == 1 {
+            let mut draft = *g;
+            draft.phase = if self.generation == 1 { Phase::InitialDrafting } else { Phase::Drafting };
+            (draft.generation, draft.initial_draft) = (self.generation, self.iteration);
+            self.taken.push(Taken::new(if draft.passes_up() { g.after(p) } else { g.before(p) }, last, count));
+        }
+    }
+
     /// The memory for thinking ahead.
     pub fn seat(&self, g: &Game, p: P, banned: &CardSet) -> Seat {
-        Seat { discarded: self.discarded, passed: self.passed, fresh: self.fresh, packs: self.packs, ..Seat::new(g, p, banned) }
+        Seat { discarded: self.discarded, passed: self.passed, fresh: self.fresh, packs: self.packs, taken: self.taken.clone(), ..Seat::new(g, p, banned) }
     }
 }

@@ -99,6 +99,13 @@ pub struct Weights {
     pub stored_goal: f64,
     /// How much steel, titanium, energy and heat that come or go now count for awards.
     pub stock_goal: f64,
+    /// Above 0: the deed that reaches a milestone goes first if another player may claim it before the next turn. 1: only for the last step, and if
+    /// that player has reached it. 2: also for deeds of several steps, and if that player could do the same with what lies open.
+    pub finish: f64,
+    /// What a card with points that grow gets from animals and microbes that cards in the hand can add to it, as a part of their worth.
+    pub grow_fed: f64,
+    /// How much the fraction of a point counts that such a card loses at the end on average.
+    pub grow_whole: f64,
     /// What cards in play pay for the own cities and greeneries.
     pub tile_pays: f64,
     // Actions of cards
@@ -308,6 +315,9 @@ const MIND: Mind = Mind {
         project_goals: 1.09919,
         stored_goal: 1.03407,
         stock_goal: 0.84711,
+        finish: 0.0,
+        grow_fed: 0.0,
+        grow_whole: 0.0,
         tile_pays: 1.54475,
         action_use: 0.46781,
         draw_use: 0.66653,
@@ -642,6 +652,9 @@ const DUEL: Weights = Weights {
     project_goals: 1.02208,
     stored_goal: 1.0073,
     stock_goal: 0.94984,
+    finish: 0.0,
+    grow_fed: 0.0,
+    grow_whole: 0.0,
     tile_pays: 1.30119,
     action_use: 0.40973,
     draw_use: 0.80901,
@@ -734,6 +747,9 @@ const DUEL_CHANGED: Weights = Weights {
     project_goals: 1.01037,
     stored_goal: 1.03655,
     stock_goal: 1.03954,
+    finish: 0.0,
+    grow_fed: 0.0,
+    grow_whole: 0.0,
     tile_pays: 1.34409,
     action_use: 0.52328,
     draw_use: 0.75347,
@@ -826,6 +842,9 @@ const FOUR: Weights = Weights {
     project_goals: 0.98795,
     stored_goal: 1.01201,
     stock_goal: 0.79687,
+    finish: 0.0,
+    grow_fed: 0.0,
+    grow_whole: 0.0,
     tile_pays: 1.59101,
     action_use: 0.44329,
     draw_use: 0.59159,

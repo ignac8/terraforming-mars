@@ -8,9 +8,9 @@ use super::math::exp;
 use super::touch::{self, Touch};
 use super::view::{TileKind, View};
 use super::worth::SPECIAL;
-use crate::data::{PROJECTS, TAGS_IN_GAME};
+use crate::data::{PROJECTS, STANDARD_PROJECTS, TAGS_IN_GAME};
 use crate::def::*;
-use crate::rules::{GOALS, around};
+use crate::rules::{GOALS, MAX_OXYGEN, MAX_TEMPERATURE, around};
 use crate::state::*;
 
 /// All that goals count of one player.
@@ -163,6 +163,64 @@ impl Goals {
             }
         }
         goals
+    }
+
+    /// The free milestones, as bits, that the player is one step away from and that another who still plays has reached. With one place left any free milestone of another counts.
+    pub fn in_danger(&self, g: &Game, p: P) -> u8 {
+        let is_short = |i: usize| self.list[i].as_ref().is_some_and(|goal| goal.before == needed(g.board().milestones[i]) - 1);
+        let short = (0..5).filter(|&i| is_short(i)).fold(0u8, |sum, i| sum | 1 << i);
+        if short == 0 {
+            return 0;
+        }
+        let others = || g.others(p).filter(|&other| g.passed >> other & 1 == 0);
+        let is_reached = |i: usize| !g.is_claimed(i as u8) && others().any(|other| g.reaches(other, g.board().milestones[i]));
+        let reached = (0..5).filter(|&i| is_reached(i)).fold(0u8, |sum, i| sum | 1 << i);
+        if g.milestones_count + 1 == GOALS && reached != 0 { short } else { short & reached }
+    }
+
+    /// The free milestones, as bits, that the player hasn't reached and that another who still plays may claim in the next turn. That one has reached it, or with one place left any
+    /// free one, or could reach one then and claim it with what lies open on the table.
+    pub fn in_open_danger(&self, g: &Game, p: P) -> u8 {
+        let milestones = g.board().milestones;
+        let free = |i: &usize| !g.is_claimed(*i as u8);
+        let missing = (0..5).filter(free).filter(|&i| !g.reaches(p, milestones[i])).fold(0u8, |sum, i| sum | 1 << i);
+        if missing == 0 {
+            return 0;
+        }
+        let others = || g.others(p).filter(|&other| g.passed >> other & 1 == 0);
+        let reached = (0..5).filter(free).filter(|&i| others().any(|other| g.reaches(other, milestones[i]))).fold(0u8, |sum, i| sum | 1 << i);
+        if g.milestones_count + 1 < GOALS {
+            return missing & reached;
+        }
+        if reached != 0 || others().any(|other| self.can_finish(g, other)) { missing } else { 0 }
+    }
+
+    /// Whether the player is one step away from a free milestone and can take that step and pay for the claim without a card from the hand.
+    fn can_finish(&self, g: &Game, p: P) -> bool {
+        let (me, facts) = (&g.players[p], Facts::new(g, p));
+        let money = me.stock[MONEY] + if me.heat_is_money { me.stock[HEAT] } else { 0 } - g.milestone_cost(p);
+        if money < 0 {
+            return false;
+        }
+        let pays = |wanted: Project| STANDARD_PROJECTS.iter().any(|&(project, printed)| project == wanted && g.project_cost(p, project, printed) <= money);
+        let greenery = || me.stock[PLANTS] >= me.greenery_cost as i16 || pays(Project::Greenery);
+        (0..5).filter(|&i| !g.is_claimed(i)).map(|i| g.board().milestones[i as usize]).any(|milestone| {
+            self.score(g, What::Milestone(milestone), &facts) == needed(milestone) - 1
+                && match milestone {
+                    Milestone::Mayor => pays(Project::City),
+                    Milestone::Gardener => greenery(),
+                    Milestone::PolarExplorer => greenery() || pays(Project::City),
+                    Milestone::Terraformer => {
+                        g.temperature < MAX_TEMPERATURE && (me.stock[HEAT] >= 8 || pays(Project::Asteroid))
+                            || g.oxygen < MAX_OXYGEN && greenery()
+                            || g.can_add_ocean() && pays(Project::Aquifer)
+                    }
+                    Milestone::Energizer => pays(Project::PowerPlant),
+                    Milestone::Generalist => me.production[ENERGY] <= 0 && pays(Project::PowerPlant),
+                    Milestone::Specialist => me.production[ENERGY] == needed(milestone) - 1 && pays(Project::PowerPlant),
+                    _ => false,
+                }
+        })
     }
 
     fn score(&self, g: &Game, what: What, facts: &Facts) -> i16 {
