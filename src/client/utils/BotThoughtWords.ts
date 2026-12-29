@@ -75,6 +75,8 @@ export type ThoughtRow = {move: string, win?: string, points?: string, place?: s
 export class BotThoughtWords {
   private readonly numbers: Intl.NumberFormat;
   private readonly changes: Intl.NumberFormat;
+  /** For means over many moves, which are small. */
+  private readonly means: Intl.NumberFormat;
 
   /**
    * `view`: the replayed game, for the names of players and spaces.
@@ -84,6 +86,7 @@ export class BotThoughtWords {
     const locale = gameLocaleToIntlLocale(getPreferences().lang || 'en');
     this.numbers = new Intl.NumberFormat(locale, {maximumFractionDigits: 1});
     this.changes = new Intl.NumberFormat(locale, {maximumFractionDigits: 1, signDisplay: 'exceptZero'});
+    this.means = new Intl.NumberFormat(locale, {maximumFractionDigits: 2, signDisplay: 'exceptZero'});
   }
 
   /** How much the bot has tried and why it stopped. */
@@ -169,7 +172,7 @@ export class BotThoughtWords {
 
   /** The mean value of the moves of a game, and how many of them have none. */
   public average({average, unread}: WholeGameSummary): string {
-    const text = say('On average per move compared with the computer player: ${0} points.', [this.changes.format(average.points)]);
+    const text = say('On average per move compared with the computer player: ${0} points.', [this.means.format(average.points)]);
     return unread === 0 ? text : text + ' ' + say('Moves that it cannot judge: ${0}.', [String(unread)]);
   }
 

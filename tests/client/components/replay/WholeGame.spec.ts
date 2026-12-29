@@ -51,7 +51,7 @@ describe('WholeGame', () => {
     const analyses = new MoveAnalyses('p-viewer');
     const wrapper = mountWhole(undefined, analyses);
     await press(wrapper);
-    expect(wrapper.text()).includes('Looked at 4 of 9 moves.').and.includes('On average per move compared with the computer player: -0.4 points.');
+    expect(wrapper.text()).includes('Looked at 4 of 9 moves.').and.includes('On average per move compared with the computer player: -0.44 points.');
     expect(wrapper.findAll('.whole-game-grades li').map((li) => li.text())).deep.eq([
       '++ Better than the computer player: 1', '+ Best move: 2', '= Good move: 3', '− Inaccuracy: 4', '−− Mistake: 5', '−−− Blunder: 6',
     ]);

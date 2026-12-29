@@ -19,6 +19,7 @@ import {clearReplayCache} from '@/server/replay/ReplayService';
 import {loadSandboxGame} from '@/server/replay/sandbox';
 import {stateHash} from '@/server/rewind/stateHash';
 import {BotMove} from '@/common/bot/BotThought';
+import {MoveGrader} from '@/common/bot/MoveGrader';
 import {MoveAnalysis, MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
@@ -213,11 +214,11 @@ describe('MoveAnalyzer', () => {
   });
 
   for (const run of [
-    {what: 'the same move', choice: 'played', again: {first: 'pass', ahead: 0.2, error: 0.01}, expected: ['same', 0, 1]},
-    {what: 'another one that is clearly better', choice: 'pass', again: {first: 'pass', ahead: 0.05, error: 0.01}, expected: ['better', 1, 2]},
-    {what: 'another one that could be better by luck', choice: 'pass', again: {first: 'pass', ahead: 0.05, error: 0.02}, expected: ['equal', 1, 2]},
-    {what: 'another one that is hardly better', choice: 'pass', again: {first: 'pass', ahead: 0.009, error: 0.001}, expected: ['equal', 1, 2]},
-    {what: 'another one that is worse when it is measured again', choice: 'pass', again: {first: 'played', ahead: 0.2, error: 0.01}, expected: ['equal', 0, 2]},
+    {what: 'the same move', choice: 'played', again: {first: 'pass', ahead: 0.2, error: 0.01}, expected: ['same', 0, 1, 'best']},
+    {what: 'another one that is clearly better', choice: 'pass', again: {first: 'pass', ahead: 0.05, error: 0.01}, expected: ['better', 1, 2, 'mistake']},
+    {what: 'another one that could be better by luck', choice: 'pass', again: {first: 'pass', ahead: 0.05, error: 0.02}, expected: ['equal', 1, 2, 'good']},
+    {what: 'another one that is hardly better', choice: 'pass', again: {first: 'pass', ahead: 0.009, error: 0.001}, expected: ['equal', 1, 2, 'good']},
+    {what: 'another one that is worse when it is measured again', choice: 'pass', again: {first: 'played', ahead: 0.2, error: 0.01}, expected: ['equal', 0, 2, 'beats']},
   ] as const) {
     it('tells about ' + run.what, async () => {
       const bot = new FakeBot(quick, run.choice, run.again);
@@ -226,7 +227,7 @@ describe('MoveAnalyzer', () => {
         throw new Error(reply.status);
       }
       const [{verdict, played, thought}] = reply.analyses;
-      expect([verdict, played, bot.thoughts.length]).deep.eq(run.expected);
+      expect([verdict, played, bot.thoughts.length, MoveGrader.grade(reply.analyses[0], game.players.length)]).deep.eq(run.expected);
       expect(thought.moves[1 - played].kind).eq('pass');
       expect(thought.moves[played].kind).not.eq('pass');
     });
@@ -347,7 +348,7 @@ describe('MoveAnalyzer', () => {
         throw new Error(ended.status);
       }
       expect(ended.summary).deep.include({moves: own().size, seen: own().size});
-      expect(ended.summary.grades.blunder).is.greaterThan(0);
+      expect(ended.summary.grades.mistake).is.greaterThan(0);
       expect(ended.summary.marked.map(({saveId}) => saveId)).deep.eq([...own()].filter((id) => ended.summary.marked.some(({saveId}) => saveId === id)));
       expect(ended.summary.marked).has.length(ended.summary.seen - ended.summary.unread);
 
@@ -460,7 +461,7 @@ describe('MoveAnalyzer', () => {
       wholeGame.add(7, [measured('better', space('31'), 19, 1, 'Where?')]);
       const {differences, grades, marked} = wholeGame.summary();
       expect(differences.map(({saveId, clearest, more}) => [saveId, clearest, more])).deep.eq([[6, 0, 0], [7, 0, 0], [2, 1, 1], [5, 0, 0], [4, 0, 0]]);
-      expect(grades).deep.eq({beats: 0, best: 0, good: 2, inaccuracy: 0, mistake: 1, blunder: 5});
+      expect(grades).deep.eq({beats: 0, best: 0, good: 2, inaccuracy: 0, mistake: 4, blunder: 2});
       expect(marked.find(({saveId}) => saveId === 2)).deep.eq({saveId: 2, grade: 'mistake'});
     });
 
