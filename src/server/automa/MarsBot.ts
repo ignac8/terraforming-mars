@@ -13,6 +13,7 @@ import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {LogHelper} from '@/server/LogHelper';
 import {IAward} from '@/server/awards/IAward';
+import {IMilestone} from '@/server/milestones/IMilestone';
 import {Space} from '@/server/boards/Space';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {cardsFromJSON} from '@/server/createCard';
@@ -23,8 +24,11 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
+import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotProduction} from '@/server/automa/MarsBotProduction';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
+import {MarsBotStock} from '@/server/automa/MarsBotStock';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -75,6 +79,13 @@ export class MarsBot implements IMarsBot {
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
+  /**
+   * The corporation MarsBot will play, known to the player from the start of the initial draft.
+   *
+   * It only sets the draft priority: its effects start when it becomes `corp`. Undefined without an initial
+   * draft, and once `corp` is set.
+   */
+  public revealedCorp: MarsBotCorp | undefined = undefined;
   /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
   public triggeredCubePositions: Set<string> = new Set();
 
@@ -92,6 +103,9 @@ export class MarsBot implements IMarsBot {
     this.humanPlayer = game.players[0];
     this.marsBotBoard = new MarsBotBoard(boardData);
     this.actionDeck = new MarsBotActionDeck(this);
+    // Cards that remove, steal or decrease then work on MarsBot's M€ and tracks.
+    this.player.setStock(new MarsBotStock(this));
+    this.player.setProduction(new MarsBotProduction(this));
   }
 
   public get difficulty(): Difficulty {
@@ -392,6 +406,11 @@ export class MarsBot implements IMarsBot {
     this.actionDeck.maybeDiscardProjectCardWithFewestTags();
   }
 
+  /** Checks whether MarsBot can claim `milestone`. */
+  public canClaimMilestone(milestone: IMilestone): boolean {
+    return this.milestoneAwardEval.canClaimMilestone(milestone);
+  }
+
   public maybeClaimMilestone(): boolean {
     return this.milestoneAwardEval.maybeClaimMilestone();
   }
@@ -561,8 +580,21 @@ export class MarsBot implements IMarsBot {
   /** Sets MarsBot's corporation and runs its setup. */
   public setCorpAndSetup(corp: MarsBotCorp): void {
     this.corp = corp;
-    this.game.log('${0} selects corporation: ${1}', (b) => b.player(this.player).cardName(corp.name));
+    if (this.revealedCorp === undefined) {
+      this.logCorp(corp);
+    }
     MarsBotCorpResolver.setupCorp(corp, this);
+    this.revealedCorp = undefined;
+  }
+
+  /** Shows the player the corporation MarsBot will play, without setting it up. */
+  public revealCorp(corp: MarsBotCorp): void {
+    this.revealedCorp = corp;
+    this.logCorp(corp);
+  }
+
+  private logCorp(corp: MarsBotCorp): void {
+    this.game.log('${0} selects corporation: ${1}', (b) => b.player(this.player).cardName(corp.name));
   }
 
   public getCorpState(key: string): number {
@@ -574,7 +606,7 @@ export class MarsBot implements IMarsBot {
   }
 
   public toModel(): MarsBotModel {
-    return {
+    const model: MarsBotModel = {
       difficulty: this.difficulty,
       tracks: this.marsBotBoard.tracks.map((track) => ({
         tags: track.definition.tags,
@@ -586,6 +618,22 @@ export class MarsBot implements IMarsBot {
       instantWin: this.isInstantWin(),
       mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
     };
+    this.addCorpToModel(model);
+    return model;
+  }
+
+  /** Adds MarsBot's corporation to `model`, its cubes next to any already on the tracks. */
+  private addCorpToModel(model: MarsBotModel): void {
+    const corp = this.corp ?? this.revealedCorp;
+    if (corp === undefined) {
+      return;
+    }
+    model.corpName = corp.name;
+    model.corpDescription = corp.description;
+    // The cubes of a revealed corporation aren't on the tracks yet.
+    if (this.corp !== undefined) {
+      model.trackCubes = [...(model.trackCubes ?? []), ...MarsBotCorpTrackCubes.onBoard(this.corp, this.marsBotBoard)];
+    }
   }
 
   public serialize(): SerializedMarsBot {
@@ -612,6 +660,7 @@ export class MarsBot implements IMarsBot {
       draftHand: this.player.draftHand.map(toName),
       draftedCards: this.player.draftedCards.map(toName),
       beforeActionPhasePending: this.beforeActionPhasePending,
+      revealedCorpId: this.revealedCorp?.name,
     };
   }
 
@@ -645,6 +694,7 @@ export class MarsBot implements IMarsBot {
     marsBot.player.draftHand = cardsFromJSON(d.draftHand);
     marsBot.player.draftedCards = cardsFromJSON(d.draftedCards);
     marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
+    marsBot.revealedCorp = d.revealedCorpId === undefined ? undefined : MarsBotCorps.get(d.revealedCorpId);
     return marsBot;
   }
 }

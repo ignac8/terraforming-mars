@@ -37,4 +37,6 @@ export type SerializedMarsBot = {
   /** The cards MarsBot has drafted so far. Empty once its action deck is built from them. */
   draftedCards: Array<CardName>;
   beforeActionPhasePending: boolean;
+  /** The corporation MarsBot will play, during the initial draft and until the player has played theirs. */
+  revealedCorpId: CardName | undefined;
 };

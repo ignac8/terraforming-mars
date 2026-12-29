@@ -1,6 +1,8 @@
 import {CardName} from '@/common/cards/CardName';
 import {Expansions} from '@/common/cards/GameModule';
 import {Random} from '@/common/utils/Random';
+import {OneOrArray} from '@/common/utils/types';
+import {asArray} from '@/common/utils/utils';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
 import {AutomaCorpManifest, AutomaManifest} from '@/server/automa/corps/AutomaManifest';
 import {AUTOMA_BASE_MANIFEST} from '@/server/automa/corps/AutomaBaseManifest';
@@ -31,11 +33,12 @@ export class MarsBotCorps {
   /**
    * Chooses MarsBot's corporation at random.
    *
-   * Leaves out `humanCorp`, the one the player has, and those marked with expansions when none of them is in play.
+   * Leaves out `humanCorps`, the ones the player has or was dealt, and those marked with expansions when none of them is in play.
    */
-  public static choose(humanCorp: CardName, expansions: Readonly<Expansions>, random: Random): MarsBotCorp {
+  public static choose(humanCorps: OneOrArray<CardName>, expansions: Readonly<Expansions>, random: Random): MarsBotCorp {
+    const excluded = asArray(humanCorps);
     const eligible = Object.values(MarsBotCorps.ALL).filter((corp) => {
-      return corp.name !== humanCorp &&
+      return !excluded.includes(corp.name) &&
         (corp.requiredExpansions === undefined || corp.requiredExpansions.some((expansion) => expansions[expansion]));
     });
     return eligible[random.nextInt(eligible.length)];

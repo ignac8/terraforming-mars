@@ -43,4 +43,21 @@ describe('MarsBotCorps', () => {
       expect(choices(CardName.HELION, run.expansions).filter((name) => !always.includes(name))).to.have.members(run.expected);
     });
   }
+
+  it('never chooses a corporation the player was dealt', () => {
+    let count = 1;
+    const dealt = [CardName.CREDICOR, CardName.HELION];
+    const choose = (index: number) => MarsBotCorps.choose(dealt, DEFAULT_GAME_OPTIONS.expansions, {
+      next: () => 0,
+      nextInt: (max) => {
+        count = max;
+        return index;
+      },
+    });
+    choose(0);
+
+    const offered = range(count).map((index) => choose(index).name);
+
+    expect(offered.filter((name) => dealt.includes(name))).is.empty;
+  });
 });
