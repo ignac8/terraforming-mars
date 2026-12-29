@@ -36,8 +36,16 @@ const PROMO_GAMES = {
   only: 'promo',
 };
 
+/** The same for the expansion Colonies. */
+const COLONIES_GAMES = {
+  numbers: [2000, 2019, 2027, 2047, 2052, 2053, 2066, 2110, 2114, 2117],
+  bots: 0.3,
+  colonies: true,
+  only: 'colonies',
+};
+
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: 'e494cb8e0b61d8887a55beee3d834c757ad8a46539fcecd581eecaa8bd9afae8'};
+const KNOWN = {bot: 2, hash: '3736ec458b85cbf1e1d9d1f59de348e0cc0a0195eecd2d718076874edbe67b67'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {
@@ -57,6 +65,10 @@ describe('RustRules', () => {
 
   it('games with promo cards go on in Rust as they do here', async () => {
     await run('record.ts', JSON.stringify(PROMO_GAMES));
+  }).timeout(180_000);
+
+  it('games with colonies go on in Rust as they do here', async () => {
+    await run('record.ts', JSON.stringify(COLONIES_GAMES));
   }).timeout(180_000);
 
   it('tells what to do about a difference', async () => {

@@ -560,7 +560,7 @@ fn expected() -> Vec<String> {
     }
     // Nobody can claim these without Colonies or Venus
     let can_be = |milestone: &Milestone| match milestone {
-        Milestone::Pioneer => HAS_COLONIES,
+        Milestone::Pioneer => HAS_EXPANSIONS,
         Milestone::Planetologist => false,
         _ => true,
     };
@@ -582,7 +582,7 @@ fn expected() -> Vec<String> {
     all.push("flow: a draft with fewer cards".into());
     all.push("flow: no cards for a draft".into());
     all.push("flow: a player waits until another has placed the first tiles".into());
-    if HAS_COLONIES {
+    if HAS_EXPANSIONS {
         for tile in &COLONIES {
             all.push(format!("trade: {}", tile.name));
             all.extend((1..=Printed::MOST).map(|place| format!("colony {place} on {}", tile.name)));

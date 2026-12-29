@@ -12,6 +12,7 @@ use crate::state::*;
 
 mod actions;
 mod attacks;
+mod colonies;
 pub(crate) mod promo;
 mod tags;
 mod tiles;
@@ -165,7 +166,9 @@ struct Tables {
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     let mut codes = [Code::NONE; NUMBERS];
     let mut written = CardSet::EMPTY;
-    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS].into_iter().chain(promo::CARDS).flatten().copied() {
+    for (card, code) in
+        [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS, colonies::CARDS].into_iter().chain(promo::CARDS).flatten().copied()
+    {
         if card.0 as usize >= NUMBERS {
             continue;
         }

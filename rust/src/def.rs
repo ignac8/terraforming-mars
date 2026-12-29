@@ -151,6 +151,7 @@ pub enum Store {
     Disease,
     Graphene,
     Hydroelectric,
+    Camp,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -197,6 +198,10 @@ pub struct Counter {
     /// Resources on the card itself.
     pub here: bool,
     pub events: bool,
+    /// Such resources on all cards of the player.
+    pub stored: Option<Store>,
+    /// Those of the player, or of everybody only with `Some(true)`.
+    pub colonies: bool,
     /// Only tiles beside the tile of this card.
     pub next_to_this: bool,
     /// Tiles count for everybody unless this is `Some(false)`, tags and events only with `Some(true)`.
@@ -215,6 +220,8 @@ impl Counter {
         oceans: false,
         here: false,
         events: false,
+        stored: None,
+        colonies: false,
         next_to_this: false,
         all: None,
         others: false,
@@ -282,10 +289,12 @@ pub struct AddTo {
     pub must: bool,
     /// Also cards on Self-Replicating Robots, with their robots as resources.
     pub robots: bool,
+    /// Only cards with this tag or a wild one.
+    pub tag: Option<usize>,
 }
 
 impl AddTo {
-    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false, robots: false };
+    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false, robots: false, tag: None };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -331,6 +340,12 @@ pub struct Behavior {
     pub steel_value: i8,
     pub draw: Option<Draw>,
     pub greenery_discount: u8,
+    /// A colony, with `true` also on a tile where the player has one.
+    pub colony: Option<bool>,
+    pub fleets: u8,
+    /// Steps by which a trade raises the marker first, and how much less it costs.
+    pub trade_offset: u8,
+    pub trade_discount: u8,
 }
 
 impl Behavior {
@@ -359,6 +374,10 @@ impl Behavior {
         steel_value: 0,
         draw: None,
         greenery_discount: 0,
+        colony: None,
+        fleets: 0,
+        trade_offset: 0,
+        trade_discount: 0,
     };
 }
 
@@ -375,6 +394,9 @@ pub enum Needs {
     ResourceTypes,
     /// Somebody has lost plants to another player in this generation.
     PlantsRemoved,
+    Colonies,
+    /// Such resources on cards of the player.
+    Stored(Store),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -425,6 +447,8 @@ pub struct Def {
     pub easier_next_only: bool,
     pub reserved_heat: u8,
     pub start_money: u8,
+    /// What the player of a corporation pays for each card they buy.
+    pub card_price: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
     pub coded: bool,
     /// Its picture has points above 0, whatever they come to at the end.
@@ -449,6 +473,7 @@ impl Def {
         easier_next_only: false,
         reserved_heat: 0,
         start_money: 0,
+        card_price: 3,
         coded: false,
         shows_points: false,
     };
@@ -643,9 +668,6 @@ pub const fn for_spaces<T: Copy, const COUNT: usize>(rows: [T; COUNT], none: T) 
     }
     all
 }
-
-/// Whether this program plays games with Colonies, which need more room.
-pub const HAS_COLONIES: bool = cfg!(feature = "big-map");
 
 /// A global parameter, by its place in `Game::levels`, `Board::max`, `Board::track` and `Player::steps`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

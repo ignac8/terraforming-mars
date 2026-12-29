@@ -11,7 +11,7 @@ pub struct Extra {
 }
 
 /// By the rows of `data::DEFS`.
-pub static EXTRAS: [Extra; 384] = [
+pub static EXTRAS: [Extra; 438] = [
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology
     Extra { tags: &[6], play: &[], action: &[] }, // Adapted Lichen
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems
@@ -331,6 +331,60 @@ pub static EXTRAS: [Extra; 384] = [
     Extra { tags: &[7], play: &[], action: &[] }, // Splice
     Extra { tags: &[3, 2], play: &[], action: &[] }, // Tycho Magnetics
     Extra { tags: &[1, 1], play: &[], action: &[] }, // Kuiper Cooperative
+    Extra { tags: &[], play: &[], action: &[] }, // Airliners
+    Extra { tags: &[], play: &[], action: &[] }, // Air Raid
+    Extra { tags: &[], play: &[], action: &[(28, 1.0), (29, 1.0), (30, 1.0), (31, 0.1)] }, // Atmo Collectors
+    Extra { tags: &[], play: &[], action: &[] }, // Community Services
+    Extra { tags: &[4], play: &[], action: &[] }, // Conscription
+    Extra { tags: &[1, 3], play: &[], action: &[] }, // Corona Extractor
+    Extra { tags: &[2], play: &[], action: &[] }, // Cryo-Sleep
+    Extra { tags: &[1, 4], play: &[], action: &[] }, // Earth Elevator
+    Extra { tags: &[2, 6, 8, 7], play: &[], action: &[] }, // Ecology Research
+    Extra { tags: &[], play: &[], action: &[] }, // Floater Leasing
+    Extra { tags: &[2], play: &[], action: &[] }, // Floater Prototypes
+    Extra { tags: &[2], play: &[], action: &[] }, // Floater Technology
+    Extra { tags: &[1], play: &[], action: &[] }, // Galilean Waystation
+    Extra { tags: &[4], play: &[], action: &[] }, // Heavy Taxation
+    Extra { tags: &[1], play: &[], action: &[] }, // Ice Moon Colony
+    Extra { tags: &[1], play: &[], action: &[] }, // Impactor Swarm
+    Extra { tags: &[1, 4], play: &[], action: &[] }, // Interplanetary Colony Ship
+    Extra { tags: &[5], play: &[], action: &[] }, // Jovian Lanterns
+    Extra { tags: &[5], play: &[], action: &[] }, // Jupiter Floating Station
+    Extra { tags: &[4, 4], play: &[], action: &[] }, // Luna Governor
+    Extra { tags: &[4, 1], play: &[(32, 1.0), (33, 1.0)], action: &[] }, // Lunar Exports
+    Extra { tags: &[4], play: &[], action: &[] }, // Lunar Mining
+    Extra { tags: &[8, 0], play: &[], action: &[] }, // Martian Zoo
+    Extra { tags: &[4], play: &[], action: &[] }, // Market Manipulation
+    Extra { tags: &[1], play: &[], action: &[] }, // Mining Colony
+    Extra { tags: &[1], play: &[], action: &[] }, // Minority Refuge
+    Extra { tags: &[2], play: &[], action: &[] }, // Molecular Printing
+    Extra { tags: &[5, 1], play: &[], action: &[] }, // Nitrogen from Titan
+    Extra { tags: &[1], play: &[], action: &[] }, // Pioneer Settlement
+    Extra { tags: &[], play: &[], action: &[] }, // Productive Outpost
+    Extra { tags: &[], play: &[], action: &[] }, // Quantum Communications
+    Extra { tags: &[5, 2], play: &[], action: &[(34, 1.0), (31, 0.1)] }, // Red Spot Observatory
+    Extra { tags: &[1, 2], play: &[], action: &[] }, // Research Colony
+    Extra { tags: &[1], play: &[], action: &[] }, // Rim Freighters
+    Extra { tags: &[4], play: &[], action: &[] }, // Refugee Camps
+    Extra { tags: &[1, 2], play: &[], action: &[] }, // Solar Probe
+    Extra { tags: &[1], play: &[], action: &[] }, // Solar Reflectors
+    Extra { tags: &[1, 4], play: &[], action: &[] }, // Sky Docks
+    Extra { tags: &[9, 0], play: &[], action: &[] }, // Space Port
+    Extra { tags: &[1], play: &[], action: &[] }, // Space Port Colony
+    Extra { tags: &[0], play: &[], action: &[] }, // Spin-off Department
+    Extra { tags: &[8], play: &[], action: &[] }, // Sub-zero Salt Fish
+    Extra { tags: &[5], play: &[], action: &[(35, 1.0), (36, 1.0)] }, // Titan Air-scrapping
+    Extra { tags: &[5], play: &[], action: &[] }, // Titan Floating Launch-pad
+    Extra { tags: &[5, 1], play: &[], action: &[] }, // Titan Shuttles
+    Extra { tags: &[1], play: &[], action: &[] }, // Trading Colony
+    Extra { tags: &[], play: &[], action: &[] }, // Trade Envoys
+    Extra { tags: &[7], play: &[], action: &[] }, // Urban Decomposers
+    Extra { tags: &[2], play: &[], action: &[] }, // Warp Drive
+    Extra { tags: &[], play: &[], action: &[] }, // Aridor
+    Extra { tags: &[8], play: &[], action: &[] }, // Arklight
+    Extra { tags: &[], play: &[], action: &[] }, // Polyphemos
+    Extra { tags: &[], play: &[], action: &[] }, // Poseidon
+    Extra { tags: &[5], play: &[], action: &[] }, // Stormcraft Incorporated
     Extra { tags: &[], play: &[], action: &[] }, // Micro-Mills:rebalanced
     Extra { tags: &[0], play: &[], action: &[] }, // Carbonate Processing:rebalanced
     Extra { tags: &[1], play: &[], action: &[] }, // Soletta:rebalanced

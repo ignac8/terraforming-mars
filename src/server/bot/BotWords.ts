@@ -32,6 +32,7 @@ import {SpendableResource} from '@/common/inputs/Spendable';
 import {Phase} from '@/common/Phase';
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
 import {PlayerId, SpaceId} from '@/common/Types';
+import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {SpaceName} from '@/common/boards/SpaceName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {cast, sum} from '@/common/utils/utils';
@@ -50,7 +51,7 @@ const FIRST_OFF_MARS = 200;
 /** The colony tiles, as `COLONIES` in `rust/src/data.rs`. */
 const COLONIES: ReadonlyArray<ColonyName> = BASE_COLONIES_TILES.map((tile) => tile.colonyName);
 /** The ways to pay for a trade by their titles, as `Fee::ALL` in `rust/src/colonies.rs`. */
-const FEES: ReadonlyArray<{title: string, name: string}> = [{title: 'Pay ${0} energy', name: 'energy'}, {title: 'Pay ${0} titanium', name: 'titanium'}, {title: 'Pay ${0} M€', name: 'money'}];
+const FEES: ReadonlyArray<{title: string, name: string}> = [{title: 'Pay 1 floater (use ${0} action)', name: 'floater'}, {title: 'Pay ${0} energy', name: 'energy'}, {title: 'Pay ${0} titanium', name: 'titanium'}, {title: 'Pay ${0} M€', name: 'money'}];
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
@@ -423,6 +424,9 @@ export class BotWords {
     if (input instanceof SelectPlayer) {
       return `player ${input.players.map((one) => player.game.players.findIndex((other) => other === one)).sort().join(',')}`;
     }
+    if (input instanceof AndOptions) {
+      return `heat ${BotWords.heatOf(input)}`;
+    }
     if (input instanceof SelectResources) {
       return `resources ${input.count}`;
     }
@@ -460,6 +464,12 @@ export class BotWords {
     }
   }
 
+  /** How much heat Stormcraft Incorporated asks for. The answer is an amount of heat and one of floaters. */
+  private static heatOf(input: AndOptions): string {
+    const {title} = input;
+    return typeof title !== 'string' && title.message === 'Select how to spend ${0} heat' ? String(title.data[0].value) : unknown(input);
+  }
+
   /** The two choices of a trade: how to pay and with which tile. */
   private static trade(input: AndOptions): {fees: OrOptions, tiles: SelectColony} {
     return {fees: cast(input.options[0], OrOptions), tiles: cast(input.options[1], SelectColony)};
@@ -492,7 +502,7 @@ export class BotWords {
       }
       if (option instanceof AndOptions) {
         const {fees, tiles} = BotWords.trade(option);
-        const costs = fees.options.map((fee) => `${FEES[BotWords.fee(fee)].name}:${typeof fee.title === 'string' ? '' : fee.title.data[0].value}`);
+        const costs = fees.options.map((fee) => `${FEES[BotWords.fee(fee)].name}:${typeof fee.title === 'string' || fee.title.data[0].type === LogMessageDataType.CARD ? 1 : fee.title.data[0].value}`);
         return `${entry}=${[...costs, `tiles:${BotWords.tileSet(tiles.colonies)}`].join(',')}`;
       }
       if (option instanceof SelectStandardProjectToPlay) {
@@ -554,11 +564,11 @@ export class BotWords {
     if (input instanceof SelectCard) {
       return this.chosen(input, numbers);
     }
-    if (input instanceof SelectAmount) {
-      return {type: 'amount', amount: numbers[0]};
-    }
     if (input instanceof SelectPayment) {
       return {type: 'payment', payment: BotWords.payment(numbers)};
+    }
+    if (input instanceof AndOptions) {
+      return {type: 'and', responses: numbers.map((amount) => ({type: 'amount', amount}))};
     }
     if (input instanceof SelectResources) {
       const [megacredits, steel, titanium, plants, energy, heat] = numbers;
@@ -601,6 +611,9 @@ export class BotWords {
     if (input instanceof SelectColony) {
       return {type: 'colony', colonyName: COLONIES[number]};
     }
+    if (input instanceof SelectAmount) {
+      return {type: 'amount', amount: number};
+    }
     return input instanceof SelectOption ? {type: 'option'} : unknown(input);
   }
 
@@ -635,6 +648,7 @@ export class BotWords {
     case 'card': return `cards ${this.sortedIds(BotWords.named(response))}`;
     case 'payment': return ['pay', ...BotWords.paid(response.payment)].join(' ');
     case 'option': return 'option 0 0';
+    case 'and': return `heats ${response.responses.map((one) => this.detailOf(player, one)).join(' ')}`;
     default: return `${response.type} ${this.detailOf(player, response)}`;
     }
   }

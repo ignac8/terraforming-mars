@@ -89,7 +89,10 @@ impl Game {
     pub fn can_afford(&self, p: P, budget: &Budget) -> bool {
         let player = &self.players[p];
         // All of it together can be more than the numbers of the state can hold
-        let left: [i32; 6] = std::array::from_fn(|unit| player.stock[unit] as i32 - budget.reserved[unit] as i32);
+        let mut left: [i32; 6] = std::array::from_fn(|unit| player.stock[unit] as i32 - budget.reserved[unit] as i32);
+        if budget.reserved[HEAT] > 0 {
+            left[HEAT] += 2 * self.floaters_for_heat(p) as i32;
+        }
         let mut usable = left[MONEY];
         if player.heat_is_money {
             usable += left[HEAT];
@@ -123,7 +126,10 @@ impl Game {
     /// Whether the player has all this and it is enough. Too much is fine, and so is what can't be used here.
     pub fn is_enough(&self, p: P, payment: &Payment, budget: &Budget) -> bool {
         let player = &self.players[p];
-        let has = |unit: usize, amount: u16| amount as i32 <= (player.stock[unit] - budget.reserved[unit]) as i32;
+        let has = |unit: usize, amount: u16| {
+            let stock = if unit == HEAT { self.available_heat(p) } else { player.stock[unit] };
+            amount as i32 <= (stock - budget.reserved[unit]) as i32
+        };
         let worth = |source: usize, value: i16| if budget.takes(source) { payment[source] as i32 * value as i32 } else { 0 };
         let mut value = payment[source::MONEY] as i32;
         value += worth(source::STEEL, player.steel_value as i16) + worth(source::TITANIUM, player.titanium_value as i16);
@@ -353,6 +359,12 @@ impl Game {
         if c.here {
             sum += self.stored(p, card) as i16;
         }
+        if let Some(store) = c.stored {
+            sum += self.stored_of(p, store);
+        }
+        if c.colonies {
+            sum += self.count_colonies((c.all != Some(true)).then_some(p));
+        }
         if c.events {
             sum += if c.all == Some(true) { self.seats().map(|p| self.events(p)).sum() } else { self.events(p) };
         }
@@ -475,6 +487,8 @@ impl Game {
             Needs::Production(unit) => self.players[p].production[unit],
             Needs::ResourceTypes => self.resource_types(p),
             Needs::PlantsRemoved => self.plants_removed as i16,
+            Needs::Colonies => self.count_colonies((!r.all).then_some(p)),
+            Needs::Stored(store) => self.stored_of(p, store),
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
     }
@@ -559,6 +573,19 @@ impl Game {
     }
 
     /// The same, with `robots` also from the cards on Self-Replicating Robots.
+    /// What the player pays for each card they buy.
+    pub fn card_price(&self, p: P) -> i16 {
+        match self.players[p].corporation {
+            Card::NONE => CARD_COST,
+            corporation => self.def(corporation).card_price as i16,
+        }
+    }
+
+    /// How many of these resources the player has on cards.
+    pub fn stored_of(&self, p: P, store: Store) -> i16 {
+        self.cards_to_add(p, Some(store), 1).iter().map(|card| self.stored(p, card) as i16).sum()
+    }
+
     pub fn cards_or_robots(&self, p: P, store: Option<Store>, min: u8, robots: bool) -> CardSet {
         let mut cards = self.cards_to_add(p, store, min);
         if robots {
@@ -605,7 +632,10 @@ impl Game {
             {
                 return false;
             }
-            if (STEEL..=HEAT).any(|unit| player.stock[unit] < spend.units[unit] as i16) || self.stored(p, card) < spend.here {
+            if (STEEL..HEAT).any(|unit| player.stock[unit] < spend.units[unit] as i16)
+                || self.available_heat(p) < spend.units[HEAT] as i16
+                || self.stored(p, card) < spend.here
+            {
                 return false;
             }
             if let Some(store) = spend.from_any
@@ -641,6 +671,11 @@ impl Game {
         }
         if let Some((_, place)) = b.tile
             && self.spaces_for(p, place, budget) == 0
+        {
+            return false;
+        }
+        if let Some(again) = b.colony
+            && self.tiles_to_build(p, again, &Budget::default()) == 0
         {
             return false;
         }

@@ -217,8 +217,6 @@ pub struct Setup {
     pub corporations: u8,
     /// Bits by the place in `data::EXPANSIONS`.
     pub expansions: u8,
-    /// With the expansion Colonies.
-    pub colonies: bool,
     pub goals: GoalSet,
 }
 
@@ -239,7 +237,8 @@ impl Setup {
     /// Corporations that all players of a tournament game choose from.
     pub const TOURNAMENT_POOL: usize = 5;
 
-    pub const PROMO: u8 = 1;
+    pub const COLONIES: u8 = 1;
+    pub const PROMO: u8 = 2;
 
     /// Cards and printed corporations that these games don't have.
     pub fn missing(&self) -> &'static CardSet {
@@ -321,7 +320,7 @@ pub struct Game {
 
     pub players: [Player; PLAYERS],
     /// Without a place in the program that has no Colonies. See `Game::colonies`.
-    pub(crate) colonies: [Colonies; HAS_COLONIES as usize],
+    pub(crate) colonies: [Colonies; HAS_EXPANSIONS as usize],
 
     /// Corporations to choose from, see `offered_to`.
     pub offered: [Card; PRINTED],
@@ -427,7 +426,7 @@ impl Game {
             zone_len: [0; ZONES],
             on_card: [0; CARDS],
             players: [Player::NEW; PLAYERS],
-            colonies: [Colonies::NONE; HAS_COLONIES as usize],
+            colonies: [Colonies::NONE; HAS_EXPANSIONS as usize],
             offered: [Card::NONE; PRINTED],
             waiting: [Waiting::No; PLAYERS],
             cont: [Cont::Nothing; PLAYERS],
@@ -446,6 +445,10 @@ impl Game {
     /// Whether the game has promo cards.
     pub fn has_promo(&self) -> bool {
         HAS_EXPANSIONS && self.setup.expansions & Setup::PROMO != 0
+    }
+
+    pub fn has_colonies(&self) -> bool {
+        HAS_EXPANSIONS && self.setup.expansions & Setup::COLONIES != 0
     }
 
     pub fn goals(&self) -> &GoalSet {

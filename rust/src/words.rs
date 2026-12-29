@@ -180,6 +180,7 @@ impl Game {
                     Ask::Player => format!("player {players}"),
                     Ask::Pay => format!("pay {},{},{}", q.most, q.steel as u8, q.titanium as u8),
                     Ask::Resources => format!("resources {}", q.most),
+                    Ask::Heat => format!("heat {}", q.most),
                     Ask::Options => {
                         let choice = |choice: &Choice| match choice.pick {
                             Pick::Nothing | Pick::OnlyCardOf(_) => "o".into(),
@@ -187,6 +188,7 @@ impl Game {
                             Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted => format!("cards[1,1]{}", cards(&q.cards_of(self, choice.pick))),
                             Pick::Player => format!("player {players}"),
                             Pick::Space => format!("space {}", offered(q)),
+                            Pick::Amount => format!("amount[{},{}]", q.least, q.most),
                         };
                         format!("or({})", join(q.choices().iter().map(choice), "|"))
                     }
@@ -320,7 +322,6 @@ impl<'a> Named<'a> {
             draft: self.flag("draft")?,
             initial_draft: self.flag("initialDraft")?,
             corporations: self.number("corporations")?,
-            colonies: self.maybe("colonies").is_some_and(|with| with == "1"),
             expansions: self.expansions()?,
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
@@ -328,10 +329,7 @@ impl<'a> Named<'a> {
         if !ALL_MAPS && (board >= USUAL_MAPS || !goals.milestones.iter().all(|one| one.is_usual()) || !goals.awards.iter().all(|one| one.is_usual())) {
             return Err(format!("this program does not know the board {name} or these goals"));
         }
-        let fits = (2..=PLAYERS as u8).contains(&setup.players)
-            && (setup.rebalance as usize) < ROWS.len()
-            && setup.has_enough_corporations()
-            && (HAS_COLONIES || !setup.colonies);
+        let fits = (2..=PLAYERS as u8).contains(&setup.players) && (setup.rebalance as usize) < ROWS.len() && setup.has_enough_corporations();
         if fits { Ok(setup) } else { Err(format!("a setup that the bot can't play: {setup:?}")) }
     }
 
@@ -398,6 +396,7 @@ pub fn describe_answer(answer: &Answer) -> String {
         Answer::Pay(payment) => paid("pay".into(), payment),
         Answer::Option(which, detail) => format!("option {which} {detail}"),
         Answer::PaidOption(which, payment) => paid(format!("payoption {which}"), payment),
+        Answer::Heats([heat, floaters]) => format!("heats {heat} {floaters}"),
         Answer::Units(units) => format!("units {}", join(units, " ")),
         Answer::NoGreenery => "nogreenery".into(),
     }
@@ -443,6 +442,7 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "pay" => Answer::Pay(payment(0)?),
         "payoption" => Answer::PaidOption(small(0)?, payment(1)?),
         "option" => Answer::Option(small(0)?, at(1)?),
+        "heats" => Answer::Heats([at(0)?, at(1)?]),
         "units" => Answer::Units(std::array::from_fn(|unit| small(unit).unwrap_or(0))),
         "nogreenery" => Answer::NoGreenery,
         _ => return None,

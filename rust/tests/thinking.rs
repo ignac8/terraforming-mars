@@ -7,7 +7,7 @@ use tm::bot::Bot;
 use tm::bot::Mind;
 use tm::bot::worth::PARTS;
 use tm::data::BOARDS;
-use tm::def::{HAS_COLONIES, MONEY, Place};
+use tm::def::{MONEY, Place};
 use tm::jobs::{Answer, Waiting};
 use tm::recall::Recall;
 use tm::rng::Rng;
@@ -26,8 +26,7 @@ fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
             draft: true,
             initial_draft: false,
             corporations: 2,
-            expansions: 0,
-            colonies: HAS_COLONIES && number % 2 == 1,
+            expansions: if number % 2 == 1 { Setup::COLONIES } else { 0 },
             goals: BOARDS[number as usize % 3].goals,
         };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
@@ -200,7 +199,6 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
             initial_draft: false,
             corporations: 2,
             expansions: 0,
-            colonies: false,
             goals: BOARDS[0].goals,
         },
         Rng::from_words([1, 2, 3, 4]),
@@ -280,7 +278,6 @@ fn who_misjudges_cards_buys_more_and_loses() {
             initial_draft: false,
             corporations: 2,
             expansions: 0,
-            colonies: false,
             goals: BOARDS[number as usize % 3].goals,
         };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
@@ -309,7 +306,7 @@ fn a_pick_tells_what_was_learned_about_drafts() {
         let learned = parts[PARTS.iter().position(|&part| part == "draft").unwrap()];
         if game.phase == Phase::Drafting {
             let mind = Mind::of(&game.setup);
-            let numbers = mind.draft[card.0 as usize].map(|number| mind.weights.draft * number);
+            let numbers = mind.draft[card.place()].map(|number| mind.weights.draft * number);
             let [least, most] = [f64::min, f64::max].map(|of| numbers.into_iter().reduce(of).unwrap());
             assert!(learned > least - 1e-9 && learned < most + 1e-9, "{card:?} {learned}");
             picks += (learned != 0.0) as usize;

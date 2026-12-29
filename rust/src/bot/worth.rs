@@ -490,6 +490,9 @@ impl View<'_> {
             let each = if draw.pay { (0.55 * (p.card + 1.0) - 0.4).max(0.0) } else { p.card };
             value += kept * each + (seen - kept) * w.keep_bonus * p.card / w.card;
         }
+        if b.colony.is_some() || b.fleets + b.trade_offset + b.trade_discount > 0 {
+            value += self.worth_for_colonies(b);
+        }
         if b.greenery_discount > 0 {
             value += (me.production[PLANTS] as f64 + 1.0) * p.t * p.stock[PLANTS] / 7.0;
         }

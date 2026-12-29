@@ -6,6 +6,7 @@ use std::cell::{Cell, OnceCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
+use super::colonies;
 use super::handover::Handover;
 use super::learned::Mind;
 use super::math::exp;
@@ -18,7 +19,7 @@ use crate::data::card::*;
 use crate::def::*;
 use crate::jobs::*;
 use crate::random::simple_payment;
-use crate::rules::{Budget, CARD_COST};
+use crate::rules::Budget;
 use crate::state::*;
 
 /// Hired Raiders and Sabotage word an option as the victim times this plus the resource.
@@ -344,7 +345,7 @@ impl<'a> Bot<'a> {
     fn weigh_corporation(&mut self, view: &View, before: &Before, corporation: Card) -> (f64, CardSet) {
         let (g, w) = (view.g, view.w);
         let def = g.def(corporation);
-        let price = CARD_COST as f64;
+        let price = def.card_price as f64;
         let worth = with(view, before, corporation, |worth_of| {
             let cards = g.cards(Zone::Drafted, view.p).map(|card| (card, worth_of(card) - w.dear_buy * price - w.buy_margin));
             cards.filter(|one| one.1 > 0.0).collect()
@@ -454,7 +455,7 @@ impl<'a> Bot<'a> {
                 self.idea(Answer::Action(card), card, worth, false);
             }
         }
-        for &card in view.hand().iter().filter(|&&card| menu.cards.has(card)) {
+        for &card in view.hand().iter().filter(|&&card| menu.cards.has(card) && !colonies::builds_fourth(view, card)) {
             let payment = pay_for_card(view, card);
             let bill = price_of(&payment, now) + 0.0;
             let worth = view.gain(card, 0.0);
@@ -560,7 +561,7 @@ impl<'a> Bot<'a> {
                 let on_mars = view.choose(q.spaces, kind).map(|found| found.0);
                 Answer::Space(on_mars.or_else(|| q.places().next()).ok_or(NoAnswer::Nothing)?)
             }
-            Ask::Colony => Answer::Colony(view.best_tile_to_build(q.spaces).ok_or(NoAnswer::Nothing)?.0),
+            Ask::Colony => Answer::Colony(view.best_tile(q).ok_or(NoAnswer::Nothing)?),
             Ask::Player => {
                 let others = bits(q.players).map(|other| other as P).filter(|&other| other != view.p);
                 let ahead = others.reduce(|a, b| if rival(&view.g.players[b]) > rival(&view.g.players[a]) { b } else { a });
@@ -581,6 +582,13 @@ impl<'a> Bot<'a> {
                 // What a milestone wants to be kept
                 let keeps = bill.reserved != [0; 6];
                 Answer::Pay(if keeps { simple_payment(view.g, view.p, &bill) } else { pay_for(view, &bill) })
+            }
+            Ask::Heat => {
+                let now = view.now();
+                let floater = view.resource_worth(STORMCRAFT_INCORPORATED, now);
+                let price = |[heat, floaters]: [u16; 2]| heat as f64 * now.stock[HEAT] + floaters as f64 * floater;
+                let ways = view.g.ways_to_spend_heat(view.p, q.most).reduce(|a, b| if price(b) < price(a) { b } else { a });
+                Answer::Heats(ways.ok_or(NoAnswer::Nothing)?)
             }
             Ask::Resources => {
                 let stock = &view.now().stock;
@@ -736,7 +744,7 @@ impl<'a> Bot<'a> {
                     (worth + front, 0)
                 }
                 (MARS_UNIVERSITY | FLOODING | HIRED_RAIDERS | SABOTAGE, _) => (0.0, 0),
-                (card, _) => promo::option(view, q, step, choice).ok_or(NoAnswer::NoRule(card))?,
+                (card, _) => promo::option(view, q, step, choice).or_else(|| colonies::option(view, q, step, choice)).ok_or(NoAnswer::NoRule(card))?,
             },
             _ => return Err(NoAnswer::Nothing),
         })
@@ -843,7 +851,7 @@ impl<'a> Bot<'a> {
 
     fn buy(&mut self, view: &View, cards: &[Card], most: u16) -> Vec<(Card, f64)> {
         let (g, w, me, p) = (view.g, view.w, view.me(), view.now());
-        let price = CARD_COST as f64;
+        let price = g.card_price(view.p) as f64;
         let hand = view.hand();
         let useful = hand.iter().filter(|&&card| view.potential(card) > 2.0).count() as f64;
         let owned = me.stock[MONEY] as f64;

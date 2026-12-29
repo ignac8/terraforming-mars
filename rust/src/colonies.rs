@@ -1,12 +1,14 @@
 //! Colony tiles: dealing them, building on them, trading with them, and what happens to them after a generation.
 //!
-//! A tile goes by its number in `data::COLONIES` everywhere. The program for smaller games has no room for tiles, see `HAS_COLONIES`.
+//! A tile goes by its number in `data::COLONIES` everywhere. A program without expansions has no room for them.
 
 use crate::cards::Asks;
+use crate::data::card::{POSEIDON, STORMCRAFT_INCORPORATED, TITAN_FLOATING_LAUNCH_PAD};
 use crate::data::{COLONIES, STANDARD_PROJECTS, WITH_COLONIES};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rules::Budget;
+use crate::sizes::HAS_EXPANSIONS;
 use crate::state::*;
 
 /// The most tiles of a game: seven with 5 players, and one that a corporation adds.
@@ -55,13 +57,15 @@ pub struct Colonies {
 /// What a trade can be paid with, in the order of the game.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fee {
+    /// One from Titan Floating Launch-pad, whose action this is.
+    Floater,
     Energy,
     Titanium,
     Money,
 }
 
 impl Fee {
-    pub const ALL: [(Fee, &str); 3] = [(Fee::Energy, "energy"), (Fee::Titanium, "titanium"), (Fee::Money, "money")];
+    pub const ALL: [(Fee, &str); 4] = [(Fee::Floater, "floater"), (Fee::Energy, "energy"), (Fee::Titanium, "titanium"), (Fee::Money, "money")];
 }
 
 /// The trades that a player can make: each of `tiles` with each of `fees`.
@@ -81,6 +85,10 @@ impl Tile {
 
     pub fn owners(&self) -> &[u8] {
         &self.owners[..self.count as usize]
+    }
+
+    pub fn has_room(&self) -> bool {
+        (self.count as usize) < Printed::MOST
     }
 
     /// How many colonies this player has here.
@@ -113,18 +121,18 @@ impl Colonies {
 impl Setup {
     /// The standard projects in the order in which the game offers them. Answers and `Menu::projects` count by these places.
     pub fn projects(&self) -> &'static [(Project, u8)] {
-        if HAS_COLONIES && self.colonies { &WITH_COLONIES } else { &STANDARD_PROJECTS }
+        if HAS_EXPANSIONS && self.expansions & Setup::COLONIES != 0 { &WITH_COLONIES } else { &STANDARD_PROJECTS }
     }
 }
 
 impl Game {
     /// Everything about colonies, in a game that has them.
     pub fn colonies(&self) -> Option<&Colonies> {
-        if self.setup.colonies { self.colonies.first() } else { None }
+        if self.has_colonies() { self.colonies.first() } else { None }
     }
 
     pub(crate) fn colonies_mut(&mut self) -> Option<&mut Colonies> {
-        if self.setup.colonies { self.colonies.first_mut() } else { None }
+        if self.has_colonies() { self.colonies.first_mut() } else { None }
     }
 
     pub fn colony_tiles(&self) -> &[Tile] {
@@ -186,10 +194,20 @@ impl Game {
 
     /// Tiles where the player can build, with `budget` for what has to be paid besides. `again`: also where the player has a colony already.
     pub fn tiles_to_build(&self, p: P, again: bool, budget: &Budget) -> Tiles {
-        let is_open = |tile: &&Tile| tile.awake && (tile.count as usize) < Printed::MOST && (again || tile.colonies_of(p) == 0);
+        let is_open = |tile: &&Tile| tile.awake && tile.has_room() && (again || tile.colonies_of(p) == 0);
         // The game asks here whether the ocean can be paid, which only fails if nothing at all is affordable
         let can_have = |tile: &&Tile| tile.printed().build[0].0 != Benefit::Ocean || self.can_afford(p, budget);
         self.colony_tiles().iter().filter(is_open).filter(can_have).fold(0, |sum, tile| sum | 1 << tile.number)
+    }
+
+    /// The choice for a new colony. Cards that name a tile don't look whether the player has a colony there.
+    ///
+    /// The game doesn't look for room either, and then gives a bonus that isn't printed. Here nothing is built instead.
+    pub(crate) fn tiles_for_colony(&self, p: P, again: bool, only: Option<u8>) -> Tiles {
+        match only {
+            Some(number) => self.colony_tiles().iter().filter(|tile| tile.number == number && tile.has_room()).fold(0, |sum, tile| sum | 1 << tile.number),
+            None => self.tiles_to_build(p, again, &Budget::default()),
+        }
     }
 
     pub(crate) fn build_colony(&mut self, p: P, number: u8) -> Done {
@@ -200,38 +218,73 @@ impl Game {
         tile.owners[place] = p as u8;
         tile.count += 1;
         tile.marker = tile.marker.max(tile.count);
+        for owner in self.seats() {
+            if self.has(owner, POSEIDON) {
+                self.add_production(owner, MONEY, 1)?;
+            }
+        }
         Ok(())
     }
 
+    /// Puts another tile behind those of the game. It is awake if somebody has played a card for it already.
+    pub(crate) fn add_colony_tile(&mut self, number: u8) -> Done {
+        let store = COLONIES[number as usize].sleeps;
+        let awake = store.is_none() || self.seats().any(|p| !self.cards_to_add(p, store, 0).is_empty());
+        self.colonies_mut().ok_or(Refused::NotAllowed)?.add(Tile { number, marker: 1, awake, ..Tile::NONE })
+    }
+
     // Trading
+
+    /// More fleets, a higher marker and a discount, as a card declares them.
+    pub(crate) fn improve_trades(&mut self, p: P, b: &Behavior) -> Done {
+        let trader = self.trader_mut(p)?;
+        trader.fleets = (trader.fleets + b.fleets).min(FLEETS);
+        trader.offset += b.trade_offset;
+        trader.discount += b.trade_discount;
+        Ok(())
+    }
 
     /// What the player pays for a trade in this way.
     pub fn trade_cost(&self, p: P, fee: Fee) -> i16 {
         let discount = self.colonies().map_or(0, |colonies| colonies.traders[p].discount) as i16;
         match fee {
+            Fee::Floater => 1,
             Fee::Energy | Fee::Titanium => 3 - discount,
             Fee::Money => 9 - discount,
         }
     }
 
+    /// Tiles that wait for a fleet, if the player has one left.
+    pub fn tiles_to_trade(&self, p: P) -> Tiles {
+        let Some(colonies) = self.colonies().filter(|colonies| colonies.traders[p].fleets > colonies.traders[p].used) else { return 0 };
+        colonies.tiles().iter().filter(|tile| tile.awake && tile.visitor.is_none()).fold(0, |sum, tile| sum | 1 << tile.number)
+    }
+
     pub fn trades(&self, p: P) -> Trades {
-        let Some(colonies) = self.colonies().filter(|colonies| colonies.traders[p].fleets > colonies.traders[p].used) else { return Trades::default() };
-        let tiles = colonies.tiles().iter().filter(|tile| tile.awake && tile.visitor.is_none()).fold(0, |sum, tile| sum | 1 << tile.number);
+        let tiles = self.tiles_to_trade(p);
+        if tiles == 0 {
+            return Trades::default();
+        }
         let can_pay = |fee: Fee| {
             let cost = self.trade_cost(p, fee);
             match fee {
+                Fee::Floater => self.stored_if_played(p, TITAN_FLOATING_LAUNCH_PAD) > 0 && !self.players[p].used.has(TITAN_FLOATING_LAUNCH_PAD),
                 Fee::Energy => self.players[p].stock[ENERGY] >= cost,
                 Fee::Titanium => self.players[p].stock[TITANIUM] >= cost,
                 Fee::Money => self.can_pay(p, cost),
             }
         };
         let fees = Fee::ALL.iter().enumerate().filter(|(_, one)| can_pay(one.0)).fold(0, |sum, (i, _)| sum | 1 << i);
-        if fees == 0 || tiles == 0 { Trades::default() } else { Trades { fees, tiles } }
+        if fees == 0 { Trades::default() } else { Trades { fees, tiles } }
     }
 
     pub(crate) fn pay_and_trade(&mut self, p: P, fee: Fee, number: u8) -> Done {
         let cost = self.trade_cost(p, fee);
         match fee {
+            Fee::Floater => {
+                self.remove_from_card(p, TITAN_FLOATING_LAUNCH_PAD, 1);
+                self.players[p].used.add(TITAN_FLOATING_LAUNCH_PAD);
+            }
             Fee::Energy => self.add_stock(p, ENERGY, -cost),
             Fee::Titanium => self.add_stock(p, TITANIUM, -cost),
             Fee::Money => return self.defer(p, Act::Pay { amount: cost as u16, steel: false, titanium: false, then: Then::Trade(number) }),
@@ -280,11 +333,11 @@ impl Game {
 
     // Bonuses
 
-    fn gain(&mut self, p: P, benefit: (Benefit, u8)) -> Done {
+    pub(crate) fn gain(&mut self, p: P, benefit: (Benefit, u8)) -> Done {
         match benefit {
             (Benefit::Stock(unit), count) => self.add_stock(p, unit, count as i16),
             (Benefit::Production(unit), count) => self.add_production(p, unit, count as i16)?,
-            (Benefit::Add(store), count) => self.defer(p, Act::AddTo { store: Some(store), count, min: 0, robots: false })?,
+            (Benefit::Add(store), count) => self.defer(p, Act::AddTo { store: Some(store), count, min: 0, robots: false, tag: None })?,
             (Benefit::Draw, count) => self.defer(p, Act::DrawAll { count })?,
             (Benefit::DrawAndDiscard, _) => self.defer(p, Act::DrawAndDiscard)?,
             (Benefit::Ocean, _) => self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing })?,
@@ -293,9 +346,9 @@ impl Game {
     }
 
     /// The bonus for one colony, and what it asks. Cards and resources for cards come at once here, not after other jobs.
-    fn owner_bonus(&mut self, p: P, number: u8) -> Asks {
+    pub(crate) fn owner_bonus(&mut self, p: P, number: u8) -> Asks {
         match self.tile_mut(number)?.printed().owner {
-            (Benefit::Add(store), count) => self.run(p, Act::AddTo { store: Some(store), count, min: 0, robots: false }),
+            (Benefit::Add(store), count) => self.run(p, Act::AddTo { store: Some(store), count, min: 0, robots: false, tag: None }),
             (Benefit::Draw, count) => self.run(p, Act::DrawAll { count }),
             benefit => self.gain(p, benefit).map(|()| None),
         }
@@ -350,6 +403,44 @@ impl Game {
 
     /// That space, if there is one in this game.
     pub(crate) fn colony_space(&self) -> Option<u8> {
-        if HAS_COLONIES && self.setup.colonies { self.board().colony } else { None }
+        if self.has_colonies() { self.board().colony } else { None }
+    }
+
+    // Stormcraft Incorporated, whose floaters are 2 heat each
+
+    /// Floaters that the player can use as heat.
+    pub fn floaters_for_heat(&self, p: P) -> i16 {
+        if self.has_colonies() { self.stored_if_played(p, STORMCRAFT_INCORPORATED) as i16 } else { 0 }
+    }
+
+    /// Heat that the player can spend as heat.
+    pub fn available_heat(&self, p: P) -> i16 {
+        self.players[p].stock[HEAT] + 2 * self.floaters_for_heat(p)
+    }
+
+    /// Takes the heat, or asks how much of it to take in floaters. `then` comes after that.
+    pub(crate) fn spend_heat(&mut self, p: P, amount: i16, then: Then) -> Done {
+        if self.floaters_for_heat(p) > 0 {
+            return self.ask_later(
+                p,
+                Priority::Default,
+                Question { ask: Ask::Heat, most: amount as u16, reaction: Reaction::SpendHeat(then), ..Question::NONE },
+            );
+        }
+        self.add_stock(p, HEAT, -amount);
+        self.then(p, then, &Reply::NONE)
+    }
+
+    /// Whether this pays for `amount` heat, with nothing left out that isn't needed.
+    pub fn is_right_heat(&self, p: P, amount: u16, [heat, floaters]: [u16; 2]) -> bool {
+        let is_there = heat as i16 <= self.players[p].stock[HEAT] && floaters as i16 <= self.floaters_for_heat(p);
+        let value = heat as u32 + 2 * floaters as u32;
+        let amount = amount as u32;
+        is_there && value >= amount && (heat == 0 || value - 1 < amount) && (floaters == 0 || value - 2 < amount)
+    }
+
+    /// All right ways to pay so much, the one with the most heat first.
+    pub fn ways_to_spend_heat(&self, p: P, amount: u16) -> impl Iterator<Item = [u16; 2]> + '_ {
+        (0..=amount.div_ceil(2)).map(move |floaters| [amount.saturating_sub(2 * floaters), floaters]).filter(move |&way| self.is_right_heat(p, amount, way))
     }
 }

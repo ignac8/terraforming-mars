@@ -603,6 +603,55 @@ const MIND: Mind = Mind {
         [0.0, 0.0], // Weather Balloons
         [0.0, 0.0], // Sterling Vents
         [0.0, 0.0], // Shipment to Earth
+        [0.0, 0.0], // Airliners
+        [0.0, 0.0], // Air Raid
+        [0.0, 0.0], // Atmo Collectors
+        [0.0, 0.0], // Community Services
+        [0.0, 0.0], // Conscription
+        [0.0, 0.0], // Corona Extractor
+        [0.0, 0.0], // Cryo-Sleep
+        [0.0, 0.0], // Earth Elevator
+        [0.0, 0.0], // Ecology Research
+        [0.0, 0.0], // Floater Leasing
+        [0.0, 0.0], // Floater Prototypes
+        [0.0, 0.0], // Floater Technology
+        [0.0, 0.0], // Galilean Waystation
+        [0.0, 0.0], // Heavy Taxation
+        [0.0, 0.0], // Ice Moon Colony
+        [0.0, 0.0], // Impactor Swarm
+        [0.0, 0.0], // Interplanetary Colony Ship
+        [0.0, 0.0], // Jovian Lanterns
+        [0.0, 0.0], // Jupiter Floating Station
+        [0.0, 0.0], // Luna Governor
+        [0.0, 0.0], // Lunar Exports
+        [0.0, 0.0], // Lunar Mining
+        [0.0, 0.0], // Martian Zoo
+        [0.0, 0.0], // Market Manipulation
+        [0.0, 0.0], // Mining Colony
+        [0.0, 0.0], // Minority Refuge
+        [0.0, 0.0], // Molecular Printing
+        [0.0, 0.0], // Nitrogen from Titan
+        [0.0, 0.0], // Pioneer Settlement
+        [0.0, 0.0], // Productive Outpost
+        [0.0, 0.0], // Quantum Communications
+        [0.0, 0.0], // Red Spot Observatory
+        [0.0, 0.0], // Research Colony
+        [0.0, 0.0], // Rim Freighters
+        [0.0, 0.0], // Refugee Camps
+        [0.0, 0.0], // Solar Probe
+        [0.0, 0.0], // Solar Reflectors
+        [0.0, 0.0], // Sky Docks
+        [0.0, 0.0], // Space Port
+        [0.0, 0.0], // Space Port Colony
+        [0.0, 0.0], // Spin-off Department
+        [0.0, 0.0], // Sub-zero Salt Fish
+        [0.0, 0.0], // Titan Air-scrapping
+        [0.0, 0.0], // Titan Floating Launch-pad
+        [0.0, 0.0], // Titan Shuttles
+        [0.0, 0.0], // Trading Colony
+        [0.0, 0.0], // Trade Envoys
+        [0.0, 0.0], // Urban Decomposers
+        [0.0, 0.0], // Warp Drive
     ],
     corps: [
         5.042, // CrediCor
@@ -643,6 +692,11 @@ const MIND: Mind = Mind {
         0.0, // Splice
         0.0, // Tycho Magnetics
         0.0, // Kuiper Cooperative
+        0.0, // Aridor
+        0.0, // Arklight
+        0.0, // Polyphemos
+        0.0, // Poseidon
+        0.0, // Stormcraft Incorporated
     ],
     draft: DRAFT,
 };
@@ -1088,6 +1142,55 @@ const DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Weather Balloons
     [0.0, 0.0, 0.0], // Sterling Vents
     [0.0, 0.0, 0.0], // Shipment to Earth
+    [0.0, 0.0, 0.0], // Airliners
+    [0.0, 0.0, 0.0], // Air Raid
+    [0.0, 0.0, 0.0], // Atmo Collectors
+    [0.0, 0.0, 0.0], // Community Services
+    [0.0, 0.0, 0.0], // Conscription
+    [0.0, 0.0, 0.0], // Corona Extractor
+    [0.0, 0.0, 0.0], // Cryo-Sleep
+    [0.0, 0.0, 0.0], // Earth Elevator
+    [0.0, 0.0, 0.0], // Ecology Research
+    [0.0, 0.0, 0.0], // Floater Leasing
+    [0.0, 0.0, 0.0], // Floater Prototypes
+    [0.0, 0.0, 0.0], // Floater Technology
+    [0.0, 0.0, 0.0], // Galilean Waystation
+    [0.0, 0.0, 0.0], // Heavy Taxation
+    [0.0, 0.0, 0.0], // Ice Moon Colony
+    [0.0, 0.0, 0.0], // Impactor Swarm
+    [0.0, 0.0, 0.0], // Interplanetary Colony Ship
+    [0.0, 0.0, 0.0], // Jovian Lanterns
+    [0.0, 0.0, 0.0], // Jupiter Floating Station
+    [0.0, 0.0, 0.0], // Luna Governor
+    [0.0, 0.0, 0.0], // Lunar Exports
+    [0.0, 0.0, 0.0], // Lunar Mining
+    [0.0, 0.0, 0.0], // Martian Zoo
+    [0.0, 0.0, 0.0], // Market Manipulation
+    [0.0, 0.0, 0.0], // Mining Colony
+    [0.0, 0.0, 0.0], // Minority Refuge
+    [0.0, 0.0, 0.0], // Molecular Printing
+    [0.0, 0.0, 0.0], // Nitrogen from Titan
+    [0.0, 0.0, 0.0], // Pioneer Settlement
+    [0.0, 0.0, 0.0], // Productive Outpost
+    [0.0, 0.0, 0.0], // Quantum Communications
+    [0.0, 0.0, 0.0], // Red Spot Observatory
+    [0.0, 0.0, 0.0], // Research Colony
+    [0.0, 0.0, 0.0], // Rim Freighters
+    [0.0, 0.0, 0.0], // Refugee Camps
+    [0.0, 0.0, 0.0], // Solar Probe
+    [0.0, 0.0, 0.0], // Solar Reflectors
+    [0.0, 0.0, 0.0], // Sky Docks
+    [0.0, 0.0, 0.0], // Space Port
+    [0.0, 0.0, 0.0], // Space Port Colony
+    [0.0, 0.0, 0.0], // Spin-off Department
+    [0.0, 0.0, 0.0], // Sub-zero Salt Fish
+    [0.0, 0.0, 0.0], // Titan Air-scrapping
+    [0.0, 0.0, 0.0], // Titan Floating Launch-pad
+    [0.0, 0.0, 0.0], // Titan Shuttles
+    [0.0, 0.0, 0.0], // Trading Colony
+    [0.0, 0.0, 0.0], // Trade Envoys
+    [0.0, 0.0, 0.0], // Urban Decomposers
+    [0.0, 0.0, 0.0], // Warp Drive
 ];
 
 /// `Mind::draft` for games of 2.
@@ -1373,6 +1476,55 @@ const DUEL_DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Weather Balloons
     [0.0, 0.0, 0.0], // Sterling Vents
     [0.0, 0.0, 0.0], // Shipment to Earth
+    [0.0, 0.0, 0.0], // Airliners
+    [0.0, 0.0, 0.0], // Air Raid
+    [0.0, 0.0, 0.0], // Atmo Collectors
+    [0.0, 0.0, 0.0], // Community Services
+    [0.0, 0.0, 0.0], // Conscription
+    [0.0, 0.0, 0.0], // Corona Extractor
+    [0.0, 0.0, 0.0], // Cryo-Sleep
+    [0.0, 0.0, 0.0], // Earth Elevator
+    [0.0, 0.0, 0.0], // Ecology Research
+    [0.0, 0.0, 0.0], // Floater Leasing
+    [0.0, 0.0, 0.0], // Floater Prototypes
+    [0.0, 0.0, 0.0], // Floater Technology
+    [0.0, 0.0, 0.0], // Galilean Waystation
+    [0.0, 0.0, 0.0], // Heavy Taxation
+    [0.0, 0.0, 0.0], // Ice Moon Colony
+    [0.0, 0.0, 0.0], // Impactor Swarm
+    [0.0, 0.0, 0.0], // Interplanetary Colony Ship
+    [0.0, 0.0, 0.0], // Jovian Lanterns
+    [0.0, 0.0, 0.0], // Jupiter Floating Station
+    [0.0, 0.0, 0.0], // Luna Governor
+    [0.0, 0.0, 0.0], // Lunar Exports
+    [0.0, 0.0, 0.0], // Lunar Mining
+    [0.0, 0.0, 0.0], // Martian Zoo
+    [0.0, 0.0, 0.0], // Market Manipulation
+    [0.0, 0.0, 0.0], // Mining Colony
+    [0.0, 0.0, 0.0], // Minority Refuge
+    [0.0, 0.0, 0.0], // Molecular Printing
+    [0.0, 0.0, 0.0], // Nitrogen from Titan
+    [0.0, 0.0, 0.0], // Pioneer Settlement
+    [0.0, 0.0, 0.0], // Productive Outpost
+    [0.0, 0.0, 0.0], // Quantum Communications
+    [0.0, 0.0, 0.0], // Red Spot Observatory
+    [0.0, 0.0, 0.0], // Research Colony
+    [0.0, 0.0, 0.0], // Rim Freighters
+    [0.0, 0.0, 0.0], // Refugee Camps
+    [0.0, 0.0, 0.0], // Solar Probe
+    [0.0, 0.0, 0.0], // Solar Reflectors
+    [0.0, 0.0, 0.0], // Sky Docks
+    [0.0, 0.0, 0.0], // Space Port
+    [0.0, 0.0, 0.0], // Space Port Colony
+    [0.0, 0.0, 0.0], // Spin-off Department
+    [0.0, 0.0, 0.0], // Sub-zero Salt Fish
+    [0.0, 0.0, 0.0], // Titan Air-scrapping
+    [0.0, 0.0, 0.0], // Titan Floating Launch-pad
+    [0.0, 0.0, 0.0], // Titan Shuttles
+    [0.0, 0.0, 0.0], // Trading Colony
+    [0.0, 0.0, 0.0], // Trade Envoys
+    [0.0, 0.0, 0.0], // Urban Decomposers
+    [0.0, 0.0, 0.0], // Warp Drive
 ];
 
 /// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.

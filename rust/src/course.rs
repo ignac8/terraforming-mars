@@ -9,7 +9,6 @@ use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
-use crate::rules::CARD_COST;
 use crate::state::*;
 
 impl Game {
@@ -39,7 +38,7 @@ impl Game {
         for _ in 0..OTHER_SHUFFLED[setup.expansions as usize] {
             g.rng.word();
         }
-        if setup.colonies {
+        if g.has_colonies() {
             g.deal_colonies()?;
         }
         if setup.tournament {
@@ -91,7 +90,7 @@ impl Game {
     }
 
     pub(crate) fn chose_first_cards(&mut self, p: P, corporation: Card, cards: &CardSet) -> Done {
-        if cards.len() as i16 * CARD_COST > self.def(corporation).start_money as i16 {
+        if cards.len() as i16 * self.def(corporation).card_price as i16 > self.def(corporation).start_money as i16 {
             return Err(Refused::NoMoney);
         }
         let mut at = self.cards(Zone::Drafted, p).next();
@@ -131,7 +130,7 @@ impl Game {
         for (count, more) in self.players[p].tags.iter_mut().zip(def.tags) {
             *count += more;
         }
-        let bought = self.len(Zone::Hand, p) as i16 * CARD_COST;
+        let bought = self.len(Zone::Hand, p) as i16 * self.def(card).card_price as i16;
         self.add_stock(p, MONEY, def.start_money as i16);
         self.add_stock(p, MONEY, -bought);
         if def.behavior.is_some() {

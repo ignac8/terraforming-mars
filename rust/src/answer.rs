@@ -37,7 +37,7 @@ impl Game {
         let mut menu = Menu {
             milestones: if can_claim { set(self.goals().milestones.len(), &|i| self.may_claim(p, i)) } else { 0 },
             greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
-            heat: player.stock[HEAT] >= 8 && !self.is_short(p),
+            heat: self.available_heat(p) >= 8 && !self.is_short(p),
             actions: self.usable_actions(p),
             cards: self.playable_cards(p),
             trades: self.trades(p),
@@ -151,9 +151,8 @@ impl Game {
                 self.add_stock(p, PLANTS, -cost);
             }
             Answer::Heat => {
-                allow(self.players[p].stock[HEAT] >= 8 && !self.is_short(p))?;
-                self.add_stock(p, HEAT, -8);
-                self.change_level(Cause::Player(p), Parameter::Temperature, 1)?;
+                allow(self.available_heat(p) >= 8 && !self.is_short(p))?;
+                self.spend_heat(p, 8, Then::BonusTemperature)?;
             }
             Answer::Action(card) => {
                 allow(card != Card::NONE && self.can_use(p, card))?;
@@ -165,7 +164,7 @@ impl Game {
                 if !self.pays_for(p, card, &payment, &discounts) {
                     return Err(Refused::Payment);
                 }
-                self.pay(p, &payment);
+                self.pay(p, &payment)?;
                 self.play_card(p, card)?;
             }
             Answer::Milestone(milestone) => {
@@ -187,7 +186,7 @@ impl Game {
                 if !self.is_enough(p, &payment, &self.project_budget(p, project, printed)) {
                     return Err(Refused::Payment);
                 }
-                self.pay(p, &payment);
+                self.pay(p, &payment)?;
                 self.do_project(p, project)?;
             }
             Answer::Trade(fee, tile) => {
@@ -228,6 +227,10 @@ impl Game {
             (Ask::Colony, &Answer::Colony(tile)) => {
                 allow(has(q.spaces, tile))?;
                 reply.space = tile;
+            }
+            (Ask::Heat, &Answer::Heats(paid)) => {
+                allow(self.is_right_heat(p, q.most, paid))?;
+                (reply.amount, reply.tag) = (paid[0], paid[1] as u8);
             }
             (Ask::Amount, &Answer::Amount(amount)) => {
                 allow(amount >= q.least as u16 && amount <= q.most)?;
@@ -273,6 +276,10 @@ impl Game {
                     Pick::Space => {
                         reply.space = u8::try_from(detail).unwrap_or(u8::MAX);
                         allow(q.places().any(|place| place == reply.space))?;
+                    }
+                    Pick::Amount => {
+                        allow(detail >= q.least as u16 && detail <= q.most)?;
+                        reply.amount = detail;
                     }
                 }
             }

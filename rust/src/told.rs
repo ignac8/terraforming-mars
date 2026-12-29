@@ -271,7 +271,7 @@ impl<'a> Told<'a> {
         for tile in field("tiles")?.split(';').filter(|tile| !tile.is_empty()) {
             g.read_tile(tile).ok_or(format!("no tile: {tile}"))?;
         }
-        if self.setup.colonies {
+        if g.has_colonies() {
             let tiles = parse_tiles(field("colonies")?).ok_or("no colony tiles")?;
             *g.colonies_mut().ok_or("no room for colonies")? = tiles;
         }
@@ -574,7 +574,7 @@ impl Game {
     fn wait_like(&mut self, p: P, then: &Game) -> Result<(), String> {
         let Waiting::Question(place) = then.waiting[p] else { return Err(format!("no question in the middle, but {:?}", then.waiting[p])) };
         let mut question = then.questions[place as usize];
-        if self.setup.colonies && is_about_the_hand(&question.reaction) {
+        if self.has_colonies() && is_about_the_hand(&question.reaction) {
             // Others may have drawn cards too, before or after
             question.cards = self.cards(Zone::Hand, p).collect();
         }
@@ -616,17 +616,26 @@ impl Game {
         if self.phase != Phase::Action {
             return Ok(());
         }
-        for other in self.others(p).filter(|&other| asked >> other & 1 == 1) {
-            let Waiting::Question(place) = then.waiting[other] else { return Err(format!("player {other} is asked something else")) };
-            self.waiting[other] = Waiting::Question(why("questions", self.keep_question(then.questions[place as usize]))?);
-            self.cont[other] = then.cont[other];
+        for other in self.others(p) {
+            let is_asked = asked >> other & 1 == 1;
+            if is_asked {
+                let Waiting::Question(place) = then.waiting[other] else { return Err(format!("player {other} is asked something else")) };
+                self.waiting[other] = Waiting::Question(why("questions", self.keep_question(then.questions[place as usize]))?);
+                self.cont[other] = then.cont[other];
+            }
             if let Cont::Bonuses { player, tile, left } = then.cont[other]
                 && let (Benefit::Add(store), count) = COLONIES[tile as usize].owner
             {
                 // Some may have come since then: they lie on cards for everybody to see
-                let stored = |g: &Game| g.cards_to_add(other, Some(store), 0).iter().map(|card| g.stored(other, card) as u16).sum::<u16>();
-                let come = stored(self).saturating_sub(stored(then)) / count as u16;
-                self.cont[other] = Cont::Bonuses { player, tile, left: left.saturating_sub(come as u8) };
+                let mut come = 0;
+                for card in self.cards_to_add(other, Some(store), 0).iter() {
+                    let bonuses = self.stored(other, card).saturating_sub(then.stored(other, card)) / count;
+                    why("what waits for others", (0..bonuses).try_for_each(|_| self.tell_resource_added(other, card, count)))?;
+                    come += bonuses;
+                }
+                if is_asked {
+                    self.cont[other] = Cont::Bonuses { player, tile, left: left.saturating_sub(come) };
+                }
             }
         }
         if let (Some(ours), Some(theirs)) = (self.colonies_mut(), then.colonies()) {

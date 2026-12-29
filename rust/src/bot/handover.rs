@@ -6,7 +6,6 @@
 use super::notes::Notes;
 use super::view::View;
 use crate::def::Card;
-use crate::rules::CARD_COST;
 use crate::state::*;
 
 /// How much each card left in a pack would bring those who get it.
@@ -30,7 +29,7 @@ impl Handover {
             let mut known = notes[of].take().unwrap_or_else(Notes::new);
             known.go_on(g, of, true);
             let theirs = View::with(g, of, view.mind, view.powers, known);
-            let found = pack.iter().map(|&card| (theirs.potential(card) - view.w.dear_buy * CARD_COST as f64).max(0.0)).collect();
+            let found = pack.iter().map(|&card| (theirs.potential(card) - view.w.dear_buy * g.card_price(of) as f64).max(0.0)).collect();
             notes[of] = Some(theirs.notes);
             found
         };

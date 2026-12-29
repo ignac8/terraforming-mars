@@ -183,6 +183,8 @@ pub enum Act {
         count: u8,
         min: u8,
         robots: bool,
+        /// Only cards with this tag or a wild one.
+        tag: Option<u8>,
     },
     /// Resources to this card.
     AddHere {
@@ -244,6 +246,10 @@ pub enum Act {
     BuildColony {
         /// Also where the player has one already.
         again: bool,
+        /// Only on this tile, also if the player has a colony there.
+        only: Option<u8>,
+        /// Not without a colony.
+        then: Then,
     },
     /// Asks how far to raise the marker of a colony tile before a trade.
     RaiseMarker {
@@ -255,6 +261,10 @@ pub enum Act {
         tile: u8,
     },
     LowerMarker {
+        tile: u8,
+    },
+    /// The bonus for one colony of the player on the tile, without a trade.
+    OwnBonus {
         tile: u8,
     },
 }
@@ -323,6 +333,8 @@ pub enum Pick {
     Player,
     /// One of `Question::spaces`.
     Space,
+    /// From `Question::least` to `Question::most`.
+    Amount,
     /// One of `Question::cards` that lies on Self-Replicating Robots, and one that doesn't.
     Hosted,
     NotHosted,
@@ -353,6 +365,8 @@ pub enum Ask {
     Options,
     /// One of the colony tiles in `spaces`, by their numbers.
     Colony,
+    /// `most` heat, also in floaters.
+    Heat,
     /// `most` resources of any kinds.
     Resources,
 }
@@ -380,7 +394,8 @@ pub enum Reaction {
     ChooseOne,
     Research(Drawn),
     DiscardCards,
-    BuildColony,
+    BuildColony(Then),
+    SpendHeat(Then),
     /// The tag of the choice is the number of steps.
     RaiseMarker(u8),
 }
@@ -560,6 +575,8 @@ pub enum Answer {
     Pay(Payment),
     /// A colony tile by its number.
     Colony(u8),
+    /// Heat, and floaters for heat.
+    Heats([u16; 2]),
     /// By its place in `Question::choices`, with the card, player or space that it needs.
     Option(u8, u16),
     /// The same for an option that has to be paid.
@@ -678,6 +695,7 @@ impl Act {
             | Act::Tiles { .. }
             | Act::DrawAndDiscard
             | Act::OwnersBonus { .. }
+            | Act::OwnBonus { .. }
             | Act::AddHere { .. } => Priority::Default,
         }
     }

@@ -447,6 +447,85 @@
   "canAct": "fdd004da",
   "action": "7a804da5"
  },
+ "Air Raid": {
+  "bespokeCanPlay": "b3bd2a9e",
+  "bespokePlay": "1d52504c"
+ },
+ "Community Services": {
+  "bespokePlay": "2be1ac32"
+ },
+ "Conscription": {
+  "getCardDiscount": "f6a443cf"
+ },
+ "Ecology Research": {
+  "bespokePlay": "7f349b27"
+ },
+ "Ice Moon Colony": {
+  "bespokeCanPlay": "e82c7123"
+ },
+ "Jupiter Floating Station": {
+  "canAct": "357f5e71",
+  "action": "b061ccc2"
+ },
+ "Martian Zoo": {
+  "onCardPlayed": "b7fa83b5",
+  "canAct": "a0ae6bef",
+  "action": "77489301"
+ },
+ "Market Manipulation": {
+  "bespokeCanPlay": "ea8a9340",
+  "getIncreasableColonies": "b183bbd7",
+  "getDecreasableColonies": "2d3b8092",
+  "bespokePlay": "30146a7d"
+ },
+ "Minority Refuge": {
+  "bespokeCanPlay": "e3cc64b2",
+  "bespokePlay": "9f9d1276"
+ },
+ "Pioneer Settlement": {
+  "bespokeCanPlay": "1da68f5b",
+  "bespokePlay": "f14c272e"
+ },
+ "Productive Outpost": {
+  "bespokePlay": "e55a3f32"
+ },
+ "Quantum Communications": {
+  "bespokePlay": "ab583d64"
+ },
+ "Spin-off Department": {
+  "onCardPlayed": "c7270070"
+ },
+ "Titan Floating Launch-pad": {
+  "canAct": "357f5e71",
+  "action": "5136d3e1"
+ },
+ "Titan Shuttles": {
+  "canAct": "357f5e71",
+  "action": "0c43e2c4"
+ },
+ "Urban Decomposers": {
+  "bespokeCanPlay": "0e797ebf"
+ },
+ "Aridor": {
+  "tagsForCard": "33418879",
+  "bespokePlay": "4570a78d",
+  "initialAction": "21648345",
+  "processTags": "04de6b16",
+  "onNonCardTagAdded": "26f724f3",
+  "onCardPlayed": "9624d45f",
+  "serialize": "f584e5f2",
+  "deserialize": "4510ded3"
+ },
+ "Arklight": {
+  "onNonCardTagAdded": "cb2c388d",
+  "onCardPlayed": "0e5bb2a9"
+ },
+ "Poseidon": {
+  "onColonyAddedByAnyPlayer": "33ec92c4"
+ },
+ "Stormcraft Incorporated": {
+  "spendHeat": "88503817"
+ },
  "Hackers:rebalanced": {
   "bespokePlay": "eb000aec"
  },

@@ -3,7 +3,8 @@
 use tm::bot::{Bot, Mind};
 use tm::cards::is_written;
 use tm::data::BOARDS;
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HAS_COLONIES, HEAT, MOST_GOALS, Milestone, Parameter, USUAL_MAPS};
+use tm::data::card::LAW_SUIT;
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, USUAL_MAPS};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -34,8 +35,7 @@ fn start(number: u32) -> Option<Game> {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
-        expansions: 0,
-        colonies: HAS_COLONIES && number % 5 < 3,
+        expansions: if tournament { 0 } else { (number / 5 % 4) as u8 },
         goals,
     };
     let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
@@ -68,6 +68,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
         16 => Answer::Pay(payment),
         17 => Answer::Trade(b % 4, c % 12),
         18 => Answer::Colony(b % 12),
+        19 => Answer::Heats([b as u16 % 12, c as u16 % 6]),
         _ => Answer::Option(b % 12, c as u16),
     }
 }
@@ -102,13 +103,15 @@ fn every_card_lies_in_one_place() {
         while let Some(p) = game.next_player() {
             let answer = random_answer(&game, p, &mut rng);
             game.answer(p, &answer).unwrap();
-            let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack];
+            let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack, Zone::Hosted, Zone::Drawn];
             let with_players: usize = game.seats().map(|p| zones.iter().map(|&zone| game.len(zone, p)).sum::<usize>()).sum();
             let offered: usize = game
                 .seats()
                 .filter_map(|p| game.question(p))
                 .map(|q| match q.reaction {
                     Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.count as usize,
+                    // Before nobody yet
+                    Reaction::Go(step) if step.card == LAW_SUIT => 1,
                     _ => 0,
                 })
                 .sum();
@@ -215,8 +218,8 @@ fn a_parameter_goes_up_and_down_and_only_players_gain_from_it() {
 
 #[test]
 fn colony_tiles_are_dealt_by_name_and_each_visitor_is_one_fleet() {
-    for number in (100..160).step_by(5) {
-        let Some(mut game) = start(number).filter(|_| HAS_COLONIES) else { continue };
+    for number in 100..200 {
+        let Some(mut game) = start(number).filter(Game::has_colonies) else { continue };
         let tiles = game.colony_tiles().to_vec();
         assert_eq!(tiles.len(), [5, 5, 6, 7][game.count() - 2], "game {number}");
         assert!(tiles.windows(2).all(|two| two[0].printed().name < two[1].printed().name));
