@@ -51,6 +51,16 @@ The rules here know Prelude and Prelude 2 as well, with the preludes of the prom
 play it well yet, so the form doesn't offer it: nothing is learned about these cards, and `src/bot/preludes.rs` only has a first estimate for what
 they ask. `npm run bot:prove '{"first": 0, "last": 60, "preludes": 1}'` plays such games.
 
+They know Turmoil too, with its cards and corporations and all global events that need neither Venus nor Colonies, but no random political agendas and
+no cards of other expansions that need Turmoil. The form doesn't offer it either: `src/bot/government.rs` only has a first estimate for delegates, and
+bots don't keep M€ back for the Reds. `npm run bot:prove '{"first": 0, "last": 60, "turmoil": 1}'` plays such games. What to look out for:
+
+- Whatever raises the rating costs M€ while the Reds rule. What a card declares is counted by itself, and one with `computeTr` needs `raises` in its
+  `Code`. A rule of its own that raises the rating adds `Game::reds_cost` to what the player has to have. `Game::raise_rating` takes
+  the M€, and without them the rating stays.
+- `Game::is_policy` is only true in the action phase, `Turmoil::ruling` always names the party.
+- The deck of global events is hidden, and only the three that lie open and those that are over are told to a bot.
+
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
 - When the game does something at once, do it at once. For `player.defer(...)` and `game.defer(new X(...))` there is `g.defer(p, Act::X { .. })`, or
@@ -82,6 +92,7 @@ about them yet.
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/preludes.rs` | how preludes are dealt, drafted and played, Head Start and Merger |
+| `src/turmoil.rs`, `src/events.rs` | parties, delegates and the end of a generation in a game with Turmoil, and the global events |
 | `src/aims.rs` | what milestones and awards count, for the rules and for the bot |
 | `src/cards` | effects of cards that are code |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
