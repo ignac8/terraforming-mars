@@ -35,7 +35,6 @@ import {GlobalEvent} from '@/server/turmoil/globalEvents/GlobalEvent';
 import {PartyHooks} from '@/server/turmoil/parties/PartyHooks';
 import {CardName} from '@/common/cards/CardName';
 import {printedCardName} from '@/common/cards/CardRebalance';
-import {CARD_COST} from '@/common/constants';
 import {GameCards} from '@/server/GameCards';
 import {GameSetup} from '@/server/GameSetup';
 import {DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
@@ -700,7 +699,7 @@ function methodsOf(one: object): Record<string, string> {
 
 /** The same as in `coded` for the global events, the first bonus and policy of each party, and the government. */
 const turmoil: typeof coded = {
-  ...Object.fromEntries(events.map(({event}) => [event.name, {...code(event), behavior: numberOf(JSON.stringify(event.behavior ?? {}))}])),
+  ...Object.fromEntries(events.map(({event}) => [event.name, {...code(event), behavior: numberOf(JSON.stringify((event as GlobalEvent).behavior ?? {}))}])),
   ...Object.fromEntries(parties.map(({name, bonuses, policies}) => [name, {...code(bonuses[0]), ...code(policies[0])}])),
   'Turmoil': {...code(Object.create(Turmoil.prototype)), ...code(parties[0]), ...code(Object.create({...statics(PartyHooks), resolve: GlobalEvent.prototype.resolve}))},
 };
