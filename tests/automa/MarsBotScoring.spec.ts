@@ -20,6 +20,7 @@ import {Turmoil} from '@/server/turmoil/Turmoil';
 import {testGame} from '../TestGame';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {fakeMarsBot} from './FakeMarsBot';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /** Builds a fake MarsBot on a 2-player game, scoring each award from `awardValues`. */
 function setup(fields: Partial<IMarsBot> = {}, awardValues: Record<string, number> = {}) {
