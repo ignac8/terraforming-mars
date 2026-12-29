@@ -65,6 +65,22 @@ describe('ApiPlayer', () => {
     expect(res.statusCode).eq(statusCode.forbidden);
   });
 
+  it('opens a claimed seat without its password on a server that only this device reaches', async () => {
+    const player = TestPlayer.BLUE.newPlayer();
+    const player2 = TestPlayer.RED.newPlayer();
+    const game = Game.newInstance('gameid', [player, player2], player.id, 'spectatorid', {playerPasswords: true});
+    await scaffolding.ctx.gameLoader.add(game);
+    player.password = '0123456789abcdef0123456789abcdef';
+    scaffolding.url = '/api/player?id=' + player.id;
+    process.env.ONLY_THIS_DEVICE = '1';
+    try {
+      await scaffolding.get(ApiPlayer.INSTANCE, res);
+    } finally {
+      delete process.env.ONLY_THIS_DEVICE;
+    }
+    expect(res.statusCode).eq(statusCode.ok);
+  });
+
   const alice: AuthUser = {id: 'discord:111', provider: 'discord', name: 'alice'};
   const bob: AuthUser = {id: 'discord:222', provider: 'discord', name: 'bob'};
 

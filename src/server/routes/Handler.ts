@@ -205,6 +205,11 @@ export abstract class Handler implements IHandler {
 
   /** Throws unless the request carries the claimed seat's password. */
   private requirePassword(stored: string, ctx: Context): void {
+    // The server of the offline Android app listens only on the phone itself, and its list of saved games
+    // links to seats without their passwords.
+    if (process.env.ONLY_THIS_DEVICE === '1') {
+      return;
+    }
     if (!this.carriesPassword(stored, ctx)) {
       throw RouteError.unauthorized();
     }
