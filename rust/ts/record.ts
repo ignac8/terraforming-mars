@@ -2,7 +2,7 @@
 //   record.ts '{"first": 0, "last": 100, "bots": 0.5}'
 // `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
-// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas that costs 6 M€.
+// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas that costs 6 M€. "full": and all oceans are placed, so that it's paid for nothing.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `only`: "coded" stands for all cards with effects that are code.
 //
@@ -49,7 +49,7 @@ import coded from './code.json';
 import {PlayerInput} from '@/server/PlayerInput';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean | 'full', seen?: boolean};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -498,13 +498,14 @@ class Tweaker {
         const cities = name === 'Urbanized Area' || name === 'Industrial Center';
         // Sometimes all oceans are placed and nothing is free
         const full = name === 'Artificial Lake' && dice.chance(0.5);
+        const isMaxed = settings.edge === 'full';
         const set = (space: any, tile: TileType, p: number) => {
           space.tile = {tileType: tile};
           space.player = tile === TileType.OCEAN ? undefined : game.players[p];
           write(`t tile ${p} ${tile} ${spaceAt(space)}`);
         };
         for (const space of game.board.spaces as ReadonlyArray<any>) {
-          if (full && space.spaceType === 'ocean' && space.tile === undefined && game.canAddOcean()) {
+          if ((full || isMaxed) && space.spaceType === 'ocean' && space.tile === undefined && game.canAddOcean()) {
             set(space, TileType.OCEAN, turn);
           }
           if (space.spaceType === 'land' && space.tile === undefined && space.player === undefined && (space !== spot || full)) {
