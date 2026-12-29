@@ -5,6 +5,7 @@ import {BoardName} from '@/common/boards/BoardName';
 import {Game} from '@/server/Game';
 import {HELLAS_MARSBOT_BOARD} from '@/server/automa/boards/HellasMarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
+import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
@@ -20,6 +21,13 @@ describe('AutomaGameSetup', () => {
     expect(game.gameMode).eq('automa');
     const tiledSpaces = game.board.spaces.filter((space) => space.tile !== undefined);
     expect(tiledSpaces).is.empty;
+  });
+
+  it("adds the Venus track after the map's tracks with Venus Next", () => {
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}});
+
+    const expected = [...THARSIS_MARSBOT_BOARD, VENUS_MARSBOT_TRACK];
+    expect(game.marsBot!.marsBotBoard.definitions).deep.eq(expected);
   });
 
   it('keeps what MarsBot owns when the game is loaded', () => {
