@@ -173,7 +173,7 @@ pub(crate) fn ocean_for(g: &Game, p: P, owner: P) -> Result<Question, Refused> {
 }
 
 fn own_greeneries(g: &Game, p: P, budget: Option<&Budget>) -> Spaces {
-    g.payable(p, g.greeneries & g.owned[p], budget, 1)
+    g.payable(p, g.greeneries & g.owned[p] & !g.too_many_delegates(p, 1), budget, 1)
 }
 
 const NOMADS_COME: u8 = 0;

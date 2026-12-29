@@ -172,20 +172,26 @@ impl Game {
         }
         let steps = steps.min(left);
         let to = what.level_after(what.steps_to(from) + steps);
-        // Also when nobody gains by the step
-        if what == Parameter::Venus
-            && let Some(owner) = self.seats().find(|&p| self.has(p, APHRODITE))
-        {
-            self.add_stock(owner, MONEY, 2 * steps as i16);
-        }
-        self.count_steps(cause, what, steps)?;
-        for &(level, bonus) in self.board().track[at] {
-            if from < level && to >= level {
-                self.gain_from_track(cause, bonus)?;
+        // The order decides whether there are enough M€ for the Reds
+        if what == Parameter::Venus {
+            self.gain_from_levels(cause, what, from, to)?;
+            self.count_steps(cause, what, steps)?;
+            // Also when nobody gains by the step
+            if let Some(owner) = self.seats().find(|&p| self.has(p, APHRODITE)) {
+                self.add_stock(owner, MONEY, 2 * steps as i16);
             }
+        } else {
+            self.count_steps(cause, what, steps)?;
+            self.gain_from_levels(cause, what, from, to)?;
         }
         self.levels[at] = to;
         Ok(())
+    }
+
+    /// Gives what the track has between these levels.
+    fn gain_from_levels(&mut self, cause: Cause, what: Parameter, from: i8, to: i8) -> Done {
+        let passed = self.board().track[what as usize].iter().filter(|(level, _)| from < *level && to >= *level);
+        passed.into_iter().try_for_each(|&(_, bonus)| self.gain_from_track(cause, bonus))
     }
 
     /// Who raises a parameter when this player does it: in the phase of the World Government nobody gains from it.
