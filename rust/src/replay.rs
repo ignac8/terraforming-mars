@@ -258,7 +258,7 @@ impl Reader {
                 let two = self.two.as_mut().ok_or("no game")?;
                 // While others buy, the real state shows how far they are, and that leads to other cards
                 // In the turn of another player only the real state knows what they still do
-                let is_told = g.phase != Phase::Action || g.active as P == p;
+                let is_told = !g.is_turn() || g.active as P == p;
                 let same = kind != "again" && is_told && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
                 if !secret && same && self.questions % 50 == 0 {
                     let plan = Plan { work: 100, ..Plan::USUAL };
@@ -396,7 +396,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     if real.cont[p] != ours.cont[p] {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
     }
-    if real.phase == Phase::Action && real.active as P != p {
+    if real.is_turn() && real.active as P != p {
         // Asked because of what another player does. What else waits in their turn can't be told.
         return None;
     }
