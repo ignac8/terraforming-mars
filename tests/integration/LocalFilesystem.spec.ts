@@ -10,6 +10,7 @@ import {GameId} from '../../src/common/Types';
 import {expect} from 'chai';
 import {Game} from '../../src/server/Game';
 import {TestPlayer} from '../TestPlayer';
+import {testGame} from '../TestGame';
 
 /*
  * This test can be run with `npm run test:integration` as long as the test is set up
@@ -87,4 +88,31 @@ describeDatabaseSuite({
       await db.reopenFinishedGame(game.id);
     });
   },
+});
+
+describe('LocalFilesystem in the Android app', () => {
+  let folder: string;
+  let db: LocalFilesystem;
+
+  beforeEach(async () => {
+    folder = fs.mkdtempSync(path.join(tmpdir(), 'local-filesystem-test'));
+    db = new LocalFilesystem(folder);
+    await db.initialize();
+  });
+
+  afterEach(() => {
+    delete process.env.GZIP_SAVES;
+    fs.rmSync(folder, {recursive: true});
+  });
+
+  it('gzips saves when told to, and still opens plain ones', async () => {
+    const [game] = testGame(1);
+    await db.saveGame(game);
+    process.env.GZIP_SAVES = '1';
+    await db.saveGame(game);
+
+    expect(fs.readFileSync(path.join(folder, `${game.id}.json`))[0]).to.eq(0x1f);
+    expect((await db.getGame(game.id)).lastSaveId).to.eq(1);
+    expect((await db.getGameVersion(game.id, 0)).id).to.eq(game.id);
+  });
 });

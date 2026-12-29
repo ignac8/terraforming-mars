@@ -3,7 +3,8 @@ import {IGame, Score} from '../IGame';
 import {GameOptions} from '../game/GameOptions';
 import {GameId, isGameId, ParticipantId} from '../../common/Types';
 import {SerializedGame} from '../SerializedGame';
-import {Dirent, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync} from 'fs';
+import {Dirent, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'fs';
+import {gunzipSync, gzipSync} from 'zlib';
 import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
@@ -62,15 +63,31 @@ export class LocalFilesystem implements IDatabase {
 
   saveSerializedGame(serializedGame: SerializedGame): void {
     const text = JSON.stringify(serializedGame, null, 2);
-    writeFileSync(this.filename(serializedGame.id), text);
-    writeFileSync(this.historyFilename(serializedGame.id, serializedGame.lastSaveId), text);
+    LocalFilesystem.replaceFile(this.filename(serializedGame.id), text);
+    LocalFilesystem.replaceFile(this.historyFilename(serializedGame.id, serializedGame.lastSaveId), text);
+  }
+
+  /** Writes a save in one step: a process that is killed meanwhile leaves the old file, not a part of the new one. */
+  private static replaceFile(filename: string, text: string): void {
+    // Not named .json, or it would be listed as a game or a save
+    const temporary = filename.replace(/json$/, 'tmp');
+    // Gzipped where storage is scarce, as on a phone
+    writeFileSync(temporary, process.env.GZIP_SAVES === '1' ? gzipSync(text) : text);
+    renameSync(temporary, filename);
+  }
+
+  /** Reads a file that `replaceFile` wrote, gzipped or plain. */
+  private static readText(filename: string): string {
+    const data = readFileSync(filename);
+    // Every gzip file starts with these two bytes
+    const isGzipped = data[0] === 0x1f && data[1] === 0x8b;
+    return (isGzipped ? gunzipSync(data) : data).toString();
   }
 
   getGame(gameId: GameId): Promise<SerializedGame> {
     try {
       console.log(`Loading ${gameId}`);
-      const text = readFileSync(this.filename(gameId));
-      const serializedGame = JSON.parse(text.toString());
+      const serializedGame = JSON.parse(LocalFilesystem.readText(this.filename(gameId)));
       return Promise.resolve(serializedGame);
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
@@ -113,10 +130,10 @@ export class LocalFilesystem implements IDatabase {
       if (Math.max(...this.saveIdsOf(gameId)) !== saveId) {
         return Promise.resolve(false);
       }
-      const saved: SerializedGame = JSON.parse(readFileSync(this.historyFilename(gameId, saveId)).toString());
+      const saved: SerializedGame = JSON.parse(LocalFilesystem.readText(this.historyFilename(gameId, saveId)));
       const text = JSON.stringify(withTableState(saved, patch), null, 2);
-      writeFileSync(this.filename(gameId), text);
-      writeFileSync(this.historyFilename(gameId, saveId), text);
+      LocalFilesystem.replaceFile(this.filename(gameId), text);
+      LocalFilesystem.replaceFile(this.historyFilename(gameId, saveId), text);
       return Promise.resolve(true);
     } catch (e) {
       return Promise.reject(e);
@@ -128,8 +145,7 @@ export class LocalFilesystem implements IDatabase {
       if (!LocalFilesystem.quiet) {
         console.log(`Loading ${gameId} at ${saveId}`);
       }
-      const text = readFileSync(this.historyFilename(gameId, saveId));
-      const serializedGame = JSON.parse(text.toString());
+      const serializedGame = JSON.parse(LocalFilesystem.readText(this.historyFilename(gameId, saveId)));
       return Promise.resolve(serializedGame);
     } catch (e) {
       console.log(e);
@@ -143,8 +159,7 @@ export class LocalFilesystem implements IDatabase {
     if (found === undefined) {
       throw new Error(`${gameId} not found`);
     }
-    const text = readFileSync(this.historyFilename(gameId, 0));
-    const serializedGame = JSON.parse(text.toString()) as SerializedGame;
+    const serializedGame = JSON.parse(LocalFilesystem.readText(this.historyFilename(gameId, 0))) as SerializedGame;
     return serializedGame.players.length;
   }
 
@@ -237,8 +252,7 @@ export class LocalFilesystem implements IDatabase {
       const gameId = this.asGameId(dirent);
       if (gameId !== undefined) {
         try {
-          const text = readFileSync(this.filename(gameId));
-          const game: SerializedGame = JSON.parse(text.toString());
+          const game: SerializedGame = JSON.parse(LocalFilesystem.readText(this.filename(gameId)));
           const participantIds: Array<ParticipantId> = game.players.map(toID);
           if (game.spectatorId) {
             participantIds.push(game.spectatorId);
