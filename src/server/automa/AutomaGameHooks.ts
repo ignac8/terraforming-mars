@@ -1,4 +1,7 @@
+import {PlayerId} from '@/common/Types';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {IGame} from '@/server/IGame';
+import {IColony} from '@/server/colonies/IColony';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
 import {MarsBot} from '@/server/automa/MarsBot';
@@ -53,13 +56,12 @@ export class AutomaGameHooks {
    * Whether MarsBot can spend floaters for an extra card.
    *
    * It needs 5 floaters, and Hoverlord unavailable: not in the game, or no longer claimable (rulebook C, p.2).
+   * Without Venus Next Hoverlord is never in the game (rulebook C, p.4).
    */
   private canSpendFloatersForExtraCard(): boolean {
-    if (this.marsBot.floaters < 5) {
-      return false;
-    }
     const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
-    return hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord);
+    return this.marsBot.storedFloaters >= 5 &&
+      (hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord));
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -69,7 +71,34 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.game.log('${0} spends 5:cr:floater: for an extra card', (b) => b.player(this.marsBot.player));
+    this.game.log(this.game.gameOptions.expansions.venus ?
+      '${0} spends 5:cr:floater: for an extra card' :
+      '${0} spends 5:cr:floater: in Titan storage for an extra card', (b) => b.player(this.marsBot.player));
+  }
+
+  // ---- Colonies ----
+
+  /**
+   * Gives MarsBot its own colony bonus, when the human trades with a colony where MarsBot has one.
+   *
+   * MarsBot stores 1 resource in the tile's storage area instead of the printed bonus, or gains 1 M€ for
+   * Europa (rulebook C, p.5). Returns false when `playerId` is not MarsBot.
+   */
+  public handleColonyBonus(colony: IColony, playerId: PlayerId): boolean {
+    if (playerId !== this.marsBot.player.id) {
+      return false;
+    }
+    if (colony.name === ColonyName.EUROPA) {
+      this.marsBot.gainMc(1);
+      this.game.log('${0} gains 1:r:mc: as ${1} colony bonus', (b) => b.player(this.marsBot.player).colony(colony));
+    } else if (colony.name === ColonyName.TITAN) {
+      this.marsBot.addFloaters(1);
+      this.game.log('${0} gains 1:cr:floater: as ${1} colony bonus', (b) => b.player(this.marsBot.player).colony(colony));
+    } else {
+      this.marsBot.shippingBoard.add(colony.name, 1);
+      this.game.log('${0} gains 1 resource to ${1} storage', (b) => b.player(this.marsBot.player).colony(colony));
+    }
+    return true;
   }
 
   // ---- Global parameter bonuses ----

@@ -23,6 +23,7 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
+import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
@@ -73,6 +74,8 @@ export class MarsBot implements IMarsBot {
   public corp: MarsBotCorp | undefined = undefined;
   /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
   public triggeredCubePositions: Set<string> = new Set();
+  /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
+  public colonyCubePositions: Set<string> = new Set();
 
   constructor(
     public readonly game: IGame,
@@ -215,6 +218,11 @@ export class MarsBot implements IMarsBot {
     }
   }
 
+  /** The floaters the bot can spend, in its floater pool or in Titan storage. */
+  public get storedFloaters(): number {
+    return this.usesTitanStorageForFloaters() ? this.shippingBoard.get(ColonyName.TITAN) : this.floaters;
+  }
+
   public addFloaters(count: number): void {
     if (this.usesTitanStorageForFloaters()) {
       this.shippingBoard.add(ColonyName.TITAN, count);
@@ -224,13 +232,11 @@ export class MarsBot implements IMarsBot {
   }
 
   public spendFloaters(count: number): void {
-    const titan = this.usesTitanStorageForFloaters();
-    const stored = titan ? this.shippingBoard.get(ColonyName.TITAN) : this.floaters;
-    if (count > stored) {
-      throw new Error(`MarsBot spends ${count} floaters but has ${stored}`);
+    if (count > this.storedFloaters) {
+      throw new Error(`MarsBot spends ${count} floaters but has ${this.storedFloaters}`);
     }
-    if (titan) {
-      this.shippingBoard.storage.set(ColonyName.TITAN, stored - count);
+    if (this.usesTitanStorageForFloaters()) {
+      this.shippingBoard.storage.set(ColonyName.TITAN, this.storedFloaters - count);
     } else {
       this.floaters -= count;
     }
@@ -429,6 +435,25 @@ export class MarsBot implements IMarsBot {
   public notifyProjectCardResolved(card: IProjectCard): void {
     this.corp?.onProjectCardResolved?.(this, card);
   }
+  public triggerColoniesCubes(trackIndex: number, position: number): void {
+    // A colony cube costs 5 M€ and builds a colony (rulebook C, p.14)
+    if (this.colonyCubePositions.delete(MarsBotCorpTrackCubes.key(trackIndex, position))) {
+      const lost = this.loseMc(5);
+      this.game.log('${0} loses ${1}:r:mc: for its colony cube', (b) => b.player(this.player).number(lost));
+      if (!this.maybePlaceRandomColony()) {
+        this.game.log('${0}: no colony tile to build on, Failed Action', (b) => b.player(this.player));
+        this.turnResolver.failedAction();
+      }
+    }
+
+    // The 2nd Trade Fleet sits on space 9 of the Energy track (rulebook C, p.4 and p.6)
+    const {colonies} = this.player;
+    if (this.game.gameOptions.expansions.colonies && colonies.getFleetSize() === 1 &&
+        trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === 9) {
+      colonies.increaseFleetSize();
+      this.game.log('${0} unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation', (b) => b.player(this.player));
+    }
+  }
 
   public triggerTrackCube(trackIndex: number, position: number): boolean {
     return MarsBotCorpResolver.onTrackAdvanced(this, trackIndex, position);
@@ -601,6 +626,7 @@ export class MarsBot implements IMarsBot {
       corpId: this.corp?.name,
       triggeredCubePositions: Array.from(this.triggeredCubePositions),
       vpByGeneration: [...this.player.victoryPointsByGeneration],
+      colonyCubePositions: Array.from(this.colonyCubePositions),
     };
   }
 
@@ -631,6 +657,7 @@ export class MarsBot implements IMarsBot {
     }
     marsBot.triggeredCubePositions = new Set(d.triggeredCubePositions);
     marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
+    marsBot.colonyCubePositions = new Set(d.colonyCubePositions);
     return marsBot;
   }
 }

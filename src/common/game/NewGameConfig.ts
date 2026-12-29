@@ -44,6 +44,8 @@ export type AutomaOptions = {
   /** True when the game is played against MarsBot. */
   enabled: boolean;
   difficulty: Difficulty;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule. Older saves lack it. */
+  colonyVP?: boolean;
 };
 
 /**
