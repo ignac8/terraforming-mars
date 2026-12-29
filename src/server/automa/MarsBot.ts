@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {FAILED_ACTION_MC, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {Difficulty, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
@@ -18,6 +18,7 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {cardsFromJSON} from '@/server/createCard';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {IMarsBot} from '@/server/automa/IMarsBot';
+import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
@@ -51,9 +52,10 @@ export class MarsBot implements IMarsBot {
   public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
+  /** Where the game calls MarsBot. */
+  public readonly hooks: AutomaGameHooks = new AutomaGameHooks(this);
 
   public megacredits: number = 0;
-  public readonly failedActionMc: number = FAILED_ACTION_MC;
   public mcKeptThroughIntervention: number | undefined = undefined;
   public bonusMcBlocked: boolean = false;
   public floaters: number = 0;
@@ -64,6 +66,8 @@ export class MarsBot implements IMarsBot {
   /** Spaces holding one of the bot's player markers and no tile yet. */
   public markerSpaceIds: Array<SpaceId> = [];
   public corpSpecificState: Map<string, number> = new Map();
+  /** The last generation whose first turn the bot has started. 0 before its first. */
+  public firstTurnCheckedGeneration: number = 0;
   /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
   public beforeActionPhasePending: boolean = false;
 
@@ -88,8 +92,23 @@ export class MarsBot implements IMarsBot {
     this.actionDeck = new MarsBotActionDeck(this);
   }
 
-  /** Plays the bot's next action deck card, or passes when the deck is empty, and ends its turn. */
+  public get difficulty(): Difficulty {
+    return this.game.gameOptions.automa.difficulty;
+  }
+
+  public get failedActionMc(): number {
+    return this.difficulty === Difficulty.EASY ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
+  }
+
+  /**
+   * Claims a Hard mode milestone on the generation's first turn, then plays the bot's next action deck
+   * card, or passes when the deck is empty, and ends its turn.
+   */
   public takeTurn(): void {
+    if (this.firstTurnCheckedGeneration !== this.game.generation) {
+      this.firstTurnCheckedGeneration = this.game.generation;
+      this.hardModeFirstTurnMilestone();
+    }
     if (this.actionDeck.cards.length === 0) {
       this.game.playerHasPassed(this.player);
       this.game.log('${0} passed', (b) => b.player(this.player));
@@ -97,6 +116,27 @@ export class MarsBot implements IMarsBot {
       this.actionDeck.playTopCard();
     }
     this.game.playerIsFinishedTakingActions();
+  }
+
+  /**
+   * On Hard and Brutal, claims a milestone for 8 M€ when the claimed milestones and the ones the bot
+   * meets add up to 3 or more (rulebook A p.11).
+   */
+  private hardModeFirstTurnMilestone(): void {
+    if (this.difficulty < Difficulty.HARD || this.megacredits < 8) {
+      return;
+    }
+    const claimable = this.milestoneAwardEval.getClaimableMilestones();
+    if (this.game.claimedMilestones.length + claimable.length < 3) {
+      return;
+    }
+    const milestone = this.milestoneAwardEval.selectMilestone(claimable);
+    if (milestone === undefined) {
+      return;
+    }
+    this.milestoneAwardEval.claim(milestone);
+    this.loseMc(8);
+    this.game.log('${0} loses 8:r:mc: (Hard mode)', (b) => b.player(this.player));
   }
 
   /**
@@ -280,7 +320,7 @@ export class MarsBot implements IMarsBot {
   public placeNeuralInstance(space: Space): void {
     this.game.simpleAddTile(this.player, space, {tileType: TileType.NEURAL_INSTANCE});
     this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
-    this.game.automaHooks?.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
+    this.hooks.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
     this.neuralInstanceSpace = space;
   }
 
@@ -360,7 +400,8 @@ export class MarsBot implements IMarsBot {
 
   public awardValue(award: IAward): number {
     const score = award.marsBotScore?.(this) ?? award.getScore(this.player);
-    return score + (this.corp?.awardScoreBonus?.(this) ?? 0);
+    const handicap = this.difficulty === Difficulty.EASY ? -5 : 0;
+    return score + handicap + (this.corp?.awardScoreBonus?.(this) ?? 0);
   }
 
   /** Raises the temperature `steps` times. Pristar's cube cancels only the first, as the steps resolve one at a time (BGG 3431297, 3432237). */
@@ -532,7 +573,7 @@ export class MarsBot implements IMarsBot {
 
   public toModel(): MarsBotModel {
     return {
-      difficulty: 'normal',
+      difficulty: this.difficulty,
       tracks: this.marsBotBoard.tracks.map((track) => ({
         tags: track.definition.tags,
         position: track.position,
@@ -562,6 +603,7 @@ export class MarsBot implements IMarsBot {
       neuralInstanceSpaceId: this.neuralInstanceSpace?.id,
       shippingBoard: this.shippingBoard.serialize(),
       temperatureRaises: this.temperatureRaises,
+      firstTurnCheckedGeneration: this.firstTurnCheckedGeneration,
       corpId: this.corp?.name,
       triggeredCubePositions: Array.from(this.triggeredCubePositions),
       vpByGeneration: [...this.player.victoryPointsByGeneration],
@@ -588,6 +630,7 @@ export class MarsBot implements IMarsBot {
     marsBot.neuralInstanceSpace = game.board.spaces.find((space) => space.id === d.neuralInstanceSpaceId);
     marsBot.shippingBoard = MarsBotShippingBoard.deserialize(d.shippingBoard, marsBot);
     marsBot.temperatureRaises = d.temperatureRaises;
+    marsBot.firstTurnCheckedGeneration = d.firstTurnCheckedGeneration;
     marsBot.corp = d.corpId === undefined ? undefined : MarsBotCorps.get(d.corpId);
     // What the corp's setup put on the bot's player, which the setup doesn't run again to restore
     if (marsBot.corp?.name === CardName.LAKEFRONT_RESORTS) {
