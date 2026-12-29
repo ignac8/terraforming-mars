@@ -1,3 +1,4 @@
+import {marsBotMapRules} from '@/common/automa/MarsBotMapRules';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {Difficulty, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
@@ -13,6 +14,7 @@ import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {LogHelper} from '@/server/LogHelper';
 import {IAward} from '@/server/awards/IAward';
+import {IMilestone} from '@/server/milestones/IMilestone';
 import {Space} from '@/server/boards/Space';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {cardsFromJSON} from '@/server/createCard';
@@ -24,8 +26,11 @@ import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
+import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
+import {MarsBotProduction} from '@/server/automa/MarsBotProduction';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
+import {MarsBotStock} from '@/server/automa/MarsBotStock';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {MarsBotTurnResolver} from '@/server/automa/MarsBotTurnResolver';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
@@ -93,6 +98,9 @@ export class MarsBot implements IMarsBot {
     this.humanPlayer = game.players[0];
     this.marsBotBoard = new MarsBotBoard(boardData);
     this.actionDeck = new MarsBotActionDeck(this);
+    // Cards that remove, steal or decrease then work on MarsBot's M€ and tracks.
+    this.player.setStock(new MarsBotStock(this));
+    this.player.setProduction(new MarsBotProduction(this));
   }
 
   public get difficulty(): Difficulty {
@@ -184,11 +192,12 @@ export class MarsBot implements IMarsBot {
    * The game goes past it with the `noGenerationLimit` option.
    */
   public get maxGeneration(): number {
-    return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
+    const {expansions, boardName} = this.game.gameOptions;
+    return getAutomaMaxGeneration(expansions.prelude, boardName);
   }
 
   /**
-   * True once the game reaches its generation limit, 20 or 18 with Prelude, which wins it for the bot.
+   * True once the game reaches its generation limit, 20 or 18 with Prelude and two more on Amazonis Planitia, which wins it for the bot.
    *
    * Never true with the `noGenerationLimit` option.
    */
@@ -407,6 +416,11 @@ export class MarsBot implements IMarsBot {
     this.actionDeck.maybeDiscardProjectCardWithFewestTags();
   }
 
+  /** Checks whether MarsBot can claim `milestone`. */
+  public canClaimMilestone(milestone: IMilestone): boolean {
+    return this.milestoneAwardEval.canClaimMilestone(milestone);
+  }
+
   public maybeClaimMilestone(): boolean {
     return this.milestoneAwardEval.maybeClaimMilestone();
   }
@@ -464,10 +478,10 @@ export class MarsBot implements IMarsBot {
       }
     }
 
-    // The 2nd Trade Fleet sits on space 9 of the Energy track (rulebook C, p.4 and p.6)
+    // The 2nd Trade Fleet sits on space 9 of the Energy track, one later on Amazonis Planitia (rulebook C, p.4 and p.6)
     const {colonies} = this.player;
     if (this.game.gameOptions.expansions.colonies && colonies.getFleetSize() === 1 &&
-        trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === 9) {
+        trackIndex === this.marsBotBoard.tagToTrack[Tag.POWER] && position === this.tradeFleetCubePosition) {
       colonies.increaseFleetSize();
       this.game.log('${0} unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation', (b) => b.player(this.player));
     }
@@ -551,10 +565,15 @@ export class MarsBot implements IMarsBot {
     }
   }
 
-  public withoutTRorMcGain(action: () => void): void {
+  /**
+   * Runs `action` and takes back any M€ it gave MarsBot (Government Intervention).
+   *
+   * M€ that Lakefront Resorts' advance brings in stays (rulebook B, p.4).
+   */
+  public withoutMcGain(action: () => void): void {
     const mcBefore = this.megacredits;
     this.mcKeptThroughIntervention = 0;
-    this.withoutTRGain(action);
+    action();
     const kept = this.mcKeptThroughIntervention ?? 0;
     this.mcKeptThroughIntervention = undefined;
     const returned = this.megacredits - (mcBefore + kept);
@@ -562,6 +581,10 @@ export class MarsBot implements IMarsBot {
       this.megacredits = mcBefore + kept;
       this.game.log('MarsBot (${0}): returns ${1}:r:mc:', (b) => b.bonusCardName(BonusCardName.GOVERNMENT_INTERVENTION).number(returned));
     }
+  }
+
+  public withoutTRorMcGain(action: () => void): void {
+    this.withoutMcGain(() => this.withoutTRGain(action));
   }
 
   public breakTie<T>(options: ReadonlyArray<T>): T {
@@ -621,6 +644,7 @@ export class MarsBot implements IMarsBot {
       instantWin: this.isInstantWin(),
       mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
     };
+    this.addColoniesToModel(model);
     this.addCorpToModel(model);
     return model;
   }
@@ -633,6 +657,29 @@ export class MarsBot implements IMarsBot {
     model.corpName = this.corp.name;
     model.corpDescription = this.corp.description;
     model.trackCubes = [...(model.trackCubes ?? []), ...MarsBotCorpTrackCubes.onBoard(this.corp, this.marsBotBoard)];
+  }
+
+  /** The Energy track space of the 2nd Trade Fleet cube. */
+  private get tradeFleetCubePosition(): number {
+    return 9 + marsBotMapRules(this.game.gameOptions.boardName).tradeFleetCubeShift;
+  }
+
+  /** Adds the Colonies pieces to `model`: the Shipping Board, and the colony and Trade Fleet cubes still on the tracks. */
+  private addColoniesToModel(model: MarsBotModel): void {
+    if (this.shippingBoard.storage.size > 0) {
+      model.shippingBoard = this.shippingBoard.serialize();
+    }
+    const cubes: Array<MarsBotTrackCube> = Array.from(this.colonyCubePositions, (key) => {
+      const [trackIndex, position] = key.split(':').map(Number);
+      return {trackIndex, position, cubeType: 'black'};
+    });
+    if (this.game.gameOptions.expansions.colonies && this.player.colonies.getFleetSize() === 1) {
+      const energyTrack = definedOrThrow(this.marsBotBoard.tagToTrack[Tag.POWER]);
+      cubes.push({trackIndex: energyTrack, position: this.tradeFleetCubePosition, cubeType: 'white'});
+    }
+    if (cubes.length > 0) {
+      model.trackCubes = cubes;
+    }
   }
 
   public serialize(): SerializedMarsBot {

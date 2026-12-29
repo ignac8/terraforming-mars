@@ -64,6 +64,19 @@ describe('GoalChecklist', () => {
     expect(checkbox(wrapper, 'Mayor').attributes('disabled')).is.undefined;
   });
 
+  it('disables the items `isDisabled` names, except checked ones', () => {
+    const wrapper = mount(GoalChecklist, {
+      ...globalConfig,
+      props: {heading: 'Milestones', items: ITEMS, selected: ['Mayor'], filterText: '', isDisabled: (name: string) => name !== 'Builder'},
+    });
+    expect({
+      gardener: checkbox(wrapper, 'Gardener').attributes('disabled') !== undefined,
+      mayor: checkbox(wrapper, 'Mayor').attributes('disabled') !== undefined,
+      builder: checkbox(wrapper, 'Builder').attributes('disabled') !== undefined,
+    }).deep.eq({gardener: true, mayor: false, builder: false});
+    expect(wrapper.findAll('.create-game-ma-unavailable')).has.length(ITEMS.length - 2);
+  });
+
   it('hides items whose labels don\'t match the filter', () => {
     const wrapper = mountChecklist([], 'tact');
     expect(checkbox(wrapper, 'Tactician4').element.closest('.create-game-ma-item')?.getAttribute('style') ?? '').not.contains('display: none');

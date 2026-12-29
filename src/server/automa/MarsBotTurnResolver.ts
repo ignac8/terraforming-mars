@@ -325,11 +325,12 @@ export class MarsBotTurnResolver {
   }
 
   /**
-   * Builds a colony like Outer System Foothold, for Utopia Planitia's colony icon.
+   * Builds a colony like Outer System Foothold, for Utopia Planitia's colony icon and Amazonis Planitia's
+   * Venus bonus.
    *
    * Ignored without Colonies.
    */
-  private placeColony(): void {
+  public placeColony(): void {
     if (!this.marsBot.game.gameOptions.expansions.colonies) {
       return;
     }

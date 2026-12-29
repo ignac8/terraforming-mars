@@ -56,7 +56,7 @@ import {MoonData} from './moon/MoonData';
 import {MoonExpansion} from './moon/MoonExpansion';
 import {TurmoilHandler} from './turmoil/TurmoilHandler';
 import {GameRandom, SeededRandom, UnseededRandom, deserializeRandom} from '../common/utils/Random';
-import {chooseMilestonesAndAwards} from './ma/MilestoneAwardSelector';
+import {chooseMilestonesAndAwards, replaceUnsupportedAgainstMarsBot} from './ma/MilestoneAwardSelector';
 import {BoardType} from './boards/BoardType';
 import {MultiSet} from 'mnemonist';
 import {GrantVenusAltTrackBonusDeferred} from './venusNext/GrantVenusAltTrackBonusDeferred';
@@ -233,7 +233,7 @@ export class Game implements IGame, Logger {
     } else {
       this.gameMode = players.length === 1 ? 'solo' : 'multiplayer';
     }
-    // Set before the active player is looked up, since MarsBot can be the active player.
+    // Set first: `getPlayerById` and `Player.setup` read them.
     this.marsBotPlayer = marsBotPlayer;
     this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     const playerIds = players.map(toID);
@@ -357,7 +357,8 @@ export class Game implements IGame, Logger {
       game.aresData = AresSetup.initialData(gameOptions.aresHazards, players);
     }
 
-    const {milestones, awards} = chooseMilestonesAndAwards(gameOptions);
+    const drawn = chooseMilestonesAndAwards(gameOptions);
+    const {milestones, awards} = gameOptions.automa.enabled ? replaceUnsupportedAgainstMarsBot(drawn, gameOptions, rng) : drawn;
     game.milestones = milestones.map(milestoneManifest.createOrThrow);
     game.awards = awards.map(awardManifest.createOrThrow);
 
@@ -632,7 +633,7 @@ export class Game implements IGame, Logger {
   public lastSoloGeneration(): number {
     const options = this.gameOptions;
     if (options.automa.enabled) {
-      return getAutomaMaxGeneration(options.expansions.prelude);
+      return getAutomaMaxGeneration(options.expansions.prelude, options.boardName);
     }
     let lastGeneration = 14;
     if (options.expansions.prelude) {

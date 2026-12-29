@@ -18,6 +18,8 @@
             class="marsbot-square"
             :class="{
               filled: i <= track.position,
+              'cube-white': hasCube(trackIndex, i, 'white'),
+              'cube-black': hasCube(trackIndex, i, 'black'),
               'has-action': getAction(track, i) !== undefined,
             }"
             :title="getActionTooltip(track, i)"
@@ -30,12 +32,18 @@
         </div>
       </div>
     </div>
+    <div v-if="marsBot.shippingBoard" class="marsbot-shipping-board">
+      <div class="marsbot-shipping-board-title" v-i18n>Shipping Board</div>
+      <span v-for="(amount, colony) in marsBot.shippingBoard" :key="colony" class="marsbot-shipping-area">
+        <span v-i18n>{{ colony }}</span>: <b>{{ amount }}</b>
+      </span>
+    </div>
   </div>
 </template>
 
 <script lang="ts">
 import {defineComponent} from 'vue';
-import {TrackAction} from '@/common/automa/AutomaTypes';
+import {CubeType, TrackAction} from '@/common/automa/AutomaTypes';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {PublicPlayerModel} from '@/common/models/PlayerModel';
 import {translateTextWithParams} from '@/client/directives/i18n';
@@ -99,6 +107,9 @@ export default defineComponent({
     },
   },
   methods: {
+    hasCube(trackIndex: number, position: number, cubeType: CubeType): boolean {
+      return this.marsBot.trackCubes?.some((cube) => cube.trackIndex === trackIndex && cube.position === position && cube.cubeType === cubeType) === true;
+    },
     trackLength(track: MarsBotTrackModel): number {
       return track.layout ? track.layout.length - 1 : 18;
     },
@@ -255,6 +266,29 @@ export default defineComponent({
   background: @bg_action;
   border-color: @border_action;
 }
+.marsbot-square.cube-white {
+  border-color: #fff;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+// The light outline keeps a black cube visible on the dark board.
+.marsbot-square.cube-black {
+  border-color: #c8c8c8;
+  box-shadow: inset 0 0 0 3px #000;
+}
+.marsbot-square.filled.cube-white {
+  background: #7b79e0;
+}
+.marsbot-square.filled.cube-black {
+  background: #000;
+}
+// A corp's cube can share a space with a colony cube or the 2nd Trade Fleet: a white ring around a black one.
+.marsbot-square.cube-white.cube-black {
+  border-color: #fff;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #000;
+}
+.marsbot-square.filled.cube-white.cube-black {
+  background: #7b79e0;
+}
 .marsbot-action-icon {
   width: 19px;
   height: 19px;
@@ -304,5 +338,26 @@ export default defineComponent({
 .marsbot-square.filled .marsbot-action-icon--milestone,
 .marsbot-square.filled .marsbot-action-icon--award {
   color: @grey_900;
+}
+.marsbot-shipping-board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #ccc;
+  // Wraps to the tracks' width instead of widening the overview (and so both rows).
+  contain: inline-size;
+}
+.marsbot-shipping-board-title {
+  font-size: 12px;
+  color: #aaa;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.marsbot-shipping-area b {
+  color: #ffcc64;
+  font-family: Prototype, monospace;
 }
 </style>
