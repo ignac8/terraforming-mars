@@ -34,6 +34,7 @@ import {MarsBotShippingBoard} from '@/server/automa/colonies/MarsBotShippingBoar
 import {MarsBotTrader} from '@/server/automa/colonies/MarsBotTrader';
 import {MarsBotCorpResolver} from '@/server/automa/corps/MarsBotCorpResolver';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
+import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
 
 /**
  * The MarsBot opponent: its board, its M€ and floaters, and its bonus and action decks.
@@ -52,6 +53,7 @@ export class MarsBot implements IMarsBot {
   public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
+  public readonly draftResolver: MarsBotDraftResolver = new MarsBotDraftResolver(this);
   /** Where the game calls MarsBot. */
   public readonly hooks: AutomaGameHooks = new AutomaGameHooks(this);
 
@@ -68,6 +70,8 @@ export class MarsBot implements IMarsBot {
   public corpSpecificState: Map<string, number> = new Map();
   /** The last generation whose first turn the bot has started. 0 before its first. */
   public firstTurnCheckedGeneration: number = 0;
+  /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
+  public beforeActionPhasePending: boolean = false;
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
@@ -198,7 +202,10 @@ export class MarsBot implements IMarsBot {
       return;
     }
     this.megacredits += amount;
-    this.corp?.onMcGained?.(this, amount);
+    // M€ that Government Intervention takes back doesn't count for the corp
+    if (this.mcKeptThroughIntervention === undefined) {
+      this.corp?.onMcGained?.(this, amount);
+    }
   }
 
   public loseMc(amount: number): number {
@@ -315,6 +322,7 @@ export class MarsBot implements IMarsBot {
   public placeNeuralInstance(space: Space): void {
     this.game.simpleAddTile(this.player, space, {tileType: TileType.NEURAL_INSTANCE});
     this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
+    this.hooks.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
     this.neuralInstanceSpace = space;
   }
 
@@ -603,6 +611,7 @@ export class MarsBot implements IMarsBot {
       vpByGeneration: [...this.player.victoryPointsByGeneration],
       draftHand: this.player.draftHand.map(toName),
       draftedCards: this.player.draftedCards.map(toName),
+      beforeActionPhasePending: this.beforeActionPhasePending,
     };
   }
 
@@ -635,6 +644,7 @@ export class MarsBot implements IMarsBot {
     marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
     marsBot.player.draftHand = cardsFromJSON(d.draftHand);
     marsBot.player.draftedCards = cardsFromJSON(d.draftedCards);
+    marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     return marsBot;
   }
 }

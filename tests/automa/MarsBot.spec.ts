@@ -118,6 +118,7 @@ describe('MarsBot', () => {
       vpByGeneration: [20, 24],
       draftHand: [CardName.ANTS],
       draftedCards: [CardName.BUSHES],
+      beforeActionPhasePending: true,
     };
     const [game] = testGame(1, {automa: {enabled: true}});
     const random = game.rng.serialize();

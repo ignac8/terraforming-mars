@@ -36,4 +36,5 @@ export type SerializedMarsBot = {
   draftHand: Array<CardName>;
   /** The cards MarsBot has drafted so far. Empty once its action deck is built from them. */
   draftedCards: Array<CardName>;
+  beforeActionPhasePending: boolean;
 };

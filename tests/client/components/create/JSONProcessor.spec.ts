@@ -67,7 +67,11 @@ const TEMPLATE_INPUT = {
   initialDraft: false,
   preludeDraftVariant: false,
   ceosDraftVariant: false,
-  automa: {enabled: false, difficulty: Difficulty.NORMAL},
+  automa: {
+    enabled: false,
+    difficulty: Difficulty.NORMAL,
+    corporation: false,
+  },
   randomMA: 'No randomization',
   shuffleMapOption: false,
   randomFirstPlayer: true,
