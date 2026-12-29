@@ -2,6 +2,7 @@ import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from '../getLocalVue';
 import {fakePublicPlayerModel, fakeVictoryPointsBreakdown} from '../testHelpers';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import MarsBotPanel from '@/client/components/automa/MarsBotPanel.vue';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
@@ -11,7 +12,7 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 function mount(layout: MarsBotTrackModel['layout'], victoryPoints: Partial<VictoryPointsBreakdown> = {}, showVp = true, overrides: Partial<MarsBotModel> = {}) {
   const player = fakePublicPlayerModel({victoryPointsBreakdown: fakeVictoryPointsBreakdown(victoryPoints)});
   const marsBot: MarsBotModel = {
-    difficulty: 'normal',
+    difficulty: Difficulty.NORMAL,
     tracks: [{tags: [Tag.SCIENCE], position: 2, layout}],
     actionDeckSize: 0,
     bonusDeckSize: 0,
