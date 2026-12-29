@@ -91,6 +91,8 @@ export function grantGlobalParameterTrackBonuses(
   from: number,
   to: number): void {
   const solar = player.game.phase === Phase.SOLAR;
+  // Set when MarsBot is the one that raised the parameter.
+  const marsBot = player.isMarsBot ? player.game.marsBot : undefined;
   const thresholds = player.game.globalParameterTracks[type];
   for (const {value, bonus} of thresholds) {
     if (from >= value || to < value) {
@@ -98,13 +100,21 @@ export function grantGlobalParameterTrackBonuses(
     }
     switch (bonus) {
     case 'drawcard':
-      if (!solar && !player.game.marsBot?.hooks.handleVenusCardBonus(player)) {
-        player.drawCard();
+      if (!solar) {
+        if (marsBot !== undefined) {
+          marsBot.hooks.handleVenusCardBonus();
+        } else {
+          player.drawCard();
+        }
       }
       break;
     case 'heatproduction':
-      if (!solar && !player.game.marsBot?.hooks.handleTemperatureHeatBonus(player)) {
-        player.production.add('heat', 1, {log: true});
+      if (!solar) {
+        if (marsBot !== undefined) {
+          marsBot.hooks.handleTemperatureHeatBonus();
+        } else {
+          player.production.add('heat', 1, {log: true});
+        }
       }
       break;
     case 'plant':
@@ -118,13 +128,15 @@ export function grantGlobalParameterTrackBonuses(
       }
       break;
     case 'ocean':
-      if (!player.game.marsBot?.hooks.handleTemperatureOceanBonus(player)) {
+      if (marsBot !== undefined) {
+        marsBot.placeOcean();
+      } else {
         player.game.defer(new PlaceOceanTile(player, {title: 'Select space for ocean from temperature increase'}));
       }
       break;
     case 'temperature':
-      if (player.game.getTemperature() >= player.game.max.temperature) {
-        player.game.marsBot?.hooks.handleUnresolvableTerraformingBonus(player);
+      if (marsBot !== undefined && player.game.getTemperature() >= player.game.max.temperature) {
+        marsBot.hooks.handleUnresolvableTerraformingBonus();
       } else {
         player.game.increaseTemperature(player, 1);
       }

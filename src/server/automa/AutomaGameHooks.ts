@@ -339,14 +339,10 @@ export class AutomaGameHooks {
     this.marsBot.corp?.onTilePlaced?.(this.marsBot, player.isMarsBot, tileType, space);
   }
 
-  /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */
-  public handleTemperatureHeatBonus(player: IPlayer): boolean {
-    if (!player.isMarsBot) {
-      return false;
-    }
+  /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. */
+  public handleTemperatureHeatBonus(): void {
     this.marsBot.gainMc(2);
     this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
-    return true;
   }
 
   /**
@@ -362,44 +358,25 @@ export class AutomaGameHooks {
     return true;
   }
 
-  /**
-   * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
-   *
-   * With no ocean left it takes a Failed Action (rulebook A, p.6). Returns true if handled.
-   */
-  public handleTemperatureOceanBonus(player: IPlayer): boolean {
-    if (!player.isMarsBot) {
-      return false;
-    }
-    this.marsBot.placeOcean();
-    return true;
-  }
-
-  /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
-  public handleUnresolvableTerraformingBonus(player: IPlayer): void {
-    if (player.isMarsBot) {
-      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
-      this.marsBot.turnResolver.failedAction();
-    }
+  /** Takes a Failed Action when MarsBot's oxygen bonus has no temperature left to raise (rulebook A, p.6). */
+  public handleUnresolvableTerraformingBonus(): void {
+    this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
+    this.marsBot.turnResolver.failedAction();
   }
 
   /**
    * Pays MarsBot 2 M€ instead of the card on the Venus track, and on Amazonis Planitia's oxygen track
    * (BGG 3358342, 3424237, 3733436).
    *
-   * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
+   * Government Intervention pays no M€ from bonuses.
    */
-  public handleVenusCardBonus(player: IPlayer): boolean {
-    if (!player.isMarsBot) {
-      return false;
-    }
+  public handleVenusCardBonus(): void {
     if (this.marsBot.bonusMcBlocked) {
       this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
     } else {
       this.marsBot.gainMc(2);
       this.game.log('MarsBot gains 2 M€ (card bonus)');
     }
-    return true;
   }
 
   /**
