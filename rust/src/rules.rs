@@ -97,7 +97,8 @@ impl Game {
         player.stock[MONEY] + if player.heat_is_money { self.available_heat(p) } else { 0 }
     }
 
-    // Inline, as `budget`, `can_play` and `has_effects`: thinking asks them all the time, and with more callers the compiler stops doing it by itself
+    // Inline, as `price`, `budget`, `can_play` and `has_effects`: thinking asks them all the time, and with more callers the compiler stops doing it
+    // by itself
     #[inline(always)]
     pub fn can_afford(&self, p: P, budget: &Budget) -> bool {
         let player = &self.players[p];
@@ -170,6 +171,7 @@ impl Game {
     }
 
     /// The same with discounts that are known already.
+    #[inline(always)]
     pub fn price(&self, card: Card, discounts: &Discounts) -> i16 {
         let def = self.def(card);
         if !self.has_promo() {
@@ -580,7 +582,13 @@ impl Game {
             Needs::Party(party) => self.turmoil().map_or(0, |government| (government.ruling == party || government.delegates[party as usize][p] >= 2) as i16),
             Needs::PartyLeaders => self.led_parties(p),
             Needs::Chairman => self.is_chairman(p) as i16,
-            Needs::ResourceTypes => self.resource_types(p),
+            Needs::ResourceTypes => {
+                if HAS_EXPANSIONS {
+                    self.resource_types(p)
+                } else {
+                    0
+                }
+            }
             Needs::PlantsRemoved => self.plants_removed as i16,
             Needs::Colonies => self.count_colonies((!r.all).then_some(p)),
             Needs::Stored(store) => self.stored_of(p, store),
@@ -764,7 +772,8 @@ impl Game {
             {
                 return false;
             }
-            if let Some(store) = spend.from_any
+            if HAS_EXPANSIONS
+                && let Some(store) = spend.from_any
                 && self.cards_to_add(p, Some(store), 1).is_empty()
             {
                 return false;

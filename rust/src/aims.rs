@@ -132,13 +132,13 @@ pub(crate) trait Counts {
         }
         let (g, p) = (self.game(), self.seat());
         let me = &g.players[p];
-        let last = g.phase == Phase::End || g.phase == Phase::Production && g.is_terraformed();
-        let coming = |unit: usize| if last { 0 } else { self.production(unit) };
+        let last = || g.phase == Phase::End || g.phase == Phase::Production && g.is_terraformed();
+        let coming = |unit: usize| if last() { 0 } else { self.production(unit) };
         match award {
             Award::Landlord => count(self.tiles()) + self.off_mars(),
             Award::Scientist => self.tag(tag::SCIENCE),
             Award::Banker => self.production(MONEY),
-            Award::Thermalist => me.stock[HEAT] + coming(HEAT) + if last { 0 } else { me.stock[ENERGY] },
+            Award::Thermalist => me.stock[HEAT] + coming(HEAT) + if last() { 0 } else { me.stock[ENERGY] },
             Award::Miner => me.stock[STEEL] + coming(STEEL) + me.stock[TITANIUM] + coming(TITANIUM),
             Award::Cultivator => count(self.greeneries()),
             Award::Magnate => self.cards(Sort::Automated),
@@ -146,7 +146,7 @@ pub(crate) trait Counts {
             Award::Excentric => g.with_resources(p).map(|(_, stored)| stored).sum(),
             Award::Contractor => self.tag(tag::BUILDING),
             Award::Celebrity => self.cards(Sort::Dear),
-            Award::Industrialist => me.stock[STEEL] + coming(STEEL) + if last { me.stock[ENERGY] } else { self.production(ENERGY) },
+            Award::Industrialist => me.stock[STEEL] + coming(STEEL) + if last() { me.stock[ENERGY] } else { self.production(ENERGY) },
             Award::DesertSettler => count(self.tiles() & g.board().south),
             Award::EstateDealer => count(self.tiles() & around(g.board(), g.oceans)),
             Award::Benefactor => self.rating(),
