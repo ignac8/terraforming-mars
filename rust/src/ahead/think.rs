@@ -4,6 +4,7 @@
 //! question: each has its own deals, and what they have found is added up again and again, see `Together`.
 
 use super::ideas::ideas;
+use super::sells::{sales, sold_for};
 use super::sight::{Odd, Sight};
 use crate::bot::{Bot, NoAnswer};
 use crate::def::MONEY;
@@ -314,14 +315,31 @@ pub fn think_together(
     let p = sight.seat.p;
     let mut rng = Rng::Mulberry(seed);
     let copy = sight.imagine(&mut rng);
-    let mut answers = if plan.ideas == 0 && plan.given[0].is_some() { Vec::new() } else { ideas(bot, &copy, p, plan.ideas)? };
+    let mut thinking = bot.for_a_copy();
+    thinking.thinks = Some(p);
+    let bot = &thinking;
+    let only_given = plan.ideas == 0 && plan.given[0].is_some();
+    let mut answers = if only_given { Vec::new() } else { ideas(bot, &copy, p, plan.ideas)? };
+    let sells = bot.mind.sells && !only_given;
+    if sells && let Some(claim) = sold_for(bot, &copy, p) {
+        // As the bot's own answer, so that after a sale something else has to be clearly better
+        answers.retain(|answer| *answer != claim);
+        answers.insert(0, claim);
+    }
     for answer in plan.given.into_iter().flatten() {
         if !answers.contains(&answer) {
             // Early in the list, because its end is left out when there is little time or work
             answers.insert(answers.len().min(1), answer);
         }
     }
-    let tried = answers.iter().map(|&answer| Tried { answer, worth: 0.0, deals: 0, ahead: 0.0, error: 0.0 }).collect();
+    // Each with the answer that has to follow in the same turn, if it isn't left to the bot
+    let mut answers: Vec<(Answer, Option<Answer>)> = answers.into_iter().map(|answer| (answer, None)).collect();
+    if sells {
+        for (sale, claim) in sales(bot, &copy, p) {
+            answers.insert(1, (sale, Some(claim)));
+        }
+    }
+    let tried = answers.iter().map(|&(answer, _)| Tried { answer, worth: 0.0, deals: 0, ahead: 0.0, error: 0.0 }).collect();
     let mut thought = Thought { tried, ..Thought::default() };
     if answers.len() < 2 {
         return Ok(thought);
@@ -360,7 +378,7 @@ pub fn think_together(
         play_outs += still.len();
         // The same deal for all answers
         let table = sight.imagine(&mut rng);
-        let outcomes: Vec<_> = still.iter().map(|&i| (i, play_out(bot, p, table, &answers[i], &mut work, plan.why))).collect();
+        let outcomes: Vec<_> = still.iter().map(|&i| (i, play_out(bot, p, table, answers[i], &mut work, plan.why))).collect();
         own.add(&outcomes);
         own.all[Sums::WORK] = work as f64;
         all.clone_from(&own);
@@ -397,17 +415,22 @@ pub fn think_together(
 const MOST_ANSWERS: usize = 5000;
 
 /// What comes of the game after this answer, with bots in all seats. `None`: the answer isn't allowed, or a bot has none.
-fn play_out(bot: &Bot, me: P, mut g: Game, answer: &Answer, work: &mut usize, why: bool) -> Option<Outcome> {
+///
+/// `then`: the second action of the turn. If it isn't allowed, the bot chooses one.
+fn play_out(bot: &Bot, me: P, mut g: Game, (answer, mut then): (Answer, Option<Answer>), work: &mut usize, why: bool) -> Option<Outcome> {
     let mut bot = bot.for_a_copy();
-    used(&mut bot, me, answer);
-    g.answer(me, answer).ok()?;
+    used(&mut bot, me, &answer);
+    g.answer(me, &answer).ok()?;
     *work += 1;
     for _ in 0..MOST_ANSWERS {
         let Some(p) = g.next_player() else {
             return g.is_over().then(|| Outcome { worth: worth(&g, me), facts: if why { facts(&g, me) } else { [0.0; fact::COUNT] } });
         };
-        let answer = bot.answer(&g, p).ok()?;
-        g.answer(p, &answer).ok()?;
+        let next = then.take_if(|_| g.waiting[p] == Waiting::Menu).filter(|next| p == me && g.players[me].actions > 0 && g.answer(me, next).is_ok());
+        if next.is_none() {
+            let answer = bot.answer(&g, p).ok()?;
+            g.answer(p, &answer).ok()?;
+        }
         *work += 1;
     }
     None

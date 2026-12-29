@@ -389,6 +389,11 @@ impl Game {
             .sum()
     }
 
+    /// Steps by which requirements are easier for all cards of this player.
+    pub fn always_easier(&self, p: P) -> i16 {
+        self.listening(p, &listeners().easier).map(|card| self.def(card)).filter(|def| !def.easier_next_only).map(|def| def.easier as i16).sum()
+    }
+
     pub fn can_play(&self, p: P, card: Card, discounts: &Discounts) -> bool {
         // Cheapest test first: most cards in a hand are too expensive
         let budget = self.budget(card, discounts);
