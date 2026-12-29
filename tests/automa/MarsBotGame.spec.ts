@@ -14,7 +14,7 @@ import {setTemperature} from '../TestingUtils';
  * Generation `reloadAt` starts from its save, as after a server restart.
  */
 function playToTheEnd(boardName: BoardName, reloadAt?: number): IGame {
-  let [game] = testGame(1, {automa: true, boardName, skipInitialCardSelection: false});
+  let [game] = testGame(1, {automa: {enabled: true}, boardName, skipInitialCardSelection: false});
   let saved = '';
   game.save = () => saved = JSON.stringify(game.serialize());
   // Warm enough for MarsBot to reach the ocean bonus at 0 °C on its own, with oceans left to place.
@@ -49,7 +49,7 @@ describe('MarsBotGame', () => {
       const reloaded = playToTheEnd(boardName, 10);
 
       expect(game.getTemperature()).is.greaterThan(0);
-      expect(reloaded.automaHooks!.serialize()).deep.eq(game.automaHooks!.serialize());
+      expect(reloaded.marsBot!.serialize()).deep.eq(game.marsBot!.serialize());
       expect(reloaded.players[0].getVictoryPoints()).deep.eq(game.players[0].getVictoryPoints());
     });
   }
