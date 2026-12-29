@@ -1,9 +1,10 @@
+import {LogHelper} from '@/server/LogHelper';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {ICard} from '@/server/cards/ICard';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {GlobalParameter} from '@/common/GlobalParameter';
-import {TrackAction} from '@/common/automa/AutomaTypes';
+import {Difficulty, TrackAction} from '@/common/automa/AutomaTypes';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {IMarsBot} from '@/server/automa/IMarsBot';
@@ -176,6 +177,10 @@ export class MarsBotTurnResolver {
 
     switch (action) {
     case 'advance':
+      // Easy ignores the Advance icons
+      if (this.marsBot.difficulty === Difficulty.EASY) {
+        return;
+      }
       this.advanceTrack(currentTrackIndex);
       return;
 
@@ -209,6 +214,20 @@ export class MarsBotTurnResolver {
 
     case 'city':
       this.placeCity();
+      return;
+
+    case 'floater':
+      this.gainFloaters(1);
+      return;
+
+    case 'floater2':
+      this.gainFloaters(2);
+      return;
+
+    case 'venus':
+      if (this.marsBot.game.gameOptions.expansions.venus) {
+        this.raiseVenus();
+      }
       return;
     }
   }
@@ -267,6 +286,27 @@ export class MarsBotTurnResolver {
     this.marsBot.game.addCity(this.marsBot.player, space);
 
     this.marsBot.gainMc(this.tilePlacer.getTotalPlacementMC(space));
+  }
+
+  /** Raises Venus 1 step, or takes a Failed Action when it is already at its maximum. */
+  private raiseVenus(): void {
+    if (this.marsBot.game.getVenusScaleLevel() >= this.marsBot.game.max.venus) {
+      this.failedAction();
+      return;
+    }
+    if (this.marsBot.interceptsParameterRaise(GlobalParameter.VENUS)) {
+      return;
+    }
+    this.marsBot.game.increaseVenusScaleLevel(this.marsBot.player, 1);
+    LogHelper.logVenusIncrease(this.marsBot.player, 1);
+  }
+
+  /** Gains `count` floaters with Venus Next. Without it the icon is ignored (BGG 3509922). */
+  private gainFloaters(count: number): void {
+    if (this.marsBot.game.gameOptions.expansions.venus) {
+      this.marsBot.addFloaters(count);
+      this.marsBot.game.log('${0} gains ${1}:cr:floater:', (b) => b.player(this.marsBot.player).number(count));
+    }
   }
 
   // ---- Utilities ----

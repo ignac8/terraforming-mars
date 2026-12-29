@@ -53,8 +53,10 @@ import {SpaceBonus} from '../common/boards/SpaceBonus';
 import {TileType} from '../common/TileType';
 import {Turmoil} from './turmoil/Turmoil';
 import {AutomaGameSetup} from './automa/AutomaGameSetup';
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {MarsBot} from './automa/MarsBot';
+import {Difficulty, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GameMode} from '@/common/game/GameMode';
+import {AutomaOptions} from '@/common/game/NewGameConfig';
 import {RandomMAOptionType} from '../common/ma/RandomMAOptionType';
 import {AresHandler} from './ares/AresHandler';
 import {AresData} from '../common/ares/AresData';
@@ -274,6 +276,8 @@ export class Game implements IGame, Logger {
   public readonly globalParameterTracks: GlobalParameterTracks;
   public readonly standardProjects: ReadonlyArray<IStandardProjectCard>;
 
+  public marsBot: MarsBot | undefined;
+
   private constructor(
     id: GameId,
     name: string,
@@ -294,17 +298,21 @@ export class Game implements IGame, Logger {
     this.name = name;
     this.gameOptions = {...gameOptions};
     this.players = players;
-    if (gameOptions.automa) {
+    if (gameOptions.automa.enabled) {
       this.gameMode = 'automa';
     } else {
       this.gameMode = players.length === 1 ? 'solo' : 'multiplayer';
     }
+    // Set before the active player is looked up, since MarsBot can be the active player.
+    this.marsBotPlayer = marsBotPlayer;
+    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     const playerIds = players.map(toID);
+    const playersPlusMarsBotIds = this.playersPlusMarsBot.map(toID);
     if (playerIds.includes(first) === false) {
       throw new Error('Cannot find first player ' + first + ' in [' + playerIds + ']');
     }
-    if (playerIds.includes(activePlayer) === false) {
-      throw new Error('Cannot find active player ' + activePlayer + ' in [' + playerIds + ']');
+    if (playersPlusMarsBotIds.includes(activePlayer) === false) {
+      throw new Error('Cannot find active player ' + activePlayer + ' in [' + playersPlusMarsBotIds + ']');
     }
     if (new Set(playerIds).size !== players.length) {
       throw new Error('Duplicate player found: [' + playerIds + ']');
@@ -332,8 +340,6 @@ export class Game implements IGame, Logger {
         this.monsInsuranceOwner = player;
       }
     });
-    this.marsBotPlayer = marsBotPlayer;
-    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     this.marsBotPlayer?.setup(this);
 
     this.tags = tags;
@@ -395,7 +401,7 @@ export class Game implements IGame, Logger {
       }
     }
 
-    if (players.length === 1) {
+    if (players.length === 1 && !gameOptions.automa.enabled) {
       gameOptions.draftVariant = false;
       gameOptions.initialDraftVariant = false;
       gameOptions.preludeDraftVariant = false;
@@ -407,7 +413,7 @@ export class Game implements IGame, Logger {
     }
 
     const name = generateGameName(UnseededRandom.INSTANCE);
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
+    const marsBotPlayer = gameOptions.automa.enabled ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
     const game = new Game(id, name, players, marsBotPlayer, firstPlayer, activePlayer, spectatorId, gameOptions, rng, board, projectDeck, corporationDeck, preludeDeck, ceoDeck, Array.from(tags));
     // Set before anything can save: PostgreSQL writes the participants only on the first save.
     game.judgeId = gameOptions.judgeLink ? safeCast(generateRandomId('j'), isJudgeId) : undefined;
@@ -442,7 +448,7 @@ export class Game implements IGame, Logger {
 
     if (players.length === 1) {
       if (marsBotPlayer !== undefined) {
-        AutomaGameSetup.setup(game, marsBotPlayer);
+        game.marsBot = AutomaGameSetup.setup(game, marsBotPlayer);
       } else {
         //  Setup solo player's starting tiles
         GameSetup.setupNeutralPlayer(game);
@@ -732,12 +738,15 @@ export class Game implements IGame, Logger {
     if (this.turmoil !== undefined) {
       result.turmoil = this.turmoil.serialize();
     }
+    if (this.marsBot !== undefined) {
+      result.automaState = this.marsBot.serialize();
+    }
     return result;
   }
 
   // Function to retrieve a player by it's id
   public getPlayerById(id: PlayerId): IPlayer {
-    const player = this.players.find((p) => p.id === id);
+    const player = this.playersPlusMarsBot.find((p) => p.id === id);
     if (player === undefined) {
       throw new Error(`player ${id} does not exist on game ${this.id}`);
     }
@@ -796,7 +805,7 @@ export class Game implements IGame, Logger {
 
     const venusMaxed = this.getVenusScaleLevel() === this.max.venus;
     // Solo games with Venus needs Venus maxed to end the game.
-    if (this.players.length === 1 && this.gameOptions.expansions.venus) {
+    if (this.gameMode === 'solo' && this.gameOptions.expansions.venus) {
       return globalParametersMaxed && venusMaxed;
     }
     // Option "requiresVenusTrackCompletion" also makes maximizing Venus a game-end requirement
@@ -808,7 +817,7 @@ export class Game implements IGame, Logger {
 
   public lastSoloGeneration(): number {
     const options = this.gameOptions;
-    if (options.automa) {
+    if (options.automa.enabled) {
       return getAutomaMaxGeneration(options.expansions.prelude);
     }
     let lastGeneration = 14;
@@ -979,6 +988,7 @@ export class Game implements IGame, Logger {
     this.hideResearchPurchases();
     this.researchedPlayers.clear();
     this.save();
+    this.marsBot?.hooks.handleResearchPhase();
     this.players.forEach((player) => {
       player.runResearchPhase();
     });
@@ -1247,7 +1257,7 @@ export class Game implements IGame, Logger {
   }
 
   private allPlayersHavePassed(): boolean {
-    for (const player of this.players) {
+    for (const player of this.playersPlusMarsBot) {
       if (!this.hasPassedThisActionPhase(player)) {
         return false;
       }
@@ -1313,30 +1323,30 @@ export class Game implements IGame, Logger {
         this.passedPlayers.clear();
         this.potentiallyChangeFirstPlayer();
 
-        this.startActionsForPlayer(this.first);
+        this.startActionsForPlayer(this.marsBot?.hooks.getFirstPlayerForActionPhase() ?? this.first);
       }
     });
   }
 
   public getPlayerBefore(player: IPlayer): IPlayer {
-    const playerIndex = this.players.indexOf(player);
+    const playerIndex = this.playersPlusMarsBot.indexOf(player);
     if (playerIndex === -1) {
       throw new Error(`Player ${player.id} not in game ${this.id}`);
     }
 
     // Go to the end of the array if stand at the start
-    return this.players[(playerIndex === 0) ? this.players.length - 1 : playerIndex - 1];
+    return this.playersPlusMarsBot[(playerIndex === 0) ? this.playersPlusMarsBot.length - 1 : playerIndex - 1];
   }
 
   public getPlayerAfter(player: IPlayer): IPlayer {
-    const playerIndex = this.players.indexOf(player);
+    const playerIndex = this.playersPlusMarsBot.indexOf(player);
 
     if (playerIndex === -1) {
       throw new Error(`Player ${player.id} not in game ${this.id}`);
     }
 
     // Go to the beginning of the array if we reached the end
-    return this.players[(playerIndex + 1 >= this.players.length) ? 0 : playerIndex + 1];
+    return this.playersPlusMarsBot[(playerIndex + 1 >= this.playersPlusMarsBot.length) ? 0 : playerIndex + 1];
   }
 
   public playerIsFinishedTakingActions(): void {
@@ -1453,6 +1463,9 @@ export class Game implements IGame, Logger {
     player.actionsTakenThisGame++;
     player.actionsTakenThisRound = 0;
 
+    if (this.marsBot?.hooks.handleStartActions(player)) {
+      return;
+    }
     player.takeAction();
   }
 
@@ -2020,6 +2033,12 @@ export class Game implements IGame, Logger {
       gameOptions.showVP = showVPFromLegacy(legacyOptions.showOtherPlayersVP);
     }
     delete legacyOptions.showOtherPlayersVP;
+    // TODO(kberg): Remove after 2027-02-01
+    // Older games store automa as a boolean, or lack it.
+    const automa: AutomaOptions | boolean | undefined = gameOptions.automa;
+    if (automa === undefined || typeof automa === 'boolean') {
+      gameOptions.automa = {enabled: automa === true, difficulty: Difficulty.NORMAL};
+    }
     const players = d.players.map((element) => Player.deserialize(element));
     // Older games have one level for all bots.
     for (const player of players.filter(({isBot}) => isBot)) {
@@ -2027,7 +2046,7 @@ export class Game implements IGame, Logger {
     }
     delete legacyOptions.botLevel;
     // MarsBot isn't serialized with the players, so it is recreated from the game id.
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
+    const marsBotPlayer = gameOptions.automa.enabled ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
     const board = GameSetup.deserializeBoard(marsBotPlayer === undefined ? players : [...players, marsBotPlayer], gameOptions, d);
 
     let rng: GameRandom;
@@ -2131,6 +2150,9 @@ export class Game implements IGame, Logger {
     game.inputsSinceSave = d.inputs;
     game.temperature = d.temperature;
     game.venusScaleLevel = d.venusScaleLevel;
+    if (d.automaState !== undefined) {
+      game.marsBot = AutomaGameSetup.deserialize(d.automaState, game);
+    }
     game.activePlayer = game.getPlayerById(d.activePlayer);
     game.draftRound = d.draftRound;
     game.initialDraftIteration = d.initialDraftIteration;

@@ -31,6 +31,7 @@ function canonical(value: Json): string {
 // The table state (a freeze, a vote, the request bar) is patched into saves without an input.
 // What a bot remembers comes with its answers, but not from them, so a replay doesn't have it.
 // A player turns autopass on and off without an input. It counts as off, which is how recordings hold it.
+// A game without MarsBot has `false` as its automa option, which is how older recordings hold it.
 function comparable(d: SerializedGame): string {
   const {
     gameLog, lastSaveId: _lastSaveId, undoCount: _undoCount, gameAge: _gameAge, inputs: _inputs, judgePassword: _judgePassword,
@@ -38,7 +39,9 @@ function comparable(d: SerializedGame): string {
     ...rest
   } = d;
   const players = d.players.map(({timer: _timer, password: _password, botMemory: _botMemory, ...player}) => ({...player, autoPass: false}));
-  return canonical({...rest, players, gameLog: gameLog.length} as unknown as Json);
+  const {automa} = d.gameOptions;
+  const gameOptions = {...d.gameOptions, automa: automa?.enabled === false ? false : automa};
+  return canonical({...rest, gameOptions, players, gameLog: gameLog.length} as unknown as Json);
 }
 
 /** sha256 (hex) of the game's state, leaving out what legitimately differs between a live game and a replay of it. */
