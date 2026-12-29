@@ -113,7 +113,7 @@ export class BotThoughts {
   }
 
   /** What `response` does, when it answers `input`. */
-  private static move(player: IPlayer, input: PlayerInput, response: InputResponse): BotMove {
+  public static move(player: IPlayer, input: PlayerInput, response: InputResponse): BotMove {
     if (input instanceof SelectInitialCards) {
       return {kind: 'start', ...BotThoughts.details(response)};
     }

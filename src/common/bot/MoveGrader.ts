@@ -1,8 +1,13 @@
+import {BotMove, BotMoveKind, BotThought} from '@/common/bot/BotThought';
 import {MoveAnalysis} from '@/common/bot/MoveAnalysis';
 
 /** So many standard errors, and so many points of percent, until one move counts as better than another. */
 const CLEAR_ERRORS = 3;
 const CLEAR_POINTS = 1;
+/** A lead from fewer imagined games for each move can be luck, however small its standard error looks. */
+const FEWEST_GAMES = 30;
+/** Turns that can also be taken later in the same generation. */
+const CAN_WAIT: ReadonlyArray<BotMoveKind> = ['play', 'action', 'claim', 'award', 'project', 'greenery', 'heat', 'sell'];
 
 /**
  * The points of percent of the computer player's chance to win that are one point of lead over the best opponent, in a close game.
@@ -27,9 +32,31 @@ const WORST_FIRST: ReadonlyArray<MoveGrade> = ['blunder', 'mistake', 'inaccuracy
  * Only what is kept of an analysis counts, so that results from before there were marks get theirs too.
  */
 export class MoveGrader {
-  /** Whether a lead of one move over another is more than luck and large enough to matter. */
+  /** Whether a lead of one move over another is more than luck and large enough to matter, given enough games. */
   public static isClear(ahead: number, error: number): boolean {
     return ahead >= CLEAR_POINTS && ahead >= CLEAR_ERRORS * error;
+  }
+
+  /** Whether the two moves of a thought were compared on too few games to tell them apart. */
+  public static hasFewGames({moves}: BotThought): boolean {
+    const games = moves[1]?.odds?.[3];
+    return games !== undefined && games < FEWEST_GAMES;
+  }
+
+  /** Whether such a turn can also be taken later in the same generation. */
+  public static canWait({kind}: BotMove): boolean {
+    return CAN_WAIT.includes(kind);
+  }
+
+  /** Whether one turn is the other one, however it was paid and wherever its tile went. Only for turns that can wait. */
+  public static isSameTurn(one: BotMove, other: BotMove): boolean {
+    const what = ({kind, cards, name}: BotMove) => JSON.stringify([kind, cards, name]);
+    return MoveGrader.canWait(one) && what(one) === what(other);
+  }
+
+  /** An analysis as it counts, whenever it was made: nothing is clearly better after too few games. */
+  public static asRead(analysis: MoveAnalysis): MoveAnalysis {
+    return analysis.verdict === 'better' && MoveGrader.hasFewGames(analysis.thought) ? {...analysis, verdict: 'equal'} : analysis;
   }
 
   /**
@@ -37,9 +64,10 @@ export class MoveGrader {
    *
    * In a game that is decided the same move counts less, as it changes less who wins.
    */
-  public static value({verdict, played, thought}: MoveAnalysis): number {
-    const ahead = verdict === 'same' ? undefined : thought.moves[1]?.odds?.[4];
-    return ahead === undefined ? 0 : (played === 0 ? ahead : -ahead) / PERCENT_PER_POINT;
+  public static value({verdict, played, thought, later}: MoveAnalysis): number {
+    const ahead = verdict === 'same' || MoveGrader.hasFewGames(thought) ? undefined : thought.moves[1]?.odds?.[4];
+    const value = ahead === undefined ? 0 : (played === 0 ? ahead : -ahead) / PERCENT_PER_POINT;
+    return later === true ? Math.max(value, -MISTAKE_FROM) : value;
   }
 
   public static grade(analysis: MoveAnalysis): MoveGrade {
@@ -49,7 +77,10 @@ export class MoveGrader {
     }
     if (verdict === 'equal') {
       const [, , , , ahead = 0, error = 0] = thought.moves[1]?.odds ?? [];
-      return played === 0 && MoveGrader.isClear(ahead, error) ? 'beats' : 'good';
+      return played === 0 && !MoveGrader.hasFewGames(thought) && MoveGrader.isClear(ahead, error) ? 'beats' : 'good';
+    }
+    if (analysis.later === true) {
+      return 'inaccuracy';
     }
     const lost = -MoveGrader.value(analysis);
     return lost >= BLUNDER_FROM ? 'blunder' : lost >= MISTAKE_FROM ? 'mistake' : 'inaccuracy';

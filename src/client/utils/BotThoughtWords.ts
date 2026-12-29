@@ -173,7 +173,8 @@ export class BotThoughtWords {
   /** What a move gained or cost. Undefined where its mark has no plus or minus. */
   public value(analysis: MoveAnalysis): string | undefined {
     const grade = MoveGrader.grade(analysis);
-    return grade === 'best' || grade === 'good' ? undefined : say('${0} points of lead', [this.means.format(MoveGrader.value(analysis))]);
+    // A move that only came in another order has no number of its own
+    return grade === 'best' || grade === 'good' || analysis.later === true ? undefined : say('${0} points of lead', [this.means.format(MoveGrader.value(analysis))]);
   }
 
   /** The mean value of the moves of a game, and how many of them have none. */
@@ -195,8 +196,9 @@ export class BotThoughtWords {
   }
 
   /** The lead of the first move over the second and its standard error, where it is known what a chance means. */
-  private lead({moves, bot}: BotThought): [string, string] | undefined {
-    const honest = this.honest(bot);
+  private lead(thought: BotThought): [string, string] | undefined {
+    const {moves, bot} = thought;
+    const honest = MoveGrader.hasFewGames(thought) ? undefined : this.honest(bot);
     const [win, , , , ahead, error] = moves[1]?.odds ?? [];
     if (honest === undefined || win === undefined || ahead === undefined || error === undefined) {
       return undefined;
