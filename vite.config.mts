@@ -104,6 +104,8 @@ export default defineConfig({
     __VUE_OPTIONS_API__: 'true',
     __VUE_PROD_DEVTOOLS__: 'false',
     __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
+    // True in the offline Android app, set by android/build-apk.sh: games against computer players only.
+    'process.env.TM_BOTS_ONLY': JSON.stringify(process.env.TM_BOTS_ONLY ?? ''),
   },
   css: {
     preprocessorOptions: {

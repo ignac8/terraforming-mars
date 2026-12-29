@@ -73,7 +73,9 @@ import * as constants from '@/common/constants';
 
 const AdminHome = defineAsyncComponent(() => import('@/client/components/admin/AdminHome.vue'));
 const CardList = defineAsyncComponent(() => import('@/client/components/cardlist/CardList.vue'));
-const CreateGameForm = defineAsyncComponent(() => import('@/client/components/create/CreateGameForm.vue'));
+const CreateGameForm = process.env.TM_BOTS_ONLY === '1' ?
+  defineAsyncComponent(() => import('@/client/components/create/BotsCreateGameForm.vue')) :
+  defineAsyncComponent(() => import('@/client/components/create/CreateGameForm.vue'));
 const GameEnd = defineAsyncComponent(() => import('@/client/components/GameEnd.vue'));
 const GameHome = defineAsyncComponent(() => import('@/client/components/GameHome.vue'));
 const GamesOverview = defineAsyncComponent(() => import('@/client/components/GamesOverview.vue'));
@@ -197,6 +199,10 @@ export default defineComponent({
     },
     /** The pages that any player can reach, except the pages of a game being played. */
     showReportProblems(): boolean {
+      // Reporting takes the network, which the offline app doesn't have
+      if (process.env.TM_BOTS_ONLY === '1') {
+        return false;
+      }
       switch (this.screen) {
       case 'start-screen':
       case 'create-game-form':

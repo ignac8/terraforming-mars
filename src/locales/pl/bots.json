@@ -1,6 +1,7 @@
 {
   "computer": "komputer",
   "Level of the computer players": "Poziom graczy komputerowych",
+  "Computer players": "Gracze komputerowi",
   "Level of the computer players: ${0}. ${1}": "Poziom graczy komputerowych: ${0}. ${1}",
   "Level of ${0}: ${1}. ${2}": "Poziom gracza ${0}: ${1}. ${2}",
   "Level": "Poziom",

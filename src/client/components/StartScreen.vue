@@ -1,5 +1,5 @@
 <template>
-  <div class="start-screen">
+  <div class="start-screen" :class="{'start-screen--offline': offline}">
     <div v-i18n class="start-screen-links">
       <div class="start-screen-header start-screen-link--title">
         <div class="start-screen-title-top">TERRAFORMING</div>
@@ -66,4 +66,13 @@ onBeforeUnmount(() => {
 });
 
 const DISCORD_INVITE = constants.DISCORD_INVITE;
+/** True in the offline Android app, where links to other sites are hidden. */
+const offline = process.env.TM_BOTS_ONLY === '1';
 </script>
+
+<style>
+.start-screen--offline a[target="_blank"]:not(.start-screen-link--cards-list),
+.start-screen--offline .source-code {
+  display: none;
+}
+</style>
