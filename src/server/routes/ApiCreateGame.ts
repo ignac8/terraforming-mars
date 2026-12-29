@@ -141,7 +141,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     automa: {
       enabled: config.automa?.enabled === true,
       difficulty: Difficulty.NORMAL,
-      corporation: false,
+      corporation: config.automa?.corporation === true,
     },
     bannedCards: config.bannedCards,
     boardName: boardName,

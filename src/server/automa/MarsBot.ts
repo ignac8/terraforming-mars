@@ -23,6 +23,7 @@ import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
+import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
@@ -572,7 +573,7 @@ export class MarsBot implements IMarsBot {
   }
 
   public toModel(): MarsBotModel {
-    return {
+    const model: MarsBotModel = {
       difficulty: this.difficulty,
       tracks: this.marsBotBoard.tracks.map((track) => ({
         tags: track.definition.tags,
@@ -584,6 +585,18 @@ export class MarsBot implements IMarsBot {
       instantWin: this.isInstantWin(),
       mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
     };
+    this.addCorpToModel(model);
+    return model;
+  }
+
+  /** Adds MarsBot's corporation to `model`, its cubes next to any already on the tracks. */
+  private addCorpToModel(model: MarsBotModel): void {
+    if (this.corp === undefined) {
+      return;
+    }
+    model.corpName = this.corp.name;
+    model.corpDescription = this.corp.description;
+    model.trackCubes = [...(model.trackCubes ?? []), ...MarsBotCorpTrackCubes.onBoard(this.corp, this.marsBotBoard)];
   }
 
   public serialize(): SerializedMarsBot {
