@@ -91,6 +91,11 @@ export class MarsBoard extends Board {
     this.max = max;
   }
 
+  /** MarsBot never collects placement bonuses, so it needs no delegates for them. */
+  public override hasDelegatesFor(player: IPlayer, space: Space, multiplier?: number): boolean {
+    return player.isMarsBot || super.hasDelegatesFor(player, space, multiplier);
+  }
+
   public getCitiesOffMars(player?: IPlayer): Array<Space> {
     return this.getCities(player).filter((space) => space.spaceType === SpaceType.COLONY);
   }

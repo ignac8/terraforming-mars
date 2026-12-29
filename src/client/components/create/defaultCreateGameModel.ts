@@ -2,6 +2,7 @@ import * as constants from '@/common/constants';
 import {BoardName} from '@/common/boards/BoardName';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
 import {CreateGameModel} from './CreateGameModel';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 export function defaultCreateGameModel(): CreateGameModel {
   return {
@@ -67,5 +68,13 @@ export function defaultCreateGameModel(): CreateGameModel {
     startingPreludes: 4,
     preludeDraftVariant: undefined,
     ceosDraftVariant: undefined,
+    automa: false,
+    automaDifficulty: Difficulty.NORMAL,
+    automaCorpOption: false,
+    automaTurmoilTRReduction: 10,
+    automaTurmoilSetupDelegates: 0,
+    automaNoGenerationLimit: false,
+    automaColonyVP: false,
+    automaFinalGreeneryNoCorpEffects: false,
   };
 }

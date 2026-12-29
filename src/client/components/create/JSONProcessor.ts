@@ -3,7 +3,7 @@ import {Expansion} from '@/common/cards/GameModule';
 import {JSONObject, JSONValue} from '../../../common/Types';
 import {CreateGameModel} from './CreateGameModel';
 import {PLAYER_COLORS} from '@/common/Color';
-import {NewPlayerModel} from '@/common/game/NewGameConfig';
+import {AutomaOptions, NewPlayerModel} from '@/common/game/NewGameConfig';
 import {CardName} from '@/common/cards/CardName';
 import {cast, isObject} from '@/common/utils/utils';
 import {CARD_RENAMES} from '@/common/cards/CardRenames';
@@ -109,6 +109,15 @@ export class JSONProcessor {
     this.includedCards = set(json_constants.INCLUDED_CARDS);
 
     this.model.playersCount = players.length;
+    const automa = (json.automa ?? {}) as Partial<AutomaOptions>;
+    this.model.automa = automa.enabled === true && players.length === 1;
+    this.model.automaDifficulty = automa.difficulty ?? this.model.automaDifficulty;
+    this.model.automaCorpOption = automa.corporation ?? this.model.automaCorpOption;
+    this.model.automaTurmoilTRReduction = automa.turmoilTRReduction ?? this.model.automaTurmoilTRReduction;
+    this.model.automaTurmoilSetupDelegates = automa.turmoilSetupDelegates ?? this.model.automaTurmoilSetupDelegates;
+    this.model.automaFinalGreeneryNoCorpEffects = automa.finalGreeneryNoCorpEffects ?? this.model.automaFinalGreeneryNoCorpEffects;
+    this.model.automaColonyVP = automa.colonyVP ?? this.model.automaColonyVP;
+    this.model.automaNoGenerationLimit = automa.noGenerationLimit ?? this.model.automaNoGenerationLimit;
 
     const oldExpansionFields: Partial<Record<Expansion, string>> = {
       corpera: json_constants.CORPORATEERA,
@@ -178,6 +187,7 @@ export class JSONProcessor {
       ...Object.values(oldExpansionFields),
       'board',
       'escapeVelocity',
+      'automa',
       'players',
       'showOtherPlayersVP',
       'solarPhaseOption',

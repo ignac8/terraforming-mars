@@ -46,8 +46,16 @@ export type AutomaOptions = {
   difficulty: Difficulty;
   /** MarsBot plays a corporation (rulebook B). Older saves lack it. */
   corporation?: boolean;
+  /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7). Older saves lack it. */
+  turmoilTRReduction?: 7 | 10;
+  /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7). Older saves lack it. */
+  turmoilSetupDelegates?: 0 | 1 | 2;
   /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. Older saves lack it. */
   finalGreeneryNoCorpEffects?: boolean;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule. Older saves lack it. */
+  colonyVP?: boolean;
+  /** True when MarsBot doesn't win at the generation limit, a house rule. Older saves lack it. */
+  noGenerationLimit?: boolean;
 };
 
 /**

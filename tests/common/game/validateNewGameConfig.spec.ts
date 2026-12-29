@@ -10,6 +10,7 @@ import {ColonyName} from '../../../src/common/colonies/ColonyName';
 import {Expansion} from '../../../src/common/cards/GameModule';
 import {LogMessageDataType} from '../../../src/common/logs/LogMessageDataType';
 import {CEO_CARDS_DEALT_PER_PLAYER} from '../../../src/common/constants';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function player(first: boolean = false): NewPlayerModel {
   return {name: 'Robot', color: 'blue', beginner: false, handicap: 0, first};
@@ -165,6 +166,11 @@ describe('validateNewGameConfig', () => {
     expect(validate({players: players(1), expansions}).soloWithoutCorporateEra).is.true;
     expect(validate({players: players(2), expansions}).soloWithoutCorporateEra).is.false;
     expect(validate({players: players(1)}).soloWithoutCorporateEra).is.false;
+  });
+
+  it('no solo Corporate Era warning against MarsBot', () => {
+    const expansions = {...newGameConfig().expansions, corpera: false};
+    expect(validate({players: players(1), expansions, automa: {enabled: true, difficulty: Difficulty.NORMAL}}).soloWithoutCorporateEra).is.false;
   });
 
   it('infinite energy bug', () => {
