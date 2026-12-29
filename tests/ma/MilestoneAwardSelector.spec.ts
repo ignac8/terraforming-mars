@@ -10,6 +10,7 @@ import {AwardName} from '../../src/common/ma/AwardName';
 import {MilestoneName} from '../../src/common/ma/MilestoneName';
 import {GameSetup} from '../../src/server/GameSetup';
 import {ConstRandom, SeededRandom} from '../../src/common/utils/Random';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('MilestoneAwardSelector', () => {
   const maximumSynergyRuns = [
@@ -234,13 +235,13 @@ describe('MilestoneAwardSelector', () => {
   it('Against MarsBot, only the milestones and awards it can play are candidates', () => {
     expect(getCandidates({...DEFAULT_GAME_OPTIONS, includeFanMA: true})[0]).contains('Minimalist');
 
-    const [milestones, awards] = getCandidates({...DEFAULT_GAME_OPTIONS, automa: true, includeFanMA: true});
+    const [milestones, awards] = getCandidates({...DEFAULT_GAME_OPTIONS, automa: {enabled: true, difficulty: Difficulty.NORMAL}, includeFanMA: true});
     expect(milestones).does.not.contain('Minimalist');
     expect(awards).does.not.contain('Tourist');
   });
 
   it('Replacing a milestone for MarsBot never repeats one already in the set', () => {
-    const options = {...DEFAULT_GAME_OPTIONS, automa: true};
+    const options = {...DEFAULT_GAME_OPTIONS, automa: {enabled: true, difficulty: Difficulty.NORMAL}};
     const [candidates] = getCandidates(options);
 
     const {milestones} = replaceUnsupportedAgainstMarsBot({milestones: [candidates[0], 'Trader'], awards: []}, options, new ConstRandom(0));

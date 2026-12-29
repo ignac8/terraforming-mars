@@ -84,9 +84,9 @@ export abstract class Draft {
       if (player.isMarsBot) {
         // MarsBot picks as soon as it gets a hand.
         if (this.type === 'standard') {
-          this.game.automaHooks?.pickResearchDraftCard();
+          this.game.marsBot?.hooks.pickResearchDraftCard();
         } else {
-          this.game.automaHooks?.pickInitialDraftCard();
+          this.game.marsBot?.hooks.pickInitialDraftCard();
         }
         continue;
       }
@@ -234,7 +234,7 @@ export abstract class Draft {
       const lastCards = copyAndEmpty(this.takingFrom(player).draftHand);
       player.draftedCards.push(...lastCards);
       if (player.isMarsBot) {
-        this.game.automaHooks?.logResearchDraftPicks(lastCards);
+        this.game.marsBot?.hooks.logResearchDraftPicks(lastCards);
       }
       player.needsToDraft = undefined;
     }
@@ -337,7 +337,7 @@ class InitialDraft extends Draft {
         player.dealtProjectCards = player.draftedCards;
         player.draftedCards = [];
       }
-      this.game.automaHooks?.finishInitialDraft();
+      this.game.marsBot?.hooks.finishInitialDraft();
       if (this.game.gameOptions.expansions.prelude && this.game.gameOptions.preludeDraftVariant && this.canDealPreludesToMarsBot()) {
         newPreludeDraft(this.game).startDraft();
       } else if (this.game.gameOptions.expansions.ceo && this.game.gameOptions.ceosDraftVariant) {
@@ -386,7 +386,7 @@ class PreludeDraft extends Draft {
       player.dealtPreludeCards = player.draftedCards as Array<IPreludeCard>;
       player.draftedCards = [];
     }
-    this.game.automaHooks?.finishPreludeDraft();
+    this.game.marsBot?.hooks.finishPreludeDraft();
     if (this.game.gameOptions.expansions.ceo && this.game.gameOptions.ceosDraftVariant) {
       this.game.draftRound = 1;
       newCEOsDraft(this.game).startDraft();

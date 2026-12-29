@@ -394,13 +394,13 @@ describe('ApiCreateGame', () => {
     };
     const escapeVelocity = {thresholdMinutes: 30, bonusSectionsPerAction: 2, penaltyPeriodMinutes: 2, penaltyVPPerPeriod: 1};
     const drafts = {draftVariant: true, initialDraft: true, preludeDraftVariant: true};
-    await postConfig({...config, ...drafts, automa: true});
+    await postConfig({...config, ...drafts, automa: {enabled: true}});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, ...drafts, escapeVelocity, automa: true});
+    await postConfig({...config, ...unsupported, ...drafts, escapeVelocity, automa: {enabled: true}});
     const corrected = await createdGame();
 
-    expect(corrected.automaHooks).is.not.undefined;
+    expect(corrected.marsBot).is.not.undefined;
     expect(corrected.gameOptions).deep.eq({...plain.gameOptions, escapeVelocity});
     expect(corrected.gameOptions).includes({draftVariant: true, initialDraftVariant: true, preludeDraftVariant: true});
   });
@@ -408,7 +408,7 @@ describe('ApiCreateGame', () => {
   it('creates a MarsBot game with Prelude, Prelude 2 and two corporations', async () => {
     const config = newGameConfigForTest();
 
-    await postConfig({...config, automa: true, expansions: {...config.expansions, prelude: true, prelude2: true}, twoCorpsVariant: true});
+    await postConfig({...config, automa: {enabled: true}, expansions: {...config.expansions, prelude: true, prelude2: true}, twoCorpsVariant: true});
 
     const {expansions, twoCorpsVariant} = (await createdGame()).gameOptions;
     expect({prelude: expansions.prelude, prelude2: expansions.prelude2, twoCorpsVariant}).deep.eq({prelude: true, prelude2: true, twoCorpsVariant: true});
@@ -418,7 +418,7 @@ describe('ApiCreateGame', () => {
     const random = Math.random;
     Math.random = () => 0;
     try {
-      await postConfig({...newGameConfigForTest(), automa: true, boards: [BoardName.ARABIA_TERRA, BoardName.HELLAS]});
+      await postConfig({...newGameConfigForTest(), automa: {enabled: true}, boards: [BoardName.ARABIA_TERRA, BoardName.HELLAS]});
     } finally {
       Math.random = random;
     }
@@ -427,7 +427,7 @@ describe('ApiCreateGame', () => {
   });
 
   it('keeps modularMA in a MarsBot game with random milestones and awards', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, modularMA: true, randomMA: RandomMAOptionType.LIMITED});
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, modularMA: true, randomMA: RandomMAOptionType.LIMITED});
 
     expect((await createdGame()).gameOptions.modularMA).is.true;
   });
@@ -443,7 +443,7 @@ describe('ApiCreateGame', () => {
       milestones: ['Terraformer', 'Gardener', 'Builder', 'Legend4', 'Mayor'],
       awards: ['Banker', 'Scientist', 'Thermalist', 'Founder', 'Miner'],
     };
-    await postConfig({...newGameConfigForTest(), automa: true, randomMA: RandomMAOptionType.MANUAL, customMA});
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, randomMA: RandomMAOptionType.MANUAL, customMA});
     const game = await createdGame();
 
     expect({
@@ -455,7 +455,7 @@ describe('ApiCreateGame', () => {
   it("rejects hand-picked milestones and awards MarsBot can't play", async () => {
     await postConfig({
       ...newGameConfigForTest(),
-      automa: true,
+      automa: {enabled: true},
       randomMA: RandomMAOptionType.MANUAL,
       customMA: {milestones: ['Terraformer', 'Gardener', 'Minimalist'], awards: ['Banker', 'Scientist', 'Venuphile']},
     });
@@ -466,7 +466,7 @@ describe('ApiCreateGame', () => {
 
   it('creates a MarsBot game with the Extras cards', async () => {
     const config = newGameConfigForTest();
-    await postConfig({...config, expansions: {...config.expansions, extras: true}, automa: true});
+    await postConfig({...config, expansions: {...config.expansions, extras: true}, automa: {enabled: true}});
 
     const game = await createdGame();
     expect(game.gameOptions.expansions.extras).is.true;
@@ -479,7 +479,7 @@ describe('ApiCreateGame', () => {
     it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
       await postConfig({
         ...newGameConfigForTest(),
-        automa: run.automa,
+        automa: {enabled: run.automa},
         customCorporationsList: [CardName.MONS_INSURANCE],
         startingCorporations: 1,
       });
@@ -497,7 +497,7 @@ describe('ApiCreateGame', () => {
     it('rejects a hand-picked MarsBot goal whose expansion is off ' + JSON.stringify(run), async () => {
       await postConfig({
         ...newGameConfigForTest(),
-        automa: true,
+        automa: {enabled: true},
         randomMA: RandomMAOptionType.MANUAL,
         customMA: {milestones: [run.milestone, 'Gardener', 'Builder'], awards: [run.award, 'Scientist', 'Thermalist']},
       });
@@ -512,30 +512,30 @@ describe('ApiCreateGame', () => {
     {customMA: {milestones: ['Minimalist', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']}},
   ] as const) {
     it('ignores customMA in a MarsBot game without hand-picked goals ' + JSON.stringify(run), async () => {
-      await postConfig({...newGameConfigForTest(), automa: true, customMA: run.customMA});
+      await postConfig({...newGameConfigForTest(), automa: {enabled: true}, customMA: run.customMA});
 
       expect(res.statusCode).eq(statusCode.ok);
     });
   }
 
   it('rejects MarsBot with more than one player', async () => {
-    await postConfig({...twoPlayerConfig, automa: true});
+    await postConfig({...twoPlayerConfig, automa: {enabled: true}});
 
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('MarsBot plays against one player only');
   });
 
   it('gives MarsBot a corporation when asked to', async () => {
-    await postConfig({...newGameConfigForTest(), automa: true, automaCorpOption: true});
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true, corporation: true}});
 
-    expect((await createdGame()).gameOptions.automaCorpOption).is.true;
+    expect((await createdGame()).gameOptions.automa.corporation).is.true;
   });
 
   it('ignores an automa that is not a boolean', async () => {
-    await postConfig({...twoPlayerConfig, automa: 'yes'});
+    await postConfig({...twoPlayerConfig, automa: {enabled: 'yes'}});
 
     const game = await createdGame();
-    expect(game.gameOptions.automa).is.false;
+    expect(game.gameOptions.automa.enabled).is.false;
     expect(game.marsBotPlayer).is.undefined;
   });
 

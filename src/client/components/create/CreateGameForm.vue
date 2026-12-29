@@ -606,7 +606,7 @@ import {AwardName} from '@/common/ma/AwardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import CardsFilter from '@/client/components/create/CardsFilter.vue';
 import AppButton from '@/client/components/common/AppButton.vue';
-import {playerColorClass} from '@/common/utils/utils';
+import {objectKeys, playerColorClass} from '@/common/utils/utils';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {GameId, JSONObject} from '@/common/Types';
 import {EXPANSIONS, Expansion} from '@/common/cards/GameModule';
@@ -630,6 +630,7 @@ import {validateNewGameConfig, validationDetails, ValidationErrors} from '@/comm
 import ValidationErrorsPopup from './ValidationErrorsPopup.vue';
 import {getPreferences, PreferencesManager} from '@/client/utils/PreferencesManager';
 import {ProfileResponse, ProfileUser} from '@/common/app/ProfileResponse';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 type Refs = {
   file: HTMLInputElement;
@@ -854,7 +855,10 @@ export default defineComponent({
         twoCorpsVariant: this.twoCorpsVariant,
         startingCeos: this.startingCeos,
         startingPreludes: this.startingPreludes,
-        automa: this.automa,
+        automa: {
+          enabled: this.automa,
+          difficulty: Difficulty.NORMAL,
+        },
         experiment: {...this.experiment},
       };
     },
@@ -872,7 +876,7 @@ export default defineComponent({
       return Object.values(this.validationErrors).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value));
     },
     hasBlockingValidationErrors(): boolean {
-      return (Object.keys(validationDetails) as Array<keyof ValidationErrors>).some((key) => {
+      return objectKeys(validationDetails).some((key) => {
         const value = this.validationErrors[key];
         return validationDetails[key].blocking && (Array.isArray(value) ? value.length > 0 : Boolean(value));
       });
@@ -1234,7 +1238,7 @@ export default defineComponent({
       }
 
       const config = this.newGameConfig;
-      const isSolo = players.length === 1 && !config.automa;
+      const isSolo = players.length === 1 && config.automa?.enabled !== true;
       return {
         ...config,
         // Solo games without MarsBot have no milestones and awards, and the form hides their settings.
