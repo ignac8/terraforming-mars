@@ -63,7 +63,7 @@ pub(super) fn option_of_prelude(view: &View, q: &Question, choice: &Choice) -> O
 impl Bot<'_> {
     /// The standard project that brings most for its price, of those that the player can use.
     pub(super) fn best_project(&self, view: &View, projects: u8) -> Option<(f64, Answer)> {
-        let found = bits(projects as u64).map(|i| {
+        let found = bits(projects as Spaces).map(|i| {
             let (project, printed) = STANDARD_PROJECTS[i as usize];
             let payment = pay_for(view, &view.g.project_budget(view.p, project, printed));
             (project_worth(view, project, view.now(), 0.0) - price_of(&payment, view.now()), Answer::Project(i, payment))
@@ -88,7 +88,7 @@ impl Bot<'_> {
         if let Some((space, _)) = view.choose(menu.greenery, TileKind::Greenery) {
             return Answer::Greenery(space);
         }
-        if let Some(card) = menu.cards.first() {
+        if let Some(card) = menu.cards.iter().find(|&card| view.g.is_payable(view.p, card, view.discounts())) {
             return Answer::Play(card, pay_for_card(view, card));
         }
         if let Some((_, answer)) = self.best_project(view, menu.projects) {

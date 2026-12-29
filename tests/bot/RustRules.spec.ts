@@ -28,8 +28,16 @@ function run(script: string, setting: string): Promise<void> {
 /** Picked from 1,200 games, and the last ones from 150 with Prelude: nearly everything that the cards can do happens in them. */
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
+/** The same for the promo cards. The build of the server doesn't play these: bots don't get such games yet. */
+const PROMO_GAMES = {
+  numbers: [40001, 40002, 40003, 40017, 40027, 40035, 40040, 40044, 40079, 40089, 40098, 40103, 40135, 40152, 40155],
+  bots: 0.5,
+  promo: 1,
+  only: 'promo',
+};
+
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '08626a4cd8a30334528ec1c300ee0a0846b125d2aca1f695ecfd6c9ce55a0d8d'};
+const KNOWN = {bot: 2, hash: '14d7a7a131ba34ddeebc57791f831a4e2f542109c77681d6c1d0040f5cd6d0ea'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {
@@ -46,6 +54,10 @@ describe('RustRules', () => {
       await run('record.ts', JSON.stringify(settings));
     }).timeout(180_000);
   }
+
+  it('games with promo cards go on in Rust as they do here', async () => {
+    await run('record.ts', JSON.stringify(PROMO_GAMES));
+  }).timeout(180_000);
 
   it('tells what to do about a difference', async () => {
     // A card that nobody has put into Rust

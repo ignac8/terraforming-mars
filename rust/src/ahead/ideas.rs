@@ -95,9 +95,9 @@ pub fn ideas(bot: &Bot, g: &Game, p: P, most: usize) -> Result<Vec<Answer>, NoAn
                     let mut rest = *g;
                     let mut last = space;
                     for _ in 1..most {
-                        let spaces = &mut rest.questions[place as usize].spaces;
-                        *spaces &= !(1 << last);
-                        if *spaces == 0 {
+                        let left = &mut rest.questions[place as usize];
+                        left.leave_out(last);
+                        if left.places().next().is_none() {
                             break;
                         }
                         let Answer::Space(space) = bot.for_a_copy().answer(&rest, p)? else { break };

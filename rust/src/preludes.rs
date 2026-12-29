@@ -1,8 +1,8 @@
 //! Preludes: dealing, choosing and playing them, and the two small decks that they and the corporations are drawn from.
 
 use crate::cards::{Asks, is_written};
+use crate::data::PRELUDES_WITHOUT_MODULE;
 use crate::data::card::HEAD_START;
-use crate::data::{CORPORATIONS, PRELUDES, PRELUDES_WITHOUT_MODULE, PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -14,9 +14,9 @@ pub const PRELUDES_EACH: usize = 2;
 /// The M€ for a prelude that can't be played.
 const FIZZLED: i16 = 15;
 /// What Merger costs.
-pub const MERGER_COST: u8 = 42;
+pub const MERGER_COST: u16 = 42;
 
-/// A small deck with its discard pile. The cards are numbers that count from the first card of their kind.
+/// A small deck with its discard pile. The cards are known by their `Card::place`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Pile<const N: usize> {
     /// First the cards to draw, with the top at their end. The discarded cards fill the array from its other end.
@@ -104,12 +104,17 @@ impl<const N: usize> Pile<N> {
     }
 }
 
-fn prelude(number: u8) -> Card {
-    Card(PROJECTS as u16 + number as u16)
+/// The card of this kind at this `Card::place`.
+fn at(place: u8, is_kind: fn(Card) -> bool) -> Card {
+    (0..NUMBERS as u16).map(Card).filter(|&card| is_kind(card)).nth(place as usize).unwrap_or(Card::NONE)
 }
 
-fn corporation(number: u8) -> Card {
-    Card(CORPORATIONS as u16 + number as u16)
+fn prelude(place: u8) -> Card {
+    at(place, Card::is_prelude)
+}
+
+fn corporation(place: u8) -> Card {
+    at(place, Card::is_corporation)
 }
 
 impl Game {
@@ -117,8 +122,9 @@ impl Game {
 
     /// Shuffles the preludes and deals each player theirs.
     pub(crate) fn shuffle_preludes(&mut self, banned: &CardSet) -> Done {
-        for number in (0..PRELUDES as u8).filter(|&number| self.setup.has(prelude(number)) && !banned.has(prelude(number))) {
-            self.preludes.put_on_top(number)?;
+        let setup = self.setup;
+        for card in Card::preludes().filter(|&card| setup.has(card) && !banned.has(card)) {
+            self.preludes.put_on_top(card.place() as u8)?;
         }
         if self.preludes.draw_pile().is_empty() {
             (0..PRELUDES_WITHOUT_MODULE).for_each(|_| {
@@ -149,18 +155,18 @@ impl Game {
     }
 
     pub fn discard_prelude(&mut self, card: Card) -> Done {
-        self.preludes.discard((card.0 as usize - PROJECTS) as u8)
+        self.preludes.discard(card.place() as u8)
     }
 
     /// Puts this prelude or corporation on top of its deck, wherever it is hidden now from `p`. `drawn`: all that will be drawn.
     pub(crate) fn stack_small(&mut self, p: P, card: Card, drawn: &[Card]) {
         if card.is_corporation() {
-            let number = (card.0 as usize - CORPORATIONS) as u8;
+            let number = card.place() as u8;
             self.corporation_pile.remove(number);
             let _ = self.corporation_pile.put_on_top(number);
             return;
         }
-        let number = (card.0 as usize - PROJECTS) as u8;
+        let number = card.place() as u8;
         if !self.preludes.remove(number) {
             // Another player gets some other card for it
             let instead = self.preludes.draw_pile().iter().copied().chain(self.preludes.discard_pile()).find(|&other| !drawn.contains(&prelude(other)));
@@ -175,12 +181,17 @@ impl Game {
         let _ = self.preludes.put_on_top(number);
     }
 
+    /// The corporations that nobody was offered. Only Merger ever asks for them, so a program without expansions doesn't keep them.
+    pub(crate) fn stack_corporation(&mut self, card: Card) -> Done {
+        if HAS_EXPANSIONS { self.corporation_pile.put_on_top(card.place() as u8) } else { Ok(()) }
+    }
+
     /// Not in a tournament: there the players have chosen from the same corporations.
     pub(crate) fn discard_corporation(&mut self, card: Card) -> Done {
-        if card == Card::NONE {
-            return Ok(()); // Nobody knows which one it was
+        if card == Card::NONE || !HAS_EXPANSIONS {
+            return Ok(()); // Nobody knows which one it was, or needs it
         }
-        self.corporation_pile.discard((card.0 as usize - CORPORATIONS) as u8)
+        self.corporation_pile.discard(card.place() as u8)
     }
 
     /// The draw pile and the discard pile of the preludes, the last cards last.
@@ -195,11 +206,11 @@ impl Game {
 
     /// Puts so many of the cards into the empty deck and the others onto the discard pile.
     pub(crate) fn fill_preludes(&mut self, cards: Vec<Card>, deck: u8) {
-        self.preludes = Pile::of(cards.into_iter().map(|card| (card.0 as usize - PROJECTS) as u8), deck);
+        self.preludes = Pile::of(cards.into_iter().map(|card| card.place() as u8), deck);
     }
 
     pub(crate) fn fill_corporations(&mut self, cards: Vec<Card>, deck: u8) {
-        self.corporation_pile = Pile::of(cards.into_iter().map(|card| (card.0 as usize - CORPORATIONS) as u8), deck);
+        self.corporation_pile = Pile::of(cards.into_iter().map(|card| card.place() as u8), deck);
     }
 
     // The draft
@@ -270,7 +281,7 @@ impl Game {
     // Head Start. The actions that it still gives lie on it.
 
     pub fn has_head_start(&self, p: P) -> bool {
-        self.has(p, HEAD_START) && self.on_card[HEAD_START.0 as usize] > 0
+        self.has_preludes() && self.has(p, HEAD_START) && self.on_card[HEAD_START.0 as usize] > 0
     }
 
     /// Whether the player's turn in the phase of the preludes is over.

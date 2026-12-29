@@ -38,7 +38,7 @@ pub const CARDS: &[Entry] = &[
                 Ok(None)
             }),
             go: Some(|g, p, _, _| {
-                g.later(p, Priority::Lose, Act::Pay { amount: AQUIFER_COST as u8, steel: false, titanium: false, then: Then::Nothing })?;
+                g.later(p, Priority::Lose, Act::Pay { amount: AQUIFER_COST as u16, steel: false, titanium: false, then: Then::Nothing })?;
                 Ok(None)
             }),
             ..Code::NONE
@@ -100,7 +100,7 @@ pub const CARDS: &[Entry] = &[
                 let floaters = g.cards_to_add(p, Some(Store::Floater), 0);
                 let stored = g.stored(p, this);
                 if stored == 0 && floaters.len() == 1 {
-                    g.add_to_card(p, this, 2);
+                    g.add_to_card(p, this, 2)?;
                     return Ok(None);
                 }
                 if stored == 0 {
@@ -112,7 +112,7 @@ pub const CARDS: &[Entry] = &[
             }),
             go: Some(|g, p, step, reply| {
                 if reply.tag == ADD_FLOATERS {
-                    g.add_to_card(p, if reply.card == Card::NONE { step.card } else { reply.card }, 2);
+                    g.add_to_card(p, if reply.card == Card::NONE { step.card } else { reply.card }, 2)?;
                 } else {
                     g.remove_from_card(p, step.card, reply.amount as u8);
                     g.add_stock(p, reply.tag as usize, reply.amount as i16);
@@ -174,8 +174,10 @@ pub const CARDS: &[Entry] = &[
             can_play: Some(|g, p, _, _| g.others(p).all(|other| g.players[other].production[MONEY] > Game::lowest_production(MONEY))),
             play: Some(|g, p, _| {
                 for other in g.others(p) {
+                    // Two attacks for those who remember them
+                    g.note_attack(p, other);
                     g.add_production(other, MONEY, -1)?;
-                    g.attack(other, MONEY, 5, None);
+                    g.attack(p, other, MONEY, 5, false);
                 }
                 Ok(None)
             }),
@@ -378,7 +380,7 @@ pub const CARDS: &[Entry] = &[
             on_card_played: Some(|g, p, this, card| {
                 let def = g.def(card);
                 if def.tags.iter().sum::<u8>() + (def.kind == Kind::Event) as u8 >= 2 {
-                    g.add_to_card(p, this, 1);
+                    g.add_to_card(p, this, 1)?;
                 }
                 Ok(None)
             }),
@@ -387,14 +389,14 @@ pub const CARDS: &[Entry] = &[
     ),
 ];
 
-fn pay(g: &mut Game, p: P, amount: u8) -> Asks {
+fn pay(g: &mut Game, p: P, amount: u16) -> Asks {
     g.defer(p, Act::Pay { amount, steel: false, titanium: false, then: Then::Nothing })?;
     Ok(None)
 }
 
 /// A prelude whose effects are declared and that costs something.
 const fn priced<const COST: u8>() -> Code {
-    Code { can_play: Some(|g, p, _, _| g.can_pay(p, COST as i16)), play: Some(|g, p, _| pay(g, p, COST)), ..Code::NONE }
+    Code { can_play: Some(|g, p, _, _| g.can_pay(p, COST as i16)), play: Some(|g, p, _| pay(g, p, COST as u16)), ..Code::NONE }
 }
 
 const AQUIFER_COST: i16 = 3;
@@ -430,7 +432,7 @@ fn board_of_directors(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
         g.discard_prelude(card)?;
     } else {
         let then = Then::Go(Step { step: 1, ..step });
-        g.defer(p, Act::Pay { amount: DIRECTOR_COST as u8, steel: false, titanium: false, then })?;
+        g.defer(p, Act::Pay { amount: DIRECTOR_COST as u16, steel: false, titanium: false, then })?;
     }
     Ok(None)
 }
@@ -489,7 +491,7 @@ fn second_project(g: &mut Game, p: P, step: Step, _: &Reply) -> Asks {
     if question.projects == 0 {
         // Up to 10 M€ instead
         let amount = g.spendable_money(p).min(10);
-        return pay(g, p, amount as u8);
+        return pay(g, p, amount as u16);
     }
     Ok(Some(question))
 }

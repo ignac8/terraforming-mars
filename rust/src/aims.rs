@@ -180,7 +180,7 @@ impl Counts for Now<'_> {
         self.g.players[self.p].tags[tag] as i16
     }
     fn events(&self) -> i16 {
-        self.g.players[self.p].events as i16
+        self.g.events(self.p)
     }
     fn cards(&self, sort: Sort) -> i16 {
         self.g.count_played(self.p, &self.g.sorts()[sort])
@@ -255,7 +255,8 @@ impl Game {
     /// What a question about a payment asks for.
     pub fn bill(&self, q: &Question) -> Budget {
         let keeps = ALL_MAPS && matches!(q.reaction, Reaction::Pay(Then::Milestone(place)) if self.goals().milestones[place as usize] == Milestone::Merchant);
-        Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, reserved: [if keeps { MERCHANT } else { 0 }; 6], ..Budget::default() }
+        let with = source::metals(q.steel, q.titanium);
+        Budget { cost: q.most as i16, with, reserved: [if keeps { MERCHANT } else { 0 }; 6] }
     }
 
     /// Tiles that are no oceans, greeneries or plain cities.
