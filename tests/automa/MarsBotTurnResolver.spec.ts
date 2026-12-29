@@ -146,21 +146,6 @@ describe('MarsBotTurnResolver', () => {
   }
 
   for (const run of [
-    {difficulty: Difficulty.EASY, expected: [1, 0, 0, 0, 0, 0, 0]},
-    {difficulty: Difficulty.NORMAL, expected: [2, 0, 0, 0, 0, 0, 0]},
-    {difficulty: Difficulty.HARD, expected: [2, 0, 0, 0, 0, 0, 0]},
-    {difficulty: Difficulty.BRUTAL, expected: [2, 0, 0, 0, 0, 0, 0]},
-  ] as const) {
-    it('ignores the Advance icon on Easy: ' + JSON.stringify(run), () => {
-      const {resolver, positions} = setup('advance', {difficulty: run.difficulty});
-
-      resolver.advanceTrack(0);
-
-      expect(positions()).deep.eq(run.expected);
-    });
-  }
-
-  for (const run of [
     {action: 'floater2', colonies: true, tile: ColonyName.TITAN, expected: ['addFloaters(2)']},
     {action: 'floater', colonies: true, tile: ColonyName.TITAN, expected: ['addFloaters(1)']},
     {action: 'floater', colonies: true, tile: ColonyName.LUNA, expected: []},
@@ -297,4 +282,19 @@ describe('MarsBotTurnResolver', () => {
     expect(positions()).deep.eq([0, 0, 0, 0, 0, 0, 0]);
     expect(calls).is.empty;
   });
+
+  for (const run of [
+    {difficulty: Difficulty.EASY, expected: [1, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.NORMAL, expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.HARD, expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.BRUTAL, expected: [2, 0, 0, 0, 0, 0, 0]},
+  ] as const) {
+    it('ignores the Advance icon on Easy: ' + JSON.stringify(run), () => {
+      const {resolver, positions} = setup('advance', {difficulty: run.difficulty});
+
+      resolver.advanceTrack(0);
+
+      expect(positions()).deep.eq(run.expected);
+    });
+  }
 });
