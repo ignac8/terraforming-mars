@@ -24,7 +24,6 @@ import {newProjectCard} from '@/server/createCard';
 import {TestGameOptions, testGame} from '../TestGame';
 import {fakeCard, setTemperature} from '../TestingUtils';
 import {setTrack} from './FakeMarsBot';
-import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('MarsBot', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
@@ -130,7 +129,6 @@ describe('MarsBot', () => {
       corpId: CardName.HELION,
       triggeredCubePositions: ['0:3'],
       vpByGeneration: [20, 24],
-      firstTurnCheckedGeneration: 5,
       beforeActionPhasePending: true,
       colonyCubePositions: ['0:5'],
     };
