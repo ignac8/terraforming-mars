@@ -84,6 +84,11 @@ export class MarsBot implements IMarsBot {
   /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
   public colonyCubePositions: Set<string> = new Set();
 
+  /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
+  public corp: MarsBotCorp | undefined = undefined;
+  /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
+  public triggeredCubePositions: Set<string> = new Set();
+
   constructor(
     public readonly game: IGame,
     boardData: ReadonlyArray<TrackDefinition>,
@@ -703,6 +708,7 @@ export class MarsBot implements IMarsBot {
       corpId: this.corp?.name,
       triggeredCubePositions: Array.from(this.triggeredCubePositions),
       vpByGeneration: [...this.player.victoryPointsByGeneration],
+      firstTurnCheckedGeneration: this.firstTurnCheckedGeneration,
       beforeActionPhasePending: this.beforeActionPhasePending,
       colonyCubePositions: Array.from(this.colonyCubePositions),
     };
@@ -735,6 +741,7 @@ export class MarsBot implements IMarsBot {
     }
     marsBot.triggeredCubePositions = new Set(d.triggeredCubePositions);
     marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
+    marsBot.firstTurnCheckedGeneration = d.firstTurnCheckedGeneration;
     marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     marsBot.colonyCubePositions = new Set(d.colonyCubePositions);
     return marsBot;
