@@ -267,7 +267,7 @@ impl Reader {
                 let two = self.two.as_mut().ok_or("no game")?;
                 // While others buy, the real state shows how far they are, and that leads to other cards
                 // In the turn of another player only the real state knows what they still do
-                let is_told = g.phase != Phase::Action || g.active as P == p;
+                let is_told = !g.is_turn() || g.acts() == p;
                 let same = kind != "again" && is_told && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
                 if !secret && same && self.questions % 50 == 0 {
                     let plan = Plan { work: 100, ..Plan::USUAL };
@@ -402,11 +402,15 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     if real.question(p) != ours.question(p) {
         return Some(format!("question: the game has {:?}, we have {:?}", real.question(p), ours.question(p)));
     }
-    if real.cont[p] != ours.cont[p] {
+    let cont = |g: &Game| match g.cont[p] {
+        // The words can't tell whether this was the last one, and it makes no difference
+        Cont::FirstActionDone(q, head_start) if g.first_actions(q as P).next().is_none() => Cont::ActionDone(q, head_start),
+        cont => cont,
+    };
+    if cont(real) != cont(ours) {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
     }
-    let acts = if real.phase == Phase::Solar && !real.is_advised() { real.first } else { real.active };
-    if matches!(real.phase, Phase::Action | Phase::Solar) && acts as P != p {
+    if real.is_turn() && real.acts() != p {
         // Asked because of what another player does. What else waits in their turn can't be told.
         return None;
     }

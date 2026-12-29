@@ -544,13 +544,16 @@ impl Game {
             ("prelude", _) => Cont::PreludeDone(p as u8),
             ("first", _) => Cont::FirstActionDone(p as u8, head_start),
             ("menu", _) => Cont::ActionDone(p as u8, head_start),
-            // Somebody is in the middle of a turn
-            (_, Phase::Action) => Cont::ActionDone(active, head_start),
-            (_, Phase::Preludes) => Cont::PreludeDone(active),
-            (_, Phase::Solar) if self.is_advised() => {
-                why("the end of an action", self.defer(active as P, Act::Phase(Phase::Action)))?;
-                Cont::ActionDone(active, head_start)
+            // Somebody is in the middle of a turn. Actions of Head Start come before the next prelude
+            (_, phase) if phase == Phase::Action || phase == Phase::Preludes && head_start || self.is_advised() => {
+                if phase == Phase::Solar {
+                    let before = if head_start { Phase::Preludes } else { Phase::Action };
+                    why("the end of an action", self.defer(active as P, Act::Phase(before)))?;
+                }
+                let is_first = self.first_actions(active as P).next().is_some();
+                if is_first { Cont::FirstActionDone(active, head_start) } else { Cont::ActionDone(active, head_start) }
             }
+            (_, Phase::Preludes) => Cont::PreludeDone(active),
             (_, Phase::Solar) => Between::WorldGovernment.done(),
             (_, Phase::Production) if matches!(self.waiting[p], Waiting::Question(_)) => Cont::FinalGreenery(active),
             _ => Cont::Nothing,

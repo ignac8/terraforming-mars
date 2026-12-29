@@ -520,6 +520,11 @@ impl Game {
         self.phase == Phase::Solar && self.players[self.active as P].used.has(WORLD_GOVERNMENT_ADVISOR)
     }
 
+    /// Whose turn it is. For the World Government the first player acts.
+    pub fn acts(&self) -> P {
+        (if self.phase == Phase::Solar && !self.is_advised() { self.first } else { self.active }) as P
+    }
+
     pub fn count(&self) -> usize {
         self.setup.players as usize
     }
