@@ -183,10 +183,11 @@ of creating games on the official server, which limits new games per IP.
 The `automa-android` branch adds `android/`: a standalone Android APK that runs
 the server, its file database, the client and a nodejs-mobile runtime inside
 one app, for playing offline. `android/build-apk.sh` builds it and
-`android/README.md` documents the layout, signing and limits. The only game-code
-hook is the build-time switch `TM_MARSBOT_ONLY` (a Vite `define`, off by
-default; the APK build sets it), which limits the create-game form to MarsBot
-games and hides the options MarsBot disables.
+`android/README.md` documents the layout, signing and limits. The game-code hooks
+are the build-time switch `TM_MARSBOT_ONLY` (a Vite `define`, off by default; the
+APK build sets it), which limits the create-game form to MarsBot games, hides the
+options MarsBot disables and takes out what needs a network, and the server's
+`GZIP_SAVES`, which gzips the files of `LocalFilesystem`.
 Keep `android/` out of `automa` and out of upstream PRs.
 
 ## Node Version
