@@ -160,12 +160,12 @@ impl Turmoil {
 }
 
 impl Game {
-    /// The government, in games with Turmoil.
     /// Always false in a program for games without expansions, so that all code behind it falls out when it is compiled.
     pub fn has_turmoil(&self) -> bool {
         HAS_EXPANSIONS && self.setup.modules & module::TURMOIL != 0
     }
 
+    /// The government, in games with Turmoil.
     pub fn turmoil(&self) -> Option<&Turmoil> {
         if self.has_turmoil() { self.governments.first() } else { None }
     }

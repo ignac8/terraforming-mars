@@ -98,7 +98,7 @@ pub const CARDS: &[Entry] = &[
             ..Code::NONE
         },
     ),
-    // `Game::produce` pays
+    // `Game::finish_production` pays
     (PRISTAR, Code::NONE),
     (
         SEPTEM_TRIBUS,

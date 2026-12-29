@@ -32,7 +32,7 @@ fn effect(event: Event) -> Result<Effect, Refused> {
         PRODUCTIVITY => Gain(STEEL, 1, |g, p| g.players[p].production[STEEL]),
         HOMEWORLD_SUPPORT => Gain(MONEY, 2, |g, p| tags(g, p, tag::EARTH)),
         INTERPLANETARY_TRADE => Gain(MONEY, 2, |g, p| tags(g, p, tag::SPACE)),
-        CELEBRITY_LEADERS => Gain(MONEY, 2, |g, p| g.players[p].events as i16),
+        CELEBRITY_LEADERS => Gain(MONEY, 2, |g, p| g.events(p)),
         SPIN_OFF_PRODUCTS => Gain(MONEY, 2, |g, p| tags(g, p, tag::SCIENCE)),
         STRONG_SOCIETY => Gain(MONEY, 2, cities),
         MINERS_ON_STRIKE => Lose(TITANIUM, 1, |g, p| tags(g, p, tag::JOVIAN)),
