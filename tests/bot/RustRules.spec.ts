@@ -25,7 +25,7 @@ function run(script: string, setting: string): Promise<void> {
   });
 }
 
-/** Picked from 1,200 games, and the last ones from 150 with Prelude: nearly everything that the cards can do happens in them. */
+/** Picked from 1,200 games, then from 150 with Prelude and from 70 with Turmoil: nearly everything that the cards can do happens in them. */
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
 /** The same for the promo cards. The build of the server doesn't play these: bots don't get such games yet. */
