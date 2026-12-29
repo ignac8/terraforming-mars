@@ -5,11 +5,14 @@ import {BoardName} from '@/common/boards/BoardName';
 import {JSONObject} from '@/common/Types';
 import {CreateGameModel} from '@/client/components/create/CreateGameModel';
 import {CardName} from '@/common/cards/CardName';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 type Case = {
   description: string,
   input: JSONObject,
   expected: CreateGameModel,
+  /** What the form held before loading. */
+  initial?: Partial<CreateGameModel>,
   expectedWarnings?: Array<string>,
 }
 
@@ -64,6 +67,7 @@ const TEMPLATE_INPUT = {
   initialDraft: false,
   preludeDraftVariant: false,
   ceosDraftVariant: false,
+  automa: {enabled: false, difficulty: Difficulty.NORMAL},
   randomMA: 'No randomization',
   shuffleMapOption: false,
   randomFirstPlayer: true,
@@ -159,9 +163,39 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   startingPreludes: 4,
   preludeDraftVariant: false,
   ceosDraftVariant: false,
+  automa: false,
+  automaDifficulty: Difficulty.NORMAL,
 };
 
 const cases: Array<Case> = [
+  {
+    description: 'MarsBot on for one player',
+    input: {...TEMPLATE_INPUT, automa: {enabled: true, difficulty: Difficulty.NORMAL}},
+    expected: {...TEMPLATE_EXPECTED, automa: true},
+  },
+  {
+    description: 'settings without automa turn MarsBot off',
+    initial: {automa: true},
+    input: {...TEMPLATE_INPUT, automa: undefined},
+    expected: TEMPLATE_EXPECTED,
+  },
+  {
+    description: 'MarsBot stays off for two players',
+    input: {
+      ...TEMPLATE_INPUT,
+      players: [TEMPLATE_INPUT.players[0], {name: 'Bob', color: 'blue', beginner: false, handicap: 0, first: false}],
+      automa: {enabled: true, difficulty: Difficulty.NORMAL},
+    },
+    expected: {
+      ...TEMPLATE_EXPECTED,
+      playersCount: 2,
+      players: [
+        TEMPLATE_EXPECTED.players[0],
+        {name: 'Bob', color: 'blue', beginner: false, handicap: 0, first: false},
+        ...TEMPLATE_EXPECTED.players.slice(2),
+      ],
+    },
+  },
   {
     description: 'sanity',
     input: TEMPLATE_INPUT,
@@ -305,7 +339,7 @@ const cases: Array<Case> = [
 describe('JSONProcessor', () => {
   for (const testCase of cases) {
     it(testCase.description, () => {
-      const model = defaultCreateGameModel();
+      const model = {...defaultCreateGameModel(), ...testCase.initial};
       const processor = new JSONProcessor(model);
       processor.applyJSON(testCase.input);
 

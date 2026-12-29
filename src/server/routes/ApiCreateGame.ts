@@ -109,6 +109,9 @@ function validate(config: NewGameConfig): void {
   if (config.automa?.enabled === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
+  if (![undefined, ...Object.values(Difficulty)].includes(config.automa?.difficulty)) {
+    throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
+  }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
   }
@@ -140,7 +143,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     aresExtremeVariant: config.aresExtremeVariant,
     automa: {
       enabled: config.automa?.enabled === true,
-      difficulty: Difficulty.NORMAL,
+      difficulty: config.automa?.difficulty ?? Difficulty.NORMAL,
     },
     bannedCards: config.bannedCards,
     boardName: boardName,

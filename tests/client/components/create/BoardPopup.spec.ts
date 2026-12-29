@@ -27,6 +27,16 @@ describe('BoardPopup', () => {
     expect(checkbox(wrapper, BoardName.THARSIS).element.checked).is.false;
   });
 
+  it('does not pick disabled boards', async () => {
+    const wrapper = mount(BoardPopup, {
+      ...globalConfig,
+      props: {boards: [BoardName.THARSIS], shuffleMap: false, isBoardDisabled: (board: BoardName) => board !== BoardName.THARSIS},
+    });
+    expect(checkbox(wrapper, BoardName.HELLAS).element.disabled).is.true;
+    await wrapper.find('.create-game-board-random').trigger('click');
+    expect(wrapper.emitted('update:boards')).deep.eq([[[BoardName.THARSIS]]]);
+  });
+
   it('adds the selected board and stays open', async () => {
     const wrapper = mountPopup();
     await wrapper.find('#boardMode-many-radio').setValue();

@@ -1,6 +1,6 @@
 import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
-import {TrackDefinition} from '@/common/automa/AutomaTypes';
+import {DIFFICULTY_NAMES, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {EXPANSIONS} from '@/common/cards/GameModule';
@@ -35,6 +35,7 @@ export class AutomaGameSetup {
       game.log('${0}: 7 delegates placed in reserve (Turmoil)', (b) => b.player(marsBotPlayer));
     }
     marsBot.actionDeck.buildInitialDeck();
+    game.log('${0} is ready with ${1} difficulty', (b) => b.player(marsBotPlayer).string(DIFFICULTY_NAMES[game.gameOptions.automa.difficulty]));
     return marsBot;
   }
 
