@@ -79,9 +79,9 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
         "production" => g.players[p].production[n[1] as usize] = n[2],
         "levels" => (0..2).for_each(|what| g.levels[what] = n[what] as i8),
         "steps" => g.players[p].steps = std::array::from_fn(|what| n[1 + what] as u8),
-        "on" => *g.stored_mut(p, Card(n[1] as u16)) = n[2] as u8,
+        "on" => *g.stored_mut(p, Card::of(n[1] as u16)) = n[2] as u8,
         "hand" => {
-            let card = Card(n[1] as u16);
+            let card = Card::of(n[1] as u16);
             let at = g.deck_start as usize + g.draw_pile().iter().position(|&other| other == card)?;
             g.deck.copy_within(at + 1..g.deck_end as usize, at);
             g.deck_end -= 1;
@@ -492,7 +492,7 @@ fn expected() -> Vec<String> {
         let changed = i >= crate::data::ROWS[0].len();
         let card =
             if changed { (0..crate::data::ROWS[0].len()).find(|&card| crate::data::ROWS.iter().any(|rows| rows[card] as usize == i)).unwrap_or(0) } else { i };
-        let (card, version) = (Card(card as u16), if changed { ", changed" } else { "" });
+        let (card, version) = (Card::of(card as u16), if changed { ", changed" } else { "" });
         if card.0 as usize >= NUMBERS || !is_written(card) {
             continue;
         }

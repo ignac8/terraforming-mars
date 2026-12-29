@@ -42,7 +42,7 @@ pub const PARTS: [&str; 13] =
 pub const IN_DRAFT: usize = 11;
 
 pub fn is_tournament(card: Card) -> bool {
-    TOURNAMENT_CORPORATIONS.iter().any(|numbers| numbers.contains(&card.0))
+    TOURNAMENT_CORPORATIONS.iter().any(|numbers| numbers.contains(&card.number()))
 }
 
 /// The printed corporation that a tournament corporation is a copy of, if these games have it. Otherwise the card itself.
@@ -152,13 +152,13 @@ pub struct Special {
 pub static SPECIAL: LazyLock<[Special; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
         let def = |i: usize| &DEFS[ROWS[level][i] as usize];
-        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..NUMBERS).filter(|&i| test(Card(i as u16), def(i))).map(|i| Card(i as u16)).collect();
+        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..NUMBERS).filter(|&i| test(Card::of(i as u16), def(i))).map(|i| Card::of(i as u16)).collect();
         Special {
             paying: all(&pays),
             hungry: all(&|_, def| energy_for_action(def) > 0),
-            waits_for: std::array::from_fn(|i| waits_for(Card(i as u16), def(i))),
+            waits_for: std::array::from_fn(|i| waits_for(Card::of(i as u16), def(i))),
             touches: std::array::from_fn(|i| touch::of_card(def(i))),
-            looks_at: std::array::from_fn(|i| touch::of_payer(printed(Card(i as u16)), counted(def(i)).map_or(0, |points| points.tags as Touch))),
+            looks_at: std::array::from_fn(|i| touch::of_payer(printed(Card::of(i as u16)), counted(def(i)).map_or(0, |points| points.tags as Touch))),
         }
     })
 });

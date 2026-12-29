@@ -248,7 +248,7 @@ impl Game {
                     Pick::OnlyCardOf(_) => reply.card = q.cards_of(self, choice.pick).first().ok_or(Refused::Broken("no card for an option"))?,
                     Pick::Pay => return Err(Refused::NotAllowed),
                     Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted => {
-                        reply.card = Card(detail);
+                        reply.card = Card::of(detail);
                         allow(reply.card != Card::NONE && q.cards_of(self, choice.pick).has(reply.card))?;
                     }
                     Pick::Player => {

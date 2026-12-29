@@ -228,7 +228,7 @@ impl Mind {
         let mut rng = Rng::Mulberry(person);
         let mut more = || misjudge * rng.below(1000) as f64 / 1000.0;
         // By the numbers, so an expansion doesn't change what the player thinks of the other cards
-        for card in (0..NUMBERS as u16).map(Card) {
+        for card in (0..NUMBERS as u16).map(Card::of) {
             let more = more();
             if card.is_corporation() {
                 mind.corps[card.place()] += more;

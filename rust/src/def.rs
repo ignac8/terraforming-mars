@@ -5,15 +5,34 @@ use std::ops::Range;
 use crate::data::{CORPORATIONS, PROJECTS, TOURNAMENT_CORPORATIONS, USUAL_PROJECTS};
 use crate::sizes::{HAS_EXPANSIONS, NUMBERS};
 
+/// The number of a card. Games have long lists of them and are copied all the time, so one byte is faster where it is enough.
+#[cfg(not(feature = "big"))]
+pub type Number = u8;
+#[cfg(feature = "big")]
+pub type Number = u16;
+
 /// A card by its number in `data::DEFS`. A changed copy has the number of its printed card.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
-pub struct Card(pub u16);
+pub struct Card(pub Number);
+
+// Two numbers more stand for a standard project, see `bot/choose.rs`, and for a card that this program doesn't have
+const _: () = assert!(NUMBERS < Number::MAX as usize - 1);
 
 impl Card {
-    pub const NONE: Card = Card(u16::MAX);
+    /// The card with this number. All cards that this program doesn't have are the same one, which is in no game.
+    pub const fn of(number: u16) -> Card {
+        if (number as usize) < NUMBERS { Card(number as Number) } else { Card(Number::MAX - 2) }
+    }
+
+    /// Its number in all programs.
+    pub const fn number(self) -> u16 {
+        self.0 as u16
+    }
+
+    pub const NONE: Card = Card(Number::MAX);
 
     pub fn is_project(self) -> bool {
-        if HAS_EXPANSIONS { PROJECTS.iter().any(|numbers| numbers.contains(&self.0)) } else { (self.0 as usize) < USUAL_PROJECTS }
+        if HAS_EXPANSIONS { PROJECTS.iter().any(|numbers| numbers.contains(&self.number())) } else { (self.0 as usize) < USUAL_PROJECTS }
     }
 
     pub fn is_corporation(self) -> bool {
@@ -22,28 +41,28 @@ impl Card {
 
     /// The place among all project cards, or among all corporations, by the numbers.
     pub fn place(self) -> usize {
-        let before = |ranges: &[Range<u16>]| ranges.iter().map(|numbers| (self.0.clamp(numbers.start, numbers.end) - numbers.start) as usize).sum::<usize>();
+        let before = |ranges: &[Range<u16>]| ranges.iter().map(|numbers| (self.number().clamp(numbers.start, numbers.end) - numbers.start) as usize).sum::<usize>();
         let projects = if HAS_EXPANSIONS { before(&PROJECTS) } else { (self.0 as usize).min(USUAL_PROJECTS) };
         if self.is_project() { projects } else { self.0 as usize - projects }
     }
 
     /// All project cards in the order of the game's deck before it is shuffled.
     pub fn projects() -> impl Iterator<Item = Card> {
-        PROJECTS.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card)
+        PROJECTS.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card::of)
     }
 
     /// The same for the printed corporations.
     pub fn printed_corporations() -> impl Iterator<Item = Card> {
-        CORPORATIONS.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card)
+        CORPORATIONS.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card::of)
     }
 
     pub fn tournament_corporations() -> impl Iterator<Item = Card> {
-        TOURNAMENT_CORPORATIONS.into_iter().flatten().map(Card)
+        TOURNAMENT_CORPORATIONS.into_iter().flatten().map(Card::of)
     }
 
     /// The card with this number, if this program has it.
     pub fn numbered(number: u16) -> Option<Card> {
-        ((number as usize) < NUMBERS).then_some(Card(number))
+        ((number as usize) < NUMBERS).then_some(Card::of(number))
     }
 }
 

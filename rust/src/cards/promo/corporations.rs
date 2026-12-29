@@ -109,14 +109,14 @@ pub const CARDS: &[Entry] = &[
                 }
                 g.defer(owner, Act::Stock { unit: MONEY as u8, count })?;
                 if def.store == Some(Store::Microbe) {
-                    return Ok(Some(Question::options(Reaction::Go(Step::with(this, 0, card.0))).option(SPLICE_MICROBE).option(SPLICE_MONEY)));
+                    return Ok(Some(Question::options(Reaction::Go(Step::with(this, 0, card.number()))).option(SPLICE_MICROBE).option(SPLICE_MONEY)));
                 }
                 g.defer(by, Act::Stock { unit: MONEY as u8, count })?;
                 Ok(None)
             }),
             // Here the player is the one who has played the card
             go: Some(|g, p, step, reply| {
-                let card = Card(step.data);
+                let card = Card::of(step.data);
                 if reply.tag == SPLICE_MICROBE {
                     g.add_to_card(p, card, 1)?;
                 } else {

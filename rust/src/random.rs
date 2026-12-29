@@ -115,7 +115,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                     let detail = match q.choices()[option].pick {
                         Pick::Pay => return Answer::PaidOption(option as u8, simple_payment(g, p, &g.bill(q))),
                         Pick::Nothing | Pick::OnlyCardOf(_) => 0,
-                        pick @ (Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted) => one_card(rng, &q.cards_of(g, pick)).0,
+                        pick @ (Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted) => one_card(rng, &q.cards_of(g, pick)).number(),
                         Pick::Player => one_of(rng, q.players as Spaces) as u16,
                         Pick::Space => one_place(rng, q) as u16,
                     };
