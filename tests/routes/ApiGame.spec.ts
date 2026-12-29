@@ -86,7 +86,11 @@ describe('ApiGame', () => {
           'includedCards': [],
           'includeFanMA': false,
           'initialDraftVariant': false,
-          'automa': {'enabled': false, 'difficulty': Difficulty.NORMAL},
+          'automa': {
+            'enabled': false,
+            'difficulty': Difficulty.NORMAL,
+            'noGenerationLimit': false,
+          },
           'ceosDraftVariant': false,
           'politicalAgendasExtension': 'Standard',
           'preludeDraftVariant': false,

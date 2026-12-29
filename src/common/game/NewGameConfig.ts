@@ -44,6 +44,8 @@ export type AutomaOptions = {
   /** True when the game is played against MarsBot. */
   enabled: boolean;
   difficulty: Difficulty;
+  /** True when MarsBot doesn't win at the generation limit, a house rule. Older saves lack it. */
+  noGenerationLimit?: boolean;
 };
 
 /**
