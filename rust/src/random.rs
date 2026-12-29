@@ -107,7 +107,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
         }
         Waiting::Draft | Waiting::DraftAgain => Answer::Cards(some_cards(rng, g.cards(Zone::Pack, p).collect(), 1)),
         Waiting::Prelude => Answer::Cards(some_cards(rng, g.cards(Zone::Preludes, p).collect(), 1)),
-        Waiting::FirstAction => Answer::FirstAction(rng.below(g.first_actions(p).count()) as u8),
+        Waiting::FirstAction => g.take_first_action(p, |count| rng.below(count)),
         Waiting::FinalGreenery => Answer::Space(one_of(rng, g.spaces_for(p, Place::Greenery, None))),
         Waiting::Menu | Waiting::No => action(g, p, rng),
         Waiting::Question(place) => {

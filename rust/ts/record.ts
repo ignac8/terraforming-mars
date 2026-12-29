@@ -107,7 +107,13 @@ const venusCards = [VENUS_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST, PROMO_CARD_MANI
     .filter(([name, {compatibility}]) => names.includes(name) && (manifest === VENUS_CARD_MANIFEST || [compatibility].flat().includes('venus')))
     .map(([name]) => name));
 const coloniesCards = [...Object.keys(COLONIES_CARD_MANIFEST.projectCards), 'Ceres Tech Market', 'L1 Trade Terminal', 'Microgravity Nutrition', 'Soil Studies', 'Venus Allies', 'Venus Trade Hub'];
-const wanted = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : settings.only === 'venus' ? venusCards : settings.only === 'colonies' ? coloniesCards : list(settings.only);
+const turmoilCards = [TURMOIL_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST].flatMap((manifest) =>
+  Object.entries({...manifest.projectCards, ...manifest.corporationCards, ...manifest.preludeCards} as Record<string, {compatibility?: string | ReadonlyArray<string>}>)
+    .filter(([, {compatibility}]) => manifest === TURMOIL_CARD_MANIFEST || [compatibility].flat().includes('turmoil'))
+    .map(([name]) => name));
+const named = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : settings.only === 'venus' ? venusCards : settings.only === 'colonies' ? coloniesCards : list(settings.only);
+/** Without Turmoil no game has its cards, and aiming at them would only change the games that others were picked for. */
+const wanted = settings.turmoil === undefined ? named.filter((name) => !turmoilCards.includes(name)) : named;
 const TOURNAMENT = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
 /** The programs for this game, and all of them so far. */
 let programs: ReadonlyArray<string> = [];

@@ -345,10 +345,7 @@ impl<'a> Bot<'a> {
                 let preludes: Vec<Card> = g.cards(Zone::Preludes, p).collect();
                 Ok(Answer::Cards(best_preludes(view, preludes, 1)))
             }
-            Waiting::FirstAction => {
-                // The other option is to pass without it
-                Ok(Answer::FirstAction(0))
-            }
+            Waiting::FirstAction => Ok(g.take_first_action(p, |_| 0)),
             Waiting::Menu => Ok(self.action(view)),
             Waiting::FinalGreenery => {
                 let (space, worth) = view.choose(g.spaces_for(p, Place::Greenery, None), TileKind::Greenery).ok_or(NoAnswer::Nothing)?;

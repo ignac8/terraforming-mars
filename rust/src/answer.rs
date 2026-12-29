@@ -104,6 +104,19 @@ impl Game {
         !self.is_claimed(milestone) && (self.setup.tournament || self.reaches(p, self.goals().milestones[milestone as usize]))
     }
 
+    /// One of the first actions of the player's corporations, by `pick` from how many are possible, or to pass if none is.
+    ///
+    /// Arcadian Communities needs a free area, and without one the game refuses its action. During Head Start nobody can pass.
+    pub fn take_first_action(&self, p: P, pick: impl FnOnce(usize) -> usize) -> Answer {
+        let is_possible = |&which: &u8| !matches!({ *self }.answer_or_break(p, &Answer::FirstAction(which)), Err(Refused::NoSpace));
+        let possible: Vec<u8> = (0..self.first_actions(p).count() as u8).filter(is_possible).collect();
+        match possible[..] {
+            [] if self.has_head_start(p) => Answer::FirstAction(0),
+            [] => Answer::Pass,
+            _ => Answer::FirstAction(possible[pick(possible.len())]),
+        }
+    }
+
     /// The first player in the order of this generation who has to answer. Another pick in a draft isn't necessary.
     pub fn next_player(&self) -> Option<P> {
         self.in_order().find(|&p| !matches!(self.waiting[p], Waiting::No | Waiting::DraftAgain))
