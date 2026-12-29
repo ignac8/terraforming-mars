@@ -100,8 +100,8 @@ describe('AirRaid', () => {
     {supply: 5, stored: 4, expected: {playable: true, supply: 0, stored: 4, megacredits: 5}},
   ] as const) {
     it("steals all 5 from one of MarsBot's sources " + JSON.stringify(run), () => {
-      const [game, player] = testGame(1, {automa: true});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game, player] = testGame(1, {automa: {enabled: true}});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = run.supply;
       marsBot.shippingBoard.add(ColonyName.LUNA, run.stored);
       const stormcraft = new StormCraftIncorporated();

@@ -5,7 +5,6 @@ import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 import {Source} from '@/server/deferredActions/RemoveResourcesFromCard';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {message} from '@/server/logs/MessageBuilder';
@@ -13,11 +12,10 @@ import {message} from '@/server/logs/MessageBuilder';
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
  *
- * `Game` holds them as `automaHooks`, which is undefined in a game without MarsBot. A hook that can
- * decline returns whether it handled the call.
+ * A hook that can decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
-  constructor(public readonly marsBot: MarsBot) {}
+  constructor(private readonly marsBot: MarsBot) {}
 
   private get game(): IGame {
     return this.marsBot.game;
@@ -182,11 +180,5 @@ export class AutomaGameHooks {
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
     this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
-  }
-
-  // ---- Save ----
-
-  public serialize(): SerializedMarsBot {
-    return this.marsBot.serialize();
   }
 }
