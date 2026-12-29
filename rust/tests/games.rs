@@ -349,3 +349,40 @@ fn project_inspection_is_a_card_in_the_hand_for_viron_but_not_for_itself() {
         assert_eq!(can_play(&game, p, PROJECT_INSPECTION, &Budget::default()), inspection, "Project Inspection with {hand:?}");
     }
 }
+
+/// Moss can leave plants below zero. The game then refuses whatever has a price, even one that has nothing to do with plants.
+#[test]
+fn nothing_with_a_price_can_be_done_while_plants_are_below_0() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    for (card, resources, expected) in [
+        (STEELWORKS, 0, false),
+        (ELECTRO_CATAPULT, 0, false),
+        (AQUIFER_PUMPING, 0, false),
+        (DEVELOPMENT_CENTER, 0, false),
+        (SPACE_ELEVATOR, 0, false),
+        (VENUS_SHUTTLES, 0, false),
+        (JET_STREAM_MICROSCRAPPERS, 3, false),
+        (ROTATOR_IMPACTS, 1, false),
+        // They can also add a resource, or have no price
+        (REGOLITH_EATERS, 3, true),
+        (EXTRACTOR_BALLOONS, 3, true),
+        (PREDATORS, 1, true),
+        // Preludes, and a card that costs another one
+        (ATMOSPHERIC_ENHANCERS, 0, false),
+        (UNEXPECTED_APPLICATION, 0, false),
+        (PLANETARY_ALLIANCE, 0, true),
+        (BUSINESS_EMPIRE, 0, true),
+        (METAL_RICH_ASTEROID, 0, true),
+    ] {
+        for plants in [0, -1] {
+            let has_action = !card.is_prelude() && card != UNEXPECTED_APPLICATION;
+            let (mut game, p) = turn_with(EVERYTHING, if has_action { std::slice::from_ref(&card) } else { &[] }, &[MOSS], 30);
+            game.on_card[card.0 as usize] = resources;
+            game.players[p].stock = [30, 9, 9, plants, 9, 9];
+            let can = if has_action { game.can_act(p, card) } else { game.can_play_prelude(p, card) };
+            assert_eq!(can, plants == 0 || expected, "{} with {plants} plants", game.def(card).name);
+        }
+    }
+}
