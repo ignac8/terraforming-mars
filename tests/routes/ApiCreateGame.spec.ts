@@ -394,7 +394,6 @@ describe('ApiCreateGame', () => {
       randomMA: RandomMAOptionType.MANUAL,
       customMA: {milestones: ['Terraformer', 'Gardener', 'Builder'], awards: ['Banker', 'Scientist', 'Thermalist']},
       modularMA: true,
-      twoCorpsVariant: true,
       soloTR: true,
     };
     await postConfig({...config, automa: {enabled: true}});
@@ -405,6 +404,15 @@ describe('ApiCreateGame', () => {
 
     expect(corrected.marsBot).is.not.undefined;
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
+  });
+
+  it('creates a MarsBot game with Prelude, Prelude 2 and two corporations', async () => {
+    const config = newGameConfigForTest();
+
+    await postConfig({...config, automa: {enabled: true}, expansions: {...config.expansions, prelude: true, prelude2: true}, twoCorpsVariant: true});
+
+    const {expansions, twoCorpsVariant} = (await createdGame()).gameOptions;
+    expect({prelude: expansions.prelude, prelude2: expansions.prelude2, twoCorpsVariant}).deep.eq({prelude: true, prelude2: true, twoCorpsVariant: true});
   });
 
   it('creates a MarsBot game with the Extras cards', async () => {
