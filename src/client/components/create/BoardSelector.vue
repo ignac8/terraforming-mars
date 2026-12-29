@@ -17,6 +17,7 @@
       v-if="showPopup"
       :boards="boards"
       :shuffleMap="shuffleMap"
+      :isBoardDisabled="isBoardDisabled"
       @update:boards="$emit('update:boards', $event)"
       @update:shuffleMap="$emit('update:shuffleMap', $event)"
       @close="showPopup = false"
@@ -34,6 +35,8 @@ defineProps<{
   boards: Array<BoardName>;
   /** True when the board's tiles are randomized. */
   shuffleMap: boolean;
+  /** Boards for which this returns true are shown but can't be picked. */
+  isBoardDisabled?: (boardName: BoardName) => boolean;
 }>();
 
 defineEmits<{
