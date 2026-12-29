@@ -35,8 +35,8 @@
 
   <div v-if="game.mode !== 'solo'" class="player-home-block--milestones-and-awards">
     <a class="hotkey-target"></a>
-    <Milestones :milestones="game.milestones" />
-    <Awards :awards="game.awards" />
+    <Milestones :milestones="game.milestones" :isAutoma="game.gameOptions.automa.enabled" :automaMapSet="automaMapSet" />
+    <Awards :awards="game.awards" :isAutoma="game.gameOptions.automa.enabled" :automaMapSet="automaMapSet" />
   </div>
 </template>
 
@@ -55,6 +55,8 @@ import MoonBoard from '@/client/components/moon/MoonBoard.vue';
 import PlanetaryTracks from '@/client/components/pathfinders/PlanetaryTracks.vue';
 import {TileView} from './board/TileView';
 import {scrollToSpace} from '@/client/utils/boardScroll';
+import {BoardName} from '@/common/boards/BoardName';
+import {marsBotMapSet} from '@/common/automa/marsBotMapSet';
 
 export default defineComponent({
   name: 'GameBoardView',
@@ -81,6 +83,11 @@ export default defineComponent({
     Turmoil,
     MoonBoard,
     PlanetaryTracks,
+  },
+  computed: {
+    automaMapSet(): BoardName | undefined {
+      return marsBotMapSet(this.game.gameOptions);
+    },
   },
   methods: {
     highlightSpace(spaceId: SpaceId) {

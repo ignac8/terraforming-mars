@@ -52,8 +52,8 @@
     <DynamicTitle title="Game details" :color="thisPlayer.color" />
 
     <div class="player-home-block" v-if="game.mode !== 'solo'">
-      <Milestones :showScores="false" :milestones="game.milestones" />
-      <Awards :show-scores="false" :awards="game.awards" />
+      <Milestones :showScores="false" :milestones="game.milestones" :isAutoma="game.gameOptions.automa.enabled" :automaMapSet="automaMapSet" />
+      <Awards :show-scores="false" :awards="game.awards" :isAutoma="game.gameOptions.automa.enabled" :automaMapSet="automaMapSet" />
     </div>
 
     <div class="player-home-block player-home-block--turnorder nofloat" v-if="game.mode === 'multiplayer'">
@@ -114,6 +114,8 @@ import {Phase} from '@/common/Phase';
 import {GameModel} from '@/common/models/GameModel';
 import {PlayerViewModel, PublicPlayerModel} from '@/common/models/PlayerModel';
 import {TileView} from './board/TileView';
+import {BoardName} from '@/common/boards/BoardName';
+import {marsBotMapSet} from '@/common/automa/marsBotMapSet';
 
 export default defineComponent({
   name: 'PlayerSetupView',
@@ -137,6 +139,9 @@ export default defineComponent({
     },
     isInitialDraftingPhase(): boolean {
       return (this.game.phase === Phase.INITIALDRAFTING) && this.game.gameOptions.initialDraftVariant;
+    },
+    automaMapSet(): BoardName | undefined {
+      return marsBotMapSet(this.game.gameOptions);
     },
   },
   components: {
