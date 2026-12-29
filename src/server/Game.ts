@@ -279,7 +279,8 @@ export class Game implements IGame, Logger {
 
   private setFirstPlayer(first: IPlayer) {
     if (this.gameMode !== 'solo') {
-      this.log('First player this generation is ${0}', (b) => b.player(first));
+      const opener = this.marsBot?.hooks.getFirstPlayerForActionPhase() ?? first;
+      this.log('First player this generation is ${0}', (b) => b.player(opener));
     }
     this.first = first;
     const e = [...this.players, ...this.players];
@@ -311,7 +312,11 @@ export class Game implements IGame, Logger {
     const projectDeck = new ProjectDeck(gameCards.getProjectCards(), [], rng);
     projectDeck.shuffle();
 
-    const corporationDeck = new CorporationDeck(gameCards.getCorporationCards(), [], rng);
+    let corporationCards = gameCards.getCorporationCards();
+    if (gameOptions.automa.enabled) {
+      corporationCards = AutomaGameSetup.filterCorporationCards(corporationCards);
+    }
+    const corporationDeck = new CorporationDeck(corporationCards, [], rng);
     corporationDeck.shuffle();
 
     const preludeDeck = new PreludeDeck(gameCards.getPreludeCards(), [], rng);
@@ -806,6 +811,9 @@ export class Game implements IGame, Logger {
   }
 
   public gameIsOver(): boolean {
+    if (this.marsBot !== undefined) {
+      return this.marsBot.hooks.isGameOver();
+    }
     if (this.gameMode === 'solo') {
       // Solo games continue until the designated generation end even if Mars is already terraformed
       return this.generation === this.lastSoloGeneration();
@@ -895,6 +903,7 @@ export class Game implements IGame, Logger {
     this.players.forEach((player) => {
       player.victoryPointsByGeneration.push(player.getVictoryPoints().total);
     });
+    this.marsBot?.hooks.updateVPForGeneration();
   }
 
   private updateGlobalsForTheGeneration(): void {
@@ -923,6 +932,14 @@ export class Game implements IGame, Logger {
 
     this.generation++;
     this.log('Generation ${0}', (b) => b.forNewGeneration().number(this.generation));
+
+    const marsBot = this.marsBot;
+    if (marsBot?.isInstantWin()) {
+      this.log('${0} wins! (Generation limit reached)', (b) => b.player(marsBot.player));
+      this.gotoEndGame();
+      return;
+    }
+
     this.setNextFirstPlayer();
 
     this.players.forEach((player) => {
@@ -1178,9 +1195,13 @@ export class Game implements IGame, Logger {
    * If nobody can add a greenery, end the game.
    */
   public /* for testing */ takeNextFinalGreeneryAction(): void {
-    for (const player of this.playersInGenerationOrder) {
+    for (const player of this.marsBot?.hooks.playersInGenerationOrder ?? this.playersInGenerationOrder) {
       if (this.donePlayers.has(player.id)) {
         continue;
+      }
+
+      if (this.marsBot?.hooks.handleFinalGreenery(player)) {
+        return;
       }
 
       // You many not place greeneries in solo mode unless you have already won the game
@@ -1394,7 +1415,7 @@ export class Game implements IGame, Logger {
     this.simpleAddTile(player, space, tile);
 
     // Part 5. Collect the bonuses
-    if (this.phase !== Phase.SOLAR) {
+    if (this.phase !== Phase.SOLAR && !player.isMarsBot) {
       if (options?.placementBonuses !== false) {
         this.grantPlacementBonuses(player, space, coveringExistingTile);
       }
@@ -1409,7 +1430,7 @@ export class Game implements IGame, Logger {
         const [inside, outside] = partition(spaces, ((space) => space.spaceType === SpaceType.DEFLECTION_ZONE));
         player.withinDeflectionZone = inside.length > 0 && outside.length === 0;
       }
-    } else {
+    } else if (this.phase === Phase.SOLAR) {
       // This still applies during the solar phase, but only rewards the
       // bonus for tile owners.
       AresHandler.ifAres(this, () => {
@@ -1422,6 +1443,7 @@ export class Game implements IGame, Logger {
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
+    this.marsBot?.hooks.handleTilePlaced(player, space);
 
     if (initialTileType !== undefined) {
       AresHandler.ifAres(this, () => {
@@ -1768,7 +1790,8 @@ export class Game implements IGame, Logger {
     }
     const players = d.players.map((element) => Player.deserialize(element));
     // MarsBot isn't serialized with the players, so it is recreated from the game id.
-    const marsBotPlayer = gameOptions.automa.enabled ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
+    // A save without MarsBot's state has no MarsBot to play.
+    const marsBotPlayer = d.automaState === undefined ? undefined : AutomaGameSetup.createMarsBotPlayer(d.id);
     const board = GameSetup.deserializeBoard(marsBotPlayer === undefined ? players : [...players, marsBotPlayer], gameOptions, d);
 
     let rng: GameRandom;

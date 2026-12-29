@@ -1,4 +1,6 @@
+import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
+import {Space} from '@/server/boards/Space';
 import {MarsBot} from '@/server/automa/MarsBot';
 
 /**
@@ -8,6 +10,10 @@ import {MarsBot} from '@/server/automa/MarsBot';
  */
 export class AutomaGameHooks {
   constructor(private readonly marsBot: MarsBot) {}
+
+  private get game(): IGame {
+    return this.marsBot.game;
+  }
 
   // ---- Turn flow ----
 
@@ -20,13 +26,19 @@ export class AutomaGameHooks {
     return true;
   }
 
+  /** Gets the player who starts the action phase. */
+  public getFirstPlayerForActionPhase(): IPlayer {
+    return this.playersInGenerationOrder[0];
+  }
+
   /**
-   * Gets the player who starts the action phase.
+   * The human and MarsBot, in the turn order of this generation.
    *
    * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
    */
-  public getFirstPlayerForActionPhase(): IPlayer {
-    return this.marsBot.game.generation % 2 === 0 ? this.marsBot.player : this.marsBot.humanPlayer;
+  public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
+    const {player, humanPlayer} = this.marsBot;
+    return this.game.generation % 2 === 0 ? [player, humanPlayer] : [humanPlayer, player];
   }
 
   // ---- Phases ----
@@ -46,9 +58,8 @@ export class AutomaGameHooks {
     if (this.marsBot.floaters < 5) {
       return false;
     }
-    const game = this.marsBot.game;
-    const hoverlord = game.milestones.find((milestone) => milestone.name === 'Hoverlord');
-    return hoverlord === undefined || game.allMilestonesClaimed() || game.milestoneClaimed(hoverlord);
+    const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
+    return hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord);
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -58,7 +69,7 @@ export class AutomaGameHooks {
     }
     this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    this.marsBot.game.log('${0} spends 5:cr:floater: for an extra card', (b) => b.player(this.marsBot.player));
+    this.game.log('${0} spends 5:cr:floater: for an extra card', (b) => b.player(this.marsBot.player));
   }
 
   // ---- Global parameter bonuses ----
@@ -74,10 +85,76 @@ export class AutomaGameHooks {
     }
     if (!this.marsBot.bonusMcBlocked) {
       this.marsBot.gainMc(2);
-      this.marsBot.game.log('${0} gains 2:r:mc: (card bonus)', (b) => b.player(this.marsBot.player));
+      this.game.log('${0} gains 2:r:mc: (card bonus)', (b) => b.player(this.marsBot.player));
     } else {
-      this.marsBot.game.log('${0} gains no M€ for the card bonus (Government Intervention)', (b) => b.player(this.marsBot.player));
+      this.game.log('${0} gains no M€ for the card bonus (Government Intervention)', (b) => b.player(this.marsBot.player));
     }
     return true;
+  }
+
+  /**
+   * Places MarsBot's final greeneries when `player` is MarsBot. Returns false when it is the human.
+   *
+   * What they give the human, as with Philares, is resolved before the next player is asked.
+   */
+  public handleFinalGreenery(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.placeFinalGreeneries();
+    this.game.drainQueue(() => this.game.playerIsDoneWithGame(player));
+    return true;
+  }
+
+  // ---- Tiles and global parameters ----
+
+  /** Resolves a hex whose bonus costs M€, when MarsBot is the one who placed a tile on it. */
+  public handleTilePlaced(player: IPlayer, space: Space): void {
+    if (player.isMarsBot) {
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
+    }
+  }
+
+  /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */
+  public handleTemperatureHeatBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(2);
+    this.game.log('${0} gains 2:r:mc: (temperature heat bonus)', (b) => b.player(this.marsBot.player));
+    return true;
+  }
+
+  /**
+   * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
+   *
+   * With no ocean left it takes a Failed Action (rulebook A, p.6). Returns true if handled.
+   */
+  public handleTemperatureOceanBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    this.marsBot.placeOcean();
+    return true;
+  }
+
+  /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
+  public handleUnresolvableTerraformingBonus(player: IPlayer): void {
+    if (player.isMarsBot) {
+      this.game.log('${0} cannot resolve the terraforming bonus, Failed Action', (b) => b.player(this.marsBot.player));
+      this.marsBot.turnResolver.failedAction();
+    }
+  }
+
+  // ---- Game end ----
+
+  /** True once Mars is terraformed or the generation limit is reached. */
+  public isGameOver(): boolean {
+    return this.marsBot.isInstantWin() || this.game.marsIsTerraformed();
+  }
+
+  /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
+  public updateVPForGeneration(): void {
+    this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 }

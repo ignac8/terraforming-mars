@@ -2,6 +2,8 @@ import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {addCity} from '../TestingUtils';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
+import {toName} from '@/common/utils/utils';
 import {Game} from '@/server/Game';
 import {HELLAS_MARSBOT_BOARD} from '@/server/automa/boards/HellasMarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
@@ -28,6 +30,16 @@ describe('AutomaGameSetup', () => {
 
     const expected = [...THARSIS_MARSBOT_BOARD, VENUS_MARSBOT_TRACK];
     expect(game.marsBot!.marsBotBoard.definitions).deep.eq(expected);
+  });
+
+  it('leaves Mons Insurance out of the corporations, even when picked by hand', () => {
+    const [game, human] = testGame(1, {
+      automa: {enabled: true},
+      customCorporationsList: [CardName.MONS_INSURANCE, CardName.CREDICOR, CardName.ECOLINE],
+    });
+
+    const corporations = [...game.corporationDeck.drawPile, ...human.dealtCorporationCards].map(toName);
+    expect(corporations).to.have.members([CardName.CREDICOR, CardName.ECOLINE]);
   });
 
   it('keeps what MarsBot owns when the game is loaded', () => {
@@ -59,4 +71,13 @@ describe('AutomaGameSetup', () => {
       expect(game.marsBot!.marsBotBoard.definitions).eq(run.expected);
     });
   }
+
+  it('loads a save without the state of MarsBot without a MarsBot', () => {
+    const [game] = testGame(2, {automa: {enabled: true}});
+
+    const loaded = Game.deserialize(game.serialize());
+
+    expect(loaded.marsBotPlayer).is.undefined;
+    expect(loaded.playersPlusMarsBot).deep.eq(loaded.players);
+  });
 });
