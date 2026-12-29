@@ -28,8 +28,10 @@ pub struct Sight {
     pub drafted: [u8; PLAYERS],
     pub packs: [u8; PLAYERS],
     pub deck: u8,
+    /// How many cards the discard pile has, with those that the player knows.
+    pub discards: u8,
     /// All project cards of this game that the player can't see now, wherever they are. Those that aren't with others or in the deck
-    /// were discarded face down.
+    /// were discarded face down, or are events that somebody has played: the site doesn't tell which.
     pub hidden: CardSet,
 }
 
@@ -124,6 +126,7 @@ impl Sight {
             drafted: count(Zone::Drafted),
             packs: count(Zone::Pack),
             deck: real.draw_pile().len() as u8,
+            discards: real.discard_pile().len() as u8,
             hidden,
         };
         sight.take_back();
@@ -193,6 +196,25 @@ impl Sight {
                 put(rng, &mut left, card, &|place| place == Place::Held(Zone::Drafted, picker));
             }
         }
+        // What is certain first, so that there is room for it
+        let choosing = owners(&self.open);
+        for taken in &seen.taken {
+            let by = taken.by;
+            for card in both(taken.sure(), left).iter() {
+                put(rng, &mut left, card, &|place| place == Place::Held(Zone::Hand, by));
+            }
+            for card in both(taken.never(), left).iter() {
+                put(rng, &mut left, card, &|place| place == Place::Discards);
+            }
+            if taken.held.is_none() {
+                for card in both(taken.cards, left).iter() {
+                    put(rng, &mut left, card, &|place| match place {
+                        Place::Drawn(which, _) => which < QUESTIONS && choosing[which] == Some(by),
+                        place => place == Place::Held(Zone::Drafted, by),
+                    });
+                }
+            }
+        }
         for card in both(seen.fresh, left).iter() {
             put(rng, &mut left, card, &|place| matches!(place, Place::Held(Zone::Drafted, _)));
         }
@@ -226,6 +248,7 @@ impl Sight {
                 }
             }
         }
+        self.leave_out_played(&mut g);
         let owners = owners(&g);
         for place in bits(g.questions_taken as u64).map(|place| place as usize) {
             if let Some(owner) = owners[place].filter(|&owner| owner != p)
@@ -247,6 +270,21 @@ impl Sight {
             }
         }
         g
+    }
+
+    /// Leaves no more cards on the discard pile than it has. Otherwise the player could draw here where the real game has nothing left.
+    ///
+    /// The first to go are events, which were played.
+    fn leave_out_played(&self, g: &mut Game) {
+        let (known, count) = (self.open.discards_count as usize, g.discards_count as usize);
+        let more = count.saturating_sub(known.max(self.discards as usize));
+        if more == 0 {
+            return;
+        }
+        let guessed = g.discards[known..count].to_vec();
+        let (played, others): (Vec<Card>, Vec<Card>) = guessed.into_iter().partition(|&card| g.def(card).kind == Kind::Event);
+        g.discards_count = known as u8;
+        played.into_iter().chain(others).skip(more).for_each(|card| g.discard(card));
     }
 
     /// How many hidden cards a question holds, or a job after all questions.

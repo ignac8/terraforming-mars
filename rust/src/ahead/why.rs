@@ -33,8 +33,8 @@ pub fn describe(bot: &Bot, g: &Game, p: P, answer: &Answer, thought: Option<&Tho
     let mut is_first_sight = true;
     match thought {
         Some(thought) if thought.ended != Ended::Alone => {
-            is_first_sight = thought.chosen == 0;
-            tell(&mut text, thought, plan);
+            is_first_sight = thought.tried[0].answer == *answer;
+            tell(&mut text, thought, answer, plan);
         }
         _ => {
             let _ = write!(text, "thought {} 0 1\nmove 0 0 0 0 0 0 {}", if thought.is_some() { "alone" } else { "quick" }, describe_answer(answer));
@@ -49,7 +49,7 @@ pub fn describe(bot: &Bot, g: &Game, p: P, answer: &Answer, thought: Option<&Tho
     text
 }
 
-fn tell(text: &mut String, thought: &Thought, plan: &Plan) {
+fn tell(text: &mut String, thought: &Thought, first: &Answer, plan: &Plan) {
     let ended = match thought.ended {
         Ended::Alone => "alone",
         Ended::Sure => "sure",
@@ -65,13 +65,21 @@ fn tell(text: &mut String, thought: &Thought, plan: &Plan) {
     let points = own[..fact::OPPONENT].iter().sum::<f64>();
     let Tale { worth, deals, .. } = Tale::of(thought, chosen);
     let answer = |i: usize| describe_answer(&thought.tried[i].answer);
-    let _ = write!(text, "\nmove {worth:.3} {points:.1} {:.2} {deals} 0 0 {}", own[fact::PLACE], answer(chosen));
+    let _ = write!(text, "\nmove {worth:.3} {points:.1} {:.2} {deals} 0 0 {}", own[fact::PLACE], describe_answer(first));
 
     let mut others: Vec<Tale> = (0..thought.tried.len()).filter(|&i| i != chosen && thought.is_allowed(i)).map(|i| Tale::of(thought, i)).collect();
     others.retain(|one| one.deals > 0.0);
     // The closest first, but those that were left out after a few deals come last: luck decides there who looks good
     let has_few = |one: &Tale| one.deals < ENOUGH_DEALS.min(deals);
     others.sort_by(|a, b| has_few(a).cmp(&has_few(b)).then(a.ahead.total_cmp(&b.ahead)));
+    // Some are tried with more than one second action: only the best of those is told
+    let mut told = vec![*first, thought.tried[chosen].answer];
+    others.retain(|one| {
+        let answer = thought.tried[one.answer].answer;
+        let is_new = !told.contains(&answer);
+        told.push(answer);
+        is_new
+    });
     let is_given = |one: &Tale| plan.given.contains(&Some(thought.tried[one.answer].answer));
     for (_, one) in others.iter().enumerate().filter(|&(i, one)| i < MOST_OTHERS || is_given(one)) {
         let more = |fact: usize| thought.more(chosen, one.answer, fact).0;

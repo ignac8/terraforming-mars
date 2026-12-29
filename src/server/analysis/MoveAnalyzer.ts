@@ -1,4 +1,3 @@
-import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {BotThought} from '@/common/bot/BotThought';
 import {KnownMoves, MoveAnalysis, MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest, OpenedAnalysis, WholeGameReply} from '@/common/bot/MoveAnalysis';
 import {whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
@@ -360,7 +359,7 @@ export class MoveAnalyzer {
   /** Lets the bot think, and when it prefers another move, measures the two again: the best of many looks better than it is. */
   private async compare(question: AnsweredQuestion): Promise<MoveAnalysis> {
     const {text, played} = question;
-    const {plan, ms} = this.thinking.at(HARDEST_BOT_LEVEL);
+    const {plan, ms} = this.thinking.at(question.player.game.players.length);
     const think = (more: string, seed: number) => this.think({text: `${plan} why=1 ${more}\n${text}`, ms: ms * MORE_TIME, seed});
     const given = (answer: string) => 'given=' + answer.replaceAll(' ', ':');
 

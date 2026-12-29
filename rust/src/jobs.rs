@@ -454,6 +454,17 @@ pub enum Answer {
     NoGreenery,
 }
 
+impl Answer {
+    /// Whether it is the same thing to do, whatever is paid for it.
+    pub fn is_same(&self, other: &Answer) -> bool {
+        match (self, other) {
+            (Answer::Play(one, _), Answer::Play(other, _)) => one == other,
+            (Answer::Project(one, _), Answer::Project(other, _)) => one == other,
+            _ => self == other,
+        }
+    }
+}
+
 /// An answer as a card's own code gets it: only the fields that the question asked for mean something.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Reply {
