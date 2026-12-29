@@ -4,6 +4,7 @@ import {PlayerInput} from '@/server/PlayerInput';
 import {escapeVelocityPenalty} from '@/server/game/calculateVictoryPoints';
 import {Space} from '@/server/boards/Space';
 import {ICard} from '@/server/cards/ICard';
+import {PharmacyUnion} from '@/server/cards/promo/PharmacyUnion';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
@@ -15,6 +16,7 @@ import {awardManifest} from '@/server/awards/Awards';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {incognitoMask, unmaskColor} from '@/server/incognito/IncognitoMask';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
+import {SelectResources} from '@/server/inputs/SelectResources';
 import {SelectResource} from '@/server/inputs/SelectResource';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
@@ -27,8 +29,10 @@ import {printedCardName} from '@/common/cards/CardRebalance';
 import {Tag} from '@/common/cards/Tag';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Payment} from '@/common/inputs/Payment';
+import {SpendableResource} from '@/common/inputs/Spendable';
 import {Phase} from '@/common/Phase';
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
+import {Units} from '@/common/Units';
 import {SpaceId} from '@/common/Types';
 import {SpaceName} from '@/common/boards/SpaceName';
 import {cast, sum} from '@/common/utils/utils';
@@ -37,8 +41,11 @@ import {BotRules} from './BotRules';
 /** The orders in which the Rust bot counts. */
 const TAGS = [Tag.BUILDING, Tag.SPACE, Tag.SCIENCE, Tag.POWER, Tag.EARTH, Tag.JOVIAN, Tag.PLANT, Tag.MICROBE, Tag.ANIMAL, Tag.CITY, Tag.WILD];
 export const PARAMETERS = [GlobalParameter.TEMPERATURE, GlobalParameter.OXYGEN, GlobalParameter.OCEANS, GlobalParameter.VENUS] as const;
+/** What a payment consists of, as `source` in `rust/src/def.rs`: the stock and then resources on cards. A new one goes to the end of both. */
+const SOURCES: ReadonlyArray<SpendableResource> =
+  ['megacredits', 'steel', 'titanium', 'heat', 'plants', 'graphene', 'kuiperAsteroids', 'microbes', 'spireScience', 'floaters'];
 /** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
-export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN];
+export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN, SpaceName.STANFORD_TORUS];
 /** The number of the first of them. */
 const FIRST_OFF_MARS = 200;
 
@@ -179,6 +186,8 @@ export class BotWords {
       // In a tournament all choose from the same ones, whatever the option says
       `corporations=${expansions.tournament ? TOURNAMENT_CORPORATION_POOL_SIZE : startingCorporations}`,
       `goals=${goals}`,
+      // Only what there is, so that all other games keep their words
+      ...expansions.promo ? ['promo=1'] : [],
     ].join(' ');
   }
 
@@ -249,6 +258,11 @@ export class BotWords {
       `awards=${game.fundedAwards.map((one) => `${game.awards.findIndex((award) => award.name === one.award.name)}:${seat(one.player)}`)}`,
       `deck=${Math.max(0, deck)}`,
       `discards=${Math.max(0, discards)}`,
+      ...!game.gameOptions.expansions.promo ? [] : [
+        `removed=${flag(game.someoneHasRemovedOtherPlayersPlants)}`,
+        `nomads=${game.nomadSpace === undefined ? '-' : BotWords.spaceNumber(game.nomadSpace)}`,
+        `cathedrals=${game.stJosephCathedrals.map(BotWords.spaceNumber).sort((a, b) => a - b).join(',')}`,
+      ],
       `tiles=${tiles.join(';')}`,
       ...players.flatMap((one, p) => this.seat(one, player, countHidden).map((field) => `${p}.${field}`)),
     ].join(' ');
@@ -274,6 +288,7 @@ export class BotWords {
     // Bots tell each other which corporation they have picked, so that they pick different ones. People keep it to themselves.
     const picked = own || this.tellsPick(one) ? one.pickedCorporationCard : undefined;
     const pile = (cards: ReadonlyArray<Named>) => own ? this.ids(cards) : `#${countHidden(cards.length)}`;
+    const robots = one.getSelfReplicatingRobotsTargetCards().filter((card) => this.knows(card));
     const units = (amount: (unit: Resource) => number) => ALL_RESOURCES.map(amount).join(',');
     return [
       `stock=${units((unit) => unit === Resource.MEGACREDITS && before !== undefined ? before.megacredits : one.stock[unit])}`,
@@ -291,6 +306,12 @@ export class BotWords {
       `actions=${one.actionsTakenThisRound},${one.pendingInitialActions.length}`,
       `hand=${before === undefined ? pile(one.cardsInHand) : `#${countHidden(before.cards)}`}`,
       `table=${table.map((card) => this.played(card)).join(',')}`,
+      ...!game.gameOptions.expansions.promo ? [] : [
+        // More robots than 255 make no card cheaper
+        `hosted=${robots.map((card) => `${this.id(card)}:${Math.min(255, card.resourceCount)}`).join(',')}`,
+        `attackers=${game.players.map((other) => flag(one.removingPlayers.includes(other.id))).join('')}`,
+        `disabled=${flag(corporation instanceof PharmacyUnion && corporation.isDisabled)}`,
+      ],
       `drafted=${pile(choosing && one.pickedCorporationCard === undefined ? one.dealtProjectCards : one.draftedCards)}`,
       `pack=${pile(one.draftHand)}`,
       `points=${this.points(one)}`,
@@ -328,6 +349,12 @@ export class BotWords {
   /** Whether these are the words of a question that the state alone explains, not one in the middle of an effect. */
   public static isWhole(question: string): boolean {
     return /^(start|draft|again|buy|menu|first|last)\b/.test(question);
+  }
+
+  /** Whether a card asks `player` this because of what somebody else does, or while all produce. The state and the question explain it. */
+  public static isAside(player: IPlayer, input: PlayerInput): boolean {
+    const {phase, activePlayer} = player.game;
+    return phase === Phase.ACTION && activePlayer !== player || phase === Phase.PRODUCTION && (activePlayer !== player || input instanceof SelectAmount);
   }
 
   public static isMenu(input: PlayerInput): input is OrOptions {
@@ -382,6 +409,9 @@ export class BotWords {
     }
     if (input instanceof SelectPlayer) {
       return `player ${input.players.map((one) => player.game.players.findIndex((other) => other === one)).sort().join(',')}`;
+    }
+    if (input instanceof SelectResources) {
+      return `resources ${input.count}`;
     }
     if (input instanceof SelectPayment) {
       return `pay ${input.amount},${flag(input.paymentOptions.steel === true)},${flag(input.paymentOptions.titanium === true)}`;
@@ -486,8 +516,9 @@ export class BotWords {
         {type: 'or', index: 1, response: {type: 'option'}};
     }
     if (input instanceof OrOptions) {
-      const [index, detail] = numbers;
-      return {type: 'or', index, response: this.detail(game, input.options[index], detail)};
+      const [index, ...details] = numbers;
+      const option = input.options[index];
+      return {type: 'or', index, response: option instanceof SelectPayment ? {type: 'payment', payment: BotWords.payment(details)} : this.detail(game, option, details[0])};
     }
     if (input instanceof SelectCard) {
       return this.chosen(input, numbers);
@@ -500,6 +531,9 @@ export class BotWords {
     }
     if (input instanceof SelectPayment) {
       return {type: 'payment', payment: BotWords.payment(numbers)};
+    }
+    if (input instanceof SelectResources) {
+      return {type: 'resources', units: Units.of(Object.fromEntries(ALL_RESOURCES.map((unit, i) => [unit, numbers[i]])))};
     }
     return this.detail(game, input, numbers[0]);
   }
@@ -555,6 +589,9 @@ export class BotWords {
       if (BotWords.isFinalGreenery(input)) {
         return inner.type === 'space' ? `space ${BotWords.spaceNumber(inner.spaceId)}` : 'nogreenery';
       }
+      if (inner.type === 'payment') {
+        return ['payoption', response.index, ...BotWords.paid(inner.payment)].join(' ');
+      }
       return `option ${response.index} ${inner.type === 'option' ? 0 : this.detailOf(player, inner)}`;
     }
     if (input instanceof SelectResource && response.type === 'resource') {
@@ -562,7 +599,8 @@ export class BotWords {
     }
     switch (response.type) {
     case 'card': return `cards ${this.sortedIds(BotWords.named(response))}`;
-    case 'payment': return `pay ${BotWords.paid(response.payment)}`;
+    case 'payment': return ['pay', ...BotWords.paid(response.payment)].join(' ');
+    case 'resources': return ['units', ...ALL_RESOURCES.map((unit) => response.units[unit])].join(' ');
     case 'option': return 'option 0 0';
     default: return `${response.type} ${this.detailOf(player, response)}`;
     }
@@ -576,7 +614,7 @@ export class BotWords {
     }
     if (response.type === 'projectCard') {
       const card = option instanceof SelectStandardProjectToPlay ? option.cards.findIndex(({name}) => name === response.card) : this.id({name: response.card});
-      return `${entry} ${card} ${BotWords.paid(response.payment)}`;
+      return [entry, card, ...BotWords.paid(response.payment)].join(' ');
     }
     return response.type === 'option' ? entry : `${entry} ${this.detailOf(player, response)}`;
   }
@@ -600,15 +638,17 @@ export class BotWords {
     return response.type === 'card' ? response.cards.map((name) => ({name})) : [];
   }
 
-  private static paid({megacredits, steel, titanium, heat, plants}: Payment): string {
-    return [megacredits, steel, titanium, heat, plants].join(' ');
+  /** The amounts of a payment in the order of `SOURCES`, without the zeros at the end. */
+  public static paid(payment: Payment): ReadonlyArray<number> {
+    const amounts = SOURCES.map((source) => payment[source]);
+    return amounts.slice(0, amounts.findLastIndex((amount) => amount !== 0) + 1);
   }
 
   private static space(number: number): InputResponse {
     return {type: 'space', spaceId: OFF_MARS[number - FIRST_OFF_MARS] ?? String(number + 1).padStart(2, '0') as SpaceId};
   }
 
-  private static payment([megacredits, steel, titanium, heat, plants]: ReadonlyArray<number>): Payment {
-    return Payment.of({megacredits, steel, titanium, heat, plants});
+  private static payment(amounts: ReadonlyArray<number>): Payment {
+    return Payment.of(Object.fromEntries(amounts.map((amount, i) => [SOURCES[i], amount])));
   }
 }

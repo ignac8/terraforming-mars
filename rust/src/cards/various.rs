@@ -103,8 +103,8 @@ pub const CARDS: &[Entry] = &[
     (
         LAND_CLAIM,
         Code {
-            can_play: Some(|g, _, _, _| free_land(g) != 0),
-            play: Some(|g, _, this| Question::space(free_land(g), Reaction::Go(Step::new(this, 0))).map(Some)),
+            can_play: Some(|g, _, _, _| g.free_land() != 0),
+            play: Some(|g, _, this| Question::space(g.free_land(), Reaction::Go(Step::new(this, 0))).map(Some)),
             go: Some(|g, p, _, reply| {
                 g.owned[p] |= 1 << reply.space;
                 Ok(None)
@@ -127,7 +127,7 @@ pub const CARDS: &[Entry] = &[
             go: Some(|g, p, step, _| {
                 let card = g.draw_top().ok_or(Refused::Broken("an empty deck"))?;
                 if g.def(card).has(tag::MICROBE) {
-                    g.add_to_card(p, step.card, 1);
+                    g.add_to_card(p, step.card, 1)?;
                 }
                 g.discard(card);
                 Ok(None)
@@ -158,7 +158,7 @@ pub const CARDS: &[Entry] = &[
             go: Some(|g, p, _, reply| {
                 match reply.tag {
                     0 => g.add_stock(p, PLANTS, 3),
-                    amount => g.add_to_card(p, reply.card, amount),
+                    amount => g.add_to_card(p, reply.card, amount)?,
                 }
                 Ok(None)
             }),
@@ -170,14 +170,14 @@ pub const CARDS: &[Entry] = &[
         VIRUS,
         Code {
             play: Some(virus),
-            go: Some(|g, _, _, reply| {
+            go: Some(|g, p, _, reply| {
                 match reply.tag {
                     VIRUS_ANIMALS => {
-                        let owner = g.seats().find(|&p| g.has(p, reply.card)).ok_or(Refused::Broken("a card of nobody"))?;
-                        g.remove_from_card(owner, reply.card, 2);
+                        let owner = g.seats().find(|&owner| g.has(owner, reply.card)).ok_or(Refused::Broken("a card of nobody"))?;
+                        g.take_from_card(p, owner, reply.card, 2);
                     }
                     VIRUS_SKIP => {}
-                    plants => g.attack(plants as usize % PLAYERS, PLANTS, (plants as usize / PLAYERS) as i16, None),
+                    plants => g.attack(p, plants as usize % PLAYERS, PLANTS, (plants as usize / PLAYERS) as i16, false),
                 }
                 Ok(None)
             }),
@@ -188,19 +188,16 @@ pub const CARDS: &[Entry] = &[
     (
         ROBOTIC_WORKFORCE,
         Code {
-            can_play: Some(|g, p, _, _| !buildings_to_copy(g, p).is_empty()),
+            can_play: Some(|g, p, _, _| !buildings_to_copy(g, p, true).is_empty()),
             play: Some(|g, p, this| {
-                let cards = buildings_to_copy(g, p);
+                let cards = buildings_to_copy(g, p, true);
                 if !cards.is_empty() {
                     g.ask_later(p, Priority::RoboticWorkforce, Question::cards(cards, 1, 1, Reaction::Go(Step::new(this, 0))))?;
                 }
                 Ok(None)
             }),
             go: Some(|g, p, _, reply| {
-                match code(reply.card).production_box {
-                    Some(production_box) => g.add_production_units(p, &production_box(g, p, reply.card))?,
-                    None => g.execute(p, Part { only_production: true, ..Part::of(reply.card, Which::Play) })?,
-                }
+                copy_production(g, p, reply.card)?;
                 Ok(None)
             }),
             ..Code::NONE
@@ -243,12 +240,6 @@ fn tharsis_republic(g: &mut Game, owner: P, _: Card, by: P, space: u8) -> Done {
         g.later(owner, trigger(owner, by), Act::Production { unit: MONEY as u8, count: 1, then: Then::Nothing })?;
     }
     Ok(())
-}
-
-/// Land without a tile or a marker, also of the player's own.
-fn free_land(g: &Game) -> Spaces {
-    let taken = g.owned.iter().fold(g.tiles, |sum, spaces| sum | spaces);
-    g.board().land & !taken & !g.board().noctis.map_or(0, |space| 1 << space)
 }
 
 const MINING: Code = Code {
@@ -305,7 +296,7 @@ fn olympus_conference(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
         g.remove_from_card(p, step.card, 1);
         g.draw_cards(p, 1);
     } else {
-        g.add_to_card(p, step.card, 1);
+        g.add_to_card(p, step.card, 1)?;
     }
     Ok(None)
 }
@@ -354,8 +345,15 @@ fn virus_plants(g: &Game, victim: P) -> u8 {
     (victim + PLAYERS * g.players[victim].stock[PLANTS].min(5) as usize) as u8
 }
 
-/// Building cards with a production box that the player can carry out once more.
-fn buildings_to_copy(g: &Game, p: P) -> CardSet {
+pub(super) fn copy_production(g: &mut Game, p: P, card: Card) -> Done {
+    match code(card).production_box {
+        Some(production_box) => g.add_production_units(p, &production_box(g, p, card)),
+        None => g.execute(p, Part { only_production: true, ..Part::of(card, Which::Play) }),
+    }
+}
+
+/// Building cards with a production box. `now`: only those that the player can carry out once more now.
+pub(super) fn buildings_to_copy(g: &Game, p: P, now: bool) -> CardSet {
     let can_copy = |&card: &Card| {
         let def = g.def(card);
         if def.kind == Kind::Event || def.kind == Kind::Corporation && g.setup.tournament || !def.has(tag::BUILDING) && !def.has(tag::WILD) {
@@ -363,11 +361,11 @@ fn buildings_to_copy(g: &Game, p: P) -> CardSet {
         }
         if let Some(production_box) = code(card).production_box {
             let units = production_box(g, p, card);
-            return (0..6).all(|unit| g.players[p].production[unit] + units[unit] >= Game::lowest_production(unit));
+            return !now || (0..6).all(|unit| g.players[p].production[unit] + units[unit] >= Game::lowest_production(unit));
         }
         def.behavior.is_some_and(|b| {
             let only = Behavior { production: b.production, decrease_any: b.decrease_any, ..Behavior::NONE };
-            (only.production.is_some() || only.decrease_any.is_some()) && g.can_execute(p, card, &only, None)
+            (only.production.is_some() || only.decrease_any.is_some()) && (!now || g.can_execute(p, card, &only, None))
         })
     };
     g.table(p).filter(can_copy).collect()

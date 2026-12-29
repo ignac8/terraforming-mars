@@ -10,7 +10,6 @@ use super::view::{TileKind, View};
 use super::worth::SPECIAL;
 use crate::aims::Counts;
 use crate::cards::Sort;
-use crate::data::PROJECTS;
 use crate::def::*;
 use crate::rules::GOALS;
 use crate::state::*;
@@ -40,7 +39,7 @@ impl Facts {
         let own = g.owned[p] & g.tiles;
         Facts {
             tags: me.tags.map(|count| count as i16),
-            events: me.events as i16,
+            events: g.events(p),
             new_card: None,
             rating: me.rating,
             production: me.production,
@@ -135,7 +134,7 @@ pub struct Goals {
 }
 
 /// Places in `Notes::known`: cards, then steps of production and of the rating from -8 to 8, then tiles of three kinds.
-const OF_PRODUCTION: usize = PROJECTS;
+const OF_PRODUCTION: usize = CARDS;
 const STEPS: usize = 17;
 const OF_RATING: usize = OF_PRODUCTION + 6 * STEPS;
 const OF_TILES: usize = OF_RATING + STEPS;

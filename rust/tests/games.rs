@@ -2,16 +2,18 @@
 
 use tm::bot::{Bot, Mind};
 use tm::cards::is_written;
-use tm::data::{BOARDS, PROJECTS};
+use tm::data::BOARDS;
+use tm::data::card::LAW_SUIT;
 use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
 use tm::rng::Rng;
 use tm::state::*;
+use tm::words::{describe_answer, parse_answer};
 
 fn start(number: u32) -> Option<Game> {
-    let banned: CardSet = (0..PROJECTS as u16).map(Card).filter(|&card| !is_written(card)).collect();
+    let banned: CardSet = Card::projects().filter(|&card| !is_written(card)).collect();
     let tournament = number.is_multiple_of(3);
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
@@ -33,6 +35,7 @@ fn start(number: u32) -> Option<Game> {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
+        expansions: (number as usize % SETS) as u8,
         goals,
     };
     let game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &banned).ok()?;
@@ -44,7 +47,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
     let mut byte = || rng.below(256) as u8;
     let (a, b, c) = (byte(), byte(), byte());
     let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
-    let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, heat: 0, plants: 0 };
+    let payment = Payment(std::array::from_fn(|source| [a as u16, b as u16 % 4, c as u16 % 4].get(source).copied().unwrap_or(0)));
     match a % 19 {
         0 => Answer::Start { corporation: Card(b as u16), cards },
         1 => Answer::Greenery(b),
@@ -97,13 +100,15 @@ fn every_card_lies_in_one_place() {
         while let Some(p) = game.next_player() {
             let answer = random_answer(&game, p, &mut rng);
             game.answer(p, &answer).unwrap();
-            let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack];
+            let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack, Zone::Hosted, Zone::Drawn];
             let with_players: usize = game.seats().map(|p| zones.iter().map(|&zone| game.len(zone, p)).sum::<usize>()).sum();
             let offered: usize = game
                 .seats()
                 .filter_map(|p| game.question(p))
                 .map(|q| match q.reaction {
                     Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.count as usize,
+                    // It goes to the player who is chosen
+                    Reaction::Go(step) if step.card == LAW_SUIT => 1,
                     _ => 0,
                 })
                 .sum();
@@ -169,6 +174,33 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
     let goals = "Terraformer,Mayor,Gardener,Builder,Planner|Landlord,Scientist,Banker,Thermalist,";
     assert!(parse_game(&format!("{line} goals={goals}Miner")).is_ok());
     assert_eq!(parse_game(&format!("{line} goals={goals}Collector")).is_ok(), ALL_MAPS);
+}
+
+#[test]
+fn pharmacy_union_among_the_events_counts_for_promoter_but_is_no_project_card() {
+    let goals = [Award::Innovator, Award::Promoter, Award::Landlord, Award::Banker, Award::Miner];
+    let mut game = start(1).unwrap();
+    game.setup.expansions = Setup::PROMO;
+    game.setup.goals.awards = Few::from_slice(&goals).unwrap();
+    let scores = |game: &Game| [Award::Innovator, Award::Promoter].map(|award| game.award_score(0, award));
+    let before = scores(&game);
+    game.players[0].is_disabled = true;
+    assert_eq!(scores(&game), if HAS_EXPANSIONS { [before[0], before[1] + 1] } else { before });
+}
+
+#[test]
+fn a_payment_is_read_with_and_without_the_zeros_at_the_end() {
+    for (words, expected) in [
+        ("play 3 7", "play 3 7"),
+        ("play 3 7 0 0 0 0", "play 3 7"),
+        ("project 1 0 2 0 0 0 0 0", "project 1 0 2"),
+        ("pay", "pay"),
+        ("payoption 1 5", "payoption 1 5"),
+        ("option 1 5", "option 1 5"),
+    ] {
+        assert_eq!(parse_answer(words).map(|answer| describe_answer(&answer)).as_deref(), Some(expected), "{words}");
+    }
+    assert_eq!(parse_answer(&format!("pay{} 1", " 0".repeat(tm::def::source::COUNT))), None);
 }
 
 #[test]

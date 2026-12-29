@@ -4,7 +4,7 @@ use crate::cards::code;
 use crate::data::STANDARD_PROJECTS;
 use crate::def::*;
 use crate::jobs::*;
-use crate::rules::{Budget, GOALS};
+use crate::rules::GOALS;
 use crate::state::*;
 
 /// What a player can do in a turn.
@@ -156,7 +156,7 @@ impl Game {
             }
             Answer::Play(card, payment) => {
                 let discounts = self.discounts(p);
-                allow(self.holds(Zone::Hand, p, card) && self.can_play(p, card, &discounts))?;
+                allow((self.holds(Zone::Hand, p, card) || self.holds(Zone::Hosted, p, card)) && self.can_play(p, card, &discounts))?;
                 if !self.pays_for(p, card, &payment, &discounts) {
                     return Err(Refused::Payment);
                 }
@@ -167,19 +167,19 @@ impl Game {
                 allow((milestone as usize) < self.goals().milestones.len() && self.milestones_count < GOALS && !self.is_claimed(milestone))?;
                 let which = self.goals().milestones[milestone as usize];
                 allow(self.reaches(p, which) && self.can_pay(p, self.milestone_cost(p)))?;
-                self.defer(p, Act::Pay { amount: self.claim_cost(p, which) as u8, steel: false, titanium: false, then: Then::Milestone(milestone) })?;
+                self.defer(p, Act::Pay { amount: self.claim_cost(p, which) as u16, steel: false, titanium: false, then: Then::Milestone(milestone) })?;
             }
             Answer::Award(award) => {
                 let cost = self.award_cost(p);
                 allow((award as usize) < self.goals().awards.len() && self.awards_count < GOALS && !self.is_funded(award) && self.can_pay(p, cost))?;
-                self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Nothing })?;
+                self.defer(p, Act::Pay { amount: cost as u16, steel: false, titanium: false, then: Then::Nothing })?;
                 self.awards[self.awards_count as usize] = (award, p as u8);
                 self.awards_count += 1;
             }
             Answer::Project(project, payment) => {
                 let &(project, printed) = STANDARD_PROJECTS.get(project as usize).ok_or(Refused::NotAllowed)?;
                 allow(self.can_do_project(p, project, printed))?;
-                if !self.is_enough(p, &payment, &Budget { cost: self.project_cost(p, project, printed), ..Budget::default() }) {
+                if !self.is_enough(p, &payment, &self.project_budget(p, project, printed)) {
                     return Err(Refused::Payment);
                 }
                 self.pay(p, &payment);
@@ -211,7 +211,7 @@ impl Game {
                 reply.card = cards.first().unwrap_or(Card::NONE);
             }
             (Ask::Space, &Answer::Space(space)) => {
-                allow(has(q.spaces, space))?;
+                allow(q.places().any(|place| place == space))?;
                 reply.space = space;
             }
             (Ask::Amount, &Answer::Amount(amount)) => {
@@ -228,13 +228,26 @@ impl Game {
                 }
                 payment = *paid;
             }
+            (Ask::Options, &Answer::PaidOption(option, paid)) => {
+                let choice = q.choices().get(option as usize).ok_or(Refused::NotAllowed)?;
+                allow(choice.pick == Pick::Pay)?;
+                if !self.is_enough(p, &paid, &self.bill(q)) {
+                    return Err(Refused::Payment);
+                }
+                (reply.tag, payment) = (choice.tag, paid);
+            }
+            (Ask::Resources, &Answer::Units(units)) => {
+                allow(units.iter().map(|&count| count as u16).sum::<u16>() == q.most)?;
+                reply.units = units;
+            }
             (Ask::Options, &Answer::Option(option, detail)) => {
                 let choice = q.choices().get(option as usize).ok_or(Refused::NotAllowed)?;
                 reply.tag = choice.tag;
                 match choice.pick {
                     Pick::Nothing => {}
                     Pick::OnlyCardOf(_) => reply.card = q.cards_of(self, choice.pick).first().ok_or(Refused::Broken("no card for an option"))?,
-                    Pick::Card | Pick::CardOf(_) => {
+                    Pick::Pay => return Err(Refused::NotAllowed),
+                    Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted => {
                         reply.card = Card(detail);
                         allow(reply.card != Card::NONE && q.cards_of(self, choice.pick).has(reply.card))?;
                     }
@@ -244,7 +257,7 @@ impl Game {
                     }
                     Pick::Space => {
                         reply.space = u8::try_from(detail).unwrap_or(u8::MAX);
-                        allow(has(q.spaces, reply.space))?;
+                        allow(q.places().any(|place| place == reply.space))?;
                     }
                 }
             }

@@ -20,7 +20,7 @@ pub const CARDS: &[Entry] = &[
             }),
             go: Some(|g, p, _, reply| {
                 match reply.tag {
-                    ON_A_CARD => g.add_to_card(p, reply.card, 2),
+                    ON_A_CARD => g.add_to_card(p, reply.card, 2)?,
                     _ => g.add_stock(p, PLANTS, 1),
                 }
                 Ok(None)
@@ -35,7 +35,7 @@ pub const CARDS: &[Entry] = &[
             play: Some(|g, p, this| plants_or_animals(g, p, this, 4)),
             go: Some(|g, p, _, reply| {
                 match reply.tag {
-                    ON_A_CARD => g.add_to_card(p, reply.card, 2),
+                    ON_A_CARD => g.add_to_card(p, reply.card, 2)?,
                     _ => g.add_stock(p, PLANTS, 4),
                 }
                 Ok(None)
@@ -50,7 +50,7 @@ pub const CARDS: &[Entry] = &[
             play: Some(|g, p, this| plants_or_animals(g, p, this, 5)),
             go: Some(|g, p, _, reply| {
                 match reply.tag {
-                    ON_A_CARD => g.add_to_card(p, reply.card, 4),
+                    ON_A_CARD => g.add_to_card(p, reply.card, 4)?,
                     _ => g.add_stock(p, PLANTS, 5),
                 }
                 Ok(None)
@@ -118,10 +118,7 @@ pub const CARDS: &[Entry] = &[
         },
     ),
     // Energy production without energy, or a building card for money
-    (
-        FACTORUM_TOURNAMENT,
-        Code { can_act: Some(|g, p, _| g.players[p].stock[ENERGY] == 0 || g.can_pay(p, 3)), act: Some(factorum_act), go: Some(factorum), ..Code::NONE },
-    ),
+    (FACTORUM_TOURNAMENT, FACTORUM_EFFECT),
     // Titanium for space events. The action is declared, and so is the wild tag.
     (
         PALLADIN_SHIPPING_TOURNAMENT,
@@ -174,6 +171,9 @@ fn mars_university(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     }
     Ok(None)
 }
+
+pub(super) const FACTORUM_EFFECT: Code =
+    Code { can_act: Some(|g, p, _| g.players[p].stock[ENERGY] == 0 || g.can_pay(p, 3)), act: Some(factorum_act), go: Some(factorum), ..Code::NONE };
 
 const FACTORUM_ENERGY: u8 = 0;
 const FACTORUM_DRAW: u8 = 1;

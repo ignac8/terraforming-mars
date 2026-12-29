@@ -37,27 +37,44 @@ pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
         amount as u16
     };
     let mut payment = Payment::default();
-    if budget.steel {
-        payment.steel = take(STEEL, player.steel_value as i16, 0);
+    let (steel, titanium) = (budget.takes(source::STEEL), budget.takes(source::TITANIUM));
+    if steel {
+        payment[source::STEEL] = take(STEEL, player.steel_value as i16, 0);
     }
-    if budget.titanium {
-        payment.titanium = take(TITANIUM, player.titanium_value as i16, 0);
+    if titanium {
+        payment[source::TITANIUM] = take(TITANIUM, player.titanium_value as i16, 0);
     }
-    payment.money = take(MONEY, 1, 0);
+    payment[source::MONEY] = take(MONEY, 1, 0);
     if player.heat_is_money {
-        payment.heat = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
-        left -= payment.heat as i16;
+        payment[source::HEAT] = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
+        left -= payment[source::HEAT] as i16;
     }
     // Not enough money for the rest: one more metal than would fit
-    for (allowed, unit, value, amount) in
-        [(budget.steel, STEEL, player.steel_value, &mut payment.steel), (budget.titanium, TITANIUM, player.titanium_value, &mut payment.titanium)]
-    {
-        while allowed && left > 0 && (*amount as i16) < player.stock[unit] {
-            *amount += 1;
+    for (allowed, source, unit, value) in [(steel, source::STEEL, STEEL, player.steel_value), (titanium, source::TITANIUM, TITANIUM, player.titanium_value)] {
+        while allowed && left > 0 && (payment[source] as i16) < player.stock[unit] {
+            payment[source] += 1;
             left -= value as i16;
         }
     }
+    if budget.takes_more() {
+        let mut round_up = |there: i16, value: i16| {
+            let amount = ((left + value - 1) / value).clamp(0, there.max(0));
+            left -= amount * value;
+            amount as u16
+        };
+        for (source, card, value) in source::on_cards().filter(|&(source, ..)| budget.takes(source)) {
+            payment[source] = round_up(g.stored_if_played(p, card) as i16, value);
+        }
+        if budget.takes(source::PLANTS) {
+            payment[source::PLANTS] = round_up(player.stock[PLANTS], source::PLANT_VALUE);
+        }
+    }
     payment
+}
+
+fn one_place(rng: &mut Rng, q: &Question) -> u8 {
+    let place = rng.below(q.places().count());
+    q.places().nth(place).unwrap_or(0)
 }
 
 /// An allowed answer for a player who is asked something.
@@ -84,17 +101,23 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                     let count = least + rng.below(most - least + 1);
                     Answer::Cards(some_cards(rng, q.cards, count))
                 }
-                Ask::Space => Answer::Space(one_of(rng, q.spaces)),
+                Ask::Space => Answer::Space(one_place(rng, q)),
                 Ask::Amount => Answer::Amount(q.least as u16 + rng.below((q.most - q.least as u16) as usize + 1) as u16),
                 Ask::Player => Answer::Player(one_of(rng, q.players as Spaces)),
                 Ask::Pay => Answer::Pay(simple_payment(g, p, &g.bill(q))),
+                Ask::Resources => {
+                    let mut units = [0; 6];
+                    (0..q.most).for_each(|_| units[rng.below(6)] += 1);
+                    Answer::Units(units)
+                }
                 Ask::Options => {
                     let option = rng.below(q.choices().len());
                     let detail = match q.choices()[option].pick {
+                        Pick::Pay => return Answer::PaidOption(option as u8, simple_payment(g, p, &g.bill(q))),
                         Pick::Nothing | Pick::OnlyCardOf(_) => 0,
-                        pick @ (Pick::Card | Pick::CardOf(_)) => one_card(rng, &q.cards_of(g, pick)).0,
+                        pick @ (Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted) => one_card(rng, &q.cards_of(g, pick)).0,
                         Pick::Player => one_of(rng, q.players as Spaces) as u16,
-                        Pick::Space => one_of(rng, q.spaces) as u16,
+                        Pick::Space => one_place(rng, q) as u16,
                     };
                     Answer::Option(option as u8, detail)
                 }
@@ -140,7 +163,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(7) => {
             let i = one_of(rng, menu.projects as Spaces);
             let (project, printed) = STANDARD_PROJECTS[i as usize];
-            Answer::Project(i, simple_payment(g, p, &Budget { cost: g.project_cost(p, project, printed), ..Budget::default() }))
+            Answer::Project(i, simple_payment(g, p, &g.project_budget(p, project, printed)))
         }
         Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
         _ => Answer::Pass,

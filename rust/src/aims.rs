@@ -72,7 +72,9 @@ pub(crate) trait Counts {
             Milestone::Gardener => count(self.greeneries()),
             Milestone::Builder | Milestone::Builder7 => with_wild(tag::BUILDING),
             Milestone::Planner => g.len(Zone::Hand, p) as i16,
-            Milestone::Diversifier => ((0..tag::WILD).filter(|&tag| self.tag(tag) > 0).count() as i16 + self.tag(tag::WILD)).min(TAGS_IN_GAME),
+            Milestone::Diversifier => {
+                ((0..tag::WILD).filter(|&tag| self.tag(tag) > 0).count() as i16 + self.tag(tag::WILD)).min(TAGS_IN_GAME[g.setup.expansions as usize])
+            }
             Milestone::Tactician | Milestone::Tactician4 => self.cards(Sort::Demanding),
             Milestone::PolarExplorer => count(self.tiles() & g.board().bottom),
             Milestone::Energizer => self.production(ENERGY),
@@ -165,7 +167,8 @@ pub(crate) trait Counts {
             Award::Administrator => self.cards(Sort::Untagged),
             Award::Biologist => self.tag(tag::MICROBE) + self.tag(tag::PLANT) + self.tag(tag::ANIMAL),
             Award::Collector => me.stock.iter().filter(|&&amount| amount > 0).count() as i16 + g.kinds_stored(p),
-            Award::Innovator => self.cards(Sort::Automated) + self.cards(Sort::Active) + self.events(),
+            // Only project cards
+            Award::Innovator => self.cards(Sort::Automated) + self.cards(Sort::Active) + self.events() - g.has_corporation_in_events(p) as i16,
             // And colonies, which nobody has without that expansion
             Award::Constructor => count(self.cities()) + self.off_mars(),
             Award::Physicist => self.tag(tag::SCIENCE) + self.tag(tag::SPACE),
@@ -192,7 +195,7 @@ impl Counts for Now<'_> {
         self.g.players[self.p].tags[tag] as i16
     }
     fn events(&self) -> i16 {
-        self.g.players[self.p].events as i16
+        self.g.events(self.p)
     }
     fn cards(&self, sort: Sort) -> i16 {
         self.g.count_played(self.p, &self.g.sorts()[sort])
@@ -273,7 +276,7 @@ impl Game {
             Reaction::Pay(Then::Milestone(place)) if ALL_MAPS => kept(self.goals().milestones[place as usize]),
             _ => 0,
         };
-        Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, reserved: [keeps; 6] }
+        Budget { cost: q.most as i16, with: source::metals(q.steel, q.titanium), reserved: [keeps; 6] }
     }
 
     /// Tiles that are no oceans, greeneries or plain cities.

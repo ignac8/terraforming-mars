@@ -5,7 +5,6 @@
 
 use crate::ahead::Seat;
 use crate::ahead::seat::{is_draft, minus, plus};
-use crate::data::PROJECTS;
 use crate::def::*;
 use crate::state::*;
 use crate::words::{ids, join, numbers};
@@ -31,7 +30,7 @@ pub struct Recall {
 impl Recall {
     /// Reads the words of `describe`. Anything else is an empty memory: that only makes a player a little weaker.
     pub fn parse(text: &str) -> Recall {
-        let cards = |text: &str| numbers::<u16>(text).into_iter().filter(|&id| (id as usize) < PROJECTS).map(Card).collect::<CardSet>();
+        let cards = |text: &str| numbers::<u16>(text).into_iter().map(Card).filter(|card| card.is_project()).collect::<CardSet>();
         let parts: Vec<&str> = text.split('|').collect();
         let &[times, own, discarded, passed, fresh, ref packs @ ..] = &parts[..] else { return Recall::default() };
         let &[generation, iteration, round, deck, discards] = &numbers::<u16>(times)[..] else { return Recall::default() };
@@ -61,7 +60,7 @@ impl Recall {
         let cards = |zone: Zone| g.cards(zone, p).collect::<CardSet>();
         let (drafted, pack) = (cards(Zone::Drafted), cards(Zone::Pack));
         let own = plus(plus(cards(Zone::Hand), drafted), waiting);
-        let played = g.seats().fold(CardSet::EMPTY, |all, seat| plus(all, g.players[seat].played));
+        let played = g.seats().fold(g.hosted(), |all, seat| plus(all, g.players[seat].played));
         let (deck, discards) = (g.draw_pile().len() as u16, g.discard_pile().len() as u16);
 
         let table = plus(plus(own, pack), played);

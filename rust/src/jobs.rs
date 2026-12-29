@@ -8,7 +8,9 @@ use crate::state::*;
 /// When a job runs, lower first, then in the order they came. The game's `Priority`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
 pub enum Priority {
+    Superpower,
     Cost,
+    PharmacyUnion,
     BeforeOpponentTrigger,
     OpponentTrigger,
     OlympusConference,
@@ -132,7 +134,7 @@ pub enum Act {
     Go(Step),
     /// `amount` M€, also in steel or titanium where that is allowed.
     Pay {
-        amount: u8,
+        amount: u16,
         steel: bool,
         titanium: bool,
         then: Then,
@@ -141,6 +143,10 @@ pub enum Act {
         on: Place,
         bonuses: bool,
         then: Then,
+    },
+    /// The player of the job chooses the space and `owner` places the ocean.
+    OceanFor {
+        owner: u8,
     },
     City {
         on: On,
@@ -168,6 +174,7 @@ pub enum Act {
         store: Option<Store>,
         count: u8,
         min: u8,
+        robots: bool,
     },
     /// Resources to this card.
     AddHere {
@@ -213,6 +220,12 @@ pub enum Act {
         keep: u8,
         pay: bool,
     },
+    /// Draws any number of cards to keep one.
+    DrawMany {
+        count: u16,
+    },
+    /// Keeps one of the cards in `Zone::Drawn`.
+    ChooseOne,
     DiscardCards {
         count: u8,
     },
@@ -276,6 +289,11 @@ pub enum Pick {
     Player,
     /// One of `Question::spaces`.
     Space,
+    /// One of `Question::cards` that lies on Self-Replicating Robots, and one that doesn't.
+    Hosted,
+    NotHosted,
+    /// `Question::most` M€ to pay, also in steel or titanium where that is allowed.
+    Pay,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -295,10 +313,12 @@ pub enum Ask {
     Amount,
     /// One of `players`.
     Player,
-    /// `amount` M€, also in steel or titanium where that is allowed.
+    /// `most` M€, also in steel or titanium where that is allowed.
     Pay,
     /// One of `choices`.
     Options,
+    /// `most` resources of any kinds.
+    Resources,
 }
 
 /// What to do with the answer.
@@ -309,6 +329,8 @@ pub enum Reaction {
     Or(Part),
     Pay(Then),
     Ocean(bool, Then),
+    /// This player places the ocean.
+    OceanFor(u8),
     City(bool, Then),
     Greenery(bool, Then),
     Tile(u8, Card, Then),
@@ -321,6 +343,7 @@ pub enum Reaction {
     Decrease(u8, u8, Then),
     RemoveFrom(Store, u8, Whose, Then),
     Choose(Drawn, bool),
+    ChooseOne,
     Research(Drawn),
     DiscardCards,
 }
@@ -337,6 +360,8 @@ pub struct Question {
     pub choices: [Choice; CHOICES],
     pub cards: CardSet,
     pub spaces: Spaces,
+    /// Cities off Mars that can be chosen besides `spaces`, as bits by their place.
+    pub off_mars: u8,
     pub players: u8,
     pub least: u8,
     pub most: u16,
@@ -352,6 +377,7 @@ impl Question {
         choices: [Choice { pick: Pick::Nothing, tag: 0 }; CHOICES],
         cards: CardSet::EMPTY,
         spaces: 0,
+        off_mars: 0,
         players: 0,
         least: 1,
         most: 1,
@@ -364,6 +390,18 @@ impl Question {
             return Err(Refused::NoSpace);
         }
         Ok(Question { ask: Ask::Space, spaces, reaction, ..Question::NONE })
+    }
+
+    /// Everything that can be chosen as a space.
+    pub fn places(&self) -> impl Iterator<Item = u8> + use<> {
+        bits(self.spaces).chain(bits(self.off_mars).map(|place| OFF_MARS + place))
+    }
+
+    pub fn leave_out(&mut self, space: u8) {
+        match space.checked_sub(OFF_MARS) {
+            Some(place) => self.off_mars &= !(1 << place),
+            None => self.spaces &= !(1 << space),
+        }
     }
 
     pub fn cards(cards: CardSet, least: usize, most: usize, reaction: Reaction) -> Question {
@@ -409,20 +447,43 @@ impl Question {
         match pick {
             Pick::Card => self.cards,
             Pick::CardOf(store) | Pick::OnlyCardOf(store) => self.cards.iter().filter(|&card| g.def(card).store == Some(store)).collect(),
+            Pick::Hosted => self.cards.and(&g.hosted()),
+            Pick::NotHosted => {
+                let hosted = g.hosted();
+                self.cards.iter().filter(|&card| !hosted.has(card)).collect()
+            }
             _ => CardSet::EMPTY,
         }
     }
 }
 
-/// How a bill is paid.
+/// How a bill is paid: how much of each `source`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Payment {
-    pub money: u16,
-    pub steel: u16,
-    pub titanium: u16,
-    pub heat: u16,
-    /// Never worth anything with these cards, but the game takes them too.
-    pub plants: u16,
+pub struct Payment(pub [u16; source::COUNT]);
+
+impl Payment {
+    /// What it takes of the stock, as resources with their amounts.
+    pub fn from_stock(&self) -> impl Iterator<Item = (usize, u16)> + '_ {
+        source::UNITS.into_iter().zip(self.0)
+    }
+
+    /// Whether anything comes from cards.
+    pub fn is_from_cards(&self) -> bool {
+        self.0[source::FIRST_ON_CARD..].iter().any(|&amount| amount > 0)
+    }
+}
+
+impl std::ops::Index<usize> for Payment {
+    type Output = u16;
+    fn index(&self, source: usize) -> &u16 {
+        &self.0[source]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Payment {
+    fn index_mut(&mut self, source: usize) -> &mut u16 {
+        &mut self.0[source]
+    }
 }
 
 /// An answer to what a player is asked. Cards of a set count in the order in which the question holds them.
@@ -456,6 +517,10 @@ pub enum Answer {
     Pay(Payment),
     /// By its place in `Question::choices`, with the card, player or space that it needs.
     Option(u8, u16),
+    /// The same for an option that has to be paid.
+    PaidOption(u8, Payment),
+    /// So many of each resource.
+    Units([u8; 6]),
     // `Waiting::FinalGreenery` has `Space` and this
     NoGreenery,
 }
@@ -471,10 +536,11 @@ pub struct Reply {
     pub space: u8,
     pub amount: u16,
     pub cards: CardSet,
+    pub units: [u8; 6],
 }
 
 impl Reply {
-    pub const NONE: Reply = Reply { tag: 0, card: Card::NONE, player: 255, space: 255, amount: 0, cards: CardSet::EMPTY };
+    pub const NONE: Reply = Reply { tag: 0, card: Card::NONE, player: 255, space: 255, amount: 0, cards: CardSet::EMPTY, units: [0; 6] };
 }
 
 impl Game {
@@ -536,7 +602,7 @@ impl Game {
 impl Act {
     fn usual_priority(&self) -> Priority {
         match self {
-            Act::Ocean { .. } => Priority::PlaceOcean,
+            Act::Ocean { .. } | Act::OceanFor { .. } => Priority::PlaceOcean,
             Act::AddTo { .. } | Act::Stock { .. } => Priority::Gain,
             Act::AnyStock => Priority::Default,
             Act::Production { count, .. } => {
@@ -554,7 +620,7 @@ impl Act {
                     Priority::AttackOpponent
                 }
             }
-            Act::Draw { .. } | Act::Choose { .. } => Priority::DrawCards,
+            Act::Draw { .. } | Act::Choose { .. } | Act::DrawMany { .. } | Act::ChooseOne => Priority::DrawCards,
             Act::DiscardCards { .. } => Priority::DiscardCards,
             Act::Ask(_)
             | Act::Go(_)

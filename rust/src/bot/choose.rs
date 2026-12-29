@@ -10,10 +10,11 @@ use super::handover::Handover;
 use super::learned::Mind;
 use super::math::exp;
 use super::notes::Notes;
+use super::promo;
 use super::view::{Powers, Prices, TileKind, View};
 use super::worth::{IN_DRAFT, Only, PARTS, is_tournament};
+use crate::data::STANDARD_PROJECTS;
 use crate::data::card::*;
-use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::random::simple_payment;
@@ -96,10 +97,10 @@ fn rate(view: &View, now: f64, later: f64, bill: f64) -> f64 {
 
 /// What a payment costs the player, in M€.
 fn price_of(payment: &Payment, p: &Prices) -> f64 {
-    payment.money as f64 * p.stock[MONEY]
-        + payment.steel as f64 * p.stock[STEEL]
-        + payment.titanium as f64 * p.stock[TITANIUM]
-        + payment.heat as f64 * p.stock[HEAT]
+    payment[source::MONEY] as f64 * p.stock[MONEY]
+        + payment[source::STEEL] as f64 * p.stock[STEEL]
+        + payment[source::TITANIUM] as f64 * p.stock[TITANIUM]
+        + payment[source::HEAT] as f64 * p.stock[HEAT]
 }
 
 /// How much it helps to hurt this opponent: the one in front more.
@@ -138,11 +139,13 @@ fn metal_for_awards(view: &View) -> [i16; 2] {
 /// that leaves a rest, one more unit of metal covers it.
 fn pay_for(view: &View, budget: &Budget) -> Payment {
     let me = view.me();
-    let metals = [(TITANIUM, budget.titanium, me.titanium_value as i16), (STEEL, budget.steel, me.steel_value as i16)];
+    let (steel, titanium) = (budget.takes(source::STEEL), budget.takes(source::TITANIUM));
+    let metals = [(TITANIUM, titanium, me.titanium_value as i16), (STEEL, steel, me.steel_value as i16)];
     let metals = metals.iter().filter(|metal| metal.1);
-    let keep = if budget.titanium || budget.steel { metal_for_awards(view) } else { [0, 0] };
+    let keep = if titanium || steel { metal_for_awards(view) } else { [0, 0] };
     let mut paid = [0i16; 6];
     let mut rest = budget.cost;
+    let mut payment = from_cards(view, budget, &mut rest);
     let mut spend = |paid: &mut [i16; 6], unit: usize, available: i16, value: i16| {
         let count = (available - paid[unit]).min(rest.div_euclid(value));
         if count > 0 {
@@ -164,8 +167,41 @@ fn pay_for(view: &View, budget: &Budget) -> Payment {
         && let Some(&(unit, ..)) = metals.clone().find(|&&(unit, ..)| me.stock[unit] > paid[unit])
     {
         paid[unit] += 1;
+        rest = 0;
     }
-    Payment { money: paid[MONEY] as u16, steel: paid[STEEL] as u16, titanium: paid[TITANIUM] as u16, heat: paid[HEAT] as u16, plants: 0 }
+    source::UNITS.into_iter().enumerate().for_each(|(source, unit)| payment[source] = paid[unit] as u16);
+    with_the_last(view, budget, payment, rest)
+}
+
+/// What resources on cards pay without giving too much, and takes it off the price.
+fn from_cards(view: &View, budget: &Budget, rest: &mut i16) -> Payment {
+    let mut payment = Payment::default();
+    if budget.takes_more() {
+        for (source, card, value) in source::on_cards().filter(|&(source, ..)| budget.takes(source)) {
+            let count = (view.g.stored_if_played(view.p, card) as i16).min(*rest / value).max(0);
+            *rest -= count * value;
+            payment[source] = count as u16;
+        }
+    }
+    payment
+}
+
+/// Pays the `rest` with resources on cards and plants, even if that is a little more.
+fn with_the_last(view: &View, budget: &Budget, mut payment: Payment, mut rest: i16) -> Payment {
+    if !budget.takes_more() {
+        return payment;
+    }
+    for (source, card, value) in source::on_cards().filter(|&(source, ..)| budget.takes(source)) {
+        if rest > 0 {
+            let more = (rest as u16).div_ceil(value as u16).min(view.g.stored_if_played(view.p, card) as u16 - payment[source]);
+            payment[source] += more;
+            rest -= value * more as i16;
+        }
+    }
+    if budget.takes(source::PLANTS) && rest > 0 {
+        payment[source::PLANTS] = (rest as u16).div_ceil(source::PLANT_VALUE as u16);
+    }
+    payment
 }
 
 /// The same for a card. If that leaves too few M€ for the space of its tile, metal pays as much as it can.
@@ -177,16 +213,18 @@ fn pay_for_card(view: &View, card: Card) -> Payment {
         return paid;
     }
     let mut rest = budget.cost;
+    let mut payment = from_cards(view, &budget, &mut rest);
     let mut metal = |allowed: bool, unit: usize, value: u8| {
         let count = if allowed { (rest.max(0) as u16).div_ceil(value as u16).min(me.stock[unit].max(0) as u16) } else { 0 };
         rest -= count as i16 * value as i16;
         count
     };
-    let titanium = metal(budget.titanium, TITANIUM, me.titanium_value);
-    let steel = metal(budget.steel, STEEL, me.steel_value);
+    payment[source::TITANIUM] = metal(budget.takes(source::TITANIUM), TITANIUM, me.titanium_value);
+    payment[source::STEEL] = metal(budget.takes(source::STEEL), STEEL, me.steel_value);
     let money = rest.clamp(0, me.stock[MONEY].max(0)) as u16;
     let heat = if me.heat_is_money { (rest - money as i16).max(0) as u16 } else { 0 };
-    Payment { money, steel, titanium, heat, plants: 0 }
+    (payment[source::MONEY], payment[source::HEAT]) = (money, heat);
+    with_the_last(view, &budget, payment, rest - (money + heat) as i16)
 }
 
 /// The highest `most` of these, in their order where they are equal.
@@ -315,7 +353,7 @@ impl<'a> Bot<'a> {
         let unmi = corporation == UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT;
         let most = if unmi { 0 } else { ((def.start_money as f64 - 12.0).max(0.0) / price).floor() as usize };
         let cards = best_of(worth, most.min(10));
-        let learned = w.corp * self.mind.corps[corporation.0 as usize - PROJECTS];
+        let learned = w.corp * self.mind.corps[corporation.place()];
         let score = def.start_money as f64
             + before.get(view.p, Some(corporation), None, || view.gain(corporation, 0.0))
             + learned
@@ -436,7 +474,7 @@ impl<'a> Bot<'a> {
         }
         for i in bits(menu.projects) {
             let (project, printed) = STANDARD_PROJECTS[i as usize];
-            let payment = pay_for(view, &Budget { cost: g.project_cost(p, project, printed), ..Budget::default() });
+            let payment = pay_for(view, &g.project_budget(p, project, printed));
             let bill = price_of(&payment, now) + w.project_shy;
             let bonus = if g.has(p, STANDARD_TECHNOLOGY) { 3.0 } else { 0.0 } + if printed >= 20 && view.has_played(p, CREDICOR) { 4.0 } else { 0.0 };
             let worth = project_worth(view, project, now, 0.0) + bonus;
@@ -508,7 +546,8 @@ impl<'a> Bot<'a> {
             Ask::Cards => self.cards(view, q)?.0,
             Ask::Space => {
                 let kind = self.tile_kind(view, q);
-                Answer::Space(view.choose(q.spaces, kind).ok_or(NoAnswer::Nothing)?.0)
+                let on_mars = view.choose(q.spaces, kind).map(|found| found.0);
+                Answer::Space(on_mars.or_else(|| q.places().next()).ok_or(NoAnswer::Nothing)?)
             }
             Ask::Player => {
                 let others = bits(q.players).map(|other| other as P).filter(|&other| other != view.p);
@@ -518,7 +557,11 @@ impl<'a> Bot<'a> {
             Ask::Amount => {
                 let stock = &view.now().stock;
                 // The rebalanced Power Infrastructure can be worth using although the energy itself is worth more as heat
-                let least = matches!(q.reaction, Reaction::Go(Step { card: POWER_INFRASTRUCTURE, .. })) && stock[ENERGY] > stock[MONEY];
+                let least = match q.reaction {
+                    Reaction::Go(Step { card: POWER_INFRASTRUCTURE, .. }) => stock[ENERGY] > stock[MONEY],
+                    Reaction::Go(Step { card: ENERGY_MARKET, .. }) => true,
+                    _ => false,
+                };
                 Answer::Amount(if least { q.least as u16 } else { q.most })
             }
             Ask::Pay => {
@@ -527,12 +570,24 @@ impl<'a> Bot<'a> {
                 let keeps = bill.reserved != [0; 6];
                 Answer::Pay(if keeps { simple_payment(view.g, view.p, &bill) } else { pay_for(view, &bill) })
             }
+            Ask::Resources => {
+                let stock = &view.now().stock;
+                let best = (MONEY..=HEAT).reduce(|a, b| if stock[b] > stock[a] { b } else { a }).unwrap_or(MONEY);
+                let mut units = [0; 6];
+                units[best] = q.most as u8;
+                Answer::Units(units)
+            }
             Ask::Options => {
                 let mut best: Option<(f64, Answer)> = None;
                 for (i, choice) in q.choices().iter().enumerate() {
                     let (score, detail) = self.option(view, q, choice)?;
                     if best.is_none_or(|(most, _)| score > most) {
-                        best = Some((score, Answer::Option(i as u8, detail)));
+                        let answer = if choice.pick == Pick::Pay {
+                            Answer::PaidOption(i as u8, pay_for(view, &view.g.bill(q)))
+                        } else {
+                            Answer::Option(i as u8, detail)
+                        };
+                        best = Some((score, answer));
                     }
                 }
                 best.ok_or(NoAnswer::Nothing)?.1
@@ -669,7 +724,7 @@ impl<'a> Bot<'a> {
                     (worth + front, 0)
                 }
                 (MARS_UNIVERSITY | FLOODING | HIRED_RAIDERS | SABOTAGE, _) => (0.0, 0),
-                (card, _) => return Err(NoAnswer::NoRule(card)),
+                (card, _) => promo::option(view, q, step, choice).ok_or(NoAnswer::NoRule(card))?,
             },
             _ => return Err(NoAnswer::Nothing),
         })
@@ -764,7 +819,12 @@ impl<'a> Bot<'a> {
                 let found = self.best(&listed, 1, copied);
                 answer(found)
             }
-            Reaction::Go(step) => Err(NoAnswer::NoRule(step.card)),
+            Reaction::ChooseOne => self.pick(view, g.cards(Zone::Drawn, view.p).collect(), 1),
+            Reaction::Go(step) => {
+                let worths: Option<Vec<_>> = listed.iter().map(|&card| Some((card, promo::card(view, step.card, card)?))).collect();
+                let most = if step.card == PUBLIC_PLANS { listed.len() } else { most };
+                answer(best_of(worths.ok_or(NoAnswer::NoRule(step.card))?, most))
+            }
             _ => Err(NoAnswer::Nothing),
         }
     }
@@ -810,8 +870,8 @@ struct Before {
 }
 
 impl Before {
-    const ROW: usize = PROJECTS + 1;
-    const SEAT: usize = Before::ROW * (ROWS[0].len() - PROJECTS + 1);
+    const ROW: usize = CARDS + 1;
+    const SEAT: usize = Before::ROW * (PRINTED + TOURNAMENT + 1);
 
     fn new(g: &Game) -> Before {
         Before { counts: Before::counts(g), worths: vec![Cell::new(f64::NAN); Before::SEAT * g.count()] }
@@ -823,8 +883,8 @@ impl Before {
 
     /// The worth of a card or, without one, of the corporation: from here if it is known.
     fn get(&self, p: P, corporation: Option<Card>, card: Option<Card>, work_out: impl FnOnce() -> f64) -> f64 {
-        let row = corporation.map_or(0, |corporation| corporation.0 as usize - PROJECTS + 1);
-        let place = &self.worths[p * Before::SEAT + row * Before::ROW + card.map_or(PROJECTS, |card| card.0 as usize)];
+        let row = corporation.map_or(0, |corporation| corporation.place() + 1);
+        let place = &self.worths[p * Before::SEAT + row * Before::ROW + card.map_or(CARDS, |card| card.0 as usize)];
         if place.get().is_nan() {
             place.set(work_out());
         }
