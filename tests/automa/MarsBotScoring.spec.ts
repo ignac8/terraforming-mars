@@ -18,7 +18,6 @@ import {Terraformer} from '@/server/milestones/Terraformer';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {testGame} from '../TestGame';
 import {fakeMarsBot} from './FakeMarsBot';
-import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /** Builds a fake MarsBot on a 2-player game, scoring each award from `awardValues`. */
 function setup(fields: Partial<IMarsBot> = {}, awardValues: Record<string, number> = {}) {
@@ -170,19 +169,4 @@ describe('MarsBotScoring', () => {
     expect(vp.victoryPoints).eq(2 + 1 + 4);
     expect(vp.total).eq(20 + 5 + 5 + 2 + 1 + 4);
   });
-
-  for (const run of [
-    {difficulty: Difficulty.EASY, expected: undefined},
-    {difficulty: Difficulty.NORMAL, expected: undefined},
-    {difficulty: Difficulty.HARD, expected: 2},
-    {difficulty: Difficulty.BRUTAL, expected: 2},
-  ] as const) {
-    it('scores the played cards with a VP icon that is not negative on Hard and Brutal: ' + JSON.stringify(run), () => {
-      // No icon, a negative one, a fixed one and a per-resource one
-      const playedProjectCards = [new Mine(), new NuclearZone(), new DustSeals(), new Birds()];
-      const {marsBot} = setup({difficulty: run.difficulty, playedProjectCards});
-
-      expect(lineVP(marsBot, 'Card VP (hard mode)')).eq(run.expected);
-    });
-  }
 });

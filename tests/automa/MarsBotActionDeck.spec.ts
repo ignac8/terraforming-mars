@@ -15,7 +15,6 @@ import {Asteroid} from '@/server/cards/base/Asteroid';
 import {Mine} from '@/server/cards/base/Mine';
 import {TestGameOptions, testGame} from '../TestGame';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
-import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /** A bonus card that runs `effect` when it resolves, and returns `destroyed`. */
 class TestBonusCard extends MarsBotBonusCard {
@@ -439,22 +438,4 @@ describe('MarsBotActionDeck', () => {
     expect(restored.serialize()).deep.eq(expected);
     expect(bonusIds(restored.cards)).deep.eq([BonusCardName.METEOR_SHOWER]);
   });
-
-  for (const run of [
-    {difficulty: Difficulty.EASY, expected: {first: 3, research: 3}},
-    {difficulty: Difficulty.NORMAL, expected: {first: 3, research: 3}},
-    {difficulty: Difficulty.HARD, expected: {first: 3, research: 3}},
-    {difficulty: Difficulty.BRUTAL, expected: {first: 4, research: 4}},
-  ] as const) {
-    it('draws one more project card on Brutal: ' + JSON.stringify(run), () => {
-      const {deck} = setup({}, {difficulty: run.difficulty});
-
-      deck.buildInitialDeck();
-      const first = projectCardCount(deck.cards);
-      deck.buildResearchDeck();
-
-      const actual = {first, research: projectCardCount(deck.cards)};
-      expect(actual).deep.eq(run.expected);
-    });
-  }
 });

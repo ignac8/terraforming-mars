@@ -88,8 +88,6 @@ export class MarsBot implements IMarsBot {
   public revealedCorp: MarsBotCorp | undefined = undefined;
   /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
   public triggeredCubePositions: Set<string> = new Set();
-  /** The last generation whose first turn the bot has started. 0 before its first. */
-  public firstTurnCheckedGeneration: number = 0;
   /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
   public colonyCubePositions: Set<string> = new Set();
 
@@ -688,7 +686,6 @@ export class MarsBot implements IMarsBot {
       draftedCards: this.player.draftedCards.map(toName),
       beforeActionPhasePending: this.beforeActionPhasePending,
       revealedCorpId: this.revealedCorp?.name,
-      firstTurnCheckedGeneration: this.firstTurnCheckedGeneration,
       colonyCubePositions: Array.from(this.colonyCubePositions),
     };
   }
@@ -724,7 +721,6 @@ export class MarsBot implements IMarsBot {
     marsBot.player.draftedCards = cardsFromJSON(d.draftedCards);
     marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     marsBot.revealedCorp = d.revealedCorpId === undefined ? undefined : MarsBotCorps.get(d.revealedCorpId);
-    marsBot.firstTurnCheckedGeneration = d.firstTurnCheckedGeneration;
     marsBot.colonyCubePositions = new Set(d.colonyCubePositions);
     return marsBot;
   }

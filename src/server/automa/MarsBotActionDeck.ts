@@ -65,10 +65,6 @@ export class MarsBotActionDeck {
     return this.marsBot.difficulty === Difficulty.BRUTAL ? 4 : 3;
   }
 
-  private projectCardsPerGeneration(): number {
-    return this.marsBot.difficulty === Difficulty.BRUTAL ? 4 : 3;
-  }
-
   /**
    * Builds the action deck from `projectCards`, the top card of the bonus deck, and the cards that
    * come back every generation with the expansions in play.
