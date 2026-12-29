@@ -17,8 +17,9 @@ const SETTINGS = {
 } as const;
 
 /**
- * What each bot has besides its learned numbers, by its number and the players of the game: settings for Rust, see `Plan` there. `bot.wasm` can play as all of these.
+ * What each bot has besides its learned numbers, by its number and the players of the game.
  *
+ * These are settings for Rust, see `Plan` there. `bot.wasm` can play as all of these bots.
  * `pairs`: tries the two actions of a turn together. `order`: turns them round if that is better. `wish`: sells cards for what it would like best.
  * `finish`, `growFed` and `growWhole`: see `Weights` in Rust.
  */
@@ -27,7 +28,7 @@ const BOTS: Readonly<Record<number, (players: number) => Readonly<Record<string,
   5: (players) => ({pairs: 1, order: 1, wish: 1, ...players === 2 ? {finish: 1} : {finish: 2, growFed: 0.7, growWhole: 1}}),
 };
 
-/** Which of them plays, by the players of the game. An earlier number is all that it takes to go back. */
+/** Which of `BOTS` plays, by the players of the game. To go back to an earlier bot, put its number here. */
 const PLAYS: Readonly<Record<number, number>> = {
   2: 5,
   3: 5,
@@ -71,13 +72,21 @@ export class Thinking {
   }
 
   /**
-   * How a bot of this level thinks in a game with so many players: the first line of a question to the Rust bot, and the most milliseconds for it. No level thinks more than the hardest.
+   * How a bot of this level thinks in a game with so many players: the first line of a question to the Rust bot, and the most milliseconds
+   * for it.
    *
+   * No level thinks more than the hardest.
    * `person`: a number that makes it misjudge other cards than another bot does, always the same ones in one game.
    */
   public at(players: number, level: BotLevel = HARDEST_BOT_LEVEL, person = 0): {plan: string, ms: number} {
     const {work = Infinity, misjudge = 0, ...others} = BOT_LEVELS[level - 1]?.play ?? {};
-    const settings = {...this.settings, ...others, work: Math.min(this.settings.work, work), ...BOTS[Thinking.bot(players)](players), ...misjudge === 0 ? {} : {misjudge, person}};
+    const settings = {
+      ...this.settings,
+      ...others,
+      work: Math.min(this.settings.work, work),
+      ...BOTS[Thinking.bot(players)](players),
+      ...misjudge === 0 ? {} : {misjudge, person},
+    };
     return {plan: 'plan ' + Object.entries(settings).map(([name, value]) => `${name}=${value}`).join(' '), ms: work === 0 ? 0 : this.ms};
   }
 }

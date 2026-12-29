@@ -27,7 +27,8 @@ export class BotThoughts {
   /**
    * The number of the bot, kept with each thought so that replays know which one played.
    *
-   * With some numbers of players an earlier one can play, see `Thinking.bot`. It goes up by 1 whenever new learned numbers, formulas or settings of `Thinking` make the bot play in another way. Other cards and rules don't count.
+   * With some numbers of players an earlier one can play, see `Thinking.bot`.
+   * It goes up by 1 whenever new learned numbers, formulas or settings of `Thinking` make the bot play in another way. Other cards and rules don't count.
    */
   public static readonly BOT = 5;
 
