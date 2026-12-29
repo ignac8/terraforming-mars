@@ -53,9 +53,10 @@ impl Game {
 
     /// The rating of the player rises, unless something takes the steps or the Reds have to be paid first.
     pub fn raise_rating(&mut self, p: P, mut steps: i16) -> Done {
+        let counts = self.has_preludes() && self.phase == Phase::Action;
         let player = &mut self.players[p];
         // What only Preservation Program asks
-        if HAS_EXPANSIONS && self.phase == Phase::Action {
+        if counts {
             let is_first = !player.raised_in_action;
             player.raised_in_action |= steps > 0;
             if is_first && player.loses_step {

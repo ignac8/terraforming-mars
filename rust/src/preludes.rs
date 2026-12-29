@@ -181,14 +181,14 @@ impl Game {
         let _ = self.preludes.put_on_top(number);
     }
 
-    /// The corporations that nobody was offered. Only Merger ever asks for them, so a program without expansions doesn't keep them.
+    /// Puts one that nobody was offered on top of its deck, if the game ever draws from it.
     pub(crate) fn stack_corporation(&mut self, card: Card) -> Done {
-        if HAS_EXPANSIONS { self.corporation_pile.put_on_top(card.place() as u8) } else { Ok(()) }
+        if self.setup.draws_corporations() { self.corporation_pile.put_on_top(card.place() as u8) } else { Ok(()) }
     }
 
     /// Not in a tournament: there the players have chosen from the same corporations.
     pub(crate) fn discard_corporation(&mut self, card: Card) -> Done {
-        if card == Card::NONE || !HAS_EXPANSIONS {
+        if card == Card::NONE || !self.setup.draws_corporations() {
             return Ok(()); // Nobody knows which one it was, or needs it
         }
         self.corporation_pile.discard(card.place() as u8)
