@@ -234,7 +234,7 @@ impl Game {
         match fee {
             Fee::Energy => self.add_stock(p, ENERGY, -cost),
             Fee::Titanium => self.add_stock(p, TITANIUM, -cost),
-            Fee::Money => return self.defer(p, Act::Pay { amount: cost as u8, steel: false, titanium: false, then: Then::Trade(number) }),
+            Fee::Money => return self.defer(p, Act::Pay { amount: cost as u16, steel: false, titanium: false, then: Then::Trade(number) }),
         }
         self.trade(p, number)
     }
@@ -284,7 +284,7 @@ impl Game {
         match benefit {
             (Benefit::Stock(unit), count) => self.add_stock(p, unit, count as i16),
             (Benefit::Production(unit), count) => self.add_production(p, unit, count as i16)?,
-            (Benefit::Add(store), count) => self.defer(p, Act::AddTo { store: Some(store), count, min: 0 })?,
+            (Benefit::Add(store), count) => self.defer(p, Act::AddTo { store: Some(store), count, min: 0, robots: false })?,
             (Benefit::Draw, count) => self.defer(p, Act::DrawAll { count })?,
             (Benefit::DrawAndDiscard, _) => self.defer(p, Act::DrawAndDiscard)?,
             (Benefit::Ocean, _) => self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing })?,
@@ -295,7 +295,7 @@ impl Game {
     /// The bonus for one colony, and what it asks. Cards and resources for cards come at once here, not after other jobs.
     fn owner_bonus(&mut self, p: P, number: u8) -> Asks {
         match self.tile_mut(number)?.printed().owner {
-            (Benefit::Add(store), count) => self.run(p, Act::AddTo { store: Some(store), count, min: 0 }),
+            (Benefit::Add(store), count) => self.run(p, Act::AddTo { store: Some(store), count, min: 0, robots: false }),
             (Benefit::Draw, count) => self.run(p, Act::DrawAll { count }),
             benefit => self.gain(p, benefit).map(|()| None),
         }

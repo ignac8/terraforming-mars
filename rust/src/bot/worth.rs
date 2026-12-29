@@ -11,7 +11,7 @@ use super::pace::*;
 use super::touch::{self, Touch};
 use super::view::{Prices, TileKind, View};
 use crate::data::card::*;
-use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
+use crate::data::{DEFS, ROWS, TOURNAMENT_CORPORATIONS};
 use crate::def::*;
 use crate::state::*;
 
@@ -42,7 +42,7 @@ pub const PARTS: [&str; 13] =
 pub const IN_DRAFT: usize = 11;
 
 pub fn is_tournament(card: Card) -> bool {
-    card.0 as usize >= PROJECTS + PRINTED_CORPORATIONS
+    TOURNAMENT_CORPORATIONS.iter().any(|numbers| numbers.contains(&card.0))
 }
 
 /// The printed corporation that a tournament corporation is a copy of, if these games have it. Otherwise the card itself.
@@ -143,16 +143,16 @@ pub struct Special {
     /// Those whose action takes energy.
     pub hungry: CardSet,
     /// By the card: what it waits for, see `waits_for`.
-    pub waits_for: [u32; ROWS[0].len()],
+    pub waits_for: [u32; NUMBERS],
     /// By the card: what playing it touches, and what it looks at if it is one of `paying`.
-    pub touches: [Touch; ROWS[0].len()],
-    pub looks_at: [Touch; ROWS[0].len()],
+    pub touches: [Touch; NUMBERS],
+    pub looks_at: [Touch; NUMBERS],
 }
 
 pub static SPECIAL: LazyLock<[Special; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
         let def = |i: usize| &DEFS[ROWS[level][i] as usize];
-        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..ROWS[0].len()).filter(|&i| test(Card(i as u16), def(i))).map(|i| Card(i as u16)).collect();
+        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..NUMBERS).filter(|&i| test(Card(i as u16), def(i))).map(|i| Card(i as u16)).collect();
         Special {
             paying: all(&pays),
             hungry: all(&|_, def| energy_for_action(def) > 0),
@@ -938,7 +938,7 @@ impl View<'_> {
 
     /// The learned part: M€ that the card is better than its effects say, for an early and for a late play.
     fn taste_of(&self, card: Card, n: f64) -> f64 {
-        if card.0 as usize >= PROJECTS {
+        if !card.is_project() {
             return 0.0;
         }
         let learned = self.learned(&self.mind.taste, card, n);
@@ -946,8 +946,11 @@ impl View<'_> {
     }
 
     /// The part of that which is a number for the card itself, from a table such as `Mind::taste`.
-    fn learned(&self, table: &[[f64; 2]; PROJECTS], card: Card, n: f64) -> f64 {
-        let Some(taste) = table.get(card.0 as usize) else { return 0.0 };
+    fn learned(&self, table: &[[f64; 2]], card: Card, n: f64) -> f64 {
+        if !card.is_project() {
+            return 0.0;
+        }
+        let taste = table[card.place()];
         let early = (n / 10.0).min(1.0);
         self.w.taste * (early * taste[0] + (1.0 - early) * taste[1])
     }

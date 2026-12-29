@@ -26,6 +26,7 @@ fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
             draft: true,
             initial_draft: false,
             corporations: 2,
+            expansions: 0,
             colonies: HAS_COLONIES && number % 2 == 1,
             goals: BOARDS[number as usize % 3].goals,
         };
@@ -198,6 +199,7 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
             draft: false,
             initial_draft: false,
             corporations: 2,
+            expansions: 0,
             colonies: false,
             goals: BOARDS[0].goals,
         },
@@ -277,6 +279,7 @@ fn who_misjudges_cards_buys_more_and_loses() {
             draft: true,
             initial_draft: false,
             corporations: 2,
+            expansions: 0,
             colonies: false,
             goals: BOARDS[number as usize % 3].goals,
         };

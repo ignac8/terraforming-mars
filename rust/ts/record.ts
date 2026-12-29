@@ -5,9 +5,12 @@
 // `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
-// `each`: with `goals`, how many milestones and how many awards a game has. 5 if it isn't there.
+// `each`: with `goals`, how many milestones and how many awards a game has, for the larger program. 5 if it isn't there.
+// `promo`: the part of the games with promo cards, all of them or none if it is left out. `only`: "promo" stands for all these cards.
 // `colonies`: true plays with the expansion Colonies.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
+// `corporations`: at least five names of printed ones: all others are banned.
+// `keep`: a file for the recording of the last game that differs.
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
@@ -23,6 +26,7 @@
 //   end
 import './setup';
 import {BoardName} from '@/common/boards/BoardName';
+import {writeFileSync} from 'fs';
 import {CardName} from '@/common/cards/CardName';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Payment} from '@/common/inputs/Payment';
@@ -32,6 +36,8 @@ import {TileType} from '@/common/TileType';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {GameCards} from '@/server/GameCards';
+import {PROMO_CARD_MANIFEST} from '@/server/cards/promo/PromoCardManifest';
+import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {Game} from '@/server/Game';
 import {applyTournamentPreset, DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
 import {AndOptions} from '@/server/inputs/AndOptions';
@@ -44,6 +50,7 @@ import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
+import {SelectResources} from '@/server/inputs/SelectResources';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {Player} from '@/server/Player';
@@ -65,13 +72,13 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, colonies?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, promo?: number, corporations?: string, keep?: string, colonies?: boolean};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
-const wanted = settings.only === 'coded' ? Object.keys(coded) : list(settings.only);
-const PROJECTS = names.indexOf('CrediCor');
-const PRINTED_CORPORATIONS = names.indexOf('Inventrix:tournament') - PROJECTS;
+const promoCards = Object.keys(PROMO_CARD_MANIFEST.projectCards).filter((name) => names.includes(name));
+const wanted = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : list(settings.only);
+const TOURNAMENT = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
@@ -128,6 +135,11 @@ function stateOf(game: any): string {
     `deck=${pile(game.projectDeck.drawPile)}`, `discards=${pile(game.projectDeck.discardPile)}`,
     `waiting=${game.deferredActions.length}`,
   ];
+  const {promo} = game.gameOptions.expansions;
+  if (promo) {
+    parts.push(`removed=${flag(game.someoneHasRemovedOtherPlayersPlants)}`, `nomads=${game.nomadSpace === undefined ? '-' : spaceAt({id: game.nomadSpace})}`,
+      `cathedrals=${game.stJosephCathedrals.map((id: string) => spaceAt({id})).sort((a: number, b: number) => a - b).join(',')}`);
+  }
   const tiles = [];
   for (const space of board.spaces.toSorted((a: any, b: any) => spaceAt(a) - spaceAt(b))) {
     if (space.tile !== undefined || space.player !== undefined) {
@@ -161,6 +173,11 @@ function stateOf(game: any): string {
     add('actions', `${player.actionsTakenThisRound},${player.pendingInitialActions.length}`);
     add('hand', player.cardsInHand.map(idOf).join(','));
     add('table', table.map((card: any) => `${idOf(card)}:${card.resourceType === undefined ? 0 : card.resourceCount}`).join(','));
+    if (promo) {
+      add('hosted', player.getSelfReplicatingRobotsTargetCards().map((card: any) => `${idOf(card)}:${Math.min(255, card.resourceCount)}`).join(','));
+      add('attackers', players.map((other) => flag(player.removingPlayers.includes(other.id))).join(''));
+      add('disabled', flag(corporation?.isDisabled));
+    }
     const drafted = choosing && player.pickedCorporationCard === undefined ? player.dealtProjectCards : player.draftedCards;
     add('drafted', drafted.map(idOf).join(','));
     add('pack', player.draftHand.map(idOf).join(','));
@@ -272,7 +289,9 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
     const {cards, config} = input;
     const enabled = cards.filter((_, i) => config.enabled?.[i] !== false);
     const kind = input.optional ? 'again' : !inside && /draft/.test(game.phase) ? 'draft' : !inside && game.phase === 'research' && game.generation > 1 ? 'buy' : 'cards';
-    return `${kind}[${config.min},${config.max}]${sorted(enabled.map(idOf))}`;
+    // Public Plans counts itself, though it has left the hand by then
+    const max = textOf(input) === 'Select cards to reveal' ? enabled.length : config.max;
+    return `${kind}[${config.min},${max}]${sorted(enabled.map(idOf))}`;
   }
   if (input instanceof SelectSpace) {
     return `space ${mask(input.spaces)}`;
@@ -286,13 +305,14 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
   if (input instanceof SelectPlayer) {
     return `player ${input.players.map((one) => game.players.indexOf(one)).sort().join(',')}`;
   }
+  if (input instanceof SelectResources) {
+    return `resources ${input.count}`;
+  }
   if (input instanceof SelectPayment) {
     return `pay ${input.amount},${flag(input.paymentOptions.steel)},${flag(input.paymentOptions.titanium)}`;
   }
   return bad(input);
 }
-
-const paid = (payment: Payment) => [payment.megacredits, payment.steel, payment.titanium, payment.heat, payment.plants].join(' ');
 
 /** An answer in the words that src/replay.rs reads. */
 function answerOf(game: any, input: PlayerInput, response: any): string {
@@ -309,8 +329,8 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
     case 'award': return `award ${awardAt(game, (option as OrOptions).options[inner.index])}`;
     case 'greenery': return `greenery ${spaceAt({id: inner.spaceId})}`;
     case 'action': return `action ${id(inner.cards[0])}`;
-    case 'play': return `play ${id(inner.card)} ${paid(inner.payment)}`;
-    case 'project': return `project ${(option as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === inner.card)} ${paid(inner.payment)}`;
+    case 'play': return ['play', id(inner.card), ...BotWords.paid(inner.payment)].join(' ');
+    case 'project': return ['project', (option as SelectStandardProjectToPlay).cards.findIndex((card) => card.name === inner.card), ...BotWords.paid(inner.payment)].join(' ');
     case 'trade': {
       const [fee, tile] = inner.responses;
       return `trade ${feeOf(((option as AndOptions).options[0] as OrOptions).options[fee.index])} ${COLONIES.indexOf(tile.colonyName)}`;
@@ -327,6 +347,9 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   }
   if (input instanceof OrOptions) {
     const inner = response.response;
+    if (inner.type === 'payment') {
+      return ['payoption', response.index, ...BotWords.paid(inner.payment)].join(' ');
+    }
     const detail = inner.type === 'card' ? id(inner.cards[0]) : inner.type === 'space' ? spaceAt({id: inner.spaceId}) : inner.type === 'player' ? game.players.findIndex((p: any) => p.color === inner.player) : 0;
     return `option ${response.index} ${detail}`;
   }
@@ -336,7 +359,8 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   case 'colony': return `colony ${COLONIES.indexOf(response.colonyName)}`;
   case 'amount': return `amount ${response.amount}`;
   case 'player': return `player ${game.players.findIndex((p: any) => p.color === response.player)}`;
-  case 'payment': return `pay ${paid(response.payment)}`;
+  case 'payment': return ['pay', ...BotWords.paid(response.payment)].join(' ');
+  case 'resources': return `units ${RESOURCES.map((unit) => response.units[unit]).join(' ')}`;
   case 'option': return 'option 0 0';
   }
   return bad(input);
@@ -393,7 +417,7 @@ class RandomPlayer {
     this.weights = Object.fromEntries(Object.entries(often).map(([kind, weight]) => [kind, weight * dice.one([0.3, 1, 1, 1, 3])])) as Record<Kind, number>;
   }
 
-  private pay(cost: number, can: {steel?: boolean, titanium?: boolean}, reservedHeat = 0): Payment {
+  private pay(cost: number, can: {steel?: boolean, titanium?: boolean, plants?: boolean, graphene?: boolean, kuiperAsteroids?: boolean}, reservedHeat = 0): Payment {
     const {dice, player} = this;
     const payment = {...EMPTY_PAYMENT};
     const kinds = [{unit: 'megacredits', value: 1, most: player.megaCredits}];
@@ -407,6 +431,14 @@ class RandomPlayer {
       // Not below zero: Local Heat Trapping keeps 5 back, and a payment can't say -3
       kinds.push({unit: 'heat', value: 1, most: Math.max(0, player.heat - reservedHeat)});
     }
+    if (can.plants) {
+      kinds.push({unit: 'plants', value: 3, most: Math.max(0, player.plants)});
+    }
+    for (const {unit, value} of [{unit: 'graphene', value: 4}, {unit: 'kuiperAsteroids', value: 1}] as const) {
+      if (can[unit]) {
+        kinds.push({unit, value, most: player.getSpendable(unit)});
+      }
+    }
     let left = cost;
     // First some of everything, then as much as it takes
     for (const all of [false, true]) {
@@ -418,8 +450,9 @@ class RandomPlayer {
         left -= amount * value;
       }
     }
+    const {promo} = player.game.gameOptions.expansions;
     if (dice.chance(0.03)) {
-      const {unit} = dice.one([{unit: 'megacredits'}, {unit: 'steel'}, {unit: 'titanium'}, {unit: 'plants'}, {unit: 'heat'}]);
+      const {unit} = dice.one([{unit: 'megacredits'}, {unit: 'steel'}, {unit: 'titanium'}, {unit: 'plants'}, {unit: 'heat'}, ...promo ? [{unit: 'graphene'}, {unit: 'kuiperAsteroids'}] : []]);
       payment[unit as 'steel'] += 1 + dice.below(2); // Too much, or what isn't worth anything here. Perhaps more than there is.
     }
     if (dice.chance(this.wrong)) {
@@ -458,7 +491,7 @@ class RandomPlayer {
       const card = dice.one(enabled.length === 0 || dice.chance(wrong) ? input.cards as ReadonlyArray<any> : enabled);
       const project = input instanceof SelectStandardProjectToPlay;
       const cost = project ? card.getAdjustedCost(player) : player.getCardCost(card);
-      const can = project ? {} : {steel: card.tags.includes('building'), titanium: card.tags.includes('space')};
+      const can = project ? {kuiperAsteroids: ['Aquifer', 'Asteroid:SP'].includes(card.name)} : player.paymentOptionsForCard(card);
       const payment = this.pay(cost, can, card.reserveUnits.heat);
       // Plants wasted in this payment are the only way for Moss to leave them below zero
       if ((card.name === CardName.MOSS || card.name === CardName.NITROPHILIC_MOSS) && dice.chance(0.3)) {
@@ -490,6 +523,13 @@ class RandomPlayer {
     if (input instanceof SelectPlayer) {
       return {type: 'player', player: dice.one(dice.chance(wrong) ? player.game.players as ReadonlyArray<any> : input.players).color};
     }
+    if (input instanceof SelectResources) {
+      const units = {megacredits: 0, steel: 0, titanium: 0, plants: 0, energy: 0, heat: 0};
+      for (let i = dice.chance(wrong) ? 1 : 0; i < input.count; i++) {
+        units[dice.one(RESOURCES)]++;
+      }
+      return {type: 'resources', units};
+    }
     if (input instanceof SelectPayment) {
       return {type: 'payment', payment: this.pay(input.amount, input.paymentOptions)};
     }
@@ -507,7 +547,8 @@ class RandomPlayer {
 
 /** Changes from outside, so that rare things happen. Each is also a line for the Rust side. */
 class Tweaker {
-  constructor(private readonly dice: Dice, private readonly game: any) {}
+  /** `projects`: the numbers of the project cards of this game. */
+  constructor(private readonly dice: Dice, private readonly game: any, private readonly projects: ReadonlyArray<number>) {}
 
   private stock(p: number, unit: number, amount: number) {
     this.game.players[p].stock[RESOURCES[unit]] = amount;
@@ -558,8 +599,7 @@ class Tweaker {
       return dice.some([TileType.GREENERY, TileType.GREENERY, TileType.CITY, TileType.OCEAN], 3).forEach((tile) => this.place(tile, p));
     case 4:
       for (const card of player.playedCards.asArray().filter((card: any) => card.resourceType !== undefined)) {
-        card.resourceCount = 1 + dice.below(4);
-        write(`t on ${p} ${idOf(card)} ${card.resourceCount}`);
+        this.store(p, card, 1 + dice.below(4));
       }
       return;
     case 5:
@@ -627,6 +667,15 @@ class Tweaker {
     }
   }
 
+  /** Resources on a card, with what the game remembers about them. */
+  store(p: number, card: any, count: number) {
+    card.resourceCount = count;
+    if (card.name === CardName.VERMIN) {
+      this.game.verminInEffect = count >= 10;
+    }
+    write(`t on ${p} ${idOf(card)} ${count}`);
+  }
+
   /** For the player whose turn it is and sometimes for others. */
   now(turn: number) {
     const {dice, game} = this;
@@ -688,7 +737,7 @@ class Tweaker {
     const what = dice.below(10);
     if (what < 4) {
       for (let i = 0; i < 3; i++) {
-        this.hand(turn, dice.below(PROJECTS));
+        this.hand(turn, dice.one(this.projects));
       }
       this.stock(turn, 0, 20 + dice.below(80));
     } else if (what < 6) {
@@ -712,8 +761,7 @@ class Tweaker {
       const p = any();
       const cards = game.players[p].playedCards.asArray().filter((card: any) => card.resourceType !== undefined);
       for (const card of dice.some(cards as Array<any>, 3)) {
-        card.resourceCount = dice.below(7);
-        write(`t on ${p} ${idOf(card)} ${card.resourceCount}`);
+        this.store(p, card, card.name === CardName.VERMIN ? dice.below(14) : dice.below(7));
       }
     }
   }
@@ -787,10 +835,12 @@ function play(number: number) {
     ...DEFAULT_GAME_OPTIONS, boardName: BOARDS[board], expansions: {...DEFAULT_GAME_OPTIONS.expansions, corpera: true},
     draftVariant: dice.chance(0.7), initialDraftVariant: dice.chance(0.3),
   };
+  const promo = settings.promo !== undefined && dice.chance(settings.promo);
   if (tournament) {
     applyTournamentPreset(options);
   }
   options.expansions.colonies = settings.colonies === true;
+  options.expansions.promo = promo;
   options.boardName = BOARDS[board];
   options.cardRebalance = rebalance as any;
   options.undoOption = false;
@@ -798,9 +848,15 @@ function play(number: number) {
   const deck = new GameCards(options);
   options.bannedCards = [...deck.getProjectCards(), ...deck.getCorporationCards()].map((card) => card.name).filter((name) => !ids.has(name));
   // Any number of corporations that there are enough of, with some of them banned
-  const printed = names.slice(PROJECTS, PROJECTS + PRINTED_CORPORATIONS) as Array<CardName>;
-  if (!tournament && dice.chance(0.2)) {
-    options.bannedCards.push(...dice.some(printed, 1 + dice.below(PRINTED_CORPORATIONS - count)));
+  const corporations = deck.getCorporationCards().map((card) => card.name);
+  const printed = (names as Array<CardName>).filter((name) => corporations.includes(name) && !TOURNAMENT.includes(name));
+  const chosen = list(settings.corporations);
+  if (!tournament && chosen.length > 0) {
+    options.bannedCards.push(...printed.filter((name) => !chosen.includes(name)));
+  } else if (!tournament && dice.chance(0.2)) {
+    options.bannedCards.push(...dice.some(printed, 1 + dice.below(printed.length - count)));
+  } else if (!tournament && promo && dice.chance(0.6)) {
+    options.bannedCards.push(...printed.filter((name) => !(name in PROMO_CARD_MANIFEST.corporationCards)));
   }
   const most = Math.floor(printed.filter((name) => !options.bannedCards.includes(name)).length / count);
   options.startingCorporations = dice.chance(0.5) ? Math.min(2, most) : 1 + dice.below(most);
@@ -831,7 +887,7 @@ function play(number: number) {
   game.save = () => Promise.resolve();
   game.log = () => {};
   const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
-  if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
+  if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus || expansions.promo !== promo) {
     throw new Error('wrong options');
   }
   const banned = options.bannedCards.filter((name) => ids.has(name)).map(id).join(',');
@@ -841,7 +897,7 @@ function play(number: number) {
   players.forEach((player, p) => player.isBot = isBot[p]);
   const wrong = dice.one([0, 0.02, 0.06]);
   const randoms = players.map((player) => new RandomPlayer(dice, player, wrong));
-  const tweaker = new Tweaker(dice, game);
+  const tweaker = new Tweaker(dice, game, deck.getProjectCards().map((card) => ids.get(card.name)).filter((card) => card !== undefined).sort((a, b) => a - b));
   const tweaks = settings.tweak === false || withBots && dice.chance(0.5) ? 0 : dice.one([0, 0.03, 0.1]);
 
   let state = stateOf(game);
@@ -971,6 +1027,9 @@ for (const number of numbers) {
   } catch (e) {
     const text = String(e).includes('the recording breaks off') ? error ?? e : e;
     different.push(`game ${number}: ${text}`);
+    if (settings.keep !== undefined) {
+      writeFileSync(settings.keep, recording.join('\n'));
+    }
     bot = loadBot(); // One that has crashed is of no use
     if (different.length === 10) {
       break;

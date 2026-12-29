@@ -11,8 +11,11 @@ import {Game} from '@/server/Game';
 import {IGame} from '@/server/IGame';
 import {incognitoMask} from '@/server/incognito/IncognitoMask';
 import {SelectCard} from '@/server/inputs/SelectCard';
+import {OrOptions} from '@/server/inputs/OrOptions';
+import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {CardName} from '@/common/cards/CardName';
+import {Payment} from '@/common/inputs/Payment';
 import {Phase} from '@/common/Phase';
 import {Timer} from '@/common/Timer';
 import {testGame} from '../TestGame';
@@ -142,6 +145,26 @@ describe('BotTurn', () => {
     const input = new SelectPlayer([player, player2], 'Whom?');
     expect(words.answer(player, input, {type: 'player', player: shown})).to.eq('player 1');
   });
+
+  for (const {paid, expected} of [
+    {paid: {}, expected: ''},
+    {paid: {megacredits: 7}, expected: ' 7'},
+    {paid: {heat: 2, titanium: 1}, expected: ' 0 0 1 2'},
+    {paid: {megacredits: 1, kuiperAsteroids: 3}, expected: ' 1 0 0 0 0 0 3'},
+    {paid: {floaters: 1}, expected: ' 0 0 0 0 0 0 0 0 0 1'},
+  ]) {
+    it('puts a payment into words and back ' + JSON.stringify(paid), () => {
+      const input = new SelectPayment('Pay', 5, {});
+      const response = {type: 'payment', payment: Payment.of(paid)} as const;
+      expect(words.answer(player, input, response)).to.eq('pay' + expected);
+      expect(words.response(player, input, 'pay' + expected)).to.deep.eq(response);
+
+      const options = new OrOptions(input);
+      const chosen = {type: 'or', index: 0, response} as const;
+      expect(words.answer(player, options, chosen)).to.eq('payoption 0' + expected);
+      expect(words.response(player, options, 'payoption 0' + expected)).to.deep.eq(chosen);
+    });
+  }
 
   it('keeps what the bot remembers with the game', () => {
     ask();

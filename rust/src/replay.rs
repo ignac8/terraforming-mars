@@ -7,7 +7,7 @@ use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
 use crate::colonies::Fee;
-use crate::data::{BOARDS, COLONIES, DEFS, PRINTED_CORPORATIONS, PROJECTS, WITH_COLONIES};
+use crate::data::{BOARDS, COLONIES, DEFS, WITH_COLONIES};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
@@ -24,7 +24,7 @@ pub fn follow(recording: &str) -> Result<String, String> {
     let mut reader = Reader::new();
     for line in recording.lines() {
         if let Err(what) = reader.line(line) {
-            let name = |card: u8| DEFS.get(card as usize).map_or("", |def| def.name);
+            let name = |card: u16| DEFS.get(card as usize).map_or("", |def| def.name);
             let words: Vec<&str> = reader.last.split(' ').collect();
             let card = if let [_, _, "play" | "action", id, ..] = words[..] { id.parse().map_or("", name) } else { "" };
             return Err(format!("after answer {} ({} {card}): {what}", reader.answers, reader.last));
@@ -47,7 +47,7 @@ pub fn parse_game(rest: &str) -> Result<(Setup, Rng, CardSet), String> {
         [a, b, c, d] => Rng::from_words([a, b, c, d]),
         _ => return Err("no random numbers".into()),
     };
-    let banned = numbers(words.take("banned")?).into_iter().map(Card).collect();
+    let banned = numbers(words.take("banned")?).into_iter().filter_map(Card::numbered).collect();
     words.end()?;
     Ok((setup, rng, banned))
 }
@@ -135,6 +135,10 @@ fn corporations_each(count: u8) -> String {
 }
 
 const ENDED: &str = "flow: the game ends";
+const INSURED: &str = "flow: Mons Insurance has to pay";
+const INFESTED: &str = "points at the end: cities with too much vermin";
+const PAID_WITH: [(usize, &str); 3] =
+    [(source::PLANTS, "paid with plants"), (source::GRAPHENE, "paid with graphene"), (source::ASTEROIDS, "paid with asteroids")];
 
 struct Reader {
     /// What has happened.
@@ -253,9 +257,9 @@ impl Reader {
                 }
                 let two = self.two.as_mut().ok_or("no game")?;
                 // While others buy, the real state shows how far they are, and that leads to other cards
-                let same = kind != "again" && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
-                // Nor can the seat know all that waits in the turn of somebody else
-                let same = same && (g.phase != Phase::Action || g.active as P == p);
+                // In the turn of another player only the real state knows what they still do
+                let is_told = g.phase != Phase::Action || g.active as P == p;
+                let same = kind != "again" && is_told && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
                 if !secret && same && self.questions % 50 == 0 {
                     let plan = Plan { work: 100, ..Plan::USUAL };
                     two[1].seats = told.bots;
@@ -347,7 +351,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         })* };
     }
     same!(phase generation levels first active passed draft_round initial_draft milestones milestones_count awards awards_count);
-    same!(tiles oceans cities greeneries owned tile tile_card off_mars);
+    same!(tiles oceans cities greeneries owned tile tile_card off_mars plants_removed nomads cathedrals);
     let table = |g: &Game| g.colonies().map(|colonies| (colonies.tiles().to_vec(), colonies.traders));
     if table(real) != table(ours) {
         return Some(format!("colonies: the game has {:?}, we have {:?}", table(real), table(ours)));
@@ -373,7 +377,12 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
         if !real.table(q).eq(ours.table(q)) || real.table(q).any(|card| real.stored(q, card) != ours.stored(q, card)) {
             return Some(format!("table of {q}"));
         }
-        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+        if !real.cards(Zone::Hosted, q).eq(ours.cards(Zone::Hosted, q))
+            || real.cards(Zone::Hosted, q).any(|card| real.on_card[card.0 as usize] != ours.on_card[card.0 as usize])
+        {
+            return Some(format!("cards with robots of {q}"));
+        }
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn] {
             if q == p && !real.cards(zone, q).eq(ours.cards(zone, q)) || !secret && real.len(zone, q) != ours.len(zone, q) {
                 return Some(format!("{zone:?} of {q}"));
             }
@@ -394,6 +403,10 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     }
     if real.cont[p] != ours.cont[p] {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
+    }
+    if real.phase == Phase::Action && real.active as P != p {
+        // Asked because of what another player does. What else waits in their turn can't be told.
+        return None;
     }
     let jobs = |g: &Game| {
         let mine = g.jobs[..g.jobs_count as usize].iter().filter(|job| job.player as P == p || g.phase == Phase::Action).copied();
@@ -463,6 +476,14 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     for space in bits(after.tiles & !before.tiles) {
         see(format!("tile {} on {} space {space}", after.tile[space as usize], after.board().name));
     }
+    if let Answer::Play(_, paid) | Answer::Project(_, paid) = *answer {
+        PAID_WITH.iter().filter(|&&(source, _)| paid.0.get(source).is_some_and(|&amount| amount > 0)).for_each(|(_, what)| see(what.to_string()));
+    }
+    if let Some(insurer) = after.insurer()
+        && after.others(insurer).any(|p| after.players[p].attackers & !before.players[p].attackers != 0)
+    {
+        see(INSURED.into());
+    }
     if after.discards_count < before.discards_count {
         see("flow: the discarded cards become the deck".into());
     }
@@ -494,6 +515,9 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         see("flow: a colony with a tile on Terra Cimmeria".into());
     }
     if after.is_over() {
+        if after.is_infested() {
+            see(INFESTED.into());
+        }
         for p in after.seats() {
             for &(award, _) in &after.awards[..after.awards_count as usize] {
                 let award = after.goals().awards[award as usize];
@@ -516,11 +540,11 @@ fn expected() -> Vec<String> {
         let card =
             if changed { (0..crate::data::ROWS[0].len()).find(|&card| crate::data::ROWS.iter().any(|rows| rows[card] as usize == i)).unwrap_or(0) } else { i };
         let (card, version) = (Card(card as u16), if changed { ", changed" } else { "" });
-        if !is_written(card) {
+        if card.0 as usize >= NUMBERS || !is_written(card) {
             continue;
         }
         let acts = def.action.is_some() || crate::cards::code(card).act.is_some();
-        all.push(if (card.0 as usize) < PROJECTS { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
+        all.push(if card.is_project() { format!("played: {}{version}", name(card)) } else { format!("corporation: {}", name(card)) });
         if acts {
             all.push(format!("action: {}{version}", name(card)));
         }
@@ -549,8 +573,11 @@ fn expected() -> Vec<String> {
             all.extend(bits(board.land & !reserved).map(|space| format!("tile {tile} on {} space {space}", board.name)));
         }
     }
-    all.extend((1..=PRINTED_CORPORATIONS as u8 / 2).map(corporations_each));
+    all.extend((1..=PRINTED as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
+    all.push(INSURED.into());
+    all.push(INFESTED.into());
+    all.extend(PAID_WITH.map(|(_, what)| what.into()));
     all.push("flow: the discarded cards become the deck".into());
     all.push("flow: a draft with fewer cards".into());
     all.push("flow: no cards for a draft".into());

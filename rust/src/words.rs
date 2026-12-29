@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use crate::colonies::{Colonies, Fee, Tile, Trader};
-use crate::data::{BOARDS, COLONIES, ROWS, card};
+use crate::data::{BOARDS, COLONIES, EXPANSIONS, ROWS, card};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -84,6 +84,11 @@ impl Game {
             add("deck", self.draw_pile().len().to_string());
             add("discards", self.discard_pile().len().to_string());
         }
+        if self.has_promo() {
+            add("removed", (self.plants_removed as u8).to_string());
+            add("nomads", bits(self.nomads).next().map_or("-".into(), |space| space.to_string()));
+            add("cathedrals", join(bits(self.cathedrals.0).chain(bits(self.cathedrals.1).map(|place| OFF_MARS + place)), ","));
+        }
         let owned = self.owned.iter().fold(0, |sum, spaces| sum | spaces);
         let tiles = bits(self.tiles | owned).map(|space| {
             let tile = self.tile[space as usize];
@@ -130,6 +135,11 @@ impl Game {
             add("actions", format!("{},{}", player.actions, player.first_action as u8));
             add("hand", zone(Zone::Hand));
             add("table", join(self.cards(Zone::Table, p).map(played), ","));
+            if self.has_promo() {
+                add("hosted", join(self.cards(Zone::Hosted, p).map(|card| format!("{}:{}", card.0, self.on_card[card.0 as usize])), ","));
+                add("attackers", seats(player.attackers));
+                add("disabled", (player.is_disabled as u8).to_string());
+            }
             add("drafted", zone(Zone::Drafted));
             add("pack", zone(Zone::Pack));
             add("points", self.points(p).to_string());
@@ -164,17 +174,19 @@ impl Game {
                         let kind = if matches!(q.reaction, Reaction::Research(_)) { "buy" } else { "cards" };
                         format!("{kind}[{},{}]{}", q.least, q.most, cards(&q.cards))
                     }
-                    Ask::Space => format!("space {:x}", q.spaces),
+                    Ask::Space => format!("space {}", offered(q)),
                     Ask::Colony => format!("colony {:x}", q.spaces),
                     Ask::Amount => format!("amount[{},{}]", q.least, q.most),
                     Ask::Player => format!("player {players}"),
                     Ask::Pay => format!("pay {},{},{}", q.most, q.steel as u8, q.titanium as u8),
+                    Ask::Resources => format!("resources {}", q.most),
                     Ask::Options => {
                         let choice = |choice: &Choice| match choice.pick {
                             Pick::Nothing | Pick::OnlyCardOf(_) => "o".into(),
-                            Pick::Card | Pick::CardOf(_) => format!("cards[1,1]{}", cards(&q.cards_of(self, choice.pick))),
+                            Pick::Pay => format!("pay {},{},{}", q.most, q.steel as u8, q.titanium as u8),
+                            Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted => format!("cards[1,1]{}", cards(&q.cards_of(self, choice.pick))),
                             Pick::Player => format!("player {players}"),
-                            Pick::Space => format!("space {:x}", q.spaces),
+                            Pick::Space => format!("space {}", offered(q)),
                         };
                         format!("or({})", join(q.choices().iter().map(choice), "|"))
                     }
@@ -200,7 +212,7 @@ impl Game {
             parts.push(format!("action={}", ids(menu.actions.iter())));
         }
         if !menu.cards.is_empty() {
-            let hand: CardSet = self.cards(Zone::Hand, p).collect();
+            let hand: CardSet = self.cards(Zone::Hand, p).chain(self.cards(Zone::Hosted, p)).collect();
             let cost = |card: Card| if menu.cards.has(card) { self.card_cost(p, card).to_string() } else { "x".into() };
             parts.push(format!("play={}", join(hand.iter().map(|card| format!("{}:{}", card.0, cost(card))), ",")));
         }
@@ -309,13 +321,31 @@ impl<'a> Named<'a> {
             initial_draft: self.flag("initialDraft")?,
             corporations: self.number("corporations")?,
             colonies: self.maybe("colonies").is_some_and(|with| with == "1"),
+            expansions: self.expansions()?,
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
+        let goals = &setup.goals;
+        if !ALL_MAPS && (board >= USUAL_MAPS || !goals.milestones.iter().all(|one| one.is_usual()) || !goals.awards.iter().all(|one| one.is_usual())) {
+            return Err(format!("this program does not know the board {name} or these goals"));
+        }
         let fits = (2..=PLAYERS as u8).contains(&setup.players)
             && (setup.rebalance as usize) < ROWS.len()
             && setup.has_enough_corporations()
             && (HAS_COLONIES || !setup.colonies);
         if fits { Ok(setup) } else { Err(format!("a setup that the bot can't play: {setup:?}")) }
+    }
+
+    /// The bits of `Setup::expansions`. An expansion that isn't named isn't there.
+    fn expansions(&mut self) -> Result<u8, String> {
+        let mut found = 0;
+        for (i, expansion) in EXPANSIONS.iter().enumerate() {
+            match self.maybe(expansion.name) {
+                None | Some("0") => {}
+                Some("1") if HAS_EXPANSIONS => found |= 1 << i,
+                _ => return Err(format!("this program does not know the expansion {}", expansion.name)),
+            }
+        }
+        Ok(found)
     }
 
     pub fn end(self) -> Result<(), String> {
@@ -333,18 +363,28 @@ fn parse_goals(text: &str) -> Result<GoalSet, String> {
     Ok(GoalSet { milestones: read(milestones, Milestone::named)?, awards: read(awards, Award::named)? })
 }
 
+/// The spaces to choose from as one number with a bit for each, `OFF_MARS` and more for the cities there.
+fn offered(q: &Question) -> String {
+    const DIGITS: usize = OFF_MARS as usize / 4;
+    if q.off_mars == 0 { format!("{:x}", q.spaces) } else { format!("{:x}{:0DIGITS$x}", q.off_mars, q.spaces) }
+}
+
 /// Writes an answer.
 pub fn describe_answer(answer: &Answer) -> String {
-    let paid = |payment: &Payment| format!("{} {} {} {} {}", payment.money, payment.steel, payment.titanium, payment.heat, payment.plants);
+    // The amounts after these words, without the zeros at the end
+    let paid = |words: String, payment: &Payment| {
+        let count = payment.0.iter().rposition(|&amount| amount > 0).map_or(0, |last| last + 1);
+        payment.0[..count].iter().fold(words, |words, amount| format!("{words} {amount}"))
+    };
     match answer {
         Answer::Start { corporation, cards } => format!("start {} {}", corporation.0, ids(cards.iter())),
         Answer::Greenery(space) => format!("greenery {space}"),
         Answer::Heat => "heat".into(),
         Answer::Action(card) => format!("action {}", card.0),
-        Answer::Play(card, payment) => format!("play {} {}", card.0, paid(payment)),
+        Answer::Play(card, payment) => paid(format!("play {}", card.0), payment),
         Answer::Milestone(which) => format!("claim {which}"),
         Answer::Award(which) => format!("award {which}"),
-        Answer::Project(which, payment) => format!("project {which} {}", paid(payment)),
+        Answer::Project(which, payment) => paid(format!("project {which}"), payment),
         Answer::Trade(fee, tile) => format!("trade {fee} {tile}"),
         Answer::Sell(cards) => format!("sell {}", ids(cards.iter())),
         Answer::EndTurn => "end".into(),
@@ -355,8 +395,10 @@ pub fn describe_answer(answer: &Answer) -> String {
         Answer::Colony(tile) => format!("colony {tile}"),
         Answer::Amount(amount) => format!("amount {amount}"),
         Answer::Player(player) => format!("player {player}"),
-        Answer::Pay(payment) => format!("pay {}", paid(payment)),
+        Answer::Pay(payment) => paid("pay".into(), payment),
         Answer::Option(which, detail) => format!("option {which} {detail}"),
+        Answer::PaidOption(which, payment) => paid(format!("payoption {which}"), payment),
+        Answer::Units(units) => format!("units {}", join(units, " ")),
         Answer::NoGreenery => "nogreenery".into(),
     }
 }
@@ -368,7 +410,17 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
     let at = |i: usize| n.get(i).copied();
     let small = |i: usize| at(i).map(|number| number as u8);
     let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card)).collect::<CardSet>();
-    let payment = |from: usize| Some(Payment { money: at(from)?, steel: at(from + 1)?, titanium: at(from + 2)?, heat: at(from + 3)?, plants: at(from + 4)? });
+    let payment = |from: usize| {
+        let mut payment = Payment::default();
+        for (source, &amount) in n.get(from..)?.iter().enumerate() {
+            match payment.0.get_mut(source) {
+                Some(place) => *place = amount,
+                None if amount == 0 => {}
+                None => return None,
+            }
+        }
+        Some(payment)
+    };
     Some(match kind {
         "start" => Answer::Start { corporation: Card(at(0)?), cards: cards(1) },
         "greenery" => Answer::Greenery(small(0)?),
@@ -389,7 +441,9 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         "amount" => Answer::Amount(at(0)?),
         "player" => Answer::Player(small(0)?),
         "pay" => Answer::Pay(payment(0)?),
+        "payoption" => Answer::PaidOption(small(0)?, payment(1)?),
         "option" => Answer::Option(small(0)?, at(1)?),
+        "units" => Answer::Units(std::array::from_fn(|unit| small(unit).unwrap_or(0))),
         "nogreenery" => Answer::NoGreenery,
         _ => return None,
     })

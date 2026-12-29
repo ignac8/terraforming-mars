@@ -6,8 +6,8 @@
 use super::seat::{Seat, both, drawn_for, drawn_in, is_draft, minus, owners};
 use crate::cards::is_written;
 use crate::colonies::{FLEETS, TILES, Tiles};
-use crate::data::card::MARS_UNIVERSITY;
-use crate::data::{BOARDS, COLONIES, PROJECTS, ROWS};
+use crate::data::card::{MARS_UNIVERSITY, PUBLIC_PLANS};
+use crate::data::{BOARDS, COLONIES, ROWS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rng::Rng;
@@ -57,6 +57,7 @@ impl Sight {
         (g.milestones, g.milestones_count, g.awards, g.awards_count) = (real.milestones, real.milestones_count, real.awards, real.awards_count);
         (g.tiles, g.oceans, g.cities, g.greeneries) = (real.tiles, real.oceans, real.cities, real.greeneries);
         (g.owned, g.tile, g.tile_card, g.off_mars) = (real.owned, real.tile, real.tile_card, real.off_mars);
+        (g.plants_removed, g.nomads, g.cathedrals) = (real.plants_removed, real.nomads, real.cathedrals);
         (g.players, g.waiting, g.cont) = (real.players, real.waiting, real.cont);
         (g.offered, g.barred, g.colonies) = (real.offered, real.barred, real.colonies);
         if !real.setup.tournament {
@@ -64,13 +65,15 @@ impl Sight {
                 g.offered[real.offered_to(other)].fill(Card::NONE);
             }
         }
-        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn] {
             real.cards(zone, p).for_each(|card| g.put(zone, p, card));
         }
         for owner in real.seats() {
-            for card in real.cards(Zone::Table, owner) {
-                g.put(Zone::Table, owner, card);
-                g.on_card[card.0 as usize] = real.on_card[card.0 as usize];
+            for zone in [Zone::Table, Zone::Hosted] {
+                for card in real.cards(zone, owner) {
+                    g.put(zone, owner, card);
+                    g.on_card[card.0 as usize] = real.on_card[card.0 as usize];
+                }
             }
         }
         let there: CardSet = real.discard_pile().iter().copied().collect();
@@ -79,7 +82,7 @@ impl Sight {
         let mut hidden = minus(there, seat.discarded);
         real.draw_pile().iter().for_each(|&card| hidden.add(card));
         for other in real.others(p) {
-            for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+            for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn] {
                 real.cards(zone, other).for_each(|card| hidden.add(card));
             }
         }
@@ -158,7 +161,7 @@ impl Sight {
         let mut g = self.open;
         g.rng = Rng::Mulberry(rng.word());
 
-        let mut places: Vec<Place> = Vec::with_capacity(PROJECTS);
+        let mut places: Vec<Place> = Vec::with_capacity(DECK);
         for other in g.others(p) {
             for (zone, counts) in [(Zone::Hand, &self.hands), (Zone::Drafted, &self.drafted), (Zone::Pack, &self.packs)] {
                 places.extend((0..counts[other]).map(|_| Place::Held(zone, other)));
@@ -272,6 +275,7 @@ impl Sight {
         sure((2..=PLAYERS).contains(&players), "the number of players")?;
         sure(p < players, "the seat")?;
         sure((g.setup.board as usize) < BOARDS.len() && (g.setup.rebalance as usize) < ROWS.len(), "the board or the changed cards")?;
+        sure((g.setup.expansions as usize) < SETS, "the expansions")?;
         sure(g.setup.has_enough_corporations(), "the number of corporations")?;
         let seats = [g.setup.first, g.first, g.active, g.placer.unwrap_or(0)];
         sure(seats.iter().chain(&g.waiting_placers).all(|&seat| (seat as usize) < players), "a seat")?;
@@ -288,12 +292,18 @@ impl Sight {
         // The board
         let all: Spaces = (1 << SPACES) - 1;
         let spaces = g.owned.iter().fold(g.tiles, |sum, owned| sum | owned);
-        sure(spaces & !all == 0 && (g.oceans | g.cities | g.greeneries) & !g.tiles == 0, "a space")?;
+        sure(
+            (spaces | g.nomads | g.cathedrals.0) & !all == 0
+                && g.cathedrals.1 >> OFF_MARS_CITIES == 0
+                && g.nomads.count_ones() <= 1
+                && (g.oceans | g.cities | g.greeneries) & !g.tiles == 0,
+            "a space",
+        )?;
         for i in 0..SPACES {
             let kind = g.tile[i];
             sure((g.tiles >> i & 1 == 1) == (kind != tile::NONE) && (kind == tile::NONE || kind < 64), "a tile")?;
             let card = g.tile_card[i];
-            sure(card == Card::NONE || (card.0 as usize) < ROWS[0].len(), "the card of a tile")?;
+            sure(card == Card::NONE || (card.0 as usize) < NUMBERS, "the card of a tile")?;
         }
         sure(g.off_mars.iter().flatten().all(|&owner| (owner as usize) < players), "a city off Mars")?;
         let there = g.goals();
@@ -302,18 +312,18 @@ impl Sight {
         }
 
         // Cards: each at most once
-        let is_corporation = |card: Card| (PROJECTS..ROWS[0].len()).contains(&(card.0 as usize)) && is_written(card);
+        let is_corporation = |card: Card| (card.0 as usize) < NUMBERS && card.is_corporation() && is_written(card);
         let mut seen = CardSet::EMPTY;
         let mut once = |card: Card| {
-            let right = (card.0 as usize) < PROJECTS && !seen.has(card);
+            let right = card.is_project() && !seen.has(card);
             if right {
                 seen.add(card);
             }
             right
         };
         for seat in 0..PLAYERS {
-            for zone in [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack] {
-                sure(zone == Zone::Table || seat == p || g.len(zone, seat) == 0, "a hidden card is there")?;
+            for zone in [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack, Zone::Hosted, Zone::Drawn] {
+                sure(matches!(zone, Zone::Table | Zone::Hosted) || seat == p || g.len(zone, seat) == 0, "a hidden card is there")?;
                 sure(seat < players || g.len(zone, seat) == 0, "cards of nobody")?;
                 let mut count = 0;
                 for card in g.cards(zone, seat) {
@@ -323,7 +333,7 @@ impl Sight {
                 sure(count == g.len(zone, seat), "the number of cards")?;
             }
         }
-        sure(g.deck_start == 0 && g.deck_end == 0 && g.discards_count as usize <= CARDS, "the deck")?;
+        sure(g.deck_start == 0 && g.deck_end == 0 && g.discards_count as usize <= DECK, "the deck")?;
         sure(g.discard_pile().iter().all(|&card| once(card)), "a discarded card")?;
         let own_drawn = |reaction: &mut Reaction| drawn_in(reaction).map_or(CardSet::EMPTY, |drawn| drawn.iter().filter(|&card| card != Card::NONE).collect());
         let mut own = CardSet::EMPTY;
@@ -349,12 +359,12 @@ impl Sight {
             sure(player.production[MONEY] >= -5 && player.production[1..].iter().all(|&count| count >= 0), "a production")?;
             sure(player.production.iter().all(|&count| count <= 1000) && (0..=1000).contains(&player.rating), "a production or a rating")?;
             sure((1..=8).contains(&player.greenery_cost) && (1..=10).contains(&player.steel_value) && (1..=10).contains(&player.titanium_value), "a price")?;
-            sure(player.actions <= 200 && player.events as usize <= PROJECTS && player.tags.iter().all(|&count| count < 200), "actions or tags")?;
+            sure(player.actions <= 200 && player.events as usize <= DECK && player.tags.iter().all(|&count| count < 200), "actions or tags")?;
             let corporation = player.corporation;
-            sure(corporation == Card::NONE || (corporation.0 as usize) < ROWS[0].len(), "a corporation")?;
+            sure(corporation == Card::NONE || (corporation.0 as usize) < NUMBERS, "a corporation")?;
             let on_table: CardSet = g.table(seat).collect();
             sure(player.played == on_table, "the played cards of a player")?;
-            sure(player.last_played == Card::NONE || (player.last_played.0 as usize) < ROWS[0].len(), "the last card")?;
+            sure(player.last_played == Card::NONE || (player.last_played.0 as usize) < NUMBERS, "the last card")?;
             let before_start = g.generation == 1 && (g.waiting[p] == Waiting::Start || g.phase == Phase::InitialDrafting);
             sure(if before_start { corporation == Card::NONE } else { is_corporation(corporation) }, "a corporation")?;
             sure(player.picked == Card::NONE || is_corporation(player.picked), "a corporation")?;
@@ -423,7 +433,7 @@ impl Sight {
 
 /// Whether a question offers all cards of the player's hand.
 pub(crate) fn is_about_the_hand(reaction: &Reaction) -> bool {
-    matches!(reaction, Reaction::DiscardCards | Reaction::Go(Step { card: MARS_UNIVERSITY, .. }))
+    matches!(reaction, Reaction::DiscardCards | Reaction::Go(Step { card: MARS_UNIVERSITY | PUBLIC_PLANS, .. }))
 }
 
 /// The cards of a question that are only a number here.

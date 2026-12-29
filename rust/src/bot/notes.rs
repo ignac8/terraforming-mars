@@ -17,8 +17,7 @@ use crate::state::*;
 /// Half generations that prices are kept for. A game never has this many left: `Mind` checks the number for its length.
 pub const TIMES: usize = 40;
 /// All cards of one player: every project card and a corporation.
-const MOST_CARDS: usize = crate::data::PROJECTS + 1;
-const CARD_NUMBERS: usize = crate::data::ROWS[0].len();
+const MOST_CARDS: usize = DECK + 1;
 
 /// Cards in order.
 #[derive(Clone)]
@@ -49,17 +48,17 @@ impl List {
 /// Worths of cards at some time, found by the card.
 pub struct Kept {
     /// The place of the last entry of each card, from 1, or 0.
-    last: [Cell<u16>; CARD_NUMBERS],
+    last: [Cell<u16>; NUMBERS],
     entries: RefCell<Vec<(u8, u16, f64)>>,
 }
 
 impl Kept {
     fn new() -> Kept {
-        Kept { last: [const { Cell::new(0) }; CARD_NUMBERS], entries: RefCell::default() }
+        Kept { last: [const { Cell::new(0) }; NUMBERS], entries: RefCell::default() }
     }
 
     fn clear(&mut self) {
-        self.last = [const { Cell::new(0) }; CARD_NUMBERS];
+        self.last = [const { Cell::new(0) }; NUMBERS];
         self.entries.get_mut().clear();
     }
 
@@ -110,7 +109,7 @@ struct Table {
 impl Table {
     fn new(g: &Game, p: P) -> Table {
         let mut players = g.players;
-        let counts_money = g.goals().awards.contains(&Award::Collector);
+        let counts_money = ALL_MAPS && g.goals().awards.contains(&Award::Collector);
         for (seat, player) in players.iter_mut().enumerate() {
             player.to_draft = false;
             if seat != p {

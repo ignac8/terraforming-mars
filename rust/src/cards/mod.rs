@@ -12,6 +12,7 @@ use crate::state::*;
 
 mod actions;
 mod attacks;
+pub(crate) mod promo;
 mod tags;
 mod tiles;
 mod various;
@@ -46,6 +47,8 @@ pub struct Code {
     pub on_card_played_by_any: Option<fn(&mut Game, P, Card, Card, P) -> Asks>,
     /// `onTilePlaced`: the second player has placed the tile that is now on the space.
     pub on_tile_placed: Option<fn(&mut Game, P, Card, P, u8) -> Done>,
+    /// `onResourceAdded`: the owner of the card, a card of theirs that has got resources, and how many.
+    pub on_resource_added: Option<fn(&mut Game, P, Card, u8) -> Done>,
     /// `onProductionGain`: the production of this resource was changed by so much. Also called with 0 and less.
     pub on_production: Option<fn(&mut Game, P, Card, usize, i16) -> Done>,
     /// `onStandardProject`.
@@ -72,6 +75,7 @@ impl Code {
         on_card_played: None,
         on_card_played_by_any: None,
         on_tile_placed: None,
+        on_resource_added: None,
         on_production: None,
         on_standard_project: None,
         standard_project_discount: None,
@@ -88,6 +92,7 @@ pub(crate) struct Listeners {
     pub card_played: CardSet,
     pub card_played_by_any: CardSet,
     pub tile_placed: CardSet,
+    pub resource_added: CardSet,
     pub production: CardSet,
     pub standard_project: CardSet,
     pub standard_project_discount: CardSet,
@@ -142,7 +147,7 @@ impl std::ops::Index<Sort> for Sorts {
 
 static SORTS: LazyLock<[Sorts; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
-        let all = |sort: Sort| (0..ROWS[0].len()).filter(|&i| sort.has(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u16)).collect();
+        let all = |sort: Sort| (0..NUMBERS).filter(|&i| sort.has(&DEFS[ROWS[level][i] as usize])).map(|i| Card(i as u16)).collect();
         Sorts(Sort::ALL.map(all))
     })
 });
@@ -152,15 +157,18 @@ pub(crate) fn sorts(rebalance: u8) -> &'static Sorts {
 }
 
 struct Tables {
-    codes: [Code; ROWS[0].len()],
+    codes: [Code; NUMBERS],
     written: CardSet,
     listeners: Listeners,
 }
 
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
-    let mut codes = [Code::NONE; ROWS[0].len()];
+    let mut codes = [Code::NONE; NUMBERS];
     let mut written = CardSet::EMPTY;
-    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS].concat() {
+    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS].into_iter().chain(promo::CARDS).flatten().copied() {
+        if card.0 as usize >= NUMBERS {
+            continue;
+        }
         assert!(!written.has(card), "{} is written twice", DEFS[card.0 as usize].name);
         written.add(card);
         codes[card.0 as usize] = code;
@@ -173,6 +181,7 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
         card_played: all(&|code, _| code.on_card_played.is_some()),
         card_played_by_any: all(&|code, _| code.on_card_played_by_any.is_some()),
         tile_placed: all(&|code, _| code.on_tile_placed.is_some()),
+        resource_added: all(&|code, _| code.on_resource_added.is_some()),
         production: all(&|code, _| code.on_production.is_some()),
         standard_project: all(&|code, _| code.on_standard_project.is_some()),
         standard_project_discount: all(&|code, _| code.standard_project_discount.is_some()),

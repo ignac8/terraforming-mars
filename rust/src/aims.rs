@@ -54,6 +54,9 @@ pub(crate) trait Counts {
 
     /// What the milestone counts: with `Milestone::needs` it is reached, but for Briber and Merchant.
     fn milestone(&self, milestone: Milestone) -> i16 {
+        if !ALL_MAPS && !milestone.is_usual() {
+            return 0;
+        }
         let (g, p) = (self.game(), self.seat());
         let me = &g.players[p];
         let with_wild = |tag: usize| self.tag(tag) + self.tag(tag::WILD);
@@ -63,7 +66,9 @@ pub(crate) trait Counts {
             Milestone::Gardener => count(self.greeneries()),
             Milestone::Builder | Milestone::Builder7 => with_wild(tag::BUILDING),
             Milestone::Planner => g.len(Zone::Hand, p) as i16,
-            Milestone::Diversifier => ((0..tag::WILD).filter(|&tag| self.tag(tag) > 0).count() as i16 + self.tag(tag::WILD)).min(TAGS_IN_GAME),
+            Milestone::Diversifier => {
+                ((0..tag::WILD).filter(|&tag| self.tag(tag) > 0).count() as i16 + self.tag(tag::WILD)).min(TAGS_IN_GAME[g.setup.expansions as usize])
+            }
             Milestone::Tactician | Milestone::Tactician4 => self.cards(Sort::Demanding),
             Milestone::PolarExplorer => count(self.tiles() & g.board().bottom),
             Milestone::Energizer => self.production(ENERGY),
@@ -112,6 +117,9 @@ pub(crate) trait Counts {
     }
 
     fn award(&self, award: Award) -> i16 {
+        if !ALL_MAPS && !award.is_usual() {
+            return 0;
+        }
         let (g, p) = (self.game(), self.seat());
         let me = &g.players[p];
         let last = g.phase == Phase::End || g.phase == Phase::Production && g.is_terraformed();
@@ -175,7 +183,7 @@ impl Counts for Now<'_> {
         self.g.players[self.p].tags[tag] as i16
     }
     fn events(&self) -> i16 {
-        self.g.players[self.p].events as i16
+        self.g.events(self.p)
     }
     fn cards(&self, sort: Sort) -> i16 {
         self.g.count_played(self.p, &self.g.sorts()[sort])
@@ -232,8 +240,8 @@ impl Game {
     /// Whether the player has what the milestone asks for.
     pub fn reaches(&self, p: P, milestone: Milestone) -> bool {
         match milestone {
-            Milestone::Briber => self.can_pay(p, self.claim_cost(p, milestone)),
-            Milestone::Merchant => self.can_afford(p, &Budget { cost: self.milestone_cost(p), reserved: [MERCHANT; 6], ..Budget::default() }),
+            Milestone::Briber if ALL_MAPS => self.can_pay(p, self.claim_cost(p, milestone)),
+            Milestone::Merchant if ALL_MAPS => self.can_afford(p, &Budget { cost: self.milestone_cost(p), reserved: [MERCHANT; 6], ..Budget::default() }),
             _ => Now { g: self, p }.milestone(milestone) >= milestone.needs(),
         }
     }
@@ -244,13 +252,14 @@ impl Game {
 
     /// What the player pays for this milestone.
     pub fn claim_cost(&self, p: P, milestone: Milestone) -> i16 {
-        self.milestone_cost(p) + if milestone == Milestone::Briber { BRIBE } else { 0 }
+        self.milestone_cost(p) + if ALL_MAPS && milestone == Milestone::Briber { BRIBE } else { 0 }
     }
 
     /// What a question about a payment asks for.
     pub fn bill(&self, q: &Question) -> Budget {
-        let keeps = matches!(q.reaction, Reaction::Pay(Then::Milestone(place)) if self.goals().milestones[place as usize] == Milestone::Merchant);
-        Budget { cost: q.most as i16, steel: q.steel, titanium: q.titanium, reserved: [if keeps { MERCHANT } else { 0 }; 6] }
+        let keeps = ALL_MAPS && matches!(q.reaction, Reaction::Pay(Then::Milestone(place)) if self.goals().milestones[place as usize] == Milestone::Merchant);
+        let with = source::metals(q.steel, q.titanium);
+        Budget { cost: q.most as i16, with, reserved: [if keeps { MERCHANT } else { 0 }; 6] }
     }
 
     /// Tiles that are no oceans, greeneries or plain cities.

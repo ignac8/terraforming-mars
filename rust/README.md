@@ -42,10 +42,17 @@ A difference names the game, the answer and the first part of the state that isn
 
 ## New cards and expansions
 
-A new project card or corporation of the base game, Corporate Era or the tournament rules changes the numbers of the cards and needs lines in
+Cards of games without expansions have the first numbers, those of each expansion come after them, in `NUMBERED` of `ts/cards.ts`. So a new expansion
+goes to the end and changes no other number. The order of the decks is another one: `data::PROJECTS` and `data::CORPORATIONS` have it.
+A new project card or corporation of the base game, Corporate Era or the tournament rules does move all numbers behind it. A new card needs lines in
 `src/bot/learned.rs`, where the compiler asks for them: M€ that the card is worth beyond what its effects say, and how much more to pick it in a
 draft, once for games of 2 and once for larger ones. Zeros are a fair start. Bots can't play with other expansions, and the form for a new game
 doesn't offer them there.
+
+The rules of the project cards and corporations of the promo cards are here too, but not the preludes, nor cards that need another expansion. Bots
+haven't learned these cards: they answer their questions in a simple way (`src/bot/promo.rs`), see no worth in most of their actions, and have zeros
+in `learned.rs`. So the form doesn't offer bots with promo cards yet. `npm run bot:prove '{"first": 0, "last": 60, "promo": 1, "only": "promo"}'`
+proves them. What only promo cards need in a state is left out of the words for other games.
 
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
@@ -57,6 +64,14 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 - Options come in the order of the game.
 - If the game makes a mistake, make the same one here and say so in a comment.
 
+## Payments
+
+A payment is one list of amounts, by `source` in `src/def.rs` and `SOURCES` in `src/server/bot/BotWords.ts`: M€, steel, titanium, heat, plants, and
+then resources on cards. In words the zeros at the end are left out.
+
+- A new card that pays goes to the end of both lists, in `ON_CARDS` with how many M€ one of its resources pays.
+- `Game::budget` and `Game::project_budget` say what it can pay for, with a bit in `Budget::with`.
+
 ## Maps, milestones and awards
 
 The rules know the official maps but Amazonis Planitia, which has more spaces than fit here, and all milestones and awards of these maps, together with
@@ -64,6 +79,8 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 `src/common/game/validateNewGameConfig.ts`.
 
 - A new map goes into `BOARDS` in `ts/cards.ts` and `ts/record.ts`. `ts/cards.ts` stops at a bonus that the rules don't know.
+- `ALL_MAPS` in `src/def.rs` says whether a program plays on more than Tharsis, Hellas and Elysium with their own goals. What only the others need asks
+  it first, so that a program without them is as fast as before.
 - A new option of a game is a word in `BotWords.rules` on the server and in `Named::setup` in `src/words.rs`. The bot refuses a word that it doesn't know.
 - A new milestone or award needs a name in `src/def.rs` and lines in `src/aims.rs` and `src/bot/touch.rs`, where the compiler asks for them.
 - `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals.
@@ -91,11 +108,12 @@ npm run bot:prove '{"first": 0, "last": 60, "colonies": true}'
 
 | | |
 | --- | --- |
+| `src/sizes.rs` | how much room a game has, and whether the program has room for expansions |
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/aims.rs` | what milestones and awards count, for the rules and for the bot |
 | `src/colonies.rs` | colony tiles, trade fleets and trades |
-| `src/cards` | effects of cards that are code |
+| `src/cards` | effects of cards that are code, those of the promo cards in `src/cards/promo` |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
 | `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |
 | `src/bot/touch.rs` | what a card changes and what milestones, awards and paying cards look at, so that a worth that can't change isn't worked out again. A new one of these needs its line there; `cargo test` stops where one is missing |
