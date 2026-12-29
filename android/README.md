@@ -59,15 +59,17 @@ APK
   environment the launcher sets: `HOST=127.0.0.1`, `LOCAL_FS_DB` (the
   JSON-files database), `NODE_ENV=production`, `SERVER_ID=offline` (fixed,
   so the admin button works; the server only listens on the phone's own
-  loopback), `ONLY_THIS_DEVICE=1` (seats need no passwords, so that the list
-  of saved games can open them), `GZIP_SAVES=1` and `LOG_BOT_TIMES=1` (one log
-  line for each thought of a computer player).
+  loopback), `ONLY_THIS_DEVICE=1` (no seat gets a password, and
+  `api/savedgames` lists the saved games to deal again), `GZIP_SAVES=1` and
+  `LOG_BOT_TIMES=1` (one log line for each thought of a computer player).
 - `vite.config.mts` defines `process.env.TM_BOTS_ONLY`, off by default. When
   it is `1`, the create-game page is `BotsCreateGameForm.vue` (one person,
   computer players with their levels, and only the boards, expansions and
   options that computer players can play, taken from
-  `validateNewGameConfig.ts`), and the start page hides links to other sites.
-  `build-apk.sh` always builds the client with the switch on.
+  `validateNewGameConfig.ts`, in the order and words of the website's form),
+  the settings of the last game are kept unless "Remember" is switched off,
+  and the start page hides links to other sites. `build-apk.sh` always builds
+  the client with the switch on.
 - The computer players are the server's own (`src/server/bot/`): their program
   is `assets/bot/bot.wasm` and they think in threads, one fewer than the
   phone's processors and at most 6, for up to 8 s a question. When Android
@@ -85,6 +87,25 @@ APK
   server depends on. It also gives `crypto` to the server as a global. The
   native database drivers (`pg`, `better-sqlite3`) are replaced by empty
   stubs; the app never uses them.
+
+## What the app leaves out
+
+Everything else of the website is there. Both offline apps should match this.
+
+| Where | Left out | Why |
+| --- | --- | --- |
+| Create game | Number of players, solo options (63 TR) | One person, against 1 to 4 computer players |
+| Create game | Expansions, fan-made ones and their options (World Government, Venus, Preludes, CEOs, Merger, negative Global Events, Colonies lists) | Computer players only know the base game with Corporate Era, which is always on, so "All" and "Corporate Era" are gone too |
+| Create game | Boards other than Tharsis, Hellas and Elysium; shuffled map tiles; random or chosen milestones and awards; custom corporation list; included cards; two corporations; fast mode; "Beginner?" | Computer players cannot play them |
+| Create game | Escape Velocity | Computer players do not play against the clock |
+| Create game | Player passwords, incognito, judge link, Require login | Only this device can reach the game |
+| Create game | Upload and download of settings | No files to exchange; the last settings are remembered |
+| Create game | Changelog and Discord links, the wiki's (i) links | Need the network |
+| Start page | How to Play, Board game, About us, Whats new?, Discord, source code | Need the network |
+| Help | The rulebooks tab | Holds only links to other sites |
+| Preferences, every page | "Report a bug" | Needs the network |
+| Game, end of game, replay, cards list | Words that link to other sites, `/proposal` or `/rulings` (a linked picture stays, without the link) | Need the network or the public server |
+| Game, end of game | The warning that old games are deleted | The phone keeps games until you delete them |
 
 ## Building
 

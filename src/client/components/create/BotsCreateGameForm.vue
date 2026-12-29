@@ -162,6 +162,7 @@
       :selected="bannedCards"
       @close="showBannedCards = false"
     />
+    <PreferencesIcon />
   </div>
 </template>
 
