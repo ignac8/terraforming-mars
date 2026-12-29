@@ -142,6 +142,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
       enabled: config.automa?.enabled === true,
       difficulty: Difficulty.NORMAL,
       corporation: false,
+      finalGreeneryNoCorpEffects: config.automa?.finalGreeneryNoCorpEffects === true,
     },
     bannedCards: config.bannedCards,
     boardName: boardName,

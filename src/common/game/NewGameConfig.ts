@@ -46,6 +46,8 @@ export type AutomaOptions = {
   difficulty: Difficulty;
   /** MarsBot plays a corporation (rulebook B). Older saves lack it. */
   corporation?: boolean;
+  /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. Older saves lack it. */
+  finalGreeneryNoCorpEffects?: boolean;
 };
 
 /**

@@ -142,9 +142,10 @@ export class MarsBot implements IMarsBot {
   /**
    * Places the bot's final greeneries, one for each track whose next space is a greenery.
    *
-   * The track moves onto that space and the corp's cube there triggers. Nothing chains from that space
-   * (BGG 3385156): the game has ended, so a cube's track advances and card draws do nothing, while its
-   * M€ and temperature step still count. With no legal space for the tile the track stays, and the bot
+   * The track moves onto that space and the corp's cube there triggers, unless
+   * `finalGreeneryNoCorpEffects` is on. Nothing chains from that space (BGG 3385156): the game has
+   * ended, so a cube's track advances and card draws do nothing, while its M€ and temperature step still
+   * count. With no legal space for the tile the track stays, and the bot
    * takes a Failed Action (rulebook A p.8, BGG 3404826).
    */
   public placeFinalGreeneries(): void {
@@ -164,7 +165,9 @@ export class MarsBot implements IMarsBot {
       this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
       track.advance();
       this.game.log('${0} places final greenery (${1} track)', (b) => b.player(this.player).string(name));
-      this.triggerTrackCube(trackIndex, track.position);
+      if (!this.game.gameOptions.automa.finalGreeneryNoCorpEffects) {
+        this.triggerTrackCube(trackIndex, track.position);
+      }
     }
   }
 

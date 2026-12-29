@@ -446,6 +446,19 @@ describe('ApiCreateGame', () => {
     expect(game.marsBotPlayer).is.undefined;
   });
 
+  for (const run of [
+    {sent: true, expected: true},
+    {sent: 'yes', expected: false},
+    {sent: undefined, expected: false},
+  ] as const) {
+    it('takes finalGreeneryNoCorpEffects only as a boolean, ' + JSON.stringify(run), async () => {
+      await postConfig({...newGameConfigForTest(), automa: {enabled: true, finalGreeneryNoCorpEffects: run.sent}});
+
+      const game = await createdGame();
+      expect(game.gameOptions.automa.finalGreeneryNoCorpEffects).eq(run.expected);
+    });
+  }
+
   it('rejects an empty board list', async () => {
     await postConfig({...newGameConfigForTest(), boards: []});
     expect(res.statusCode).eq(statusCode.badRequest);

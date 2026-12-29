@@ -90,6 +90,7 @@ describe('ApiGame', () => {
             'enabled': false,
             'difficulty': Difficulty.NORMAL,
             'corporation': false,
+            'finalGreeneryNoCorpEffects': false,
           },
           'ceosDraftVariant': false,
           'politicalAgendasExtension': 'Standard',
