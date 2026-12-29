@@ -40,8 +40,12 @@ class FakeBot {
   public next: (() => Promise<string>) | undefined;
   public onStop = () => {};
 
-  /** `choice`: what it wants to do. `again`: the better one of the two when they are measured again, and by how much. */
-  constructor(private readonly quick: RustBot, private readonly choice: 'played' | 'pass', private readonly again: {first: 'played' | 'pass', ahead: number, error: number}) {}
+  /**
+   * `choice`: what it wants to do. `again`: the better one of the two when they are measured again, and by how much.
+   * `games`: on how many games, if it ends early. `inFull`: the lead that is left when it doesn't.
+   */
+  constructor(private readonly quick: RustBot, private readonly choice: 'played' | 'pass',
+    private readonly again: {first: 'played' | 'pass', ahead: number, error: number, games?: number, inFull?: number}) {}
 
   public answer(question: Question): Promise<string> {
     if (question.text.startsWith('plan work=0')) {
@@ -59,9 +63,11 @@ class FakeBot {
 
   private thought(text: string): string {
     const played = (/ given=(\S+)\n/.exec(text)?.[1] ?? '').replaceAll(':', ' ');
-    const {first, ahead, error} = text.includes(' ideas=0 ') ? this.again : {first: this.choice, ahead: 0.2, error: 0.01};
+    const {first, ahead, error, games = 200, inFull} = text.includes(' ideas=0 ') ? this.again : {first: this.choice, ahead: 0.2, error: 0.01};
     const moves = first === 'played' ? [played, 'pass'] : ['pass', played];
-    return [moves[0], '', 'thought sure 40 2', `move 0.6 90 1.4 20 0 0 ${moves[0]}`, `move ${0.6 - ahead} 80 1.6 20 ${ahead} ${error} ${moves[1]}`].join('\n');
+    const isInFull = inFull !== undefined && text.includes(' drop=100 ');
+    const [lead, count] = isInFull ? [inFull, 900] : [ahead, games];
+    return [moves[0], '', 'thought sure 40 2', `move 0.6 90 1.4 ${count} 0 0 ${moves[0]}`, `move ${0.6 - lead} 80 1.6 ${count} ${lead} ${error} ${moves[1]}`].join('\n');
   }
 }
 
@@ -230,6 +236,69 @@ describe('MoveAnalyzer', () => {
       expect([verdict, played, bot.thoughts.length, MoveGrader.grade(reply.analyses[0])]).deep.eq(run.expected);
       expect(thought.moves[1 - played].kind).eq('pass');
       expect(thought.moves[played].kind).not.eq('pass');
+    });
+  }
+
+  for (const run of [
+    {what: 'stays', inFull: 0.05, expected: ['better', 'mistake', 3]},
+    {what: 'is gone', inFull: 0.004, expected: ['equal', 'good', 3]},
+  ]) {
+    it('measures a lead from few games again in full, where it ' + run.what, async () => {
+      const bot = new FakeBot(quick, 'pass', {first: 'pass', ahead: 0.05, error: 0.01, games: 8, inFull: run.inFull});
+      const reply = await analyse(newAnalyzer(bot));
+      if (reply.status !== 'done') {
+        throw new Error(reply.status);
+      }
+      expect([reply.analyses[0].verdict, MoveGrader.grade(reply.analyses[0]), bot.thoughts.length]).deep.eq(run.expected);
+    });
+  }
+
+  /** A stored result for `one`, which says that the other move was far better than the one that was played. */
+  async function keepBetter(one: Asked, other: BotMove, games = 400) {
+    await db.saveMoveAnalysis({gameId: game.id, saveId: one.saveId, color: one.player.color, analyses: [{
+      verdict: 'better', played: 1, thought: {ended: 'sure', games, tried: 5, moves: [
+        {...other, odds: [63, 90, 1.4, games, 0, 0]}, {kind: 'end', odds: [50, 87, 1.6, games, 13, 0.8]},
+      ]},
+    }]});
+  }
+
+  async function read(one: Asked): Promise<MoveAnalysis> {
+    const reply = await newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)).ask(game, {saveId: one.saveId, color: one.player.color}, 'p-asker');
+    if (reply.status !== 'done') {
+      throw new Error(reply.status);
+    }
+    return reply.analyses[0];
+  }
+
+  it('does not count a stored lead from few games', async () => {
+    await keepBetter(action, {kind: 'heat'}, 8);
+    expect(await read(action)).deep.include({verdict: 'equal'});
+  });
+
+  /** A turn with a card that the player of `action` took after it: in the same generation, or in a later one. */
+  function cardPlayedAfter(isSameGeneration: boolean): [Asked, BotMove] {
+    for (const one of asked.filter(({title}) => title === 'Take your first action')) {
+      const later = asked.find((other) => other.player === one.player && other.saveId > one.saveId && other.answer.startsWith('play ') &&
+        (save(other.saveId).generation === save(one.saveId).generation) === isSameGeneration);
+      const turn: BotMove = {kind: 'play', cards: [cards[Number(later?.answer.split(' ')[1])] as CardName]};
+      if (later !== undefined) {
+        return [one, turn];
+      }
+    }
+    throw new Error('nobody played a card afterwards');
+  }
+
+  for (const run of [
+    {when: 'in the same generation', isSameGeneration: true, expected: 'inaccuracy'},
+    {when: 'in a later generation', isSameGeneration: false, expected: 'blunder'},
+  ]) {
+    it('marks a move by whether the better one was made afterwards, here ' + run.when, async () => {
+      const [one, turn] = cardPlayedAfter(run.isSameGeneration);
+      await keepBetter(one, turn);
+      expect(MoveGrader.grade(await read(one))).eq(run.expected);
+      const {known} = await newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)).open(game);
+      const reply = known?.find(({color}) => color === one.player.color)?.reply;
+      expect(reply).has.nested.property('summary.marked[0].grade', run.expected);
     });
   }
 
@@ -463,6 +532,13 @@ describe('MoveAnalyzer', () => {
       expect(differences.map(({saveId, clearest, more}) => [saveId, clearest, more])).deep.eq([[6, 0, 0], [7, 0, 0], [2, 1, 1], [5, 0, 0], [4, 0, 0]]);
       expect(grades).deep.eq({beats: 0, best: 0, good: 2, inaccuracy: 0, mistake: 4, blunder: 2});
       expect(marked.find(({saveId}) => saveId === 2)).deep.eq({saveId: 2, grade: 'mistake'});
+    });
+
+    it('does not list a move that only came in another order', () => {
+      const wholeGame = new WholeGame(game, 'red', new Map([[1, 4], [2, 4]]));
+      wholeGame.add(1, [{...measured('better', {kind: 'heat'}, 20), later: true}]);
+      wholeGame.add(2, [measured('better', {kind: 'pass'}, 5)]);
+      expect(wholeGame.summary().differences.map(({saveId}) => saveId)).deep.eq([2]);
     });
 
     it('knows the generation of each move', async () => {

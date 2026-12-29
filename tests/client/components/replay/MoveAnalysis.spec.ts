@@ -112,6 +112,22 @@ describe('MoveAnalysis', () => {
     });
   }
 
+  it('says that only the order differs where the other move was made later', async () => {
+    replies = [{status: 'done', analyses: [{...better, later: true}]}];
+    const wrapper = mountAnalysis();
+    await press(wrapper);
+    expect(wrapper.find('.move-grade').text()).eq('− Inaccuracy');
+    expect(wrapper.text()).includes('so only the order differs');
+  });
+
+  it('tells no lead from few games', async () => {
+    const few: BotThought = {...thought, moves: [thought.moves[0], {kind: 'pass', odds: [45, 69, 1.71, 8, 5, 1]}]};
+    replies = [{status: 'done', analyses: [{verdict: 'equal', played: 1, thought: few}]}];
+    const wrapper = mountAnalysis();
+    await press(wrapper);
+    expect(wrapper.text()).includes('Chance to win').and.does.not.include('percentage points');
+  });
+
   it('tells no chance to win where nobody has measured how far it is off', async () => {
     replies = [{status: 'done', analyses: [better]}, {status: 'done', analyses: [better]}];
     const [two, three] = [mountAnalysis(), mountAnalysis(['red', 'blue', 'green'])];

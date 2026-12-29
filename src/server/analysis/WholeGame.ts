@@ -81,8 +81,8 @@ export class WholeGame {
    *
    * It counts what is left of it with bad luck. Otherwise the least certain leads would come first.
    */
-  private static lead({verdict, thought}: MoveAnalysis): number {
+  private static lead({verdict, thought, later}: MoveAnalysis): number {
     const [, , , , ahead, error] = thought.moves[1]?.odds ?? [];
-    return verdict === 'better' && ahead !== undefined && error !== undefined ? Math.max(0, ahead - BAD_LUCK * error) : 0;
+    return verdict === 'better' && later === undefined && ahead !== undefined && error !== undefined ? Math.max(0, ahead - BAD_LUCK * error) : 0;
   }
 }

@@ -14,6 +14,8 @@ export type MoveAnalysis = {
   played: number,
   /** For `equal` and `better` it has only the two moves, measured on imagined games of their own. */
   thought: BotThought,
+  /** True when the move of the computer player was made later in the same generation, so that only the order differs. Set when it is read. */
+  later?: true,
 };
 
 /** Asks for the answers that the player of this color gave from the state of this save. */

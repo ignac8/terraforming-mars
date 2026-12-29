@@ -15,6 +15,7 @@
         </div>
         <p><GradeBadge :grade="MoveGrader.grade(analysis)" :value="words.value(analysis)" /></p>
         <p class="bot-thought-made">{{ words.verdict(analysis) }}</p>
+        <p v-if="analysis.later" v-i18n>The move of the computer player was made later in the same generation, so only the order differs. That counts as an inaccuracy at most.</p>
         <p v-if="words.difference(analysis.thought) !== undefined">{{ words.difference(analysis.thought) }}</p>
         <table v-if="analysis.thought.moves[0].odds !== undefined">
           <thead>
