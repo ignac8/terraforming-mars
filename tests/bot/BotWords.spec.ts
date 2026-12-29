@@ -20,6 +20,7 @@ describe('BotWords', () => {
     {boardName: BoardName.THARSIS, expansions: {tournament: true}, expected: ''},
     {boardName: BoardName.THARSIS, expansions: {promo: true}, expected: 'big\n'},
     {boardName: BoardName.THARSIS, expansions: {venus: true}, expected: 'big\n'},
+    {boardName: BoardName.THARSIS, expansions: {turmoil: true}, expected: 'big\n'},
     {boardName: BoardName.THARSIS, solarPhaseOption: true, expected: 'big\n'},
     {boardName: BoardName.UTOPIA_PLANITIA, expected: 'big\n'},
     {boardName: BoardName.AMAZONIS_PLANITIA, expected: 'big\n'},

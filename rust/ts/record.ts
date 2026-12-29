@@ -409,7 +409,7 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
     return `${isGovernment ? 'government ' : ''}or(${input.options.flatMap((option) => choicesOf(game, player, option)).join('|')})`;
   }
   if (isHeat(input)) {
-    return `heat ${[(input.title as any).data[0].value, ...(input.options as ReadonlyArray<any>).map(({max}) => max)].join(',')}`;
+    return `heat ${[(input.title as any).data[0].value, ...((input as AndOptions).options as ReadonlyArray<any>).map(({max}) => max)].join(',')}`;
   }
   // An action with one thing to do can ask for it all the same: Factorum. The Rust side words it as options with one entry.
   if (input instanceof SelectOption || input instanceof SelectResource || input instanceof SelectParty || input instanceof AndOptions) {
