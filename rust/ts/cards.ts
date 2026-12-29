@@ -42,7 +42,7 @@ import {newCard} from '@/server/createCard';
 import {ICard} from '@/server/cards/ICard';
 import {Space} from '@/server/boards/Space';
 import {getCandidates} from '@/server/ma/MilestoneAwardSelector';
-import {BotWords, OFF_MARS, PARAMETERS} from '@/server/bot/BotWords';
+import {BotWords, MODULES, OFF_MARS, PARAMETERS} from '@/server/bot/BotWords';
 import {getGlobalParameterTracks, GlobalParameterThreshold, GlobalParameterTrackBonus} from '@/server/boards/GlobalParameterTracks';
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event', 'venus'];
@@ -307,8 +307,6 @@ function definition(name: string): string {
   ]);
 }
 
-/** The expansions besides Corporate Era whose cards Rust knows, in the order of the bits of `module` in src/def.rs. */
-const MODULES = ['prelude', 'prelude2', 'promo', 'venus'] as const;
 const EVERY_MODULE = (1 << MODULES.length) - 1;
 const options = (tournament: boolean, boardName = BoardName.THARSIS, modules = 0): GameOptions => ({
   ...DEFAULT_GAME_OPTIONS, boardName, expansions: {
@@ -498,6 +496,13 @@ ${rows.map((name) => row(name, () => `    ${definition(name)},`, '')).join('\n')
 pub static ROWS: [[u16; ${names.length}]; 4] = [
 ${levels.map((level) => `    [${level.join(', ')}],`).join('\n')}
 ];
+
+/// The expansions with cards that are here, as bits of \`Setup::modules\`.
+pub mod module {
+${MODULES.map((name, i) => `    pub const ${name.replace(/(\d+)$/, '_$1').toUpperCase()}: u8 = ${1 << i};`).join('\n')}
+    /// The game's names for them, in the order of the bits.
+    pub const NAMES: [&str; ${MODULES.length}] = [${MODULES.map((name) => `"${name}"`).join(', ')}];
+}
 
 /// The modules that a game needs to have a card, and those that take it out again, as bits of \`module\`.
 pub static MODULES: [(u8, u8); ${names.length}] = [${modulesOfNames.map((both) => `(${both.join(', ')})`).join(', ')}];

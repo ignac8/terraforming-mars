@@ -11,6 +11,7 @@
 // `government`: the part of the games with World Government Terraforming, 0 if it isn't there. Changes from outside then often bring Mars near its end. Tournament games have none.
 // `venus`: the part of the games with Venus, 0 if it isn't there. They have any 5 milestones and awards, as with `goals`. Tournament games have none.
 // `promo`: the part of the games with promo cards, all of them or none if it is left out. `only`: "promo" stands for all these cards.
+// `program`: a file from build.sh to use instead of assets/bot/bot.wasm, as the one with `HAS_EXPANSIONS = false`, which plays without expansions.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `corporations`: at least five names of printed ones: all others are banned.
 // `keep`: a file for the recording of the last game that differs.
@@ -75,7 +76,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number, venus?: number, promo?: number, corporations?: string, keep?: string, pairs?: boolean, generations?: number};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number, venus?: number, promo?: number, corporations?: string, keep?: string, pairs?: boolean, generations?: number, program?: string};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -140,7 +141,7 @@ function stateOf(game: any): string {
     `rng=${words.map((word: number) => word.toString(16)).join(',')}`,
     `deck=${pile(game.projectDeck.drawPile)}`, `discards=${pile(game.projectDeck.discardPile)}`,
     ...game.gameOptions.expansions.prelude ? [`preludes=${pile(game.preludeDeck.drawPile)}/${pile(game.preludeDeck.discardPile)}`] : [],
-    ...game.gameOptions.expansions.tournament ? [] : [`corporations=${pile(game.corporationDeck.drawPile)}/${pile(game.corporationDeck.discardPile)}`],
+    ...!BotWords.drawsCorporations(game) ? [] : [`corporations=${pile(game.corporationDeck.drawPile)}/${pile(game.corporationDeck.discardPile)}`],
     `waiting=${game.deferredActions.length}`,
   ];
   const {promo} = game.gameOptions.expansions;
@@ -164,7 +165,10 @@ function stateOf(game: any): string {
     const noted = (card: any) => card.name === 'Head Start' ? card.data.actionsRemaining : flag(card.oncePerAction?.lastAction === game.getActionCount());
     add('stock', RESOURCES.map((unit) => player.stock[unit]).join(','));
     add('production', RESOURCES.map((unit) => player.production[unit]).join(','));
-    add('rating', `${player.terraformRating},${[player.hasIncreasedTerraformRatingThisGeneration, player.trThisGeneration > 0, player.preservationProgram].map(flag).join(',')}`);
+    add('rating', `${player.terraformRating},${flag(player.hasIncreasedTerraformRatingThisGeneration)}`);
+    if (BotWords.hasPreludes(game)) {
+      add('raised', `${flag(player.trThisGeneration > 0)},${flag(player.preservationProgram)}`);
+    }
     add('values', `${player.steelValue},${player.titaniumValue},${player.plantsNeededForGreenery},${flag(player.canUseHeatAsMegaCredits)}`);
     add('used', sorted([...player.actionsThisGeneration].map((name) => id(name as string))));
     add('tags', [...TAGS, ...game.gameOptions.expansions.venus ? ['venus' as const] : []].map((tag) => player.playedCards.tags[tag]).join(','));
@@ -186,7 +190,9 @@ function stateOf(game: any): string {
     const preludes = draftsPreludes(game) ? player.draftedCards : hasChosen ? player.preludeCardsInHand : player.dealtPreludeCards;
     add('drafted', drafted.map(idOf).join(','));
     add('pack', player.draftHand.map(idOf).join(','));
-    add('preludes', preludes.map(idOf).join(','));
+    if (game.gameOptions.expansions.prelude) {
+      add('preludes', preludes.map(idOf).join(','));
+    }
     add('points', player.getVictoryPoints().total);
   });
   return parts.join(' ');
@@ -1090,7 +1096,7 @@ function play(number: number) {
   write('end');
 }
 
-let bot = loadBot();
+let bot = loadBot(settings.program);
 const expected = bot.follow('');
 const seen = new Set<string>();
 const different: Array<string> = [];
@@ -1120,7 +1126,7 @@ for (const number of numbers) {
     if (settings.keep !== undefined) {
       writeFileSync(settings.keep, recording.join('\n'));
     }
-    bot = loadBot(); // One that has crashed is of no use
+    bot = loadBot(settings.program); // One that has crashed is of no use
     if (different.length === 10) {
       break;
     }

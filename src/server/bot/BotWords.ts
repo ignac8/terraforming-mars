@@ -47,8 +47,8 @@ export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, Spac
   SpaceName.LUNA_METROPOLIS, SpaceName.DAWN_CITY, SpaceName.STRATOPOLIS, SpaceName.MAXWELL_BASE];
 /** The number of the first of them. */
 const FIRST_OFF_MARS = 200;
-/** What the Rust bot knows besides the base game and Corporate Era, in the order of its bits. */
-const MODULES = ['prelude', 'prelude2', 'promo', 'venus'] as const;
+/** Whose cards the Rust bot knows besides those of the base game and Corporate Era. `npm run bot:cards` makes its bits from them, in this order. */
+export const MODULES = ['prelude', 'prelude2', 'promo', 'venus'] as const;
 /** Standard projects of expansions. The Rust bot has them behind all others, the game lists them by their prices. */
 const LATER_PROJECTS: ReadonlyArray<CardName> = [CardName.AIR_SCRAPPING_STANDARD_PROJECT];
 
@@ -216,7 +216,7 @@ export class BotWords {
   /** The state of the game as `player` sees it. */
   public state(player: IPlayer): string {
     const {game} = player;
-    const {players, board} = game;
+    const {players, board, gameOptions: {expansions}} = game;
     const deck = game.projectDeck.drawPile.length - this.hiddenForeign(player);
     const discards = (game.researchSnapshot?.discardPileSize ?? game.projectDeck.discardPile.length) + Math.min(0, deck);
     // What both piles are too small for is with the other players
@@ -251,9 +251,9 @@ export class BotWords {
       `awards=${game.fundedAwards.map((one) => `${game.awards.findIndex((award) => award.name === one.award.name)}:${seat(one.player)}`)}`,
       `deck=${Math.max(0, deck)}`,
       `discards=${Math.max(0, discards)}`,
-      ...game.gameOptions.expansions.prelude ? [`preludes=${game.preludeDeck.drawPile.length}`] : [],
-      ...game.gameOptions.expansions.tournament ? [] : [`corporations=${game.corporationDeck.drawPile.length}`],
-      ...!game.gameOptions.expansions.promo ? [] : [
+      ...expansions.prelude ? [`preludes=${game.preludeDeck.drawPile.length}`] : [],
+      ...BotWords.drawsCorporations(game) ? [`corporations=${game.corporationDeck.drawPile.length}`] : [],
+      ...!expansions.promo ? [] : [
         `removed=${flag(game.someoneHasRemovedOtherPlayersPlants)}`,
         `nomads=${game.nomadSpace === undefined ? '-' : BotWords.spaceNumber(game.nomadSpace)}`,
         `cathedrals=${game.stJosephCathedrals.map(BotWords.spaceNumber).sort((a, b) => a - b).join(',')}`,
@@ -261,6 +261,16 @@ export class BotWords {
       `tiles=${tiles.join(';')}`,
       ...players.flatMap((one, p) => this.seat(one, player, countHidden).map((field) => `${p}.${field}`)),
     ].join(' ');
+  }
+
+  /** Whether the game has cards of Prelude or Prelude 2. */
+  public static hasPreludes({gameOptions: {expansions}}: IGame): boolean {
+    return expansions.prelude || expansions.prelude2;
+  }
+
+  /** Whether corporations can still be drawn later in the game. Only Merger does that. */
+  public static drawsCorporations({gameOptions: {expansions}}: IGame): boolean {
+    return expansions.prelude && expansions.promo && !expansions.tournament;
   }
 
   /** Whether `one` still has to answer something, for all that `viewer` can know. */
@@ -297,7 +307,8 @@ export class BotWords {
     return [
       `stock=${units((unit) => unit === Resource.MEGACREDITS && before !== undefined ? before.megacredits : one.stock[unit])}`,
       `production=${units((unit) => one.production[unit])}`,
-      `rating=${one.terraformRating},${[one.hasIncreasedTerraformRatingThisGeneration, one.trThisGeneration > 0, one.preservationProgram].map(flag).join(',')}`,
+      `rating=${one.terraformRating},${flag(one.hasIncreasedTerraformRatingThisGeneration)}`,
+      ...BotWords.hasPreludes(game) ? [`raised=${flag(one.trThisGeneration > 0)},${flag(one.preservationProgram)}`] : [],
       `values=${one.getSteelValue()},${one.getTitaniumValue()},${one.plantsNeededForGreenery},${flag(one.canUseHeatAsMegaCredits)}`,
       `used=${this.sortedIds(Array.from(one.actionsThisGeneration, (name) => ({name})))}`,
       `tags=${[...TAGS, ...game.gameOptions.expansions.venus ? [Tag.VENUS] : []].map((tag) => one.playedCards.tags[tag]).join(',')}`,
@@ -318,7 +329,7 @@ export class BotWords {
       ],
       `drafted=${pile(draftsPreludes || choosing && one.pickedCorporationCard === undefined ? one.dealtProjectCards : one.draftedCards)}`,
       `pack=${draftsPreludes ? open(one.draftHand) : pile(one.draftHand)}`,
-      `preludes=${open(preludes)}`,
+      ...game.gameOptions.expansions.prelude ? [`preludes=${open(preludes)}`] : [],
       `points=${this.points(one)}`,
     ];
   }

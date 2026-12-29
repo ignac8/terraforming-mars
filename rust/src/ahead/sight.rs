@@ -273,10 +273,10 @@ impl Sight {
                     g.offered[place] = others.pop().unwrap_or(instead);
                 }
             }
-            if g.setup.preludes > 0 {
+            if g.setup.draws_corporations() {
                 g.fill_corporations(others, self.corporation_deck);
             }
-        } else if g.setup.preludes > 0 {
+        } else if g.setup.draws_corporations() {
             let drawn: CardSet = drawn_cards(&g).into_iter().map(|(_, card)| card).filter(|&card| card != Card::NONE).collect();
             let mut others: Vec<Card> = seen.corporations.iter().filter(|&card| !drawn.has(card) && g.seats().all(|seat| !g.has(seat, card))).collect();
             rng.shuffle(&mut others);

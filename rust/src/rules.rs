@@ -95,6 +95,7 @@ impl Game {
         player.stock[MONEY] + if player.heat_is_money { player.stock[HEAT] } else { 0 }
     }
 
+    #[inline(always)]
     pub fn can_afford(&self, p: P, budget: &Budget) -> bool {
         let player = &self.players[p];
         // All of it together can be more than the numbers of the state can hold
@@ -235,18 +236,21 @@ impl Game {
         sorts(self.setup.rebalance)
     }
 
+    #[inline(always)]
     pub fn budget(&self, card: Card, discounts: &Discounts) -> Budget {
         let def = self.def(card);
         let mut reserved = [0; 6];
         reserved[HEAT] = def.reserved_heat as i16;
         let (is_building, is_space) = (def.has(tag::BUILDING), def.has(tag::SPACE));
-        let with = source::metals(is_building, is_space)
-            | source::only_if(discounts.plants && is_building, source::PLANTS)
-            | source::only_if(discounts.microbes && def.has(tag::PLANT), source::MICROBES)
-            | source::only_if(discounts.one_with_microbes && card == SOIL_ENRICHMENT, source::KEPT_MICROBE)
-            | source::only_if(discounts.floaters && def.has(tag::VENUS), source::FLOATERS)
-            | source::only_if(discounts.one_with_floaters && card == STRATOSPHERIC_BIRDS, source::KEPT_FLOATER)
-            | source::only_if(discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
+        let mut with = source::metals(is_building, is_space);
+        if HAS_EXPANSIONS {
+            with |= source::only_if(discounts.plants && is_building, source::PLANTS)
+                | source::only_if(discounts.microbes && def.has(tag::PLANT), source::MICROBES)
+                | source::only_if(discounts.one_with_microbes && card == SOIL_ENRICHMENT, source::KEPT_MICROBE)
+                | source::only_if(discounts.floaters && def.has(tag::VENUS), source::FLOATERS)
+                | source::only_if(discounts.one_with_floaters && card == STRATOSPHERIC_BIRDS, source::KEPT_FLOATER)
+                | source::only_if(discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
+        }
         Budget { cost: self.price(card, discounts), with, reserved }
     }
 
@@ -548,6 +552,10 @@ impl Game {
         others + (next + player.easier) as i16
     }
 
+    /// Whether the player can play this card now.
+    ///
+    /// Thinking asks this all the time. It and what it calls for each card are inlined, because calls make it slower by a third.
+    #[inline(always)]
     pub fn can_play(&self, p: P, card: Card, discounts: &Discounts) -> bool {
         // Cheapest test first: most cards in a hand are too expensive
         let budget = self.budget(card, discounts);
@@ -555,6 +563,7 @@ impl Game {
     }
 
     /// Whether the effects of the card can take place next to what `budget` takes.
+    #[inline(always)]
     pub(crate) fn has_effects(&self, p: P, card: Card, budget: &Budget) -> bool {
         self.def(card).behavior.is_none_or(|behavior| self.can_execute(p, card, behavior, Some(budget)))
             && code(card).can_play.is_none_or(|can_play| can_play(self, p, card, budget))
@@ -599,7 +608,11 @@ impl Game {
 
     pub fn playable_cards(&self, p: P) -> CardSet {
         let discounts = self.discounts(p);
-        self.cards(Zone::Hand, p).chain(self.cards(Zone::Hosted, p)).filter(|&card| self.can_play(p, card, &discounts)).collect()
+        let mut cards: CardSet = self.cards(Zone::Hand, p).filter(|&card| self.can_play(p, card, &discounts)).collect();
+        if self.has_promo() {
+            self.cards(Zone::Hosted, p).filter(|&card| self.can_play(p, card, &discounts)).for_each(|card| cards.add(card));
+        }
+        cards
     }
 
     /// The effects that `part` is about.

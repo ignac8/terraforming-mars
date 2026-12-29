@@ -33,7 +33,7 @@ pub const CARDS: &[Entry] = &[
         COMET_FOR_VENUS,
         Code {
             play: Some(|g, p, this| {
-                let players = g.others(p).filter(|&other| g.players[other].tags[tag::VENUS] > 0).fold(0, |sum, other| sum | 1 << other);
+                let players = g.others(p).filter(|&other| g.tag_count(other, tag::VENUS, Tags::Raw) > 0).fold(0, |sum, other| sum | 1 << other);
                 let question = Question { players, ..Question::options(Reaction::Go(Step::new(this, 0))) };
                 Ok((players != 0).then(|| question.option_with(ATTACK, Pick::Player).option(LEAVE)))
             }),

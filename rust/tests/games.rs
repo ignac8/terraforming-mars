@@ -8,12 +8,13 @@ use tm::jobs::{Act, Answer, Payment, Reaction, Step, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
 use tm::rng::Rng;
+use tm::sizes::HAS_EXPANSIONS;
 use tm::state::*;
 use tm::words::{describe_answer, parse_answer};
 
 fn start(number: u32) -> Game {
     let tournament = number.is_multiple_of(3);
-    let with_preludes = !tournament && number % 7 > 2;
+    let with_preludes = HAS_EXPANSIONS && !tournament && number % 7 > 2;
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
     // The goals of the map or any others, each at most once, and not always as many
@@ -34,7 +35,8 @@ fn start(number: u32) -> Game {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
-        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 } | if number % 11 > 6 { module::VENUS } else { 0 },
+        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 }
+            | if HAS_EXPANSIONS && number % 11 > 6 { module::VENUS } else { 0 },
         preludes: if with_preludes { 4 } else { 0 },
         prelude_draft: with_preludes && number.is_multiple_of(5),
         world_government: number % 5 > 2,
@@ -138,6 +140,9 @@ fn every_card_lies_in_one_place() {
 
 #[test]
 fn soil_enrichment_needs_a_microbe_that_did_not_pay() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
     for (money, microbes, others, expected) in [
         (6, 1, 0, [true, false, false]),
         (4, 1, 0, [false, false, false]),
