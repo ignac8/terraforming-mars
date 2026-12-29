@@ -8,7 +8,6 @@ import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {VictoryPointsBreakdown} from '@/common/game/VictoryPointsBreakdown';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function mount(layout: MarsBotTrackModel['layout'], victoryPoints: Partial<VictoryPointsBreakdown> = {}, showVp = true, overrides: Partial<MarsBotModel> = {}) {
   const player = fakePublicPlayerModel({victoryPointsBreakdown: fakeVictoryPointsBreakdown(victoryPoints)});
