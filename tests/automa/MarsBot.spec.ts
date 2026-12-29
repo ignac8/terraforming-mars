@@ -116,6 +116,8 @@ describe('MarsBot', () => {
       corpId: CardName.HELION,
       triggeredCubePositions: ['0:3'],
       vpByGeneration: [20, 24],
+      draftHand: [CardName.ANTS],
+      draftedCards: [CardName.BUSHES],
     };
     const [game] = testGame(1, {automa: {enabled: true}});
     const random = game.rng.serialize();

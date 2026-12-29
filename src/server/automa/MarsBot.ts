@@ -601,6 +601,8 @@ export class MarsBot implements IMarsBot {
       corpId: this.corp?.name,
       triggeredCubePositions: Array.from(this.triggeredCubePositions),
       vpByGeneration: [...this.player.victoryPointsByGeneration],
+      draftHand: this.player.draftHand.map(toName),
+      draftedCards: this.player.draftedCards.map(toName),
     };
   }
 
@@ -631,6 +633,8 @@ export class MarsBot implements IMarsBot {
     }
     marsBot.triggeredCubePositions = new Set(d.triggeredCubePositions);
     marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
+    marsBot.player.draftHand = cardsFromJSON(d.draftHand);
+    marsBot.player.draftedCards = cardsFromJSON(d.draftedCards);
     return marsBot;
   }
 }
