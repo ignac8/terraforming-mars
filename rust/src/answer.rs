@@ -255,7 +255,6 @@ impl Game {
                 reply.player = player;
             }
             (Ask::Pay, Answer::Pay(paid)) => {
-                allow(!paid.is_from_cards())?;
                 if !self.is_enough(p, paid, &self.bill(q)) {
                     return Err(Refused::Payment);
                 }

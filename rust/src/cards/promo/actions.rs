@@ -201,8 +201,14 @@ fn can_link(g: &Game, card: Card) -> bool {
 
 /// Cards of the player whose action was used in this generation and could be used again.
 fn used_actions(g: &Game, p: P) -> CardSet {
-    g.players[p].used.iter().filter(|&card| g.has(p, card) && listeners().action.has(card) && g.can_act(p, card)).collect()
+    // Project Inspection itself is no card in the hand for them
+    let has_hand = g.cards(Zone::Hand, p).any(|card| card != PROJECT_INSPECTION);
+    let fits = |&card: &Card| g.has(p, card) && listeners().action.has(card) && g.can_act(p, card) && (has_hand || !NEED_HAND.contains(&card));
+    g.players[p].used.iter().filter(fits).collect()
 }
+
+/// Cards whose action needs any card in the hand.
+const NEED_HAND: [Card; 2] = [FOCUSED_ORGANIZATION, CERES_TECH_MARKET];
 
 /// One card for one energy, or one of as many cards as energy is spent.
 const ENERGY_FOR_CARDS: Code = Code {
