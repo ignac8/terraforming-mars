@@ -21,8 +21,8 @@ import {recordingMarsBot} from './corps/RecordingMarsBot';
 
 describe('MarsBot on Amazonis Planitia', () => {
   function amazonisGame(options: Partial<TestGameOptions> = {}) {
-    const [game, human] = testGame(1, {automa: true, boardName: BoardName.AMAZONIS_PLANITIA, ...options});
-    return {game, human, marsBot: game.automaHooks!.marsBot};
+    const [game, human] = testGame(1, {automa: {enabled: true}, boardName: BoardName.AMAZONIS_PLANITIA, ...options});
+    return {game, human, marsBot: game.marsBot!};
   }
 
   for (const run of [
