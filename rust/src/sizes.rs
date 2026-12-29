@@ -6,8 +6,9 @@ use crate::data::{CITIES_OFF_MARS, CORPORATIONS, PRELUDES, PROJECTS, ROWS, TOURN
 
 /// Whether this program plays games with expansions.
 ///
-/// One that doesn't is faster: its tables are smaller, and all that only expansions need falls out when it is compiled.
-pub const HAS_EXPANSIONS: bool = true;
+/// One that doesn't is faster: its tables are smaller, and all that only expansions need falls out when it is compiled. `BotWords.program` chooses
+/// between the two.
+pub const HAS_EXPANSIONS: bool = cfg!(feature = "big");
 
 pub const PLAYERS: usize = 5;
 /// Numbers of cards of all kinds.

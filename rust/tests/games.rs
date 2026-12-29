@@ -2,8 +2,8 @@
 
 use tm::bot::{Bot, Mind};
 use tm::data::BOARDS;
-use tm::data::card::{DECOMPOSERS, PSYCHROPHILES, SOIL_ENRICHMENT};
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, USUAL_MAPS, module, source};
+use tm::data::card::{DECOMPOSERS, LAW_SUIT, PSYCHROPHILES, SOIL_ENRICHMENT};
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, module, source};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -13,15 +13,15 @@ use tm::words::{describe_answer, parse_answer};
 
 fn start(number: u32) -> Game {
     let tournament = number.is_multiple_of(3);
-    let with_preludes = !tournament && number % 7 > 2;
+    let with_preludes = HAS_EXPANSIONS && !tournament && number % 7 > 2;
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
     // The goals of the map or any others, each at most once, and not always as many
-    let board = number as usize / 4 % if ALL_MAPS { BOARDS.len() } else { USUAL_MAPS };
+    let board = number as usize / 4 % BOARDS.len();
     let mut goals = BOARDS[board].goals;
     if ALL_MAPS && number % 7 > 2 {
         let (mut milestones, mut awards) = (Milestone::ALL.to_vec(), Award::ALL.to_vec());
-        let count = if cfg!(feature = "big-map") { 1 + dice.below(MOST_GOALS) } else { MOST_GOALS };
+        let count = if cfg!(feature = "big") { 1 + dice.below(MOST_GOALS) } else { MOST_GOALS };
         goals.milestones = Few::from_slice(&Vec::from_iter((0..count).map(|_| milestones.swap_remove(dice.below(milestones.len())).0))).unwrap();
         goals.awards = Few::from_slice(&Vec::from_iter((0..count).map(|_| awards.swap_remove(dice.below(awards.len())).0))).unwrap();
     }
@@ -34,7 +34,11 @@ fn start(number: u32) -> Game {
         draft: tournament || number.is_multiple_of(2),
         initial_draft: tournament || number.is_multiple_of(5),
         corporations: 1 + (number / 4) as u8 % (12 / players),
-        modules: if with_preludes { module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2 } else { 0 },
+        modules: if with_preludes {
+            module::PRELUDE | (number / 2 % 4) as u8 * module::PRELUDE_2
+        } else {
+            (HAS_EXPANSIONS && number.is_multiple_of(2)) as u8 * module::PROMO
+        },
         preludes: if with_preludes { 4 } else { 0 },
         prelude_draft: with_preludes && number.is_multiple_of(5),
         goals,
@@ -118,6 +122,8 @@ fn every_card_lies_in_one_place() {
                 .filter_map(|p| game.question(p))
                 .map(|q| match q.reaction {
                     Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.len(),
+                    // It goes to the player who is chosen
+                    Reaction::Go(step) if step.card == LAW_SUIT => 1,
                     _ => 0,
                 })
                 .sum();
@@ -135,6 +141,9 @@ fn every_card_lies_in_one_place() {
 
 #[test]
 fn soil_enrichment_needs_a_microbe_that_did_not_pay() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
     for (money, microbes, others, expected) in [
         (6, 1, 0, [true, false, false]),
         (4, 1, 0, [false, false, false]),
@@ -220,6 +229,23 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
     assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
     assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
     assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
+    // Only the larger program has these
+    assert_eq!(parse_game(&line.replace("Elysium", "UtopiaPlanitia")).is_ok(), ALL_MAPS);
+    let goals = "Terraformer,Mayor,Gardener,Builder,Planner|Landlord,Scientist,Banker,Thermalist,";
+    assert!(parse_game(&format!("{line} goals={goals}Miner")).is_ok());
+    assert_eq!(parse_game(&format!("{line} goals={goals}Collector")).is_ok(), ALL_MAPS);
+}
+
+#[test]
+fn pharmacy_union_among_the_events_counts_for_promoter_but_is_no_project_card() {
+    let goals = [Award::Innovator, Award::Promoter, Award::Landlord, Award::Banker, Award::Miner];
+    let mut game = start(1);
+    game.setup.modules = module::PROMO;
+    game.setup.goals.awards = Few::from_slice(&goals).unwrap();
+    let scores = |game: &Game| [Award::Innovator, Award::Promoter].map(|award| game.award_score(0, award));
+    let before = scores(&game);
+    game.players[0].is_disabled = true;
+    assert_eq!(scores(&game), if HAS_EXPANSIONS { [before[0], before[1] + 1] } else { before });
 }
 
 #[test]

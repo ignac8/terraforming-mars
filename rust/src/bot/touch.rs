@@ -107,8 +107,10 @@ pub fn of_milestone(milestone: Milestone) -> Touch {
         // Cards in the hand: no play here changes them
         Milestone::Planner => 0,
         // Resources of the player and on cards, and who raised a parameter
-        Milestone::Briber | Milestone::Merchant | Milestone::Trader | Milestone::Farmer | Milestone::Hydrologist | Milestone::Thawer => 0,
-        Milestone::Pioneer => 0,
+        Milestone::Briber | Milestone::Merchant | Milestone::Merchant3 | Milestone::Trader | Milestone::Farmer | Milestone::Hydrologist | Milestone::Thawer => {
+            0
+        }
+        Milestone::Pioneer | Milestone::Lobbyist => 0,
     }
 }
 
@@ -116,7 +118,7 @@ pub fn of_milestone(milestone: Milestone) -> Touch {
 pub fn of_award(award: Award) -> Touch {
     match award {
         Award::Landlord | Award::Cultivator | Award::DesertSettler | Award::EstateDealer => TILES,
-        Award::Suburbian | Award::Metropolist | Award::Landscaper | Award::Highlander | Award::Founder => TILES,
+        Award::Suburbian | Award::Metropolist | Award::Constructor | Award::Landscaper | Award::Highlander | Award::Founder => TILES,
         Award::Scientist => tags(&[tag::SCIENCE]),
         Award::SpaceBaron => tags(&[tag::SPACE]),
         Award::Contractor => tags(&[tag::BUILDING]),
@@ -128,6 +130,8 @@ pub fn of_award(award: Award) -> Touch {
         Award::Industrialist => production(STEEL) | production(ENERGY),
         Award::Benefactor => RATING,
         Award::Investor => tags(&[tag::EARTH]),
+        Award::Physicist => tags(&[tag::SCIENCE, tag::SPACE]),
+        Award::Innovator => ACTIVE | AUTOMATED | EVENT,
         Award::Traveller => tags(&[tag::JOVIAN, tag::EARTH]),
         Award::Electrician => tags(&[tag::POWER]),
         Award::Biologist => LIFE,

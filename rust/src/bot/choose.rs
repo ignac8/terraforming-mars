@@ -701,6 +701,7 @@ impl<'a> Bot<'a> {
             }
             Reaction::RemovePlants(count) => (if tag == u8::MAX { 0.0 } else { plants(tag as P, count as i16) }, 0),
             Reaction::Tiles(..) => (1.0, 0),
+            Reaction::AnyStock => (p.stock[tag as usize], 0),
             Reaction::Go(step) => match (step.card, choice.pick) {
                 (MINING_AREA | MINING_RIGHTS, _) => (1.0, 0),
                 (OLYMPUS_CONFERENCE, _) => (if tag == 0 { p.card } else { 0.6 * p.card }, 0),

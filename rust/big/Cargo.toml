@@ -1,0 +1,17 @@
+# The same sources as `tm`, with room for larger games
+[package]
+name = "tm-big"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0"
+publish = false
+
+[lib]
+path = "../src/lib.rs"
+
+[features]
+default = ["big"]
+big = []
+
+[lints.rust]
+unsafe_code = "forbid"

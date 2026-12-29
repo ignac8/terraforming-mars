@@ -517,8 +517,8 @@ fn second_project(g: &mut Game, p: P, step: Step, _: &Reply) -> Asks {
 
 fn boom_spaces(g: &Game, p: P) -> Spaces {
     let bonus = &g.board().bonus;
-    let metal = |&space: &u8| bonus[space as usize][bonus::STEEL] > 0 || bonus[space as usize][bonus::TITANIUM] > 0;
-    bits(g.spaces_for(p, Place::City, None)).filter(metal).fold(0, |sum, space| sum | 1 << space)
+    let gives = |&space: &u8| [bonus::STEEL, bonus::TITANIUM, bonus::ANY].iter().any(|&kind| bonus[space as usize][kind] > 0);
+    bits(g.spaces_for(p, Place::City, None)).filter(gives).fold(0, |sum, space| sum | 1 << space)
 }
 
 fn lava_spaces(g: &Game, p: P) -> Spaces {

@@ -279,6 +279,15 @@ impl Game {
         if ALL_MAPS {
             self.add_stock(p, ENERGY, bonus[bonus::ENERGY] as i16);
         }
+        if ALL_MAPS && bonus[bonus::ANY] > 0 {
+            let last = self.players[p].last_played;
+            // The game gives what the player has chosen for the mine and doesn't ask if that was the last card. It doesn't look whether this is the
+            // tile of the mine, so it does the same for the next tile, as long as no other card is played.
+            match last {
+                MINING_AREA | MINING_RIGHTS if self.has(p, last) && self.stored(p, last) > 0 => self.gain_any(p, self.stored(p, last) as usize)?,
+                _ => self.defer(p, Act::AnyStock)?,
+            }
+        }
         if bonus[bonus::CARD] > 0 {
             self.draw_cards(p, bonus[bonus::CARD] as usize);
         }
@@ -287,6 +296,15 @@ impl Game {
         }
         if ALL_MAPS && bonus[bonus::TEMPERATURE] > 0 && self.steps_left(Parameter::Temperature) > 0 {
             self.defer(p, Act::Pay { amount: self.board().cost as u16, steel: false, titanium: false, then: Then::BonusTemperature })?;
+        }
+        Ok(())
+    }
+
+    /// One resource that a space gives and the player has chosen. Mining Guild waits for steel and titanium.
+    fn gain_any(&mut self, p: P, unit: usize) -> Done {
+        self.add_stock(p, unit, 1);
+        if matches!(unit, STEEL | TITANIUM) && self.has(p, MINING_GUILD) {
+            self.defer(p, Act::Production { unit: STEEL as u8, count: 1, then: Then::Nothing })?;
         }
         Ok(())
     }
@@ -694,6 +712,7 @@ impl Game {
                 }
                 self.then(p, then, &Reply::NONE)?;
             }
+            Act::AnyStock => return Ok(Some((MONEY..=HEAT).fold(Question::options(Reaction::AnyStock), |q, unit| q.option(unit as u8)))),
             Act::Stock { unit, count } => self.add_stock(p, unit as usize, count as i16),
             Act::Draw { count, keep, pay } => {
                 if count as usize > Drawn::MOST {
@@ -814,6 +833,7 @@ impl Game {
                 self.add_tile(p, reply.space, tile, card, true)?;
                 self.then(p, then, reply)
             }
+            Reaction::AnyStock => self.gain_any(p, reply.tag as usize),
             Reaction::Tiles(left, step) => self.place_any(p, left, reply.tag, step),
             Reaction::AddTo(count) => self.add_to_card(p, reply.card, count),
             Reaction::RemovePlants(count) => {
