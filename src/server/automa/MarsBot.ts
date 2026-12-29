@@ -79,13 +79,6 @@ export class MarsBot implements IMarsBot {
   public triggeredCubePositions: Set<string> = new Set();
   /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
   public colonyCubePositions: Set<string> = new Set();
-  /** The last generation whose first turn the bot has started. 0 before its first. */
-  public firstTurnCheckedGeneration: number = 0;
-
-  /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
-  public corp: MarsBotCorp | undefined = undefined;
-  /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
-  public triggeredCubePositions: Set<string> = new Set();
 
   constructor(
     public readonly game: IGame,
@@ -461,9 +454,6 @@ export class MarsBot implements IMarsBot {
     this.corp?.onProjectCardResolved?.(this, card);
   }
 
-  public notifyProjectCardResolved(card: IProjectCard): void {
-    this.corp?.onProjectCardResolved?.(this, card);
-  }
   public triggerColoniesCubes(trackIndex: number, position: number): void {
     // A colony cube costs 5 M€ and builds a colony (rulebook C, p.14)
     if (this.colonyCubePositions.delete(MarsBotCorpTrackCubes.key(trackIndex, position))) {
@@ -688,7 +678,6 @@ export class MarsBot implements IMarsBot {
       vpByGeneration: [...this.player.victoryPointsByGeneration],
       beforeActionPhasePending: this.beforeActionPhasePending,
       colonyCubePositions: Array.from(this.colonyCubePositions),
-      firstTurnCheckedGeneration: this.firstTurnCheckedGeneration,
     };
   }
 
@@ -721,7 +710,6 @@ export class MarsBot implements IMarsBot {
     marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
     marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     marsBot.colonyCubePositions = new Set(d.colonyCubePositions);
-    marsBot.firstTurnCheckedGeneration = d.firstTurnCheckedGeneration;
     return marsBot;
   }
 }

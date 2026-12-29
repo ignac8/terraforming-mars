@@ -35,5 +35,4 @@ export type SerializedMarsBot = {
   beforeActionPhasePending: boolean;
   /** The colony cubes the tracks haven't reached, by `MarsBotCorpTrackCubes.key`. */
   colonyCubePositions: Array<string>;
-  firstTurnCheckedGeneration: number;
 };
