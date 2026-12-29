@@ -24,6 +24,7 @@ import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
+import {MarsBotTrackCube} from '@/server/automa/MarsBotCorpTypes';
 import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
@@ -588,7 +589,7 @@ export class MarsBot implements IMarsBot {
   }
 
   public toModel(): MarsBotModel {
-    return {
+    const model: MarsBotModel = {
       difficulty: this.difficulty,
       tracks: this.marsBotBoard.tracks.map((track) => ({
         tags: track.definition.tags,
@@ -600,6 +601,26 @@ export class MarsBot implements IMarsBot {
       instantWin: this.isInstantWin(),
       mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
     };
+    this.addColoniesToModel(model);
+    return model;
+  }
+
+  /** Adds the Colonies pieces to `model`: the Shipping Board, and the colony and Trade Fleet cubes still on the tracks. */
+  private addColoniesToModel(model: MarsBotModel): void {
+    if (this.shippingBoard.storage.size > 0) {
+      model.shippingBoard = this.shippingBoard.serialize();
+    }
+    const cubes: Array<MarsBotTrackCube> = Array.from(this.colonyCubePositions, (key) => {
+      const [trackIndex, position] = key.split(':').map(Number);
+      return {trackIndex, position, cubeType: 'black'};
+    });
+    if (this.game.gameOptions.expansions.colonies && this.player.colonies.getFleetSize() === 1) {
+      const energyTrack = definedOrThrow(this.marsBotBoard.tagToTrack[Tag.POWER]);
+      cubes.push({trackIndex: energyTrack, position: 9, cubeType: 'white'});
+    }
+    if (cubes.length > 0) {
+      model.trackCubes = cubes;
+    }
   }
 
   public serialize(): SerializedMarsBot {
