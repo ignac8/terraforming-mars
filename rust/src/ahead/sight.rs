@@ -193,6 +193,25 @@ impl Sight {
                 put(rng, &mut left, card, &|place| place == Place::Held(Zone::Drafted, picker));
             }
         }
+        // What is certain first, so that there is room for it
+        let choosing = owners(&self.open);
+        for taken in &seen.taken {
+            let by = taken.by;
+            for card in both(taken.sure(), left).iter() {
+                put(rng, &mut left, card, &|place| place == Place::Held(Zone::Hand, by));
+            }
+            for card in both(taken.never(), left).iter() {
+                put(rng, &mut left, card, &|place| place == Place::Discards);
+            }
+            if taken.held.is_none() {
+                for card in both(taken.cards, left).iter() {
+                    put(rng, &mut left, card, &|place| match place {
+                        Place::Drawn(which, _) => which < QUESTIONS && choosing[which] == Some(by),
+                        place => place == Place::Held(Zone::Drafted, by),
+                    });
+                }
+            }
+        }
         for card in both(seen.fresh, left).iter() {
             put(rng, &mut left, card, &|place| matches!(place, Place::Held(Zone::Drafted, _)));
         }
