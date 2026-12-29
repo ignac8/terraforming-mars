@@ -147,9 +147,12 @@ impl Recall {
             }
             taken.saw(open, g.players[taken.by].played);
         }
-        // After a shuffle the cards that were thrown away can be anywhere. Without word of a purchase nothing is known
+        // After a shuffle everybody can draw the cards that were thrown away, also who threw them away. Without word of a purchase nothing is known
         let is_choosing = g.phase == Phase::Research;
-        self.taken.retain(|taken| !taken.cards.is_empty() && taken.held.map_or(is_choosing, |held| held > 0 || !shuffled));
+        self.taken.retain(|taken| {
+            let is_known = if taken.held.is_none() { is_choosing } else { !shuffled || !taken.sure().is_empty() };
+            is_known && !taken.cards.is_empty()
+        });
         self.thrown = heard.thrown;
         (self.generation, self.iteration, self.round) = (g.generation, iteration, round);
         (self.deck, self.discards, self.shuffles, self.own) = (deck, discards, shuffles, own);

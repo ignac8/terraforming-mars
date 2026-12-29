@@ -294,6 +294,26 @@ fn a_card_that_may_have_been_bought_is_in_some_imagined_hands() {
     assert!((1..200).contains(&count), "{count}");
 }
 
+/// The other player bought one of two known cards. After a shuffle they can draw the one that they threw away, also if they play the bought one only then.
+#[test]
+fn a_card_that_was_not_bought_can_come_back_after_a_shuffle() {
+    let setup = Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2 };
+    let mut now = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+    now.phase = Phase::Action;
+    let (bought, thrown_away) = (now.draw_pile()[0], now.draw_pile()[1]);
+    let heard = Heard { bought: [Some(0), Some(1), None, None, None], ..Heard::default() };
+    for (shuffles, is_forgotten) in [(1, false), (2, true)] {
+        let mut now = now;
+        let mut memory = Recall::parse(&format!("0,0,0,{},0,1||||||||||||0,0,0,0,0|1,0,1,1;{},{}", now.draw_pile().len(), bought.0, thrown_away.0));
+        memory.look(&now, 0, CardSet::EMPTY, CardSet::EMPTY, shuffles, &heard);
+        now.players[1].played.add(bought);
+        memory.look(&now, 0, CardSet::EMPTY, CardSet::EMPTY, shuffles, &heard);
+        now.put(Zone::Hand, 1, thrown_away);
+        assert_eq!(memory.seat(&now, 0, &CardSet::EMPTY).taken.is_empty(), is_forgotten);
+        assert_eq!(memory.seat(&now, 0, &CardSet::EMPTY).is_right(&now), is_forgotten);
+    }
+}
+
 /// Whatever a seat is sure of between its own questions is true, with 2 to 5 players, and it knows such cards often.
 #[test]
 fn a_memory_is_never_wrong_about_cards_that_others_took() {
