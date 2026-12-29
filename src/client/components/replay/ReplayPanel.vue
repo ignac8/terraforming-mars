@@ -391,7 +391,6 @@ export default defineComponent({
     },
   },
   methods: {
-    /** Goes to the move of this save and shows what the computer player would have done, which stands above the list. */
     /** The marks of the people who made this move, as far as it was analysed. */
     grades(move: ReplayMove): Array<{color: Color, grade: MoveGrade}> {
       const {analyses} = this;
@@ -400,6 +399,7 @@ export default defineComponent({
         return grade === undefined ? [] : [{color, grade}];
       });
     },
+    /** Goes to the move of this save and shows what the computer player would have done, which stands above the list. */
     showAnalysis(saveId: number): void {
       this.$emit('select', this.moves.findIndex((move) => move.saveId === saveId));
       (this.$refs.analysis as HTMLElement).scrollTop = 0;
