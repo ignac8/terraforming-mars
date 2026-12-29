@@ -17,6 +17,7 @@ import {ValidationErrors} from '@/common/game/validateNewGameConfig';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {PreferencesManager} from '@/client/utils/PreferencesManager';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 // Minimal serialized Create Game payload used by settings restore tests.
 function createNewGameConfig(overrides: JSONObject = {}): NewGameConfig & JSONObject {
@@ -88,8 +89,8 @@ describe('CreateGameForm', () => {
     await wrapper.find('#automa-checkbox').setValue(true);
     expect(wrapper.find('#soloTR-checkbox').exists()).is.false;
     const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
+    expect(config?.automa?.enabled).is.true;
     expect(config).deep.include({
-      automa: true,
       expansions: DEFAULT_EXPANSIONS,
       boards: [BoardName.THARSIS],
       solarPhaseOption: false,
@@ -133,7 +134,7 @@ describe('CreateGameForm', () => {
       players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
       expansions: expected,
       solarPhaseOption: false,
-      automa: true,
+      automa: {enabled: true, difficulty: Difficulty.NORMAL},
     }));
     await wrapper.vm.$nextTick();
     await wrapper.vm.$nextTick();
@@ -157,7 +158,7 @@ describe('CreateGameForm', () => {
         players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
         expansions: {...DEFAULT_EXPANSIONS, ares: true},
         solarPhaseOption: true,
-        automa: true,
+        automa: {enabled: true, difficulty: Difficulty.NORMAL},
       }));
       await wrapper.vm.$nextTick();
       await wrapper.vm.$nextTick();
@@ -231,7 +232,7 @@ describe('CreateGameForm', () => {
           players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
           expansions: {...DEFAULT_EXPANSIONS, ares: true},
           solarPhaseOption: false,
-          automa: true,
+          automa: {enabled: true, difficulty: Difficulty.NORMAL},
         }));
       }
       await wrapper.vm.$nextTick();
@@ -310,7 +311,7 @@ describe('CreateGameForm', () => {
           twoCorpsVariant: true,
           altVenusBoard: true,
           customColoniesList: [ColonyName.CERES],
-          automa: true,
+          automa: {enabled: true, difficulty: Difficulty.NORMAL},
         }));
         await wrapper.vm.$nextTick();
         await wrapper.vm.$nextTick();
