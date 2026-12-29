@@ -209,6 +209,23 @@ describe('ServerModel', () => {
     }
   });
 
+  it("Should include MarsBot's milestone and award scores", () => {
+    [game, player] = testGame(1, {automa: {enabled: true}});
+    const marsBot = game.marsBot!;
+    marsBot.player.setTerraformRating(35);
+    setTrack(marsBot, Tag.SCIENCE, 3);
+
+    const model = Server.getPlayerModel(player).game;
+
+    expect({
+      milestone: model.milestones.find((m) => m.name === 'Terraformer')?.scores.find((s) => s.color === 'bronze'),
+      award: model.awards.find((a) => a.name === 'Scientist')?.scores.find((s) => s.color === 'bronze'),
+    }).deep.eq({
+      milestone: {color: 'bronze', score: 35, claimable: true},
+      award: {color: 'bronze', score: 3},
+    });
+  });
+
   for (const run of [
     {showVP: 'all', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20]}},
     {showVP: 'yours', phase: Phase.ACTION, expected: {total: 22, vpByGeneration: [20]}},
