@@ -19,8 +19,8 @@ describe('Cards that attack MarsBot', () => {
   let marsBot: MarsBot;
 
   beforeEach(() => {
-    [game, player] = testGame(1, {automa: true});
-    marsBot = game.automaHooks!.marsBot;
+    [game, player] = testGame(1, {automa: {enabled: true}});
+    marsBot = game.marsBot!;
     marsBot.megacredits = 10;
   });
 
