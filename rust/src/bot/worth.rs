@@ -381,7 +381,7 @@ impl View<'_> {
 
     /// The resources that Manutech gets with steps of production.
     pub fn gained_too(&self, p: &Prices, unit: usize, count: f64) -> f64 {
-        if count > 0.0 && self.g.has(self.p, MANUTECH_TOURNAMENT) { count * p.stock[unit] } else { 0.0 }
+        if count > 0.0 && self.g.has_manutech(self.p) { count * p.stock[unit] } else { 0.0 }
     }
 
     /// What declared effects are worth.
@@ -458,6 +458,9 @@ impl View<'_> {
         }
         if b.oxygen > 0 {
             value += self.raise(p, Parameter::Oxygen, b.oxygen as f64);
+        }
+        if b.venus > 0 {
+            value += self.raise(p, Parameter::Venus, b.venus as f64);
         }
         if b.oceans > 0 {
             value += self.oceans(p, b.oceans as f64);
@@ -759,7 +762,7 @@ impl View<'_> {
             SAGITTA_FRONTIER_SERVICES_TOURNAMENT => p.card + (0.08 * 4.0 + 0.5) * self.flow(CARD, p),
             NIRGAL_ENTERPRISES_TOURNAMENT => 2.0 * 8.0 * stock[MONEY],
             RECYCLON_TOURNAMENT => (1.0 + 0.5 * self.plays(p, &[tag::BUILDING])) / 3.0 * production[PLANTS],
-            MANUTECH_TOURNAMENT => stock[STEEL] + stock[PLANTS] + 2.0 * p.t,
+            MANUTECH | MANUTECH_TOURNAMENT => stock[STEEL] + stock[PLANTS] + 2.0 * p.t,
             PALLADIN_SHIPPING_TOURNAMENT => self.paying(SPACE_EVENT, p.n, 0.0) * stock[TITANIUM],
             ECOTEC_TOURNAMENT => (2.0 + self.plays(p, &life)) * stock[PLANTS],
             UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT => self.oceans(p, 1.0) + self.city() + self.greenery(0.0),
@@ -870,7 +873,7 @@ impl View<'_> {
             let now = self.g.count_for(self.p, card, &Count::Of(points), true) as f64;
             value += (self.points(card, p) - now * p.vp).max(0.0);
         }
-        value + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.unwrap_or(CARD), p) * 0.95)
+        value + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.map_or(CARD, play_of), p) * 0.95)
     }
 
     /// What the card brings if it is played `delay` generations from now, in M€ of that time, before its price.
@@ -909,7 +912,7 @@ impl View<'_> {
             value += self.goals().card(self, card);
         }
         for discount in def.discounts {
-            value += discount.amount as f64 * self.flow(discount.tag.unwrap_or(CARD), p) * 0.95;
+            value += discount.amount as f64 * self.flow(discount.tag.map_or(CARD, play_of), p) * 0.95;
         }
         value
     }
@@ -923,11 +926,19 @@ impl View<'_> {
         let mut parts = [
             self.points(card, p),
             effects(Behavior { production: b.production, ..Behavior::NONE }),
-            effects(Behavior { tr: b.tr, temperature: b.temperature, oxygen: b.oxygen, oceans: b.oceans, ocean_on: b.ocean_on, ..Behavior::NONE }),
+            effects(Behavior {
+                tr: b.tr,
+                temperature: b.temperature,
+                oxygen: b.oxygen,
+                venus: b.venus,
+                oceans: b.oceans,
+                ocean_on: b.ocean_on,
+                ..Behavior::NONE
+            }),
             effects(Behavior { city: b.city, city_at: b.city_at, greenery: b.greenery, tile: b.tile, ..Behavior::NONE }),
             effects(Behavior { stock: b.stock, draw: b.draw, add_here: b.add_here, add_to_any: b.add_to_any, ..Behavior::NONE }),
             self.action_worth(card, p),
-            self.triggers(card, p) + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.unwrap_or(CARD), p) * 0.95),
+            self.triggers(card, p) + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.map_or(CARD, play_of), p) * 0.95),
             self.tag_worth(card, p),
             self.goals().card(self, card),
             self.taste_of(card, p.n) - misjudged,

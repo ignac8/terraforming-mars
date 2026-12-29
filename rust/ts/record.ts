@@ -167,7 +167,7 @@ function stateOf(game: any): string {
     add('rating', `${player.terraformRating},${[player.hasIncreasedTerraformRatingThisGeneration, player.trThisGeneration > 0, player.preservationProgram].map(flag).join(',')}`);
     add('values', `${player.steelValue},${player.titaniumValue},${player.plantsNeededForGreenery},${flag(player.canUseHeatAsMegaCredits)}`);
     add('used', sorted([...player.actionsThisGeneration].map((name) => id(name as string))));
-    add('tags', TAGS.map((tag) => player.playedCards.tags[tag]).join(','));
+    add('tags', [...TAGS, ...game.gameOptions.expansions.venus ? ['venus' as const] : []].map((tag) => player.playedCards.tags[tag]).join(','));
     add('events', player.playedCards.eventCount);
     add('steps', PARAMETERS.map((parameter) => player.globalParameterSteps[parameter]).join(','));
     add('corporation', corporation === undefined ? '-' : `${idOf(corporation)}:${corporation.resourceType === undefined ? 0 : corporation.resourceCount}`);
@@ -489,6 +489,7 @@ class RandomPlayer {
     }
     for (const {unit, value} of [
       {unit: 'graphene', value: 4}, {unit: 'kuiperAsteroids', value: 1}, {unit: 'microbes', value: 2}, {unit: 'spireScience', value: 2},
+      {unit: 'floaters', value: 3},
     ] as const) {
       if (can[unit]) {
         kinds.push({unit, value, most: player.getSpendable(unit)});
@@ -505,9 +506,10 @@ class RandomPlayer {
         left -= amount * value;
       }
     }
-    const {promo} = player.game.gameOptions.expansions;
+    const {promo, venus} = player.game.gameOptions.expansions;
     if (dice.chance(0.03)) {
-      const {unit} = dice.one([{unit: 'megacredits'}, {unit: 'steel'}, {unit: 'titanium'}, {unit: 'plants'}, {unit: 'heat'}, ...promo ? [{unit: 'graphene'}, {unit: 'kuiperAsteroids'}] : []]);
+      const usual = [{unit: 'megacredits'}, {unit: 'steel'}, {unit: 'titanium'}, {unit: 'plants'}, {unit: 'heat'}];
+      const {unit} = dice.one([...usual, ...promo ? [{unit: 'graphene'}, {unit: 'kuiperAsteroids'}] : [], ...venus ? [{unit: 'floaters'}] : []]);
       payment[unit as 'steel'] += 1 + dice.below(2); // Too much, or what isn't worth anything here. Perhaps more than there is.
     }
     if (dice.chance(this.wrong)) {

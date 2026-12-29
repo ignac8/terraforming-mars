@@ -458,7 +458,11 @@ impl Game {
         (player.steel_value, player.titanium_value, player.greenery_cost) = (steel as u8, titanium as u8, greenery as u8);
         player.heat_is_money = heat == 1;
         player.used = cards(field("used")?).into_iter().collect();
-        let tags: [i16; tag::EVENT] = exact(numbers(field("tags")?))?;
+        let mut tags: Vec<i16> = numbers(field("tags")?);
+        if self.has_venus() {
+            player.tags[tag::VENUS] = tags.pop().ok_or("no tags")? as u8;
+        }
+        let tags: [i16; tag::EVENT] = exact(tags)?;
         (0..tag::EVENT).for_each(|tag| player.tags[tag] = tags[tag] as u8);
         player.events = field("events")?.parse().map_err(|_| "no number of events")?;
         player.steps = exact(numbers(field("steps")?))?.map(|steps: i16| steps as u8);

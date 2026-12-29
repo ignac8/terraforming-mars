@@ -68,6 +68,9 @@ pub struct Discounts {
     pub microbes: bool,
     /// Whether there are microbes on one card only, for those who can pay with some.
     pub one_with_microbes: bool,
+    pub floaters: bool,
+    /// The same for floaters.
+    pub one_with_floaters: bool,
 }
 
 impl Discounts {
@@ -126,6 +129,11 @@ impl Game {
         cost <= self.players[p].stock[MONEY] || self.can_afford(p, &Budget { cost, ..Budget::default() })
     }
 
+    /// Whether production comes at once too, by the printed Manutech or that of tournaments.
+    pub fn has_manutech(&self, p: P) -> bool {
+        self.has(p, MANUTECH_TOURNAMENT) || self.has_venus() && self.has(p, MANUTECH)
+    }
+
     /// Whether the player has all this and it is enough. Too much is fine, and so is what can't be used here.
     pub fn is_enough(&self, p: P, payment: &Payment, budget: &Budget) -> bool {
         let player = &self.players[p];
@@ -175,7 +183,7 @@ impl Game {
 
     /// How many of the resources on this card can be paid.
     pub fn stored_to_pay(&self, p: P, card: Card, budget: &Budget) -> u8 {
-        let kept = card == PSYCHROPHILES && budget.takes(source::KEPT_MICROBE);
+        let kept = card == PSYCHROPHILES && budget.takes(source::KEPT_MICROBE) || card == DIRIGIBLES && budget.takes(source::KEPT_FLOATER);
         self.stored_if_played(p, card).saturating_sub(kept as u8)
     }
 
@@ -184,6 +192,10 @@ impl Game {
         let mut found = Discounts::default();
         for source in self.listening(p, &listeners().discount) {
             for discount in self.def(source).discounts {
+                // A program without expansions has no cards with a Venus tag
+                if discount.tag.is_some_and(|tag| tag >= tag::COUNT) {
+                    continue;
+                }
                 let amount = discount.amount as i16;
                 found.by_tag |= discount.tag.is_some();
                 match discount.tag {
@@ -203,6 +215,8 @@ impl Game {
             found.graphene = self.has(p, CARBON_NANOSYSTEMS);
         }
         found.microbes = self.has_preludes() && self.has(p, PSYCHROPHILES);
+        found.floaters = self.has_venus() && self.has(p, DIRIGIBLES);
+        found.one_with_floaters = found.floaters && self.cards_to_add(p, Some(Store::Floater), 1).len() == 1;
         found.one_with_microbes = found.microbes && self.cards_to_add(p, Some(Store::Microbe), 1).len() == 1;
         found
     }
@@ -230,6 +244,8 @@ impl Game {
             | source::only_if(discounts.plants && is_building, source::PLANTS)
             | source::only_if(discounts.microbes && def.has(tag::PLANT), source::MICROBES)
             | source::only_if(discounts.one_with_microbes && card == SOIL_ENRICHMENT, source::KEPT_MICROBE)
+            | source::only_if(discounts.floaters && def.has(tag::VENUS), source::FLOATERS)
+            | source::only_if(discounts.one_with_floaters && card == STRATOSPHERIC_BIRDS, source::KEPT_FLOATER)
             | source::only_if(discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
         Budget { cost: self.price(card, discounts), with, reserved }
     }
@@ -289,14 +305,19 @@ impl Game {
 
     pub fn different_tags(&self, p: P) -> i16 {
         let counts = &self.players[p].tags;
-        let different = (0..tag::WILD).filter(|&tag| counts[tag] > 0).count() as i16;
-        (different + counts[tag::WILD] as i16).min(TAGS_IN_GAME)
+        let different = tag::kinds().filter(|&tag| counts[tag] > 0).count() as i16;
+        (different + counts[tag::WILD] as i16).min(self.tags_in_game())
     }
 
     /// The same as if the player had this tag too.
     pub fn different_tags_with(&self, p: P, tag: usize) -> i16 {
         let more = (self.players[p].tags[tag] == 0) as i16;
-        (self.different_tags(p) + more).min(TAGS_IN_GAME)
+        (self.different_tags(p) + more).min(self.tags_in_game())
+    }
+
+    /// Kinds of tags on the cards of this game, without wild and event tags.
+    pub fn tags_in_game(&self) -> i16 {
+        TAGS_IN_GAME + self.has_venus() as i16
     }
 
     /// Played events. Pharmacy Union counts as one once it lies face down.
@@ -381,6 +402,9 @@ impl Game {
         }
         if c.here {
             sum += self.stored(p, card) as i16;
+        }
+        if let Some(store) = c.stored {
+            sum += self.stored_of(p, store);
         }
         if c.events {
             sum += if c.all == Some(true) { self.seats().map(|p| self.events(p)).sum() } else { self.events(p) };
@@ -494,9 +518,7 @@ impl Game {
             Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
             Needs::Rating => self.players[p].rating,
-            Needs::Stored(store) => {
-                self.listening(p, &listeners().store).filter(|&card| self.def(card).store == Some(store)).map(|card| self.stored(p, card) as i16).sum()
-            }
+            Needs::Stored(store) => self.stored_of(p, store),
             Needs::ResourceTypes => self.resource_types(p),
             Needs::PlantsRemoved => self.plants_removed as i16,
         };
@@ -598,7 +620,19 @@ impl Game {
         self.listening(p, &listeners().store).filter(fits).collect()
     }
 
-    /// The same, with `robots` also from the cards on Self-Replicating Robots.
+    /// Cards of the player that can get these resources, with `tag` only those with this tag or a wild one.
+    pub fn cards_for(&self, p: P, store: Option<Store>, min: u8, robots: bool, tag: Option<usize>) -> CardSet {
+        let cards = self.cards_or_robots(p, store, min, robots);
+        let Some(tag) = tag else { return cards };
+        cards.iter().filter(|&card| self.def(card).has(tag) || self.def(card).has(tag::WILD)).collect()
+    }
+
+    /// How many of these resources the player has on cards.
+    pub fn stored_of(&self, p: P, store: Store) -> i16 {
+        self.cards_to_add(p, Some(store), 1).iter().map(|card| self.stored(p, card) as i16).sum()
+    }
+
+    /// As `cards_to_add`, with `robots` also from the cards on Self-Replicating Robots.
     pub fn cards_or_robots(&self, p: P, store: Option<Store>, min: u8, robots: bool) -> CardSet {
         let mut cards = self.cards_to_add(p, store, min);
         if robots {
@@ -653,6 +687,9 @@ impl Game {
             {
                 return false;
             }
+            if spend.cards > 0 && self.cards(Zone::Hand, p).filter(|&other| other != card).count() < spend.cards as usize {
+                return false;
+            }
         }
         if let Some((store, count, whose)) = &b.remove_from_any
             && self.cards_to_take_from(p, *store, *whose, self.count_for(p, card, count, false)).next().is_none()
@@ -687,7 +724,7 @@ impl Game {
         if let [add] = b.add_to_any
             && add.must
         {
-            let cards = self.cards_or_robots(p, add.store, add.min, add.robots);
+            let cards = self.cards_for(p, add.store, add.min, add.robots, add.tag);
             let takes_from_itself = b.spend.is_some_and(|spend| spend.here > 0);
             if cards.is_empty() || takes_from_itself && cards.len() == 1 && cards.has(card) {
                 return false;

@@ -228,6 +228,11 @@
   "canClaim": "5f2a9b94",
   "getScore": "f4049ab0"
  },
+ "Hoverlord": {
+  "threshold": "7",
+  "canClaim": "5f2a9b94",
+  "getScore": "6c88b5b5"
+ },
  "Landlord": {
   "getScore": "63957d70"
  },
@@ -334,5 +339,8 @@
  },
  "Collector": {
   "getScore": "4a89bdc8"
+ },
+ "Venuphile": {
+  "getScore": "e7c58cbc"
  }
 }

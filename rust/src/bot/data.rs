@@ -11,7 +11,7 @@ pub struct Extra {
 }
 
 /// By the rows of `data::DEFS`.
-pub static EXTRAS: [Extra; 460] = [
+pub static EXTRAS: [Extra; 526] = [
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology
     Extra { tags: &[6], play: &[], action: &[] }, // Adapted Lichen
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems
@@ -407,6 +407,72 @@ pub static EXTRAS: [Extra; 460] = [
     Extra { tags: &[], play: &[], action: &[] }, // Established Methods
     Extra { tags: &[6], play: &[], action: &[] }, // Albedo Plants
     Extra { tags: &[0, 9], play: &[], action: &[] }, // Boom Town
+    Extra { tags: &[12], play: &[], action: &[] }, // Ishtar Expedition
+    Extra { tags: &[5, 12], play: &[], action: &[] }, // Cloud Tourism
+    Extra { tags: &[12], play: &[], action: &[(30, 1.0), (31, 0.1)] }, // Floating Refinery
+    Extra { tags: &[12, 1], play: &[], action: &[] }, // Stratospheric Expedition
+    Extra { tags: &[12], play: &[], action: &[] }, // Unexpected Application
+    Extra { tags: &[12, 1], play: &[], action: &[] }, // Venus Orbital Survey
+    Extra { tags: &[12], play: &[], action: &[] }, // Venus Shuttles
+    Extra { tags: &[12], play: &[], action: &[(32, 1.0), (33, 0.1)] }, // Aerial Mappers
+    Extra { tags: &[], play: &[], action: &[] }, // Aerosport Tournament
+    Extra { tags: &[12], play: &[], action: &[] }, // Air-Scrapping Expedition
+    Extra { tags: &[12, 2], play: &[], action: &[] }, // Atalanta Planitia Lab
+    Extra { tags: &[5, 1], play: &[], action: &[] }, // Atmoscoop
+    Extra { tags: &[1], play: &[], action: &[] }, // Comet for Venus
+    Extra { tags: &[12], play: &[], action: &[] }, // Corroder Suits
+    Extra { tags: &[9, 1], play: &[], action: &[] }, // Dawn City
+    Extra { tags: &[1, 12, 3], play: &[], action: &[(34, 1.0), (31, 0.1)] }, // Deuterium Export
+    Extra { tags: &[12], play: &[], action: &[] }, // Dirigibles
+    Extra { tags: &[12], play: &[], action: &[(35, 1.0), (36, 0.1)] }, // Extractor Balloons
+    Extra { tags: &[12, 7], play: &[], action: &[] }, // Extremophiles
+    Extra { tags: &[12], play: &[], action: &[] }, // Floating Habs
+    Extra { tags: &[12], play: &[], action: &[(37, 1.0), (38, 1.0)] }, // Forced Precipitation
+    Extra { tags: &[6, 12], play: &[], action: &[] }, // Freyja Biodomes
+    Extra { tags: &[1, 12], play: &[], action: &[] }, // Giant Solar Shade
+    Extra { tags: &[1, 12], play: &[], action: &[] }, // GHG Import From Venus
+    Extra { tags: &[9, 0], play: &[], action: &[] }, // Gyropolis
+    Extra { tags: &[1], play: &[], action: &[] }, // Hydrogen to Venus
+    Extra { tags: &[2, 5], play: &[], action: &[] }, // Io Sulphur Research
+    Extra { tags: &[12], play: &[], action: &[] }, // Ishtar Mining
+    Extra { tags: &[12], play: &[], action: &[(39, 1.0), (40, 1.0)] }, // Jet Stream Microscrappers
+    Extra { tags: &[9, 1, 4], play: &[], action: &[] }, // Luna Metropolis
+    Extra { tags: &[12], play: &[], action: &[(41, 1.0), (31, 0.1)] }, // Local Shading
+    Extra { tags: &[9, 12], play: &[], action: &[] }, // Maxwell Base
+    Extra { tags: &[1], play: &[], action: &[(42, 1.0), (43, 1.0)] }, // Rotator Impacts
+    Extra { tags: &[12, 4], play: &[], action: &[] }, // Sister Planet Support
+    Extra { tags: &[], play: &[], action: &[] }, // Solarnet
+    Extra { tags: &[1], play: &[], action: &[] }, // Spin-Inducing Asteroid
+    Extra { tags: &[4, 2], play: &[], action: &[] }, // Sponsored Academies
+    Extra { tags: &[9, 12], play: &[], action: &[] }, // Stratopolis
+    Extra { tags: &[12, 8], play: &[], action: &[] }, // Stratospheric Birds
+    Extra { tags: &[12, 7], play: &[], action: &[] }, // Sulphur-Eating Bacteria
+    Extra { tags: &[12, 1], play: &[], action: &[] }, // Sulphur Exports
+    Extra { tags: &[4], play: &[], action: &[] }, // Terraforming Contract
+    Extra { tags: &[12, 7], play: &[], action: &[(44, 1.0), (45, 1.0)] }, // Thermophiles
+    Extra { tags: &[12, 12], play: &[], action: &[] }, // Venus Governor
+    Extra { tags: &[12, 8, 2], play: &[], action: &[] }, // Venusian Animals
+    Extra { tags: &[12, 7], play: &[], action: &[] }, // Venusian Insects
+    Extra { tags: &[12, 6], play: &[], action: &[] }, // Venusian Plants
+    Extra { tags: &[12], play: &[], action: &[] }, // Venus Magnetizer
+    Extra { tags: &[12, 6], play: &[], action: &[] }, // Venus Soils
+    Extra { tags: &[12, 1], play: &[], action: &[] }, // Venus Waystation
+    Extra { tags: &[1], play: &[], action: &[] }, // Water to Venus
+    Extra { tags: &[], play: &[], action: &[] }, // Luxury Foods
+    Extra { tags: &[12], play: &[], action: &[] }, // Neutralizer Factory
+    Extra { tags: &[12, 1], play: &[], action: &[] }, // Orbital Reflectors
+    Extra { tags: &[0], play: &[], action: &[] }, // Omnicourt
+    Extra { tags: &[0], play: &[], action: &[] }, // Mining Quota
+    Extra { tags: &[6, 12], play: &[], action: &[] }, // Aphrodite
+    Extra { tags: &[12], play: &[], action: &[] }, // Celestic
+    Extra { tags: &[0], play: &[], action: &[] }, // Manutech
+    Extra { tags: &[12], play: &[], action: &[] }, // Morning Star Inc.
+    Extra { tags: &[7], play: &[], action: &[] }, // Viron
+    Extra { tags: &[12], play: &[(46, 1.0), (47, 1.0), (48, 1.0)], action: &[] }, // Atmospheric Enhancers
+    Extra { tags: &[4, 5, 12], play: &[], action: &[] }, // Planetary Alliance
+    Extra { tags: &[12], play: &[], action: &[] }, // Venus Contract
+    Extra { tags: &[1], play: &[], action: &[] }, // Venus L1 Shade
+    Extra { tags: &[3, 1], play: &[], action: &[] }, // Giant Solar Collector
     Extra { tags: &[], play: &[], action: &[] }, // Micro-Mills:rebalanced
     Extra { tags: &[0], play: &[], action: &[] }, // Carbonate Processing:rebalanced
     Extra { tags: &[1], play: &[], action: &[] }, // Soletta:rebalanced

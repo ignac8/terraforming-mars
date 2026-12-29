@@ -139,12 +139,13 @@ const GOVERNMENT: [&str; 3] = [
 ];
 const INSURED: &str = "flow: Mons Insurance has to pay";
 const INFESTED: &str = "points at the end: cities with too much vermin";
-const PAID_WITH: [(usize, &str); 5] = [
+const PAID_WITH: [(usize, &str); 6] = [
     (source::PLANTS, "paid with plants"),
     (source::GRAPHENE, "paid with graphene"),
     (source::ASTEROIDS, "paid with asteroids"),
     (source::MICROBES, "paid with microbes"),
     (source::SCIENCE, "paid with science"),
+    (source::FLOATERS, "paid with floaters"),
 ];
 
 struct Reader {
@@ -576,8 +577,8 @@ fn expected() -> Vec<String> {
             all.extend((0..behavior.or.len()).map(|tag| format!("option: {}{version}, tag {tag}", name(card))));
         }
     }
-    // Nobody can claim these without Colonies and Venus
-    let can_be = |milestone: &Milestone| !matches!(milestone, Milestone::Pioneer | Milestone::Planetologist);
+    // Nobody can claim it without Colonies
+    let can_be = |&milestone: &Milestone| milestone != Milestone::Pioneer;
     all.extend(Milestone::ALL.iter().filter(|(milestone, _)| can_be(milestone)).map(|(_, name)| format!("milestone: {name}")));
     all.extend(Award::ALL.iter().flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]));
     for board in &crate::data::BOARDS {

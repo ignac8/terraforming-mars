@@ -152,6 +152,12 @@ impl Game {
         }
         let steps = steps.min(left);
         let to = what.level_after(what.steps_to(from) + steps);
+        // Also when nobody gains by the step
+        if what == Parameter::Venus
+            && let Some(owner) = self.seats().find(|&p| self.has(p, APHRODITE))
+        {
+            self.add_stock(owner, MONEY, 2 * steps as i16);
+        }
         self.count_steps(cause, what, steps);
         for &(level, bonus) in self.board().track[at] {
             if from < level && to >= level {
@@ -188,6 +194,9 @@ impl Game {
     fn count_steps(&mut self, cause: Cause, what: Parameter, steps: i8) {
         if let Cause::Player(p) = cause {
             if what == Parameter::Temperature && self.has(p, HOMEOSTASIS_BUREAU) {
+                self.add_stock(p, MONEY, 3 * steps as i16);
+            }
+            if what == Parameter::Venus && self.has(p, VENUS_CONTRACT) {
                 self.add_stock(p, MONEY, 3 * steps as i16);
             }
             self.raise_rating(p, steps as i16);
@@ -471,6 +480,11 @@ impl Game {
             if let Some(store) = spend.from_any {
                 return self.defer(p, Act::RemoveFrom { store, count: 1, least: 1, whose: Whose::Own, then: Then::Rest(rest) });
             }
+            if spend.cards > 0 {
+                let others = self.cards(Zone::Hand, p).filter(|&other| other != card).collect();
+                let count = spend.cards as usize;
+                return self.ask_later(p, Priority::Default, Question::cards(others, count, count, Reaction::DiscardCards(Then::Rest(rest))));
+            }
         }
         if let Some((store, count, whose)) = b.remove_from_any
             && !part.removed
@@ -510,6 +524,9 @@ impl Game {
         if b.oxygen > 0 {
             self.change_level(Cause::Player(p), Parameter::Oxygen, b.oxygen as i8)?;
         }
+        if b.venus > 0 {
+            self.change_level(Cause::Player(p), Parameter::Venus, b.venus as i8)?;
+        }
         if let Some(tr) = &b.tr {
             let steps = self.count_for(p, card, tr, false);
             self.raise_rating(p, steps);
@@ -523,7 +540,7 @@ impl Game {
         for add in b.add_to_any {
             let count = self.count_for(p, card, &add.count, false) as u8;
             if count > 0 {
-                self.defer(p, Act::AddTo { store: add.store, count, min: add.min, robots: add.robots })?;
+                self.defer(p, Act::AddTo { store: add.store, count, min: add.min, robots: add.robots, tag: add.tag.map(|tag| tag as u8) })?;
             }
         }
         if let Some((unit, count)) = b.decrease_any {
@@ -649,8 +666,8 @@ impl Game {
                 1 => self.place_any(p, left, left, then)?,
                 _ => return Ok(Some(bits(left).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
             },
-            Act::AddTo { store, count, min, robots } => {
-                let cards = self.cards_or_robots(p, store, min, robots);
+            Act::AddTo { store, count, min, robots, tag } => {
+                let cards = self.cards_for(p, store, min, robots, tag.map(|tag| tag as usize));
                 match cards.len() {
                     0 => {}
                     1 => cards.iter().try_for_each(|card| self.add_to_card(p, card, count))?,

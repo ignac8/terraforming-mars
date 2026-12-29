@@ -14,6 +14,7 @@ pub enum Priority {
     BeforeOpponentTrigger,
     OpponentTrigger,
     OlympusConference,
+    SponsoredAcademies,
     DrawCards,
     PlaceOcean,
     Default,
@@ -232,6 +233,8 @@ pub enum Act {
         count: u8,
         min: u8,
         robots: bool,
+        /// Only cards with this tag or a wild one.
+        tag: Option<u8>,
     },
     /// Resources to this card.
     AddHere {

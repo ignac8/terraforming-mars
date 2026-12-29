@@ -200,7 +200,7 @@ fn can_link(g: &Game, card: Card) -> bool {
 }
 
 /// Cards of the player whose action was used in this generation and could be used again.
-fn used_actions(g: &Game, p: P) -> CardSet {
+pub(crate) fn used_actions(g: &Game, p: P) -> CardSet {
     g.players[p].used.iter().filter(|&card| g.has(p, card) && listeners().action.has(card) && g.can_act(p, card)).collect()
 }
 

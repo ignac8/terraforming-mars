@@ -2,9 +2,9 @@
 
 use tm::bot::{Bot, Mind};
 use tm::data::BOARDS;
-use tm::data::card::{DECOMPOSERS, PSYCHROPHILES, SOIL_ENRICHMENT};
+use tm::data::card::{DECOMPOSERS, LAW_SUIT, PSYCHROPHILES, SOIL_ENRICHMENT};
 use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, USUAL_MAPS, module, source};
-use tm::jobs::{Act, Answer, Payment, Reaction, Then};
+use tm::jobs::{Act, Answer, Payment, Reaction, Step, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
 use tm::rng::Rng;
@@ -119,6 +119,8 @@ fn every_card_lies_in_one_place() {
                 .filter_map(|p| game.question(p))
                 .map(|q| match q.reaction {
                     Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.len(),
+                    // It lies nowhere until the player has chosen who is sued
+                    Reaction::Go(Step { card: LAW_SUIT, .. }) => 1,
                     _ => 0,
                 })
                 .sum();

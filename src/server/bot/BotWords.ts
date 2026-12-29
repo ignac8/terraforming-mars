@@ -43,7 +43,8 @@ export const PARAMETERS = [GlobalParameter.TEMPERATURE, GlobalParameter.OXYGEN, 
 const SOURCES: ReadonlyArray<SpendableResource> =
   ['megacredits', 'steel', 'titanium', 'heat', 'plants', 'graphene', 'kuiperAsteroids', 'microbes', 'spireScience', 'floaters'];
 /** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
-export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN, SpaceName.STANFORD_TORUS];
+export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN, SpaceName.STANFORD_TORUS,
+  SpaceName.LUNA_METROPOLIS, SpaceName.DAWN_CITY, SpaceName.STRATOPOLIS, SpaceName.MAXWELL_BASE];
 /** The number of the first of them. */
 const FIRST_OFF_MARS = 200;
 /** What the Rust bot knows besides the base game and Corporate Era, in the order of its bits. */
@@ -299,7 +300,7 @@ export class BotWords {
       `rating=${one.terraformRating},${[one.hasIncreasedTerraformRatingThisGeneration, one.trThisGeneration > 0, one.preservationProgram].map(flag).join(',')}`,
       `values=${one.getSteelValue()},${one.getTitaniumValue()},${one.plantsNeededForGreenery},${flag(one.canUseHeatAsMegaCredits)}`,
       `used=${this.sortedIds(Array.from(one.actionsThisGeneration, (name) => ({name})))}`,
-      `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
+      `tags=${[...TAGS, ...game.gameOptions.expansions.venus ? [Tag.VENUS] : []].map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
       `steps=${PARAMETERS.map((parameter) => one.globalParameterSteps[parameter])}`,
       `corporation=${corporation === undefined ? '-' : this.played(corporation, game)}`,

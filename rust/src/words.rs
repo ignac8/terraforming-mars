@@ -126,7 +126,8 @@ impl Game {
             add("rating", format!("{},{},{},{}", player.rating, player.raised_rating as u8, player.raised_in_action as u8, player.loses_step as u8));
             add("values", format!("{},{},{},{}", player.steel_value, player.titanium_value, player.greenery_cost, player.heat_is_money as u8));
             add("used", ids(player.used.iter()));
-            add("tags", join(&player.tags[..tag::EVENT], ","));
+            let venus = if self.has_venus() { &player.tags[tag::VENUS..] } else { &[] };
+            add("tags", join(player.tags[..tag::EVENT].iter().chain(venus), ","));
             add("events", player.events.to_string());
             add("steps", join(player.steps, ","));
             add("corporation", if player.corporation == Card::NONE { "-".into() } else { played(player.corporation) });

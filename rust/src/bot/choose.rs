@@ -11,9 +11,9 @@ use super::learned::Mind;
 use super::math::exp;
 use super::notes::Notes;
 use super::preludes::{best_merger, best_preludes, option_of_prelude, prelude_worth_buying};
-use super::promo;
 use super::view::{Powers, Prices, TileKind, View};
 use super::worth::{IN_DRAFT, Only, PARTS, is_tournament};
+use super::{promo, venus};
 use crate::data::STANDARD_PROJECTS;
 use crate::data::card::*;
 use crate::def::*;
@@ -107,7 +107,7 @@ pub(super) fn price_of(payment: &Payment, p: &Prices) -> f64 {
 }
 
 /// How much it helps to hurt this opponent: the one in front more.
-fn rival(player: &Player) -> f64 {
+pub(super) fn rival(player: &Player) -> f64 {
     (player.rating + player.production[MONEY]) as f64 + 2.0 * player.production[TITANIUM] as f64 + 1.5 * player.production[PLANTS] as f64
 }
 
@@ -696,7 +696,7 @@ impl<'a> Bot<'a> {
         };
         Ok(match q.reaction {
             Reaction::Or(part) => {
-                let (title, usual) = view.branches(part.card, part.which != Which::Play)[tag as usize];
+                let (title, usual) = view.branches(part.card, part.which == Which::Action)[tag as usize];
                 (self.branch(view, title).unwrap_or(usual), 0)
             }
             Reaction::RemovePlants(count) => (if tag == u8::MAX { 0.0 } else { plants(tag as P, count as i16) }, 0),
@@ -753,7 +753,10 @@ impl<'a> Bot<'a> {
                     (worth + front, 0)
                 }
                 (MARS_UNIVERSITY | FLOODING | HIRED_RAIDERS | SABOTAGE, _) => (0.0, 0),
-                (card, _) => option_of_prelude(view, q, choice).or_else(|| promo::option(view, q, step, choice)).ok_or(NoAnswer::NoRule(card))?,
+                (card, _) => option_of_prelude(view, q, choice)
+                    .or_else(|| promo::option(view, q, step, choice))
+                    .or_else(|| venus::option(view, q, step, choice))
+                    .ok_or(NoAnswer::NoRule(card))?,
             },
             Reaction::Gain(count) => (count as f64 * p.stock[tag as usize], 0),
             // Nobody gains by it, and there is no estimate yet for what it does to the length of the game

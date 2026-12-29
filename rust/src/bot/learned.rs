@@ -6,7 +6,7 @@
 use super::pace::PLAYS;
 use crate::data::{CORPORATIONS, PROJECTS, TOURNAMENT_CORPORATIONS};
 use crate::sizes::{NUMBERS, count};
-use crate::def::{Card, tag};
+use crate::def::Card;
 use crate::rng::Rng;
 use crate::state::Setup;
 
@@ -613,6 +613,62 @@ const MIND: Mind = Mind {
         [0.0, 0.0], // Research Coordination
         [0.0, 0.0], // Lava Tube Settlement
         [0.0, 0.0], // Psychrophiles
+        [0.0, 0.0], // Ishtar Expedition
+        [0.0, 0.0], // Cloud Tourism
+        [0.0, 0.0], // Floating Refinery
+        [0.0, 0.0], // Stratospheric Expedition
+        [0.0, 0.0], // Unexpected Application
+        [0.0, 0.0], // Venus Orbital Survey
+        [0.0, 0.0], // Venus Shuttles
+        [0.0, 0.0], // Aerial Mappers
+        [0.0, 0.0], // Aerosport Tournament
+        [0.0, 0.0], // Air-Scrapping Expedition
+        [0.0, 0.0], // Atalanta Planitia Lab
+        [0.0, 0.0], // Atmoscoop
+        [0.0, 0.0], // Comet for Venus
+        [0.0, 0.0], // Corroder Suits
+        [0.0, 0.0], // Dawn City
+        [0.0, 0.0], // Deuterium Export
+        [0.0, 0.0], // Dirigibles
+        [0.0, 0.0], // Extractor Balloons
+        [0.0, 0.0], // Extremophiles
+        [0.0, 0.0], // Floating Habs
+        [0.0, 0.0], // Forced Precipitation
+        [0.0, 0.0], // Freyja Biodomes
+        [0.0, 0.0], // Giant Solar Shade
+        [0.0, 0.0], // GHG Import From Venus
+        [0.0, 0.0], // Gyropolis
+        [0.0, 0.0], // Hydrogen to Venus
+        [0.0, 0.0], // Io Sulphur Research
+        [0.0, 0.0], // Ishtar Mining
+        [0.0, 0.0], // Jet Stream Microscrappers
+        [0.0, 0.0], // Luna Metropolis
+        [0.0, 0.0], // Local Shading
+        [0.0, 0.0], // Maxwell Base
+        [0.0, 0.0], // Rotator Impacts
+        [0.0, 0.0], // Sister Planet Support
+        [0.0, 0.0], // Solarnet
+        [0.0, 0.0], // Spin-Inducing Asteroid
+        [0.0, 0.0], // Sponsored Academies
+        [0.0, 0.0], // Stratopolis
+        [0.0, 0.0], // Stratospheric Birds
+        [0.0, 0.0], // Sulphur-Eating Bacteria
+        [0.0, 0.0], // Sulphur Exports
+        [0.0, 0.0], // Terraforming Contract
+        [0.0, 0.0], // Thermophiles
+        [0.0, 0.0], // Venus Governor
+        [0.0, 0.0], // Venusian Animals
+        [0.0, 0.0], // Venusian Insects
+        [0.0, 0.0], // Venusian Plants
+        [0.0, 0.0], // Venus Magnetizer
+        [0.0, 0.0], // Venus Soils
+        [0.0, 0.0], // Venus Waystation
+        [0.0, 0.0], // Water to Venus
+        [0.0, 0.0], // Luxury Foods
+        [0.0, 0.0], // Neutralizer Factory
+        [0.0, 0.0], // Orbital Reflectors
+        [0.0, 0.0], // Omnicourt
+        [0.0, 0.0], // Mining Quota
     ],
     corps: [
         5.042, // CrediCor
@@ -663,6 +719,11 @@ const MIND: Mind = Mind {
         0.0, // Sagitta Frontier Services
         0.0, // EcoTec
         0.0, // Spire
+        0.0, // Aphrodite
+        0.0, // Celestic
+        0.0, // Manutech
+        0.0, // Morning Star Inc.
+        0.0, // Viron
     ],
     draft: DRAFT,
 };
@@ -1115,6 +1176,62 @@ const DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Research Coordination
     [0.0, 0.0, 0.0], // Lava Tube Settlement
     [0.0, 0.0, 0.0], // Psychrophiles
+    [0.0, 0.0, 0.0], // Ishtar Expedition
+    [0.0, 0.0, 0.0], // Cloud Tourism
+    [0.0, 0.0, 0.0], // Floating Refinery
+    [0.0, 0.0, 0.0], // Stratospheric Expedition
+    [0.0, 0.0, 0.0], // Unexpected Application
+    [0.0, 0.0, 0.0], // Venus Orbital Survey
+    [0.0, 0.0, 0.0], // Venus Shuttles
+    [0.0, 0.0, 0.0], // Aerial Mappers
+    [0.0, 0.0, 0.0], // Aerosport Tournament
+    [0.0, 0.0, 0.0], // Air-Scrapping Expedition
+    [0.0, 0.0, 0.0], // Atalanta Planitia Lab
+    [0.0, 0.0, 0.0], // Atmoscoop
+    [0.0, 0.0, 0.0], // Comet for Venus
+    [0.0, 0.0, 0.0], // Corroder Suits
+    [0.0, 0.0, 0.0], // Dawn City
+    [0.0, 0.0, 0.0], // Deuterium Export
+    [0.0, 0.0, 0.0], // Dirigibles
+    [0.0, 0.0, 0.0], // Extractor Balloons
+    [0.0, 0.0, 0.0], // Extremophiles
+    [0.0, 0.0, 0.0], // Floating Habs
+    [0.0, 0.0, 0.0], // Forced Precipitation
+    [0.0, 0.0, 0.0], // Freyja Biodomes
+    [0.0, 0.0, 0.0], // Giant Solar Shade
+    [0.0, 0.0, 0.0], // GHG Import From Venus
+    [0.0, 0.0, 0.0], // Gyropolis
+    [0.0, 0.0, 0.0], // Hydrogen to Venus
+    [0.0, 0.0, 0.0], // Io Sulphur Research
+    [0.0, 0.0, 0.0], // Ishtar Mining
+    [0.0, 0.0, 0.0], // Jet Stream Microscrappers
+    [0.0, 0.0, 0.0], // Luna Metropolis
+    [0.0, 0.0, 0.0], // Local Shading
+    [0.0, 0.0, 0.0], // Maxwell Base
+    [0.0, 0.0, 0.0], // Rotator Impacts
+    [0.0, 0.0, 0.0], // Sister Planet Support
+    [0.0, 0.0, 0.0], // Solarnet
+    [0.0, 0.0, 0.0], // Spin-Inducing Asteroid
+    [0.0, 0.0, 0.0], // Sponsored Academies
+    [0.0, 0.0, 0.0], // Stratopolis
+    [0.0, 0.0, 0.0], // Stratospheric Birds
+    [0.0, 0.0, 0.0], // Sulphur-Eating Bacteria
+    [0.0, 0.0, 0.0], // Sulphur Exports
+    [0.0, 0.0, 0.0], // Terraforming Contract
+    [0.0, 0.0, 0.0], // Thermophiles
+    [0.0, 0.0, 0.0], // Venus Governor
+    [0.0, 0.0, 0.0], // Venusian Animals
+    [0.0, 0.0, 0.0], // Venusian Insects
+    [0.0, 0.0, 0.0], // Venusian Plants
+    [0.0, 0.0, 0.0], // Venus Magnetizer
+    [0.0, 0.0, 0.0], // Venus Soils
+    [0.0, 0.0, 0.0], // Venus Waystation
+    [0.0, 0.0, 0.0], // Water to Venus
+    [0.0, 0.0, 0.0], // Luxury Foods
+    [0.0, 0.0, 0.0], // Neutralizer Factory
+    [0.0, 0.0, 0.0], // Orbital Reflectors
+    [0.0, 0.0, 0.0], // Omnicourt
+    [0.0, 0.0, 0.0], // Mining Quota
 ];
 
 /// `Mind::draft` for games of 2.
@@ -1407,6 +1524,62 @@ const DUEL_DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Research Coordination
     [0.0, 0.0, 0.0], // Lava Tube Settlement
     [0.0, 0.0, 0.0], // Psychrophiles
+    [0.0, 0.0, 0.0], // Ishtar Expedition
+    [0.0, 0.0, 0.0], // Cloud Tourism
+    [0.0, 0.0, 0.0], // Floating Refinery
+    [0.0, 0.0, 0.0], // Stratospheric Expedition
+    [0.0, 0.0, 0.0], // Unexpected Application
+    [0.0, 0.0, 0.0], // Venus Orbital Survey
+    [0.0, 0.0, 0.0], // Venus Shuttles
+    [0.0, 0.0, 0.0], // Aerial Mappers
+    [0.0, 0.0, 0.0], // Aerosport Tournament
+    [0.0, 0.0, 0.0], // Air-Scrapping Expedition
+    [0.0, 0.0, 0.0], // Atalanta Planitia Lab
+    [0.0, 0.0, 0.0], // Atmoscoop
+    [0.0, 0.0, 0.0], // Comet for Venus
+    [0.0, 0.0, 0.0], // Corroder Suits
+    [0.0, 0.0, 0.0], // Dawn City
+    [0.0, 0.0, 0.0], // Deuterium Export
+    [0.0, 0.0, 0.0], // Dirigibles
+    [0.0, 0.0, 0.0], // Extractor Balloons
+    [0.0, 0.0, 0.0], // Extremophiles
+    [0.0, 0.0, 0.0], // Floating Habs
+    [0.0, 0.0, 0.0], // Forced Precipitation
+    [0.0, 0.0, 0.0], // Freyja Biodomes
+    [0.0, 0.0, 0.0], // Giant Solar Shade
+    [0.0, 0.0, 0.0], // GHG Import From Venus
+    [0.0, 0.0, 0.0], // Gyropolis
+    [0.0, 0.0, 0.0], // Hydrogen to Venus
+    [0.0, 0.0, 0.0], // Io Sulphur Research
+    [0.0, 0.0, 0.0], // Ishtar Mining
+    [0.0, 0.0, 0.0], // Jet Stream Microscrappers
+    [0.0, 0.0, 0.0], // Luna Metropolis
+    [0.0, 0.0, 0.0], // Local Shading
+    [0.0, 0.0, 0.0], // Maxwell Base
+    [0.0, 0.0, 0.0], // Rotator Impacts
+    [0.0, 0.0, 0.0], // Sister Planet Support
+    [0.0, 0.0, 0.0], // Solarnet
+    [0.0, 0.0, 0.0], // Spin-Inducing Asteroid
+    [0.0, 0.0, 0.0], // Sponsored Academies
+    [0.0, 0.0, 0.0], // Stratopolis
+    [0.0, 0.0, 0.0], // Stratospheric Birds
+    [0.0, 0.0, 0.0], // Sulphur-Eating Bacteria
+    [0.0, 0.0, 0.0], // Sulphur Exports
+    [0.0, 0.0, 0.0], // Terraforming Contract
+    [0.0, 0.0, 0.0], // Thermophiles
+    [0.0, 0.0, 0.0], // Venus Governor
+    [0.0, 0.0, 0.0], // Venusian Animals
+    [0.0, 0.0, 0.0], // Venusian Insects
+    [0.0, 0.0, 0.0], // Venusian Plants
+    [0.0, 0.0, 0.0], // Venus Magnetizer
+    [0.0, 0.0, 0.0], // Venus Soils
+    [0.0, 0.0, 0.0], // Venus Waystation
+    [0.0, 0.0, 0.0], // Water to Venus
+    [0.0, 0.0, 0.0], // Luxury Foods
+    [0.0, 0.0, 0.0], // Neutralizer Factory
+    [0.0, 0.0, 0.0], // Orbital Reflectors
+    [0.0, 0.0, 0.0], // Omnicourt
+    [0.0, 0.0, 0.0], // Mining Quota
 ];
 
 /// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.
@@ -1440,16 +1613,17 @@ pub const USUAL: [[f64; 12]; PLAYS] = [
     [1.65, 1.02, 0.78, 0.61, 0.51, 0.43, 0.39, 0.31, 0.29, 0.26, 0.28, 0.27], // dear cards and projects
     [0.80, 0.38, 0.22, 0.14, 0.12, 0.10, 0.08, 0.09, 0.09, 0.09, 0.11, 0.13], // standard projects
     [2.34, 1.04, 0.72, 0.51, 0.36, 0.26, 0.17, 0.13, 0.10, 0.06, 0.05, 0.04], // greeneries
+    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.40, 0.30, 0.30, 0.30, 0.30, 0.30], // Venus: a guess, nobody has counted it yet
 ];
 
 /// The part of the deck of each kind, 0 where the hand says nothing.
-pub const IN_DECK: [f64; PLAYS] = [0.32, 0.12, 0.14, 0.13, 0.06, 0.06, 0.10, 0.07, 0.04, 0.06, 0.0, 0.18, 0.0, 0.08, 0.15, 0.0, 0.0];
+pub const IN_DECK: [f64; PLAYS] = [0.32, 0.12, 0.14, 0.13, 0.06, 0.06, 0.10, 0.07, 0.04, 0.06, 0.0, 0.18, 0.0, 0.08, 0.15, 0.0, 0.0, 0.14];
 
 /// How many times as many a player plays who owns a card that pays for them.
-pub const COLLECTED: [f64; PLAYS] = [1.2, 1.5, 1.4, 1.7, 1.5, 2.0, 1.4, 1.9, 1.3, 1.0, 1.0, 1.4, 1.1, 1.6, 1.1, 1.5, 1.0];
+pub const COLLECTED: [f64; PLAYS] = [1.2, 1.5, 1.4, 1.7, 1.5, 2.0, 1.4, 1.9, 1.3, 1.0, 1.0, 1.4, 1.1, 1.6, 1.1, 1.5, 1.0, 1.4];
 
 /// How many more of a tag people play later for each time the usual number that they have after generation 4, by tag.
-pub const KEEPS_COMING: [f64; tag::COUNT] = [0.21, 0.26, 0.12, 0.06, 0.14, 0.52, 0.04, 0.03, 0.03, 0.0, 0.0, 0.0];
+pub const KEEPS_COMING: [f64; 13] = [0.21, 0.26, 0.12, 0.06, 0.14, 0.52, 0.04, 0.03, 0.03, 0.0, 0.0, 0.0, 0.1];
 
 /// Directions that players go, see `plan.rs`.
 pub const WAYS: usize = 5;

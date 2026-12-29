@@ -497,7 +497,7 @@ impl Game {
 
     /// Whether Venus is played with: its level, its standard project and its place among the choices of the World Government.
     pub fn has_venus(&self) -> bool {
-        self.setup.modules & module::VENUS != 0
+        HAS_EXPANSIONS && self.setup.modules & module::VENUS != 0
     }
 
     /// What the card declares under the rules of this game.
