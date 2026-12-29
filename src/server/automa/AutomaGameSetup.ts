@@ -12,7 +12,6 @@ import {definedOrThrow} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
-import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
@@ -33,9 +32,9 @@ export class AutomaGameSetup {
     return new Player('MarsBot', 'bronze', false, 0, playerId);
   }
 
-  /** Builds MarsBot for a new game and returns the hooks that let it into `game`. */
-  public static setup(game: IGame, marsBotPlayer: IPlayer): AutomaGameHooks {
-    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions));
+  /** Builds MarsBot for a new game. */
+  public static setup(game: IGame, marsBotPlayer: IPlayer): MarsBot {
+    const marsBot = AutomaGameSetup.trackTags(new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions)));
     if (game.turmoil !== undefined) {
       game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
       game.log('${0}: 7 delegates placed in reserve (Turmoil)', (b) => b.player(marsBotPlayer));
@@ -43,17 +42,18 @@ export class AutomaGameSetup {
     marsBot.actionDeck.buildInitialDeck();
     AutomaGameSetup.activateColonyTiles(game);
     AutomaGameSetup.placeColonyCubes(game, marsBot);
-    return AutomaGameSetup.createHooks(marsBot);
+    return marsBot;
   }
 
-  /** Loads MarsBot from a save and returns the hooks that let it into `game`. */
-  public static deserialize(d: SerializedMarsBot, game: IGame): AutomaGameHooks {
-    return AutomaGameSetup.createHooks(MarsBot.deserialize(d, game, AutomaGameSetup.getBoardData(game.gameOptions)));
+  /** Loads MarsBot from a save. */
+  public static deserialize(d: SerializedMarsBot, game: IGame): MarsBot {
+    return AutomaGameSetup.trackTags(MarsBot.deserialize(d, game, AutomaGameSetup.getBoardData(game.gameOptions)));
   }
 
-  private static createHooks(marsBot: MarsBot): AutomaGameHooks {
+  /** Makes the tags of MarsBot's player come from its tracks. */
+  private static trackTags(marsBot: MarsBot): MarsBot {
     marsBot.player.tags = new MarsBotTags(marsBot.player, marsBot.marsBotBoard);
-    return new AutomaGameHooks(marsBot);
+    return marsBot;
   }
 
   /** Changes every option in `gameOptions` that MarsBot can't play to one it can. */

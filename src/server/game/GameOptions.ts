@@ -6,9 +6,10 @@ import {GameId} from '../../common/Types';
 import {RandomMAOptionType} from '../../common/ma/RandomMAOptionType';
 import {AgendaStyle} from '../../common/turmoil/Types';
 import {DEFAULT_EXPANSIONS, Expansions} from '../../common/cards/GameModule';
-import {EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
+import {AutomaOptions, EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
 import {CustomMA} from '../../common/ma/CustomMA';
 import {ShowVP} from '../../common/game/ShowVP';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 export type GameOptions = {
   boardName: BoardName;
@@ -43,11 +44,7 @@ export type GameOptions = {
   /** Solo victory by getting TR 63 by game end */
   soloTR: boolean;
   /** A 1 player game played against MarsBot */
-  automa: boolean;
-  /** MarsBot plays a corporation (rulebook B) */
-  automaCorpOption: boolean;
-  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule */
-  automaColonyVP: boolean;
+  automa: AutomaOptions;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -109,9 +106,12 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingCeos: constants.CEO_CARDS_DEALT_PER_PLAYER,
   startingCorporations: constants.CORPORATION_CARDS_DEALT_PER_PLAYER,
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
-  automa: false,
-  automaCorpOption: false,
-  automaColonyVP: false,
+  automa: {
+    enabled: false,
+    difficulty: Difficulty.NORMAL,
+    corporation: false,
+    colonyVP: false,
+  },
   undoOption: false,
   twoCorpsVariant: false,
 };
