@@ -12,6 +12,7 @@ import {GlobalParameter} from '@/common/GlobalParameter';
 import {GameMode} from '@/common/game/GameMode';
 import {ViewModel} from '@/common/models/PlayerModel';
 import {SpectatorModel} from '@/common/models/SpectatorModel';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function mountAutomaGame(total: number, instantWin: boolean, victoryPointsByGeneration: Array<number> = []) {
   const marsBotPlayer = fakePublicPlayerModel({
@@ -21,7 +22,7 @@ function mountAutomaGame(total: number, instantWin: boolean, victoryPointsByGene
     victoryPointsBreakdown: fakeVictoryPointsBreakdown({total}),
     victoryPointsByGeneration,
     globalParameterSteps: {'temperature': 2, 'oceans': 1},
-    marsBot: {difficulty: 'normal', tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin},
+    marsBot: {difficulty: Difficulty.NORMAL, tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin},
   });
   const participant = fakePlayerViewModel({game: fakeGameModel({mode: 'automa'})});
   participant.players[0].megacredits = 10;

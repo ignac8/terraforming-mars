@@ -1,5 +1,6 @@
 //! What a player remembers of the cards.
 
+use super::Taken;
 use crate::data::{PRINTED_CORPORATIONS, PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
@@ -20,6 +21,8 @@ pub struct Seat {
     pub fresh: CardSet,
     /// What the pack in front of each player held when this player passed it on.
     pub packs: [CardSet; PLAYERS],
+    /// What others took in the drafts of this game, as far as something is left to know about it.
+    pub taken: Vec<Taken>,
 }
 
 pub(super) fn cards_of(g: &Game, zone: Zone, p: P) -> CardSet {
@@ -96,7 +99,15 @@ impl Seat {
     /// The seat at the start of a game. `banned` are the cards and corporations that these games don't have.
     pub fn new(g: &Game, p: P, banned: &CardSet) -> Seat {
         let corporations = (PROJECTS..PROJECTS + PRINTED_CORPORATIONS).map(|i| Card(i as u8)).filter(|&card| !banned.has(card)).collect();
-        let mut seat = Seat { p, corporations, discarded: CardSet::EMPTY, passed: CardSet::EMPTY, fresh: CardSet::EMPTY, packs: [CardSet::EMPTY; PLAYERS] };
+        let mut seat = Seat {
+            p,
+            corporations,
+            discarded: CardSet::EMPTY,
+            passed: CardSet::EMPTY,
+            fresh: CardSet::EMPTY,
+            packs: [CardSet::EMPTY; PLAYERS],
+            taken: Vec::new(),
+        };
         seat.packs[p] = cards_of(g, Zone::Pack, p);
         seat.fresh = seat.packs[p];
         seat
@@ -110,5 +121,9 @@ impl Seat {
         self.discarded.is_within(&discards)
             && both(plus(self.passed, self.fresh), deck).is_empty()
             && packs.into_iter().all(|other| cards_of(g, Zone::Pack, other).is_within(&self.packs[other]))
+            && self.taken.iter().all(|taken| {
+                let hand = cards_of(g, Zone::Hand, taken.by);
+                taken.sure().is_within(&hand) && both(taken.never(), hand).is_empty()
+            })
     }
 }

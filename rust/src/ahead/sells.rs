@@ -1,5 +1,6 @@
-//! Selling cards to pay for a milestone or an award. The bot itself only sells when the game is as good as over.
+//! Selling cards to pay for a milestone, an award or the best wish. The bot itself only sells when the game is as good as over.
 
+use crate::answer::Menu;
 use crate::bot::Bot;
 use crate::def::*;
 use crate::jobs::{Answer, Waiting};
@@ -7,6 +8,8 @@ use crate::state::*;
 
 /// More sales than this take too much work from other answers.
 const MOST: usize = 2;
+/// Larger sales for a wish were never worth it with 3 and more players.
+const MOST_FOR_A_WISH: usize = 6;
 
 /// Milestones and the award that a player should think of with so much more money, with their prices. An award only if the bot itself would fund
 /// it then: anybody with a hand can sell enough for some award. Whether they are allowed isn't checked.
@@ -57,6 +60,51 @@ pub fn sales(bot: &Bot, g: &Game, p: P) -> Vec<(Answer, Answer)> {
     })
     .take(MOST)
     .collect()
+}
+
+/// The sale that just pays for the card or the project that the bot would like best of all if it had sold its whole hand, with that as the second
+/// action of the turn. Never sells what it pays for. `g` has to be a copy of the game.
+pub fn wish(bot: &Bot, g: &Game, p: P) -> Option<(Answer, Answer)> {
+    let hand: CardSet = g.cards(Zone::Hand, p).collect();
+    if !has_turn(g, p) || g.players[p].actions > 0 || hand.is_empty() {
+        return None;
+    }
+    let with = |more: usize| {
+        let mut rich = *g;
+        rich.players[p].stock[MONEY] += more as i16;
+        rich
+    };
+    // The best first
+    let wanted = |g: &Game| {
+        let mut bot = bot.for_a_copy();
+        bot.ideas = Some(Vec::new());
+        let asked = bot.answer(g, p);
+        let mut ideas = bot.ideas.take().filter(|_| asked.is_ok()).unwrap_or_default();
+        ideas.retain(|idea| idea.wanted);
+        ideas.sort_by(|a, b| b.score.total_cmp(&a.score));
+        ideas.into_iter().map(|idea| idea.answer).collect::<Vec<_>>()
+    };
+    let wish = *wanted(&with(hand.len())).first()?;
+    let is_paid = |menu: &Menu| match wish {
+        Answer::Play(card, _) => menu.cards.has(card),
+        Answer::Project(which, _) => menu.projects >> which & 1 == 1,
+        // Claims have their own sales, and the rest costs little or no money
+        _ => true,
+    };
+    if is_paid(&g.menu(p)) {
+        return None;
+    }
+    let mut worths = bot.worths(g, p, &hand);
+    worths.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let spare: Vec<Card> = worths.iter().map(|one| one.0).filter(|&card| !matches!(wish, Answer::Play(own, _) if own == card)).collect();
+    let most = if g.count() > 2 { MOST_FOR_A_WISH } else { usize::MAX };
+    let count = (1..=spare.len().min(most)).find(|&count| is_paid(&with(count).menu(p)))?;
+    let sale = Answer::Sell(spare.into_iter().take(count).collect());
+    let mut then = *g;
+    then.answer(p, &sale).ok()?;
+    // Paid as the bot pays with what it has then
+    let next = wanted(&then).into_iter().find(|answer| answer.is_same(&wish))?;
+    then.answer(p, &next).is_ok().then_some((sale, next))
 }
 
 /// The claim that a sale was probably for: at the second action of a turn the money is exactly its price. Nobody remembers the plan between two

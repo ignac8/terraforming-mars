@@ -22,10 +22,12 @@ import {Tag} from '../common/cards/Tag';
 import {RewindRecord} from './rewind/RewindRecord';
 import {RecordedInput} from './rewind/RecordedInput';
 import {RewindRequestLimits, SerializedRewindVote} from './rewind/tableState';
+import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 
 export type SerializedGame = {
     activePlayer: PlayerId;
     aresData?: AresData;
+    automaState?: SerializedMarsBot;
     awards: Array<AwardName>;
     beholdTheEmperor?: boolean;
     board: SerializedBoard;

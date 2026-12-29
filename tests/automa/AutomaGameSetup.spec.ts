@@ -1,14 +1,18 @@
 import {expect} from 'chai';
 import {testGame} from '../TestGame';
 import {addCity} from '../TestingUtils';
+import {BoardName} from '@/common/boards/BoardName';
 import {Game} from '@/server/Game';
+import {HELLAS_MARSBOT_BOARD} from '@/server/automa/boards/HellasMarsBot';
+import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
+import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {PartyName} from '@/common/turmoil/PartyName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 
 describe('AutomaGameSetup', () => {
   it('plays a one player automa game against MarsBot instead of the solo rules', () => {
-    const [game, human] = testGame(1, {automa: true});
+    const [game, human] = testGame(1, {automa: {enabled: true}});
 
     const botPlayer = game.marsBotPlayer!;
     expect(game.players).deep.eq([human]);
@@ -20,21 +24,48 @@ describe('AutomaGameSetup', () => {
   });
 
   it('keeps what MarsBot owns when the game is loaded', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     const city = addCity(botPlayer);
-    Turmoil.getTurmoil(game).sendDelegateToParty(botPlayer, PartyName.GREENS, game);
+    // Enough to outnumber the neutral delegates, so MarsBot leads Greens.
+    for (let i = 0; i < 3; i++) {
+      Turmoil.getTurmoil(game).sendDelegateToParty(botPlayer, PartyName.GREENS, game);
+    }
+    Turmoil.getTurmoil(game).chairman = botPlayer;
     game.claimedMilestones.push({milestone: game.milestones[0], player: botPlayer});
     game.fundedAwards.push({award: game.awards[0], player: botPlayer});
+    const greens = Turmoil.getTurmoil(game).getPartyByName(PartyName.GREENS);
+    expect(greens.delegates.get(botPlayer)).eq(3);
+    expect(greens.partyLeader).eq(botPlayer);
 
     const loaded = Game.deserialize(game.serialize());
 
     const loadedBot = loaded.marsBotPlayer!;
     expect(loaded.board.getSpaceOrThrow(city.id).player).eq(loadedBot);
     const turmoil = Turmoil.getTurmoil(loaded);
-    expect(turmoil.getPartyByName(PartyName.GREENS).delegates.get(loadedBot)).eq(1);
-    expect(turmoil.delegateReserve.get(loadedBot)).eq(DELEGATES_PER_PLAYER - 1);
+    expect(turmoil.getPartyByName(PartyName.GREENS).delegates.get(loadedBot)).eq(3);
+    expect(turmoil.getPartyByName(PartyName.GREENS).partyLeader).eq(loadedBot);
+    expect(turmoil.chairman).eq(loadedBot);
+    expect(turmoil.delegateReserve.get(loadedBot)).eq(DELEGATES_PER_PLAYER - 3);
     expect(loaded.claimedMilestones[0].player).eq(loadedBot);
     expect(loaded.fundedAwards[0].player).eq(loadedBot);
+  });
+
+  for (const run of [
+    {modularMA: false, expected: HELLAS_MARSBOT_BOARD},
+    {modularMA: true, expected: THARSIS_MARSBOT_BOARD},
+  ] as const) {
+    it('gives MarsBot the board of the map, or Tharsis with the Milestones & Awards expansion, modularMA: ' + run.modularMA, () => {
+      const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.HELLAS, modularMA: run.modularMA});
+
+      expect(game.marsBot!.marsBotBoard.definitions).eq(run.expected);
+    });
+  }
+
+  it("adds the Venus track after the map's tracks with Venus Next", () => {
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}});
+
+    const expected = [...THARSIS_MARSBOT_BOARD, VENUS_MARSBOT_TRACK];
+    expect(game.marsBot!.marsBotBoard.definitions).deep.eq(expected);
   });
 });

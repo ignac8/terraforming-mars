@@ -662,13 +662,9 @@ function play(number: number) {
   const rng = strong ? StrongRandom.newInstance(words) : new SeededRandom(words[0] / 4294967296);
   const saved = Game.prototype.save;
   Game.prototype.save = () => Promise.resolve();
-  const log = Game.prototype.log;
-  Game.prototype.log = () => {};
   const game = Game.newInstance(`g-${number}` as any, players, players[first].id, `s-${number}` as any, options, rng) as any;
   Game.prototype.save = saved;
-  Game.prototype.log = log;
   game.save = () => Promise.resolve();
-  game.log = () => {};
   const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
   if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus) {
     throw new Error('wrong options');

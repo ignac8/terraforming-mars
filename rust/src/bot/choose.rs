@@ -16,7 +16,7 @@ use crate::data::card::*;
 use crate::data::{PROJECTS, ROWS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
-use crate::rules::{Budget, CARD_COST};
+use crate::rules::{Budget, CARD_COST, GOALS};
 use crate::state::*;
 
 /// Hired Raiders and Sabotage word an option as the victim times this plus the resource.
@@ -66,18 +66,47 @@ pub struct Bot<'a> {
 }
 
 /// The best option so far.
-struct Best {
+struct Best<'a> {
+    /// Milestones in danger, see `Weights::finish`: the deed that reaches one goes first.
+    in_danger: u8,
+    g: &'a Game,
+    p: P,
+    /// Only what is better than this counts at all.
+    least: f64,
     score: f64,
     answer: Option<Answer>,
     card: Card,
 }
 
-impl Best {
+impl Best<'_> {
+    /// `score`, and what the deed that reaches a milestone in danger has more.
+    fn with_danger(&self, score: f64, answer: &Answer) -> f64 {
+        let is_first =
+            self.in_danger != 0 && score > self.least && !matches!(answer, Answer::Milestone(_)) && reaches_one(self.g, self.p, self.in_danger, answer);
+        score + if is_first { 500.0 } else { 0.0 }
+    }
+
     fn offer(&mut self, score: f64, answer: Answer, card: Card) {
+        let score = self.with_danger(score, &answer);
         if score > self.score {
-            *self = Best { score, answer: Some(answer), card };
+            (self.score, self.answer, self.card) = (score, Some(answer), card);
         }
     }
+}
+
+/// Whether the player reaches one of these milestones with this answer and can pay for the claim then. A tile goes to the first allowed space.
+fn reaches_one(g: &Game, p: P, milestones: u8, answer: &Answer) -> bool {
+    let mut copy = *g;
+    let mut done = copy.answer_or_break(p, answer).is_ok();
+    for _ in 0..4 {
+        match copy.question(p) {
+            Some(question) if done && question.ask == Ask::Space && question.spaces != 0 => {
+                done = copy.answer_or_break(p, &Answer::Space(question.spaces.trailing_zeros() as u8)).is_ok();
+            }
+            _ => break,
+        }
+    }
+    done && copy.can_pay(p, copy.milestone_cost(p)) && bits(milestones as u64).any(|i| copy.reaches(p, copy.board().milestones[i as usize]))
 }
 
 /// How good it is to do something now: what it brings after its price, and what waiting for a generation would lose, both
@@ -226,7 +255,18 @@ impl<'a> Bot<'a> {
     }
 
     fn with_powers(mind: &'a Mind, seats: u8, powers: Rc<Powers>) -> Bot<'a> {
-        Bot { mind, seats, last: [Card::NONE; PLAYERS], powers, before: None, thinks: None, own: Default::default(), blind: Default::default(), spare: None, ideas: None }
+        Bot {
+            mind,
+            seats,
+            last: [Card::NONE; PLAYERS],
+            powers,
+            before: None,
+            thinks: None,
+            own: Default::default(),
+            blind: Default::default(),
+            spare: None,
+            ideas: None,
+        }
     }
 
     /// The same bot for a copy of the game. It knows which cards were used last, but starts without
@@ -392,7 +432,12 @@ impl<'a> Bot<'a> {
         let menu = g.menu(p);
         let (now, next) = (view.now(), view.prices(1.0));
         let money = now.stock[MONEY];
-        let mut best = Best { score: w.pass_at, answer: None, card: Card::NONE };
+        let in_danger = match w.finish {
+            finish if finish <= 0.0 || g.milestones_count >= GOALS => 0,
+            finish if finish < 2.0 => view.goals().in_danger(g, p),
+            _ => view.goals().in_open_danger(g, p),
+        };
+        let mut best = Best { in_danger, g, p, least: w.pass_at, score: w.pass_at, answer: None, card: Card::NONE };
 
         let claimable = bits(menu.milestones as u64).find(|&i| g.reaches(p, g.board().milestones[i as usize]));
         let claim = claimable.filter(|_| g.can_pay(p, g.milestone_cost(p)) && 5.0 * now.vp > g.milestone_cost(p) as f64 * money);
@@ -492,6 +537,11 @@ impl<'a> Bot<'a> {
         }
         if self.ideas.is_some() && menu.sell && !sellable(view).is_empty() {
             self.idea(Answer::Sell(sellable(view)), Card::NONE, 0.0, best.answer.is_none());
+        }
+        if best.in_danger != 0
+            && let Some(ideas) = &mut self.ideas
+        {
+            ideas.iter_mut().filter(|idea| idea.wanted).for_each(|idea| idea.score = best.with_danger(idea.score, &idea.answer));
         }
         match best.answer {
             Some(answer) => {
@@ -616,7 +666,8 @@ impl<'a> Bot<'a> {
                 let spends_here = branch.spend.is_some_and(|spend| spend.here > 0);
                 // A resource on the card that isn't spent now is worth a little less than its share, as the end may come before it is
                 let worth = view.effects(last, branch, p, if spends_here { Only::Gains } else { Only::All });
-                let lost = branch.spend.filter(|_| view.w.stored_goal > 0.0).map_or(0.0, |spend| view.w.stored_goal * view.goals().stored(view, -(spend.here as f64)));
+                let lost =
+                    branch.spend.filter(|_| view.w.stored_goal > 0.0).map_or(0.0, |spend| view.w.stored_goal * view.goals().stored(view, -(spend.here as f64)));
                 return Some(lost + if spends_here && worth > 0.0 { worth + 1.0 } else { worth });
             }
         }

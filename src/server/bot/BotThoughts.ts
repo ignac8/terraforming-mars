@@ -8,6 +8,7 @@ import {BOT_FACTS, BOT_PARTS, BotMove, BotOdds, BotThought} from '@/common/bot/B
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Payment} from '@/common/inputs/Payment';
 import {BotWords} from './BotWords';
+import {Thinking} from './Thinking';
 
 /** The most letters of a thought as JSON. It is stored with the answer in the next save of the game. */
 const MOST_LETTERS = 1500;
@@ -26,9 +27,10 @@ export class BotThoughts {
   /**
    * The number of the bot, kept with each thought so that replays know which one played.
    *
+   * With some numbers of players an earlier one can play, see `Thinking.bot`.
    * It goes up by 1 whenever new learned numbers, formulas or settings of `Thinking` make the bot play in another way. Other cards and rules don't count.
    */
-  public static readonly BOT = 3;
+  public static readonly BOT = 5;
 
   private hasFailed = false;
 
@@ -64,7 +66,7 @@ export class BotThoughts {
   private read(player: IPlayer, input: PlayerInput, response: InputResponse, lines: ReadonlyArray<string>): BotThought {
     const first = BotThoughts.move(player, input, response);
     const isQuestion = !['start', 'draft', 'buy'].includes(first.kind) && !BotWords.isMenu(input);
-    const thought: BotThought = {ended: 'plain', games: 0, tried: 0, moves: [first], bot: BotThoughts.BOT, ...(isQuestion ? {about: structuredClone(input.title)} : {})};
+    const thought: BotThought = {ended: 'plain', games: 0, tried: 0, moves: [first], bot: Thinking.bot(player.game.players.length), ...(isQuestion ? {about: structuredClone(input.title)} : {})};
     const others: Array<BotMove> = [];
     for (const line of lines) {
       const [entry, ...rest] = line.split(' ');

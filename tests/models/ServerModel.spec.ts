@@ -20,6 +20,7 @@ import {GameOptions} from '../../src/server/game/GameOptions';
 import {Timer} from '../../src/common/Timer';
 import {FakeClock} from '../common/FakeClock';
 import {ShowVP} from '../../src/common/game/ShowVP';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('ServerModel', () => {
   let player: TestPlayer;
@@ -253,7 +254,7 @@ describe('ServerModel', () => {
     {description: 'one person', bots: [false], options: {}, expected: 'solo'},
     {description: 'one person and a computer player', bots: [false, true], options: {}, expected: 'multiplayer'},
     {description: 'two people in an incognito game', bots: [false, false], options: {incognito: true}, expected: 'multiplayer'},
-    {description: 'one person and MarsBot', bots: [false], options: {automa: true}, expected: 'automa'},
+    {description: 'one person and MarsBot', bots: [false], options: {automa: {enabled: true, difficulty: Difficulty.NORMAL}}, expected: 'automa'},
   ] as const) {
     it('sends the game mode, also of a loaded game: ' + run.description, () => {
       const players = run.bots.map((isBot, idx) => {
@@ -415,7 +416,7 @@ describe('ServerModel', () => {
   });
 
   it('sends MarsBot after the other players', () => {
-    [game, player] = testGame(1, {automa: true, showVP: 'all'});
+    [game, player] = testGame(1, {automa: {enabled: true}, showVP: 'all'});
 
     for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {
       expect(model.players.map((p) => p.color)).deep.eq([player.color, 'bronze']);
