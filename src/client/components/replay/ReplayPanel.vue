@@ -93,6 +93,10 @@
             <span :class="['replay-move-mover', 'player-bg-color-' + pick.color]"></span>
             <span><span v-i18n>{{ pickLabel(move, pick) }}</span>: {{ cardNames(pick) }}</span>
           </li>
+          <li v-for="{color, grade} in grades(move)" :key="'grade' + color" class="replay-move-grade">
+            <span :class="['replay-move-mover', 'player-bg-color-' + color]"></span>
+            <GradeBadge :grade="grade" />
+          </li>
         </ul>
       </li>
       <li v-if="moves.length === 0" class="replay-moves-empty" v-i18n>{{ loading ? 'Loading replay...' : 'No moves yet' }}</li>
@@ -157,6 +161,7 @@
 import {defineComponent} from 'vue';
 import LogMessageComponent from '@/client/components/logpanel/LogMessageComponent.vue';
 import BotThoughts from '@/client/components/replay/BotThoughts.vue';
+import GradeBadge from '@/client/components/replay/GradeBadge.vue';
 import MoveAnalysis from '@/client/components/replay/MoveAnalysis.vue';
 import RewindControls from '@/client/components/replay/RewindControls.vue';
 import WholeGame from '@/client/components/replay/WholeGame.vue';
@@ -164,6 +169,7 @@ import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
 import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {MoveMarks} from '@/client/utils/MoveMarks';
 import {MoveAnalysisOffer} from '@/common/bot/MoveAnalysis';
+import {MoveGrade} from '@/common/bot/MoveGrader';
 import {PublicPlayerModel, ViewModel} from '@/common/models/PlayerModel';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {ReplayMove, ReplayPick, ReplayThought, ReplayViewAs, RewindCards, RewindClockRow, RewindClocks} from '@/common/replay/ReplayModel';
@@ -182,7 +188,7 @@ function isTyping(target: EventTarget | null): boolean {
 // collapsed. It owns nothing but whether the move list is collapsed; the screen decides what every control does.
 export default defineComponent({
   name: 'ReplayPanel',
-  components: {BotThoughts, LogMessageComponent, MoveAnalysis, RewindControls, WholeGame},
+  components: {BotThoughts, GradeBadge, LogMessageComponent, MoveAnalysis, RewindControls, WholeGame},
   props: {
     moves: {
       type: Array as () => Array<ReplayMove>,
@@ -386,6 +392,14 @@ export default defineComponent({
   },
   methods: {
     /** Goes to the move of this save and shows what the computer player would have done, which stands above the list. */
+    /** The marks of the people who made this move, as far as it was analysed. */
+    grades(move: ReplayMove): Array<{color: Color, grade: MoveGrade}> {
+      const {analyses, viewModel} = this;
+      return analyses === undefined || move.undone ? [] : (move.movers ?? []).flatMap((color) => {
+        const grade = analyses.grade(move.saveId, color, viewModel.players.length);
+        return grade === undefined ? [] : [{color, grade}];
+      });
+    },
     showAnalysis(saveId: number): void {
       this.$emit('select', this.moves.findIndex((move) => move.saveId === saveId));
       (this.$refs.analysis as HTMLElement).scrollTop = 0;

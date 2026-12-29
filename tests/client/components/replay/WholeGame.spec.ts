@@ -11,7 +11,10 @@ import {Color} from '@/common/Color';
 const better: MoveAnalysis = {verdict: 'better', played: 1, thought: {
   ended: 'sure', games: 900, tried: 12, bot: 2, moves: [{kind: 'heat', odds: [50, 71.3, 1.6, 400, 0, 0]}, {kind: 'pass', odds: [45, 69, 1.71, 400, 5, 1]}],
 }};
-const summary: WholeGameSummary = {moves: 9, seen: 4, verdicts: {same: 2, equal: 1, better: 1}, unread: 0, differences: [{saveId: 7, analyses: [{...better, verdict: 'equal'}, better], clearest: 1, more: 2}]};
+const summary: WholeGameSummary = {
+  moves: 9, seen: 4, grades: {beats: 1, best: 2, good: 3, inaccuracy: 4, mistake: 5, blunder: 6}, marked: [{saveId: 7, grade: 'mistake'}],
+  average: {chance: -1.26, points: -0.44}, unread: 0, differences: [{saveId: 7, analyses: [{...better, verdict: 'equal'}, better], clearest: 1, more: 2}],
+};
 
 describe('WholeGame', () => {
   let bodies: Array<unknown>;
@@ -48,14 +51,17 @@ describe('WholeGame', () => {
     const analyses = new MoveAnalyses('p-viewer');
     const wrapper = mountWhole(undefined, analyses);
     await press(wrapper);
-    expect(wrapper.text()).includes('Looked at 4 of 9 moves.').and.includes('The same: 2. About equal: 1. Clearly something else: 1.');
+    expect(wrapper.text()).includes('Looked at 4 of 9 moves.').and.includes('On average per move compared with the computer player: -0.4 points.');
+    expect(wrapper.findAll('.whole-game-grades li').map((li) => li.text())).deep.eq([
+      '++ Better than the computer player: 1', '+ Best move: 2', '= Good move: 3', '− Inaccuracy: 4', '−− Mistake: 5', '−−− Blunder: 6',
+    ]);
     await vi.advanceTimersByTimeAsync(10_000);
     await flushPromises();
     expect(bodies).deep.eq(Array(2).fill({whole: true, color: 'red'}));
     expect(wrapper.text()).does.not.include('Looked at');
     expect(wrapper.text()).includes('Moves that it cannot judge: 1.');
     const row = wrapper.find('li button');
-    expect(row.text()).matches(/^Move 2: Heat into temperature instead of Pass for this generation\. Lead: [\d.]+ ± [\d.]+ percentage points\. Also at other moves of this generation: 2\.$/);
+    expect(row.text()).matches(/^−− Mistake Move 2: Heat into temperature instead of Pass for this generation\. Lead: [\d.]+ ± [\d.]+ percentage points\. Also at other moves of this generation: 2\.$/);
     await row.trigger('click');
     expect(wrapper.emitted('select')).deep.eq([[7]]);
     // The move shows it without asking
@@ -75,7 +81,7 @@ describe('WholeGame', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(bodies).deep.eq([undefined]);
     expect(wrapper.text()).includes('Looked at 4 of 9 moves.').and.does.not.include('takes many minutes');
-    expect(wrapper.find('li').text()).includes('Move 2');
+    expect(wrapper.find('li button').text()).includes('Move 2');
     expect(wrapper.find('.move-analysis-ask').text()).includes('Go on with the other moves');
   });
 
@@ -93,7 +99,7 @@ describe('WholeGame', () => {
     replies = [{status: 'done', summary}];
     const wrapper = mountWhole(['red', 'blue', 'green']);
     await press(wrapper);
-    expect(wrapper.find('li button').text()).eq('Move 2: Heat into temperature instead of Pass for this generation. Also at other moves of this generation: 2.');
+    expect(wrapper.find('li button').text()).eq('− Inaccuracy Move 2: Heat into temperature instead of Pass for this generation. Also at other moves of this generation: 2.');
   });
 
   it('goes on when the viewer comes back, and asks no more after they have left', async () => {

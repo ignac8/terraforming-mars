@@ -1,7 +1,9 @@
 import {Difference, MoveAnalysis, WholeGameSummary} from '@/common/bot/MoveAnalysis';
+import {MOVE_GRADES, MoveGrade, MoveGrader} from '@/common/bot/MoveGrader';
 import {Color} from '@/common/Color';
 import {ParticipantId} from '@/common/Types';
 import {IGame} from '@/server/IGame';
+import {sum} from '@/common/utils/utils';
 
 const MOST_DIFFERENCES = 10;
 /** So many standard errors. */
@@ -31,14 +33,23 @@ export class WholeGame {
   }
 
   public summary(): WholeGameSummary {
-    const verdicts = {same: 0, equal: 0, better: 0};
+    const grades = Object.fromEntries(MOVE_GRADES.map((grade) => [grade, 0])) as Record<MoveGrade, number>;
     const all = Array.from(this.found, ([saveId, analyses]) => ({saveId, analyses}));
-    all.forEach(({analyses}) => analyses.forEach(({verdict}) => verdicts[verdict]++));
+    const judged = all.filter(({analyses}) => analyses.length > 0);
+    const marked = judged.map(({saveId, analyses}) => {
+      const own = analyses.map((analysis) => MoveGrader.grade(analysis, this.game.players.length));
+      own.forEach((grade) => grades[grade]++);
+      return {saveId, grade: MoveGrader.overall(own) ?? 'best'};
+    });
+    const values = judged.flatMap(({analyses}) => analyses.map((analysis) => MoveGrader.value(analysis)));
+    const mean = (total: number) => judged.length === 0 ? 0 : total / judged.length;
     return {
       moves: this.generations.size,
       seen: all.length,
-      verdicts,
-      unread: all.filter(({analyses}) => analyses.length === 0).length,
+      grades,
+      marked,
+      average: {chance: mean(sum(values.map(({chance}) => chance))), points: mean(sum(values.map(({points}) => points)))},
+      unread: all.length - judged.length,
       differences: this.differences().slice(0, MOST_DIFFERENCES),
     };
   }

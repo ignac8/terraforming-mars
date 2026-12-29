@@ -8,6 +8,7 @@ import {spacesById} from '@/client/utils/spacesById';
 import {BotLevel} from '@/common/bot/BotLevel';
 import {BOT_FACTS, BotFact, BotMove, BotPart, BotThought} from '@/common/bot/BotThought';
 import {MoveAnalysis, WholeGameSummary} from '@/common/bot/MoveAnalysis';
+import {MoveGrader} from '@/common/bot/MoveGrader';
 import {CardName} from '@/common/cards/CardName';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {Payment} from '@/common/inputs/Payment';
@@ -152,6 +153,9 @@ export class BotThoughtWords {
       return say('The computer player would have done the same: ${0}.', [this.move(thought.moves[0])]);
     }
     const other = this.move(thought.moves[1 - played]);
+    if (MoveGrader.grade({verdict, played, thought}, this.view.players.length) === 'beats') {
+      return say('This move is clearly better than what the computer player would have chosen: ${0}.', [other]);
+    }
     return verdict === 'better' ?
       say('The computer player would have chosen this instead: ${0}.', [other]) :
       say('About equal. The computer player leaned towards this, but cannot tell which move is better: ${0}.', [other]);
@@ -163,9 +167,10 @@ export class BotThoughtWords {
     return say(text, [String(seen), String(moves)]);
   }
 
-  public verdicts({verdicts, unread}: WholeGameSummary): string {
-    const counts = say('The same: ${0}. About equal: ${1}. Clearly something else: ${2}.', [verdicts.same, verdicts.equal, verdicts.better].map(String));
-    return unread === 0 ? counts : counts + ' ' + say('Moves that it cannot judge: ${0}.', [String(unread)]);
+  /** The mean value of the moves of a game, and how many of them have none. */
+  public average({average, unread}: WholeGameSummary): string {
+    const text = say('On average per move compared with the computer player: ${0} points.', [this.changes.format(average.points)]);
+    return unread === 0 ? text : text + ' ' + say('Moves that it cannot judge: ${0}.', [String(unread)]);
   }
 
   /** What the computer player would have done instead of a move, which has this number in the replay, and at `more` moves of the generation. */

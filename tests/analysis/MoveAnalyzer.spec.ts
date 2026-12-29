@@ -347,7 +347,9 @@ describe('MoveAnalyzer', () => {
         throw new Error(ended.status);
       }
       expect(ended.summary).deep.include({moves: own().size, seen: own().size});
-      expect(ended.summary.verdicts.better).is.greaterThan(0);
+      expect(ended.summary.grades.blunder).is.greaterThan(0);
+      expect(ended.summary.marked.map(({saveId}) => saveId)).deep.eq([...own()].filter((id) => ended.summary.marked.some(({saveId}) => saveId === id)));
+      expect(ended.summary.marked).has.length(ended.summary.seen - ended.summary.unread);
 
       const {length} = bot.thoughts;
       expect(await newAnalyzer(bot).askWholeGame(game, color(), 'p-two')).deep.eq(ended);
@@ -456,9 +458,10 @@ describe('MoveAnalyzer', () => {
       wholeGame.add(5, [measured('better', play(CardName.PETS, 10), 8)]);
       wholeGame.add(6, [measured('better', space('30'), 20, 1, 'Where?')]);
       wholeGame.add(7, [measured('better', space('31'), 19, 1, 'Where?')]);
-      const {differences, verdicts} = wholeGame.summary();
+      const {differences, grades, marked} = wholeGame.summary();
       expect(differences.map(({saveId, clearest, more}) => [saveId, clearest, more])).deep.eq([[6, 0, 0], [7, 0, 0], [2, 1, 1], [5, 0, 0], [4, 0, 0]]);
-      expect(verdicts).deep.eq({same: 0, equal: 2, better: 6});
+      expect(grades).deep.eq({beats: 0, best: 0, good: 2, inaccuracy: 0, mistake: 1, blunder: 5});
+      expect(marked.find(({saveId}) => saveId === 2)).deep.eq({saveId: 2, grade: 'mistake'});
     });
 
     it('knows the generation of each move', async () => {
@@ -477,7 +480,7 @@ describe('MoveAnalyzer', () => {
       wholeGame.add(12, []);
       expect(wholeGame.next).eq(13);
       const {differences, ...counts} = wholeGame.summary();
-      expect(counts).deep.eq({moves: 14, seen: 13, verdicts: {same: 1, equal: 1, better: 11}, unread: 1});
+      expect(counts).deep.include({moves: 14, seen: 13, grades: {beats: 0, best: 1, good: 1, inaccuracy: 0, mistake: 4, blunder: 7}, unread: 1});
       expect(differences.map(({saveId}) => saveId)).deep.eq([3, 9, 8, 7, 6, 5, 4, 2, 10, 1]);
     });
   });

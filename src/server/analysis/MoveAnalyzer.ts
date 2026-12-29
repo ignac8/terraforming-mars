@@ -1,6 +1,7 @@
 import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {BotThought} from '@/common/bot/BotThought';
 import {KnownMoves, MoveAnalysis, MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest, OpenedAnalysis, WholeGameReply} from '@/common/bot/MoveAnalysis';
+import {MoveGrader} from '@/common/bot/MoveGrader';
 import {whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 import {Message} from '@/common/logs/Message';
 import {Phase} from '@/common/Phase';
@@ -25,10 +26,7 @@ const THREADS = 2;
 const MORE_TIME = 2;
 /** What the two moves get that are measured again: less than a whole thought, which has more moves to try. */
 const WORK_FOR_TWO = 400_000;
-/** So many standard errors, and so many points of percent, until a move counts as better. */
-const CLEAR_ERRORS = 3;
-const CLEAR_POINTS = 1;
-/** The measuring of two moves ends early at so many. More than `CLEAR_ERRORS`, as it is checked again and again. */
+/** The measuring of two moves ends early at so many. More than `MoveGrader` needs, as it is checked again and again. */
 const SURE_ERRORS = 5;
 const MOST_WAITING = 10;
 const MOST_FOR_A_GAME = 60;
@@ -380,7 +378,7 @@ export class MoveAnalyzer {
     const [, , , , ahead, error] = other.odds;
     const isPlayedFirst = second.split('\n')[0] === played;
     return {
-      verdict: !isPlayedFirst && ahead >= CLEAR_POINTS && ahead >= CLEAR_ERRORS * error ? 'better' : 'equal',
+      verdict: !isPlayedFirst && MoveGrader.isClear(ahead, error) ? 'better' : 'equal',
       played: isPlayedFirst ? 0 : 1,
       thought: {...again, tried: thought.tried, games: thought.games + again.games},
     };

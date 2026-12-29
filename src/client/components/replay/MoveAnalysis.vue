@@ -13,6 +13,7 @@
           <span class="bot-thought-name" :class="playerColorClass(color, 'bg')">{{ name }}</span>
           <span v-if="words.question(analysis.thought) !== undefined">{{ words.question(analysis.thought) }}</span>
         </div>
+        <p><GradeBadge :grade="gradeOf(analysis)" /></p>
         <p class="bot-thought-made">{{ words.verdict(analysis) }}</p>
         <p v-if="words.difference(analysis.thought) !== undefined">{{ words.difference(analysis.thought) }}</p>
         <table v-if="analysis.thought.moves[0].odds !== undefined">
@@ -45,12 +46,14 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue';
+import GradeBadge from '@/client/components/replay/GradeBadge.vue';
 import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
 import {translateRefusal} from '@/client/utils/fetchReplay';
 import {getPlayerName} from '@/client/utils/modelUtils';
 import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
-import {MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
+import {MoveAnalysis, MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
+import {MoveGrade, MoveGrader} from '@/common/bot/MoveGrader';
 import {Color} from '@/common/Color';
 import {ViewModel} from '@/common/models/PlayerModel';
 import {playerColorClass} from '@/common/utils/utils';
@@ -77,6 +80,10 @@ const words = computed(() => new BotThoughtWords(props.viewModel, [HARDEST_BOT_L
 const name = computed(() => getPlayerName(props.viewModel, props.color) ?? props.color);
 const hasChance = computed(() => reply.value?.status === 'done' &&
   reply.value.analyses.some(({thought}) => thought.moves[0].odds !== undefined && words.value.knowsChance(thought)));
+
+function gradeOf(analysis: MoveAnalysis): MoveGrade {
+  return MoveGrader.grade(analysis, props.viewModel.players.length);
+}
 
 async function ask() {
   isAsking.value = true;

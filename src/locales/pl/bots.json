@@ -118,7 +118,6 @@
   "Go through all moves": "Przejdź przez wszystkie ruchy",
   "The largest differences:": "Największe różnice:",
   "Looked at ${0} of ${1} moves. This takes many minutes and goes on when you leave the page.": "Sprawdzone ruchy: ${0} z ${1}. To trwa wiele minut i toczy się dalej, gdy opuścisz stronę.",
-  "The same: ${0}. About equal: ${1}. Clearly something else: ${2}.": "To samo: ${0}. Mniej więcej równe: ${1}. Wyraźnie coś innego: ${2}.",
   "Moves that it cannot judge: ${0}.": "Ruchy, których nie może ocenić: ${0}.",
   "Move ${0}: ${1} instead of ${2}.": "Ruch ${0}. Gracz komputerowy: ${1}. Zagrano: ${2}.",
   "Lead: ${0} ± ${1} percentage points.": "Przewaga: ${0} ± ${1} punktu procentowego.",
@@ -126,5 +125,13 @@
   "Looked at ${0} of ${1} moves.": "Sprawdzone ruchy: ${0} z ${1}.",
   "Go on with the other moves": "Przejdź przez pozostałe ruchy",
   "The computer player had to stop, because games that are being played need all the time. What it has done is kept, and asking again goes on from there.": "Sprawdzanie zostało przerwane, bo trwające gry potrzebują całego czasu. Dotychczasowe wyniki są zachowane, a ponowne kliknięcie zaczyna od tego miejsca.",
-  "Also at other moves of this generation: ${0}.": "Także przy innych ruchach w tym pokoleniu: ${0}."
+  "Also at other moves of this generation: ${0}.": "Także przy innych ruchach w tym pokoleniu: ${0}.",
+  "Better than the computer player": "Lepszy niż gracz komputerowy",
+  "Best move": "Najlepszy ruch",
+  "Good move": "Dobry ruch",
+  "Inaccuracy": "Niedokładność",
+  "Mistake": "Błąd",
+  "Blunder": "Gruby błąd",
+  "This move is clearly better than what the computer player would have chosen: ${0}.": "Ten ruch jest wyraźnie lepszy niż ten, który wybrałby gracz komputerowy: ${0}.",
+  "On average per move compared with the computer player: ${0} points.": "Średnio na ruch w porównaniu z graczem komputerowym: ${0} pkt."
 }
