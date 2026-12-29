@@ -105,7 +105,7 @@ fn viral_enhancers(g: &mut Game, p: P, this: Card, card: Card) -> Asks {
         return Ok(None);
     }
     for _ in 0..count {
-        g.defer(p, Act::Go(Step::with(this, 0, card.0)))?;
+        g.defer(p, Act::Go(Step::with(this, 0, card.number())))?;
     }
     Ok(None)
 }
@@ -116,7 +116,7 @@ fn viral_choice(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
         return Ok(Some(Question::options(Reaction::Go(Step::with(step.card, 1, step.data))).option(0).option(1)));
     }
     match reply.tag {
-        0 => g.add_to_card(p, Card(step.data), 1)?,
+        0 => g.add_to_card(p, Card::of(step.data), 1)?,
         _ => g.add_stock(p, PLANTS, 1),
     }
     Ok(None)

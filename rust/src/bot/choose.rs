@@ -662,7 +662,7 @@ impl<'a> Bot<'a> {
                 }
             }
             // A single card isn't asked for
-            best.map(|(card, worth)| (count as f64 * worth, if only { 0 } else { card.0 })).ok_or(NoAnswer::Nothing)
+            best.map(|(card, worth)| (count as f64 * worth, if only { 0 } else { card.number() })).ok_or(NoAnswer::Nothing)
         };
         Ok(match q.reaction {
             Reaction::Or(part) => {
@@ -679,7 +679,7 @@ impl<'a> Bot<'a> {
                 (IMPORTED_HYDROGEN, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, tag)?,
                 (VIRUS, Pick::Card) => {
                     let found = self.remove(view, &q.cards, Store::Animal, Whose::All, 1);
-                    (found.iter().fold(0.0, |sum, one| sum + one.1), found.first().ok_or(NoAnswer::Nothing)?.0.0)
+                    (found.iter().fold(0.0, |sum, one| sum + one.1), found.first().ok_or(NoAnswer::Nothing)?.0.number())
                 }
                 // The number of plants is the one from when the card was played
                 (VIRUS, _) if tag as usize >= 6 * PLAYERS => (0.0, 0),
@@ -697,7 +697,7 @@ impl<'a> Bot<'a> {
                 (LARGE_CONVOY, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 4)?,
                 (ECOTEC_TOURNAMENT, Pick::Nothing) => (p.stock[PLANTS], 0),
                 (ECOTEC_TOURNAMENT, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 1)?,
-                (VIRAL_ENHANCERS, _) => (if tag == 0 { view.resource_worth(Card(step.data), p) } else { p.stock[PLANTS] }, 0),
+                (VIRAL_ENHANCERS, _) => (if tag == 0 { view.resource_worth(Card::of(step.data), p) } else { p.stock[PLANTS] }, 0),
                 // Without the new microbe, which goes to this card
                 (RECYCLON_TOURNAMENT, _) => (if tag == 0 { p.production[PLANTS] } else { 0.1 }, 0),
                 (FACTORUM_TOURNAMENT, _) => (if tag == 0 { p.production[ENERGY] + view.missing_energy(1.0) } else { p.card - 3.0 * p.stock[MONEY] }, 0),
@@ -705,7 +705,7 @@ impl<'a> Bot<'a> {
                     let hand = view.hand().to_vec();
                     let found = self.best(&hand, 1, |card| -view.potential(card));
                     let &(card, value) = found.first().ok_or(NoAnswer::Nothing)?;
-                    (p.card + (0.0 + value), card.0)
+                    (p.card + (0.0 + value), card.number())
                 }
                 (FLOODING, Pick::Player) => {
                     let others = bits(q.players).map(|other| other as P);
@@ -913,7 +913,7 @@ fn with<T>(view: &View, before: &Before, corporation: Card, then: impl FnOnce(&d
 }
 
 /// Stands for a standard project as the last card used, which has no options.
-const PROJECT_CARD: Card = Card(u16::MAX - 1);
+const PROJECT_CARD: Card = Card(Number::MAX - 1);
 
 fn project_worth(view: &View, project: Project, p: &Prices, delay: f64) -> f64 {
     match project {

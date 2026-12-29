@@ -54,7 +54,7 @@ pub struct Told<'a> {
 }
 
 fn cards(text: &str) -> Vec<Card> {
-    numbers(text).into_iter().map(Card).collect()
+    numbers(text).into_iter().map(Card::of).collect()
 }
 
 fn flags(text: &str) -> u8 {
@@ -413,7 +413,7 @@ impl Game {
         }
         let card = parts.next()?;
         if card != "-" {
-            self.tile_card[space as usize] = Card(card.parse().ok()?);
+            self.tile_card[space as usize] = Card::of(card.parse().ok()?);
         }
         (self.steps_left(Parameter::Oceans) >= 0).then_some(())
     }
@@ -422,7 +422,7 @@ impl Game {
         fn exact<const N: usize>(numbers: Vec<i16>) -> Result<[i16; N], String> {
             numbers.try_into().map_err(|_| "wrong number of numbers".into())
         }
-        let card = |text: &str| if text == "-" { Ok(Card::NONE) } else { text.parse().map(Card).map_err(|_| String::from("no card")) };
+        let card = |text: &str| if text == "-" { Ok(Card::NONE) } else { text.parse().map(Card::of).map_err(|_| String::from("no card")) };
         let mut player = Player { stock: exact(numbers(field("stock")?))?, production: exact(numbers(field("production")?))?, ..Player::NEW };
         let [rating, raised] = exact(numbers(field("rating")?))?;
         (player.rating, player.raised_rating) = (rating, raised == 1);
@@ -440,26 +440,26 @@ impl Game {
         (player.actions, player.first_action) = (actions as u8, first > 0);
         if field("corporation")? != "-" {
             let &[corporation, stored] = &numbers::<u16>(&field("corporation")?.replace(':', " "))[..] else { return Err("no corporation".into()) };
-            player.corporation = Card(corporation);
+            player.corporation = Card::of(corporation);
             player.on_corporation = stored.try_into().map_err(|_| "too much on a card")?;
             player.played.add(player.corporation);
         }
         for played in field("table")?.split(',').filter(|played| !played.is_empty()) {
             let &[id, stored] = &numbers::<u16>(&played.replace(':', " "))[..] else { return Err("no played card".into()) };
-            if !Card(id).is_project() {
+            if !Card::of(id).is_project() {
                 return Err("a corporation among the projects".into());
             }
-            player.played.add(Card(id));
-            self.put(Zone::Table, p, Card(id));
+            player.played.add(Card::of(id));
+            self.put(Zone::Table, p, Card::of(id));
             self.on_card[id as usize] = stored.try_into().map_err(|_| "too much on a card")?;
         }
         if self.has_promo() {
             for hosted in field("hosted")?.split(',').filter(|hosted| !hosted.is_empty()) {
                 let &[id, stored] = &numbers::<u16>(&hosted.replace(':', " "))[..] else { return Err("no hosted card".into()) };
-                if !Card(id).is_project() {
+                if !Card::of(id).is_project() {
                     return Err("a corporation with robots".into());
                 }
-                self.put(Zone::Hosted, p, Card(id));
+                self.put(Zone::Hosted, p, Card::of(id));
                 self.on_card[id as usize] = stored.try_into().map_err(|_| "too much on a card")?;
             }
             player.attackers = flags(field("attackers")?);
@@ -670,9 +670,9 @@ impl Game {
             // Cards and what they cost, `x` if they can't be played now
             let mut cards = || -> Option<CardSet> {
                 let [a, b] = [&a, &b].map(|list| list.iter().filter(|one| !one.is_empty() && !one.ends_with(":x")).collect::<BTreeSet<_>>());
-                let numbers = a.symmetric_difference(&b).map(|one| one.split(':').next()?.parse().ok().map(Card));
+                let numbers = a.symmetric_difference(&b).map(|one| one.split(':').next()?.parse().ok().map(Card::of));
                 let cards = numbers.collect::<Option<CardSet>>()?;
-                differences.extend(cards.iter().map(|card| format!("{name} {}", card.0)));
+                differences.extend(cards.iter().map(|card| format!("{name} {}", card.number())));
                 Some(cards)
             };
             // Milestones and awards by their places

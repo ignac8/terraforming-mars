@@ -20,7 +20,7 @@ pub(crate) fn join<T: std::fmt::Display>(items: impl IntoIterator<Item = T>, bet
 }
 
 pub(crate) fn ids(cards: impl Iterator<Item = Card>) -> String {
-    join(cards.map(|card| card.0), ",")
+    join(cards.map(|card| card.number()), ",")
 }
 
 pub(crate) fn or_dash(card: Card) -> String {
@@ -96,7 +96,7 @@ impl Game {
             format!("{space}:{tile}:{owner}:{}", or_dash(self.tile_card[space as usize]))
         });
         let cities = (0u8..).zip(self.off_mars).zip(crate::data::CITIES_OFF_MARS);
-        let off_mars = cities.filter_map(|((place, owner), card)| Some(format!("{}:{}:{}:{}", OFF_MARS + place, tile::CITY, owner?, card.0)));
+        let off_mars = cities.filter_map(|((place, owner), card)| Some(format!("{}:{}:{}:{}", OFF_MARS + place, tile::CITY, owner?, card.number())));
         add("tiles", join(tiles.chain(off_mars), ";"));
         for p in self.seats() {
             let player = &self.players[p];
@@ -105,7 +105,7 @@ impl Game {
             };
             let played = |card: Card| {
                 let shown = self.def(card).store.is_some() || seat.is_some() && matches!(card, card::MINING_AREA | card::MINING_RIGHTS);
-                format!("{}:{}", card.0, if shown { self.stored(p, card) } else { 0 })
+                format!("{}:{}", card.number(), if shown { self.stored(p, card) } else { 0 })
             };
             let zone = |zone: Zone| if seat.is_none_or(|seat| seat == p) { ids(self.cards(zone, p)) } else { format!("#{}", self.len(zone, p)) };
             add("stock", join(player.stock, ","));
@@ -128,7 +128,7 @@ impl Game {
             add("hand", zone(Zone::Hand));
             add("table", join(self.cards(Zone::Table, p).map(played), ","));
             if self.has_promo() {
-                add("hosted", join(self.cards(Zone::Hosted, p).map(|card| format!("{}:{}", card.0, self.on_card[card.0 as usize])), ","));
+                add("hosted", join(self.cards(Zone::Hosted, p).map(|card| format!("{}:{}", card.number(), self.on_card[card.0 as usize])), ","));
                 add("attackers", seats(player.attackers));
                 add("disabled", (player.is_disabled as u8).to_string());
             }
@@ -205,7 +205,7 @@ impl Game {
         if !menu.cards.is_empty() {
             let hand: CardSet = self.cards(Zone::Hand, p).chain(self.cards(Zone::Hosted, p)).collect();
             let cost = |card: Card| if menu.cards.has(card) { self.card_cost(p, card).to_string() } else { "x".into() };
-            parts.push(format!("play={}", join(hand.iter().map(|card| format!("{}:{}", card.0, cost(card))), ",")));
+            parts.push(format!("play={}", join(hand.iter().map(|card| format!("{}:{}", card.number(), cost(card))), ",")));
         }
         if menu.end_turn {
             parts.push("end".into());
@@ -333,8 +333,8 @@ pub fn describe_answer(answer: &Answer) -> String {
         Answer::Start { corporation, cards } => format!("start {} {}", corporation.0, ids(cards.iter())),
         Answer::Greenery(space) => format!("greenery {space}"),
         Answer::Heat => "heat".into(),
-        Answer::Action(card) => format!("action {}", card.0),
-        Answer::Play(card, payment) => paid(format!("play {}", card.0), payment),
+        Answer::Action(card) => format!("action {}", card.number()),
+        Answer::Play(card, payment) => paid(format!("play {}", card.number()), payment),
         Answer::Milestone(which) => format!("claim {which}"),
         Answer::Award(which) => format!("award {which}"),
         Answer::Project(which, payment) => paid(format!("project {which}"), payment),
@@ -360,7 +360,7 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
     let n: Vec<u16> = numbers(rest);
     let at = |i: usize| n.get(i).copied();
     let small = |i: usize| at(i).map(|number| number as u8);
-    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card(card)).collect::<CardSet>();
+    let cards = |from: usize| n[from.min(n.len())..].iter().map(|&card| Card::of(card)).collect::<CardSet>();
     let payment = |from: usize| {
         let mut payment = Payment::default();
         for (source, &amount) in n.get(from..)?.iter().enumerate() {
@@ -373,11 +373,11 @@ pub fn parse_answer(text: &str) -> Option<Answer> {
         Some(payment)
     };
     Some(match kind {
-        "start" => Answer::Start { corporation: Card(at(0)?), cards: cards(1) },
+        "start" => Answer::Start { corporation: Card::of(at(0)?), cards: cards(1) },
         "greenery" => Answer::Greenery(small(0)?),
         "heat" => Answer::Heat,
-        "action" => Answer::Action(Card(at(0)?)),
-        "play" => Answer::Play(Card(at(0)?), payment(1)?),
+        "action" => Answer::Action(Card::of(at(0)?)),
+        "play" => Answer::Play(Card::of(at(0)?), payment(1)?),
         "claim" => Answer::Milestone(small(0)?),
         "award" => Answer::Award(small(0)?),
         "project" => Answer::Project(small(0)?, payment(1)?),

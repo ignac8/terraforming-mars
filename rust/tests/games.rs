@@ -46,14 +46,14 @@ fn start(number: u32) -> Option<Game> {
 fn nonsense(rng: &mut Rng) -> Answer {
     let mut byte = || rng.below(256) as u8;
     let (a, b, c) = (byte(), byte(), byte());
-    let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
+    let cards: CardSet = [Card::of(b as u16), Card::of(c as u16)].into_iter().collect();
     let payment = Payment(std::array::from_fn(|source| [a as u16, b as u16 % 4, c as u16 % 4].get(source).copied().unwrap_or(0)));
     match a % 19 {
-        0 => Answer::Start { corporation: Card(b as u16), cards },
+        0 => Answer::Start { corporation: Card::of(b as u16), cards },
         1 => Answer::Greenery(b),
         2 => Answer::Heat,
-        3 => Answer::Action(Card(b as u16)),
-        4 => Answer::Play(Card(b as u16), payment),
+        3 => Answer::Action(Card::of(b as u16)),
+        4 => Answer::Play(Card::of(b as u16), payment),
         5 => Answer::Milestone(b),
         6 => Answer::Award(b),
         7 => Answer::Project(b % 8, payment),

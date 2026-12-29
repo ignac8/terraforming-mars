@@ -12,7 +12,7 @@ pub(super) fn option(view: &View, q: &Question, step: Step, choice: &Choice) -> 
     let here = |card: Card| view.resource_worth(card, p);
     let best = |worth: &dyn Fn(Card) -> f64| {
         let cards = q.cards_of(g, choice.pick);
-        cards.iter().map(|card| (worth(card), card.0)).reduce(|a, b| if b.0 > a.0 { b } else { a })
+        cards.iter().map(|card| (worth(card), card.number())).reduce(|a, b| if b.0 > a.0 { b } else { a })
     };
     Some(match (step.card, step.step, choice.tag) {
         (CRASH_SITE_CLEANUP, _, unit) => (p.stock[unit as usize] * if unit as usize == STEEL { 2.0 } else { 1.0 }, 0),
@@ -39,8 +39,8 @@ pub(super) fn option(view: &View, q: &Question, step: Step, choice: &Choice) -> 
         (PHARMACY_UNION, ..) => (p.tr, 0),
         (RECYCLON, _, 0) => (p.production[PLANTS], 0),
         (RECYCLON, ..) => (0.1, 0),
-        (SPLICE, _, 0) => (here(Card(step.data)), 0),
-        (SPLICE, ..) => (2.0 * g.def(Card(step.data)).tags[tag::MICROBE] as f64 * price, 0),
+        (SPLICE, _, 0) => (here(Card::of(step.data)), 0),
+        (SPLICE, ..) => (2.0 * g.def(Card::of(step.data)).tags[tag::MICROBE] as f64 * price, 0),
         _ => return None,
     })
 }

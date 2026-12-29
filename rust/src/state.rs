@@ -103,7 +103,7 @@ impl CardSet {
             }
             let bit = words[at].trailing_zeros() as usize;
             words[at] &= words[at] - 1;
-            Some(Card((at << 6 | bit) as u16))
+            Some(Card::of((at << 6 | bit) as u16))
         })
     }
 }
@@ -224,7 +224,7 @@ static MISSING: LazyLock<[CardSet; SETS]> = LazyLock::new(|| {
     std::array::from_fn(|set| {
         let mut missing = CardSet::EMPTY;
         for (i, expansion) in EXPANSIONS.iter().enumerate() {
-            let new = expansion.projects.clone().chain(expansion.corporations.clone()).map(Card);
+            let new = expansion.projects.clone().chain(expansion.corporations.clone()).map(Card::of);
             let new = new.filter(|card| (card.0 as usize) < NUMBERS);
             if set >> i & 1 == 1 { expansion.removes.iter().for_each(|&card| missing.add(card)) } else { new.for_each(|card| missing.add(card)) }
         }
@@ -461,7 +461,7 @@ impl Game {
 
     /// Whether this game has the changed copy of the card.
     pub fn is_changed(&self, card: Card) -> bool {
-        ROWS[self.setup.rebalance as usize][card.0 as usize] != card.0 as u16
+        ROWS[self.setup.rebalance as usize][card.0 as usize] != card.number()
     }
 
     pub fn count(&self) -> usize {
