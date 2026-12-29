@@ -13,6 +13,7 @@ mod notes;
 pub mod pace;
 pub mod plan;
 mod preludes;
+mod promo;
 mod touch;
 pub mod view;
 pub mod worth;

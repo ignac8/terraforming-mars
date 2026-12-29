@@ -10,8 +10,6 @@ use crate::rng::Rng;
 use crate::rules::Tags;
 use crate::state::*;
 
-/// Whether this program has room for a government. Without it the state is smaller, and all code for it falls out when it is compiled.
-pub const HAS_TURMOIL: bool = true;
 /// Everybody who has delegates: the seats, then the neutral ones.
 pub const SIDES: usize = PLAYERS + 1;
 /// The place of the neutral delegates among the sides.
@@ -163,8 +161,13 @@ impl Turmoil {
 
 impl Game {
     /// The government, in games with Turmoil.
+    /// Always false in a program for games without expansions, so that all code behind it falls out when it is compiled.
+    pub fn has_turmoil(&self) -> bool {
+        HAS_EXPANSIONS && self.setup.modules & module::TURMOIL != 0
+    }
+
     pub fn turmoil(&self) -> Option<&Turmoil> {
-        if self.setup.modules & module::TURMOIL == 0 { None } else { self.governments.first() }
+        if self.has_turmoil() { self.governments.first() } else { None }
     }
 
     fn turmoil_mut(&mut self) -> Result<&mut Turmoil, Refused> {
@@ -173,7 +176,7 @@ impl Game {
 
     /// Shuffles the events and reveals the first two.
     pub(crate) fn start_turmoil(&mut self) -> Done {
-        if self.setup.modules & module::TURMOIL == 0 {
+        if !self.has_turmoil() {
             return Ok(());
         }
         let (modules, count) = (self.setup.modules, self.count());
@@ -240,7 +243,7 @@ impl Game {
     pub(crate) fn send_from_menu(&mut self, p: P, party: Party) -> Done {
         let is_free = self.turmoil().is_some_and(|government| government.sent >> p & 1 == 0);
         if !is_free {
-            self.defer(p, Act::Pay { amount: DELEGATE_COST as u8, steel: false, titanium: false, then: Then::Nothing })?;
+            self.defer(p, Act::Pay { amount: DELEGATE_COST as u16, steel: false, titanium: false, then: Then::Nothing })?;
         }
         self.send_delegate(p as u8, party)?;
         self.turmoil_mut()?.sent |= 1 << p;
@@ -412,7 +415,7 @@ impl Game {
     }
 
     pub(crate) fn use_policy(&mut self, p: P) -> Done {
-        self.defer(p, Act::Pay { amount: POLICY_COST as u8, steel: false, titanium: false, then: Then::Policy })
+        self.defer(p, Act::Pay { amount: POLICY_COST as u16, steel: false, titanium: false, then: Then::Policy })
     }
 
     pub(crate) fn gain_from_policy(&mut self, p: P) -> Done {
@@ -485,7 +488,7 @@ impl Game {
         if !self.can_pay(p, cost) {
             return Ok(());
         }
-        self.later(p, Priority::Cost, Act::Pay { amount: cost.max(0) as u8, steel: false, titanium: false, then: Then::Rating(steps as u8) })
+        self.later(p, Priority::Cost, Act::Pay { amount: cost.max(0) as u16, steel: false, titanium: false, then: Then::Rating(steps as u8) })
     }
 
     /// Whether the policy of the party holds now. It does only in the phase of actions.

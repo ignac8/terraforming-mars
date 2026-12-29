@@ -51,7 +51,7 @@ pub const CARDS: &[Entry] = &[
         Code {
             on_tile_placed: Some(|g, owner, _, by, space| {
                 let has_metal = g.board().bonus.get(space as usize).is_some_and(|bonus| bonus[bonus::STEEL] > 0 || bonus[bonus::TITANIUM] > 0);
-                if owner == by && g.phase != Phase::Solar && has_metal {
+                if owner == by && g.phase != Phase::Solar && has(g.tiles, space) && has_metal {
                     g.defer(owner, Act::Production { unit: STEEL as u8, count: 1, then: Then::Nothing })?;
                 }
                 Ok(())
@@ -120,7 +120,7 @@ pub const CARDS: &[Entry] = &[
             can_play: Some(|g, p, _, budget| beside(g, p, g.greeneries, Some(budget)) != 0),
             play: Some(|g, p, this| {
                 if follows_ecology_experts(g, p) {
-                    g.add_to_card(p, this, 1);
+                    g.add_to_card(p, this, 1)?;
                 }
                 g.defer(p, Act::Tile { tile: tile::ECOLOGICAL_ZONE, card: this, on: On::Own(this), then: Then::Nothing })?;
                 Ok(None)
@@ -128,7 +128,7 @@ pub const CARDS: &[Entry] = &[
             spaces: Some(|g, p, _| beside(g, p, g.greeneries, None)),
             on_card_played: Some(|g, p, this, card| {
                 let tags = &g.def(card).tags;
-                g.add_to_card(p, this, tags[tag::ANIMAL] + tags[tag::PLANT]);
+                g.add_to_card(p, this, tags[tag::ANIMAL] + tags[tag::PLANT])?;
                 Ok(None)
             }),
             ..Code::NONE

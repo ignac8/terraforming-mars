@@ -3,7 +3,8 @@
 use std::ops::Range;
 
 use crate::cards::code;
-use crate::data::card::{PRESERVATION_PROGRAM, PRISTAR, SUITABLE_INFRASTRUCTURE, VITOR};
+use crate::cards::promo::supercapacitors;
+use crate::data::card::{PRESERVATION_PROGRAM, PRISTAR, SUITABLE_INFRASTRUCTURE, SUPERCAPACITORS, VITOR};
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
@@ -18,18 +19,19 @@ impl Game {
         if !setup.has_enough_corporations() {
             return Err(Refused::Broken("not enough corporations"));
         }
+        let is_there = |card: &Card| !banned.has(*card) && setup.has(*card);
         let mut g = Game::empty(setup, rng);
-        for card in (0..CARDS as u16).map(Card).filter(|&card| setup.has(card) && !banned.has(card)) {
+        for card in Card::projects().filter(is_there) {
             g.deck[g.deck_end as usize] = card;
             g.deck_end += 1;
         }
         let count = g.deck_end as usize;
         g.rng.shuffle(&mut g.deck[..count]);
 
-        let mut corporations = [Card::NONE; PRINTED_CORPORATIONS + TOURNAMENT_CORPORATIONS];
-        let in_deck = if setup.tournament { corporations.len() } else { PRINTED_CORPORATIONS };
+        let mut corporations = [Card::NONE; PRINTED + TOURNAMENT];
         let mut left = 0;
-        for card in (0..in_deck).map(|i| Card((CORPORATIONS + i) as u16)).filter(|&card| setup.has(card) && !banned.has(card)) {
+        let of_tournament = Card::tournament_corporations().filter(|_| setup.tournament);
+        for card in setup.printed_corporations().chain(of_tournament).filter(is_there) {
             corporations[left] = card;
             left += 1;
         }
@@ -40,7 +42,8 @@ impl Game {
         }
         g.start_turmoil()?;
         if setup.tournament {
-            let mut pool: [Card; TOURNAMENT_CORPORATIONS] = std::array::from_fn(|i| Card((CORPORATIONS + PRINTED_CORPORATIONS + i) as u16));
+            let mut pool = [Card::NONE; TOURNAMENT];
+            pool.iter_mut().zip(Card::tournament_corporations()).for_each(|(place, card)| *place = card);
             g.rng.shuffle(&mut pool);
             g.offered[..Setup::TOURNAMENT_POOL].copy_from_slice(&pool[..Setup::TOURNAMENT_POOL]);
         }
@@ -60,7 +63,7 @@ impl Game {
             g.deal_preludes(p);
         }
         if !setup.tournament {
-            corporations[..left].iter().try_for_each(|card| g.corporation_pile.put_on_top((card.0 as usize - CORPORATIONS) as u8))?;
+            corporations[..left].iter().try_for_each(|&card| g.stack_corporation(card))?;
         }
         if setup.initial_draft {
             g.phase = Phase::InitialDrafting;
@@ -333,7 +336,7 @@ impl Game {
                 let p = seat as P;
                 let head_start = self.has_head_start(p);
                 if !head_start {
-                    if self.len(Zone::Preludes, p) > 0 {
+                    if HAS_EXPANSIONS && self.len(Zone::Preludes, p) > 0 {
                         self.phase = Phase::Preludes;
                         self.waiting[p] = Waiting::Prelude;
                         self.cont[p] = Cont::PreludeDone(seat);
@@ -428,7 +431,7 @@ impl Game {
         self.first = self.after(self.first as P) as u8;
         for player in &mut self.players {
             (player.raised_rating, player.raised_in_action) = (false, false);
-            player.loses_step |= player.played.has(PRESERVATION_PROGRAM);
+            player.loses_step |= HAS_EXPANSIONS && player.played.has(PRESERVATION_PROGRAM);
         }
         if self.setup.draft {
             self.phase = Phase::Drafting;
@@ -447,7 +450,9 @@ impl Game {
 
     /// What cards remember only during one action is over.
     fn action_is_over(&mut self) {
-        self.on_card[SUITABLE_INFRASTRUCTURE.0 as usize] = 0;
+        if HAS_EXPANSIONS {
+            self.on_card[SUITABLE_INFRASTRUCTURE.0 as usize] = 0;
+        }
     }
 
     /// `head_start`: the action was one that Head Start gives, which doesn't count for the turn.
@@ -474,23 +479,35 @@ impl Game {
         self.phase = Phase::Production;
         self.passed = 0;
         self.governments.iter_mut().for_each(|government| government.policy_used = 0);
-        for player in &mut self.players[..self.setup.players as usize] {
-            player.used = CardSet::EMPTY;
-            let energy = std::mem::take(&mut player.stock[ENERGY]);
-            // Saturating: from an impossible table a play-out can go on until nothing more fits in
-            player.stock[HEAT] = player.stock[HEAT].saturating_add(energy);
-            for unit in 0..6 {
-                player.stock[unit] = player.stock[unit].saturating_add(player.production[unit]);
+        self.plants_removed = false;
+        for p in self.seats() {
+            self.players[p].used = CardSet::EMPTY;
+            self.players[p].attackers = 0;
+            let energy = self.players[p].stock[ENERGY];
+            if energy > 0 && self.has(p, SUPERCAPACITORS) {
+                self.ask_later(p, Priority::Default, supercapacitors(energy))?;
+            } else {
+                self.finish_production(p, energy)?;
             }
-            player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
-        }
-        if let Some(p) = self.seats().find(|&p| self.has(p, PRISTAR))
-            && !self.players[p].raised_rating
-        {
-            self.add_stock(p, MONEY, 6);
-            self.add_to_card(p, PRISTAR, 1);
         }
         Ok(Cont::Between(0))
+    }
+
+    /// The player gets heat for this much energy, then all that they produce.
+    pub(crate) fn finish_production(&mut self, p: P, energy: i16) -> Done {
+        let player = &mut self.players[p];
+        player.stock[ENERGY] -= energy;
+        // Saturating: from an impossible table a play-out can go on until nothing more fits in
+        player.stock[HEAT] = player.stock[HEAT].saturating_add(energy);
+        for unit in 0..6 {
+            player.stock[unit] = player.stock[unit].saturating_add(player.production[unit]);
+        }
+        player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
+        if self.turmoil().is_some() && !self.players[p].raised_rating && self.has(p, PRISTAR) {
+            self.add_stock(p, MONEY, 6);
+            self.add_to_card(p, PRISTAR, 1)?;
+        }
+        Ok(())
     }
 
     // The end

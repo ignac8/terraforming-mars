@@ -1,5 +1,10 @@
 //! The words that cards, boards and goals are described with. `data.rs` holds the descriptions, made from the game's code.
 
+use std::ops::Range;
+
+use crate::data::{CORPORATIONS, PRELUDES, PROJECTS, TOURNAMENT_CORPORATIONS, USUAL_PROJECTS};
+use crate::sizes::{HAS_EXPANSIONS, NUMBERS};
+
 /// A card by its number in `data::DEFS`. A changed copy has the number of its printed card.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
 pub struct Card(pub u16);
@@ -7,16 +12,53 @@ pub struct Card(pub u16);
 impl Card {
     pub const NONE: Card = Card(u16::MAX);
 
-    pub fn is_corporation(self) -> bool {
-        self.0 as usize >= crate::data::CORPORATIONS && self != Card::NONE
+    pub fn is_project(self) -> bool {
+        if HAS_EXPANSIONS { PROJECTS.iter().any(|numbers| numbers.contains(&self.0)) } else { (self.0 as usize) < USUAL_PROJECTS }
     }
 
-    pub fn is_project(self) -> bool {
-        (self.0 as usize) < crate::data::PROJECTS
+    pub fn is_corporation(self) -> bool {
+        !self.is_project() && !self.is_prelude() && self != Card::NONE
     }
 
     pub fn is_prelude(self) -> bool {
-        !self.is_project() && (self.0 as usize) < crate::data::CORPORATIONS
+        HAS_EXPANSIONS && PRELUDES.iter().any(|numbers| numbers.contains(&self.0))
+    }
+
+    /// The place among all cards of its kind, by the numbers: project cards, preludes or corporations.
+    pub fn place(self) -> usize {
+        let before = |ranges: &[Range<u16>]| ranges.iter().map(|numbers| (self.0.clamp(numbers.start, numbers.end) - numbers.start) as usize).sum::<usize>();
+        let projects = if HAS_EXPANSIONS { before(&PROJECTS) } else { (self.0 as usize).min(USUAL_PROJECTS) };
+        if self.is_project() {
+            projects
+        } else if self.is_prelude() {
+            before(&PRELUDES)
+        } else {
+            self.0 as usize - projects - if HAS_EXPANSIONS { before(&PRELUDES) } else { 0 }
+        }
+    }
+
+    /// All project cards in the order of the game's deck before it is shuffled.
+    pub fn projects() -> impl Iterator<Item = Card> {
+        PROJECTS.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card)
+    }
+
+    /// The same for the preludes.
+    pub fn preludes() -> impl Iterator<Item = Card> {
+        PRELUDES.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card)
+    }
+
+    /// The same for the printed corporations.
+    pub fn printed_corporations() -> impl Iterator<Item = Card> {
+        CORPORATIONS.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card)
+    }
+
+    pub fn tournament_corporations() -> impl Iterator<Item = Card> {
+        TOURNAMENT_CORPORATIONS.into_iter().flatten().map(Card)
+    }
+
+    /// The card with this number, if this program has it.
+    pub fn numbered(number: u16) -> Option<Card> {
+        ((number as usize) < NUMBERS).then_some(Card(number))
     }
 }
 
@@ -75,6 +117,54 @@ pub struct EventDef {
     pub needs: u8,
 }
 
+/// What bills are paid with, as places in `Payment`. The words of an answer have them in this order without the zeros at the end, so a new one goes
+/// to the end, together with its card in `ON_CARDS`.
+pub mod source {
+    use super::Card;
+    use crate::data::card::{CARBON_NANOSYSTEMS, KUIPER_COOPERATIVE, PSYCHROPHILES, SPIRE};
+    use crate::sizes::HAS_EXPANSIONS;
+
+    pub const MONEY: usize = 0;
+    pub const STEEL: usize = 1;
+    pub const TITANIUM: usize = 2;
+    pub const HEAT: usize = 3;
+    /// Worth something only with Martian Lumber Corp, but the game takes them always.
+    pub const PLANTS: usize = 4;
+    pub const GRAPHENE: usize = 5;
+    pub const ASTEROIDS: usize = 6;
+    /// Those of Psychrophiles.
+    pub const MICROBES: usize = 7;
+    /// That of Spire.
+    pub const SCIENCE: usize = 8;
+    /// Those of Dirigibles.
+    pub const FLOATERS: usize = 9;
+    /// Not a source: with this bit in `Budget::with` one microbe has to stay.
+    pub const KEPT_MICROBE: usize = 15;
+    pub const COUNT: usize = if HAS_EXPANSIONS { FIRST_ON_CARD + ON_CARDS.len() } else { FIRST_ON_CARD };
+
+    /// Which resource of the stock each of the first ones is.
+    pub const UNITS: [usize; FIRST_ON_CARD] = [super::MONEY, super::STEEL, super::TITANIUM, super::HEAT, super::PLANTS];
+    /// How many M€ a plant pays.
+    pub const PLANT_VALUE: i16 = 3;
+    pub const FIRST_ON_CARD: usize = GRAPHENE;
+    /// The cards that the others lie on, and how many M€ one of them pays. `Card::NONE` stands for a card that these rules don't have yet.
+    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (PSYCHROPHILES, 2), (SPIRE, 2), (Card::NONE, 3)];
+
+    /// Those that lie on cards, each with its card and how many M€ one of them pays.
+    pub fn on_cards() -> impl Iterator<Item = (usize, Card, i16)> {
+        ON_CARDS.into_iter().take(COUNT - FIRST_ON_CARD).enumerate().map(|(i, (card, value))| (FIRST_ON_CARD + i, card, value))
+    }
+
+    /// The bit of this source for `Budget::with`, if it is allowed.
+    pub const fn only_if(allowed: bool, source: usize) -> u16 {
+        (allowed as u16) << source
+    }
+
+    pub const fn metals(steel: bool, titanium: bool) -> u16 {
+        only_if(steel, STEEL) | only_if(titanium, TITANIUM)
+    }
+}
+
 /// Tags as places in `Def::tags`.
 pub mod tag {
     pub const BUILDING: usize = 0;
@@ -102,6 +192,7 @@ pub mod tile {
     pub const INDUSTRIAL_CENTER: u8 = 6;
     pub const MINING_AREA: u8 = 8;
     pub const MINING_RIGHTS: u8 = 9;
+    pub const GREAT_DAM: u8 = 15;
     pub const NONE: u8 = 255;
 }
 
@@ -123,6 +214,9 @@ pub enum Store {
     Fighter,
     Asteroid,
     Floater,
+    Disease,
+    Graphene,
+    Hydroelectric,
     Director,
     Preservation,
 }
@@ -135,6 +229,8 @@ pub enum Place {
     City,
     Isolated,
     Volcanic,
+    /// Land without a city next to it.
+    AwayFromCities,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -233,12 +329,14 @@ pub struct Spend {
     pub units: [u8; 6],
     /// Resources from the card itself.
     pub here: u8,
+    /// One such resource from a card of the player.
+    pub from_any: Option<Store>,
     pub steel_too: bool,
     pub titanium_too: bool,
 }
 
 impl Spend {
-    pub const NONE: Spend = Spend { units: [0; 6], here: 0, steel_too: false, titanium_too: false };
+    pub const NONE: Spend = Spend { units: [0; 6], here: 0, from_any: None, steel_too: false, titanium_too: false };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -250,10 +348,12 @@ pub struct AddTo {
     pub min: u8,
     /// Without such a card the effect can't be used.
     pub must: bool,
+    /// Also cards on Self-Replicating Robots, with their robots as resources.
+    pub robots: bool,
 }
 
 impl AddTo {
-    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false };
+    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false, robots: false };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -262,7 +362,7 @@ pub struct Draw {
     /// 0: all.
     pub keep: u8,
     pub pay: bool,
-    /// Only cards with this tag. Others that come up are discarded.
+    /// Only cards with this tag. The others are discarded.
     pub tag: Option<usize>,
 }
 
@@ -292,6 +392,8 @@ pub struct Behavior {
     pub greenery: Option<Place>,
     pub oceans: u8,
     pub ocean_on: Place,
+    /// The first player chooses the space, and everything else is for the player of the card.
+    pub ocean_by_first: bool,
     pub tile: Option<(u8, Place)>,
     pub titanium_value: i8,
     pub steel_value: i8,
@@ -323,6 +425,7 @@ impl Behavior {
         greenery: None,
         oceans: 0,
         ocean_on: Place::Ocean,
+        ocean_by_first: false,
         tile: None,
         titanium_value: 0,
         steel_value: 0,
@@ -343,6 +446,10 @@ pub enum Needs {
     Rating,
     /// On all cards of the player together.
     Stored(Store),
+    /// Different resources that the player has, also those on cards.
+    ResourceTypes,
+    /// Somebody has lost plants to another player in this generation.
+    PlantsRemoved,
     /// The party rules, or two delegates of the player are there.
     Party(Party),
     /// How many parties the player leads.
@@ -497,12 +604,34 @@ named! {
     Politician
 }
 
+/// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
+///
+/// What only the others need asks this first, so that it isn't even there in a program without them. It can follow the switch for the larger program
+/// once the server chooses between the two.
+pub const ALL_MAPS: bool = true;
+/// How many maps in `data::BOARDS` every program knows: the first ones.
+pub const USUAL_MAPS: usize = 3;
+
+impl Milestone {
+    /// Whether it belongs to Tharsis, Hellas or Elysium.
+    pub fn is_usual(self) -> bool {
+        (self as usize) < Milestone::LandSpecialist as usize
+    }
+}
+
+impl Award {
+    /// As for milestones.
+    pub fn is_usual(self) -> bool {
+        (self as usize) < Award::Suburbian as usize
+    }
+}
+
 /// The most milestones and the most awards of a game. It is 5 of each, and one more with Venus. Only three of each can be claimed and funded.
 ///
 /// The program for smaller games has no room for the sixth, since each place takes time.
 pub const MOST_GOALS: usize = if cfg!(feature = "big-map") { 6 } else { 5 };
 
-/// The milestones or the awards of a game, from 1 to `MOST_GOALS`. It is read as a slice.
+/// The milestones or the awards of a game, from 1 to `MOST_GOALS`, but always 5 in the smaller program. It is read as a slice.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Few<T> {
     /// Beyond `count` the first one again.
@@ -510,10 +639,14 @@ pub struct Few<T> {
     count: u8,
 }
 
+const fn is_possible(count: usize) -> bool {
+    count == MOST_GOALS || cfg!(feature = "big-map") && count > 0 && count < MOST_GOALS
+}
+
 impl<T: Copy> Few<T> {
-    /// It doesn't compile with too many of them, nor with none.
+    /// It doesn't compile with a number that no game has.
     pub const fn of<const COUNT: usize>(goals: [T; COUNT]) -> Few<T> {
-        const { assert!(COUNT > 0 && COUNT <= MOST_GOALS) };
+        const { assert!(is_possible(COUNT)) };
         let mut all = [goals[0]; MOST_GOALS];
         let mut place = 0;
         while place < COUNT {
@@ -524,8 +657,11 @@ impl<T: Copy> Few<T> {
     }
 
     pub fn from_slice(goals: &[T]) -> Option<Few<T>> {
-        let mut all = [*goals.first()?; MOST_GOALS];
-        all.get_mut(..goals.len())?.copy_from_slice(goals);
+        if !is_possible(goals.len()) {
+            return None;
+        }
+        let mut all = [goals[0]; MOST_GOALS];
+        all[..goals.len()].copy_from_slice(goals);
         Some(Few { all, count: goals.len() as u8 })
     }
 }
@@ -533,7 +669,8 @@ impl<T: Copy> Few<T> {
 impl<T> std::ops::Deref for Few<T> {
     type Target = [T];
     fn deref(&self) -> &[T] {
-        &self.all[..self.count as usize]
+        let count = if cfg!(feature = "big-map") { self.count as usize } else { MOST_GOALS };
+        &self.all[..count]
     }
 }
 
@@ -638,8 +775,7 @@ pub mod bonus {
     pub const COUNT: usize = 8;
 }
 
-/// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces: the game never offers one, and
-/// they have no neighbours.
+/// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces, and they have no neighbours.
 pub const OFF_MARS: u8 = 200;
 
 /// A map. Sets of spaces are bits, from 2 on row by row from the top left: the number is one less than in the game.

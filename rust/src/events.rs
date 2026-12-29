@@ -45,7 +45,7 @@ fn effect(event: Event) -> Result<Effect, Refused> {
             g.draw_cards(p, influence as usize);
             for card in g.listeners_in_order(p, &listeners().store) {
                 if g.stored(p, card) > 0 {
-                    g.add_to_card(p, card, 1);
+                    g.add_to_card(p, card, 1)?;
                 }
             }
             Ok(())
@@ -200,7 +200,7 @@ impl Game {
         let from = |g: &Game| g.in_order().skip_while(|&other| other != p).collect::<Vec<P>>();
         match (event, kind) {
             (DRY_DESERTS, "space") => self.dry_deserts(),
-            (DRY_DESERTS, "split") => from(self).into_iter().try_for_each(|other| self.split_for_event(other)),
+            (DRY_DESERTS, "resources") => from(self).into_iter().try_for_each(|other| self.split_for_event(other)),
             (PARADIGM_BREAKDOWN, "cards") => from(self).into_iter().try_for_each(|other| self.discard_for_event(other)),
             (VOLCANIC_ERUPTIONS | AQUIFER_RELEASED_BY_PUBLIC_COUNCIL, "space") => {
                 self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing })

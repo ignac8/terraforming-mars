@@ -2,12 +2,14 @@
 
 use tm::bot::{Bot, Mind};
 use tm::data::BOARDS;
-use tm::def::{Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, Party, module};
+use tm::data::card::{DECOMPOSERS, LAW_SUIT, PSYCHROPHILES, SOIL_ENRICHMENT};
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, Party, USUAL_MAPS, module, source};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
 use tm::rng::Rng;
 use tm::state::*;
+use tm::words::{describe_answer, parse_answer};
 
 fn start(number: u32) -> Game {
     let tournament = number.is_multiple_of(3);
@@ -16,16 +18,17 @@ fn start(number: u32) -> Game {
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
     // The goals of the map or any others, each at most once, and not always as many
-    let mut goals = BOARDS[number as usize / 4 % BOARDS.len()].goals;
-    if number % 7 > 2 {
+    let board = number as usize / 4 % if ALL_MAPS { BOARDS.len() } else { USUAL_MAPS };
+    let mut goals = BOARDS[board].goals;
+    if ALL_MAPS && number % 7 > 2 {
         let (mut milestones, mut awards) = (Milestone::ALL.to_vec(), Award::ALL.to_vec());
-        let count = 1 + dice.below(MOST_GOALS);
+        let count = if cfg!(feature = "big-map") { 1 + dice.below(MOST_GOALS) } else { MOST_GOALS };
         goals.milestones = Few::from_slice(&Vec::from_iter((0..count).map(|_| milestones.swap_remove(dice.below(milestones.len())).0))).unwrap();
         goals.awards = Few::from_slice(&Vec::from_iter((0..count).map(|_| awards.swap_remove(dice.below(awards.len())).0))).unwrap();
     }
     let setup = Setup {
         players,
-        board: (number as usize / 4 % BOARDS.len()) as u8,
+        board: board as u8,
         first: (number % 2) as u8,
         rebalance: (number / 5 % 4) as u8,
         tournament,
@@ -44,7 +47,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
     let mut byte = || rng.below(256) as u8;
     let (a, b, c) = (byte(), byte(), byte());
     let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
-    let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, ..Payment::default() };
+    let payment = Payment(std::array::from_fn(|source| [a as u16, b as u16 % 4, c as u16 % 4].get(source).copied().unwrap_or(0)));
     match a % 21 {
         0 => Answer::Start { corporation: Card(b as u16), cards },
         1 => Answer::Greenery(b),
@@ -64,7 +67,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
         15 => Answer::Player(b),
         16 => Answer::Pay(payment),
         17 => Answer::Delegate(Party::ALL[b as usize % Party::COUNT]),
-        18 => Answer::Split([a % 3, b % 3, c % 3, 0, 0, 0]),
+        18 => Answer::Units([a % 3, b % 3, c % 3, 0, 0, 0]),
         _ => Answer::Option(b % 12, c as u16),
     }
 }
@@ -110,7 +113,7 @@ fn every_card_lies_in_one_place() {
         while let Some(p) = game.next_player() {
             let answer = random_answer(&game, p, &mut rng);
             game.answer(p, &answer).unwrap();
-            let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack];
+            let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack, Zone::Hosted, Zone::Drawn];
             let with_players: usize =
                 game.seats().map(|p| zones.iter().map(|&zone| game.cards(zone, p).filter(|card| card.is_project()).count()).sum::<usize>()).sum();
             let offered: usize = game
@@ -118,6 +121,8 @@ fn every_card_lies_in_one_place() {
                 .filter_map(|p| game.question(p))
                 .map(|q| match q.reaction {
                     Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.len(),
+                    // It comes to the player that is chosen
+                    Reaction::Go(step) if step.card == LAW_SUIT => 1,
                     _ => 0,
                 })
                 .sum();
@@ -129,6 +134,48 @@ fn every_card_lies_in_one_place() {
                 })
                 .sum();
             assert_eq!(with_players + offered + waiting + game.draw_pile().len() + game.discard_pile().len(), all, "game {number}");
+        }
+    }
+}
+
+#[test]
+fn soil_enrichment_needs_a_microbe_that_did_not_pay() {
+    for (money, microbes, others, expected) in [
+        (6, 1, 0, [true, false, false]),
+        (4, 1, 0, [false, false, false]),
+        (4, 2, 0, [false, true, false]),
+        (4, 1, 1, [false, true, false]),
+        (2, 2, 1, [false, false, true]),
+    ] {
+        let mut game = (0..).map(start).find(|game| game.setup.modules == module::PRELUDE | module::PROMO && game.setup.rebalance == 0).unwrap();
+        let mut rng = Rng::from_words([1, 2, 3, 4]);
+        while game.phase != Phase::Action {
+            let p = game.next_player().unwrap();
+            let answer = random_answer(&game, p, &mut rng);
+            game.answer(p, &answer).unwrap();
+        }
+        let p = game.next_player().unwrap();
+        for zone in [Zone::Hand, Zone::Table] {
+            let cards: Vec<Card> = game.cards(zone, p).collect();
+            assert!(cards.into_iter().all(|card| game.take(zone, p, card)));
+        }
+        for (card, count) in [(PSYCHROPHILES, microbes), (DECOMPOSERS, others)] {
+            game.put(Zone::Table, p, card);
+            game.on_card[card.0 as usize] = count;
+        }
+        game.players[p].played = [PSYCHROPHILES, DECOMPOSERS].into_iter().collect();
+        game.put(Zone::Hand, p, SOIL_ENRICHMENT);
+        game.players[p].stock = [money, 0, 0, 0, 0, 0];
+        game.players[p].heat_is_money = false;
+        let discounts = game.discounts(p);
+        let name = format!("{money} M€, microbes: {microbes} and {others}");
+        assert!(game.can_play(p, SOIL_ENRICHMENT, &discounts), "{name}");
+        assert_eq!(game.is_payable(p, SOIL_ENRICHMENT, &discounts), expected.contains(&true), "{name}");
+        for (paid, expected) in expected.into_iter().enumerate() {
+            let mut payment = Payment::default();
+            payment[source::MONEY] = 6 - 2 * paid as u16;
+            payment[source::MICROBES] = paid as u16;
+            assert_eq!(game.pays_for(p, SOIL_ENRICHMENT, &payment, &discounts), expected, "{name}: {paid} pay");
         }
     }
 }
@@ -178,6 +225,21 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
     assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
     assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
     assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
+}
+
+#[test]
+fn a_payment_is_read_with_and_without_the_zeros_at_the_end() {
+    for (words, expected) in [
+        ("play 3 7", "play 3 7"),
+        ("play 3 7 0 0 0 0", "play 3 7"),
+        ("project 1 0 2 0 0 0 0 0", "project 1 0 2"),
+        ("pay", "pay"),
+        ("payoption 1 5", "payoption 1 5"),
+        ("option 1 5", "option 1 5"),
+    ] {
+        assert_eq!(parse_answer(words).map(|answer| describe_answer(&answer)).as_deref(), Some(expected), "{words}");
+    }
+    assert_eq!(parse_answer(&format!("pay{} 1", " 0".repeat(tm::def::source::COUNT))), None);
 }
 
 #[test]

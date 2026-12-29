@@ -179,33 +179,309 @@
  "Virus": {
   "bespokePlay": "24516434"
  },
+ "CrediCor": {
+  "effect": "4beaa6d3",
+  "onCardPlayed": "4c613f97",
+  "onStandardProject": "bcce16c7"
+ },
+ "Helion": {
+  "bespokePlay": "3d1fdad4"
+ },
+ "Interplanetary Cinematics": {
+  "onCardPlayed": "0afe6633"
+ },
+ "Mining Guild": {
+  "onTilePlaced": "325dbc07",
+  "applies": "ac2b52b3",
+  "givesSteelOrTitanium": "45f709f0",
+  "onStandardResourcePlacementBonus": "1d56c29b"
+ },
+ "Tharsis Republic": {
+  "onTilePlaced": "3fbd21e7",
+  "bespokePlay": "133dc13a"
+ },
+ "ThorGate": {
+  "getStandardProjectDiscount": "8507d48a"
+ },
+ "United Nations Mars Initiative": {
+  "canAct": "f4293bf8",
+  "action": "3a3b0b28"
+ },
+ "Saturn Systems": {
+  "onCardPlayedByAnyPlayer": "9d9d5331",
+  "onNonCardTagAddedByAnyPlayer": "becca56e"
+ },
+ "Sagitta Frontier Services:tournament": {
+  "onCardPlayed": "267d545b",
+  "bespokePlay": "1681aae3"
+ },
+ "CrediCor:tournament": {
+  "effect": "4beaa6d3",
+  "onCardPlayed": "4c613f97",
+  "onStandardProject": "bcce16c7"
+ },
+ "Factorum:tournament": {
+  "canAct": "e460a831",
+  "action": "362a9529"
+ },
+ "Recyclon:tournament": {
+  "onCardPlayed": "f31eeb6a"
+ },
+ "Interplanetary Cinematics:tournament": {
+  "onCardPlayed": "0afe6633"
+ },
+ "Manutech:tournament": {
+  "onProductionGain": "9f297f8c"
+ },
+ "Palladin Shipping:tournament": {
+  "onCardPlayed": "152d533d"
+ },
+ "EcoTec:tournament": {
+  "process": "63750266",
+  "onCardPlayed": "79c19efc",
+  "onNonCardTagAdded": "f6943028"
+ },
+ "United Nations Mars Initiative:tournament": {
+  "bespokePlay": "f574db54",
+  "canAct": "f4293bf8",
+  "action": "3a3b0b28"
+ },
+ "Self-replicating Robots": {
+  "getCardDiscount": "cbf93a71",
+  "canAct": "9acb2866",
+  "action": "eaddc1d2",
+  "serialize": "b002b2bb",
+  "deserialize": "43dad108"
+ },
+ "Interplanetary Trade": {
+  "bespokePlay": "c92dfe5f"
+ },
+ "Project Inspection": {
+  "getActionCards": "2d63bdef",
+  "usedActionCards": "db002165",
+  "bespokeCanPlay": "07640a9c",
+  "bespokePlay": "8631c2bf"
+ },
+ "Hi-Tech Lab": {
+  "canAct": "fdd004da",
+  "action": "7a804da5"
+ },
+ "Energy Market": {
+  "canAct": "4ac62575",
+  "getEnergyOption": "9ad60fe9",
+  "getMegacreditsOption": "e30ad4ab",
+  "action": "8dccf13d"
+ },
+ "Law Suit": {
+  "targets": "2faff18c",
+  "bespokeCanPlay": "519d3c96",
+  "bespokePlay": "c5de4799",
+  "getVictoryPoints": "bc402043"
+ },
+ "Asteroid Rights": {
+  "canAct": "272b7085",
+  "action": "7f9cf23b"
+ },
+ "Cutting Edge Technology": {
+  "getCardDiscount": "e56a527b"
+ },
+ "Crash Site Cleanup": {
+  "bespokePlay": "0c48c36f"
+ },
+ "Mohole Lake": {
+  "canAct": "357f5e71",
+  "action": "fbef4b42"
+ },
+ "Topsoil Contract": {
+  "onResourceAdded": "79451d96"
+ },
+ "Asteroid Deflection System": {
+  "canAct": "3c61ac93",
+  "action": "c4f6aec2"
+ },
+ "Potatoes": {
+  "bespokeCanPlay": "b8ef0b09",
+  "bespokePlay": "1494057e"
+ },
+ "Meat Industry": {
+  "onResourceAdded": "477e689a"
+ },
+ "Advertising": {
+  "onCardPlayed": "7150c96b"
+ },
+ "Great Dam:promo": {
+  "bespokeCanPlay": "1d93143c",
+  "bespokePlay": "7341f307",
+  "getAvailableSpaces": "eca61ffe"
+ },
+ "Saturn Surfing": {
+  "canAct": "a0ae6bef",
+  "action": "5d887eb3"
+ },
+ "Outdoor Sports": {
+  "bespokeCanPlay": "31bab02b"
+ },
+ "Aqueduct Systems": {
+  "bespokeCanPlay": "527836bd"
+ },
+ "Astra Mechanica": {
+  "getCards": "052138ae",
+  "hasUnusableCards": "000f90fc",
+  "bespokeCanPlay": "1ff3870c",
+  "bespokePlay": "ae16abd6"
+ },
+ "St. Joseph of Cupertino Mission": {
+  "getEligibleCities": "7fdbe007",
+  "canAct": "8ff03661",
+  "action": "bafbad93",
+  "getVictoryPoints": "167cdb2d"
+ },
+ "Carbon Nanosystems": {
+  "onCardPlayed": "aa9a0460",
+  "onNonCardTagAdded": "999b2287"
+ },
+ "Cyberia Systems": {
+  "bespokeCanPlay": "0b8b877a",
+  "getPlayableBuildingCards": "78a1d44e",
+  "bespokePlay": "7c94a652",
+  "productionBehavior": "ddbf019b",
+  "isCardApplicable": "04dce457",
+  "selectBuildingCard": "7f53dc8c"
+ },
+ "Hermetic Order of Mars": {
+  "bespokePlay": "9d0cce77"
+ },
+ "Homeostasis Bureau": {
+  "onGlobalParameterIncrease": "3683ada4"
+ },
+ "Kaguya Tech": {
+  "availableSpaces": "c1955312",
+  "bespokeCanPlay": "b6d7a21b",
+  "bespokePlay": "f0fede76"
+ },
+ "Mars Nomads": {
+  "bespokeCanPlay": "4af67067",
+  "bespokePlay": "f47b0364",
+  "canAffordPlacementBonus": "3a54df51",
+  "eliglbleDestinationSpaces": "17268c91",
+  "canAct": "16e769b8",
+  "action": "6df33dbb"
+ },
+ "Neptunian Power Consultants": {
+  "onTilePlaced": "a5fb4db8"
+ },
+ "Martian Lumber Corp": {
+  "bespokePlay": "038bed4c",
+  "onDiscard": "ac25c07f"
+ },
+ "Red Ships": {
+  "canAct": "357f5e71",
+  "action": "14227efd"
+ },
+ "Solar Logistics": {
+  "onCardPlayedByAnyPlayer": "164ab0a0"
+ },
+ "Teslaract": {
+  "canAct": "aadb62c6",
+  "action": "8002de2e"
+ },
+ "Soil Enrichment": {
+  "eligibleCards": "dd2c85c3",
+  "bespokeCanPlay": "adc55fcf",
+  "play": "e53d87a8"
+ },
+ "Hospitals": {
+  "onTilePlaced": "c26abedf"
+ },
+ "Vermin": {
+  "getVictoryPoints": "7ae0c33e",
+  "onTilePlaced": "bcf5f1d9"
+ },
+ "Public Plans": {
+  "bespokePlay": "b4d24caf"
+ },
+ "Shipment to Earth": {
+  "bespokeCanPlay": "42c6d42c",
+  "bespokePlay": "6d63afb2"
+ },
+ "Arcadian Communities": {
+  "askToClaimSpace": "6585a5b7",
+  "initialAction": "8ad29e75",
+  "getAvailableSpacesForMarker": "3184b523",
+  "canAct": "cf2a6522",
+  "action": "02dfabe2"
+ },
+ "AstroDrill": {
+  "canAct": "357f5e71",
+  "action": "1b362619"
+ },
+ "Factorum": {
+  "canAct": "e460a831",
+  "action": "362a9529"
+ },
+ "Pharmacy Union": {
+  "tags": "03752b19",
+  "logAddingDisease": "1e132b66",
+  "addDisease": "9a69220d",
+  "onCardPlayedByAnyPlayer": "0c10e49e",
+  "onNonCardTagAdded": "d91741f3",
+  "onScienceTagAdded": "052fa42a",
+  "disable": "7714f532",
+  "serialize": "acb3d430",
+  "deserialize": "79971bdf"
+ },
+ "Philares": {
+  "onTilePlaced": "09dc9a97"
+ },
+ "Mons Insurance": {
+  "bespokePlay": "f1090ac7",
+  "payDebt": "9ba84568"
+ },
+ "Recyclon": {
+  "onCardPlayed": "e1135ea9"
+ },
+ "Splice": {
+  "onCardPlayedByAnyPlayer": "d8be9061"
+ },
+ "Tycho Magnetics": {
+  "canAct": "fdd004da",
+  "action": "7a804da5"
+ },
  "Lava Tube Settlement": {
   "getSpacesForCity": "93553944",
   "bespokeCanPlay": "534872e6",
   "bespokePlay": "cca73f60"
  },
- "Banned Delegate": {
-  "bespokePlay": "52a1a4bb",
-  "log": "b897aed5"
+ "Point Luna": {
+  "onCardPlayed": "b1ce5b32"
  },
- "Cultural Metropolis": {
-  "bespokeCanPlay": "6cad86bb",
-  "bespokePlay": "e419ee56"
+ "Robinson Industries": {
+  "canAct": "84a7b3f5",
+  "action": "ed492cec"
  },
- "GMO Contract": {
-  "onNonCardTagAdded": "63b7d6fc",
-  "onCardPlayed": "2069456c"
+ "Valley Trust": {
+  "initialAction": "71720bb8"
  },
- "Recruitment": {
-  "bespokeCanPlay": "95506eaf",
-  "bespokePlay": "82659425"
+ "Vitor": {
+  "selectAwardToFund": "bb7107c9",
+  "initialAction": "90ff2a46",
+  "onCardPlayed": "0f9fa9cd"
  },
- "Red Tourism Wave": {
-  "bespokePlay": "5a9b5265"
+ "Palladin Shipping": {
+  "onCardPlayed": "152d533d"
  },
- "Vote Of No Confidence": {
-  "bespokeCanPlay": "5d73e7ae",
-  "bespokePlay": "c674cbb7"
+ "Sagitta Frontier Services": {
+  "bespokePlay": "1681aae3",
+  "onCardPlayed": "8cf932e6"
+ },
+ "EcoTec": {
+  "process": "63750266",
+  "onCardPlayed": "79c19efc",
+  "onNonCardTagAdded": "f6943028"
+ },
+ "Spire": {
+  "initialAction": "dd41fe58",
+  "onCardPlayed": "6e7832b2"
  },
  "Aquifer Turbines": {
   "availableSpaces": "276298fc",
@@ -318,68 +594,28 @@
   "bespokeCanPlay": "41920894",
   "bespokePlay": "afecacd0"
  },
- "CrediCor": {
-  "effect": "4beaa6d3",
-  "onCardPlayed": "4c613f97",
-  "onStandardProject": "bcce16c7"
+ "Banned Delegate": {
+  "bespokePlay": "52a1a4bb",
+  "log": "b897aed5"
  },
- "Helion": {
-  "bespokePlay": "3d1fdad4"
+ "Cultural Metropolis": {
+  "bespokeCanPlay": "6cad86bb",
+  "bespokePlay": "e419ee56"
  },
- "Interplanetary Cinematics": {
-  "onCardPlayed": "0afe6633"
+ "GMO Contract": {
+  "onNonCardTagAdded": "63b7d6fc",
+  "onCardPlayed": "2069456c"
  },
- "Mining Guild": {
-  "onTilePlaced": "325dbc07",
-  "applies": "ac2b52b3",
-  "givesSteelOrTitanium": "45f709f0",
-  "onStandardResourcePlacementBonus": "1d56c29b"
+ "Recruitment": {
+  "bespokeCanPlay": "95506eaf",
+  "bespokePlay": "82659425"
  },
- "Tharsis Republic": {
-  "onTilePlaced": "3fbd21e7",
-  "bespokePlay": "133dc13a"
+ "Red Tourism Wave": {
+  "bespokePlay": "5a9b5265"
  },
- "ThorGate": {
-  "getStandardProjectDiscount": "8507d48a"
- },
- "United Nations Mars Initiative": {
-  "canAct": "f4293bf8",
-  "action": "3a3b0b28"
- },
- "Saturn Systems": {
-  "onCardPlayedByAnyPlayer": "9d9d5331",
-  "onNonCardTagAddedByAnyPlayer": "becca56e"
- },
- "Point Luna": {
-  "onCardPlayed": "b1ce5b32"
- },
- "Robinson Industries": {
-  "canAct": "84a7b3f5",
-  "action": "ed492cec"
- },
- "Valley Trust": {
-  "initialAction": "71720bb8"
- },
- "Vitor": {
-  "selectAwardToFund": "bb7107c9",
-  "initialAction": "90ff2a46",
-  "onCardPlayed": "0f9fa9cd"
- },
- "Palladin Shipping": {
-  "onCardPlayed": "152d533d"
- },
- "Sagitta Frontier Services": {
-  "bespokePlay": "1681aae3",
-  "onCardPlayed": "8cf932e6"
- },
- "EcoTec": {
-  "process": "63750266",
-  "onCardPlayed": "79c19efc",
-  "onNonCardTagAdded": "f6943028"
- },
- "Spire": {
-  "initialAction": "dd41fe58",
-  "onCardPlayed": "6e7832b2"
+ "Vote Of No Confidence": {
+  "bespokeCanPlay": "5d73e7ae",
+  "bespokePlay": "c674cbb7"
  },
  "Lakefront Resorts": {
   "bespokePlay": "138b1691",
@@ -393,41 +629,6 @@
  "Septem Tribus": {
   "canAct": "357f5e71",
   "action": "6c0e96a0"
- },
- "Sagitta Frontier Services:tournament": {
-  "onCardPlayed": "267d545b",
-  "bespokePlay": "1681aae3"
- },
- "CrediCor:tournament": {
-  "effect": "4beaa6d3",
-  "onCardPlayed": "4c613f97",
-  "onStandardProject": "bcce16c7"
- },
- "Factorum:tournament": {
-  "canAct": "e460a831",
-  "action": "362a9529"
- },
- "Recyclon:tournament": {
-  "onCardPlayed": "f31eeb6a"
- },
- "Interplanetary Cinematics:tournament": {
-  "onCardPlayed": "0afe6633"
- },
- "Manutech:tournament": {
-  "onProductionGain": "9f297f8c"
- },
- "Palladin Shipping:tournament": {
-  "onCardPlayed": "152d533d"
- },
- "EcoTec:tournament": {
-  "process": "63750266",
-  "onCardPlayed": "79c19efc",
-  "onNonCardTagAdded": "f6943028"
- },
- "United Nations Mars Initiative:tournament": {
-  "bespokePlay": "f574db54",
-  "canAct": "f4293bf8",
-  "action": "3a3b0b28"
  },
  "Hackers:rebalanced": {
   "bespokePlay": "eb000aec"

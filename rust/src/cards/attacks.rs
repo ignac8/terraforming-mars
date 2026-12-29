@@ -130,7 +130,7 @@ fn lose(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     if reply.tag != NO_LOSS {
         let (victim, unit) = ((reply.tag / UNITS) as P, (reply.tag % UNITS) as usize);
         let &(_, count) = losses(step.card).iter().find(|loss| loss.0 == unit).ok_or(Refused::Broken("no such loss"))?;
-        g.attack(victim, unit, count, (step.card == HIRED_RAIDERS).then_some(p));
+        g.attack(p, victim, unit, count, step.card == HIRED_RAIDERS);
     }
     Ok(None)
 }
@@ -142,7 +142,7 @@ const KEEP_MONEY: u8 = 1;
 fn flooding(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     if step.step == 1 {
         if reply.tag == REMOVE_MONEY {
-            g.attack(reply.player as P, MONEY, 4, None);
+            g.attack(p, reply.player as P, MONEY, 4, false);
         }
     } else if reply.space != Reply::NONE.space {
         let beside = g.tiles & g.board().next[reply.space as usize];
