@@ -17,7 +17,7 @@ import {setTrack} from './FakeMarsBot';
 
 describe('AutomaGameSetup', () => {
   it('plays a one player automa game against MarsBot instead of the solo rules', () => {
-    const [game, human] = testGame(1, {automa: true});
+    const [game, human] = testGame(1, {automa: {enabled: true}});
 
     const botPlayer = game.marsBotPlayer!;
     expect(game.players).deep.eq([human]);
@@ -28,20 +28,9 @@ describe('AutomaGameSetup', () => {
     expect(tiledSpaces).is.empty;
   });
 
-  for (const run of [
-    {modularMA: false, expected: HELLAS_MARSBOT_BOARD},
-    {modularMA: true, expected: THARSIS_MARSBOT_BOARD},
-  ] as const) {
-    it('gives MarsBot the board of the map, or Tharsis with the Milestones & Awards expansion, modularMA: ' + run.modularMA, () => {
-      const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS, modularMA: run.modularMA});
-
-      expect(game.automaHooks!.marsBot.marsBotBoard.definitions).eq(run.expected);
-    });
-  }
-
   it('leaves Mons Insurance out of the corporations, even when picked by hand', () => {
     const [game, human] = testGame(1, {
-      automa: true,
+      automa: {enabled: true},
       customCorporationsList: [CardName.MONS_INSURANCE, CardName.CREDICOR, CardName.ECOLINE],
     });
 
@@ -50,7 +39,7 @@ describe('AutomaGameSetup', () => {
   });
 
   it('keeps what MarsBot owns when the game is loaded', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     const city = addCity(botPlayer);
     Turmoil.getTurmoil(game).sendDelegateToParty(botPlayer, PartyName.GREENS, game);
@@ -67,6 +56,17 @@ describe('AutomaGameSetup', () => {
     expect(loaded.claimedMilestones[0].player).eq(loadedBot);
     expect(loaded.fundedAwards[0].player).eq(loadedBot);
   });
+
+  for (const run of [
+    {modularMA: false, expected: HELLAS_MARSBOT_BOARD},
+    {modularMA: true, expected: THARSIS_MARSBOT_BOARD},
+  ] as const) {
+    it('gives MarsBot the board of the map, or Tharsis with the Milestones & Awards expansion, modularMA: ' + run.modularMA, () => {
+      const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.HELLAS, modularMA: run.modularMA});
+
+      expect(game.marsBot!.marsBotBoard.definitions).eq(run.expected);
+    });
+  }
 
   for (const run of [
     {name: 'Mayor', expansions: {}, expected: true},
@@ -97,7 +97,7 @@ describe('AutomaGameSetup', () => {
   }
 
   it("swaps a milestone MarsBot can't play, in its place in the map's set", () => {
-    const [game] = testGame(1, {automa: true, boardName: BoardName.UTOPIA_PLANITIA});
+    const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.UTOPIA_PLANITIA});
 
     const names = game.milestones.map((milestone) => milestone.name);
     expect(names).deep.eq(['Land Specialist', 'Pioneer', names[2], 'Smith', 'Researcher']);
@@ -110,15 +110,15 @@ describe('AutomaGameSetup', () => {
     {position: 6, expected: true},
   ] as const) {
     it('lets MarsBot claim Energizer from space 6 of its energy track ' + JSON.stringify(run), () => {
-      const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
-      setTrack(game.automaHooks!.marsBot, Tag.POWER, run.position);
+      const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.HELLAS});
+      setTrack(game.marsBot!, Tag.POWER, run.position);
 
-      expect(game.automaHooks!.marsBot.canClaimMilestone(new Energizer())).eq(run.expected);
+      expect(game.marsBot!.canClaimMilestone(new Energizer())).eq(run.expected);
     });
   }
 
   it('loads a save without the state of MarsBot without a MarsBot', () => {
-    const [game] = testGame(2, {automa: true});
+    const [game] = testGame(2, {automa: {enabled: true}});
 
     const loaded = Game.deserialize(game.serialize());
 
