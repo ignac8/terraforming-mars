@@ -18,6 +18,9 @@ pub const RATING: Touch = 1 << 18;
 pub const TILES: Touch = 1 << 19;
 /// Production of the first resource. The other five follow.
 const PRODUCTION: u32 = 20;
+/// Resources on cards, and what lies in stock.
+pub const STORED: Touch = 1 << 26;
+pub const STOCK: Touch = 1 << 27;
 
 pub const LIFE: Touch = tags(&[tag::PLANT, tag::MICROBE, tag::ANIMAL]);
 
@@ -93,11 +96,10 @@ pub fn of_award(award: Award) -> Touch {
         Award::Magnate => AUTOMATED,
         Award::Celebrity => DEAR,
         Award::Banker => production(MONEY),
-        Award::Thermalist => production(HEAT),
-        Award::Miner => production(STEEL) | production(TITANIUM),
-        Award::Industrialist => production(STEEL) | production(ENERGY),
+        Award::Thermalist => production(HEAT) | STOCK,
+        Award::Miner => production(STEEL) | production(TITANIUM) | STOCK,
+        Award::Industrialist => production(STEEL) | production(ENERGY) | STOCK,
         Award::Benefactor => RATING,
-        // Resources on cards
-        Award::Excentric => 0,
+        Award::Excentric => STORED,
     }
 }

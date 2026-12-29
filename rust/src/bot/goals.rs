@@ -300,4 +300,14 @@ impl Goals {
             }
         })
     }
+
+    /// Resources on own cards, more or fewer.
+    pub fn stored(&self, view: &View, count: f64) -> f64 {
+        self.worth_of(view, None, touch::STORED, |facts| facts.stored += count as i16)
+    }
+
+    /// Steel, titanium, energy and heat that come or go.
+    pub fn stock(&self, view: &View, change: [i16; 6]) -> f64 {
+        self.worth_of(view, None, touch::STOCK, |facts| facts.stock.iter_mut().zip(change).for_each(|(stock, change)| *stock += change))
+    }
 }

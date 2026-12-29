@@ -9,7 +9,7 @@ use super::goals::Goals;
 use super::learned::{END, LENGTH, Mind, Weights};
 use super::math::{exp, round};
 use super::notes::{Notes, TIMES};
-use super::pace::{PLAYS, Play};
+use super::pace::{PLAYS, Play, SPACE_EVENT};
 use crate::data::DEFS;
 use crate::data::card::*;
 use crate::def::*;
@@ -135,8 +135,28 @@ pub struct View<'a> {
     /// What it is worth when one opponent loses something, as a part of its price.
     pub hurt: f64,
     pub opponents: f64,
+    /// How much the player gains if the game ends in this generation, in points: more the further ahead, 0 if behind.
+    pub ending: f64,
+    /// `Weights::lead`, or 0 for a seat that isn't the one that thinks.
+    pub lead: f64,
     pub(super) powers: &'a Powers,
     pub(super) notes: Box<Notes>,
+}
+
+/// With more steps than this left nobody thinks of the end yet.
+const HURRY_FROM: f64 = 6.0;
+/// Points ahead from which on more of them don't count.
+const FAR_AHEAD: f64 = 10.0;
+
+/// Chance that this generation is the last one with so many steps left.
+fn chance_of_the_end(g: &Game, steps: f64) -> f64 {
+    let end = &END[g.count() - 2];
+    if steps <= 0.0 { 1.0 } else { 1.0 / (1.0 + exp((steps - end[0]) / end[1])) }
+}
+
+/// Points ahead of the best other player, as the table is now.
+fn lead(g: &Game, p: P) -> f64 {
+    g.points(p) as f64 - g.others(p).map(|other| g.points(other)).max().unwrap_or(0) as f64
 }
 
 impl<'a> View<'a> {
@@ -155,10 +175,10 @@ impl<'a> View<'a> {
             (MAX_OCEANS as f64 - g.oceans.count_ones() as f64).max(0.0),
         ];
         let steps = left[0] + left[1] + left[2];
-        let (length, end) = (&LENGTH[g.count() - 2], &END[g.count() - 2]);
+        let length = &LENGTH[g.count() - 2];
         let generation = g.generation as f64;
         let usual = length[0] + length[1] * steps + length[2] * steps * steps + length[3] * generation + length[4] * steps * generation;
-        let last = if steps == 0.0 { 1.0 } else { 1.0 / (1.0 + exp((steps - end[0]) / end[1])) };
+        let last = chance_of_the_end(g, steps);
         let opponents = g.count() as f64 - 1.0;
         View {
             g,
@@ -171,6 +191,8 @@ impl<'a> View<'a> {
             money: 1.0 - last * (1.0 - w.money_last),
             hurt: w.hurt * 2.0 / opponents,
             opponents,
+            ending: if w.hurry != 0.0 && steps > 0.0 && steps <= HURRY_FROM { w.hurry * lead(g, p).clamp(0.0, FAR_AHEAD) / FAR_AHEAD } else { 0.0 },
+            lead: w.lead,
             powers,
             notes,
         }
@@ -262,6 +284,21 @@ impl<'a> View<'a> {
         }
     }
 
+    /// What is left of the price of steel or titanium if there is more of it, with what is still produced, than the cards that it pays for can
+    /// take: those in the hand, or those that usually come until the end if they cost more. `Weights::idle_metal` is what the rest loses.
+    fn finds_use(&self, unit: usize) -> f64 {
+        if self.w.idle_metal == 0.0 {
+            return 1.0;
+        }
+        let me = self.me();
+        let (tag, value, usual, events) = if unit == STEEL { (tag::BUILDING, me.steel_value, 12.0, 0.0) } else { (tag::SPACE, me.titanium_value, 18.0, 1.0) };
+        let supply = me.stock[unit] as f64 + me.production[unit] as f64 * self.remaining;
+        let hand = self.hand().iter().filter(|&&card| self.g.def(card).has(tag)).map(|&card| self.cost(card) as f64).sum::<f64>();
+        let coming = usual * (self.coming(tag, self.remaining, 0.0) + events * self.coming(SPACE_EVENT, self.remaining, 0.0));
+        let share = (hand.max(coming) / value as f64 / supply.max(1.0)).min(1.0);
+        1.0 - self.w.idle_metal * (1.0 - share)
+    }
+
     fn make_prices(&self, delay: f64) -> Prices {
         let (w, me) = (self.w, self.me());
         let n = (self.remaining - delay).max(0.0);
@@ -285,8 +322,8 @@ impl<'a> View<'a> {
         // Heat made later may find the temperature full
         let heat_later = (w.heat * tr / 8.0 * self.open(Level::Temperature, delay + n * 0.4)).max(if me.heat_is_money { 0.95 } else { 0.03 });
         let metal = money * (0.35 + 0.65 * later);
-        let steel = me.steel_value as f64 * w.steel;
-        let titanium = me.titanium_value as f64 * w.titanium;
+        let steel = me.steel_value as f64 * w.steel * self.finds_use(STEEL);
+        let titanium = me.titanium_value as f64 * w.titanium * self.finds_use(TITANIUM);
         let heat_times = self.sum((n - 0.7).max(0.0));
         let heat_production = heat_later * heat_times;
         Prices {
@@ -392,7 +429,16 @@ impl<'a> View<'a> {
     /// A greenery in the best place with its point and its step of oxygen.
     pub fn greenery(&self, delay: f64) -> f64 {
         let p = self.prices(delay);
-        self.best_spot(TileKind::Greenery) + p.vp + p.oxygen + self.tile_pays(TileKind::Greenery, p)
+        let sooner = if p.now { self.sooner(p, self.left[1].min(1.0)) } else { 0.0 };
+        self.best_spot(TileKind::Greenery) + p.vp + p.oxygen + self.tile_pays(TileKind::Greenery, p) + sooner
+    }
+
+    /// What it is worth to who is ahead that so many steps made now bring the end closer, see `Weights::hurry`.
+    pub fn sooner(&self, p: &Prices, steps: f64) -> f64 {
+        if self.ending == 0.0 || steps <= 0.0 {
+            return 0.0;
+        }
+        self.ending * p.vp * (chance_of_the_end(self.g, self.left[0] + self.left[1] + self.left[2] - steps) - self.last)
     }
 
     /// How far a lead in an award can still turn.
@@ -445,7 +491,7 @@ impl<'v, 'a> Places<'v, 'a> {
         let free = count(near & self.free);
         let free_ocean = count(near & !g.tiles & board.ocean);
         let own = count(built & mine);
-        value += oceans * 2.0 * view.money;
+        value += oceans * (2.0 + view.w.ocean_pays) * view.money;
         match kind {
             TileKind::Greenery => {
                 value += p.vp * (own_cities - view.hurt * 1.5 * other_cities);
