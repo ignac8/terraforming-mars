@@ -1,4 +1,4 @@
-import {Difficulty} from '@/common/automa/AutomaTypes';
+import {Difficulty} from '../automa/AutomaTypes';
 import {BoardName} from '../boards/BoardName';
 import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
@@ -44,8 +44,8 @@ export type AutomaOptions = {
   /** True when the game is played against MarsBot. */
   enabled: boolean;
   difficulty: Difficulty;
-  /** True when MarsBot plays a corporation (rulebook B). */
-  corporation: boolean;
+  /** True when MarsBot plays a corporation (rulebook B). Older saves lack it. */
+  corporation?: boolean;
   /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7). Older saves lack it. */
   turmoilTRReduction?: 7 | 10;
   /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7). Older saves lack it. */

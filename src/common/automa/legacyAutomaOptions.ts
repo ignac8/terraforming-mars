@@ -33,8 +33,8 @@ export function difficultyFromLegacy(name: unknown): Difficulty {
 /**
  * Moves the MarsBot options that stand on their own in `options` into its `automa` bucket.
  *
- * Does nothing when the bucket is already there. An option `options` lacks stays out of the bucket, except for the
- * required ones, so a save still tells which options it was made with.
+ * Does nothing when the bucket is already there. An option `options` lacks stays out of the bucket, except for
+ * `enabled` and `difficulty`.
  */
 export function moveIntoAutomaBucket(options: object): void {
   const flat = options as Record<string, unknown>;
@@ -52,6 +52,5 @@ export function moveIntoAutomaBucket(options: object): void {
   bucket.enabled = (bucket.enabled ?? flat.automaOption) === true;
   delete flat.automaOption;
   bucket.difficulty = bucket.difficulty === undefined ? Difficulty.NORMAL : difficultyFromLegacy(bucket.difficulty);
-  bucket.corporation = bucket.corporation === true;
   flat.automa = bucket;
 }

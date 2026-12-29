@@ -649,7 +649,8 @@ export class Player implements IPlayer {
   }
 
   public finishProductionPhase() {
-    this.megaCredits += this.production.megacredits + this.terraformRating;
+    // A negative income takes only the M€ the player has. https://boardgamegeek.com/thread/1705209/article/44044598#44044598
+    this.megaCredits = Math.max(0, this.megaCredits + this.production.megacredits + this.terraformRating);
     this.steel += this.production.steel;
     this.titanium += this.production.titanium;
     this.plants += this.production.plants;
@@ -1282,7 +1283,7 @@ export class Player implements IPlayer {
 
     const pharmacyUnion = this.tableau.get(CardName.PHARMACY_UNION);
     if ((pharmacyUnion?.resourceCount ?? 0) > 0 && this.tags.cardHasTag(card, Tag.SCIENCE)) {
-      trSource = {...trSource, tr: (trSource.tr ?? 0) + 1};
+      trSource = TRSource.add(trSource, {tr: 1});
     }
 
     const cost = this.getCardCost(card);
@@ -1433,13 +1434,18 @@ export class Player implements IPlayer {
   /**
    * Returns `true` if the player can afford to pay `options.cost` mc (possibly replaceable with steel, titanium etc.)
    * and additionally pay the reserveUnits (no replaces here)
+   *
+   * `additionalTR` is counted on top of any TR already in `options`.
    */
-  public canAfford(o: number | CanAffordOptions): boolean {
-    // Short circuit when players have enough MC.
-    if (typeof(o) === 'number' && o <= this.stock.megacredits) {
+  public canAfford(o: number | CanAffordOptions, additionalTR?: TRSource): boolean {
+    // Short circuit when players have enough MC. Additional TR might also cost MC, so it can't.
+    if (typeof(o) === 'number' && additionalTR === undefined && o <= this.stock.megacredits) {
       return true;
     }
     const options: CanAffordOptions = typeof(o) === 'number' ? {cost: o} : {...o};
+    if (additionalTR !== undefined) {
+      options.tr = TRSource.add(options.tr, additionalTR);
+    }
     return this.canAffordInternal(options).canAfford;
   }
 

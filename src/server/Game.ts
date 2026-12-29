@@ -264,14 +264,14 @@ export class Game implements IGame, Logger {
     this.name = name;
     this.gameOptions = {...gameOptions};
     this.players = players;
-    // Set before the active player is looked up, since MarsBot can be the active player.
-    this.marsBotPlayer = marsBotPlayer;
-    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     if (gameOptions.automa.enabled) {
       this.gameMode = 'automa';
     } else {
       this.gameMode = players.length === 1 ? 'solo' : 'multiplayer';
     }
+    // Set before the active player is looked up, since MarsBot can be the active player.
+    this.marsBotPlayer = marsBotPlayer;
+    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     const playerIds = players.map(toID);
     const playersPlusMarsBotIds = this.playersPlusMarsBot.map(toID);
     if (playerIds.includes(first) === false) {

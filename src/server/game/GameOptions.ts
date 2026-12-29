@@ -1,5 +1,3 @@
-import {Difficulty} from '@/common/automa/AutomaTypes';
-import {AutomaOptions} from '@/common/game/NewGameConfig';
 import * as constants from '../../common/constants';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
@@ -8,9 +6,10 @@ import {GameId} from '../../common/Types';
 import {RandomMAOptionType} from '../../common/ma/RandomMAOptionType';
 import {AgendaStyle} from '../../common/turmoil/Types';
 import {DEFAULT_EXPANSIONS, Expansions} from '../../common/cards/GameModule';
-import {EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
+import {AutomaOptions, EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
 import {CustomMA} from '../../common/ma/CustomMA';
 import {ShowVP} from '../../common/game/ShowVP';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 export type GameOptions = {
   boardName: BoardName;
@@ -44,6 +43,7 @@ export type GameOptions = {
   modularMA: boolean;
   /** Solo victory by getting TR 63 by game end */
   soloTR: boolean;
+  /** A 1 player game played against MarsBot */
   automa: AutomaOptions;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;

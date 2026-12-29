@@ -173,7 +173,7 @@ export class MarsBot implements IMarsBot {
     }
     this.milestoneAwardEval.claim(milestone);
     this.loseMc(8);
-    this.game.log('MarsBot loses 8 M€ (Hard mode)');
+    this.game.log('${0} loses 8:r:mc: (Hard mode)', (b) => b.player(this.player));
   }
 
   /**
@@ -434,7 +434,7 @@ export class MarsBot implements IMarsBot {
     if (this.actionDeck.addBonusCard(bonusCardName)) {
       const corp = this.corp;
       if (corp !== undefined) {
-        this.game.log('MarsBot (${0}): ${1} added to action deck', (b) => b.cardName(corp.name).bonusCardName(bonusCardName));
+        this.game.log('${0} (${1}): ${2} added to action deck', (b) => b.player(this.player).cardName(corp.name).bonusCardName(bonusCardName));
         return;
       }
       this.game.log('${0}: ${1} added to action deck', (b) => b.player(this.player).bonusCardName(bonusCardName));
@@ -641,7 +641,7 @@ export class MarsBot implements IMarsBot {
   }
 
   private logCorp(corp: MarsBotCorp): void {
-    this.game.log('MarsBot selects corporation: ${0}', (b) => b.cardName(corp.name));
+    this.game.log('${0} selects corporation: ${1}', (b) => b.player(this.player).cardName(corp.name));
   }
 
   public getCorpState(key: string): number {
