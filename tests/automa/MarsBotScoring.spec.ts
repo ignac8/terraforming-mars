@@ -3,6 +3,7 @@ import {SpaceType} from '@/common/boards/SpaceType';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {Phase} from '@/common/Phase';
 import {TileType} from '@/common/TileType';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {Banker} from '@/server/awards/Banker';
@@ -17,6 +18,7 @@ import {Terraformer} from '@/server/milestones/Terraformer';
 import {Turmoil} from '@/server/turmoil/Turmoil';
 import {testGame} from '../TestGame';
 import {fakeMarsBot} from './FakeMarsBot';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /** Builds a fake MarsBot on a 2-player game, scoring each award from `awardValues`. */
 function setup(fields: Partial<IMarsBot> = {}, awardValues: Record<string, number> = {}) {
@@ -28,6 +30,7 @@ function setup(fields: Partial<IMarsBot> = {}, awardValues: Record<string, numbe
     megacredits: 0,
     neuralInstanceSpace: undefined,
     awardValue: (award) => awardValues[award.name] ?? 0,
+    difficulty: Difficulty.NORMAL,
     ...fields,
   });
   return {game, human, botPlayer, marsBot};
@@ -124,15 +127,15 @@ describe('MarsBotScoring', () => {
   }
 
   for (const run of [
-    {automaColonyVP: true, colonies: true, venus: true, expected: 3},
-    {automaColonyVP: true, colonies: true, venus: false, expected: 3},
-    {automaColonyVP: false, colonies: true, venus: true, expected: undefined},
-    {automaColonyVP: true, colonies: false, venus: true, expected: undefined},
+    {colonyVP: true, colonies: true, venus: true, expected: 3},
+    {colonyVP: true, colonies: true, venus: false, expected: 3},
+    {colonyVP: false, colonies: true, venus: true, expected: undefined},
+    {colonyVP: true, colonies: false, venus: true, expected: undefined},
   ] as const) {
     it("scores 1 VP for each 2 of MarsBot's leftover resources and floaters with the house rule: " + JSON.stringify(run), () => {
-      const {automaColonyVP, colonies, venus} = run;
-      const [game] = testGame(1, {automa: true, automaColonyVP, expansions: {colonies, venus}});
-      const marsBot = game.automaHooks!.marsBot;
+      const {colonyVP, colonies, venus} = run;
+      const [game] = testGame(1, {automa: {enabled: true, colonyVP}, expansions: {colonies, venus}});
+      const marsBot = game.marsBot!;
       marsBot.shippingBoard.add(ColonyName.CERES, 3);
       marsBot.addFloaters(4);
 
@@ -141,10 +144,10 @@ describe('MarsBotScoring', () => {
   }
 
   for (const run of [
-    {difficulty: 'easy', expected: undefined},
-    {difficulty: 'normal', expected: undefined},
-    {difficulty: 'hard', expected: 2},
-    {difficulty: 'brutal', expected: 2},
+    {difficulty: Difficulty.EASY, expected: undefined},
+    {difficulty: Difficulty.NORMAL, expected: undefined},
+    {difficulty: Difficulty.HARD, expected: 2},
+    {difficulty: Difficulty.BRUTAL, expected: 2},
   ] as const) {
     it('scores the played cards with a VP icon that is not negative on Hard and Brutal: ' + JSON.stringify(run), () => {
       // No icon, a negative one, a fixed one and a per-resource one
@@ -161,8 +164,8 @@ describe('MarsBotScoring', () => {
     {generation: 25, expected: 17},
   ] as const) {
     it('keeps turning M€ into VP without a generation limit: ' + JSON.stringify(run), () => {
-      const [game] = testGame(1, {automa: true, automaNoGenerationLimit: true});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game] = testGame(1, {automa: {enabled: true, noGenerationLimit: true}});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = 17;
       game.generation = run.generation;
 
@@ -182,4 +185,19 @@ describe('MarsBotScoring', () => {
     expect(vp.victoryPoints).eq(2 + 1 + 4);
     expect(vp.total).eq(20 + 5 + 5 + 2 + 1 + 4);
   });
+
+  for (const run of [
+    {difficulty: Difficulty.EASY, expected: undefined},
+    {difficulty: Difficulty.NORMAL, expected: undefined},
+    {difficulty: Difficulty.HARD, expected: 2},
+    {difficulty: Difficulty.BRUTAL, expected: 2},
+  ] as const) {
+    it('scores the played cards with a VP icon that is not negative on Hard and Brutal: ' + JSON.stringify(run), () => {
+      // No icon, a negative one, a fixed one and a per-resource one
+      const playedProjectCards = [new Mine(), new NuclearZone(), new DustSeals(), new Birds()];
+      const {marsBot} = setup({difficulty: run.difficulty, playedProjectCards});
+
+      expect(lineVP(marsBot, 'Card VP (hard mode)')).eq(run.expected);
+    });
+  }
 });

@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {TrackAction, TrackDefinition} from '@/common/automa/AutomaTypes';
+import {Difficulty, TrackAction, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {CardResource} from '@/common/CardResource';
 import {CardType} from '@/common/cards/CardType';
 import {Tag} from '@/common/cards/Tag';
@@ -15,6 +15,7 @@ import {ColonyDeserializer} from '@/server/colonies/ColonyDeserializer';
 import {testGame} from '../TestGame';
 import {fakeCard, maxOutOceans, runAllActions, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /** The Tharsis tracks without their icons, with `action` on space 1 of the Building track. */
 function tracksWith(action?: TrackAction): ReadonlyArray<TrackDefinition> {
@@ -164,10 +165,10 @@ describe('MarsBotTurnResolver', () => {
   }
 
   for (const run of [
-    {difficulty: 'easy', expected: [1, 0, 0, 0, 0, 0, 0]},
-    {difficulty: 'normal', expected: [2, 0, 0, 0, 0, 0, 0]},
-    {difficulty: 'hard', expected: [2, 0, 0, 0, 0, 0, 0]},
-    {difficulty: 'brutal', expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.EASY, expected: [1, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.NORMAL, expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.HARD, expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.BRUTAL, expected: [2, 0, 0, 0, 0, 0, 0]},
   ] as const) {
     it('ignores the Advance icon on Easy: ' + JSON.stringify(run), () => {
       const {resolver, positions} = setup('advance', {difficulty: run.difficulty});
@@ -297,4 +298,19 @@ describe('MarsBotTurnResolver', () => {
     expect(positions()).deep.eq([0, 0, 0, 0, 0, 0, 0]);
     expect(calls).is.empty;
   });
+
+  for (const run of [
+    {difficulty: Difficulty.EASY, expected: [1, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.NORMAL, expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.HARD, expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.BRUTAL, expected: [2, 0, 0, 0, 0, 0, 0]},
+  ] as const) {
+    it('ignores the Advance icon on Easy: ' + JSON.stringify(run), () => {
+      const {resolver, positions} = setup('advance', {difficulty: run.difficulty});
+
+      resolver.advanceTrack(0);
+
+      expect(positions()).deep.eq(run.expected);
+    });
+  }
 });

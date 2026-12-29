@@ -14,6 +14,7 @@ import {Timer} from '../../src/common/Timer';
 import {FakeClock} from '../common/FakeClock';
 import {setTrack} from '../automa/FakeMarsBot';
 import {Tag} from '@/common/cards/Tag';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('ServerModel', () => {
   let player: TestPlayer;
@@ -191,8 +192,8 @@ describe('ServerModel', () => {
   });
 
   it('sends MarsBot after the other players', () => {
-    [game, player] = testGame(1, {automa: true, showVP: 'all'});
-    const marsBot = game.automaHooks!.marsBot;
+    [game, player] = testGame(1, {automa: {enabled: true}, showVP: 'all'});
+    const marsBot = game.marsBot!;
     marsBot.megacredits = 17;
     setTrack(marsBot, Tag.SPACE, 3);
     const spaceTrack = marsBot.marsBotBoard.tracks[marsBot.marsBotBoard.tagToTrack[Tag.SPACE]!];
@@ -216,8 +217,8 @@ describe('ServerModel', () => {
     {showVP: 'none', phase: Phase.END, expected: {total: 22, vpByGeneration: [20]}},
   ] as const) {
     it("sends MarsBot's VP " + JSON.stringify(run), () => {
-      [game, player] = testGame(1, {automa: true, showVP: run.showVP});
-      const marsBot = game.automaHooks!.marsBot;
+      [game, player] = testGame(1, {automa: {enabled: true}, showVP: run.showVP});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = 17; // 2 VP
       marsBot.player.victoryPointsByGeneration = [20];
       game.phase = run.phase;
@@ -231,16 +232,10 @@ describe('ServerModel', () => {
 
   it("sends each of MarsBot's options", () => {
     const options = {
-      automaNoGenerationLimit: true,
-      automaDifficulty: 'hard',
-      automaCorpOption: true,
-      automaTurmoilTRReduction: 7,
-      automaTurmoilSetupDelegates: 2,
-      automaColonyVP: true,
-      automaFinalGreeneryNoCorpEffects: true,
+      automa: {enabled: true, noGenerationLimit: true, difficulty: Difficulty.HARD, corporation: true, turmoilTRReduction: 7, turmoilSetupDelegates: 2, colonyVP: true, finalGreeneryNoCorpEffects: true},
     } as const;
-    [game, player] = testGame(1, {automa: true, ...options});
+    [game, player] = testGame(1, options);
 
-    expect(Server.getPlayerModel(player).game.gameOptions).to.include(options);
+    expect(Server.getPlayerModel(player).game.gameOptions).to.deep.include(options);
   });
 });

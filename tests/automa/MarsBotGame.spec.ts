@@ -26,7 +26,7 @@ function pass(player: IPlayer): void {
  * Generation `reloadAt` starts from its save, as after a server restart.
  */
 function playToTheEnd(boardName: BoardName, reloadAt?: number): IGame {
-  let [game] = testGame(1, {automa: true, boardName, skipInitialCardSelection: false});
+  let [game] = testGame(1, {automa: {enabled: true}, boardName, skipInitialCardSelection: false});
   let saved = '';
   game.save = () => saved = JSON.stringify(game.serialize());
   // Warm enough for MarsBot to reach the ocean bonus at 0 °C on its own, with oceans left to place.
@@ -55,16 +55,15 @@ function playToTheEnd(boardName: BoardName, reloadAt?: number): IGame {
 
 describe('MarsBotGame', () => {
   for (const run of [
-    {automaFinalGreeneryNoCorpEffects: false, expected: {greeneries: 1, position: 12, megacredits: 4}},
-    {automaFinalGreeneryNoCorpEffects: true, expected: {greeneries: 1, position: 12, megacredits: 2}},
+    {finalGreeneryNoCorpEffects: false, expected: {greeneries: 1, position: 12, megacredits: 4}},
+    {finalGreeneryNoCorpEffects: true, expected: {greeneries: 1, position: 12, megacredits: 2}},
   ] as const) {
     it('ends with a final greenery, ' + JSON.stringify(run), () => {
       const [game] = testGame(1, {
-        automa: true,
-        automaFinalGreeneryNoCorpEffects: run.automaFinalGreeneryNoCorpEffects,
+        automa: {enabled: true, finalGreeneryNoCorpEffects: run.finalGreeneryNoCorpEffects},
         skipInitialCardSelection: false,
       });
-      const marsBot = game.automaHooks!.marsBot;
+      const marsBot = game.marsBot!;
       marsBot.setCorpAndSetup(definedOrThrow(MarsBotCorps.get(CardName.TERACTOR)));
       const [human] = game.players;
       human.process({type: 'initialCards', responses: [
@@ -95,7 +94,7 @@ describe('MarsBotGame', () => {
       const reloaded = playToTheEnd(boardName, 10);
 
       expect(game.getTemperature()).is.greaterThan(0);
-      expect(reloaded.automaHooks!.serialize()).deep.eq(game.automaHooks!.serialize());
+      expect(reloaded.marsBot!.serialize()).deep.eq(game.marsBot!.serialize());
       expect(reloaded.players[0].getVictoryPoints()).deep.eq(game.players[0].getVictoryPoints());
     });
   }

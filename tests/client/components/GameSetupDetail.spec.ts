@@ -22,7 +22,7 @@ describe('GameSetupDetail', () => {
       ...globalConfig,
       props: {
         gameMode: 'automa',
-        gameOptions: fakeGameOptionsModel({automa: true}),
+        gameOptions: fakeGameOptionsModel({automa: {enabled: true}}),
         lastSoloGeneration: 14,
       },
     });
@@ -30,17 +30,17 @@ describe('GameSetupDetail', () => {
   });
 
   const lines = ['No generation limit', 'Leftover resources 1/2 VP', 'Final greeneries skip corp'];
-  const options = {automaNoGenerationLimit: true, automaColonyVP: true, automaFinalGreeneryNoCorpEffects: true};
+  const options = {noGenerationLimit: true, colonyVP: true, finalGreeneryNoCorpEffects: true};
 
   for (const run of [
-    {options: {automa: true, ...options}, expected: lines},
-    {options: {automa: true}, expected: []},
-    {options: {automa: false, automaColonyVP: true, automaFinalGreeneryNoCorpEffects: true}, expected: []},
+    {options: {enabled: true, ...options}, expected: lines},
+    {options: {enabled: true}, expected: []},
+    {options: {enabled: false, colonyVP: true, finalGreeneryNoCorpEffects: true}, expected: []},
   ] as const) {
     it('lists the MarsBot options a game has, ' + JSON.stringify(run.options), () => {
       const wrapper = shallowMount(GameSetupDetail, {
         ...globalConfig,
-        props: {gameMode: run.options.automa ? 'automa' : 'solo', gameOptions: fakeGameOptionsModel(run.options), lastSoloGeneration: 14},
+        props: {gameMode: run.options.enabled ? 'automa' : 'solo', gameOptions: fakeGameOptionsModel({automa: run.options}), lastSoloGeneration: 14},
       });
 
       expect(lines.filter((line) => wrapper.text().includes(line))).deep.eq(run.expected);

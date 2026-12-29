@@ -15,11 +15,11 @@ import {Revolution} from '@/server/turmoil/globalEvents/Revolution';
 describe('MarsBotTurmoil', () => {
   for (const run of [
     {options: {}, expected: {tr: 10, delegates: 0}},
-    {options: {automaTurmoilTRReduction: 7}, expected: {tr: 13, delegates: 0}},
-    {options: {automaTurmoilSetupDelegates: 2}, expected: {tr: 10, delegates: 2}},
+    {options: {turmoilTRReduction: 7}, expected: {tr: 13, delegates: 0}},
+    {options: {turmoilSetupDelegates: 2}, expected: {tr: 10, delegates: 2}},
   ] as const) {
     it('sets MarsBot up with ' + JSON.stringify(run), () => {
-      const [game] = testGame(1, {automa: true, expansions: {turmoil: true}, ...run.options});
+      const [game] = testGame(1, {automa: {enabled: true, ...run.options}, expansions: {turmoil: true}});
       const botPlayer = game.marsBotPlayer!;
       const turmoil = Turmoil.getTurmoil(game);
 
@@ -30,10 +30,10 @@ describe('MarsBotTurmoil', () => {
   }
 
   it("seeds MarsBot's delegates in the parties the revealed card costs pick", () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     const options: GameOptions = game.gameOptions;
-    options.automaTurmoilSetupDelegates = 2;
+    options.automa.turmoilSetupDelegates = 2;
     // The last card is revealed first, and a cost of 3 picks the third party, 4 the fourth.
     game.projectDeck.drawPile.push(new Tardigrades(), new MicroMills());
 
@@ -44,7 +44,7 @@ describe('MarsBotTurmoil', () => {
   });
 
   it('gives MarsBot the chair and 1 TR in the Turmoil phase', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     const turmoil = Turmoil.getTurmoil(game);
     // Enough to outnumber the neutral delegates, so Scientists becomes dominant.
@@ -66,7 +66,7 @@ describe('MarsBotTurmoil', () => {
     {Event: Revolution, tags: {earth: 4}, expected: -2},
   ] as const) {
     it('resolves ' + run.Event.name + ' by the solo rules', () => {
-      const [game, player] = testGame(1, {automa: true, expansions: {turmoil: true}});
+      const [game, player] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
       player.tagsForTest = run.tags;
 
       const before = player.terraformRating;

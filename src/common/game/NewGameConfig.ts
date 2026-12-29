@@ -1,4 +1,4 @@
-import {DifficultyLevel} from '@/common/automa/AutomaTypes';
+import {Difficulty} from '../automa/AutomaTypes';
 import {BoardName} from '../boards/BoardName';
 import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
@@ -37,6 +37,25 @@ export type EscapeVelocityOptions = {
 export type ExperimentOptions = {
   /** True when each player must log in, and their seat belongs to the first logged-in user who opens it. */
   auth?: boolean;
+};
+
+/** The settings of a 1 player game played against MarsBot. */
+export type AutomaOptions = {
+  /** True when the game is played against MarsBot. */
+  enabled: boolean;
+  difficulty: Difficulty;
+  /** MarsBot plays a corporation (rulebook B). Older saves lack it. */
+  corporation?: boolean;
+  /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. Older saves lack it. */
+  finalGreeneryNoCorpEffects?: boolean;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule. Older saves lack it. */
+  colonyVP?: boolean;
+  /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7). Older saves lack it. */
+  turmoilTRReduction?: 7 | 10;
+  /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7). Older saves lack it. */
+  turmoilSetupDelegates?: 0 | 1 | 2;
+  /** True when MarsBot doesn't win at the generation limit, a house rule. Older saves lack it. */
+  noGenerationLimit?: boolean;
 };
 
 /**
@@ -92,13 +111,6 @@ export type NewGameConfig = {
   startingCeos: number;
   startingPreludes: number;
   customMA?: CustomMA;
-  automa?: boolean;
-  automaCorpOption?: boolean;
-  automaFinalGreeneryNoCorpEffects?: boolean;
-  automaColonyVP?: boolean;
-  automaTurmoilTRReduction?: 7 | 10;
-  automaTurmoilSetupDelegates?: 0 | 1 | 2;
-  automaDifficulty?: DifficultyLevel;
-  automaNoGenerationLimit?: boolean;
+  automa?: AutomaOptions;
   experiment?: ExperimentOptions;
 }

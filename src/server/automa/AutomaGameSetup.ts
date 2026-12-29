@@ -1,6 +1,6 @@
 import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
-import {MARSBOT_STARTING_TR, TrackDefinition} from '@/common/automa/AutomaTypes';
+import {DIFFICULTY_NAMES, MARSBOT_STARTING_TR, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {Tag} from '@/common/cards/Tag';
 import {marsBotMapSet} from '@/common/automa/marsBotMapSet';
 import {BoardName} from '@/common/boards/BoardName';
@@ -12,7 +12,6 @@ import {definedOrThrow} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
-import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
@@ -33,14 +32,14 @@ export class AutomaGameSetup {
     return new Player('MarsBot', 'bronze', false, 0, playerId);
   }
 
-  /** Builds MarsBot for a new game and returns the hooks that let it into `game`. */
-  public static setup(game: IGame, marsBotPlayer: IPlayer): AutomaGameHooks {
-    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions));
+  /** Builds MarsBot for a new game. */
+  public static setup(game: IGame, marsBotPlayer: IPlayer): MarsBot {
+    const marsBot = AutomaGameSetup.trackTags(new MarsBot(game, AutomaGameSetup.getBoardData(game.gameOptions)));
     if (game.turmoil !== undefined) {
-      marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - game.gameOptions.automaTurmoilTRReduction);
+      marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - (game.gameOptions.automa.turmoilTRReduction ?? 10));
       game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
       game.log('${0}: 7 delegates placed in reserve (Turmoil)', (b) => b.player(marsBotPlayer));
-      for (let i = 0; i < game.gameOptions.automaTurmoilSetupDelegates; i++) {
+      for (let i = 0; i < (game.gameOptions.automa.turmoilSetupDelegates ?? 0); i++) {
         const party = marsBot.breakTie(game.turmoil.parties);
         game.turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
         game.log('${0} added a delegate in ${1}', (b) => b.player(marsBotPlayer).partyName(party.name));
@@ -49,18 +48,19 @@ export class AutomaGameSetup {
     marsBot.actionDeck.buildInitialDeck();
     AutomaGameSetup.activateColonyTiles(game);
     AutomaGameSetup.placeColonyCubes(game, marsBot);
-    game.log('${0} is ready with ${1} difficulty', (b) => b.player(marsBotPlayer).string(game.gameOptions.automaDifficulty));
-    return AutomaGameSetup.createHooks(marsBot);
+    game.log('${0} is ready with ${1} difficulty', (b) => b.player(marsBotPlayer).string(DIFFICULTY_NAMES[game.gameOptions.automa.difficulty]));
+    return marsBot;
   }
 
-  /** Loads MarsBot from a save and returns the hooks that let it into `game`. */
-  public static deserialize(d: SerializedMarsBot, game: IGame): AutomaGameHooks {
-    return AutomaGameSetup.createHooks(MarsBot.deserialize(d, game, AutomaGameSetup.getBoardData(game.gameOptions)));
+  /** Loads MarsBot from a save. */
+  public static deserialize(d: SerializedMarsBot, game: IGame): MarsBot {
+    return AutomaGameSetup.trackTags(MarsBot.deserialize(d, game, AutomaGameSetup.getBoardData(game.gameOptions)));
   }
 
-  private static createHooks(marsBot: MarsBot): AutomaGameHooks {
+  /** Makes the tags of MarsBot's player come from its tracks. */
+  private static trackTags(marsBot: MarsBot): MarsBot {
     marsBot.player.tags = new MarsBotTags(marsBot.player, marsBot.marsBotBoard);
-    return new AutomaGameHooks(marsBot);
+    return marsBot;
   }
 
   /** Changes every option in `gameOptions` that MarsBot can't play to one it can. */

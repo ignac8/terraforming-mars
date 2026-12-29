@@ -443,10 +443,10 @@
             <label for="automa-difficulty" v-if="automa">
               <span v-i18n>Difficulty:</span>&nbsp;
               <select v-model="automaDifficulty" id="automa-difficulty">
-                <option value="easy" v-i18n>Easy</option>
-                <option value="normal" v-i18n>Normal</option>
-                <option value="hard" v-i18n>Hard</option>
-                <option value="brutal" v-i18n>Brutal</option>
+                <option :value="Difficulty.EASY" v-i18n>Easy</option>
+                <option :value="Difficulty.NORMAL" v-i18n>Normal</option>
+                <option :value="Difficulty.HARD" v-i18n>Hard</option>
+                <option :value="Difficulty.BRUTAL" v-i18n>Brutal</option>
               </select>
             </label>
           </div>
@@ -610,7 +610,7 @@ import {toGameOptions} from '@/client/components/create/goals/conversions';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import CardsFilter from '@/client/components/create/CardsFilter.vue';
 import AppButton from '@/client/components/common/AppButton.vue';
-import {playerColorClass} from '@/common/utils/utils';
+import {objectKeys, playerColorClass} from '@/common/utils/utils';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {GameId, JSONObject} from '@/common/Types';
 import {EXPANSIONS, Expansion} from '@/common/cards/GameModule';
@@ -634,6 +634,7 @@ import {validateNewGameConfig, validationDetails, ValidationErrors} from '@/comm
 import ValidationErrorsPopup from './ValidationErrorsPopup.vue';
 import {getPreferences, PreferencesManager} from '@/client/utils/PreferencesManager';
 import {ProfileResponse, ProfileUser} from '@/common/app/ProfileResponse';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 type Refs = {
   file: HTMLInputElement;
@@ -854,8 +855,10 @@ export default defineComponent({
         twoCorpsVariant: this.twoCorpsVariant,
         startingCeos: this.startingCeos,
         startingPreludes: this.startingPreludes,
-        automa: this.automa,
-        automaDifficulty: this.automaDifficulty,
+        automa: {
+          enabled: this.automa,
+          difficulty: this.automaDifficulty,
+        },
         experiment: {...this.experiment},
       };
     },
@@ -873,7 +876,7 @@ export default defineComponent({
       return Object.values(this.validationErrors).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value));
     },
     hasBlockingValidationErrors(): boolean {
-      return (Object.keys(validationDetails) as Array<keyof ValidationErrors>).some((key) => {
+      return objectKeys(validationDetails).some((key) => {
         const value = this.validationErrors[key];
         return validationDetails[key].blocking && (Array.isArray(value) ? value.length > 0 : Boolean(value));
       });
@@ -883,6 +886,9 @@ export default defineComponent({
     },
     constants(): typeof constants {
       return constants;
+    },
+    Difficulty(): typeof Difficulty {
+      return Difficulty;
     },
     paths(): typeof paths {
       return paths;
