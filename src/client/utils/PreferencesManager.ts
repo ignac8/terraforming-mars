@@ -61,7 +61,8 @@ const defaults: Preferences = {
   experimental_ui: false,
   debug_view: false,
 
-  remember_create_game_settings: false,
+  // The offline app has one player, who sets up the same game again and again.
+  remember_create_game_settings: process.env.TM_MARSBOT_ONLY === '1',
 };
 
 export class PreferencesManager {

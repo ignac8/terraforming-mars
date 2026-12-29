@@ -53,13 +53,15 @@ APK
   environment the launcher sets: `HOST=127.0.0.1`, `LOCAL_FS_DB` (the
   JSON-files database), `NODE_ENV=production`, `SERVER_ID=offline` (fixed,
   so the admin button works; the server only listens on the phone's own
-  loopback) and `GZIP_SAVES=1` (a save takes about a tenth of the room; plain
+  loopback), `ONLY_THIS_DEVICE=1` (`api/savedgames` lists the saved games to
+  deal again) and `GZIP_SAVES=1` (a save takes about a tenth of the room; plain
   ones of older versions still open).
 - `vite.config.mts` defines `process.env.TM_MARSBOT_ONLY`, off by default. When
   it is `1`, `CreateGameForm.vue` fixes one human seat with MarsBot on, hides
   what MarsBot rules out rather than greying it out, and lays the page out for
   a phone. Every option MarsBot can play with stays, which
-  `CreateGameForm.spec.ts` checks. `build-apk.sh` always builds the client with
+  `CreateGameForm.spec.ts` checks. The settings of the last game are kept unless
+  "Remember" is switched off. `build-apk.sh` always builds the client with
   the switch on, so a normal `npm run build` of this branch behaves like
   `automa`.
 - The server listens on port 8385, or any free one when that is taken. A page's
@@ -75,6 +77,25 @@ APK
   server depends on. It also gives `crypto` to the server as a global. The
   native database drivers (`pg`, `better-sqlite3`) are replaced by empty
   stubs; the app never uses them.
+
+## What the app leaves out
+
+Everything else of the website is there. Both offline apps, this one and TM
+Tourney on the `tournament-android` branch, have the same pages in the same
+order and words; only what belongs to the opponent differs.
+
+| Where | Left out | Why |
+| --- | --- | --- |
+| Create game | Number of players, the MarsBot switch, solo options (63 TR), "Goes First?", Random first player | Always one person, who goes first, against MarsBot |
+| Create game | Fan-made expansions and boards, World Government Terraforming, Agendas, Alt. Venus Board, Mandatory Venus Terraforming, Custom Colonies list, Fast mode | MarsBot cannot play them |
+| Create game | Require login | Only this device can reach the game |
+| Create game | Upload and download of settings | No files to exchange; the last settings are remembered |
+| Create game | Changelog and Discord links, the wiki's (i) links | Need the network |
+| Start page | How to Play, Board game, About us, Whats new?, Discord, source code | Need the network |
+| Help | The rulebooks tab | Holds only links to other sites |
+| Preferences, every page | "Report a bug" | Needs the network |
+| Game, end of game, replay, cards list | Words that link to other sites (a linked picture stays, without the link) | Need the network |
+| Game, end of game | The warning that old games are deleted | The phone keeps games until you delete them |
 
 ## Building
 

@@ -65,6 +65,8 @@ process.env.LOCAL_FS_DB = '1';
 process.env.SERVER_ID = 'offline';
 // A game is hundreds of saves, which gzipped take a tenth of the room.
 process.env.GZIP_SAVES = '1';
+// Nobody but this phone reaches the server, so it may list the saved games to deal again.
+process.env.ONLY_THIS_DEVICE = '1';
 
 // Keep a copy of the server's output on disk, next to the database, so the
 // app can share it for troubleshooting without adb. Rotates at 2 MB; the app

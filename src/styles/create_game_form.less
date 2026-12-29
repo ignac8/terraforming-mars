@@ -414,6 +414,15 @@
   .create-game-board-group:nth-child(2) { // The fan-made boards
     display: none;
   }
+
+  // The opponent comes first, as in the offline app against computer players.
+  .create-game-page-column-stack {
+    display: contents;
+  }
+
+  .create-game-page-column-stack > .create-game-page-column:last-child {
+    order: -1;
+  }
 }
 
 @media only screen and (max-width: 1023px) {
@@ -538,7 +547,7 @@
   }
 }
 
-// On a phone, MarsBot's options come first and the buttons stand two in a row.
+// On a phone, the buttons stand two in a row.
 @media only screen and (max-width: 767px) {
   .create-game--marsbot-only {
     .create-game-page-container {
@@ -546,13 +555,8 @@
       flex-flow: column nowrap;
     }
 
-    .create-game-page-column-stack,
     .create-game-fan-expansions {
       display: contents;
-    }
-
-    .create-game-page-column-stack > .create-game-page-column:last-child {
-      order: -1;
     }
 
     .create-game-page-column {
@@ -573,6 +577,11 @@
 
       > .create-game-subsection-label {
         padding: 6px 0 0;
+      }
+
+      > .create-game-option-note {
+        font-size: 14px;
+        line-height: 1.25;
       }
 
       label {
@@ -607,7 +616,8 @@
       box-sizing: border-box;
       width: 100%;
       flex-wrap: wrap;
-      padding: 10px 56px 10px 40px;
+      justify-content: center;
+      padding: 10px 44px;
 
       .btn {
         padding: 0 8px;

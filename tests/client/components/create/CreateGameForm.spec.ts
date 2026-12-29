@@ -1,4 +1,4 @@
-import {mount, shallowMount} from '@vue/test-utils';
+import {flushPromises, mount, shallowMount} from '@vue/test-utils';
 import {globalConfig} from '../getLocalVue';
 import {expect} from 'chai';
 import CreateGameForm from '@/client/components/create/CreateGameForm.vue';
@@ -640,6 +640,7 @@ describe('CreateGameForm', () => {
       const wrapper = mount(CreateGameForm, {...globalConfig});
       wrapper.vm.initialDraft = true;
       wrapper.vm.escapeVelocityMode = true;
+      wrapper.vm.savedGames = [{id: 'g123', board: BoardName.HELLAS, generation: 7, players: 1, createdTimeMs: 0}];
       await wrapper.vm.$nextTick();
       return wrapper.findAll<HTMLInputElement>('input, select').filter((input) => !input.element.disabled).map((input) => input.element.id || input.element.name || input.element.placeholder);
     };
@@ -652,6 +653,7 @@ describe('CreateGameForm', () => {
       expect(left).to.have.members([
         ...[1, 2, 3, 4, 5, 6].map((count) => `${count}-radio`), 'automa-checkbox', 'firstIndex', // Always one person against MarsBot
         'settings-file', // The app has no file picker
+        'Player 1 name', // 'Your name' in the app
       ]);
     } finally {
       if (marsBotOnly === undefined) {
@@ -692,6 +694,31 @@ describe('CreateGameForm', () => {
       await vm.$nextTick();
       expect(vm.automa).eq(true);
     } finally {
+      if (marsBotOnly === undefined) {
+        delete process.env.TM_MARSBOT_ONLY;
+      } else {
+        process.env.TM_MARSBOT_ONLY = marsBotOnly;
+      }
+    }
+  });
+
+  it('offers the saved games to deal again when built with TM_MARSBOT_ONLY', async () => {
+    const marsBotOnly = process.env.TM_MARSBOT_ONLY;
+    const originalFetch = global.fetch;
+    process.env.TM_MARSBOT_ONLY = '1';
+    const game = {id: 'g123', board: BoardName.HELLAS, generation: 7, players: 1, createdTimeMs: 0};
+    global.fetch = ((url: string) => Promise.resolve(new Response(JSON.stringify(
+      url.startsWith('api/savedgames') ? [game] : url.startsWith('api/cloneablegame') ? {playerCount: 1} : {})))) as typeof fetch;
+    try {
+      const wrapper = mount(CreateGameForm, {...globalConfig});
+      await flushPromises();
+      await wrapper.find('#seeded-checkbox').setValue(true);
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('[data-test=saved-game]').text()).contains('Hellas, Generation 7');
+      expect((await wrapper.vm.serializeSettings())?.clonedGamedId).eq('g123');
+    } finally {
+      global.fetch = originalFetch;
       if (marsBotOnly === undefined) {
         delete process.env.TM_MARSBOT_ONLY;
       } else {

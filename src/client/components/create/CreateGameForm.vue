@@ -279,12 +279,17 @@
               <span v-i18n>Rewind to any earlier move. With more than one player, every other player must agree, and only while the game runs.</span>
             </div>
 
-            <input type="checkbox" v-model="seededGame" id="seeded-checkbox">
-            <label for="seeded-checkbox">
-              <span v-i18n>Set Predefined Game</span>&nbsp;<a :href="wikiUrls.setPredefinedGame" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
-            </label>
+            <template v-if="!marsBotOnly || savedGames.length > 0">
+              <input type="checkbox" v-model="seededGame" id="seeded-checkbox">
+              <label for="seeded-checkbox">
+                <span v-i18n>Set Predefined Game</span>&nbsp;<a :href="wikiUrls.setPredefinedGame" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
+              </label>
+            </template>
 
-            <div v-if="seededGame">
+            <select v-if="seededGame && marsBotOnly" class="form-input" data-test="saved-game" v-model="clonedGameId">
+              <option v-for="game in savedGames" :key="game.id" :value="game.id">{{ savedGameLabel(game) }}</option>
+            </select>
+            <div v-else-if="seededGame">
               <input type="text" name="clonedGamedId" v-model="clonedGameId">
             </div>
 
@@ -361,7 +366,7 @@
 
           <div class="create-game-page-column-stack">
             <div class="create-game-page-column" v-if="playersCount > 1 || automa">
-              <h4 v-if="!marsBotOnly" v-i18n>Multiplayer Options</h4>
+              <h4 v-i18n>Multiplayer Options</h4>
 
               <div class="create-game-page-column-row">
                 <div>
@@ -509,7 +514,7 @@
           </div>
 
           <div class="create-game-players-cont">
-            <div class="create-game-page-column">
+            <div class="create-game-page-column" v-if="!marsBotOnly">
               <h4 v-i18n>Players</h4>
             </div>
             <div class="container">
@@ -655,7 +660,7 @@ import {defineComponent, nextTick} from 'vue';
 import {Color, PLAYER_COLORS} from '@/common/Color';
 import {CardName} from '@/common/cards/CardName';
 import CeosFilter from '@/client/components/create/CeosFilter.vue';
-import {BoardName} from '@/common/boards/BoardName';
+import {BoardName, boardNameToString} from '@/common/boards/BoardName';
 import BoardSelector from '@/client/components/create/BoardSelector.vue';
 import CorporationsFilter from '@/client/components/create/CorporationsFilter.vue';
 import PreludesFilter from '@/client/components/create/PreludesFilter.vue';
@@ -675,6 +680,7 @@ import {AgendaStyle} from '@/common/turmoil/Types';
 import PreferencesIcon from '@/client/components/PreferencesIcon.vue';
 import {getCard} from '@/client/cards/ClientCardManifest';
 import {NewGameConfig, NewPlayerModel} from '@/common/game/NewGameConfig';
+import {SavedGameModel} from '@/common/models/SavedGameModel';
 import {SimpleGameModel} from '@/common/models/SimpleGameModel';
 import {vueRoot} from '@/client/components/vueRoot';
 import {CreateGameModel} from './CreateGameModel';
@@ -714,6 +720,8 @@ type FormModel = {
   requireLoginEnabled: boolean;
   /** What ticking MarsBot changed, as it was before. Undefined when there is nothing to bring back. */
   beforeMarsBot: BeforeMarsBot | undefined;
+  /** The games on the phone, to choose one to deal again. Only the Android app lists them. */
+  savedGames: ReadonlyArray<SavedGameModel>;
 };
 
 type BeforeMarsBot = Pick<CreateGameModel,
@@ -767,6 +775,7 @@ export default defineComponent({
       loggedInUser: undefined,
       requireLoginEnabled: false,
       beforeMarsBot: undefined,
+      savedGames: [],
     };
   },
   components: {
@@ -865,6 +874,11 @@ export default defineComponent({
         this.restoreBeforeMarsBot();
       }
     },
+    seededGame(value: boolean) {
+      if (this.marsBotOnly && value && this.clonedGameId === undefined) {
+        this.clonedGameId = this.savedGames[0]?.id;
+      }
+    },
     'experiment.auth': function(value: boolean) {
       if (this.requireLoginEnabled && value === true && this.loggedInUser === undefined) {
         this.testLogin();
@@ -877,6 +891,7 @@ export default defineComponent({
     if (this.marsBotOnly) {
       this.playersCount = 1;
       this.automa = true;
+      this.fetchSavedGames();
     }
     this.testLogin();
 
@@ -1154,8 +1169,25 @@ export default defineComponent({
         }
       }
     },
+    async fetchSavedGames() {
+      try {
+        const response = await fetch(paths.API_SAVEDGAMES);
+        if (response.ok) {
+          this.savedGames = await response.json();
+        }
+      } catch (error) {
+        console.error('Could not list the saved games', error);
+      }
+    },
+    savedGameLabel(game: SavedGameModel): string {
+      return [
+        translateText(boardNameToString(game.board)),
+        `${translateText('Generation')} ${game.generation}`,
+        new Date(game.createdTimeMs).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'}),
+      ].join(', ');
+    },
     getPlayerNamePlaceholder(index: number): string {
-      return translateTextWithParams('Player ${0} name', [String(index + 1)]);
+      return this.marsBotOnly ? this.$t('Your name') : translateTextWithParams('Player ${0} name', [String(index + 1)]);
     },
     updateCustomCorporations(customCorporations: Array<CardName>) {
       this.customCorporations = customCorporations;
