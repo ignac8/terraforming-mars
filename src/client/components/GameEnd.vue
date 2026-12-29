@@ -423,6 +423,9 @@ export default defineComponent({
       return Timer.toString(p.timer);
     },
     getCorporationName(p: PublicPlayerModel): string[] {
+      if (p.marsBot?.corpName !== undefined) {
+        return [p.marsBot.corpName];
+      }
       const cards = p.tableau;
       const corporationCards = cards
         .filter((card) => getCard(card.name)?.type === CardType.CORPORATION)
@@ -464,10 +467,13 @@ export default defineComponent({
       };
       return translateMessage(message);
     },
-    /** What follows the name of one of MarsBot's VP lines: the M€ rate. */
+    /** What follows the name of one of MarsBot's VP lines: the M€ rate, or its corporation. */
     marsBotVPNote(player: PublicPlayerModel, name: string): string {
-      const mcPerVP = player.marsBot?.mcPerVP;
-      return name === 'M€ to VP' && mcPerVP !== undefined ? ` (${mcPerVP} M€/VP)` : '';
+      const {mcPerVP, corpName} = player.marsBot ?? {};
+      if (name === 'M€ to VP' && mcPerVP !== undefined) {
+        return ` (${mcPerVP} M€/VP)`;
+      }
+      return name === 'Corporation' && corpName !== undefined ? ` (${corpName})` : '';
     },
   },
 });

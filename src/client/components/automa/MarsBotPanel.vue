@@ -2,6 +2,7 @@
 <template>
   <div class="marsbot-panel">
     <h2 class="marsbot-title" v-i18n>MarsBot tracks</h2>
+    <div v-if="marsBot.corpDescription" class="marsbot-corp-desc" v-i18n>{{ marsBot.corpDescription }}</div>
     <div v-if="showVp" class="marsbot-vp-sources">
       <span v-for="source in vpSources" :key="source.label" class="marsbot-vp-source"><span v-i18n>{{ source.label }}</span> <b>{{ source.vp }}</b></span>
     </div>
@@ -20,6 +21,7 @@
               filled: i <= track.position,
               'cube-white': hasCube(trackIndex, i, 'white'),
               'cube-black': hasCube(trackIndex, i, 'black'),
+              'cube-credit': hasCube(trackIndex, i, 'credit'),
               'has-action': getAction(track, i) !== undefined,
             }"
             :title="getActionTooltip(track, i)"
@@ -198,6 +200,13 @@ export default defineComponent({
   text-transform: uppercase;
   letter-spacing: 1px;
 }
+.marsbot-corp-desc {
+  font-size: 12px;
+  color: #aaa;
+  font-style: italic;
+  margin-bottom: 6px;
+  contain: inline-size;
+}
 .marsbot-vp-sources {
   display: flex;
   flex-wrap: wrap;
@@ -275,6 +284,10 @@ export default defineComponent({
   border-color: #c8c8c8;
   box-shadow: inset 0 0 0 3px #000;
 }
+.marsbot-square.cube-credit {
+  border-color: #ffcc64;
+  box-shadow: inset 0 0 0 2px #ffcc64;
+}
 .marsbot-square.filled.cube-white {
   background: #7b79e0;
 }
@@ -288,6 +301,9 @@ export default defineComponent({
 }
 .marsbot-square.filled.cube-white.cube-black {
   background: #7b79e0;
+}
+.marsbot-square.filled.cube-credit {
+  background: #d4a017;
 }
 .marsbot-action-icon {
   width: 19px;

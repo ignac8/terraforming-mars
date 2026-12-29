@@ -70,6 +70,8 @@ export class MarsBot implements IMarsBot {
   public corpSpecificState: Map<string, number> = new Map();
   /** The last generation whose first turn the bot has started. 0 before its first. */
   public firstTurnCheckedGeneration: number = 0;
+  /** True while the corp's before-action-phase box waits for the player's preludes (generation 1). */
+  public beforeActionPhasePending: boolean = false;
 
   /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
   public corp: MarsBotCorp | undefined = undefined;
@@ -202,7 +204,10 @@ export class MarsBot implements IMarsBot {
       return;
     }
     this.megacredits += amount;
-    this.corp?.onMcGained?.(this, amount);
+    // M€ that Government Intervention takes back doesn't count for the corp
+    if (this.mcKeptThroughIntervention === undefined) {
+      this.corp?.onMcGained?.(this, amount);
+    }
   }
 
   public loseMc(amount: number): number {
@@ -319,6 +324,7 @@ export class MarsBot implements IMarsBot {
   public placeNeuralInstance(space: Space): void {
     this.game.simpleAddTile(this.player, space, {tileType: TileType.NEURAL_INSTANCE});
     this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
+    this.hooks.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
     this.neuralInstanceSpace = space;
   }
 
@@ -433,6 +439,7 @@ export class MarsBot implements IMarsBot {
   public notifyProjectCardResolved(card: IProjectCard): void {
     this.corp?.onProjectCardResolved?.(this, card);
   }
+
   public triggerColoniesCubes(trackIndex: number, position: number): void {
     // A colony cube costs 5 M€ and builds a colony (rulebook C, p.14)
     if (this.colonyCubePositions.delete(MarsBotCorpTrackCubes.key(trackIndex, position))) {
@@ -602,7 +609,18 @@ export class MarsBot implements IMarsBot {
       mcPerVP: MarsBotScoring.currentMcPerVP(this.game),
     };
     this.addColoniesToModel(model);
+    this.addCorpToModel(model);
     return model;
+  }
+
+  /** Adds MarsBot's corporation to `model`, its cubes next to any already on the tracks. */
+  private addCorpToModel(model: MarsBotModel): void {
+    if (this.corp === undefined) {
+      return;
+    }
+    model.corpName = this.corp.name;
+    model.corpDescription = this.corp.description;
+    model.trackCubes = [...(model.trackCubes ?? []), ...MarsBotCorpTrackCubes.onBoard(this.corp, this.marsBotBoard)];
   }
 
   /** Adds the Colonies pieces to `model`: the Shipping Board, and the colony and Trade Fleet cubes still on the tracks. */
@@ -644,6 +662,7 @@ export class MarsBot implements IMarsBot {
       corpId: this.corp?.name,
       triggeredCubePositions: Array.from(this.triggeredCubePositions),
       vpByGeneration: [...this.player.victoryPointsByGeneration],
+      beforeActionPhasePending: this.beforeActionPhasePending,
       colonyCubePositions: Array.from(this.colonyCubePositions),
     };
   }
@@ -675,6 +694,7 @@ export class MarsBot implements IMarsBot {
     }
     marsBot.triggeredCubePositions = new Set(d.triggeredCubePositions);
     marsBot.player.victoryPointsByGeneration = [...d.vpByGeneration];
+    marsBot.beforeActionPhasePending = d.beforeActionPhasePending;
     marsBot.colonyCubePositions = new Set(d.colonyCubePositions);
     return marsBot;
   }

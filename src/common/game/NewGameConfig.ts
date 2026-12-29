@@ -44,6 +44,8 @@ export type AutomaOptions = {
   /** True when the game is played against MarsBot. */
   enabled: boolean;
   difficulty: Difficulty;
+  /** MarsBot plays a corporation (rulebook B). Older saves lack it. */
+  corporation?: boolean;
 };
 
 /**

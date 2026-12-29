@@ -97,8 +97,10 @@ export default defineComponent({
       return result.slice(0, -1);
     },
     showMarsBotVp(): boolean {
-      // Hidden only while the game shows nobody's VP.
-      return this.playerView.game.gameOptions.showVP !== 'none' || this.playerView.game.phase === Phase.END;
+      // Hidden while the game shows nobody's VP, and after a win at the generation limit, which gives MarsBot no score.
+      const {gameOptions, phase} = this.playerView.game;
+      const instantWin = this.players.some((player) => player.marsBot?.instantWin);
+      return !instantWin && (gameOptions.showVP !== 'none' || phase === Phase.END);
     },
   },
   components: {

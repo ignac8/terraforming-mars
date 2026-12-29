@@ -12,6 +12,7 @@ import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 import {THARSIS_MARSBOT_BOARD} from '@/server/automa/boards/TharsisMarsBot';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
 import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {ThorgateMarsBot} from '@/server/automa/corps/base/ThorgateMarsBot';
 import {Banker} from '@/server/awards/Banker';
 import {Landlord} from '@/server/awards/Landlord';
 import {Ganymede} from '@/server/colonies/Ganymede';
@@ -94,6 +95,31 @@ describe('MarsBot', () => {
     expect(marsBot.getVictoryPoints().total).eq(marsBot.player.terraformRating + 3);
   });
 
+  it('sends its corporation and the cubes it put on the tracks to the client', () => {
+    const marsBot = newMarsBot();
+    const corp = new ThorgateMarsBot();
+    marsBot.setCorpAndSetup(corp);
+
+    const model = marsBot.toModel();
+
+    expect(model.corpName).eq(CardName.THORGATE);
+    expect(model.corpDescription).eq(corp.description);
+    expect(model.trackCubes).deep.eq(corp.trackCubes);
+  });
+
+  it('sends the colony cubes and the corporation cubes together', () => {
+    const marsBot = newMarsBot({expansions: {colonies: true}});
+    marsBot.colonyCubePositions = new Set(['1:7']);
+    const corp = new ThorgateMarsBot();
+    marsBot.setCorpAndSetup(corp);
+
+    expect(marsBot.toModel().trackCubes).deep.eq([
+      {trackIndex: 1, position: 7, cubeType: 'black'},
+      {trackIndex: 4, position: 9, cubeType: 'white'},
+      ...corp.trackCubes!,
+    ]);
+  });
+
   it('restores what it saved', () => {
     const saved: SerializedMarsBot = {
       trackPositions: [1, 2, 3, 4, 5, 6, 7],
@@ -116,6 +142,7 @@ describe('MarsBot', () => {
       corpId: CardName.HELION,
       triggeredCubePositions: ['0:3'],
       vpByGeneration: [20, 24],
+      beforeActionPhasePending: true,
       colonyCubePositions: ['0:5'],
     };
     const [game] = testGame(1, {automa: {enabled: true}});

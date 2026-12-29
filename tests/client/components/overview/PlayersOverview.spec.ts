@@ -111,18 +111,19 @@ describe('PlayersOverview', () => {
   }
 
   for (const run of [
-    {showVP: 'all', phase: Phase.ACTION, spectator: false, expected: true},
-    {showVP: 'all', phase: Phase.ACTION, spectator: true, expected: true},
-    {showVP: 'yours', phase: Phase.ACTION, spectator: false, expected: true},
-    {showVP: 'yours', phase: Phase.ACTION, spectator: true, expected: true},
-    {showVP: 'none', phase: Phase.ACTION, spectator: false, expected: false},
-    {showVP: 'none', phase: Phase.ACTION, spectator: true, expected: false},
-    {showVP: 'none', phase: Phase.END, spectator: false, expected: true},
-    {showVP: 'none', phase: Phase.END, spectator: true, expected: true},
+    {showVP: 'all', phase: Phase.ACTION, spectator: false, instantWin: false, expected: true},
+    {showVP: 'all', phase: Phase.ACTION, spectator: true, instantWin: false, expected: true},
+    {showVP: 'yours', phase: Phase.ACTION, spectator: false, instantWin: false, expected: true},
+    {showVP: 'yours', phase: Phase.ACTION, spectator: true, instantWin: false, expected: true},
+    {showVP: 'none', phase: Phase.ACTION, spectator: false, instantWin: false, expected: false},
+    {showVP: 'none', phase: Phase.ACTION, spectator: true, instantWin: false, expected: false},
+    {showVP: 'none', phase: Phase.END, spectator: false, instantWin: false, expected: true},
+    {showVP: 'none', phase: Phase.END, spectator: true, instantWin: false, expected: true},
+    {showVP: 'all', phase: Phase.END, spectator: false, instantWin: true, expected: false},
   ] as const) {
     it('shows MarsBot\'s VP ' + JSON.stringify(run), () => {
       const blue = fakePublicPlayerModel({color: 'blue'});
-      const marsBotPlayer = fakePublicPlayerModel({color: 'bronze', marsBot: {}});
+      const marsBotPlayer = fakePublicPlayerModel({color: 'bronze', marsBot: {instantWin: run.instantWin}});
       const game = fakeGameModel({mode: 'automa', phase: run.phase, gameOptions: {showVP: run.showVP}});
       const wrapper = shallowMount(PlayersOverview, {
         ...globalConfig,

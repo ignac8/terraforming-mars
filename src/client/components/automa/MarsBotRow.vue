@@ -5,6 +5,9 @@
       <div class="player-status">
         <div class="player-info-details">
           <div class="player-info-name">{{ player.name }}</div>
+          <span v-if="marsBot.corpName" v-i18n>
+            <div class="player-info-corp" :title="$t(marsBot.corpName)">{{ marsBot.corpName }}</div>
+          </span>
         </div>
       </div>
       <div class="resource-items-cont">
@@ -90,8 +93,10 @@ export default defineComponent({
 </script>
 
 <style scoped lang="less">
-// Nothing opens on click, unlike a player's name.
-.marsbot-row .player-info-details .player-info-name {
+// MarsBot's row in the player overview (MarsBotRow.vue).
+// Nothing opens on click, unlike a player's name and corporation.
+.marsbot-row .player-info-details .player-info-name,
+.marsbot-row .player-info-details .player-info-corp {
   cursor: default;
 }
 // A player's row has the card buttons here, which keep the VP off the last resource box.
