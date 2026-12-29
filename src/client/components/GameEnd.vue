@@ -92,7 +92,7 @@
             <tr v-for="p in playersInPlace" :key="p.color" :class="getEndGamePlayerRowColorClass(p.color)">
               <td>
                 <a v-if="p.marsBot === undefined" :href="'player?id='+p.id+'&noredirect'">{{ p.name }}</a>
-                <span v-else>{{ p.name }} ({{ p.marsBot.difficulty }})</span>
+                <span v-else>{{ p.name }} ({{ DIFFICULTY_NAMES[p.marsBot.difficulty] }})</span>
                 <div class="column-corporation">
                   <div v-for="(corporationName, index) in getCorporationName(p)" :key="index" v-i18n>{{ corporationName }}</div>
                 </div>
@@ -234,6 +234,7 @@
 <script lang="ts">
 
 import {defineComponent} from 'vue';
+import {DIFFICULTY_NAMES} from '@/common/automa/AutomaTypes';
 import * as constants from '@/common/constants';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
 import {setFaviconStatus} from '@/client/utils/favicon';
@@ -272,6 +273,9 @@ export default defineComponent({
     },
   },
   computed: {
+    DIFFICULTY_NAMES(): typeof DIFFICULTY_NAMES {
+      return DIFFICULTY_NAMES;
+    },
     game(): GameModel {
       return this.participant.game;
     },

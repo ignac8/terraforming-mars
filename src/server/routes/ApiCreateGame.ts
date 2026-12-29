@@ -24,6 +24,7 @@ import {isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -86,7 +87,7 @@ function validateCustomLists(config: NewGameConfig): void {
     }
     const required = playerCount * perPlayerCount;
     // Mons Insurance never reaches the deck of a MarsBot game.
-    const dealt = config.automa === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
+    const dealt = config.automa?.enabled === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
     if (list.length > 0 && dealt.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
@@ -105,10 +106,10 @@ function validate(config: NewGameConfig): void {
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
   }
-  if (config.automa === true && config.players.length > 1) {
+  if (config.automa?.enabled === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
-  if (![undefined, 'easy', 'normal', 'hard', 'brutal'].includes(config.automaDifficulty)) {
+  if (![undefined, ...Object.values(Difficulty)].includes(config.automa?.difficulty)) {
     throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
   }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
@@ -140,8 +141,10 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: config.automa === true,
-    automaDifficulty: config.automaDifficulty ?? 'normal',
+    automa: {
+      enabled: config.automa?.enabled === true,
+      difficulty: config.automa?.difficulty ?? Difficulty.NORMAL,
+    },
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
@@ -189,7 +192,7 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const firstPlayerId = players[firstPlayerIdx].id;
   const boardName = config.boards[Math.floor(Math.random() * config.boards.length)];
   const gameOptions = toGameOptions(config, boardName);
-  if (gameOptions.automa) {
+  if (gameOptions.automa.enabled) {
     AutomaGameSetup.sanitizeGameOptions(gameOptions);
   }
 

@@ -1,4 +1,4 @@
-import {DifficultyLevel, TrackAction, CubeType} from '../automa/AutomaTypes';
+import {Difficulty, TrackAction, CubeType} from '../automa/AutomaTypes';
 import {Tag} from '../cards/Tag';
 import {CardName} from '../cards/CardName';
 import {Resource} from '../Resource';
@@ -12,7 +12,7 @@ export type MarsBotTrackModel = {
 
 /** What MarsBot has beyond the `PublicPlayerModel` that holds it. */
 export type MarsBotModel = {
-  difficulty: DifficultyLevel;
+  difficulty: Difficulty;
   tracks: ReadonlyArray<MarsBotTrackModel>;
   actionDeckSize: number;
   bonusDeckSize: number;

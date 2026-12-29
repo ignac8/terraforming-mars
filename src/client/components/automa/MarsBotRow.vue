@@ -9,7 +9,7 @@
         <div class="player-status">
           <div class="player-status-bottom">
             <div class="player-action-status-container no-timer">
-              <div class="player-action-status"><span v-i18n>{{ marsBot.difficulty }}</span></div>
+              <div class="player-action-status"><span v-i18n>{{ DIFFICULTY_NAMES[marsBot.difficulty] }}</span></div>
             </div>
           </div>
         </div>
@@ -54,6 +54,7 @@
 
 <script lang="ts">
 import {defineComponent} from 'vue';
+import {DIFFICULTY_NAMES} from '@/common/automa/AutomaTypes';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {PublicPlayerModel} from '@/common/models/PlayerModel';
 import {playerColorClass} from '@/common/utils/utils';
@@ -80,6 +81,9 @@ export default defineComponent({
     },
   },
   computed: {
+    DIFFICULTY_NAMES(): typeof DIFFICULTY_NAMES {
+      return DIFFICULTY_NAMES;
+    },
     colorClass(): string {
       return playerColorClass(this.player.color, 'bg_transparent');
     },
