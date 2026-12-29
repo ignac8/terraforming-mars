@@ -11,23 +11,10 @@
         <div class="create-game-page-container">
           <div class="create-game-page-column">
             <h4 v-i18n>Computer players</h4>
-            <div v-for="count in botCounts" :key="count">
-              <input type="radio" :id="`bots-${count}-radio`" name="botCount" :value="count + 1" v-model="playersCount">
-              <label :for="`bots-${count}-radio`">{{ count }}</label>
-            </div>
-            <div v-for="(player, index) in getPlayers.slice(1)" :key="player.color" class="create-game-player" :class="getPlayerContainerColorClass(player.color)">
-              <span v-i18n>Computer player</span> {{ index + 1 }}
-              <BotLevelSelect v-model="player.botLevel" :levels="botLevels" @set-all="setBotLevels" />
-            </div>
-          </div>
-
-          <div class="create-game-page-column">
-            <h4 v-i18n>Players</h4>
-            <input class="form-input create-game-player-name" :placeholder="$t('Your name')" :maxlength="constants.MAX_PLAYER_NAME_LENGTH" v-model="players[0].name">
-            <div class="create-game-page-color-row">
-              <div v-for="color in PLAYER_COLORS" :key="color">
-                <input type="radio" name="playerColor" :id="`color-${color}-radio`" :value="color" v-model="players[0].color">
-                <label :for="`color-${color}-radio`"><div class="create-game-colorbox" :class="getPlayerCubeColorClass(color)"></div></label>
+            <div class="create-game-page-column-row create-game-showVP-options">
+              <div v-for="count in botCounts" :key="count">
+                <input type="radio" :id="`bots-${count}-radio`" name="botCount" :value="count + 1" v-model="playersCount">
+                <label class="label-showVP" :for="`bots-${count}-radio`">{{ count }}</label>
               </div>
             </div>
 
@@ -86,6 +73,26 @@
               </div>
             </template>
           </div>
+
+          <div class="create-game-players-cont">
+            <div class="container">
+              <div class="columns">
+                <div class="form-group col6 create-game-player" :class="getPlayerContainerColorClass(players[0].color)">
+                  <input class="form-input create-game-player-name" :placeholder="$t('Your name')" :maxlength="constants.MAX_PLAYER_NAME_LENGTH" v-model="players[0].name">
+                  <div class="create-game-page-color-row">
+                    <div v-for="color in PLAYER_COLORS" :key="color">
+                      <input type="radio" name="playerColor" :id="`color-${color}-radio`" :value="color" v-model="players[0].color">
+                      <label :for="`color-${color}-radio`"><div class="create-game-colorbox" :class="getPlayerCubeColorClass(color)"></div></label>
+                    </div>
+                  </div>
+                </div>
+                <div v-for="(player, index) in getPlayers.slice(1)" :key="player.color" class="form-group col6 create-game-player" :class="getPlayerContainerColorClass(player.color)">
+                  <span v-i18n>Computer player</span> {{ index + 1 }}
+                  <BotLevelSelect v-model="player.botLevel" :levels="botLevels" @set-all="setBotLevels" />
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -97,7 +104,6 @@
         </div>
       </div>
     </div>
-    <PreferencesIcon />
   </div>
 </template>
 
