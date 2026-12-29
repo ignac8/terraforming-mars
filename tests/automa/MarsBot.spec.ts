@@ -475,6 +475,73 @@ describe('MarsBot', () => {
 
     expect(marsBot.breakTie(['a', 'b', 'c'])).is.oneOf(['a', 'b', 'c']);
   });
+  // Energy is track 4 on Tharsis
+  for (const run of [
+    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, fleetSize: 1}},
+    // With no tile to build on, the Failed Action pays 5 M€ back
+    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, fleetSize: 1}},
+    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, fleetSize: 2}},
+  ] as const) {
+    it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: {colonies: true}});
+      marsBot.colonyCubePositions = new Set(['4:8']);
+      marsBot.megacredits = 10;
+      setTrack(marsBot, Tag.POWER, run.from);
+      if (run.full) {
+        marsBot.game.colonies.forEach((colony) => colony.colonies.push(marsBot.player.id));
+      }
+      const before = botColonyCount(marsBot);
+
+      marsBot.advanceTrack(4);
+
+      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, fleetSize: marsBot.player.colonies.getFleetSize()};
+      expect(actual).deep.eq(run.expected);
+    });
+  }
+
+  it('builds for a colony cube only the first time the track reaches it', () => {
+    const marsBot = newMarsBot({expansions: {colonies: true}});
+    marsBot.colonyCubePositions = new Set(['4:8']);
+    setTrack(marsBot, Tag.POWER, 7);
+    marsBot.advanceTrack(4);
+    const before = botColonyCount(marsBot);
+    marsBot.marsBotBoard.tracks[4].regress();
+
+    marsBot.advanceTrack(4);
+
+    expect(botColonyCount(marsBot)).eq(before);
+  });
+
+  // Energy is track 4 on Tharsis
+  for (const run of [
+    {
+      colonies: true,
+      fleetSize: 1,
+      expected: {
+        shippingBoard: {[ColonyName.LUNA]: 2},
+        trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}, {trackIndex: 4, position: 9, cubeType: 'white'}],
+      },
+    },
+    {
+      colonies: true,
+      fleetSize: 2,
+      expected: {shippingBoard: {[ColonyName.LUNA]: 2}, trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}]},
+    },
+    {colonies: false, fleetSize: 1, expected: {shippingBoard: undefined, trackCubes: undefined}},
+  ] as const) {
+    it("sends the client MarsBot's Colonies pieces, " + JSON.stringify(run), () => {
+      const marsBot = newMarsBot({expansions: {colonies: run.colonies}});
+      marsBot.player.colonies.setFleetSize(run.fleetSize);
+      if (run.colonies) {
+        marsBot.shippingBoard.add(ColonyName.LUNA, 2);
+        marsBot.colonyCubePositions = new Set(['4:8']);
+      }
+
+      const model = marsBot.toModel();
+
+      expect({shippingBoard: model.shippingBoard, trackCubes: model.trackCubes}).deep.eq(run.expected);
+    });
+  }
   for (const run of [
     {difficulty: Difficulty.EASY, expected: 3},
     {difficulty: Difficulty.NORMAL, expected: 5},
@@ -572,73 +639,6 @@ describe('MarsBot', () => {
     });
   }
 
-  // Energy is track 4 on Tharsis
-  for (const run of [
-    {from: 7, full: false, expected: {megacredits: 5, colonies: 1, fleetSize: 1}},
-    // With no tile to build on, the Failed Action pays 5 M€ back
-    {from: 7, full: true, expected: {megacredits: 10, colonies: 0, fleetSize: 1}},
-    {from: 8, full: false, expected: {megacredits: 10, colonies: 0, fleetSize: 2}},
-  ] as const) {
-    it('builds a colony on a colony cube and unlocks the 2nd Trade Fleet on space 9 of the Energy track, ' + JSON.stringify(run), () => {
-      const marsBot = newMarsBot({expansions: {colonies: true}});
-      marsBot.colonyCubePositions = new Set(['4:8']);
-      marsBot.megacredits = 10;
-      setTrack(marsBot, Tag.POWER, run.from);
-      if (run.full) {
-        marsBot.game.colonies.forEach((colony) => colony.colonies.push(marsBot.player.id));
-      }
-      const before = botColonyCount(marsBot);
-
-      marsBot.advanceTrack(4);
-
-      const actual = {megacredits: marsBot.megacredits, colonies: botColonyCount(marsBot) - before, fleetSize: marsBot.player.colonies.getFleetSize()};
-      expect(actual).deep.eq(run.expected);
-    });
-  }
-
-  it('builds for a colony cube only the first time the track reaches it', () => {
-    const marsBot = newMarsBot({expansions: {colonies: true}});
-    marsBot.colonyCubePositions = new Set(['4:8']);
-    setTrack(marsBot, Tag.POWER, 7);
-    marsBot.advanceTrack(4);
-    const before = botColonyCount(marsBot);
-    marsBot.marsBotBoard.tracks[4].regress();
-
-    marsBot.advanceTrack(4);
-
-    expect(botColonyCount(marsBot)).eq(before);
-  });
-
-  // Energy is track 4 on Tharsis
-  for (const run of [
-    {
-      colonies: true,
-      fleetSize: 1,
-      expected: {
-        shippingBoard: {[ColonyName.LUNA]: 2},
-        trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}, {trackIndex: 4, position: 9, cubeType: 'white'}],
-      },
-    },
-    {
-      colonies: true,
-      fleetSize: 2,
-      expected: {shippingBoard: {[ColonyName.LUNA]: 2}, trackCubes: [{trackIndex: 4, position: 8, cubeType: 'black'}]},
-    },
-    {colonies: false, fleetSize: 1, expected: {shippingBoard: undefined, trackCubes: undefined}},
-  ] as const) {
-    it("sends the client MarsBot's Colonies pieces, " + JSON.stringify(run), () => {
-      const marsBot = newMarsBot({expansions: {colonies: run.colonies}});
-      marsBot.player.colonies.setFleetSize(run.fleetSize);
-      if (run.colonies) {
-        marsBot.shippingBoard.add(ColonyName.LUNA, 2);
-        marsBot.colonyCubePositions = new Set(['4:8']);
-      }
-
-      const model = marsBot.toModel();
-
-      expect({shippingBoard: model.shippingBoard, trackCubes: model.trackCubes}).deep.eq(run.expected);
-    });
-  }
   it('sends its difficulty to the client', () => {
     const marsBot = newMarsBot({automa: {enabled: true, difficulty: Difficulty.HARD}});
 
