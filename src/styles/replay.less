@@ -624,6 +624,15 @@
   margin-top: 4px;
 }
 
+// Phones in portrait lay the page out for a wide screen, which leaves the panel's buttons too small to tap. The sidebar is zoomed there too (preferences.less).
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) and (min-width: 768px) {
+  .replay-panel {
+    zoom: 1.8;
+    max-width: calc((100vw - 16px) / 1.8);
+    max-height: calc((100vh - 116px) / 1.8);
+  }
+}
+
 @media only screen and (max-width: 767px) {
   .bot-thoughts {
     max-height: 25vh;
