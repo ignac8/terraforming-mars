@@ -11,16 +11,15 @@ import {Space} from '@/server/boards/Space';
 import {copyAndClear, inplaceRemove, toName} from '@/common/utils/utils';
 import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
  *
- * `Game` holds them as `automaHooks`, which is undefined in a game without MarsBot. A hook that can
- * decline returns whether it handled the call.
+ * A hook that can decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
-  constructor(public readonly marsBot: MarsBot) {}
+  constructor(private readonly marsBot: MarsBot) {}
 
   private get game(): IGame {
     return this.marsBot.game;
@@ -113,7 +112,7 @@ export class AutomaGameHooks {
   private buildResearchDeckFromDraft(): void {
     const {actionDeck, corp, player} = this.marsBot;
     const drafted = copyAndClear(player.draftedCards);
-    const isBrutal = this.marsBot.difficulty === 'brutal';
+    const isBrutal = this.marsBot.difficulty === Difficulty.BRUTAL;
     const canSpend = this.canSpendFloatersForExtraCard();
     if (canSpend && !isBrutal) {
       this.spendFloatersForCard('${0} spends 5:cr:floater: to keep the 4th drafted card');
@@ -223,7 +222,7 @@ export class AutomaGameHooks {
    * initial draft. It is never one the player was dealt, so it can't turn out to be the player's.
    */
   public revealCorporation(): void {
-    if (!this.game.gameOptions.automaCorpOption) {
+    if (!this.game.gameOptions.automa.corporation) {
       return;
     }
     const dealt = this.marsBot.humanPlayer.dealtCorporationCards.map(toName);
@@ -300,7 +299,7 @@ export class AutomaGameHooks {
   /** Chooses and sets up MarsBot's corporation, if the game has corporations for it. */
   private handlePostCorporationSetup(): void {
     const humanCorp = this.marsBot.humanPlayer.pickedCorporationCard;
-    if (!this.game.gameOptions.automaCorpOption || humanCorp === undefined) {
+    if (!this.game.gameOptions.automa.corporation || humanCorp === undefined) {
       return;
     }
     const corp = this.marsBot.revealedCorp ?? MarsBotCorps.choose(humanCorp.name, this.game.gameOptions.expansions, this.game.rng);
@@ -384,11 +383,5 @@ export class AutomaGameHooks {
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
     this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
-  }
-
-  // ---- Save ----
-
-  public serialize(): SerializedMarsBot {
-    return this.marsBot.serialize();
   }
 }

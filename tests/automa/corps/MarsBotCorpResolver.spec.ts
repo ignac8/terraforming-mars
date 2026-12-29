@@ -29,7 +29,7 @@ import {setTrack} from '../FakeMarsBot';
 
 describe('MarsBotCorpResolver', () => {
   function newMarsBot(options: Partial<TestGameOptions> = {}): MarsBot {
-    const [game] = testGame(1, {automa: true, ...options});
+    const [game] = testGame(1, {automa: {enabled: true}, ...options});
     return new MarsBot(game, THARSIS_MARSBOT_BOARD);
   }
 
@@ -248,8 +248,8 @@ describe('MarsBotCorpResolver', () => {
     {corp: CardName.PALLADIN_SHIPPING, expected: {corpCubes: ['Space 10'], colonyCubes: 0, secondTradeFleet: true}},
   ] as const) {
     it('keeps the colony and trade fleet cubes from the corp, ' + run.corp, () => {
-      const [game] = testGame(1, {automa: true, expansions: {colonies: true}});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}});
+      const marsBot = game.marsBot!;
       const corpCubes: Array<string> = [];
       const corp = Object.create(newCorp(run.corp));
       corp.onTrackCubeTrigger = (_: MarsBot, trackIndex: number, position: number) => {

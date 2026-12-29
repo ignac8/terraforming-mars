@@ -62,7 +62,7 @@ export class Splice extends CorporationCard implements ICorporationCard {
 
     // MarsBot's M€ are its own supply, which gaining on its player leaves alone.
     if (cardPlayer.isMarsBot) {
-      game.automaHooks?.marsBot.gainMc(gain);
+      game.marsBot?.gainMc(gain);
       game.log('${0} gained ${1} ${2} because of ${3}',
         (b) => b.player(cardPlayer).number(gain).resource(Resource.MEGACREDITS).card(this));
       return;

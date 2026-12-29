@@ -29,6 +29,7 @@ import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {isCompatible} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {awardManifest} from '@/server/awards/Awards';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -91,7 +92,7 @@ function validateCustomLists(config: NewGameConfig): void {
     }
     const required = playerCount * perPlayerCount;
     // Mons Insurance never reaches the deck of a MarsBot game.
-    const dealt = config.automa === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
+    const dealt = config.automa?.enabled === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
     if (list.length > 0 && dealt.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
@@ -110,7 +111,7 @@ function validate(config: NewGameConfig): void {
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
   }
-  if (config.automa === true && config.players.length > 1) {
+  if (config.automa?.enabled === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
@@ -142,10 +143,12 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: config.automa === true,
-    automaCorpOption: config.automaCorpOption === true,
-    automaDifficulty: 'normal',
-    automaColonyVP: config.automa === true && config.automaColonyVP === true,
+    automa: {
+      enabled: config.automa?.enabled === true,
+      difficulty: Difficulty.NORMAL,
+      corporation: config.automa?.corporation === true,
+      colonyVP: config.automa?.enabled === true && config.automa?.colonyVP === true,
+    },
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
@@ -187,7 +190,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
 
 /** Picks one of the config's boards at random. A MarsBot game draws from those MarsBot can play, or gets Tharsis. */
 function pickBoard(config: NewGameConfig): BoardName {
-  const boards = config.automa === true ? intersection(config.boards, MARSBOT_BOARD_CHOICES) : config.boards;
+  const boards = config.automa?.enabled === true ? intersection(config.boards, MARSBOT_BOARD_CHOICES) : config.boards;
   return boards[Math.floor(Math.random() * boards.length)] ?? BoardName.THARSIS;
 }
 
@@ -199,11 +202,11 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const firstPlayerId = players[firstPlayerIdx].id;
   const boardName = pickBoard(config);
   const gameOptions = toGameOptions(config, boardName);
-  if (gameOptions.automa) {
+  if (gameOptions.automa.enabled) {
     AutomaGameSetup.sanitizeGameOptions(gameOptions);
   }
   // customMA may be null when it comes from untrusted JSON.
-  if (gameOptions.automa && gameOptions.randomMA === RandomMAOptionType.MANUAL && gameOptions.customMA) {
+  if (gameOptions.automa.enabled && gameOptions.randomMA === RandomMAOptionType.MANUAL && gameOptions.customMA) {
     // Game setup would silently swap an unsupported milestone for a random one, overriding the player's pick.
     const unsupported = [
       ...gameOptions.customMA.milestones.filter((name) =>

@@ -179,7 +179,7 @@ export class Server {
           score: milestone.getScore(player),
           claimable: milestone.canClaim(player),
         }));
-        const marsBot = game.automaHooks?.marsBot;
+        const marsBot = game.marsBot;
         if (marsBot !== undefined) {
           scores.push({
             color: marsBot.player.color,
@@ -321,7 +321,7 @@ export class Server {
       globalParameterSteps: {},
     };
 
-    const marsBot = player.isMarsBot ? game.automaHooks?.marsBot : undefined;
+    const marsBot = player.isMarsBot ? game.marsBot : undefined;
     // Every viewer gets MarsBot's VP when players get their own.
     if (Server.isVictoryPointsVisible(game, marsBot === undefined ? viewer : 'self')) {
       model.victoryPointsBreakdown = (marsBot ?? player).getVictoryPoints();

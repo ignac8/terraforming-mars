@@ -15,7 +15,7 @@ export class AwardScorer {
       }
       this.scores.set(player.id, score);
     }
-    const marsBot = game.automaHooks?.marsBot;
+    const marsBot = game.marsBot;
     if (marsBot !== undefined) {
       this.scores.set(marsBot.player.id, marsBot.awardValue(award));
     }

@@ -22,7 +22,7 @@ describe('GameSetupDetail', () => {
       ...globalConfig,
       props: {
         gameMode: 'automa',
-        gameOptions: fakeGameOptionsModel({automa: true}),
+        gameOptions: fakeGameOptionsModel({automa: {enabled: true}}),
         lastSoloGeneration: 14,
       },
     });
