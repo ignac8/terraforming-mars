@@ -26,7 +26,7 @@ export class GiveColonyBonus extends DeferredAction {
     for (const playerId of this.colony.colonies) {
       if (!this.selfish) {
         // MarsBot takes its own bonus (rulebook C, p.5)
-        if (this.player.game.automaHooks?.handleColonyBonus(this.colony, playerId) === true) {
+        if (this.player.game.marsBot?.hooks.handleColonyBonus(this.colony, playerId) === true) {
           continue;
         }
         // Normal behavior; colony owners get their bonuses.

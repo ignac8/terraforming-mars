@@ -310,7 +310,7 @@ export class Server {
       globalParameterSteps: {},
     };
 
-    const marsBot = player.isMarsBot ? game.automaHooks?.marsBot : undefined;
+    const marsBot = player.isMarsBot ? game.marsBot : undefined;
     // Every viewer gets MarsBot's VP when players get their own.
     if (Server.isVictoryPointsVisible(game, marsBot === undefined ? viewer : 'self')) {
       model.victoryPointsBreakdown = (marsBot ?? player).getVictoryPoints();
