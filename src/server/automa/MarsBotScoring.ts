@@ -52,18 +52,6 @@ export class MarsBotScoring {
     return mcPerVP === undefined ? 0 : Math.floor(this.marsBot.megacredits / mcPerVP);
   }
 
-  /** On Hard and Brutal, scores 1 VP for each played project card with a VP icon that isn't negative. */
-  private cardVP(): number {
-    if (this.marsBot.difficulty < Difficulty.HARD) {
-      return 0;
-    }
-    // A conditional or per-resource icon counts too (BGG 3386410)
-    return this.marsBot.playedProjectCards.filter((card) => {
-      const vp = MarsBotTags.printedVictoryPoints(card);
-      return vp !== undefined && vp >= 0;
-    }).length;
-  }
-
   /**
    * With the `colonyVP` option in a Colonies game, scores 1 VP for each 2 resources MarsBot has left
    * on its Colonies shipping board and floaters in its floater pool, rounded down.
