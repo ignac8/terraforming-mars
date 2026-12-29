@@ -66,6 +66,8 @@ process.env.LOCAL_FS_DB = '1';
 process.env.SERVER_ID = 'offline';
 // Nobody but this phone reaches the server, so seats need no passwords.
 process.env.ONLY_THIS_DEVICE = '1';
+// A game is hundreds of saves, which gzipped take a tenth of the room.
+process.env.GZIP_SAVES = '1';
 // One line for each thought of a computer player, which the diagnostics sum up.
 process.env.LOG_BOT_TIMES = '1';
 

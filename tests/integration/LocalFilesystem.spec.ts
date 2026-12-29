@@ -10,6 +10,8 @@ import {GameId} from '../../src/common/Types';
 import {expect} from 'chai';
 import {Game} from '../../src/server/Game';
 import {TestPlayer} from '../TestPlayer';
+import {testGame} from '../TestGame';
+import {StoredAnalysis} from '../../src/server/analysis/StoredAnalysis';
 
 /*
  * This test can be run with `npm run test:integration` as long as the test is set up
@@ -88,4 +90,46 @@ describeDatabaseSuite({
       await db.reopenFinishedGame(game.id);
     });
   },
+});
+
+describe('LocalFilesystem in the Android app', () => {
+  let folder: string;
+  let db: LocalFilesystem;
+
+  beforeEach(async () => {
+    folder = fs.mkdtempSync(path.join(tmpdir(), 'local-filesystem-test'));
+    db = new LocalFilesystem(folder);
+    await db.initialize();
+  });
+
+  afterEach(() => {
+    delete process.env.GZIP_SAVES;
+    fs.rmSync(folder, {recursive: true});
+  });
+
+  it('gzips saves when told to, and still opens plain ones', async () => {
+    const [game] = testGame(1);
+    await db.saveGame(game);
+    process.env.GZIP_SAVES = '1';
+    await db.saveGame(game);
+
+    expect(fs.readFileSync(path.join(folder, `${game.id}.json`))[0]).to.eq(0x1f);
+    expect((await db.getGame(game.id)).lastSaveId).to.eq(1);
+    expect((await db.getGameVersion(game.id, 0)).id).to.eq(game.id);
+  });
+
+  it('keeps move analyses after a restart', async () => {
+    const analysis: StoredAnalysis = {gameId: 'g-analysis', saveId: 3, color: 'blue', analyses: []};
+    await db.saveMoveAnalysis(analysis);
+
+    expect(await new LocalFilesystem(folder).getMoveAnalyses(analysis.gameId)).to.deep.eq([analysis]);
+  });
+
+  it('does not write a deleted game again', async () => {
+    const [game] = testGame(1);
+    fs.writeFileSync(path.join(folder, `${game.id}.deleted`), '');
+    await db.saveGame(game);
+
+    expect(await db.getGameIds()).to.be.empty;
+  });
 });

@@ -4,6 +4,7 @@ import {GameOptions} from '../game/GameOptions';
 import {GameId, isGameId, ParticipantId} from '../../common/Types';
 import {SerializedGame} from '../SerializedGame';
 import {Dirent, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'fs';
+import {gunzipSync, gzipSync} from 'zlib';
 import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
@@ -20,8 +21,7 @@ export class LocalFilesystem implements IDatabase {
   private readonly completedFolder: string;
   private readonly sessionsFolder: string;
   private readonly marksFolder: string;
-  /** Not worth a file: they can always be worked out again. */
-  private readonly moveAnalyses = new Map<GameId, Array<StoredAnalysis>>();
+  private readonly analysisFolder: string;
   public static quiet: boolean = false;
 
   constructor(dbFolder: string = defaultDbFolder) {
@@ -30,11 +30,12 @@ export class LocalFilesystem implements IDatabase {
     this.completedFolder = path.resolve(dbFolder, 'completed');
     this.sessionsFolder = path.resolve(dbFolder, 'sessions');
     this.marksFolder = path.resolve(dbFolder, 'marks');
+    this.analysisFolder = path.resolve(dbFolder, 'analysis');
   }
 
   public initialize(): Promise<void> {
     console.log(`Starting local database at ${this.dbFolder}`);
-    const dirs = [this.dbFolder, this.historyFolder, this.completedFolder, this.sessionsFolder, this.marksFolder];
+    const dirs = [this.dbFolder, this.historyFolder, this.completedFolder, this.sessionsFolder, this.marksFolder, this.analysisFolder];
     for (const folder of dirs) {
       if (!existsSync(folder)) {
         mkdirSync(folder);
@@ -68,6 +69,10 @@ export class LocalFilesystem implements IDatabase {
   }
 
   saveSerializedGame(serializedGame: SerializedGame): void {
+    // The Android app deletes a game's files itself and leaves this mark: a server that still has the game must not bring it back.
+    if (existsSync(this.filename(serializedGame.id).replace(/json$/, 'deleted'))) {
+      return;
+    }
     const text = JSON.stringify(serializedGame, null, 2);
     LocalFilesystem.replaceFile(this.filename(serializedGame.id), text);
     LocalFilesystem.replaceFile(this.historyFilename(serializedGame.id, serializedGame.lastSaveId), text);
@@ -77,15 +82,23 @@ export class LocalFilesystem implements IDatabase {
   private static replaceFile(filename: string, text: string): void {
     // Not named .json, or it would be listed as a game or a save
     const temporary = filename.replace(/json$/, 'tmp');
-    writeFileSync(temporary, text);
+    // Gzipped where storage is scarce, as on a phone
+    writeFileSync(temporary, process.env.GZIP_SAVES === '1' ? gzipSync(text) : text);
     renameSync(temporary, filename);
+  }
+
+  /** Reads a file that `replaceFile` wrote, gzipped or plain. */
+  private static readText(filename: string): string {
+    const data = readFileSync(filename);
+    // Every gzip file starts with these two bytes
+    const isGzipped = data[0] === 0x1f && data[1] === 0x8b;
+    return (isGzipped ? gunzipSync(data) : data).toString();
   }
 
   getGame(gameId: GameId): Promise<SerializedGame> {
     try {
       console.log(`Loading ${gameId}`);
-      const text = readFileSync(this.filename(gameId));
-      const serializedGame = JSON.parse(text.toString());
+      const serializedGame = JSON.parse(LocalFilesystem.readText(this.filename(gameId)));
       return Promise.resolve(serializedGame);
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
@@ -128,7 +141,7 @@ export class LocalFilesystem implements IDatabase {
       if (Math.max(...this.saveIdsOf(gameId)) !== saveId) {
         return Promise.resolve(false);
       }
-      const saved: SerializedGame = JSON.parse(readFileSync(this.historyFilename(gameId, saveId)).toString());
+      const saved: SerializedGame = JSON.parse(LocalFilesystem.readText(this.historyFilename(gameId, saveId)));
       const text = JSON.stringify(withTableState(saved, patch), null, 2);
       LocalFilesystem.replaceFile(this.filename(gameId), text);
       LocalFilesystem.replaceFile(this.historyFilename(gameId, saveId), text);
@@ -143,8 +156,7 @@ export class LocalFilesystem implements IDatabase {
       if (!LocalFilesystem.quiet) {
         console.log(`Loading ${gameId} at ${saveId}`);
       }
-      const text = readFileSync(this.historyFilename(gameId, saveId));
-      const serializedGame = JSON.parse(text.toString());
+      const serializedGame = JSON.parse(LocalFilesystem.readText(this.historyFilename(gameId, saveId)));
       return Promise.resolve(serializedGame);
     } catch (e) {
       console.log(e);
@@ -158,8 +170,7 @@ export class LocalFilesystem implements IDatabase {
     if (found === undefined) {
       throw new Error(`${gameId} not found`);
     }
-    const text = readFileSync(this.historyFilename(gameId, 0));
-    const serializedGame = JSON.parse(text.toString()) as SerializedGame;
+    const serializedGame = JSON.parse(LocalFilesystem.readText(this.historyFilename(gameId, 0))) as SerializedGame;
     return serializedGame.players.length;
   }
 
@@ -252,8 +263,7 @@ export class LocalFilesystem implements IDatabase {
       const gameId = this.asGameId(dirent);
       if (gameId !== undefined) {
         try {
-          const text = readFileSync(this.filename(gameId));
-          const game: SerializedGame = JSON.parse(text.toString());
+          const game: SerializedGame = JSON.parse(LocalFilesystem.readText(this.filename(gameId)));
           const participantIds: Array<ParticipantId> = game.players.map(toID);
           if (game.spectatorId) {
             participantIds.push(game.spectatorId);
@@ -316,18 +326,29 @@ export class LocalFilesystem implements IDatabase {
     return Promise.resolve([]);
   }
 
+  private analysesFilename(gameId: GameId): string {
+    return path.resolve(this.analysisFolder, `${gameId}.json`);
+  }
+
+  private analysesOf(gameId: GameId): Array<StoredAnalysis> {
+    const filename = this.analysesFilename(gameId);
+    return existsSync(filename) ? JSON.parse(LocalFilesystem.readText(filename)) : [];
+  }
+
   saveMoveAnalysis(analysis: StoredAnalysis): Promise<void> {
-    const others = (this.moveAnalyses.get(analysis.gameId) ?? []).filter((one) => one.saveId !== analysis.saveId || one.color !== analysis.color);
-    this.moveAnalyses.set(analysis.gameId, [...others, structuredClone(analysis)]);
+    const others = this.analysesOf(analysis.gameId).filter((one) => one.saveId !== analysis.saveId || one.color !== analysis.color);
+    LocalFilesystem.replaceFile(this.analysesFilename(analysis.gameId), JSON.stringify([...others, analysis]));
     return Promise.resolve();
   }
 
   getMoveAnalyses(gameId: GameId): Promise<Array<StoredAnalysis>> {
-    return Promise.resolve([...this.moveAnalyses.get(gameId) ?? []]);
+    return Promise.resolve(this.analysesOf(gameId));
   }
 
   deleteMoveAnalyses(gameId: GameId): Promise<void> {
-    this.moveAnalyses.delete(gameId);
+    if (existsSync(this.analysesFilename(gameId))) {
+      unlinkSync(this.analysesFilename(gameId));
+    }
     return Promise.resolve();
   }
 
