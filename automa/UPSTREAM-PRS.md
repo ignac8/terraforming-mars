@@ -108,6 +108,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-28, eveni
 | [#8902](https://github.com/terraforming-mars/terraforming-mars/pull/8902) | `marsbot-pick-player-upstream`: `SelectPlayer` takes an optional `initial` player from its caller, used by `DecreaseAnyProduction` (merged 2026-12-28). Was fork #113. Automa divergence: without `initial` it still selects MarsBot, also in `SelectDelegate`; `initial` is in `COLOR_KEYS` (localColors.ts) |
 | [#8906](https://github.com/terraforming-mars/terraforming-mars/pull/8906) | `space-cost-without-steel`: not MarsBot, steel doesn't count towards the cost of a space (merged 2026-12-28). No divergence |
 | [#8916](https://github.com/terraforming-mars/terraforming-mars/pull/8916) | `public-plans-other-cards`: not MarsBot, Public Plans doesn't offer or count itself (merged 2026-12-29). No divergence |
+| [#8915](https://github.com/terraforming-mars/terraforming-mars/pull/8915) | `free-placement-bonus-spaces`: not MarsBot, the Hellas south pole and the Vastitas Borealis temperature space cost their M€ even when the ocean or the temperature step can't happen (Jacob Fryxelius, BGG 1705209, article 30001005) (merged 2026-12-29). No divergence |
 
 ## Open
 
@@ -141,7 +142,6 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | PR | Branch | Contents | Divergence from automa branch |
 |----|--------|----------|-------------------------------|
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
-| [#8915](https://github.com/terraforming-mars/terraforming-mars/pull/8915) | `free-placement-bonus-spaces` | Not MarsBot: the Hellas south pole and the Vastitas Borealis temperature space cost their M€ even when the ocean or the temperature step can't happen (Jacob Fryxelius, BGG 1705209, article 30001005). First version made them free, which was wrong | None |
 | [#8917](https://github.com/terraforming-mars/terraforming-mars/pull/8917) | `marsbot-turns-upstream` | Let MarsBot take turns in a game. Was fork #102. Most others wait for it, #107, #110 and #111 directly | Automa's save code, see #8900 |
 | [#8918](https://github.com/terraforming-mars/terraforming-mars/pull/8918) | `marsbot-difficulty-upstream` | MarsBot's difficulty levels, and the options bucket `automa: {enabled, difficulty}` (kberg's wish). Once merged, automa and the fork PRs move their 8 `automa...` options into it. Was fork #105. Shares lines in `MarsBot.ts` with #8919 | Automa's save code, see #8900 |
 | [#8919](https://github.com/terraforming-mars/terraforming-mars/pull/8919) | `marsbot-corp-setup-upstream` | MarsBot's corporation setup. Was fork #109. Shares lines in `MarsBot.ts` with #8918 | Automa's save code, see #8900 |
@@ -149,6 +149,9 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | [#8921](https://github.com/terraforming-mars/terraforming-mars/pull/8921) | `soil-enrichment-last-microbe` | Not MarsBot: Soil Enrichment is only offered if it can be paid for without the last microbe on Psychrophiles | None |
 | [#8922](https://github.com/terraforming-mars/terraforming-mars/pull/8922) | `reds-costly-spaces` | Not MarsBot: the Reds tax counts for both the tile and the space it goes on (Hellas south pole) | None |
 | [#8923](https://github.com/terraforming-mars/terraforming-mars/pull/8923) | `seeded-political-agendas` | Not MarsBot: random political agendas come from the game's seed | None |
+| [#8924](https://github.com/terraforming-mars/terraforming-mars/pull/8924) | `buy-no-cards-in-debt` | Not MarsBot: a player with less than 0 M€ can answer that they buy no cards | None |
+| [#8925](https://github.com/terraforming-mars/terraforming-mars/pull/8925) | `pharmacy-union-same-tax` | Not MarsBot: checking a science card doesn't raise the card's own TR for Pharmacy Union (Wetlands with Habitat Marte) | None |
+| [#8926](https://github.com/terraforming-mars/terraforming-mars/pull/8926) | `colony-card-reds-tax` | Not MarsBot: colony cards and Terra Cimmeria's colony spaces need M€ for their cost and the Reds tax of Europa or Venus. Changes the same lines as #8920 in `MinorityRefuge.ts` and `PioneerSettlement.ts` | None |
 
 ### Held on the fork
 
