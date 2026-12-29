@@ -46,6 +46,8 @@ export type AutomaOptions = {
   difficulty: Difficulty;
   /** MarsBot plays a corporation (rulebook B). Older saves lack it. */
   corporation?: boolean;
+  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule. Older saves lack it. */
+  colonyVP?: boolean;
 };
 
 /**

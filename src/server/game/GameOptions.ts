@@ -110,6 +110,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
     enabled: false,
     difficulty: Difficulty.NORMAL,
     corporation: false,
+    colonyVP: false,
   },
   undoOption: false,
   twoCorpsVariant: false,

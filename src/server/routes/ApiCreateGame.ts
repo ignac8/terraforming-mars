@@ -147,6 +147,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
       enabled: config.automa?.enabled === true,
       difficulty: Difficulty.NORMAL,
       corporation: config.automa?.corporation === true,
+      colonyVP: config.automa?.enabled === true && config.automa?.colonyVP === true,
     },
     bannedCards: config.bannedCards,
     boardName: boardName,

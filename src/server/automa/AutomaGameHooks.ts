@@ -1,5 +1,8 @@
+import {PlayerId} from '@/common/Types';
 import {Phase} from '@/common/Phase';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {IGame} from '@/server/IGame';
+import {IColony} from '@/server/colonies/IColony';
 import {IPlayer} from '@/server/IPlayer';
 import {TileType} from '@/common/TileType';
 import {IProjectCard} from '@/server/cards/IProjectCard';
@@ -8,6 +11,7 @@ import {Space} from '@/server/boards/Space';
 import {copyAndClear, inplaceRemove, toName} from '@/common/utils/utils';
 import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
 import {MarsBot} from '@/server/automa/MarsBot';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
@@ -69,6 +73,7 @@ export class AutomaGameHooks {
       this.buildResearchDeckFromDraft();
     } else {
       this.marsBot.actionDeck.buildResearchDeck();
+      this.handleFloaterExtraCard();
     }
   }
 
@@ -101,13 +106,28 @@ export class AutomaGameHooks {
   /**
    * Builds MarsBot's action deck from the cards it drafted in the research phase.
    *
-   * It discards 1 of its 4 at random (rulebook A, p.4), or the one its corp's draft priority chooses.
+   * It discards 1 of its 4 at random (rulebook A, p.4), or the one its corp's draft priority chooses. It keeps
+   * all 4 on Brutal, or when it can spend 5 floaters (rulebook C, p.2). On Brutal the floaters buy a 5th card instead.
    */
   private buildResearchDeckFromDraft(): void {
-    const drafted = copyAndClear(this.marsBot.player.draftedCards);
-    const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, this.marsBot.corp?.draftPriority);
-    this.maybeDiscardAfterDraft(discarded);
-    this.marsBot.actionDeck.buildResearchDeckFromDraft(kept);
+    const {actionDeck, corp, player} = this.marsBot;
+    const drafted = copyAndClear(player.draftedCards);
+    const isBrutal = this.marsBot.difficulty === Difficulty.BRUTAL;
+    const canSpend = this.canSpendFloatersForExtraCard();
+    if (canSpend && !isBrutal) {
+      this.spendFloatersForCard('${0} spends 5:cr:floater: to keep the 4th drafted card');
+    }
+    if (isBrutal || canSpend) {
+      actionDeck.buildResearchDeckFromDraft(drafted);
+    } else {
+      const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, corp?.draftPriority);
+      this.maybeDiscardAfterDraft(discarded);
+      actionDeck.buildResearchDeckFromDraft(kept);
+    }
+    if (canSpend && isBrutal) {
+      this.marsBot.drawProjectCardsToActionDeck(1);
+      this.spendFloatersForCard('${0} (Brutal) spends 5:cr:floater: for a 5th card');
+    }
   }
 
   /** Discards the drafted cards MarsBot doesn't keep, if there are any. */
@@ -116,6 +136,81 @@ export class AutomaGameHooks {
       this.game.projectDeck.discard(...cards);
       this.game.log('${0} discards ${1} after the draft', (b) => b.player(this.marsBot.player).cards(cards));
     }
+  }
+
+  /**
+   * Whether MarsBot can spend floaters for an extra card.
+   *
+   * It needs 5 floaters, and Hoverlord unavailable: not in the game, or no longer claimable (rulebook C, p.2).
+   * Without Venus Next Hoverlord is never in the game (rulebook C, p.4).
+   */
+  private canSpendFloatersForExtraCard(): boolean {
+    const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
+    return this.marsBot.storedFloaters >= 5 &&
+      (hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord));
+  }
+
+  /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
+  private handleFloaterExtraCard(): void {
+    if (!this.canSpendFloatersForExtraCard()) {
+      return;
+    }
+    this.marsBot.drawProjectCardsToActionDeck(1);
+    this.spendFloatersForCard(this.game.gameOptions.expansions.venus ?
+      '${0} spends 5:cr:floater: for an extra card' :
+      '${0} spends 5:cr:floater: in Titan storage for an extra card');
+  }
+
+  /** Spends the 5 floaters an extra card costs, logs `message` and tells MarsBot's corporation. */
+  private spendFloatersForCard(message: string): void {
+    this.marsBot.spendFloaters(5);
+    this.game.log(message, (b) => b.player(this.marsBot.player));
+    this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
+  }
+
+  // ---- Colonies ----
+
+  /**
+   * Gives MarsBot its own colony bonus, when the human trades with a colony where MarsBot has one.
+   *
+   * MarsBot stores 1 resource in the tile's storage area instead of the printed bonus, or gains 1 M€ for
+   * Europa (rulebook C, p.5). Returns false when `playerId` is not MarsBot.
+   */
+  public handleColonyBonus(colony: IColony, playerId: PlayerId): boolean {
+    if (playerId !== this.marsBot.player.id) {
+      return false;
+    }
+    if (colony.name === ColonyName.EUROPA) {
+      this.marsBot.gainMc(1);
+      this.game.log('${0} gains 1:r:mc: as ${1} colony bonus', (b) => b.player(this.marsBot.player).colony(colony));
+    } else if (colony.name === ColonyName.TITAN) {
+      this.marsBot.addFloaters(1);
+      this.game.log('${0} gains 1:cr:floater: as ${1} colony bonus', (b) => b.player(this.marsBot.player).colony(colony));
+    } else {
+      this.marsBot.shippingBoard.add(colony.name, 1);
+      this.game.log('${0} gains 1 resource to ${1} storage', (b) => b.player(this.marsBot.player).colony(colony));
+    }
+    return true;
+  }
+
+  // ---- Global parameter bonuses ----
+
+  /**
+   * Pays MarsBot 2 M€ instead of the card on the Venus track (BGG 3358342, 3424237, 3733436).
+   *
+   * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
+   */
+  public handleVenusCardBonus(player: IPlayer): boolean {
+    if (!player.isMarsBot) {
+      return false;
+    }
+    if (!this.marsBot.bonusMcBlocked) {
+      this.marsBot.gainMc(2);
+      this.game.log('${0} gains 2:r:mc: (card bonus)', (b) => b.player(this.marsBot.player));
+    } else {
+      this.game.log('${0} gains no M€ for the card bonus (Government Intervention)', (b) => b.player(this.marsBot.player));
+    }
+    return true;
   }
 
   // ---- Initial draft ----

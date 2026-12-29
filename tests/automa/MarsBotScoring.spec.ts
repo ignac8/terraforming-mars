@@ -1,5 +1,6 @@
 import {expect} from 'chai';
 import {SpaceType} from '@/common/boards/SpaceType';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {Phase} from '@/common/Phase';
 import {TileType} from '@/common/TileType';
 import {Difficulty} from '@/common/automa/AutomaTypes';
@@ -121,6 +122,23 @@ describe('MarsBotScoring', () => {
       game.generation = run.generation;
 
       expect(MarsBotScoring.currentMcPerVP(game)).eq(run.expected);
+    });
+  }
+
+  for (const run of [
+    {colonyVP: true, colonies: true, venus: true, expected: 3},
+    {colonyVP: true, colonies: true, venus: false, expected: 3},
+    {colonyVP: false, colonies: true, venus: true, expected: undefined},
+    {colonyVP: true, colonies: false, venus: true, expected: undefined},
+  ] as const) {
+    it("scores 1 VP for each 2 of MarsBot's leftover resources and floaters with the house rule: " + JSON.stringify(run), () => {
+      const {colonyVP, colonies, venus} = run;
+      const [game] = testGame(1, {automa: {enabled: true, colonyVP}, expansions: {colonies, venus}});
+      const marsBot = game.marsBot!;
+      marsBot.shippingBoard.add(ColonyName.CERES, 3);
+      marsBot.addFloaters(4);
+
+      expect(lineVP(marsBot, 'Leftover resources')).eq(run.expected);
     });
   }
 

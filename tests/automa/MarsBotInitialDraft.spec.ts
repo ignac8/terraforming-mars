@@ -16,6 +16,7 @@ import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {testGame, TestGameOptions} from '../TestGame';
 import {formatMessage} from '../TestingUtils';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function setup(options: Partial<TestGameOptions> = {}): IGame {
   const [game] = testGame(1, {automa: {enabled: true}, draftVariant: true, initialDraftVariant: true, skipInitialCardSelection: false, ...options});
@@ -45,11 +46,12 @@ function actionDeckProjectCards(game: IGame): Array<CardName> {
 
 describe('MarsBot initial draft', () => {
   for (const run of [
-    {prelude: false, expected: 3},
-    {prelude: true, expected: 6},
+    {prelude: false, difficulty: Difficulty.NORMAL, expected: 3},
+    {prelude: true, difficulty: Difficulty.NORMAL, expected: 6},
+    {prelude: true, difficulty: Difficulty.BRUTAL, expected: 7},
   ] as const) {
     it("builds MarsBot's first action deck from its best drafted cards " + JSON.stringify(run), () => {
-      const game = setup({expansions: {prelude: run.prelude}});
+      const game = setup({expansions: {prelude: run.prelude}, automa: {enabled: true, difficulty: run.difficulty}});
       const marsBot = game.marsBot!;
       expect(marsBot.actionDeck.cards).is.empty;
 

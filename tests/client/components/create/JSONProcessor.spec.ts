@@ -71,6 +71,7 @@ const TEMPLATE_INPUT = {
     enabled: false,
     difficulty: Difficulty.NORMAL,
     corporation: false,
+    colonyVP: false,
   },
   randomMA: 'No randomization',
   shuffleMapOption: false,
