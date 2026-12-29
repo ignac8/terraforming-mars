@@ -242,9 +242,11 @@ describe('MarsBot Rules Compliance', () => {
     ] as const) {
       it('goes by the generation ' + JSON.stringify(run), () => {
         const {game} = createAutomaGame();
-        game.generation = run.generation;
+        for (let generation = 1; generation < run.generation; generation++) {
+          game.incrementFirstPlayer();
+        }
 
-        expect(game.marsBot!.hooks.getFirstPlayerForActionPhase().isMarsBot).eq(run.marsBotFirst);
+        expect(game.first.isMarsBot).eq(run.marsBotFirst);
       });
     }
   });

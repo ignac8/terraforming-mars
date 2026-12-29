@@ -44,7 +44,9 @@ function comparable(d: SerializedGame): string {
   const players = d.players.map(({timer: _timer, ...player}) => ({...player, autoPass: false}));
   const gameOptions = withLegacyAutomaOptions(d.gameOptions);
   const automaState = d.automaState === undefined ? undefined : withLegacyBonusCards(d.automaState);
-  return canonical({...rest, gameOptions, automaState, players, gameLog: gameLog.length} as unknown as Json);
+  // Hashes recorded before MarsBot could be the first player hold the human, so the comparison keeps that form.
+  const first = d.automaState === undefined ? d.first : d.players[0]?.id;
+  return canonical({...rest, first, gameOptions, automaState, players, gameLog: gameLog.length} as unknown as Json);
 }
 
 // Hashes recorded before the MarsBot options moved into the `automa` bucket hold them on their own, the first one as

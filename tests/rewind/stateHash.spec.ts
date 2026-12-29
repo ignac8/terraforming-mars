@@ -102,6 +102,15 @@ describe('stateHash', () => {
     });
   }
 
+  it('matches a save from before MarsBot could be the first player', () => {
+    const [game, human] = testGame(1, {automa: {enabled: true}});
+    game.incrementFirstPlayer();
+    const a = game.serialize();
+    const b = {...structuredClone(a), first: human.id};
+    expect(a.first).not.eq(b.first);
+    expect(stateHash(b)).eq(stateHash(a));
+  });
+
   it('does not depend on key order, and notices a missing log line', () => {
     const [game] = testGame(1);
     const a = game.serialize();

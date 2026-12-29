@@ -463,4 +463,16 @@ describe('MarsBotReload', () => {
 
     expect(marsBot.serialize().actionDeckCardNames).deep.eq(['Mine']);
   });
+
+  it('has MarsBot go first in the even generations of an older save, which holds the human as first', () => {
+    const [game, human] = testGame(1, {automa: {enabled: true}});
+    game.generation = 2;
+    game.incrementFirstPlayer();
+    const saved = game.serialize();
+    expect(saved.first).eq(game.marsBot!.player.id);
+
+    const loaded = Game.deserialize({...structuredClone(saved), first: human.id});
+
+    expect(loaded.first).eq(loaded.marsBot!.player);
+  });
 });

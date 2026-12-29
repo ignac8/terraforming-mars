@@ -286,6 +286,7 @@ describe('MarsBot final greenery', () => {
       const human = marsBot.humanPlayer;
       endGame(game);
       game.generation = run.generation;
+      game.overrideFirstPlayer(run.generation % 2 === 0 ? marsBot.player : human);
       marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
       setTrack(marsBot, Tag.EARTH, 11);
       human.plants = human.plantsNeededForGreenery;
@@ -311,6 +312,7 @@ describe('MarsBot final greenery', () => {
       const human = marsBot.humanPlayer;
       endGame(game);
       game.generation = run.generation;
+      game.overrideFirstPlayer(run.generation % 2 === 0 ? marsBot.player : human);
       marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
       setTrack(marsBot, Tag.EARTH, 11);
       human.playedCards.push(new Philares());
