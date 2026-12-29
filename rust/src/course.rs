@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use crate::cards::code;
 use crate::cards::promo::supercapacitors;
-use crate::data::card::{PRESERVATION_PROGRAM, SUITABLE_INFRASTRUCTURE, SUPERCAPACITORS, VITOR};
+use crate::data::card::{PRESERVATION_PROGRAM, PRISTAR, SUITABLE_INFRASTRUCTURE, SUPERCAPACITORS, VITOR};
 use crate::data::*;
 use crate::def::*;
 use crate::jobs::*;
@@ -43,6 +43,7 @@ impl Game {
         if g.has_colonies() {
             g.deal_colonies()?;
         }
+        g.start_turmoil()?;
         if setup.tournament {
             let mut pool = [Card::NONE; TOURNAMENT];
             pool.iter_mut().zip(Card::tournament_corporations()).for_each(|(place, card)| *place = card);
@@ -406,6 +407,9 @@ impl Game {
                     }
                     Between::WorldGovernment => {}
                     Between::Colonies => self.tidy_colonies(),
+                    Between::GlobalEvent => self.turmoil_phase()?,
+                    Between::NewGovernment => self.new_government()?,
+                    Between::EndOfTurmoil => self.end_turmoil_phase(),
                     Between::NextGeneration => {
                         self.start_generation()?;
                         return Ok(Cont::Nothing);
@@ -511,6 +515,7 @@ impl Game {
     fn produce(&mut self) -> Result<Cont, Refused> {
         self.phase = Phase::Production;
         self.passed = 0;
+        self.governments.iter_mut().for_each(|government| government.policy_used = 0);
         self.plants_removed = false;
         for p in self.seats() {
             self.players[p].used = CardSet::EMPTY;
@@ -519,14 +524,14 @@ impl Game {
             if energy > 0 && self.has(p, SUPERCAPACITORS) {
                 self.ask_later(p, Priority::Default, supercapacitors(energy))?;
             } else {
-                self.finish_production(p, energy);
+                self.finish_production(p, energy)?;
             }
         }
         Ok(Cont::Between(0))
     }
 
     /// The player gets heat for this much energy, then all that they produce.
-    pub(crate) fn finish_production(&mut self, p: P, energy: i16) {
+    pub(crate) fn finish_production(&mut self, p: P, energy: i16) -> Done {
         let player = &mut self.players[p];
         player.stock[ENERGY] -= energy;
         // Saturating: from an impossible table a play-out can go on until nothing more fits in
@@ -535,6 +540,11 @@ impl Game {
             player.stock[unit] = player.stock[unit].saturating_add(player.production[unit]);
         }
         player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
+        if self.turmoil().is_some() && !self.players[p].raised_rating && self.has(p, PRISTAR) {
+            self.add_stock(p, MONEY, 6);
+            self.add_to_card(p, PRISTAR, 1)?;
+        }
+        Ok(())
     }
 
     // The end

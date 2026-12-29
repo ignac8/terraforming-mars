@@ -12,7 +12,7 @@ pub struct Extra {
 }
 
 /// By the rows of `data::DEFS`.
-pub static EXTRAS: [Extra; 590] = [
+pub static EXTRAS: [Extra; 626] = [
     Extra { tags: &[2], play: &[], action: &[] }, // Adaptation Technology
     Extra { tags: &[6], play: &[], action: &[] }, // Adapted Lichen
     Extra { tags: &[6, 7, 8], play: &[], action: &[] }, // Advanced Ecosystems
@@ -538,6 +538,42 @@ pub static EXTRAS: [Extra; 590] = [
     Extra { tags: &[1], play: &[], action: &[] }, // Early Colonization
     Extra { tags: &[1], play: &[], action: &[] }, // Old Mining Colony
     Extra { tags: &[9, 0, 1], play: &[], action: &[] }, // Strategic Base Planning
+    Extra { tags: &[0, 1], play: &[], action: &[] }, // Summit Logistics
+    Extra { tags: &[], play: &[], action: &[] }, // Red Appeasement
+    Extra { tags: &[1], play: &[], action: &[] }, // GHG Shipment
+    Extra { tags: &[4], play: &[], action: &[] }, // Sponsoring Nation
+    Extra { tags: &[], play: &[], action: &[] }, // Colonial Representation
+    Extra { tags: &[12], play: &[], action: &[] }, // Envoys From Venus
+    Extra { tags: &[], play: &[], action: &[] }, // Colonial Envoys
+    Extra { tags: &[6], play: &[], action: &[] }, // Special Permit
+    Extra { tags: &[9, 0], play: &[], action: &[] }, // Frontier Town
+    Extra { tags: &[], play: &[], action: &[] }, // Jovian Envoys
+    Extra { tags: &[4], play: &[], action: &[] }, // WG Project
+    Extra { tags: &[], play: &[], action: &[] }, // Aerial Lenses
+    Extra { tags: &[], play: &[], action: &[] }, // Banned Delegate
+    Extra { tags: &[9, 0], play: &[], action: &[] }, // Cultural Metropolis
+    Extra { tags: &[5], play: &[], action: &[] }, // Diaspora Movement
+    Extra { tags: &[2], play: &[], action: &[] }, // Event Analysts
+    Extra { tags: &[7, 2], play: &[], action: &[] }, // GMO Contract
+    Extra { tags: &[0], play: &[], action: &[] }, // Martian Media Center
+    Extra { tags: &[0], play: &[], action: &[] }, // Parliament Hall
+    Extra { tags: &[4], play: &[], action: &[] }, // PR Office
+    Extra { tags: &[], play: &[], action: &[] }, // Political Alliance
+    Extra { tags: &[], play: &[], action: &[] }, // Public Celebrations
+    Extra { tags: &[], play: &[], action: &[] }, // Recruitment
+    Extra { tags: &[4], play: &[], action: &[] }, // Red Tourism Wave
+    Extra { tags: &[0], play: &[], action: &[] }, // Sponsored Mohole
+    Extra { tags: &[2], play: &[], action: &[] }, // Supported Research
+    Extra { tags: &[8, 6, 0], play: &[], action: &[] }, // Wildlife Dome
+    Extra { tags: &[], play: &[], action: &[] }, // Vote Of No Confidence
+    Extra { tags: &[0], play: &[], action: &[] }, // Lakefront Resorts
+    Extra { tags: &[], play: &[], action: &[] }, // Pristar
+    Extra { tags: &[2, 4], play: &[], action: &[] }, // TerraLabs Research
+    Extra { tags: &[0], play: &[], action: &[(8, 1.0), (9, 1.0), (10, 1.0), (11, 1.0), (12, 1.0), (13, 1.0)] }, // Utopia Invest
+    Extra { tags: &[10], play: &[], action: &[] }, // Septem Tribus
+    Extra { tags: &[4], play: &[], action: &[] }, // Corridors of Power
+    Extra { tags: &[4], play: &[], action: &[] }, // High Circles
+    Extra { tags: &[], play: &[], action: &[] }, // Rise To Power
     Extra { tags: &[], play: &[], action: &[] }, // Micro-Mills:rebalanced
     Extra { tags: &[0], play: &[], action: &[] }, // Carbonate Processing:rebalanced
     Extra { tags: &[1], play: &[], action: &[] }, // Soletta:rebalanced

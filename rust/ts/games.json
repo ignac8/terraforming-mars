@@ -7,5 +7,7 @@
  {"numbers": [6022, 6025, 6029, 6046], "bots": 0.2, "boards": "Amazonis Planitia", "only": "Mining Rights,Mining Area", "edge": true},
  {"numbers": [20015, 20017, 20021, 20025, 20031, 20034, 20050, 20075, 20076, 20119, 20120, 20121, 20137], "bots": 0.3, "only": "coded", "preludes": 0.5},
  {"numbers": [30002, 30046], "bots": 0.4, "government": 1, "preludes": 0.6, "boards": "all"},
- {"numbers": [40000, 40004, 40059], "bots": 0.4, "government": 0.5, "venus": 1, "preludes": 0.4, "boards": "all"}
+ {"numbers": [40000, 40004, 40059], "bots": 0.4, "government": 0.5, "venus": 1, "preludes": 0.4, "boards": "all"},
+ {"numbers": [6002, 6016, 6017, 6024, 6050, 6066, 6067], "bots": 0, "turmoil": 1, "tournament": false, "promo": 0, "boards": "all", "goals": "Politician,Lobbyist", "only": "Aerial Lenses,Banned Delegate,Cultural Metropolis,Diaspora Movement,Event Analysts,GMO Contract,Martian Media Center,Parliament Hall,PR Office,Political Alliance,Public Celebrations,Recruitment,Red Tourism Wave,Sponsored Mohole,Supported Research,Wildlife Dome,Vote Of No Confidence,Lakefront Resorts,Pristar,TerraLabs Research,Utopia Invest,Septem Tribus"},
+ {"numbers": [6102, 6113, 6119, 6125, 6148], "bots": 0.2, "turmoil": 1, "tournament": false, "preludes": 0.6, "promo": 0.2, "only": "Summit Logistics,Red Appeasement,GHG Shipment,Sponsoring Nation,Special Permit,Frontier Town,Jovian Envoys,WG Project,Corridors of Power,High Circles,Rise To Power"}
 ]

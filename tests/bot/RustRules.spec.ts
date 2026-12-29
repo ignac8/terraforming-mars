@@ -25,7 +25,7 @@ function run(script: string, setting: string): Promise<void> {
   });
 }
 
-/** Picked from 1,200 games, and the last ones from 150 with Prelude: nearly everything that the cards can do happens in them. */
+/** Picked from 1,200 games, then from 150 with Prelude and from 70 with Turmoil: nearly everything that the cards can do happens in them. */
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
 /** The same for the promo cards. The build of the server doesn't play these: bots don't get such games yet. */
@@ -64,7 +64,7 @@ const VENUS_GAMES = {
 };
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '3e47c1be80a02f2faf2a61e54bd20880db68768308e8fb4e005d7d4ddbc3fada'};
+const KNOWN = {bot: 2, hash: 'c2c742fb54c5a2f5c2533c5cb7a34b748caf5d14d765ad29f16a655f68dde47b'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

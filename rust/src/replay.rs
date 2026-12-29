@@ -7,13 +7,14 @@ use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
 use crate::colonies::Fee;
-use crate::data::{BOARDS, COLONIES, DEFS, STANDARD_PROJECTS};
+use crate::data::{BOARDS, COLONIES, DEFS, EVENTS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
 use crate::told::{Told, difference};
+use crate::turmoil::NEUTRAL;
 use crate::words::{Named, numbers, parse_answer};
 
 /// Follows the recording of a game. What happened in it, or the first difference. Without a recording: everything that can happen.
@@ -117,6 +118,7 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
                 (g.waiting[p], g.cont[p]) = (Waiting::Prelude, Cont::PreludeDone(p as u8));
             }
         }
+        "delegate" => g.send_delegate(p as u8, *Party::ALL.get(n[1] as usize)?).ok()?,
         "drop" => {
             g.deck_start += n[0] as u16;
             g.discards.copy_within(n[1] as usize..g.discards_count as usize, 0);
@@ -470,6 +472,8 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
             see(format!("trade: {}", COLONIES[tile as usize].name));
             see(format!("trade paid with {}", Fee::ALL[fee as usize].1));
         }
+        Answer::Delegate(party) => see(format!("sent a delegate: {party:?}")),
+        Answer::Policy => see(format!("used the policy: {:?}", before.turmoil().map_or(Party::Greens, |government| government.ruling))),
         Answer::Heat => see("heat for temperature".into()),
         Answer::Greenery(_) => see("plants for a greenery".into()),
         Answer::Sell(_) => see("sold cards".into()),
@@ -553,6 +557,22 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     }
     if after.phase == Phase::Research && after.generation > before.generation && after.setup.draft {
         see("flow: no cards for a draft".into());
+    }
+    if let (Some(old), Some(new)) = (before.turmoil(), after.turmoil()) {
+        // Also when it follows itself
+        if old.current != new.current {
+            see(format!("ruling: {:?}", new.ruling));
+            see(format!("chairman: {}", if new.chairman == NEUTRAL { "neutral" } else { "a player" }));
+            if let Some(event) = EVENTS.get(old.current.0 as usize) {
+                see(format!("event: {}", event.name));
+            }
+        }
+        if before.is_policy(Party::Reds) && after.seats().any(|p| after.players[p].rating > before.players[p].rating) {
+            see("paid the Reds".into());
+        }
+        if new.dominant != old.dominant && new.is_phase == old.is_phase && old.current == new.current {
+            see("another party is dominant".into());
+        }
     }
     if after.waiting_placers_count > 0 {
         see("flow: a player waits until another has placed the first tiles".into());
@@ -641,6 +661,9 @@ fn expected() -> Vec<String> {
             all.extend(bits(board.land & !reserved).map(|space| format!("tile {tile} on {} space {space}", board.name)));
         }
     }
+    all.extend(Party::ALL.iter().flat_map(|party| [format!("ruling: {party:?}"), format!("sent a delegate: {party:?}")]));
+    all.extend([Party::Scientists, Party::Kelvinists].iter().map(|&party| format!("used the policy: {party:?}")));
+    all.extend(EVENTS.iter().filter(|event| event.needs & module::UNKNOWN == 0).map(|event| format!("event: {}", event.name)));
     all.extend((1..=PRINTED as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
     all.extend((0..Parameter::COUNT).map(|parameter| format!("option: WorldGovernment, tag {parameter}")));

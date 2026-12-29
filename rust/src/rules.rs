@@ -14,6 +14,8 @@ pub struct Budget {
     pub cost: i16,
     /// A bit for each `source` that is worth something here besides M€, and heat for those whose heat is money.
     pub with: u16,
+    /// M€ for the Reds, see `Game::reds_cost`. Neither metal nor what is on cards can pay for them.
+    pub reds: i16,
     /// What is no longer there to pay with: heat that the card itself takes, or what was paid already.
     pub reserved: [i16; 6],
 }
@@ -106,6 +108,9 @@ impl Game {
         if player.heat_is_money {
             usable += left[HEAT];
         }
+        if (budget.reds as i32) > usable {
+            return false;
+        }
         if budget.takes(source::STEEL) {
             usable += left[STEEL] * player.steel_value as i32;
         }
@@ -118,7 +123,7 @@ impl Game {
                 usable += if budget.takes(source) { self.stored_if_played(p, card) as i32 * value as i32 } else { 0 };
             }
         }
-        left.iter().all(|&amount| amount >= 0) && budget.cost as i32 <= usable
+        left.iter().all(|&amount| amount >= 0) && budget.cost as i32 + budget.reds as i32 <= usable
     }
 
     /// Whether anything in the stock is below zero, which Moss can do to the plants. Then nothing is affordable but a
@@ -242,7 +247,7 @@ impl Game {
     }
 
     #[inline(always)]
-    pub fn budget(&self, card: Card, discounts: &Discounts) -> Budget {
+    pub fn budget(&self, p: P, card: Card, discounts: &Discounts) -> Budget {
         let def = self.def(card);
         let mut reserved = [0; 6];
         reserved[HEAT] = def.reserved_heat as i16;
@@ -256,7 +261,8 @@ impl Game {
                 | source::only_if(discounts.one_with_floaters && card == STRATOSPHERIC_BIRDS, source::KEPT_FLOATER)
                 | source::only_if(discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
         }
-        Budget { cost: self.price(card, discounts), with, reserved }
+        let reds = if self.is_policy(Party::Reds) { self.reds_cost(p, &self.raised_by_card(p, card)) } else { 0 };
+        Budget { cost: self.price(card, discounts), with, reds, reserved }
     }
 
     pub fn project_cost(&self, p: P, project: Project, printed: u8) -> i16 {
@@ -272,7 +278,14 @@ impl Game {
         let asteroids = self.has_promo() && matches!(project, Project::Aquifer | Project::Asteroid) && self.has(p, KUIPER_COOPERATIVE);
         let science = self.has_preludes() && self.has(p, SPIRE);
         let with = source::only_if(asteroids, source::ASTEROIDS) | source::only_if(science, source::SCIENCE);
-        Budget { cost: self.project_cost(p, project, printed), with, ..Budget::default() }
+        let raises = match project {
+            Project::Asteroid => Raises::one(Parameter::Temperature),
+            Project::Aquifer => Raises::one(Parameter::Oceans),
+            Project::Greenery => Raises::one(Parameter::Oxygen),
+            Project::AirScrapping => Raises::one(Parameter::Venus),
+            Project::PowerPlant | Project::City | Project::Colony => Raises::NONE,
+        };
+        Budget { cost: self.project_cost(p, project, printed), with, reds: self.reds_cost(p, &raises), ..Budget::default() }
     }
 
     /// The standard projects that the player can use, as bits by their places in `Setup::projects`.
@@ -291,6 +304,16 @@ impl Game {
                 Project::AirScrapping => self.has_venus(),
                 _ => true,
             }
+    }
+
+    /// What the player pays for each card they buy. With two corporations both change it.
+    pub fn card_price(&self, p: P) -> i16 {
+        CARD_COST + self.listening(p, &listeners().card_price).map(|card| self.def(card).card_price as i16 - CARD_COST).sum::<i16>()
+    }
+
+    /// M€ for each ocean beside a tile that the player places.
+    pub fn ocean_bonus(&self, p: P) -> i16 {
+        if self.turmoil().is_some() && self.has(p, LAKEFRONT_RESORTS) { 3 } else { 2 }
     }
 
     fn is_nirgal(&self, p: P) -> bool {
@@ -438,7 +461,8 @@ impl Game {
 
     // Spaces
 
-    pub(crate) fn payable(&self, p: P, spaces: Spaces, budget: Option<&Budget>) -> Spaces {
+    /// Without those that ask for more than the player has. `times`: how often what is printed there is gained.
+    pub(crate) fn payable(&self, p: P, spaces: Spaces, budget: Option<&Budget>, times: i8) -> Spaces {
         let board = self.board();
         let (costly, cost) = match self.colony_space() {
             Some(space) => (1 << space, Board::COLONY_COST as i16),
@@ -448,9 +472,17 @@ impl Game {
             return spaces;
         }
         let mut budget = budget.copied().unwrap_or_default();
+        let cost = cost * times as i16;
         budget.cost += cost;
+        // The game looks at what the space raises instead of what the card does, not at both. A colony raises nothing
+        budget.reds = if self.colony_space().is_some() {
+            0
+        } else {
+            let gives_ocean = bits(board.costly).any(|space| board.bonus[space as usize][bonus::OCEAN] > 0);
+            self.reds_cost(p, &Raises::of(if gives_ocean { Parameter::Oceans } else { Parameter::Temperature }, times))
+        };
         // Metal can pay for a card, but not for the space of its tile
-        let space_alone = Budget { cost, reserved: budget.reserved, ..Budget::default() };
+        let space_alone = Budget { cost, reds: budget.reds, reserved: budget.reserved, ..Budget::default() };
         if self.can_afford(p, &budget) && self.can_afford(p, &space_alone) { spaces } else { spaces & !costly }
     }
 
@@ -466,7 +498,7 @@ impl Game {
         {
             reserved |= 1 << space;
         }
-        self.payable(p, self.board().land & !reserved & !self.nomads & self.unclaimed(p), budget)
+        self.payable(p, self.board().land & !reserved & !self.nomads & self.unclaimed(p) & !self.too_many_delegates(p, 1), budget, 1)
     }
 
     /// Land without a tile or a marker, also of the player's own.
@@ -479,7 +511,7 @@ impl Game {
     pub fn spaces_for(&self, p: P, place: Place, budget: Option<&Budget>) -> Spaces {
         let board = self.board();
         if place == Place::Ocean {
-            return self.payable(p, board.ocean & self.unclaimed(p), budget);
+            return self.payable(p, board.ocean & self.unclaimed(p), budget, 1);
         }
         let land = self.land_for(p, budget);
         match place {
@@ -545,12 +577,20 @@ impl Game {
             Needs::Cities => (self.cities & mine).count_ones() as i16 + self.cities_off_mars((!r.all).then_some(p)),
             Needs::Production(unit) => self.players[p].production[unit],
             Needs::Rating => self.players[p].rating,
+            Needs::Party(party) => self.turmoil().map_or(0, |government| (government.ruling == party || government.delegates[party as usize][p] >= 2) as i16),
+            Needs::PartyLeaders => self.led_parties(p),
+            Needs::Chairman => self.is_chairman(p) as i16,
             Needs::ResourceTypes => self.resource_types(p),
             Needs::PlantsRemoved => self.plants_removed as i16,
             Needs::Colonies => self.count_colonies((!r.all).then_some(p)),
             Needs::Stored(store) => self.stored_of(p, store),
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
+    }
+
+    /// How many resources of this kind lie on the player's cards.
+    pub fn stored_of(&self, p: P, store: Store) -> i16 {
+        self.listening(p, &listeners().store).filter(|&card| self.def(card).store == Some(store)).map(|card| self.stored(p, card) as i16).sum()
     }
 
     /// How many different resources the player has, on cards too.
@@ -579,7 +619,7 @@ impl Game {
     #[inline(always)]
     pub fn can_play(&self, p: P, card: Card, discounts: &Discounts) -> bool {
         // Cheapest test first: most cards in a hand are too expensive
-        let budget = self.budget(card, discounts);
+        let budget = self.budget(p, card, discounts);
         self.can_afford(p, &budget) && self.meets_requirements(p, card) && self.has_effects(p, card, &budget)
     }
 
@@ -594,12 +634,12 @@ impl Game {
     ///
     /// Soil Enrichment takes a microbe. The game offers it even if the price needs the last one too, and then refuses every payment.
     pub fn is_payable(&self, p: P, card: Card, discounts: &Discounts) -> bool {
-        !HAS_EXPANSIONS || card != SOIL_ENRICHMENT || self.pays_for(p, card, &simple_payment(self, p, &self.budget(card, discounts)), discounts)
+        !HAS_EXPANSIONS || card != SOIL_ENRICHMENT || self.pays_for(p, card, &simple_payment(self, p, &self.budget(p, card, discounts)), discounts)
     }
 
     /// Whether this payment for the card is enough and leaves the M€ for the space of its tile.
     pub fn pays_for(&self, p: P, card: Card, payment: &Payment, discounts: &Discounts) -> bool {
-        let budget = self.budget(card, discounts);
+        let budget = self.budget(p, card, discounts);
         let mut reserved = budget.reserved;
         for (unit, amount) in payment.from_stock() {
             reserved[unit] = reserved[unit].saturating_add(amount.min(i16::MAX as u16) as i16);
@@ -654,24 +694,11 @@ impl Game {
         self.listening(p, &listeners().store).filter(fits).collect()
     }
 
-    /// What the player pays for each card they buy.
-    pub fn card_price(&self, p: P) -> i16 {
-        let more = |card: Card| self.def(card).card_price as i16 - CARD_COST;
-        let first = Some(self.players[p].corporation).filter(|&card| card != Card::NONE).map_or(0, more);
-        let others = if self.setup.draws_corporations() { self.cards(Zone::Table, p).filter(|card| card.is_corporation()).map(more).sum() } else { 0 };
-        CARD_COST + first + others
-    }
-
     /// Cards of the player that can get these resources, with `tag` only those with this tag or a wild one.
     pub fn cards_for(&self, p: P, store: Option<Store>, min: u8, robots: bool, tag: Option<usize>) -> CardSet {
         let cards = self.cards_or_robots(p, store, min, robots);
         let Some(tag) = tag else { return cards };
         cards.iter().filter(|&card| self.def(card).has(tag) || self.def(card).has(tag::WILD)).collect()
-    }
-
-    /// How many of these resources the player has on cards.
-    pub fn stored_of(&self, p: P, store: Store) -> i16 {
-        self.cards_to_add(p, Some(store), 1).iter().map(|card| self.stored(p, card) as i16).sum()
     }
 
     /// As `cards_to_add`, with `robots` also from the cards on Self-Replicating Robots.
@@ -717,9 +744,19 @@ impl Game {
         }
         if let Some(spend) = &b.spend {
             let money = spend.units[MONEY];
-            if money > 0 && !self.can_afford(p, &Budget { cost: money as i16, with: source::metals(spend.steel_too, spend.titanium_too), ..Budget::default() })
+            let reds = self.reds_cost(p, &self.raised_by(p, card, b));
+            if money > 0
+                && !self.can_afford(p, &Budget { cost: money as i16, with: source::metals(spend.steel_too, spend.titanium_too), reds, ..Budget::default() })
             {
                 return false;
+            }
+            if reds > 0 {
+                // Each thing that is spent is looked at alone
+                let mut reserved = [0; 6];
+                reserved[HEAT] = spend.units[HEAT] as i16;
+                if !self.can_afford(p, &Budget { reds, reserved, ..Budget::default() }) {
+                    return false;
+                }
             }
             if (STEEL..HEAT).any(|unit| player.stock[unit] < spend.units[unit] as i16)
                 || self.available_heat(p) < spend.units[HEAT] as i16
@@ -743,6 +780,11 @@ impl Game {
         }
         if let Some((unit, count)) = b.decrease_any
             && self.who_can_lose_production(unit, count) == 0
+        {
+            return false;
+        }
+        if let Some(count) = &b.delegates
+            && self.turmoil().is_none_or(|government| (government.reserve[p] as i16) < self.count_for(p, card, count, false))
         {
             return false;
         }
@@ -815,10 +857,10 @@ impl Game {
 
     /// The points that the player would have if the game ended now.
     pub fn points(&self, p: P) -> i16 {
-        self.points_by_kind(p).iter().sum()
+        self.points_by_kind(p).iter().sum::<i16>() + self.government_points(p)
     }
 
-    /// The points for the rating, milestones, awards, greeneries, cities and cards.
+    /// The points for the rating, milestones, awards, greeneries, cities and cards. Those for the government aren't here.
     pub fn points_by_kind(&self, p: P) -> [i16; 6] {
         let own = self.owned[p];
         let count = |spaces: Spaces| spaces.count_ones() as i16;

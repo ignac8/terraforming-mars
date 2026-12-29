@@ -6,6 +6,7 @@ pub mod choose;
 mod colonies;
 mod data;
 pub mod goals;
+mod government;
 pub mod handover;
 pub mod learned;
 mod math;

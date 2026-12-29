@@ -5,6 +5,7 @@
 //   src/bot/data.rs              what the bot reads and the rules don't need
 //   ts/code.json                 a number for each method of a card that is code: src/cards has the same in Rust
 //   ts/goals.json                the same for milestones and awards, and how much a milestone needs: src/aims.rs has it in Rust
+//   ts/turmoil.json              the same for the government, parties and global events: src/turmoil.rs and src/events.rs have them in Rust
 //   ../src/server/bot/cards.json the names of the cards by their number
 // It stops at the first thing in the code that src/def.rs has no word for, so nothing is ever left out silently.
 import './setup';
@@ -23,12 +24,18 @@ import {BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST} from '@/server/cards/Standar
 import {ModuleManifest} from '@/server/cards/ModuleManifest';
 import {COLONIES_CARD_MANIFEST} from '@/server/cards/colonies/ColoniesCardManifest';
 import {PROMO_CARD_MANIFEST} from '@/server/cards/promo/PromoCardManifest';
+import {TURMOIL_CARD_MANIFEST} from '@/server/cards/turmoil/TurmoilCardManifest';
 import {floaterCards} from '@/server/cards/venusNext/floaterCards';
 import {VENUS_CARD_MANIFEST} from '@/server/cards/venusNext/VenusCardManifest';
 import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
+import {PartyName} from '@/common/turmoil/PartyName';
+import {ALL_PARTIES, Turmoil} from '@/server/turmoil/Turmoil';
+import {GlobalEvent} from '@/server/turmoil/globalEvents/GlobalEvent';
+import {PartyHooks} from '@/server/turmoil/parties/PartyHooks';
 import {CardName} from '@/common/cards/CardName';
 import {printedCardName} from '@/common/cards/CardRebalance';
+import {CARD_COST} from '@/common/constants';
 import {GameCards} from '@/server/GameCards';
 import {GameSetup} from '@/server/GameSetup';
 import {DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
@@ -57,7 +64,7 @@ const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat
 const CARD_RESOURCES: Record<string, string> = {
   'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter',
   'Asteroid': 'Asteroid', 'Floater': 'Floater', 'Disease': 'Disease', 'Graphene': 'Graphene', 'Hydroelectric resource': 'Hydroelectric',
-  'Camp': 'Camp', 'Director': 'Director',
+  'Camp': 'Camp', 'Director': 'Director', 'Preservation': 'Preservation',
 };
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic', 'away-from-cities': 'AwayFromCities'};
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
@@ -121,7 +128,8 @@ function struct(type: string, fields: Array<[string, unknown, unknown?]>): strin
 
 function counter(where: string, c: any): string {
   only(where, c, ['tag', 'cities', 'greeneries', 'oceans', 'resourcesHere', 'nextToThis', 'all', 'others', 'eventsPlayed', 'floaters', 'colonies', 'each', 'per']);
-  const tags: Array<string> = c.tag === undefined ? [] : Array.isArray(c.tag) ? c.tag : [c.tag];
+  // No card has Mars tags in the games that are known here
+  const tags = (c.tag === undefined ? [] : [c.tag].flat() as Array<string>).filter((tag) => tag !== 'mars');
   if (Array.isArray(c.tag) && tags.length < 2) {
     fail(where, c);
   }
@@ -131,8 +139,8 @@ function counter(where: string, c: any): string {
     ['greeneries', c.greeneries !== undefined, false],
     ['oceans', c.oceans !== undefined, false],
     ['here', c.resourcesHere !== undefined, false],
-    ['events', c.eventsPlayed !== undefined, false],
     ['stored', c.floaters && 'Some(Store::Floater)'],
+    ['events', c.eventsPlayed !== undefined, false],
     ['colonies', c.colonies !== undefined, false],
     ['next_to_this', c.nextToThis !== undefined, false],
     ['all', c.all === undefined ? undefined : `Some(${c.all})`],
@@ -156,7 +164,9 @@ function counts(where: string, units: any): string | undefined {
 
 function behavior(where: string, b: Behavior & {title?: string, text?: string}): string {
   only(where, b, ['title', 'text', 'or', 'spend', 'production', 'stock', 'addResources', 'addResourcesToAnyCard', 'removeResourcesFromAnyCard', 'decreaseAnyProduction',
-    'removeAnyPlants', 'tr', 'global', 'city', 'greenery', 'ocean', 'tile', 'titaniumValue', 'steelValue', 'drawCard', 'greeneryDiscount', 'colonies', 'standardResource']);
+    'removeAnyPlants', 'tr', 'global', 'city', 'greenery', 'ocean', 'tile', 'titaniumValue', 'steelValue', 'drawCard', 'greeneryDiscount', 'colonies', 'standardResource', 'turmoil']);
+  only(where, b.turmoil ?? {}, ['influenceBonus', 'sendDelegates']);
+  only(where, b.turmoil?.sendDelegates ?? {}, ['count', 'manyParties']);
   const spend = b.spend as Record<string, any> | undefined;
   if (spend !== undefined) {
     only(where, spend, [...RESOURCES, 'resourcesHere', 'resourceFromAnyCard', 'cards', 'canUseSteel', 'canUseTitanium']);
@@ -243,32 +253,42 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
     ['trade_offset', b.colonies?.tradeOffset ?? 0, 0],
     ['trade_discount', b.colonies?.tradeDiscount ?? 0, 0],
     ['any_resource', b.standardResource ?? 0, 0],
+    ['delegates', b.turmoil?.sendDelegates && `Some(${count(where, b.turmoil.sendDelegates.count)})`],
+    ['many_parties', b.turmoil?.sendDelegates?.manyParties === true, false],
+    ['influence', b.turmoil?.influenceBonus ?? 0, 0],
   ]);
 }
 
+const party = (name: PartyName) => `Party::${BotWords.oneWord(name)}`;
 /** The parameters as cards name them, and in Rust. */
 const PARAMETER_NAMES = {temperature: 'Temperature', oxygen: 'Oxygen', oceans: 'Oceans', venus: 'Venus'};
 function requirement(where: string, r: any): string {
   only(where, r, ['tag', 'oceans', 'oxygen', 'temperature', 'greeneries', 'cities', 'production', 'venus', 'tr', 'floaters', 'count', 'max', 'all', 'text', 'nextTo',
-    'resourceTypes', 'plantsRemoved', 'colonies']);
+    'resourceTypes', 'plantsRemoved', 'colonies', 'party', 'partyLeader', 'chairman']);
   const kinds: Array<[string, string]> = [...Object.entries(PARAMETER_NAMES).map(([key, name]): [string, string] => [key, `Level(Parameter::${name})`]),
     ['greeneries', 'Greeneries'], ['cities', 'Cities'], ['tr', 'Rating'], ['floaters', 'Stored(Store::Floater)'], ['resourceTypes', 'ResourceTypes'],
-    ['plantsRemoved', 'PlantsRemoved'], ['colonies', 'Colonies']];
+    ['plantsRemoved', 'PlantsRemoved'], ['colonies', 'Colonies'], ['partyLeader', 'PartyLeaders'], ['chairman', 'Chairman']];
+  if (r.party !== undefined) {
+    return `Requirement { kind: Needs::Party(${party(r.party)}), count: 1, max: false, all: false }`;
+  }
   const kind = r.tag !== undefined ? `Tag(${index(where, TAGS, r.tag)})` : r.production !== undefined ? `Production(${index(where, RESOURCES, r.production)})` :
     kinds.find(([key]) => r[key] !== undefined)?.[1] ?? fail(where, r);
-  return `Requirement { kind: Needs::${kind}, count: ${r.count ?? 1}, max: ${r.max === true}, all: ${r.all === true} }`;
+  return `Requirement { kind: Needs::${kind}, count: ${r.count ?? (typeof r.partyLeader === 'number' ? r.partyLeader : 1)}, max: ${r.max === true}, all: ${r.all === true} }`;
 }
 
-const BORING = new Set<object>([Card.prototype, ActionCard.prototype, CorporationCard.prototype, ActiveCorporationCard.prototype, PreludeCard.prototype, ActivePreludeCard.prototype, Object.prototype]);
+/** A number made of some code. How it is written doesn't matter. */
+function numberOf(text: string): string {
+  return createHash('sha1').update(text.replace(/__name\(|[\s'"`;,(){}]/g, '')).digest('hex').slice(0, 8);
+}
+
+const BORING = new Set<object>([Card.prototype, ActionCard.prototype, CorporationCard.prototype, ActiveCorporationCard.prototype, PreludeCard.prototype, ActivePreludeCard.prototype, GlobalEvent.prototype, Object.prototype]);
 /** The methods that the card's own class or a class between it and `Card` defines: effects that are code. Each with a number made of its code. */
 function code(card: object): Record<string, string> {
   const found: Record<string, string> = {};
   for (let level = Object.getPrototypeOf(card); !BORING.has(level); level = Object.getPrototypeOf(level)) {
     for (const [name, {value, get}] of Object.entries(Object.getOwnPropertyDescriptors(level))) {
       if (!['constructor', 'name', 'cost'].includes(name)) {
-        // How it is written doesn't matter
-        const text = String(value ?? get).replace(/__name\(|[\s'"`;,(){}]/g, '');
-        found[name] ??= createHash('sha1').update(text).digest('hex').slice(0, 8);
+        found[name] ??= numberOf(String(value ?? get));
       }
     }
   }
@@ -279,6 +299,12 @@ function code(card: object): Record<string, string> {
 function showsPoints(card: ICard): boolean {
   const points = card.metadata.victoryPoints;
   return points !== undefined && (typeof points === 'number' ? points : points.points) > 0;
+}
+
+/** What a card says that it raises. For most cards that follows from their effects. */
+function raises(where: string, tr: any): string {
+  only(where, tr, ['tr', 'temperature', 'oxygen', 'oceans', 'venus']);
+  return `Raises { rating: ${tr.tr ?? 0}, steps: [${[tr.temperature, tr.oxygen, tr.oceans, tr.venus].map((steps) => steps ?? 0).join(', ')}] }`;
 }
 
 const coded: Record<string, Record<string, string>> = {};
@@ -311,6 +337,7 @@ function definition(name: string): string {
     ['about_floaters', floaterCards.has(name as any) || p.resourceType === 'Floater', false],
     ['store', p.resourceType && `Some(Store::${word(name, CARD_RESOURCES, p.resourceType)})`],
     ['protected', p.protectedResources === true, false],
+    ['raises', p.tr && `Some(${raises(name, p.tr)})`],
     ['discounts', discounts.length === 0 ? undefined : `&[${discounts.map((d: any) =>
       `Discount { tag: ${d.tag === undefined ? 'None' : `Some(${index(name, TAGS, d.tag)})`}, amount: ${d.amount}, once: ${d.per === 'card'} }`).join(', ')}]`],
     ['easier', easier && `Some(Easier { steps: ${easier.steps}, what: ${easier.parameter === undefined ? 'None' :
@@ -328,6 +355,7 @@ const EVERY_MODULE = (1 << MODULES.length) - 1;
 /** The bits of games with only one of these. */
 const COLONIES = 1 << MODULES.indexOf('colonies');
 const VENUS = 1 << MODULES.indexOf('venus');
+const TURMOIL = 1 << MODULES.indexOf('turmoil');
 const options = (tournament: boolean, boardName = BoardName.THARSIS, modules = 0): GameOptions => ({
   ...DEFAULT_GAME_OPTIONS, boardName, expansions: {
     ...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament,
@@ -338,7 +366,7 @@ const newBoard = (name: BoardName) => GameSetup.newBoard(options(false, name), n
 const spaceIds = newBoard(BoardName.THARSIS).spaces.map((space) => space.id as string);
 
 /** Whether any of these modules has preludes. */
-const hasPreludes = (modules: number) => (modules & ~(COLONIES | VENUS)) !== 0;
+const hasPreludes = (modules: number) => (modules & ~(COLONIES | VENUS | TURMOIL)) !== 0;
 const decks = Array.from({length: EVERY_MODULE + 1}, (_, modules) => {
   const cards = new GameCards(options(false, BoardName.THARSIS, modules));
   const inDeck = (cards: ReadonlyArray<{name: string}>) => cards.map((card) => card.name);
@@ -353,15 +381,15 @@ function modulesOf(name: string): [number, number] | undefined {
 }
 /** Those that wait for another expansion are left out. */
 const cardsOf = (key: 'projectCards' | 'corporationCards' | 'preludeCards', manifests: ReadonlyArray<ModuleManifest>) =>
-  manifests.flatMap((manifest) => Object.keys(manifest[key])).filter((name) => modulesOf(name) !== undefined);
+  manifests.flatMap((manifest) => Object.keys(manifest[key]).filter((name) => modulesOf(name) !== undefined));
 const USUAL = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST];
 /** In the order in which the game builds its decks. */
-const manifests = [...USUAL, PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST, VENUS_CARD_MANIFEST, COLONIES_CARD_MANIFEST, PROMO_CARD_MANIFEST];
+const manifests = [...USUAL, PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST, VENUS_CARD_MANIFEST, COLONIES_CARD_MANIFEST, TURMOIL_CARD_MANIFEST, PROMO_CARD_MANIFEST];
 const [projects, printed, preludes] = [cardsOf('projectCards', manifests), cardsOf('corporationCards', manifests), cardsOf('preludeCards', manifests)];
 const tournament = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
 const usual = [...cardsOf('projectCards', USUAL), ...cardsOf('corporationCards', USUAL), ...tournament];
 /** The expansions whose cards come one after the other behind all others. A card that needs several of them comes with the last one. */
-const LATER = [VENUS, COLONIES];
+const LATER = [VENUS, COLONIES, TURMOIL];
 const blockOf = (name: string) => LATER.findLastIndex((module) => ((modulesOf(name) ?? [0])[0] & module) !== 0);
 /** The numbers of the cards. New ones go to the end, so that no card ever gets another number: small programs have no room for the others. */
 const names = [
@@ -398,15 +426,16 @@ decks.forEach((deck, modules) => {
     const [needed, without] = modulesOfNames[names.indexOf(name)];
     return (needed & ~modules) === 0 && (without & modules) === 0;
   });
-  same(deck.projects, inGame(projects));
-  same(deck.preludes, inGame(preludes));
-  same(deck.corporations, inGame(printed));
+  const known = (all: ReadonlyArray<string>) => all.filter((name) => names.includes(name));
+  same(known(deck.projects), inGame(projects));
+  same(known(deck.preludes), inGame(preludes));
+  same(known(deck.corporations), inGame(printed));
 });
 const ofTournament = new GameCards(options(true));
 same(ofTournament.getProjectCards().map((card) => card.name), decks[0].projects);
 same(ofTournament.getCorporationCards().map((card) => card.name), [...decks[0].corporations, ...tournament]);
 
-/** What a space gives in games without Turmoil: no delegates. */
+/** What a space gives, but for delegates: those are only there with Turmoil and have a list of their own. */
 function bonusesOf(space: Space): Array<SpaceBonus> {
   return space.bonus.filter((bonus) => bonus !== SpaceBonus.DELEGATE);
 }
@@ -455,6 +484,7 @@ function board(name: BoardName): string {
         costly: ${mask((space) => (b as any).spaceCosts(space).megacredits > 0)},
         cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
         colony: ${colonySpace(name)},
+        delegates: &[${b.spaces.flatMap((space, i) => space.bonus.includes(SpaceBonus.DELEGATE) ? [`(${i}, ${space.bonus.filter((bonus) => bonus === SpaceBonus.DELEGATE).length})`] : []).join(', ')}],
         bonus: for_spaces([${b.spaces.map((space) => `[${BONUSES.map((bonus) => bonusesOf(space).filter((s) => s === bonus).length).join(', ')}]`).join(', ')}], [0; bonus::COUNT]),
         next: for_spaces([${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}], 0),
         max: [${PARAMETERS.map((parameter) => b.max[parameter]).join(', ')}],
@@ -497,6 +527,14 @@ function colonyTile(tile: typeof BASE_COLONIES_TILES[number]): string {
     `trade: [${places.join(', ')}], owner: ${benefit(colony.type, colony.quantity, colony.resource)}, ` +
     `sleeps: ${cardResource === undefined ? 'None' : `Some(Store::${word(name, CARD_RESOURCES, cardResource)})`}, asks: ${shouldIncreaseTrack === 'ask'} },`;
 }
+
+/** Global events in the order of the deck before it is shuffled. */
+const events = Object.values(TURMOIL_CARD_MANIFEST.globalEvents).map(({Factory, compatibility}) => ({event: new Factory(), needs: compatibility === undefined ? [] : [compatibility].flat()}));
+const parties = Object.values(ALL_PARTIES).map((Party) => new Party());
+const eventRows = events.map(({event, needs}) => {
+  const bits = needs.map((module) => (MODULES as ReadonlyArray<string>).includes(module) ? `module::${module.toUpperCase()}` : 'module::UNKNOWN');
+  return `EventDef { name: ${JSON.stringify(event.name)}, revealed: ${party(event.revealedDelegate)}, current: ${party(event.currentDelegate)}, needs: ${[...new Set(bits)].join(' | ') || 0} },`;
+});
 
 const rows = [...names, ...REBALANCED_CARDS.map((card) => card.name)];
 const levels = [0, 1, 2, 3].map((level) => names.map((name, i) => {
@@ -569,6 +607,8 @@ ${levels.map((level) => `    [${level.join(', ')}],`).join('\n')}
 /// The expansions with cards that are here, as bits of \`Setup::modules\`.
 pub mod module {
 ${MODULES.map((name, i) => `    pub const ${name.replace(/(\d+)$/, '_$1').toUpperCase()}: u8 = ${1 << i};`).join('\n')}
+    /// Stands for an expansion that these rules don't know yet, so no game has it.
+    pub const UNKNOWN: u8 = 128;
     /// The game's names for them, in the order of the bits.
     pub const NAMES: [&str; ${MODULES.length}] = [${MODULES.map((name) => `"${name}"`).join(', ')}];
 }
@@ -576,6 +616,16 @@ ${MODULES.map((name, i) => `    pub const ${name.replace(/(\d+)$/, '_$1').toUppe
 /// The modules that a game needs to have a card, and those that take it out again, as bits of \`module\`.
 pub static MODULES: [(u8, u8); ${names.length}] = [${modulesOfNames.map((both) => `(${both.join(', ')})`).join(', ')}];
 
+/// The global events of Turmoil in the order of the deck before it is shuffled.
+pub static EVENTS: [EventDef; ${events.length}] = [
+${eventRows.map((row) => `    ${row}`).join('\n')}
+];
+
+/// The numbers of the events.
+pub mod event {
+    use crate::def::Event;
+${events.map(({event}, i) => `    pub const ${constant(event.name)}: Event = Event(${i});`).join('\n')}
+}
 /// How many maps this program knows.
 pub const MAPS: usize = if cfg!(feature = "big") { ${BOARDS.length} } else { ${BOARDS.length - LARGE.length} };
 
@@ -633,7 +683,7 @@ ${bonuses.join('\n')}
 
 /** What a player has to do for the milestones and awards of the boards and of Venus, and for those that can come up at random without goals of fans. */
 const goals: typeof coded = {};
-const [milestones, awards] = getCandidates({...options(false, undefined, COLONIES), modularMA: true});
+const [milestones, awards] = getCandidates({...options(false, undefined, EVERY_MODULE), modularMA: true});
 for (const name of new Set([...BOARDS.flatMap((board) => milestoneManifest.boards[board]), ...milestones, ...milestoneManifest.expansions.venus])) {
   const one = milestoneManifest.createOrThrow(name);
   const {canClaim, ...others} = methodsOf(one);
@@ -648,11 +698,23 @@ function methodsOf(one: object): Record<string, string> {
   return Object.fromEntries(Object.entries(code(one)).filter(([name]) => !['marsBotScore', 'marsBotCanClaim', 'stepsToMeet'].includes(name)));
 }
 
+/** The same as in `coded` for the global events, the first bonus and policy of each party, and the government. */
+const turmoil: typeof coded = {
+  ...Object.fromEntries(events.map(({event}) => [event.name, {...code(event), behavior: numberOf(JSON.stringify(event.behavior ?? {}))}])),
+  ...Object.fromEntries(parties.map(({name, bonuses, policies}) => [name, {...code(bonuses[0]), ...code(policies[0])}])),
+  'Turmoil': {...code(Object.create(Turmoil.prototype)), ...code(parties[0]), ...code(Object.create({...statics(PartyHooks), resolve: GlobalEvent.prototype.resolve}))},
+};
+/** The static methods of a class. */
+function statics(from: object): Record<string, unknown> {
+  return Object.fromEntries(Object.getOwnPropertyNames(from).filter((name) => typeof (from as any)[name] === 'function').map((name) => [name, (from as any)[name]]));
+}
+
 const files: Record<string, string> = {
   '../src/data.rs': data,
   '../src/bot/data.rs': botData,
   'code.json': JSON.stringify(coded, null, 1) + '\n',
   'goals.json': JSON.stringify(goals, null, 1) + '\n',
+  'turmoil.json': JSON.stringify(turmoil, null, 1) + '\n',
   '../../src/server/bot/cards.json': JSON.stringify(names, null, 1) + '\n',
 };
 if (!process.argv.includes('--check')) {
@@ -664,7 +726,7 @@ if (!process.argv.includes('--check')) {
   const changed = Array.from(unknown, ([name, what]) => what.startsWith(name) ? what : `${name}: ${what}`);
   const apart = new Set(unknown.keys());
   const rewritten: Record<string, Array<string>> = {};
-  for (const [file, after] of [['code.json', coded], ['goals.json', goals]] as const) {
+  for (const [file, after] of [['code.json', coded], ['goals.json', goals], ['turmoil.json', turmoil]] as const) {
     const before = JSON.parse(readFileSync(join(__dirname, file), 'utf8')) as typeof coded;
     for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const [then, now] = [before[name] ?? {}, after[name] ?? {}];
@@ -684,7 +746,7 @@ if (!process.argv.includes('--check')) {
     const word = one.replace(/^\w+::/, '');
     Object.keys(goals).filter((name) => BotWords.oneWord(name) === word).forEach((name) => apart.add(name));
   }));
-  for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json'].includes(file))) {
+  for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json', 'turmoil.json'].includes(file))) {
     const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));
     for (const line of text.split('\n').filter((line) => line !== '' && !then.has(line))) {
       const name = /^ +Def { name: "([^"]+)"/.exec(line)?.[1];

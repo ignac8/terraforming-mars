@@ -66,6 +66,9 @@ impl Sight {
         (g.plants_removed, g.nomads, g.cathedrals) = (real.plants_removed, real.nomads, real.cathedrals);
         (g.players, g.waiting, g.cont) = (real.players, real.waiting, real.cont);
         (g.offered, g.barred, g.colonies) = (real.offered, real.barred, real.colonies);
+        if let Some(government) = real.turmoil() {
+            g.governments.fill(government.without_secrets());
+        }
         if !real.setup.tournament {
             for other in real.others(p) {
                 g.offered[real.offered_to(other)].fill(Card::NONE);
@@ -93,10 +96,10 @@ impl Sight {
             }
         }
         let others_preludes = real.others(p).flat_map(|other| real.cards(Zone::Preludes, other).chain(real.cards(Zone::Pack, other)));
-        let hidden_preludes = if real.setup.preludes == 0 {
-            CardSet::EMPTY
-        } else {
+        let hidden_preludes = if real.setup.draws_preludes() {
             others_preludes.filter(|card| card.is_prelude()).chain(real.prelude_piles().concat()).collect()
+        } else {
+            CardSet::EMPTY
         };
         // The cards that others choose from turn into numbers too
         let mut hide = |drawn: &mut Drawn| {
@@ -144,7 +147,7 @@ impl Sight {
             hidden,
             preludes: count(Zone::Preludes),
             // With promo cards the game has some even if nobody gets any
-            prelude_deck: if real.setup.preludes > 0 { real.preludes.draw_pile().len() as u8 } else { 0 },
+            prelude_deck: if real.setup.draws_preludes() { real.preludes.draw_pile().len() as u8 } else { 0 },
             hidden_preludes,
             corporation_deck: real.corporation_pile.draw_pile().len() as u8,
         };
@@ -261,8 +264,11 @@ impl Sight {
             }
         }
 
-        if g.setup.preludes > 0 {
+        if g.setup.draws_preludes() {
             self.imagine_preludes(&mut g, rng);
+        }
+        if g.turmoil().is_some() {
+            g.governments.iter_mut().for_each(|government| government.events.shuffle(rng));
         }
         // Corporations: in tournament games all see the same five
         if !g.setup.tournament && g.players[p].corporation == Card::NONE {
@@ -333,6 +339,8 @@ impl Sight {
         };
         sure((0..Parameter::COUNT).all(is_on_track), "the temperature, the oxygen or Venus")?;
         sure(g.steps_left(Parameter::Oceans) >= 0 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=4).contains(&g.initial_draft), "oceans or drafts")?;
+
+        sure(g.turmoil().is_none_or(|government| government.is_possible(g.setup.players)), "the government")?;
 
         // The board
         let all: Spaces = (1 << SPACES) - 1;
@@ -413,7 +421,8 @@ impl Sight {
             let player = &g.players[seat];
             sure(player.stock.iter().all(|&count| (-50..=5000).contains(&count)), "a stock")?;
             sure(player.production[MONEY] >= -5 && player.production[1..].iter().all(|&count| count >= 0), "a production")?;
-            sure(player.production.iter().all(|&count| count <= 1000) && (0..=1000).contains(&player.rating), "a production or a rating")?;
+            // Turmoil takes a step of the rating in each generation, in a long game down to below 0
+            sure(player.production.iter().all(|&count| count <= 1000) && (-100..=1000).contains(&player.rating), "a production or a rating")?;
             sure((1..=8).contains(&player.greenery_cost) && (1..=10).contains(&player.steel_value) && (1..=10).contains(&player.titanium_value), "a price")?;
             sure(player.actions <= 200 && player.events as usize <= DECK && player.tags.iter().all(|&count| count < 200), "actions or tags")?;
             let corporation = player.corporation;

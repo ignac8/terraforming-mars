@@ -5,6 +5,7 @@ use crate::def::*;
 use crate::jobs::{Question, Reaction, Then};
 use crate::rules::{Budget, around};
 use crate::state::*;
+use crate::turmoil::DELEGATES_EACH;
 
 /// What a player has to have of each resource after paying for this milestone.
 fn kept(milestone: Milestone) -> i16 {
@@ -16,6 +17,8 @@ fn kept(milestone: Milestone) -> i16 {
 }
 /// M€ that the milestone Briber costs more than others.
 const BRIBE: i16 = 12;
+/// What Terraformer needs in a game with Turmoil.
+const TERRAFORMER_WITH_TURMOIL: i16 = 26;
 
 fn count(spaces: Spaces) -> i16 {
     spaces.count_ones() as i16
@@ -84,8 +87,6 @@ pub(crate) trait Counts {
             Milestone::LandSpecialist => count(self.tiles() & self.special()),
             // Nobody has any without that expansion. The game has the milestone on Utopia Planitia all the same.
             Milestone::Pioneer => g.count_colonies(Some(p)),
-            // Delegates of Turmoil. Amazonis Planitia has the milestone also without that expansion.
-            Milestone::Lobbyist => 0,
             Milestone::Trader => g.kinds_stored(p),
             Milestone::Smith | Milestone::Metallurgist => self.production(STEEL) + self.production(TITANIUM),
             Milestone::Researcher => with_wild(tag::SCIENCE),
@@ -120,6 +121,8 @@ pub(crate) trait Counts {
             Milestone::Terran => with_wild(tag::EARTH),
             Milestone::Thawer => me.steps[Parameter::Temperature as usize] as i16,
             Milestone::Hoverlord => g.stored_of(p, Store::Floater),
+            // Amazonis Planitia has the milestone also without Turmoil
+            Milestone::Lobbyist => g.turmoil().map_or(0, |government| DELEGATES_EACH as i16 - government.reserve[p] as i16),
         }
     }
 
@@ -179,6 +182,7 @@ pub(crate) trait Counts {
                     0
                 }
             }
+            Award::Politician => g.led_parties(p) + g.influence(p),
         }
     }
 }
@@ -229,8 +233,8 @@ impl Counts for Now<'_> {
 }
 
 impl Milestone {
-    /// The score that reaches it. For Briber and both kinds of Merchant see `Game::reaches`.
-    pub fn needs(self) -> i16 {
+    /// The score that reaches it in a game without Turmoil, see `Game::needed`. For Briber and both kinds of Merchant see `Game::reaches`.
+    fn needs(self) -> i16 {
         match self {
             Milestone::Briber => 1,
             Milestone::Planetologist => 2,
@@ -242,7 +246,8 @@ impl Milestone {
             Milestone::Tactician | Milestone::Legend | Milestone::Farmer | Milestone::Philantropist | Milestone::Terran | Milestone::Thawer => 5,
             Milestone::Energizer | Milestone::Generalist | Milestone::Smith | Milestone::Metallurgist => 6,
             Milestone::Merchant | Milestone::Merchant3 => 6,
-            Milestone::Builder7 | Milestone::Lobbyist | Milestone::Hoverlord => 7,
+            Milestone::Builder7 | Milestone::Hoverlord => 7,
+            Milestone::Lobbyist => DELEGATES_EACH as i16,
             Milestone::Builder | Milestone::Diversifier => 8,
             Milestone::Specialist | Milestone::Engineer | Milestone::Tycoon10 => 10,
             Milestone::Fundraiser => 12,
@@ -255,6 +260,11 @@ impl Milestone {
 }
 
 impl Game {
+    /// The score that reaches the milestone in this game. Ratings are lower with Turmoil.
+    pub fn needed(&self, milestone: Milestone) -> i16 {
+        if milestone == Milestone::Terraformer && self.turmoil().is_some() { TERRAFORMER_WITH_TURMOIL } else { milestone.needs() }
+    }
+
     /// Whether the player has what the milestone asks for.
     pub fn reaches(&self, p: P, milestone: Milestone) -> bool {
         match milestone {
@@ -262,7 +272,7 @@ impl Game {
             Milestone::Merchant | Milestone::Merchant3 if ALL_MAPS => {
                 self.can_afford(p, &Budget { cost: self.milestone_cost(p), reserved: [kept(milestone); 6], ..Budget::default() })
             }
-            _ => Now { g: self, p }.milestone(milestone) >= milestone.needs(),
+            _ => Now { g: self, p }.milestone(milestone) >= self.needed(milestone),
         }
     }
 
@@ -281,7 +291,7 @@ impl Game {
             Reaction::Pay(Then::Milestone(place)) if ALL_MAPS => kept(self.goals().milestones[place as usize]),
             _ => 0,
         };
-        Budget { cost: q.most as i16, with: source::metals(q.steel, q.titanium), reserved: [keeps; 6] }
+        Budget { cost: q.most as i16, with: source::metals(q.steel, q.titanium), reserved: [keeps; 6], ..Budget::default() }
     }
 
     /// Tiles that are no oceans, greeneries or plain cities.

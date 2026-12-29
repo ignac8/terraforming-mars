@@ -8,7 +8,7 @@ use crate::data::card::ECOLOGY_EXPERTS;
 use crate::data::{DEFS, ROWS};
 use crate::def::*;
 use crate::jobs::{Question, Reply, Step};
-use crate::rules::{Budget, Tags};
+use crate::rules::{Budget, CARD_COST, Tags};
 use crate::state::*;
 
 mod actions;
@@ -18,6 +18,7 @@ mod preludes;
 pub(crate) mod promo;
 mod tags;
 mod tiles;
+mod turmoil;
 mod various;
 mod venus;
 
@@ -32,6 +33,8 @@ pub type Asks = Result<Option<Question>, Refused>;
 pub struct Code {
     /// `bespokeCanPlay`, asked after the requirements and the declared effects.
     pub can_play: Option<fn(&Game, P, Card, &Budget) -> bool>,
+    /// `computeTr`: what the card raises when the player plays it now.
+    pub raises: Option<fn(&Game, P) -> Raises>,
     /// `bespokePlay`. A question that it returns is asked later, with what can be chosen now.
     pub play: Option<fn(&mut Game, P, Card) -> Asks>,
     /// `canAct` or `bespokeCanAct`.
@@ -72,6 +75,7 @@ pub struct Code {
 impl Code {
     pub const NONE: Code = Code {
         can_play: None,
+        raises: None,
         play: None,
         can_act: None,
         act: None,
@@ -113,6 +117,7 @@ pub(crate) struct Listeners {
     pub points: CardSet,
     pub easier: CardSet,
     pub store: CardSet,
+    pub card_price: CardSet,
 }
 
 /// What goals and the bot count of the played cards. None of it are events.
@@ -177,11 +182,12 @@ struct Tables {
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     let mut codes = [Code::NONE; NUMBERS];
     let mut written = CardSet::EMPTY;
-    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS, preludes::CARDS, venus::CARDS, colonies::CARDS]
-        .into_iter()
-        .chain(promo::CARDS)
-        .flatten()
-        .copied()
+    for (card, code) in
+        [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS, preludes::CARDS, venus::CARDS, colonies::CARDS, turmoil::CARDS]
+            .into_iter()
+            .chain(promo::CARDS)
+            .flatten()
+            .copied()
     {
         if card.0 as usize >= NUMBERS {
             continue;
@@ -207,6 +213,7 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
         points: all(&|_, def| !matches!(def.points, Points::None)),
         easier: all(&|_, def| def.easier.is_some()),
         store: all(&|_, def| def.store.is_some()),
+        card_price: all(&|_, def| def.card_price as i16 != CARD_COST),
     };
     Tables { codes, written, listeners }
 });

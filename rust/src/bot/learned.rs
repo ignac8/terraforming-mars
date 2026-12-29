@@ -724,6 +724,34 @@ const MIND: Mind = Mind {
         [0.0, 0.0], // Trade Envoys
         [0.0, 0.0], // Urban Decomposers
         [0.0, 0.0], // Warp Drive
+        [0.0, 0.0], // Summit Logistics
+        [0.0, 0.0], // Red Appeasement
+        [0.0, 0.0], // GHG Shipment
+        [0.0, 0.0], // Sponsoring Nation
+        [0.0, 0.0], // Colonial Representation
+        [0.0, 0.0], // Envoys From Venus
+        [0.0, 0.0], // Colonial Envoys
+        [0.0, 0.0], // Special Permit
+        [0.0, 0.0], // Frontier Town
+        [0.0, 0.0], // Jovian Envoys
+        [0.0, 0.0], // WG Project
+        [0.0, 0.0], // Aerial Lenses
+        [0.0, 0.0], // Banned Delegate
+        [0.0, 0.0], // Cultural Metropolis
+        [0.0, 0.0], // Diaspora Movement
+        [0.0, 0.0], // Event Analysts
+        [0.0, 0.0], // GMO Contract
+        [0.0, 0.0], // Martian Media Center
+        [0.0, 0.0], // Parliament Hall
+        [0.0, 0.0], // PR Office
+        [0.0, 0.0], // Political Alliance
+        [0.0, 0.0], // Public Celebrations
+        [0.0, 0.0], // Recruitment
+        [0.0, 0.0], // Red Tourism Wave
+        [0.0, 0.0], // Sponsored Mohole
+        [0.0, 0.0], // Supported Research
+        [0.0, 0.0], // Wildlife Dome
+        [0.0, 0.0], // Vote Of No Confidence
     ],
     corps: [
         5.042, // CrediCor
@@ -784,6 +812,11 @@ const MIND: Mind = Mind {
         0.0, // Polyphemos
         0.0, // Poseidon
         0.0, // Stormcraft Incorporated
+        0.0, // Lakefront Resorts
+        0.0, // Pristar
+        0.0, // TerraLabs Research
+        0.0, // Utopia Invest
+        0.0, // Septem Tribus
     ],
     draft: DRAFT,
 };
@@ -1347,6 +1380,34 @@ const DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Trade Envoys
     [0.0, 0.0, 0.0], // Urban Decomposers
     [0.0, 0.0, 0.0], // Warp Drive
+    [0.0, 0.0, 0.0], // Summit Logistics
+    [0.0, 0.0, 0.0], // Red Appeasement
+    [0.0, 0.0, 0.0], // GHG Shipment
+    [0.0, 0.0, 0.0], // Sponsoring Nation
+    [0.0, 0.0, 0.0], // Colonial Representation
+    [0.0, 0.0, 0.0], // Envoys From Venus
+    [0.0, 0.0, 0.0], // Colonial Envoys
+    [0.0, 0.0, 0.0], // Special Permit
+    [0.0, 0.0, 0.0], // Frontier Town
+    [0.0, 0.0, 0.0], // Jovian Envoys
+    [0.0, 0.0, 0.0], // WG Project
+    [0.0, 0.0, 0.0], // Aerial Lenses
+    [0.0, 0.0, 0.0], // Banned Delegate
+    [0.0, 0.0, 0.0], // Cultural Metropolis
+    [0.0, 0.0, 0.0], // Diaspora Movement
+    [0.0, 0.0, 0.0], // Event Analysts
+    [0.0, 0.0, 0.0], // GMO Contract
+    [0.0, 0.0, 0.0], // Martian Media Center
+    [0.0, 0.0, 0.0], // Parliament Hall
+    [0.0, 0.0, 0.0], // PR Office
+    [0.0, 0.0, 0.0], // Political Alliance
+    [0.0, 0.0, 0.0], // Public Celebrations
+    [0.0, 0.0, 0.0], // Recruitment
+    [0.0, 0.0, 0.0], // Red Tourism Wave
+    [0.0, 0.0, 0.0], // Sponsored Mohole
+    [0.0, 0.0, 0.0], // Supported Research
+    [0.0, 0.0, 0.0], // Wildlife Dome
+    [0.0, 0.0, 0.0], // Vote Of No Confidence
 ];
 
 /// `Mind::draft` for games of 2.
@@ -1750,6 +1811,34 @@ const DUEL_DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Trade Envoys
     [0.0, 0.0, 0.0], // Urban Decomposers
     [0.0, 0.0, 0.0], // Warp Drive
+    [0.0, 0.0, 0.0], // Summit Logistics
+    [0.0, 0.0, 0.0], // Red Appeasement
+    [0.0, 0.0, 0.0], // GHG Shipment
+    [0.0, 0.0, 0.0], // Sponsoring Nation
+    [0.0, 0.0, 0.0], // Colonial Representation
+    [0.0, 0.0, 0.0], // Envoys From Venus
+    [0.0, 0.0, 0.0], // Colonial Envoys
+    [0.0, 0.0, 0.0], // Special Permit
+    [0.0, 0.0, 0.0], // Frontier Town
+    [0.0, 0.0, 0.0], // Jovian Envoys
+    [0.0, 0.0, 0.0], // WG Project
+    [0.0, 0.0, 0.0], // Aerial Lenses
+    [0.0, 0.0, 0.0], // Banned Delegate
+    [0.0, 0.0, 0.0], // Cultural Metropolis
+    [0.0, 0.0, 0.0], // Diaspora Movement
+    [0.0, 0.0, 0.0], // Event Analysts
+    [0.0, 0.0, 0.0], // GMO Contract
+    [0.0, 0.0, 0.0], // Martian Media Center
+    [0.0, 0.0, 0.0], // Parliament Hall
+    [0.0, 0.0, 0.0], // PR Office
+    [0.0, 0.0, 0.0], // Political Alliance
+    [0.0, 0.0, 0.0], // Public Celebrations
+    [0.0, 0.0, 0.0], // Recruitment
+    [0.0, 0.0, 0.0], // Red Tourism Wave
+    [0.0, 0.0, 0.0], // Sponsored Mohole
+    [0.0, 0.0, 0.0], // Supported Research
+    [0.0, 0.0, 0.0], // Wildlife Dome
+    [0.0, 0.0, 0.0], // Vote Of No Confidence
 ];
 
 /// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.

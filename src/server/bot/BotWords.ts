@@ -5,6 +5,10 @@ import {escapeVelocityPenalty} from '@/server/game/calculateVictoryPoints';
 import {Space} from '@/server/boards/Space';
 import {ICard} from '@/server/cards/ICard';
 import {HeadStart} from '@/server/cards/promo/HeadStart';
+import {TURMOIL_CARD_MANIFEST} from '@/server/cards/turmoil/TurmoilCardManifest';
+import {IGlobalEvent} from '@/server/turmoil/globalEvents/IGlobalEvent';
+import {ALL_PARTIES, Delegate, Turmoil} from '@/server/turmoil/Turmoil';
+import {GainResources} from '@/server/inputs/GainResources';
 import {PharmacyUnion} from '@/server/cards/promo/PharmacyUnion';
 import {BASE_COLONIES_TILES} from '@/server/colonies/ColonyManifest';
 import {IColony} from '@/server/colonies/IColony';
@@ -15,6 +19,8 @@ import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectColony} from '@/server/inputs/SelectColony';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
+import {SelectDelegate} from '@/server/inputs/SelectDelegate';
+import {SelectParty} from '@/server/inputs/SelectParty';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {awardManifest} from '@/server/awards/Awards';
@@ -26,6 +32,7 @@ import {SelectResources} from '@/server/inputs/SelectResources';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {BoardName} from '@/common/boards/BoardName';
+import {PartyName} from '@/common/turmoil/PartyName';
 import {CardName} from '@/common/cards/CardName';
 import {Expansion, EXPANSIONS} from '@/common/cards/GameModule';
 import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
@@ -62,13 +69,16 @@ const COLONIES: ReadonlyArray<ColonyName> = BASE_COLONIES_TILES.map((tile) => ti
 /** The ways to pay for a trade by their titles, as `Fee::ALL` in `rust/src/colonies.rs`. */
 const FEES: ReadonlyArray<{title: string, name: string}> = [{title: 'Pay 1 floater (use ${0} action)', name: 'floater'}, {title: 'Pay ${0} energy', name: 'energy'}, {title: 'Pay ${0} titanium', name: 'titanium'}, {title: 'Pay ${0} M€', name: 'money'}];
 /** Whose cards the Rust bot knows besides those of the base game and Corporate Era. `npm run bot:cards` makes its bits from them, in this order. */
-export const MODULES = ['prelude', 'prelude2', 'promo', 'venus', 'colonies'] as const;
+export const MODULES = ['prelude', 'prelude2', 'promo', 'venus', 'colonies', 'turmoil'] as const;
+/** The parties and global events in the order in which the Rust bot numbers them. */
+const PARTIES = Object.keys(ALL_PARTIES) as ReadonlyArray<PartyName>;
+const EVENTS: ReadonlyArray<string> = Object.keys(TURMOIL_CARD_MANIFEST.globalEvents);
 
 type Named = {name: string};
 /** What a text for one of the two programs of the Rust bot begins with: nothing for the smaller one. */
 export type Program = '' | 'big\n';
 /** An entry of the menu of a turn. */
-type Entry = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'trade' | 'end' | 'award' | 'project' | 'pass' | 'sell';
+type Entry = 'claim' | 'greenery' | 'heat' | 'policy' | 'action' | 'play' | 'trade' | 'delegate' | 'end' | 'award' | 'project' | 'pass' | 'sell';
 
 const flag = (value: boolean): string => value ? '1' : '0';
 
@@ -163,7 +173,8 @@ export class BotWords {
   /** The points of `one` on the board and from cards that the Rust bot knows. */
   private points(one: IPlayer): number {
     const points = one.getVictoryPoints();
-    const unknown = points.detailsCards.filter((card) => !this.knows({name: card.cardName}));
+    // The government's points are listed among those of the cards
+    const unknown = points.detailsCards.filter((card) => card.cardName !== 'Turmoil Points' && !this.knows({name: card.cardName}));
     // Without what a slow player loses to the clock: Rust has the rules of the board only
     return points.total + escapeVelocityPenalty(one) - sum(unknown.map((card) => card.victoryPoint));
   }
@@ -296,8 +307,9 @@ export class BotWords {
       `awards=${game.fundedAwards.map((one) => `${game.awards.findIndex((award) => award.name === one.award.name)}:${seat(one.player)}`)}`,
       `deck=${Math.max(0, deck)}`,
       `discards=${Math.max(0, discards)}`,
-      ...expansions.prelude ? [`preludes=${game.preludeDeck.drawPile.length}`] : [],
+      ...BotWords.drawsPreludes(game) ? [`preludes=${game.preludeDeck.drawPile.length}`] : [],
       ...BotWords.drawsCorporations(game) ? [`corporations=${game.corporationDeck.drawPile.length}`] : [],
+      ...game.turmoil === undefined ? [] : BotWords.government(game, game.turmoil),
       ...!expansions.promo ? [] : [
         `removed=${flag(game.someoneHasRemovedOtherPlayersPlants)}`,
         `nomads=${game.nomadSpace === undefined ? '-' : BotWords.spaceNumber(game.nomadSpace)}`,
@@ -309,14 +321,39 @@ export class BotWords {
     ].join(' ');
   }
 
+  /** The government and the global events. Which events are still in the deck and in what order stays a secret. */
+  private static government(game: IGame, turmoil: Turmoil): Array<string> {
+    const {players} = game;
+    const side = (one: Delegate | undefined) => one === undefined ? '-' : one === 'NEUTRAL' ? 'n' : players.indexOf(one);
+    const counts = (delegates: {get(one: Delegate): number}) => [...players, 'NEUTRAL' as const].map((one) => delegates.get(one)).join(',');
+    const event = (one: IGlobalEvent | undefined) => one === undefined ? '-' : EVENTS.indexOf(one.name);
+    return [
+      `government=${PARTIES.indexOf(turmoil.rulingParty.name)},${PARTIES.indexOf(turmoil.dominantParty.name)},${side(turmoil.chairman)}`,
+      `parties=${turmoil.parties.map((party) => `${side(party.partyLeader)}:${counts(party.delegates)}`).join(';')}`,
+      `reserve=${counts(turmoil.delegateReserve)}`,
+      `influence=${players.map((one) => turmoil.playersInfluenceBonus.get(one.id) ?? 0).join(',')}`,
+      `sent=${players.map((one) => flag(turmoil.usedFreeDelegateAction.has(one))).join('')}`,
+      `policy=${players.map((one) => flag(one.turmoilPolicyActionUsed)).join('')}`,
+      `events=${[turmoil.currentGlobalEvent, turmoil.comingGlobalEvent, turmoil.distantGlobalEvent].map(event).join(',')}`,
+      `past=${turmoil.globalEventDealer.deck.discardPile.map(event).join(',')}`,
+      `turmoil=${flag(game.inTurmoil)}`,
+    ];
+  }
+
   /** Whether the game has cards of Prelude or Prelude 2. */
   public static hasPreludes({gameOptions: {expansions}}: IGame): boolean {
     return expansions.prelude || expansions.prelude2;
   }
 
+  /** Whether preludes can be drawn during the game, even if nobody starts with any. Then only WG Project does that. */
+  public static drawsPreludes({gameOptions: {expansions}}: IGame): boolean {
+    return expansions.prelude || expansions.prelude2 && expansions.turmoil;
+  }
+
   /** Whether corporations can still be drawn later in the game. Only Merger does that. */
-  public static drawsCorporations({gameOptions: {expansions}}: IGame): boolean {
-    return expansions.prelude && expansions.promo && !expansions.tournament;
+  public static drawsCorporations(game: IGame): boolean {
+    const {expansions} = game.gameOptions;
+    return BotWords.drawsPreludes(game) && expansions.promo && !expansions.tournament;
   }
 
   /** Whether `one` still has to answer something, for all that `viewer` can know. */
@@ -407,6 +444,10 @@ export class BotWords {
   /** What `player` is asked, and the cards of it in the order of the game. */
   public question(player: IPlayer, input: PlayerInput): string {
     const {game} = player;
+    if (game.inTurmoil) {
+      // No question of this seat comes before it, so the Rust bot finds out from the current event what it is about
+      return `event ${this.simple(player, input)} offer ${input instanceof SelectCard ? this.ids(input.cards) : ''}`;
+    }
     if (input instanceof SelectInitialCards) {
       const {corp, project, prelude} = BotWords.dealt(input);
       const corporations = this.corporations(corp.cards);
@@ -429,7 +470,7 @@ export class BotWords {
 
   /** Whether these are the words of a question that the state alone explains, not one in the middle of an effect. */
   public static isWhole(question: string): boolean {
-    return /^(start|draft|again|buy|prelude|menu|first|last|government)\b/.test(question);
+    return /^(start|draft|again|buy|prelude|menu|first|last|government|event)\b/.test(question);
   }
 
   /** Whether this asks for the next of the preludes that a player starts with. The same question is also asked about preludes that a card draws. */
@@ -493,6 +534,10 @@ export class BotWords {
     if (BotWords.isFinalGreenery(input)) {
       return `last ${this.simple(player, input.options[0]).replace('space ', '')}`;
     }
+    const removable = BotWords.removable(player.game, input);
+    if (removable !== undefined) {
+      return `delegates ${removable.map((one) => `${one.party}:${one.side}`).join(',')}`;
+    }
     if (input instanceof OrOptions) {
       const kind = BotWords.isWorldGovernment(player.game, input) ? 'government ' : '';
       return `${kind}or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
@@ -500,7 +545,10 @@ export class BotWords {
     if (BotWords.isHeat(input)) {
       return `heat ${[input.title.data[0].value, ...input.options.flatMap((option) => option instanceof SelectAmount ? [option.max] : [])].join(',')}`;
     }
-    if (input instanceof SelectOption || input instanceof SelectResource || input instanceof AndOptions) {
+    if (input instanceof GainResources) {
+      return `resources ${input.count}`;
+    }
+    if (input instanceof SelectOption || input instanceof SelectResource || input instanceof SelectParty || input instanceof AndOptions) {
       return `or(${this.choices(player, input).join('|')})`;
     }
     if (input instanceof SelectStandardProjectToPlay || input instanceof SelectProjectCardToPlay) {
@@ -536,7 +584,30 @@ export class BotWords {
     if (both !== undefined) {
       return both.resource.include.map(() => this.simple(player, both.other));
     }
+    if (option instanceof SelectParty) {
+      return option.parties.map(() => 'o');
+    }
     return option instanceof SelectResource ? option.include.map(() => 'o') : [option instanceof SelectOption ? 'o' : this.simple(player, option)];
+  }
+
+  /**
+   * The delegates that a question offers to remove, each with its party by its place and its side: a seat or `n`.
+   *
+   * Undefined when the question is about something else. `index`: which option of the question it belongs to.
+   */
+  private static removable(game: IGame, input: PlayerInput): ReadonlyArray<{party: number, side: string, index: number, delegate: Delegate}> | undefined {
+    const options = input instanceof OrOptions ? input.options : [input];
+    if (!(options[0] instanceof SelectDelegate)) {
+      return undefined;
+    }
+    return options.flatMap((option, index) => {
+      if (!(option instanceof SelectDelegate) || typeof option.title === 'string') {
+        return unknown(option);
+      }
+      const party = PARTIES.indexOf(option.title.data[0].value as PartyName);
+      const offered = [...game.players, 'NEUTRAL' as const].filter((one) => option.players.includes(one));
+      return offered.map((delegate) => ({party, side: delegate === 'NEUTRAL' ? 'n' : String(game.players.indexOf(delegate)), index, delegate}));
+    });
   }
 
   /** The two parts of a question about a resource and an amount of it or a card for it. */
@@ -570,6 +641,9 @@ export class BotWords {
     if (option instanceof AndOptions) {
       return title === 'Trade with a colony tile' ? 'trade' : unknown(option);
     }
+    if (option instanceof SelectParty) {
+      return 'delegate';
+    }
     if (option instanceof SelectStandardProjectToPlay) {
       return 'project';
     }
@@ -581,6 +655,7 @@ export class BotWords {
     }
     switch (title) {
     case 'Convert 8 heat into temperature': return 'heat';
+    case '${0} (Turmoil ${1})': return 'policy';
     case 'End Turn': return 'end';
     case 'Pass for this generation': return 'pass';
     default: return unknown(option);
@@ -680,6 +755,11 @@ export class BotWords {
         {type: 'or', index: 0, response: BotWords.space(numbers[0])} :
         {type: 'or', index: 1, response: {type: 'option'}};
     }
+    const removed = BotWords.removable(game, input)?.find((one) => one.party === numbers[0] && one.side === rest[1]);
+    if (removed !== undefined) {
+      const response = {type: 'delegate', player: removed.delegate === 'NEUTRAL' ? 'NEUTRAL' : removed.delegate.color} as const;
+      return input instanceof OrOptions ? {type: 'or', index: removed.index, response} : response;
+    }
     if (input instanceof OrOptions) {
       let which = numbers[0];
       for (const [index, option] of input.options.entries()) {
@@ -696,7 +776,10 @@ export class BotWords {
     if (BotWords.isHeat(input)) {
       return {type: 'and', responses: numbers.map((amount) => ({type: 'amount', amount}))};
     }
-    if (input instanceof SelectResource || input instanceof AndOptions) {
+    if (input instanceof GainResources) {
+      return {type: 'and', responses: numbers.map((amount) => ({type: 'amount', amount}))};
+    }
+    if (input instanceof SelectResource || input instanceof SelectParty || input instanceof AndOptions) {
       return this.choice(game, input, numbers[0], numbers[1]);
     }
     if (input instanceof SelectCard) {
@@ -731,6 +814,9 @@ export class BotWords {
       const card = option.cards.find((one) => this.hasNumber(one, numbers[0]));
       return {type: 'projectCard', card: card?.name ?? unknown(option), payment: BotWords.payment(numbers.slice(1))};
     }
+    if (option instanceof SelectParty) {
+      return {type: 'party', partyName: PARTIES[numbers[0]]};
+    }
     return option instanceof SelectCard ? this.chosen(option, numbers) : this.detail(game, option, numbers[0]);
   }
 
@@ -741,7 +827,7 @@ export class BotWords {
       const responses = [this.detail(game, both.resource, which), this.detail(game, both.other, detail)];
       return {type: 'and', responses: both.isFirst ? responses : responses.reverse()};
     }
-    return this.detail(game, option, option instanceof SelectResource ? which : detail);
+    return this.detail(game, option, option instanceof SelectResource || option instanceof SelectParty ? which : detail);
   }
 
   /** The response to a question about one thing. */
@@ -764,6 +850,9 @@ export class BotWords {
     if (input instanceof SelectAmount) {
       return {type: 'amount', amount: number};
     }
+    if (input instanceof SelectParty) {
+      return {type: 'party', partyName: input.parties[number]};
+    }
     return input instanceof SelectOption ? {type: 'option'} : unknown(input);
   }
 
@@ -777,6 +866,14 @@ export class BotWords {
       // The preludes, if there are any, come before the other cards
       const [corporation, ...cards] = response.responses.map(BotWords.named);
       return `start ${this.sortedIds(corporation)} ${this.sortedIds(cards.flat())}`;
+    }
+    const removed = response.type === 'or' ? response.response : response;
+    if (removed.type === 'delegate') {
+      const {game} = player;
+      const color = removed.player === 'NEUTRAL' ? undefined : unmaskColor(removed.player, incognitoMask(game, player.id));
+      const index = response.type === 'or' ? response.index : 0;
+      const found = BotWords.removable(game, input)?.find((one) => one.index === index && (one.delegate === 'NEUTRAL' ? undefined : one.delegate.color) === color);
+      return found === undefined ? unknown(input) : `remove ${found.party} ${found.side}`;
     }
     if (input instanceof OrOptions && response.type === 'or') {
       const {options} = input;
@@ -801,11 +898,17 @@ export class BotWords {
     if (BotWords.isHeat(input) && response.type === 'and') {
       return `heats ${response.responses.map((one) => this.detailOf(player, one)).join(' ')}`;
     }
+    if (input instanceof GainResources && response.type === 'and') {
+      return `units ${response.responses.map((one) => one.type === 'amount' ? one.amount : 0).join(' ')}`;
+    }
     if (input instanceof SelectResource || input instanceof AndOptions) {
       return `option ${this.choiceOf(player, input, response).join(' ')}`;
     }
     if (input instanceof SelectStandardProjectToPlay || input instanceof SelectProjectCardToPlay) {
       return this.projectAnswer(input instanceof SelectStandardProjectToPlay ? 'project' : 'play', input, response);
+    }
+    if (input instanceof SelectParty && response.type === 'party') {
+      return `option ${input.parties.indexOf(response.partyName)} 0`;
     }
     switch (response.type) {
     case 'card': return `cards ${this.sortedIds(BotWords.named(response))}`;
@@ -867,6 +970,7 @@ export class BotWords {
     }
     case 'amount': return response.amount;
     case 'colony': return BotWords.tileNumber(response.colonyName);
+    case 'party': return PARTIES.indexOf(response.partyName);
     default: throw new Error(`the bot has no words for the answer ${response.type}`);
     }
   }

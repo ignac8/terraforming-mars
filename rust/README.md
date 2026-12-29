@@ -61,6 +61,19 @@ unless it thinks ahead: what the choice does to the length of the game isn't est
 Venus is known with its cards, its tag, its two goals and the standard project Air Scrapping. Bots have learned nothing about it either.
 `npm run bot:prove '{"first": 0, "last": 60, "venus": 1, "only": "venus"}'` proves it, and with `"short": true` players often have just too little M€.
 
+They know Turmoil too, with its cards and corporations, those of Prelude 2 that need it, and all global events that need neither Venus nor Colonies, but
+no random political agendas. Colonial Representation, Colonial Envoys and Envoys From Venus wait for these two expansions as well.
+The form doesn't offer it either: `src/bot/government.rs` only has a first estimate for delegates, and bots don't keep M€ back for the Reds.
+`npm run bot:prove '{"first": 0, "last": 60, "turmoil": 1}'` plays such games. What to look out for:
+
+- Whatever raises the rating costs M€ while the Reds rule. What a card declares is counted by itself, and one with `computeTr` needs `raises` in its
+  `Code`. A rule of its own that raises the rating adds `Game::reds_cost` to what the player has to have. `Game::raise_rating` takes
+  the M€, and without them the rating stays.
+- `Game::is_policy` is only true in the action phase, `Turmoil::ruling` always names the party.
+- In a game with Prelude 2 but without Prelude nobody starts with preludes, and WG Project still draws some: `Setup::draws_preludes` says whether there
+  is a deck of them, `Setup::preludes` whether the players get any.
+- The deck of global events is hidden, and only the three that lie open and those that are over are told to a bot.
+
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
 - When the game does something at once, do it at once. For `player.defer(...)` and `game.defer(new X(...))` there is `g.defer(p, Act::X { .. })`, or
@@ -129,6 +142,7 @@ npm run bot:prove '{"first": 0, "last": 60, "colonies": true, "only": "colonies"
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/preludes.rs` | how preludes are dealt, drafted and played, Head Start and Merger |
+| `src/turmoil.rs`, `src/events.rs` | parties, delegates and the end of a generation in a game with Turmoil, and the global events |
 | `src/aims.rs` | what milestones and awards count, for the rules and for the bot |
 | `src/colonies.rs` | colony tiles, trade fleets and trades |
 | `src/cards` | effects of cards that are code, those of the promo cards in `src/cards/promo` and those of Colonies in `src/cards/colonies.rs` |

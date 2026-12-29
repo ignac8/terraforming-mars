@@ -1,0 +1,205 @@
+{
+ "Jovian Tax Rights": {
+  "behavior": "1542caa3"
+ },
+ "Microgravity Health Problems": {
+  "behavior": "4cb4a2d9"
+ },
+ "Cloud Societies": {
+  "bespokeResolvePlayer": "fa6530a8",
+  "behavior": "da39a3ee"
+ },
+ "Corrosive Rain": {
+  "bespokeResolvePlayer": "5132eef0",
+  "behavior": "bbfd8c9e"
+ },
+ "Venus Infrastructure": {
+  "behavior": "7842d106"
+ },
+ "Sponsored Projects": {
+  "bespokeResolvePlayer": "07f12d30",
+  "behavior": "bbfd8c9e"
+ },
+ "Asteroid Mining": {
+  "behavior": "8b2b4095"
+ },
+ "Generous Funding": {
+  "bespokeResolvePlayer": "c5748a5a",
+  "behavior": "da39a3ee"
+ },
+ "Successful Organisms": {
+  "bespokeResolvePlayer": "6659f6b3",
+  "behavior": "da39a3ee"
+ },
+ "Productivity": {
+  "bespokeResolvePlayer": "96db5249",
+  "behavior": "da39a3ee"
+ },
+ "Homeworld Support": {
+  "behavior": "da558b56"
+ },
+ "Volcanic Eruptions": {
+  "behavior": "b65dc451"
+ },
+ "Diversity": {
+  "bespokeResolvePlayer": "18c9e95a",
+  "behavior": "da39a3ee"
+ },
+ "Improved Energy Templates": {
+  "behavior": "e2f79930"
+ },
+ "Interplanetary Trade": {
+  "behavior": "440d86bc"
+ },
+ "Celebrity Leaders": {
+  "behavior": "98917c31"
+ },
+ "Spin-Off Products": {
+  "bespokeResolvePlayer": "bf3f493b",
+  "behavior": "da39a3ee"
+ },
+ "Election": {
+  "bespokeResolve": "f10fe426",
+  "getScore": "4f848b84",
+  "behavior": "da39a3ee"
+ },
+ "Aquifer Released by Public Council": {
+  "behavior": "b80e96a3"
+ },
+ "Scientific Community": {
+  "bespokeResolvePlayer": "c0c94b7c",
+  "behavior": "da39a3ee"
+ },
+ "Strong Society": {
+  "behavior": "fc93c801"
+ },
+ "Global Dust Storm": {
+  "bespokeResolvePlayer": "40d22dc9",
+  "behavior": "a7a734ff"
+ },
+ "Eco Sabotage": {
+  "bespokeResolvePlayer": "b82aea1f",
+  "behavior": "da39a3ee"
+ },
+ "Miners On Strike": {
+  "behavior": "7bdbc396"
+ },
+ "Mud Slides": {
+  "bespokeResolvePlayer": "96ce6bf1",
+  "behavior": "da39a3ee"
+ },
+ "Revolution": {
+  "bespokeResolve": "5c7f682b",
+  "getScore": "d98f38f3",
+  "behavior": "da39a3ee"
+ },
+ "Riots": {
+  "behavior": "14fcc828"
+ },
+ "Sabotage": {
+  "behavior": "cc4e81d8"
+ },
+ "Snow Cover": {
+  "behavior": "7c9dd4a4"
+ },
+ "Pandemic": {
+  "behavior": "490d6c6e"
+ },
+ "War on Earth": {
+  "bespokeResolvePlayer": "535a2d6e",
+  "behavior": "da39a3ee"
+ },
+ "Paradigm Breakdown": {
+  "bespokeResolvePlayer": "c2c658ff",
+  "behavior": "9fd5563c"
+ },
+ "Dry Deserts": {
+  "bespokeResolve": "5e840fa7",
+  "behavior": "da39a3ee"
+ },
+ "Red Influence": {
+  "bespokeResolvePlayer": "e7badb94",
+  "behavior": "05453860"
+ },
+ "Solarnet Shutdown": {
+  "bespokeResolvePlayer": "139d17f3",
+  "behavior": "da39a3ee"
+ },
+ "Solar Flare": {
+  "behavior": "1cdef454"
+ },
+ "Mars First": {
+  "getScore": "7a36903c",
+  "grantForPlayer": "91a19f7c",
+  "grant": "ac94c07c",
+  "onTilePlaced": "8b7a9199"
+ },
+ "Scientists": {
+  "getScore": "6e9d08d6",
+  "grantForPlayer": "cf68459f",
+  "grant": "ac94c07c",
+  "canAct": "d0094a41",
+  "action": "4f6fe5a7"
+ },
+ "Unity": {
+  "getScore": "d984d845",
+  "grantForPlayer": "060ce570",
+  "grant": "ac94c07c",
+  "onPolicyStartForPlayer": "e2890a29",
+  "onPolicyEndForPlayer": "5a741a16",
+  "onPolicyStart": "ecfc4dc9",
+  "onPolicyEnd": "18d635ad"
+ },
+ "Greens": {
+  "getScore": "d274bffc",
+  "grantForPlayer": "10f37a89",
+  "grant": "ac94c07c",
+  "onTilePlaced": "e95da7c5"
+ },
+ "Reds": {
+  "getScore": "60e2dafc",
+  "grant": "670c9ead"
+ },
+ "Kelvinists": {
+  "getScore": "44cbf939",
+  "grantForPlayer": "36a26714",
+  "grant": "ac94c07c",
+  "description": "3407b90f",
+  "canAct": "7f46bd07",
+  "action": "57c03ea7"
+ },
+ "Turmoil": {
+  "initGlobalEvent": "62b92d06",
+  "getPartyByName": "edca8043",
+  "rulingPolicy": "9facf266",
+  "marsCoalitionPolicy": "95aba68e",
+  "updateMarsCoalitionPolicy": "42f1e201",
+  "sendDelegateToParty": "4f115313",
+  "removeDelegateFromParty": "8bdec903",
+  "replaceDelegateFromParty": "645f875d",
+  "checkDominantParty": "f960f117",
+  "setNextPartyAsDominant": "9c8a9efa",
+  "runTurmoilPhase": "1a74cf6a",
+  "finishTurmoilPhase": "1d91400f",
+  "addNeutralDelegate": "4b1fe180",
+  "executeAlliedOnPolicyEnd": "0260ddfe",
+  "setRulingParty": "b2598f5d",
+  "setNewChairman": "cb0d1b06",
+  "findSecondDominantParty": "756565c1",
+  "onAgendaSelected": "de5bbb4b",
+  "getInfluence": "5eea1221",
+  "addInfluenceBonus": "92565edf",
+  "getVictoryPoints": "2dc2156a",
+  "getSendDelegateInput": "9a01d1b7",
+  "serialize": "7607b701",
+  "sendDelegate": "f2380e81",
+  "removeDelegate": "e8bda442",
+  "setPartyLeader": "0ebca9b6",
+  "checkPartyLeader": "05607a6a",
+  "applyMarsFirstRulingPolicy": "aaa65129",
+  "applyGreensRulingPolicy": "6d142325",
+  "reds01PolicyInEffect": "2faec15a",
+  "shouldApplyPolicy": "d517454b",
+  "resolve": "301857d1"
+ }
+}

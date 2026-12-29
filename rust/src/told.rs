@@ -11,13 +11,15 @@ use crate::ahead::sight::is_about_the_hand;
 use crate::ahead::{Seat, Sight};
 use crate::cards::promo;
 use crate::colonies::{Giving, Tile, Trader};
-use crate::data::COLONIES;
+use crate::data::{COLONIES, EVENTS};
 use crate::def::*;
 use crate::jobs::*;
+use crate::preludes::Pile;
 use crate::random::random_answer;
 use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
+use crate::turmoil::{NEUTRAL, NOBODY, SIDES, Turmoil};
 use crate::words::{Named, numbers, parse_answer, parse_tiles};
 
 /// A question to the seat, with what it saw at that moment.
@@ -235,7 +237,7 @@ impl<'a> Told<'a> {
                 seen.add(card);
             }
             sight.hidden = Card::projects().filter(|&card| !seen.has(card)).collect();
-            sight.hidden_preludes = if self.setup.preludes > 0 { Card::preludes().filter(|&card| !seen.has(card)).collect() } else { CardSet::EMPTY };
+            sight.hidden_preludes = if self.setup.draws_preludes() { Card::preludes().filter(|&card| !seen.has(card)).collect() } else { CardSet::EMPTY };
             // A pack with a card that the bot doesn't know is smaller here than those of others, but a draft needs equal ones
             for (zone, counts) in [(Zone::Pack, &mut sight.packs), (Zone::Drafted, &mut sight.drafted)] {
                 let own = sight.open.len(zone, p) as u8;
@@ -299,6 +301,9 @@ impl<'a> Told<'a> {
                 g.add_cathedral(city).ok_or("no city for a cathedral")?;
             }
         }
+        if g.has_turmoil() {
+            g.read_government(&field).ok_or("no government")?;
+        }
         // Whom others wait for
         match g.phase {
             Phase::Research if g.generation > 1 => g.researched = !asked & (1 << g.count()) - 1,
@@ -348,7 +353,7 @@ impl<'a> Told<'a> {
             true => field(name)?.parse::<u8>().map_err(|_| format!("no number of {name}")),
             false => Ok(0),
         };
-        let small = (deck(self.setup.preludes > 0, "preludes")?, deck(self.setup.draws_corporations(), "corporations")?);
+        let small = (deck(self.setup.draws_preludes(), "preludes")?, deck(self.setup.draws_corporations(), "corporations")?);
         self.hide(&mut g, waiting, step, &hidden, (number("deck")? as usize, number("discards")? as usize), small, asked)?;
         Ok(g)
     }
@@ -392,7 +397,7 @@ impl<'a> Told<'a> {
                 g.put(zone, q, if of_preludes { other_preludes.next().ok_or("more preludes than there are")? } else { other()? });
             }
         }
-        if self.setup.preludes > 0 {
+        if self.setup.draws_preludes() {
             g.fill_preludes(other_preludes.collect(), prelude_deck);
         }
         for i in 0..deck {
@@ -546,6 +551,51 @@ impl Game {
         Ok(())
     }
 
+    /// The words of `describe_government`. Events that aren't open or over are in the deck in the order of their numbers.
+    fn read_government<'b>(&mut self, field: &dyn Fn(&str) -> Result<&'b str, String>) -> Option<()> {
+        let players = self.count();
+        let side = |text: &str| match text {
+            "n" => Some(NEUTRAL),
+            "-" => Some(NOBODY),
+            seat => seat.parse().ok().filter(|&seat: &u8| (seat as usize) < players),
+        };
+        let counts = |text: &str| -> Option<[u8; SIDES]> {
+            let found: Vec<u8> = numbers(text);
+            let mut sides = [0; SIDES];
+            sides[..players].copy_from_slice(found.get(..players)?);
+            sides[NEUTRAL as usize] = *found.get(players)?;
+            Some(sides)
+        };
+        let party = |text: &str| Party::ALL.get(text.parse::<usize>().ok()?).copied();
+        let mut government = Turmoil::START;
+        let words = field("government").ok()?.split(',').collect::<Vec<_>>();
+        let &[ruling, dominant, chairman] = &words[..] else { return None };
+        (government.ruling, government.dominant) = (party(ruling)?, party(dominant)?);
+        government.chairman = side(chairman).filter(|&side| side != NOBODY)?;
+        let parties = field("parties").ok()?.split(';').collect::<Vec<_>>();
+        for (i, words) in <[&str; Party::COUNT]>::try_from(parties).ok()?.into_iter().enumerate() {
+            let (leader, delegates) = words.split_once(':')?;
+            (government.leaders[i], government.delegates[i]) = (side(leader)?, counts(delegates)?);
+        }
+        government.reserve = counts(field("reserve").ok()?)?;
+        let bonus: Vec<u8> = numbers(field("influence").ok()?);
+        government.bonus[..players].copy_from_slice(bonus.get(..players)?);
+        (government.sent, government.policy_used) = (flags(field("sent").ok()?), flags(field("policy").ok()?));
+        government.is_phase = field("turmoil").ok()? == "1";
+        let event =
+            |text: &str| if text == "-" { Some(Event::NONE) } else { text.parse().ok().filter(|&event: &u8| (event as usize) < EVENTS.len()).map(Event) };
+        let open = field("events").ok()?.split(',').map(event).collect::<Option<Vec<_>>>()?;
+        let &[current, coming, distant] = &open[..] else { return None };
+        (government.current, government.coming, government.distant) = (current, coming, distant);
+        let past: Vec<u8> = numbers(field("past").ok()?);
+        let hidden: Vec<u8> =
+            Turmoil::events_of(self.setup.modules).filter(|event| !open.contains(event) && !past.contains(&event.0)).map(|event| event.0).collect();
+        let deck = hidden.len() as u8;
+        government.events = Pile::of(hidden.into_iter().chain(past), deck);
+        *self.governments.first_mut()? = government;
+        Some(())
+    }
+
     /// The question follows from the state alone.
     fn wait_for_whole(&mut self, p: P, step: &Step) -> Result<(), String> {
         let kind = step.question.split([' ', '[']).next().unwrap_or("");
@@ -555,6 +605,19 @@ impl Game {
             } else {
                 Err("another player is the World Government".into())
             };
+        }
+        if let Some(question) = step.question.strip_prefix("event ") {
+            let place = BETWEEN.iter().position(|&step| step == Between::NewGovernment).ok_or("no government")?;
+            let then = Cont::Between(place as u8);
+            // A card asks because of the ocean of an event
+            if question.starts_with("or(") {
+                let asked = self.of_another(p, question).ok_or("a question that no card asks")?;
+                self.waiting[p] = Waiting::Question(why("questions", self.keep_question(asked))?);
+                self.cont[p] = then;
+                return Ok(());
+            }
+            why("an event", self.wait_for_event(p, question.split([' ', '[']).next().unwrap_or("")))?;
+            return why("an event", self.go_on(then));
         }
         self.waiting[p] = match kind {
             "start" => Waiting::Start,
@@ -570,7 +633,7 @@ impl Game {
                 return self.wait_for_bonus(p, step);
             }
             _ => {
-                let question = self.of_another(p, step).ok_or("a question in the middle of an effect without what came before")?;
+                let question = self.of_another(p, step.question).ok_or("a question in the middle of an effect without what came before")?;
                 Waiting::Question(why("questions", self.keep_question(question))?)
             }
         };
@@ -604,10 +667,10 @@ impl Game {
     /// What a card asks this player because of something that another one has done, or in the production phase.
     ///
     /// What else waits in the turn of the other one stays unknown.
-    fn of_another(&self, p: P, step: &Step) -> Option<Question> {
-        let numbers: Vec<u16> = numbers(&step.question.replace(['[', ']', '(', '|'], " "));
+    fn of_another(&self, p: P, question: &str) -> Option<Question> {
+        let numbers: Vec<u16> = numbers(&question.replace(['[', ']', '(', '|'], " "));
         let first = numbers.first().copied().unwrap_or(0);
-        promo::asked_by_another(self, p, step.question.split([' ', '[', '(']).next()?, first)
+        promo::asked_by_another(self, p, question.split([' ', '[', '(']).next()?, first)
     }
 
     /// Lets others answer something, until this player is asked again. What the site tells next has their real answers.
