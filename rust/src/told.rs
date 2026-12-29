@@ -260,6 +260,9 @@ impl<'a> Told<'a> {
         g.generation = number("generation")? as u8;
         g.levels[Parameter::Temperature as usize] = number("temperature")? as i8;
         g.levels[Parameter::Oxygen as usize] = number("oxygen")? as i8;
+        if g.has_venus() {
+            g.levels[Parameter::Venus as usize] = number("venus")? as i8;
+        }
         (g.first, g.active) = (number("first")? as u8, number("active")? as u8);
         g.setup.first = g.first;
         g.passed = flags(field("passed")?);
@@ -476,7 +479,13 @@ impl Game {
         (player.steel_value, player.titanium_value, player.greenery_cost) = (steel as u8, titanium as u8, greenery as u8);
         player.heat_is_money = heat == 1;
         player.used = cards(field("used")?).into_iter().collect();
-        let tags: [i16; tag::EVENT] = exact(numbers(field("tags")?))?;
+        let mut tags: Vec<i16> = numbers(field("tags")?);
+        if self.has_venus()
+            && let Some(venus) = player.tags.get_mut(tag::VENUS)
+        {
+            *venus = tags.pop().ok_or("no tags")? as u8;
+        }
+        let tags: [i16; tag::EVENT] = exact(tags)?;
         (0..tag::EVENT).for_each(|tag| player.tags[tag] = tags[tag] as u8);
         player.events = field("events")?.parse().map_err(|_| "no number of events")?;
         player.steps = exact(numbers(field("steps")?))?.map(|steps: i16| steps as u8);
@@ -533,6 +542,13 @@ impl Game {
     /// The question follows from the state alone.
     fn wait_for_whole(&mut self, p: P, step: &Step) -> Result<(), String> {
         let kind = step.question.split([' ', '[']).next().unwrap_or("");
+        if kind == "government" {
+            return if self.first as P == p {
+                why("the World Government", self.ask_world_government())
+            } else {
+                Err("another player is the World Government".into())
+            };
+        }
         self.waiting[p] = match kind {
             "start" => Waiting::Start,
             "draft" => Waiting::Draft,
@@ -563,10 +579,15 @@ impl Game {
             ("first", _) => Cont::FirstActionDone(p as u8, head_start),
             ("menu", _) => Cont::ActionDone(p as u8, head_start),
             // Somebody is in the middle of a turn. Actions of Head Start come before the next prelude
-            (_, Phase::Action | Phase::Preludes) if self.phase == Phase::Action || head_start => self.turn_goes_on(),
-            // In the middle of an action of World Government Advisor
-            (_, Phase::Solar) => self.turn_goes_on(),
+            (_, phase) if phase == Phase::Action || phase == Phase::Preludes && head_start || self.is_advised() => {
+                if phase == Phase::Solar {
+                    let before = if head_start { Phase::Preludes } else { Phase::Action };
+                    why("the end of an action", self.defer(active as P, Act::Phase(before)))?;
+                }
+                self.turn_goes_on()
+            }
             (_, Phase::Preludes) => Cont::PreludeDone(active),
+            (_, Phase::Solar) => Between::WorldGovernment.done(),
             (_, Phase::Production) if matches!(self.waiting[p], Waiting::Question(_)) => Cont::FinalGreenery(active),
             _ => Cont::Nothing,
         };

@@ -74,7 +74,7 @@ pub const HEAT: usize = 5;
 /// to the end, together with its card in `ON_CARDS`.
 pub mod source {
     use super::Card;
-    use crate::data::card::{CARBON_NANOSYSTEMS, KUIPER_COOPERATIVE, PSYCHROPHILES, SPIRE};
+    use crate::data::card::{CARBON_NANOSYSTEMS, DIRIGIBLES, KUIPER_COOPERATIVE, PSYCHROPHILES, SPIRE};
     use crate::sizes::HAS_EXPANSIONS;
 
     pub const MONEY: usize = 0;
@@ -91,7 +91,8 @@ pub mod source {
     pub const SCIENCE: usize = 8;
     /// Those of Dirigibles.
     pub const FLOATERS: usize = 9;
-    /// Not a source: with this bit in `Budget::with` one microbe has to stay.
+    /// Not sources: with these bits in `Budget::with` one floater or one microbe has to stay.
+    pub const KEPT_FLOATER: usize = 14;
     pub const KEPT_MICROBE: usize = 15;
     pub const COUNT: usize = if HAS_EXPANSIONS { FIRST_ON_CARD + ON_CARDS.len() } else { FIRST_ON_CARD };
 
@@ -100,8 +101,8 @@ pub mod source {
     /// How many M€ a plant pays.
     pub const PLANT_VALUE: i16 = 3;
     pub const FIRST_ON_CARD: usize = GRAPHENE;
-    /// The cards that the others lie on, and how many M€ one of them pays. `Card::NONE` stands for a card that these rules don't have yet.
-    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (PSYCHROPHILES, 2), (SPIRE, 2), (Card::NONE, 3)];
+    /// The cards that the others lie on, and how many M€ one of them pays.
+    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (PSYCHROPHILES, 2), (SPIRE, 2), (DIRIGIBLES, 3)];
 
     /// Those that lie on cards, each with its card and how many M€ one of them pays.
     pub fn on_cards() -> impl Iterator<Item = (usize, Card, i16)> {
@@ -132,7 +133,25 @@ pub mod tag {
     pub const CITY: usize = 9;
     pub const WILD: usize = 10;
     pub const EVENT: usize = 11;
-    pub const COUNT: usize = 12;
+    /// Only games with Venus have cards with it.
+    pub const VENUS: usize = 12;
+    pub const COUNT: usize = if crate::sizes::HAS_EXPANSIONS { 13 } else { 12 };
+
+    /// All tags that count as different ones, without wild and event tags.
+    pub fn kinds() -> impl Iterator<Item = usize> {
+        (0..WILD).chain(VENUS..COUNT)
+    }
+}
+
+/// How often a card has each tag, without those that only expansions have in a program without them.
+pub const fn tags(all: [u8; 13]) -> [u8; tag::COUNT] {
+    let mut found = [0; tag::COUNT];
+    let mut i = 0;
+    while i < found.len() {
+        found[i] = all[i];
+        i += 1;
+    }
+    found
 }
 
 /// Tiles with the numbers of the game's own `TileType`.
@@ -218,7 +237,7 @@ pub struct Counter {
     /// Resources on the card itself.
     pub here: bool,
     pub events: bool,
-    /// Such resources on all cards of the player.
+    /// Resources of this kind on all cards of the player.
     pub stored: Option<Store>,
     /// Those of the player, or of everybody only with `Some(true)`.
     pub colonies: bool,
@@ -290,12 +309,14 @@ pub struct Spend {
     pub here: u8,
     /// One such resource from a card of the player.
     pub from_any: Option<Store>,
+    /// So many other cards from the hand.
+    pub cards: u8,
     pub steel_too: bool,
     pub titanium_too: bool,
 }
 
 impl Spend {
-    pub const NONE: Spend = Spend { units: [0; 6], here: 0, from_any: None, steel_too: false, titanium_too: false };
+    pub const NONE: Spend = Spend { units: [0; 6], here: 0, from_any: None, cards: 0, steel_too: false, titanium_too: false };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -347,6 +368,7 @@ pub struct Behavior {
     pub tr: Option<Count>,
     pub temperature: u8,
     pub oxygen: u8,
+    pub venus: u8,
     pub city: Option<Place>,
     /// A city off Mars, by its place in `data::CITIES_OFF_MARS`.
     pub city_at: Option<u8>,
@@ -385,6 +407,7 @@ impl Behavior {
         tr: None,
         temperature: 0,
         oxygen: 0,
+        venus: 0,
         city: None,
         city_at: None,
         greenery: None,
@@ -471,6 +494,8 @@ pub struct Def {
     pub first: Option<&'static Behavior>,
     pub points: Points,
     pub store: Option<Store>,
+    /// Collects floaters or does something with them.
+    pub about_floaters: bool,
     /// Nobody can take the resources on it.
     pub protected: bool,
     pub discounts: &'static [Discount],
@@ -497,6 +522,7 @@ impl Def {
         first: None,
         points: Points::None,
         store: None,
+        about_floaters: false,
         protected: false,
         discounts: &[],
         easier: None,
@@ -519,6 +545,9 @@ pub enum Project {
     Aquifer,
     Greenery,
     City,
+    /// Only with Venus.
+    AirScrapping,
+    /// Only with Colonies.
     Colony,
 }
 
@@ -586,6 +615,7 @@ named! {
     Planetologist Architect Coastguard CForester Fundraiser
     Briber Builder7 Hydrologist Landshaper Legend4 Merchant Metallurgist Philantropist
     Producer Spacefarer Sponsor Tactician4 Terraformer29 Terran Thawer Tycoon10
+    Hoverlord
 }
 
 named! {
@@ -599,6 +629,7 @@ named! {
     Electrician Founder Mogul AZoologist Forecaster
     Administrator Biologist Collector Manufacturer Visionary
     Constructor
+    Venuphile
 }
 
 /// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
@@ -710,9 +741,24 @@ pub enum Parameter {
 
 impl Parameter {
     pub const COUNT: usize = 4;
+    pub const ALL: [Parameter; Parameter::COUNT] = [Parameter::Temperature, Parameter::Oxygen, Parameter::Oceans, Parameter::Venus];
     /// Where they begin, and how much one step is.
     pub const START: [i8; Parameter::COUNT] = [-30, 0, 0, 0];
     pub const STEP: [i8; Parameter::COUNT] = [2, 1, 1, 2];
+    /// Above this level of Venus one step is 1 and not 2. Only Amazonis Planitia goes so far.
+    const VENUS_HALF_STEPS: i8 = 30;
+
+    /// How many steps lead from the start to this level.
+    pub fn steps_to(self, level: i8) -> i8 {
+        let of_half = if self == Parameter::Venus { (level - Parameter::VENUS_HALF_STEPS).max(0) } else { 0 };
+        (level - of_half - Parameter::START[self as usize]) / Parameter::STEP[self as usize] + of_half
+    }
+
+    /// The level after so many steps from the start.
+    pub fn level_after(self, steps: i8) -> i8 {
+        let level = Parameter::START[self as usize] + steps * Parameter::STEP[self as usize];
+        if self == Parameter::Venus && level > Parameter::VENUS_HALF_STEPS { (level + Parameter::VENUS_HALF_STEPS) / 2 } else { level }
+    }
 }
 
 /// What a parameter gives when it is raised to a certain level.

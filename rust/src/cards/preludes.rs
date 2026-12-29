@@ -1,6 +1,4 @@
 //! Preludes, and the corporations and the project card that came with them.
-//!
-//! Manutech needs no word here: it is only in tournament games, and those have no preludes.
 
 use super::*;
 use crate::data::card::*;
@@ -12,14 +10,18 @@ pub const CARDS: &[Entry] = &[
     // Preludes with a price
     (GALILEAN_MINING, priced::<5>()),
     (HUGE_ASTEROID, priced::<5>()),
-    (BUSINESS_EMPIRE, priced::<6>()),
+    (BUSINESS_EMPIRE, Code { can_play: Some(|g, p, _, _| g.has_manutech(p) || g.can_pay(p, 6)), ..priced::<6>() }),
     // Titanium for every asteroid that comes here
     (MAIN_BELT_ASTEROIDS, Code { on_added: Some(|g, p, _, count| g.add_stock(p, TITANIUM, count as i16)), ..priced::<5>() }),
     // All production below 1 is raised to 1
     (
         INDUSTRIAL_COMPLEX,
         Code {
-            can_play: Some(|g, p, _, _| g.can_pay(p, 18)),
+            can_play: Some(|g, p, _, _| {
+                // The game counts what Manutech brings only for production of 0, not for less
+                let brings = |unit: usize| (g.has_manutech(p) && g.players[p].production[unit] == 0) as i16;
+                g.can_pay(p, 18 - brings(MONEY) - if g.players[p].heat_is_money { brings(HEAT) } else { 0 })
+            }),
             play: Some(|g, p, _| {
                 let more = g.players[p].production.map(|production| (1 - production).max(0));
                 g.add_production_units(p, &more)?;
@@ -69,6 +71,7 @@ pub const CARDS: &[Entry] = &[
                 let mut then = *g;
                 then.players[p].easier = ANY_REQUIREMENT;
                 then.players[p].production[PLANTS] += 1;
+                then.players[p].stock[PLANTS] += g.has_manutech(p) as i16;
                 !then.playable_cards(p).is_empty()
             }),
             play: Some(play_project_later),
@@ -221,16 +224,7 @@ pub const CARDS: &[Entry] = &[
         WORLD_GOVERNMENT_ADVISOR,
         Code {
             act: Some(|g, p, this| {
-                let mut question = Question { spaces: g.spaces_for(p, Place::Ocean, None), ..Question::options(Reaction::Go(Step::new(this, 0))) };
-                if g.steps_left(Parameter::Temperature) > 0 {
-                    question = question.option(TEMPERATURE);
-                }
-                if g.steps_left(Parameter::Oxygen) > 0 {
-                    question = question.option(OXYGEN);
-                }
-                if g.can_add_ocean() {
-                    question = question.option_with(OCEAN, Pick::Space);
-                }
+                let question = g.world_government(p, Reaction::Go(Step::new(this, 0)));
                 let before = std::mem::replace(&mut g.phase, Phase::Solar);
                 if question.choices_count > 0 {
                     g.ask_later(p, Priority::Default, question)?;
@@ -238,14 +232,7 @@ pub const CARDS: &[Entry] = &[
                 g.defer(p, Act::Phase(before))?;
                 Ok(None)
             }),
-            go: Some(|g, p, _, reply| {
-                match reply.tag {
-                    TEMPERATURE => g.change_level(g.cause(p), Parameter::Temperature, 1)?,
-                    OXYGEN => g.change_level(g.cause(p), Parameter::Oxygen, 1)?,
-                    _ => g.add_ocean(p, reply.space, true)?,
-                }
-                Ok(None)
-            }),
+            go: Some(|g, p, _, reply| g.act_as_world_government(p, reply).map(|()| None)),
             ..Code::NONE
         },
     ),
@@ -256,8 +243,7 @@ pub const CARDS: &[Entry] = &[
         Code {
             play: Some(|g, p, this| {
                 let drawn = g.draw_corporations(4)?;
-                // With what the corporation starts with
-                let affordable: CardSet = drawn.iter().filter(|&card| g.can_pay(p, MERGER_COST as i16 - g.def(card).start_money as i16)).collect();
+                let affordable: CardSet = drawn.iter().filter(|&card| g.can_pay(p, MERGER_COST as i16 - merger_money(g, p, card))).collect();
                 if affordable.is_empty() {
                     g.fizzle(p, this)?;
                     drawn.iter().try_for_each(|card| g.discard_corporation(card))?;
@@ -415,6 +401,16 @@ pub(super) const fn priced<const COST: u8>() -> Code {
     Code { can_play: Some(|g, p, _, _| g.can_pay(p, COST as i16)), play: Some(|g, p, _| pay(g, p, COST as u16)), ..Code::NONE }
 }
 
+/// The M€ that a corporation brings to pay for Merger.
+fn merger_money(g: &Game, p: P, corporation: Card) -> i16 {
+    let def = g.def(corporation);
+    let production = def.behavior.and_then(|b| b.production.as_ref()).map(|units| units[MONEY]);
+    match production {
+        Some(Count::N(count)) if g.has_manutech(p) => def.start_money as i16 + count as i16,
+        _ => def.start_money as i16,
+    }
+}
+
 const AQUIFER_COST: i16 = 3;
 
 /// Spaces for an ocean where the player can pay with what the oceans beside it bring.
@@ -487,9 +483,6 @@ fn eden(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
 }
 
 // The options of World Government Advisor
-const TEMPERATURE: u8 = 0;
-const OXYGEN: u8 = 1;
-const OCEAN: u8 = 2;
 
 /// Played preludes that have an effect now.
 fn preludes_to_repeat(g: &Game, p: P) -> CardSet {

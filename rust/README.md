@@ -54,6 +54,13 @@ form doesn't offer them: nothing is learned about these cards, they have zeros i
 have a first estimate for what they ask. What only these cards need in a state is left out of the words for other games.
 `npm run bot:prove '{"first": 0, "last": 60, "preludes": 1}'` and `npm run bot:prove '{"first": 0, "last": 60, "promo": 1, "only": "promo"}'` prove them.
 
+World Government Terraforming is known too, and the form doesn't offer it either. A bot that is asked takes the first parameter that isn't finished,
+unless it thinks ahead: what the choice does to the length of the game isn't estimated yet. `npm run bot:prove '{"first": 0, "last": 60,
+"government": 1}'` plays such games.
+
+Venus is known with its cards, its tag, its two goals and the standard project Air Scrapping. Bots have learned nothing about it either.
+`npm run bot:prove '{"first": 0, "last": 60, "venus": 1, "only": "venus"}'` proves it, and with `"short": true` players often have just too little M€.
+
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
 - When the game does something at once, do it at once. For `player.defer(...)` and `game.defer(new X(...))` there is `g.defer(p, Act::X { .. })`, or
@@ -91,7 +98,7 @@ about them yet.
 ## Colonies
 
 The rules of the colony tiles are in `src/colonies.rs`, and the code of the cards and corporations of that expansion in `src/cards/colonies.rs`.
-Cards that need Venus or Turmoil too aren't here. Bots haven't learned any of it: what a trade, a colony and these cards are worth to them is a
+Cards that need Turmoil too aren't here. Bots haven't learned any of it: what a trade, a colony and these cards are worth to them is a
 first guess, in `src/bot/colonies.rs`. So the form doesn't offer bots there. This proves the rules:
 
 ```bash

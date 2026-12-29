@@ -7,7 +7,7 @@ use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
 use crate::colonies::Fee;
-use crate::data::{BOARDS, COLONIES, DEFS, WITH_COLONIES};
+use crate::data::{BOARDS, COLONIES, DEFS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
@@ -78,7 +78,10 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
     match kind {
         "stock" => g.players[p].stock[n[1] as usize] = n[2],
         "production" => g.players[p].production[n[1] as usize] = n[2],
-        "levels" => (0..2).for_each(|what| g.levels[what] = n[what] as i8),
+        // The third one is Venus, if it is in the game
+        "levels" => {
+            [Parameter::Temperature, Parameter::Oxygen, Parameter::Venus].iter().zip(&n).for_each(|(&what, &level)| g.levels[what as usize] = level as i8)
+        }
         "steps" => g.players[p].steps = std::array::from_fn(|what| n[1 + what] as u8),
         "trading" => {
             let trader = &mut g.colonies_mut()?.traders[p];
@@ -145,14 +148,21 @@ fn corporations_each(count: u8) -> String {
 }
 
 const ENDED: &str = "flow: the game ends";
+/// What the World Government can lead to besides the step that it takes.
+const GOVERNMENT: [&str; 3] = [
+    "flow: the World Government places the ocean of the temperature",
+    "flow: the World Government raises the temperature by the oxygen",
+    "flow: the World Government finishes Mars, and another generation is played",
+];
 const INSURED: &str = "flow: Mons Insurance has to pay";
 const INFESTED: &str = "points at the end: cities with too much vermin";
-const PAID_WITH: [(usize, &str); 5] = [
+const PAID_WITH: [(usize, &str); 6] = [
     (source::PLANTS, "paid with plants"),
     (source::GRAPHENE, "paid with graphene"),
     (source::ASTEROIDS, "paid with asteroids"),
     (source::MICROBES, "paid with microbes"),
     (source::SCIENCE, "paid with science"),
+    (source::FLOATERS, "paid with floaters"),
 ];
 
 struct Reader {
@@ -275,7 +285,7 @@ impl Reader {
                 let two = self.two.as_mut().ok_or("no game")?;
                 // While others buy, the real state shows how far they are, and that leads to other cards
                 // In the turn of another player only the real state knows what they still do
-                let is_told = !g.is_turn() || g.active as P == p;
+                let is_told = !g.is_turn() || g.acts() == p;
                 let same = kind != "again" && is_told && (g.phase != Phase::Research || real.open.questions == sight.open.questions);
                 if !secret && same && self.questions % 50 == 0 {
                     let plan = Plan { work: 100, ..Plan::USUAL };
@@ -427,7 +437,7 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     if (cont(real), bonuses(real)) != (cont(ours), bonuses(ours)) {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
     }
-    if real.is_turn() && real.active as P != p {
+    if real.is_turn() && real.acts() != p {
         // Asked because of what another player does. What else waits in their turn can't be told.
         return None;
     }
@@ -514,6 +524,18 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     }
     for space in bits(after.tiles & !before.tiles) {
         see(format!("tile {} on {} space {space}", after.tile[space as usize], after.board().name));
+    }
+    if matches!(before.cont[p], Cont::Between(_)) {
+        if matches!(before.question(p), Some(Question { reaction: Reaction::Ocean(..), .. })) {
+            see(GOVERNMENT[0].into());
+        }
+        let raised = |what: Parameter| after.level(what) > before.level(what);
+        if raised(Parameter::Oxygen) && raised(Parameter::Temperature) {
+            see(GOVERNMENT[1].into());
+        }
+        if after.is_terraformed() {
+            see(GOVERNMENT[2].into());
+        }
     }
     if let Answer::Play(_, paid) | Answer::Project(_, paid) = *answer {
         PAID_WITH.iter().filter(|&&(source, _)| paid.0.get(source).is_some_and(|&amount| amount > 0)).for_each(|(_, what)| see(what.to_string()));
@@ -604,11 +626,7 @@ fn expected() -> Vec<String> {
         }
     }
     // Nobody can claim these without Colonies or Venus
-    let can_be = |milestone: &Milestone| match milestone {
-        Milestone::Pioneer => HAS_EXPANSIONS,
-        Milestone::Planetologist => false,
-        _ => true,
-    };
+    let can_be = |milestone: &Milestone| HAS_EXPANSIONS || !matches!(milestone, Milestone::Pioneer | Milestone::Planetologist);
     all.extend(Milestone::ALL.iter().filter(|(milestone, _)| can_be(milestone)).map(|(_, name)| format!("milestone: {name}")));
     all.extend(Award::ALL.iter().flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]));
     for board in &crate::data::BOARDS {
@@ -620,6 +638,8 @@ fn expected() -> Vec<String> {
     }
     all.extend((1..=PRINTED as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
+    all.extend((0..Parameter::COUNT).map(|parameter| format!("option: WorldGovernment, tag {parameter}")));
+    all.extend(GOVERNMENT.map(String::from));
     all.push(INSURED.into());
     all.push(INFESTED.into());
     all.extend(PAID_WITH.map(|(_, what)| what.into()));
@@ -637,6 +657,6 @@ fn expected() -> Vec<String> {
         all.extend((0..=2).map(|steps| format!("option: RaiseMarker, tag {steps}")));
         all.extend(["flow: several owners choose at the same time".into(), "flow: a colony with a tile on Terra Cimmeria".into()]);
     }
-    all.extend(WITH_COLONIES.iter().map(|(project, _)| format!("project: {project:?}")));
+    all.extend(STANDARD_PROJECTS[3].iter().map(|(project, _)| format!("project: {project:?}")));
     all
 }

@@ -153,14 +153,20 @@ impl Game {
         if left <= 0 {
             return Ok(());
         }
-        let (at, step) = (what as usize, Parameter::STEP[what as usize]);
+        let at = what as usize;
         let from = self.levels[at];
         if steps < 0 {
-            self.levels[at] = (from + steps * step).max(Parameter::START[at]);
+            self.levels[at] = what.level_after((what.steps_to(from) + steps).max(0));
             return Ok(());
         }
         let steps = steps.min(left);
-        let to = from + steps * step;
+        let to = what.level_after(what.steps_to(from) + steps);
+        // Also when nobody gains by the step
+        if what == Parameter::Venus
+            && let Some(owner) = self.seats().find(|&p| self.has(p, APHRODITE))
+        {
+            self.add_stock(owner, MONEY, 2 * steps as i16);
+        }
         self.count_steps(cause, what, steps);
         for &(level, bonus) in self.board().track[at] {
             if from < level && to >= level {
@@ -176,9 +182,30 @@ impl Game {
         if self.phase == Phase::Solar { Cause::Nobody(p) } else { Cause::Player(p) }
     }
 
+    /// One option for each parameter that can still go up. Its tag is the parameter.
+    pub fn world_government(&self, p: P, reaction: Reaction) -> Question {
+        let question = Question { spaces: self.spaces_for(p, Place::Ocean, None), ..Question::options(reaction) };
+        let is_open = |&what: &Parameter| self.steps_left(what) > 0 && (what != Parameter::Venus || self.has_venus());
+        Parameter::ALL.into_iter().filter(is_open).fold(question, |q, what| {
+            let pick = if what == Parameter::Oceans { Pick::Space } else { Pick::Nothing };
+            q.option_with(what as u8, pick)
+        })
+    }
+
+    /// Does what the player has chosen as the World Government. Only `Phase::Solar` keeps them from gaining by it.
+    pub fn act_as_world_government(&mut self, p: P, reply: &Reply) -> Done {
+        match Parameter::ALL[reply.tag as usize] {
+            Parameter::Oceans => self.add_ocean(p, reply.space, true),
+            what => self.change_level(self.cause(p), what, 1),
+        }
+    }
+
     fn count_steps(&mut self, cause: Cause, what: Parameter, steps: i8) {
         if let Cause::Player(p) = cause {
             if what == Parameter::Temperature && self.has(p, HOMEOSTASIS_BUREAU) {
+                self.add_stock(p, MONEY, 3 * steps as i16);
+            }
+            if what == Parameter::Venus && self.has(p, VENUS_CONTRACT) {
                 self.add_stock(p, MONEY, 3 * steps as i16);
             }
             self.raise_rating(p, steps as i16);
@@ -413,6 +440,7 @@ impl Game {
                 self.defer(p, Act::City { on: On::Place(Place::City), bonuses: true, then: Then::Nothing })?;
                 self.add_production(p, MONEY, 1)
             }
+            Project::AirScrapping => self.change_level(Cause::Player(p), Parameter::Venus, 1),
         }
     }
 
@@ -468,6 +496,11 @@ impl Game {
             if let Some(store) = spend.from_any {
                 return self.defer(p, Act::RemoveFrom { store, count: 1, least: 1, whose: Whose::Own, then: Then::Rest(rest) });
             }
+            if spend.cards > 0 {
+                let others = self.cards(Zone::Hand, p).filter(|&other| other != card).collect();
+                let count = spend.cards as usize;
+                return self.ask_later(p, Priority::Default, Question::cards(others, count, count, Reaction::DiscardCards(Then::Rest(rest))));
+            }
         }
         if let Some((store, count, whose)) = b.remove_from_any
             && !part.removed
@@ -506,6 +539,9 @@ impl Game {
         }
         if b.oxygen > 0 {
             self.change_level(Cause::Player(p), Parameter::Oxygen, b.oxygen as i8)?;
+        }
+        if b.venus > 0 {
+            self.change_level(Cause::Player(p), Parameter::Venus, b.venus as i8)?;
         }
         if let Some(tr) = &b.tr {
             let steps = self.count_for(p, card, tr, false);
@@ -655,10 +691,7 @@ impl Game {
                 _ => return Ok(Some(bits(left).fold(Question::options(Reaction::Tiles(left, then)), |q, bit| q.option(1 << bit)))),
             },
             Act::AddTo { store, count, min, robots, tag } => {
-                let mut cards = self.cards_or_robots(p, store, min, robots);
-                if let Some(tag) = tag {
-                    cards = cards.iter().filter(|&card| self.def(card).has(tag as usize) || self.def(card).has(tag::WILD)).collect();
-                }
+                let cards = self.cards_for(p, store, min, robots, tag.map(|tag| tag as usize));
                 match cards.len() {
                     _ if count == 0 => {}
                     0 => {}
@@ -907,6 +940,7 @@ impl Game {
             }
             Reaction::Prelude(drawn, again) => self.chose_prelude(p, &drawn, reply.card, again),
             Reaction::Merge(drawn) => self.merge(p, &drawn, reply.card),
+            Reaction::WorldGovernment => self.act_as_world_government(p, reply),
         }
     }
 

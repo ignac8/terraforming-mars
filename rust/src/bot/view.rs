@@ -118,7 +118,8 @@ pub struct View<'a> {
     pub p: P,
     pub mind: &'a Mind,
     pub w: &'a Weights,
-    pub left: [f64; 3],
+    /// Steps left of each parameter. Those of Venus don't bring the end nearer, and there are none without it.
+    pub left: [f64; Parameter::COUNT],
     /// Generations of production after this one, estimated.
     pub remaining: f64,
     /// Chance that this generation is the last one.
@@ -142,7 +143,7 @@ impl<'a> View<'a> {
     /// With notes that fit this state and this seat.
     pub fn with(g: &'a Game, p: P, mind: &'a Mind, powers: &'a Powers, notes: Box<Notes>) -> View<'a> {
         let w = &mind.weights;
-        let left = [Parameter::Temperature, Parameter::Oxygen, Parameter::Oceans].map(|what| (g.steps_left(what) as f64).max(0.0));
+        let left = Parameter::ALL.map(|what| if what == Parameter::Venus && !g.has_venus() { 0.0 } else { (g.steps_left(what) as f64).max(0.0) });
         let steps = left[0] + left[1] + left[2];
         let (length, end) = (&LENGTH[g.count() - 2], &END[g.count() - 2]);
         let generation = g.generation as f64;

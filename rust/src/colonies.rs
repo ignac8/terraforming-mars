@@ -3,13 +3,16 @@
 //! A tile goes by its number in `data::COLONIES` everywhere. A program without expansions has no room for them.
 
 use crate::cards::Asks;
-use crate::data::card::{COLONY_TRADE_HUB, POSEIDON, STORMCRAFT_INCORPORATED, TITAN_FLOATING_LAUNCH_PAD};
-use crate::data::{COLONIES, STANDARD_PROJECTS, WITH_COLONIES};
+use crate::data::card::{COLONY_TRADE_HUB, POSEIDON, STORMCRAFT_INCORPORATED, TITAN_FLOATING_LAUNCH_PAD, VENUS_TRADE_HUB};
+use crate::data::{COLONIES, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rules::Budget;
 use crate::sizes::HAS_EXPANSIONS;
 use crate::state::*;
+
+/// M€ that Venus Trade Hub gives for each trade of its owner.
+pub const HUB_MONEY: i16 = 3;
 
 /// The most tiles of a game: seven with 5 players, and one that a corporation adds.
 pub const TILES: usize = 8;
@@ -134,7 +137,8 @@ impl Colonies {
 impl Setup {
     /// The standard projects in the order in which the game offers them. Answers and `Menu::projects` count by these places.
     pub fn projects(&self) -> &'static [(Project, u8)] {
-        if HAS_EXPANSIONS && self.modules & module::COLONIES != 0 { &WITH_COLONIES } else { &STANDARD_PROJECTS }
+        let has = |module: u8| (HAS_EXPANSIONS && self.modules & module != 0) as usize;
+        STANDARD_PROJECTS[has(module::VENUS) + 2 * has(module::COLONIES)]
     }
 }
 
@@ -192,10 +196,16 @@ impl Game {
         }
     }
 
-    /// After a generation all fleets come home and the markers go up.
-    pub(crate) fn tidy_colonies(&mut self) {
+    /// All fleets come home after a generation. Those on the tiles stay until `tidy_colonies`, and the World Government comes before that.
+    pub(crate) fn return_fleets(&mut self) {
         if let Some(colonies) = self.colonies_mut() {
             colonies.traders.iter_mut().for_each(|trader| trader.used = 0);
+        }
+    }
+
+    /// The tiles are free again after a generation, and the markers go up.
+    pub(crate) fn tidy_colonies(&mut self) {
+        if let Some(colonies) = self.colonies_mut() {
             for tile in colonies.tiles.iter_mut().filter(|tile| tile.awake) {
                 tile.marker = tile.raised(1);
                 tile.visitor = None;
@@ -338,6 +348,9 @@ impl Game {
         self.defer(p, Act::OwnersBonus { tile: number })?;
         self.tile_mut(number)?.visitor = Some(p as u8);
         self.trader_mut(p)?.used += 1;
+        if self.has(p, VENUS_TRADE_HUB) {
+            self.add_stock(p, MONEY, HUB_MONEY);
+        }
         self.defer(p, Act::LowerMarker { tile: number })
     }
 

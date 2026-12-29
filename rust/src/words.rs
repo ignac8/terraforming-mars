@@ -61,6 +61,9 @@ impl Game {
         let mut add = |name: &str, value: String| {
             let _ = write!(text, " {name}={value}");
         };
+        if self.has_venus() {
+            add("venus", self.level(Parameter::Venus).to_string());
+        }
         if seat.is_none() {
             add("done", seats(self.done));
             add("researched", seats(self.researched));
@@ -130,7 +133,8 @@ impl Game {
             }
             add("values", format!("{},{},{},{}", player.steel_value, player.titanium_value, player.greenery_cost, player.heat_is_money as u8));
             add("used", ids(player.used.iter()));
-            add("tags", join(&player.tags[..tag::EVENT], ","));
+            let venus = if self.has_venus() { &player.tags[tag::VENUS..] } else { &[] };
+            add("tags", join(player.tags[..tag::EVENT].iter().chain(venus), ","));
             add("events", player.events.to_string());
             add("steps", join(player.steps, ","));
             if let Some(colonies) = self.colonies() {
@@ -216,7 +220,8 @@ impl Game {
                             Pick::Space => format!("space {}", offered(q)),
                             Pick::Amount => format!("amount[{},{}]", q.least, q.most),
                         };
-                        format!("or({})", join(q.choices().iter().map(choice), "|"))
+                        let kind = if q.reaction == Reaction::WorldGovernment { "government " } else { "" };
+                        format!("{kind}or({})", join(q.choices().iter().map(choice), "|"))
                     }
                     Ask::Play => format!("play={}", self.prices(p, &q.cards, &q.cards)),
                     Ask::Project => format!("project={}", self.project_prices(p, q.projects)),
@@ -231,7 +236,7 @@ impl Game {
         join(cards.iter().map(|card| format!("{}:{}", card.0, cost(card))), ",")
     }
 
-    /// The same of all standard projects.
+    /// The same of all standard projects of this game.
     fn project_prices(&self, p: P, usable: u8) -> String {
         let cost = |(i, &(project, printed)): (usize, &(Project, u8))| {
             if usable >> i & 1 == 1 { self.project_cost(p, project, printed).to_string() } else { "x".into() }
@@ -364,6 +369,7 @@ impl<'a> Named<'a> {
             modules: self.maybe("expansions").map_or(Ok(0), parse_modules)?,
             preludes: self.maybe("preludes").map_or(Ok(0), |count| count.parse().map_err(|_| format!("no number: preludes={count}")))?,
             prelude_draft: self.maybe("preludeDraft").is_some_and(|flag| flag == "1"),
+            world_government: self.maybe("worldGovernment").is_some_and(|flag| flag == "1"),
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
         let goals = &setup.goals;

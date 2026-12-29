@@ -4,6 +4,7 @@
 
 use crate::colonies::Tiles;
 use crate::def::*;
+use crate::sizes::HAS_EXPANSIONS;
 use crate::state::*;
 
 /// When a job runs, lower first, then in the order they came. The game's `Priority`.
@@ -15,6 +16,7 @@ pub enum Priority {
     BeforeOpponentTrigger,
     OpponentTrigger,
     OlympusConference,
+    SponsoredAcademies,
     DrawCards,
     BuildColony,
     RaiseMarker,
@@ -101,29 +103,40 @@ pub enum Then {
     Trade(u8),
 }
 
-/// Up to seven cards from the deck. They take nine bits each, because states with all their jobs and questions are copied all the time.
+/// Up to seven cards from the deck. They take nine bits each, or ten with expansions, because states with all their jobs and questions are
+/// copied all the time.
 ///
 /// Cards that a seat can't see are `Card::NONE`: only their number is known.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Drawn([u32; 2]);
+pub struct Drawn([u32; if HAS_EXPANSIONS { 3 } else { 2 }]);
 
 const _: () = assert!(crate::sizes::NUMBERS < Drawn::HIDDEN as usize);
 
 impl Drawn {
     pub const MOST: usize = 7;
     /// All places are free.
-    pub const EMPTY: Drawn = Drawn([u32::MAX; 2]);
-    const BITS: usize = 9;
+    pub const EMPTY: Drawn = Drawn([u32::MAX; _]);
+    const BITS: usize = if HAS_EXPANSIONS { 10 } else { 9 };
     const FREE: u64 = (1 << Drawn::BITS) - 1;
     const HIDDEN: u64 = Drawn::FREE - 1;
+    /// How many cards share a word, if none lies in two of them.
+    const IN_WORD: usize = 32 / Drawn::BITS;
 
-    fn all(&self) -> u64 {
+    /// The first two words. All cards of the smaller program are there.
+    fn both(&self) -> u64 {
         self.0[0] as u64 | (self.0[1] as u64) << 32
     }
 
+    fn at(&self, at: usize) -> u64 {
+        if HAS_EXPANSIONS {
+            (self.0[at / Drawn::IN_WORD] >> (at % Drawn::IN_WORD * Drawn::BITS)) as u64 & Drawn::FREE
+        } else {
+            self.both() >> (at * Drawn::BITS) & Drawn::FREE
+        }
+    }
+
     pub fn len(&self) -> usize {
-        let all = self.all();
-        (0..Drawn::MOST).take_while(|at| all >> (at * Drawn::BITS) & Drawn::FREE != Drawn::FREE).count()
+        (0..Drawn::MOST).take_while(|&at| self.at(at) != Drawn::FREE).count()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -131,8 +144,8 @@ impl Drawn {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = Card> + use<> {
-        let all = self.all();
-        (0..self.len()).map(move |at| match all >> (at * Drawn::BITS) & Drawn::FREE {
+        let drawn = *self;
+        (0..self.len()).map(move |at| match drawn.at(at) {
             Drawn::HIDDEN => Card::NONE,
             card => Card(card as u16),
         })
@@ -141,8 +154,13 @@ impl Drawn {
     /// Puts another card at this place, which isn't free.
     pub fn set(&mut self, at: usize, card: Card) {
         let card = if card == Card::NONE { Drawn::HIDDEN } else { card.0 as u64 };
-        let all = self.all() & !(Drawn::FREE << (at * Drawn::BITS)) | card << (at * Drawn::BITS);
-        self.0 = [all as u32, (all >> 32) as u32];
+        if HAS_EXPANSIONS {
+            let (word, from) = (&mut self.0[at / Drawn::IN_WORD], at % Drawn::IN_WORD * Drawn::BITS);
+            *word = *word & !((Drawn::FREE as u32) << from) | (card as u32) << from;
+        } else {
+            let both = self.both() & !(Drawn::FREE << (at * Drawn::BITS)) | card << (at * Drawn::BITS);
+            (self.0[0], self.0[1]) = (both as u32, (both >> 32) as u32);
+        }
     }
 
     pub fn push(&mut self, card: Card) -> Done {
@@ -369,15 +387,24 @@ pub enum Cont {
 /// A step that asks nobody goes on to the next one at once. One that asks everybody at the same time ends each part with `Cont::PartDone`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Between {
-    /// The end of the game instead of all others, if Mars is terraformed.
+    /// The end of the game instead of all others, if Mars is terraformed. If not, trade fleets come home.
     FinalGreeneries,
-    /// Trade fleets come home and the markers of the colony tiles go up.
+    /// If it finishes Mars, one more whole generation is played.
+    WorldGovernment,
+    /// The colony tiles are free again and their markers go up.
     Colonies,
     NextGeneration,
 }
 
-/// In the order of the game. The World Government has its place before the colonies, and Turmoil after them.
-pub const BETWEEN: [Between; 3] = [Between::FinalGreeneries, Between::Colonies, Between::NextGeneration];
+/// In the order of the game. Turmoil has its place before the last one.
+pub const BETWEEN: [Between; 4] = [Between::FinalGreeneries, Between::WorldGovernment, Between::Colonies, Between::NextGeneration];
+
+impl Between {
+    /// How the game goes on when this step is done.
+    pub fn done(self) -> Cont {
+        BETWEEN.iter().position(|&step| step == self).map_or(Cont::Nothing, |at| Cont::Between(at as u8 + 1))
+    }
+}
 
 /// What a player is asked. Everything but `Question` follows from the state.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -490,6 +517,8 @@ pub enum Reaction {
     Prelude(Drawn, bool),
     /// Merger: one of these corporations comes into play and the others are discarded.
     Merge(Drawn),
+    /// The tag of the choice is a parameter, which goes up one step.
+    WorldGovernment,
 }
 
 /// Sabotage has the most: three resources of each opponent, or none.

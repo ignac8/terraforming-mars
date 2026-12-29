@@ -1,6 +1,7 @@
 //! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
 
 use crate::colonies::Colonies;
+use crate::data::card::WORLD_GOVERNMENT_ADVISOR;
 use crate::data::{BOARDS, DEFS, MODULES, ROWS};
 use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
@@ -232,6 +233,8 @@ pub struct Setup {
     pub preludes: u8,
     /// A draft of these preludes after that of the first ten cards.
     pub prelude_draft: bool,
+    /// After each production the first player raises a parameter that nobody gains from.
+    pub world_government: bool,
     pub goals: GoalSet,
 }
 
@@ -249,6 +252,7 @@ impl Setup {
         modules: 0,
         preludes: 0,
         prelude_draft: false,
+        world_government: false,
         goals: BOARDS[0].goals,
     };
     /// Corporations that all players of a tournament game choose from.
@@ -502,7 +506,12 @@ impl Game {
 
     /// How many steps are left until the parameter is at its highest level.
     pub fn steps_left(&self, what: Parameter) -> i8 {
-        (self.board().max[what as usize] - self.level(what)) / Parameter::STEP[what as usize]
+        what.steps_to(self.board().max[what as usize]) - what.steps_to(self.level(what))
+    }
+
+    /// Whether Venus is played with: its level, its standard project and its place among the choices of the World Government.
+    pub fn has_venus(&self) -> bool {
+        HAS_EXPANSIONS && self.setup.modules & module::VENUS != 0
     }
 
     /// What the card declares under the rules of this game.
@@ -518,6 +527,16 @@ impl Game {
     /// Whether the players take turns, so that only one of them can have something to do.
     pub fn is_turn(&self) -> bool {
         matches!(self.phase, Phase::Preludes | Phase::Action | Phase::Solar)
+    }
+
+    /// Whether World Government Advisor acts in the middle of a turn, and not the World Government between two generations.
+    pub fn is_advised(&self) -> bool {
+        self.phase == Phase::Solar && self.players[self.active as P].used.has(WORLD_GOVERNMENT_ADVISOR)
+    }
+
+    /// Whose turn it is. For the World Government the first player acts.
+    pub fn acts(&self) -> P {
+        (if self.phase == Phase::Solar && !self.is_advised() { self.first } else { self.active }) as P
     }
 
     pub fn count(&self) -> usize {

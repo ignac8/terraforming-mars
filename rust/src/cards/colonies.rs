@@ -237,7 +237,7 @@ pub const CARDS: &[Entry] = &[
                 // The game keeps a list of the tags. They never go away, so a tag is new if all of it is on this card.
                 let def = g.def(card);
                 if def.kind != Kind::Event {
-                    let new = (0..tag::WILD).filter(|&tag| def.has(tag) && g.players[p].tags[tag] == def.tags[tag]).count();
+                    let new = tag::kinds().filter(|&tag| def.has(tag) && g.players[p].tags[tag] == def.tags[tag]).count();
                     (0..new).try_for_each(|_| g.add_production(p, MONEY, 1))?;
                 }
                 Ok(None)
@@ -266,8 +266,9 @@ pub const CARDS: &[Entry] = &[
     (STORMCRAFT_INCORPORATED, Code::NONE),
     // Cards that need Colonies and another expansion
 
-    // M€ for every new colony: see `Game::build_colony`
+    // M€ for every new colony and for every trade: see `Game::build_colony` and `Game::finish_trade`
     (COLONY_TRADE_HUB, Code::NONE),
+    (VENUS_TRADE_HUB, Code::NONE),
     // All markers go up before the colony is built
     (
         EARLY_COLONIZATION,
@@ -317,7 +318,7 @@ pub const CARDS: &[Entry] = &[
                 let mut cards = g.cards_or_robots(p, None, 1, true);
                 cards.remove(this);
                 if cards.len() > 3 || cards.has(VERMIN) {
-                    return Ok(Some(Question::cards(cards, 0, 3, Reaction::Go(Step::new(this, 0)))));
+                    return Ok(Some(Question::cards(cards, 0, cards.len().min(3), Reaction::Go(Step::new(this, 0)))));
                 }
                 cards.iter().try_for_each(|card| g.add_to_card(p, card, 1))?;
                 Ok(None)

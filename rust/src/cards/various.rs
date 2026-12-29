@@ -58,18 +58,7 @@ pub const CARDS: &[Entry] = &[
         },
     ),
     // A reaction to production
-    (
-        MANUTECH_TOURNAMENT,
-        Code {
-            on_production: Some(|g, p, _, unit, amount| {
-                if amount > 0 {
-                    g.add_stock(p, unit, amount);
-                }
-                Ok(())
-            }),
-            ..Code::NONE
-        },
-    ),
+    (MANUTECH_TOURNAMENT, MANUTECH_EFFECT),
     // Several steps one after another, and an action
     (
         UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT,
@@ -368,3 +357,14 @@ pub(super) fn buildings_to_copy(g: &Game, p: P, now: bool) -> CardSet {
     };
     g.table(p).filter(can_copy).collect()
 }
+
+/// What is gained in production comes at once too.
+pub(super) const MANUTECH_EFFECT: Code = Code {
+    on_production: Some(|g, p, _, unit, amount| {
+        if amount > 0 {
+            g.add_stock(p, unit, amount);
+        }
+        Ok(())
+    }),
+    ..Code::NONE
+};

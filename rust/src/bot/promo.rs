@@ -60,7 +60,7 @@ pub(super) fn card(view: &View, asking: Card, card: Card) -> Option<f64> {
         ASTRA_MECHANICA => view.potential(card),
         CYBERIA_SYSTEMS => copied(),
         // Any action, and all cards are shown
-        PROJECT_INSPECTION | PUBLIC_PLANS => 1.0,
+        PROJECT_INSPECTION | PUBLIC_PLANS | VIRON => 1.0,
         _ => return None,
     })
 }

@@ -1,13 +1,15 @@
 //! Whole games of random players: they end, and no answer, however wrong, breaks the state. Whether they are right is what `ts/record.ts` is for.
 
 use tm::bot::{Bot, Mind};
+use tm::cards::code;
 use tm::data::BOARDS;
-use tm::data::card::{DECOMPOSERS, LAW_SUIT, PSYCHROPHILES, SOIL_ENRICHMENT};
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, USUAL_MAPS, module, source};
-use tm::jobs::{Act, Answer, Payment, Reaction, Then};
+use tm::data::card::*;
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MONEY, MOST_GOALS, Milestone, Parameter, USUAL_MAPS, module, source};
+use tm::jobs::{Act, Answer, Payment, Reaction, Step, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
 use tm::rng::Rng;
+use tm::rules::Budget;
 use tm::sizes::HAS_EXPANSIONS;
 use tm::state::*;
 use tm::words::{describe_answer, parse_answer};
@@ -40,12 +42,14 @@ fn start(number: u32) -> Game {
             (number / 2 % 2 == 1, module::PRELUDE_2),
             (number / 4 % 2 == 1, module::PROMO),
             (number / 5 % 2 == 1, module::COLONIES),
+            (number % 11 > 6, module::VENUS),
         ]
         .iter()
         .filter(|(is_in, module)| *is_in && HAS_EXPANSIONS && !tournament && (with_preludes || *module != module::PRELUDE_2))
         .fold(0, |sum, (_, module)| sum | module),
         preludes: if with_preludes { 4 } else { 0 },
         prelude_draft: with_preludes && number.is_multiple_of(5),
+        world_government: number % 5 > 2,
         goals,
     };
     Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap()
@@ -130,8 +134,8 @@ fn every_card_lies_in_one_place() {
                 .filter_map(|p| game.question(p))
                 .map(|q| match q.reaction {
                     Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Pay(Then::Keep(drawn, _)) => drawn.len(),
-                    // Before nobody yet
-                    Reaction::Go(step) if step.card == LAW_SUIT => 1,
+                    // It lies nowhere until the player has chosen who is sued
+                    Reaction::Go(Step { card: LAW_SUIT, .. }) => 1,
                     _ => 0,
                 })
                 .sum();
@@ -147,6 +151,28 @@ fn every_card_lies_in_one_place() {
     }
 }
 
+/// A game with these modules in the turn of a player who has only these cards and M€, without any production.
+fn turn_with(modules: u8, table: &[Card], hand: &[Card], money: i16) -> (Game, usize) {
+    let mut game = (0..).map(start).find(|game| game.setup.modules == modules && game.setup.rebalance == 0).unwrap();
+    let mut rng = Rng::from_words([1, 2, 3, 4]);
+    while game.phase != Phase::Action {
+        let p = game.next_player().unwrap();
+        let answer = random_answer(&game, p, &mut rng);
+        game.answer(p, &answer).unwrap();
+    }
+    let p = game.next_player().unwrap();
+    for zone in [Zone::Hand, Zone::Table] {
+        let cards: Vec<Card> = game.cards(zone, p).collect();
+        assert!(cards.into_iter().all(|card| game.take(zone, p, card)));
+    }
+    table.iter().for_each(|&card| game.put(Zone::Table, p, card));
+    hand.iter().for_each(|&card| game.put(Zone::Hand, p, card));
+    let played = table.iter().copied().collect();
+    let tags = std::array::from_fn(|tag| table.iter().map(|&card| game.def(card).tags[tag]).sum());
+    game.players[p] = Player { stock: [money, 0, 0, 0, 0, 0], played, tags, ..Player::NEW };
+    (game, p)
+}
+
 #[test]
 fn soil_enrichment_needs_a_microbe_that_did_not_pay() {
     if !HAS_EXPANSIONS {
@@ -159,26 +185,10 @@ fn soil_enrichment_needs_a_microbe_that_did_not_pay() {
         (4, 1, 1, [false, true, false]),
         (2, 2, 1, [false, false, true]),
     ] {
-        let mut game = (0..).map(start).find(|game| game.setup.modules == module::PRELUDE | module::PROMO && game.setup.rebalance == 0).unwrap();
-        let mut rng = Rng::from_words([1, 2, 3, 4]);
-        while game.phase != Phase::Action {
-            let p = game.next_player().unwrap();
-            let answer = random_answer(&game, p, &mut rng);
-            game.answer(p, &answer).unwrap();
-        }
-        let p = game.next_player().unwrap();
-        for zone in [Zone::Hand, Zone::Table] {
-            let cards: Vec<Card> = game.cards(zone, p).collect();
-            assert!(cards.into_iter().all(|card| game.take(zone, p, card)));
-        }
+        let (mut game, p) = turn_with(module::PRELUDE | module::PROMO, &[PSYCHROPHILES, DECOMPOSERS], &[SOIL_ENRICHMENT], money);
         for (card, count) in [(PSYCHROPHILES, microbes), (DECOMPOSERS, others)] {
-            game.put(Zone::Table, p, card);
             game.on_card[card.0 as usize] = count;
         }
-        game.players[p].played = [PSYCHROPHILES, DECOMPOSERS].into_iter().collect();
-        game.put(Zone::Hand, p, SOIL_ENRICHMENT);
-        game.players[p].stock = [money, 0, 0, 0, 0, 0];
-        game.players[p].heat_is_money = false;
         let discounts = game.discounts(p);
         let name = format!("{money} M€, microbes: {microbes} and {others}");
         assert!(game.can_play(p, SOIL_ENRICHMENT, &discounts), "{name}");
@@ -300,8 +310,82 @@ fn colony_tiles_are_dealt_by_name_and_each_visitor_is_one_fleet() {
                 assert!(now.marker <= 6 && now.marker >= now.count);
                 assert_eq!(now.owners()[..then.count as usize], *then.owners());
             }
+            if game.phase == Phase::Solar && !game.is_advised() {
+                // The fleets are home before the World Government acts, and the tiles free after it
+                continue;
+            }
             let away: u8 = game.colonies().unwrap().traders.iter().map(|trader| trader.used).sum();
             assert_eq!(away as usize, game.colony_tiles().iter().filter(|tile| tile.visitor.is_some()).count());
         }
+    }
+}
+
+/// No game that the rules know so far goes above 30.
+#[test]
+fn a_step_of_venus_is_half_as_much_above_30() {
+    for (steps, level) in [(0, 0), (4, 8), (15, 30), (16, 31), (18, 33)] {
+        assert_eq!((Parameter::Venus.level_after(steps), Parameter::Venus.steps_to(level)), (level, steps));
+    }
+}
+
+const EVERYTHING: u8 = module::PRELUDE | module::PRELUDE_2 | module::PROMO | module::VENUS;
+
+/// These come up too seldom in recorded games. What is expected is what the game says.
+#[test]
+fn industrial_complex_counts_what_manutech_brings_for_production_of_0() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    for (corporation, money, production, expected) in
+        [(MANUTECH, 17, 0, true), (MANUTECH, 16, 0, false), (MANUTECH, 17, -1, false), (MANUTECH, 17, 1, false), (VIRON, 17, 0, false), (VIRON, 18, 0, true)]
+    {
+        let (mut game, p) = turn_with(EVERYTHING, &[corporation], &[], money);
+        game.players[p].production[MONEY] = production;
+        let can_play = code(INDUSTRIAL_COMPLEX).can_play.unwrap();
+        assert_eq!(can_play(&game, p, INDUSTRIAL_COMPLEX, &Budget::default()), expected, "{} {money} {production}", game.def(corporation).name);
+    }
+}
+
+#[test]
+fn floaters_pay_for_no_wild_tag() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    for (floaters, money, expected) in [(2, 0, false), (2, 4, true), (1, 1, false)] {
+        let (mut game, p) = turn_with(EVERYTHING, &[DIRIGIBLES], &[RESEARCH_COORDINATION], money);
+        game.on_card[DIRIGIBLES.0 as usize] = floaters;
+        assert_eq!(game.playable_cards(p).has(RESEARCH_COORDINATION), expected, "{floaters} floaters, {money} M€");
+    }
+}
+
+#[test]
+fn io_sulphur_research_counts_wild_tags() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    for (table, expected) in [
+        (&[LOCAL_SHADING, VENUSIAN_PLANTS, RESEARCH_COORDINATION][..], 3),
+        (&[LOCAL_SHADING, VENUSIAN_PLANTS], 1),
+        (&[LOCAL_SHADING, VENUSIAN_PLANTS, VENUSIAN_INSECTS], 3),
+        (&[LOCAL_SHADING, RESEARCH_COORDINATION], 1),
+    ] {
+        let (mut game, p) = turn_with(EVERYTHING, table, &[], 0);
+        code(IO_SULPHUR_RESEARCH).play.unwrap()(&mut game, p, IO_SULPHUR_RESEARCH).unwrap();
+        assert_eq!(game.len(Zone::Hand, p), expected, "{table:?}");
+    }
+}
+
+/// Focused Organization needs a card in the hand.
+#[test]
+fn project_inspection_is_a_card_in_the_hand_for_viron_but_not_for_itself() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    for (hand, viron, inspection) in [(&[][..], false, false), (&[PROJECT_INSPECTION], true, false), (&[PROJECT_INSPECTION, MOSS], true, true)] {
+        let (mut game, p) = turn_with(EVERYTHING, &[VIRON, FOCUSED_ORGANIZATION], hand, 5);
+        game.players[p].used.add(FOCUSED_ORGANIZATION);
+        assert_eq!(game.can_use(p, VIRON), viron, "Viron with {hand:?}");
+        let can_play = code(PROJECT_INSPECTION).can_play.unwrap();
+        assert_eq!(can_play(&game, p, PROJECT_INSPECTION, &Budget::default()), inspection, "Project Inspection with {hand:?}");
     }
 }

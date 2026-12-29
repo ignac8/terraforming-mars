@@ -8,7 +8,7 @@ use crate::data::card::ECOLOGY_EXPERTS;
 use crate::data::{DEFS, ROWS};
 use crate::def::*;
 use crate::jobs::{Question, Reply, Step};
-use crate::rules::Budget;
+use crate::rules::{Budget, Tags};
 use crate::state::*;
 
 mod actions;
@@ -19,6 +19,7 @@ pub(crate) mod promo;
 mod tags;
 mod tiles;
 mod various;
+mod venus;
 
 /// A question that a card asks when its turn comes, or nothing.
 pub type Asks = Result<Option<Question>, Refused>;
@@ -140,7 +141,7 @@ impl Sort {
             Sort::Demanding => is_project && !def.requirements.is_empty(),
             Sort::Dear => is_project && def.cost >= 20,
             Sort::Cheap => is_project && def.cost <= 10,
-            Sort::Untagged => def.kind != Kind::Event && def.tags[..tag::WILD].iter().all(|&count| count == 0),
+            Sort::Untagged => def.kind != Kind::Event && tag::kinds().all(|tag| def.tags[tag] == 0),
             Sort::Pointed => def.kind != Kind::Event && def.shows_points,
         }
     }
@@ -176,7 +177,7 @@ struct Tables {
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     let mut codes = [Code::NONE; NUMBERS];
     let mut written = CardSet::EMPTY;
-    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS, preludes::CARDS, colonies::CARDS]
+    for (card, code) in [various::CARDS, tiles::CARDS, attacks::CARDS, tags::CARDS, actions::CARDS, preludes::CARDS, venus::CARDS, colonies::CARDS]
         .into_iter()
         .chain(promo::CARDS)
         .flatten()

@@ -28,7 +28,7 @@ pub const CARDS: &[Entry] = &[
     (
         MOSS,
         Code {
-            can_play: Some(|g, p, _, _| g.players[p].stock[PLANTS] >= 1 || g.has(p, VIRAL_ENHANCERS) || g.has(p, MANUTECH_TOURNAMENT)),
+            can_play: Some(|g, p, _, _| g.players[p].stock[PLANTS] >= 1 || g.has(p, VIRAL_ENHANCERS) || g.has_manutech(p)),
             play: Some(|g, p, _| {
                 g.players[p].stock[PLANTS] -= 1;
                 Ok(None)
@@ -41,7 +41,7 @@ pub const CARDS: &[Entry] = &[
         Code {
             can_play: Some(|g, p, _, _| {
                 let plants = g.players[p].stock[PLANTS];
-                plants >= 2 || g.has(p, MANUTECH_TOURNAMENT) || plants >= 1 && g.has(p, VIRAL_ENHANCERS)
+                plants >= 2 || g.has_manutech(p) || plants >= 1 && g.has(p, VIRAL_ENHANCERS)
             }),
             play: Some(|g, p, _| {
                 g.players[p].stock[PLANTS] -= 2;

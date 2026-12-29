@@ -328,10 +328,10 @@ impl Sight {
         sure([g.passed, g.done, g.researched].iter().all(|&seats| seats >> players == 0), "who has passed")?;
         sure((1..=100).contains(&g.generation), "the generation")?;
         let is_on_track = |what: usize| {
-            let (start, step) = (Parameter::START[what], Parameter::STEP[what]);
-            (start..=g.board().max[what]).contains(&g.levels[what]) && (g.levels[what] - start) % step == 0
+            let (level, what) = (g.levels[what], Parameter::ALL[what]);
+            (Parameter::START[what as usize]..=g.board().max[what as usize]).contains(&level) && what.level_after(what.steps_to(level)) == level
         };
-        sure((0..Parameter::COUNT).all(is_on_track), "the temperature or the oxygen")?;
+        sure((0..Parameter::COUNT).all(is_on_track), "the temperature, the oxygen or Venus")?;
         sure(g.steps_left(Parameter::Oceans) >= 0 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=4).contains(&g.initial_draft), "oceans or drafts")?;
 
         // The board

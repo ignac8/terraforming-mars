@@ -392,15 +392,27 @@ impl Game {
                 }
                 return Ok(self.start_turn(self.active));
             }
-            Cont::Between(at) => match BETWEEN[at as usize] {
-                Between::FinalGreeneries if self.is_terraformed() => return Ok(self.next_final_greenery()),
-                Between::FinalGreeneries => return Ok(Cont::Between(at + 1)),
-                Between::Colonies => {
-                    self.tidy_colonies();
-                    return Ok(Cont::Between(at + 1));
+            Cont::Between(at) => {
+                let step = BETWEEN[at as usize];
+                match step {
+                    Between::FinalGreeneries if self.is_terraformed() => return Ok(self.next_final_greenery()),
+                    Between::FinalGreeneries => {
+                        self.return_fleets();
+                        self.phase = Phase::Solar;
+                    }
+                    Between::WorldGovernment if self.setup.world_government => {
+                        self.ask_world_government()?;
+                        return Ok(Cont::Nothing);
+                    }
+                    Between::WorldGovernment => {}
+                    Between::Colonies => self.tidy_colonies(),
+                    Between::NextGeneration => {
+                        self.start_generation()?;
+                        return Ok(Cont::Nothing);
+                    }
                 }
-                Between::NextGeneration => self.start_generation()?,
-            },
+                return Ok(step.done());
+            }
             Cont::PartDone(p) => {
                 if self.placer == Some(p) {
                     self.placer = None;
@@ -435,6 +447,15 @@ impl Game {
         self.phase = Phase::Action;
         self.passed = 0;
         self.start_turn(self.first)
+    }
+
+    /// Asks the first player of the generation that has just ended.
+    pub(crate) fn ask_world_government(&mut self) -> Done {
+        let p = self.first as P;
+        let question = self.world_government(p, Reaction::WorldGovernment);
+        self.waiting[p] = Waiting::Question(self.keep_question(question)?);
+        self.cont[p] = Between::WorldGovernment.done();
+        Ok(())
     }
 
     fn start_generation(&mut self) -> Done {

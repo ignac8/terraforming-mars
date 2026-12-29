@@ -3,7 +3,7 @@
 //! A FIRST ESTIMATE: only so that the bot trades and builds in a sensible way. Nothing here was learned from games yet.
 
 use super::view::{Prices, View};
-use crate::colonies::{Fee, Tile, Tiles};
+use crate::colonies::{Fee, HUB_MONEY, Tile, Tiles};
 use crate::data::LUNA;
 use crate::data::card::*;
 use crate::def::*;
@@ -53,7 +53,8 @@ impl View<'_> {
         let (Some(tile), Some(colonies)) = (self.tile(number), self.g.colonies()) else { return 0.0 };
         let own = tile.colonies_of(self.p) as f64;
         let others = tile.count as f64 - own;
-        self.worth_of_income(number, colonies.traders[self.p].offset) + (own - self.hurt * others) * self.worth_of(self.now(), tile.printed().owner)
+        let hub = if self.g.has(self.p, VENUS_TRADE_HUB) { HUB_MONEY as f64 * self.now().stock[MONEY] } else { 0.0 };
+        hub + self.worth_of_income(number, colonies.traders[self.p].offset) + (own - self.hurt * others) * self.worth_of(self.now(), tile.printed().owner)
     }
 
     /// The same trade in the next generation. The fleet comes back by then, so waiting saves nothing but the fee.

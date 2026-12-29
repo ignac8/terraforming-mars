@@ -49,7 +49,8 @@ export const PARAMETERS = [GlobalParameter.TEMPERATURE, GlobalParameter.OXYGEN, 
 const SOURCES: ReadonlyArray<SpendableResource> =
   ['megacredits', 'steel', 'titanium', 'heat', 'plants', 'graphene', 'kuiperAsteroids', 'microbes', 'spireScience', 'floaters'];
 /** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
-export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN, SpaceName.STANFORD_TORUS];
+export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN, SpaceName.STANFORD_TORUS,
+  SpaceName.LUNA_METROPOLIS, SpaceName.DAWN_CITY, SpaceName.STRATOPOLIS, SpaceName.MAXWELL_BASE];
 /** The number of the first of them. */
 const FIRST_OFF_MARS = 200;
 /** The colony tiles, as `COLONIES` in `rust/src/data.rs`. */
@@ -57,7 +58,7 @@ const COLONIES: ReadonlyArray<ColonyName> = BASE_COLONIES_TILES.map((tile) => ti
 /** The ways to pay for a trade by their titles, as `Fee::ALL` in `rust/src/colonies.rs`. */
 const FEES: ReadonlyArray<{title: string, name: string}> = [{title: 'Pay 1 floater (use ${0} action)', name: 'floater'}, {title: 'Pay ${0} energy', name: 'energy'}, {title: 'Pay ${0} titanium', name: 'titanium'}, {title: 'Pay ${0} M€', name: 'money'}];
 /** Whose cards the Rust bot knows besides those of the base game and Corporate Era. `npm run bot:cards` makes its bits from them, in this order. */
-export const MODULES = ['prelude', 'prelude2', 'colonies', 'promo'] as const;
+export const MODULES = ['prelude', 'prelude2', 'promo', 'venus', 'colonies'] as const;
 
 type Named = {name: string};
 /** An entry of the menu of a turn. */
@@ -202,7 +203,7 @@ export class BotWords {
    * The Rust bot refuses a name that it doesn't know. `rust/ts/record.ts` starts its games with the same words.
    */
   public static rules(game: IGame): string {
-    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, startingPreludes, preludeDraftVariant, expansions} = game.gameOptions;
+    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, startingPreludes, preludeDraftVariant, solarPhaseOption, expansions} = game.gameOptions;
     const goals = [game.milestones, game.awards].map((goals) => goals.map(({name}) => BotWords.oneWord(name)).join(',')).join('|');
     return [
       `players=${game.players.length}`,
@@ -217,6 +218,7 @@ export class BotWords {
       // Games without these leave the words out
       ...MODULES.some((module) => expansions[module]) ? [`expansions=${MODULES.filter((module) => expansions[module]).join(',')}`] : [],
       ...expansions.prelude ? [`preludes=${startingPreludes}`, `preludeDraft=${flag(preludeDraftVariant === true)}`] : [],
+      ...solarPhaseOption ? ['worldGovernment=1'] : [],
     ].join(' ');
   }
 
@@ -265,6 +267,7 @@ export class BotWords {
       `first=${seat(game.first)}`,
       `active=${seat(game.activePlayer)}`,
       `passed=${seats((one) => passed.includes(one.color))}`,
+      ...game.gameOptions.expansions.venus ? [`venus=${game.getVenusScaleLevel()}`] : [],
       `asked=${seats((one) => this.isAsked(one, player))}`,
       `draft=${game.draftRound},${game.initialDraftIteration}`,
       `milestones=${game.claimedMilestones.map((one) => `${game.milestones.findIndex((milestone) => milestone.name === one.milestone.name)}:${seat(one.player)}`)}`,
@@ -332,7 +335,7 @@ export class BotWords {
       ...BotWords.hasPreludes(game) ? [`raised=${flag(one.trThisGeneration > 0)},${flag(one.preservationProgram)}`] : [],
       `values=${one.getSteelValue()},${one.getTitaniumValue()},${one.plantsNeededForGreenery},${flag(one.canUseHeatAsMegaCredits)}`,
       `used=${this.sortedIds(Array.from(one.actionsThisGeneration, (name) => ({name})))}`,
-      `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
+      `tags=${[...TAGS, ...game.gameOptions.expansions.venus ? [Tag.VENUS] : []].map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
       `steps=${PARAMETERS.map((parameter) => one.globalParameterSteps[parameter])}`,
       ...game.gameOptions.expansions.colonies ? [`trading=${BotWords.trading(one)}`] : [],
@@ -404,7 +407,7 @@ export class BotWords {
 
   /** Whether these are the words of a question that the state alone explains, not one in the middle of an effect. */
   public static isWhole(question: string): boolean {
-    return /^(start|draft|again|buy|prelude|menu|first|last)\b/.test(question);
+    return /^(start|draft|again|buy|prelude|menu|first|last|government)\b/.test(question);
   }
 
   /** Whether this asks for the next of the preludes that a player starts with. The same question is also asked about preludes that a card draws. */
@@ -417,6 +420,11 @@ export class BotWords {
   /** Whether a card asks `player` this because of what somebody else does, or while all produce. The state and the question explain it. */
   public static isAside(player: IPlayer, input: PlayerInput): boolean {
     const {phase, activePlayer} = player.game;
+    if (phase === Phase.SOLAR) {
+      // Either World Government Advisor acts in the middle of a turn, or the first player for the World Government
+      const isTurn = activePlayer.actionsThisGeneration.has(CardName.WORLD_GOVERNMENT_ADVISOR);
+      return player !== (isTurn ? activePlayer : player.game.first);
+    }
     return (phase === Phase.ACTION || phase === Phase.PRELUDES) && activePlayer !== player || phase === Phase.PRODUCTION && (activePlayer !== player || input instanceof SelectAmount);
   }
 
@@ -430,6 +438,15 @@ export class BotWords {
 
   private static isFinalGreenery(input: PlayerInput): input is OrOptions {
     return input instanceof OrOptions && titleOf(input) === 'Place any final greenery from plants';
+  }
+
+  /**
+   * Whether this is the question between two generations, not that of World Government Advisor.
+   *
+   * After the card the game still has to go back to the phase before it, so something waits.
+   */
+  private static isWorldGovernment(game: IGame, input: PlayerInput): boolean {
+    return game.phase === Phase.SOLAR && game.deferredActions.length === 0 && titleOf(input) === 'Select action for World Government Terraforming';
   }
 
   private static enabled(input: SelectCard<ICard>): ReadonlyArray<ICard> {
@@ -455,7 +472,8 @@ export class BotWords {
       return `last ${this.simple(player, input.options[0]).replace('space ', '')}`;
     }
     if (input instanceof OrOptions) {
-      return `or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
+      const kind = BotWords.isWorldGovernment(player.game, input) ? 'government ' : '';
+      return `${kind}or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
     }
     if (BotWords.isHeat(input)) {
       return `heat ${input.title.data[0].value}`;

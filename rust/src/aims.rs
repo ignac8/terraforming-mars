@@ -1,7 +1,6 @@
 //! What milestones and awards count. The rules and the bot, who asks what a play would change, use the same words for it.
 
 use crate::cards::{Sort, listeners};
-use crate::data::TAGS_IN_GAME;
 use crate::def::*;
 use crate::jobs::{Question, Reaction, Then};
 use crate::rules::{Budget, around};
@@ -66,7 +65,7 @@ pub(crate) trait Counts {
             Milestone::Gardener => count(self.greeneries()),
             Milestone::Builder | Milestone::Builder7 => with_wild(tag::BUILDING),
             Milestone::Planner => g.len(Zone::Hand, p) as i16,
-            Milestone::Diversifier => ((0..tag::WILD).filter(|&tag| self.tag(tag) > 0).count() as i16 + self.tag(tag::WILD)).min(TAGS_IN_GAME),
+            Milestone::Diversifier => (tag::kinds().filter(|&tag| self.tag(tag) > 0).count() as i16 + self.tag(tag::WILD)).min(g.tags_in_game()),
             Milestone::Tactician | Milestone::Tactician4 => self.cards(Sort::Demanding),
             Milestone::PolarExplorer => count(self.tiles() & g.board().bottom),
             Milestone::Energizer => self.production(ENERGY),
@@ -89,7 +88,8 @@ pub(crate) trait Counts {
             Milestone::Farmer => g.life_stored(p),
             Milestone::Planetologist => {
                 // Earth, Venus and Jovian. There are no Venus tags without that expansion, so it takes two wild tags.
-                let mut tags = [self.tag(tag::EARTH), 0, self.tag(tag::JOVIAN)];
+                let venus = if g.has_venus() { self.tag(tag::VENUS) } else { 0 };
+                let mut tags = [self.tag(tag::EARTH), venus, self.tag(tag::JOVIAN)];
                 for _ in 0..self.tag(tag::WILD) {
                     tags.sort();
                     tags[0] += 1;
@@ -111,6 +111,7 @@ pub(crate) trait Counts {
             Milestone::Sponsor => self.cards(Sort::Dear),
             Milestone::Terran => with_wild(tag::EARTH),
             Milestone::Thawer => me.steps[Parameter::Temperature as usize] as i16,
+            Milestone::Hoverlord => g.stored_of(p, Store::Floater),
         }
     }
 
@@ -160,6 +161,13 @@ pub(crate) trait Counts {
             Award::Manufacturer => self.production(STEEL) + self.production(HEAT),
             Award::Visionary => g.len(Zone::Hand, p) as i16,
             Award::Constructor => g.count_colonies(Some(p)) + count(self.cities()) + self.off_mars(),
+            Award::Venuphile => {
+                if g.has_venus() {
+                    self.tag(tag::VENUS)
+                } else {
+                    0
+                }
+            }
         }
     }
 }
@@ -222,7 +230,7 @@ impl Milestone {
             Milestone::VSpacefarer | Milestone::Spacefarer | Milestone::Hydrologist | Milestone::Legend4 | Milestone::Tactician4 => 4,
             Milestone::Tactician | Milestone::Legend | Milestone::Farmer | Milestone::Philantropist | Milestone::Terran | Milestone::Thawer => 5,
             Milestone::Energizer | Milestone::Generalist | Milestone::Smith | Milestone::Metallurgist | Milestone::Merchant => 6,
-            Milestone::Builder7 => 7,
+            Milestone::Builder7 | Milestone::Hoverlord => 7,
             Milestone::Builder | Milestone::Diversifier => 8,
             Milestone::Specialist | Milestone::Engineer | Milestone::Tycoon10 => 10,
             Milestone::Fundraiser => 12,
