@@ -51,9 +51,9 @@ const BOTH_GAMES: ReadonlyArray<object> = [
   {numbers: [9321, 9457], bots: 0.3, preludes: 1, promo: 1, tournament: false, only: 'Double Down,Merger', pairs: true, generations: 1},
 ];
 
-/** Every card that needs Venus is played in one of these, and every action used. Half of them have World Government. */
+/** Every card that needs Venus but not Colonies is played in one of these, and every action used. Two of them have World Government. */
 const VENUS_GAMES = {
-  numbers: [120035, 120047, 120072, 120078, 120085, 120089],
+  numbers: [120068, 120085, 120102, 120154, 120181],
   bots: 0.3,
   venus: 1,
   government: 0.5,
