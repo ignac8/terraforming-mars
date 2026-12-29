@@ -295,8 +295,9 @@ export class BotWords {
   }
 
   /** Whether corporations can still be drawn later in the game. Only Merger does that. */
-  public static drawsCorporations({gameOptions: {expansions}}: IGame): boolean {
-    return expansions.prelude && expansions.promo && !expansions.tournament;
+  public static drawsCorporations(game: IGame): boolean {
+    const {expansions} = game.gameOptions;
+    return BotWords.drawsPreludes(game) && expansions.promo && !expansions.tournament;
   }
 
   /** Whether `one` still has to answer something, for all that `viewer` can know. */

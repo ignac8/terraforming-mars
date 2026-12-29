@@ -268,7 +268,7 @@ impl Setup {
 
     /// Whether corporations can still be drawn later in the game. Only Merger does that.
     pub fn draws_corporations(&self) -> bool {
-        HAS_EXPANSIONS && self.modules & module::PROMO != 0 && self.preludes > 0 && !self.tournament
+        HAS_EXPANSIONS && self.modules & module::PROMO != 0 && self.draws_preludes() && !self.tournament
     }
 
     /// Whether there are enough printed corporations for everybody.
