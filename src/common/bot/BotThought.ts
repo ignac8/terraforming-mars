@@ -7,7 +7,7 @@ import {SpaceId} from '@/common/Types';
 /** What a move is: an entry of the menu of a turn, or the answer to another question. */
 export type BotMoveKind =
   | 'start' | 'draft' | 'buy'
-  | 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'trade' | 'end' | 'award' | 'project' | 'pass' | 'sell'
+  | 'claim' | 'greenery' | 'heat' | 'policy' | 'action' | 'play' | 'trade' | 'delegate' | 'end' | 'award' | 'project' | 'pass' | 'sell'
   | 'cards' | 'space' | 'player' | 'amount' | 'pay' | 'colony' | 'option' | 'other';
 
 /** What imagined games say about a move. All but the first move of a thought are measured on the games that they have in common with it. */
@@ -26,7 +26,7 @@ export type BotOdds = readonly [
 export type BotMove = {
   kind: BotMoveKind,
   cards?: ReadonlyArray<CardName>,
-  /** The milestone, the award, the colony tile or the option. */
+  /** The milestone, the award, the colony tile, the option or the party. */
   name?: string | Message,
   space?: SpaceId,
   /** The player that it is about. */

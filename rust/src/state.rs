@@ -7,6 +7,8 @@ use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
 use crate::preludes::Pile;
 use crate::rng::Rng;
+use crate::turmoil::Turmoil;
+
 pub use crate::sizes::*;
 
 /// For each level of the card rebalance what each card declares: `DEFS` in the order of `ROWS`.
@@ -263,9 +265,15 @@ impl Setup {
         Card::printed_corporations().filter(move |&card| self.has(card))
     }
 
+    /// Whether preludes can be drawn during the game, even if nobody starts with any. Then only WG Project does that.
+    pub fn draws_preludes(&self) -> bool {
+        const BOTH: u8 = module::PRELUDE_2 | module::TURMOIL;
+        self.preludes > 0 || HAS_EXPANSIONS && self.modules & BOTH == BOTH
+    }
+
     /// Whether corporations can still be drawn later in the game. Only Merger does that.
     pub fn draws_corporations(&self) -> bool {
-        HAS_EXPANSIONS && self.modules & module::PROMO != 0 && self.preludes > 0 && !self.tournament
+        HAS_EXPANSIONS && self.modules & module::PROMO != 0 && self.draws_preludes() && !self.tournament
     }
 
     /// Whether there are enough printed corporations for everybody.
@@ -351,6 +359,9 @@ pub struct Game {
 
     /// Corporations to choose from, see `offered_to`.
     pub offered: [Card; PRINTED],
+
+    /// Read it with `turmoil`.
+    pub(crate) governments: [Turmoil; GOVERNMENTS],
 
     pub waiting: [Waiting; PLAYERS],
     /// How the game goes on after the answer of each player.
@@ -468,6 +479,7 @@ impl Game {
             preludes: Pile::new(),
             corporation_pile: Pile::new(),
             offered: [Card::NONE; PRINTED],
+            governments: [Turmoil::START; GOVERNMENTS],
             waiting: [Waiting::No; PLAYERS],
             cont: [Cont::Nothing; PLAYERS],
             jobs: [Job::NONE; JOBS],
@@ -741,11 +753,16 @@ impl Game {
 
     fn fill_deck(&mut self) {
         if self.deck_start == self.deck_end && self.discards_count > 0 {
-            let count = self.discards_count as usize;
-            self.deck[..count].copy_from_slice(&self.discards[..count]);
+            // When a turn is told again, a card that was discarded and came back can be in a hand already, see `Told::stack`
+            let held: CardSet = self.seats().flat_map(|p| self.cards(Zone::Hand, p)).collect();
+            let mut count = 0;
+            for &card in self.discards[..self.discards_count as usize].iter().filter(|&&card| !held.has(card)) {
+                self.deck[count] = card;
+                count += 1;
+            }
             self.rng.shuffle(&mut self.deck[..count]);
             self.deck_start = 0;
-            self.deck_end = self.discards_count;
+            self.deck_end = count as u16;
             self.discards_count = 0;
         }
     }

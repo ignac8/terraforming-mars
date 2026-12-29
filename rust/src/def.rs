@@ -70,6 +70,42 @@ pub const PLANTS: usize = 3;
 pub const ENERGY: usize = 4;
 pub const HEAT: usize = 5;
 
+/// The parties of Turmoil in the order of their board.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum Party {
+    MarsFirst,
+    Scientists,
+    Unity,
+    Greens,
+    Reds,
+    Kelvinists,
+}
+
+impl Party {
+    pub const COUNT: usize = 6;
+    pub const ALL: [Party; Party::COUNT] = [Party::MarsFirst, Party::Scientists, Party::Unity, Party::Greens, Party::Reds, Party::Kelvinists];
+}
+
+/// A global event of Turmoil by its number in `data::EVENTS`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Event(pub u8);
+
+impl Event {
+    pub const NONE: Event = Event(u8::MAX);
+}
+
+/// What is printed on a global event besides its effect.
+pub struct EventDef {
+    pub name: &'static str,
+    /// The party that gets a neutral delegate when the event is revealed.
+    pub revealed: Party,
+    /// The one that gets a neutral delegate when it becomes the current event.
+    pub current: Party,
+    /// The modules that a game needs to have it, as bits of `module`.
+    pub needs: u8,
+}
+
 /// What bills are paid with, as places in `Payment`. The words of an answer have them in this order without the zeros at the end, so a new one goes
 /// to the end, together with its card in `ON_CARDS`.
 pub mod source {
@@ -191,6 +227,7 @@ pub enum Store {
     Hydroelectric,
     Camp,
     Director,
+    Preservation,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -236,9 +273,9 @@ pub struct Counter {
     pub oceans: bool,
     /// Resources on the card itself.
     pub here: bool,
-    pub events: bool,
     /// Resources of this kind on all cards of the player.
     pub stored: Option<Store>,
+    pub events: bool,
     /// Those of the player, or of everybody only with `Some(true)`.
     pub colonies: bool,
     /// Only tiles beside the tile of this card.
@@ -258,8 +295,8 @@ impl Counter {
         greeneries: false,
         oceans: false,
         here: false,
-        events: false,
         stored: None,
+        events: false,
         colonies: false,
         next_to_this: false,
         all: None,
@@ -390,6 +427,11 @@ pub struct Behavior {
     pub trade_discount: u8,
     /// So many of one resource that the player chooses.
     pub any_resource: u8,
+    /// So many delegates, all to one party unless `many_parties`.
+    pub delegates: Option<Count>,
+    pub many_parties: bool,
+    /// More influence from now on.
+    pub influence: u8,
 }
 
 impl Behavior {
@@ -424,6 +466,9 @@ impl Behavior {
         trade_offset: 0,
         trade_discount: 0,
         any_resource: 0,
+        delegates: None,
+        many_parties: false,
+        influence: 0,
     };
 }
 
@@ -442,6 +487,11 @@ pub enum Needs {
     /// Somebody has lost plants to another player in this generation.
     PlantsRemoved,
     Colonies,
+    /// The party rules, or two delegates of the player are there.
+    Party(Party),
+    /// How many parties the player leads.
+    PartyLeaders,
+    Chairman,
 }
 
 /// Makes requirements for the levels of parameters easier.
@@ -506,6 +556,8 @@ pub struct Def {
     pub card_price: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
     pub coded: bool,
+    /// What the game checks before it is played, where that isn't what `behavior` raises.
+    pub raises: Option<Raises>,
     /// Its picture has points above 0, whatever they come to at the end.
     pub shows_points: bool,
 }
@@ -530,6 +582,7 @@ impl Def {
         start_money: 0,
         card_price: 3,
         coded: false,
+        raises: None,
         shows_points: false,
     };
 
@@ -631,6 +684,7 @@ named! {
     Collector Innovator Constructor Manufacturer Physicist
     Administrator Biologist Visionary
     Venuphile
+    Politician
 }
 
 /// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
@@ -759,6 +813,32 @@ impl Parameter {
     }
 }
 
+/// What effects raise for a player, in steps of the rating and of each parameter. The game's `TRSource`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Raises {
+    pub rating: i16,
+    pub steps: [i8; Parameter::COUNT],
+}
+
+impl Raises {
+    pub const NONE: Raises = Raises { rating: 0, steps: [0; Parameter::COUNT] };
+
+    /// One step of a parameter.
+    pub const fn one(what: Parameter) -> Raises {
+        Raises::of(what, 1)
+    }
+
+    pub const fn of(what: Parameter, count: i8) -> Raises {
+        let mut steps = [0; Parameter::COUNT];
+        steps[what as usize] = count;
+        Raises { rating: 0, steps }
+    }
+
+    pub const fn rating(rating: i16) -> Raises {
+        Raises { rating, ..Raises::NONE }
+    }
+}
+
 /// What a parameter gives when it is raised to a certain level.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TrackBonus {
@@ -819,6 +899,8 @@ pub struct Board {
     pub cost: u8,
     /// The space that comes with a colony, in games with Colonies. It costs `Board::COLONY_COST` M€.
     pub colony: Option<u8>,
+    /// Spaces with so many delegates, which only games with Turmoil give.
+    pub delegates: &'static [(u8, u8)],
     pub bonus: [[u8; bonus::COUNT]; SPACES],
     /// The neighbours of each space.
     pub next: [Spaces; SPACES],

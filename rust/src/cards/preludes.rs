@@ -161,21 +161,13 @@ pub const CARDS: &[Entry] = &[
         Code {
             play: Some(|g, p, _| {
                 g.players[p].loses_step = !g.players[p].raised_in_action;
-                g.raise_rating(p, 5);
+                g.raise_rating(p, 5)?;
                 Ok(None)
             }),
             ..Code::NONE
         },
     ),
-    (
-        PROJECT_EDEN,
-        Code {
-            can_play: Some(|g, p, _, _| g.len(Zone::Hand, p) >= 3 && !g.is_short(p)),
-            play: Some(|g, _, this| Ok(eden_question(g, this, 0))),
-            go: Some(eden),
-            ..Code::NONE
-        },
-    ),
+    (PROJECT_EDEN, Code { can_play: Some(can_play_eden), play: Some(|g, _, this| Ok(eden_question(g, this, 0))), go: Some(eden), ..Code::NONE }),
     (
         RECESSION,
         Code {
@@ -421,8 +413,12 @@ const AQUIFER_COST: i16 = 3;
 /// Spaces for an ocean where the player can pay with what the oceans beside it bring.
 fn aquifer_spaces(g: &Game, p: P) -> Spaces {
     let money = g.spendable_money(p);
+    let reds = g.reds_cost(p, &Raises::one(Parameter::Oceans));
+    if money < reds {
+        return 0; // They are paid before what the ocean brings
+    }
     let oceans = |space: u8| (g.board().next[space as usize] & g.oceans).count_ones() as i16;
-    let enough = |&space: &u8| money + 2 * oceans(space) >= AQUIFER_COST;
+    let enough = |&space: &u8| money + g.ocean_bonus(p) * oceans(space) >= AQUIFER_COST + reds;
     bits(g.spaces_for(p, Place::Ocean, None)).filter(enough).fold(0, |sum, space| sum | 1 << space)
 }
 
@@ -469,6 +465,10 @@ fn eden_question(g: &Game, this: Card, done: u8) -> Option<Question> {
     let left = [EDEN_OCEAN, EDEN_CITY, EDEN_GREENERY, EDEN_DISCARD].into_iter().filter(|one| done & one == 0);
     let question = left.fold(Question::options(Reaction::Go(Step::with(this, 0, done as u16))), Question::option);
     if question.choices_count == 0 { None } else { Some(question) }
+}
+
+fn can_play_eden(g: &Game, p: P, this: Card, _: &Budget) -> bool {
+    g.len(Zone::Hand, p) >= 3 && g.can_afford(p, &Budget { reds: g.reds_cost(p, &g.raised_by_card(p, this)), ..Budget::default() })
 }
 
 /// Step 0: something is chosen. 1: it is done. `data`: all that was chosen before, then with it.

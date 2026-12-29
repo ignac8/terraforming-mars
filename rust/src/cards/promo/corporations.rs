@@ -170,7 +170,7 @@ fn pharmacy_union(g: &mut Game, owner: P, this: Card, card: Card, by: P) -> Asks
     let [science, microbes] = [tag::SCIENCE, tag::MICROBE].map(|tag| g.def(card).tags[tag]);
     if owner == by && science > 0 {
         if microbes > 0 && g.stored(owner, this) == 0 {
-            if !g.is_short(owner) {
+            if can_raise(g, owner, FACE_DOWN) {
                 g.later(owner, Priority::PharmacyUnion, Act::Go(Step::new(this, UNION_ORDER)))?;
                 return Ok(None);
             }
@@ -195,24 +195,26 @@ fn pharmacy_union_later(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
             g.add_to_card(p, step.card, step.data as u8)?;
             g.add_stock(p, MONEY, -lost);
         }
-        // Nor when the game takes the player for too poor to raise the rating
-        UNION_SCIENCE if g.players[p].is_disabled || g.is_short(p) => {}
+        UNION_SCIENCE if g.players[p].is_disabled => {}
         UNION_SCIENCE if g.stored(p, step.card) > 0 => {
-            g.remove_from_card(p, step.card, 1);
-            g.raise_rating(p, 1);
+            if can_raise(g, p, 1) {
+                g.remove_from_card(p, step.card, 1);
+                g.raise_rating(p, 1)?;
+            }
         }
+        UNION_SCIENCE if !can_raise(g, p, FACE_DOWN) => {}
         UNION_SCIENCE => return two_options(UNION_FACE_DOWN),
         UNION_FACE_DOWN => {
             if reply.tag == 0 {
-                turn_face_down(g, p);
+                turn_face_down(g, p)?;
             }
         }
         UNION_ORDER => return two_options(UNION_ORDERED),
         _ => {
             if reply.tag == 0 {
-                turn_face_down(g, p);
+                turn_face_down(g, p)?;
             } else {
-                g.raise_rating(p, 1);
+                g.raise_rating(p, 1)?;
             }
             g.add_stock(p, MONEY, -4);
         }
@@ -220,15 +222,23 @@ fn pharmacy_union_later(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     Ok(None)
 }
 
+/// How much the rating rises when the card is turned face down.
+const FACE_DOWN: i16 = 3;
+
+/// Whether the player can pay the Reds for so much more rating.
+fn can_raise(g: &Game, p: P, steps: i16) -> bool {
+    g.can_afford(p, &Budget { reds: g.reds_cost(p, &Raises::rating(steps)), ..Budget::default() })
+}
+
 /// The tags of the corporation don't count any more.
-fn turn_face_down(g: &mut Game, p: P) {
+fn turn_face_down(g: &mut Game, p: P) -> Done {
     let tags = g.def(PHARMACY_UNION).tags;
     let player = &mut g.players[p];
     player.is_disabled = true;
     for (count, less) in player.tags.iter_mut().zip(tags) {
         *count = count.saturating_sub(less);
     }
-    g.raise_rating(p, 3);
+    g.raise_rating(p, FACE_DOWN)
 }
 
 /// `count` resources of the player's choice.

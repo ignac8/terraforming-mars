@@ -7,6 +7,7 @@ use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
 use crate::rules::Budget;
 use crate::state::*;
+use crate::turmoil::SIDES;
 
 fn one_of(rng: &mut Rng, set: Spaces) -> u8 {
     let at = rng.below(set.count_ones() as usize);
@@ -80,7 +81,7 @@ fn one_place(rng: &mut Rng, q: &Question) -> u8 {
 
 fn play_one(g: &Game, p: P, rng: &mut Rng, cards: &CardSet) -> Answer {
     let card = one_card(rng, cards);
-    Answer::Play(card, simple_payment(g, p, &g.budget(card, &g.discounts(p))))
+    Answer::Play(card, simple_payment(g, p, &g.budget(p, card, &g.discounts(p))))
 }
 
 fn do_one_project(g: &Game, p: P, rng: &mut Rng, projects: u8) -> Answer {
@@ -147,6 +148,10 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                 }
                 Ask::Play => play_one(g, p, rng, &q.cards),
                 Ask::Project => do_one_project(g, p, rng, q.projects),
+                Ask::Delegate => {
+                    let bit = one_of(rng, q.spaces);
+                    Answer::Remove(Party::ALL[bit as usize / SIDES], bit % SIDES as u8)
+                }
             }
         }
     }
@@ -171,6 +176,8 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         3 * (menu.projects != 0) as usize,
         menu.sell as usize,
         12 * (menu.trades.tiles != 0) as usize,
+        4 * menu.delegate as usize,
+        4 * menu.policy as usize,
         menu.pass as usize,
     ];
     let mut at = rng.below(weights.iter().sum());
@@ -190,6 +197,8 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(7) => do_one_project(g, p, rng, menu.projects),
         Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
         Some(9) => Answer::Trade(one_of(rng, menu.trades.fees as Spaces), one_of(rng, menu.trades.tiles as Spaces)),
+        Some(10) => Answer::Delegate(Party::ALL[rng.below(Party::COUNT)]),
+        Some(11) => Answer::Policy,
         _ => Answer::Pass,
     }
 }

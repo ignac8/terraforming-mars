@@ -14,6 +14,7 @@ pub const CARDS: &[Entry] = &[
     (
         ATMOSCOOP,
         Code {
+            can_play: Some(|g, p, _, budget| can_raise_one(g, p, budget, &[Parameter::Temperature, Parameter::Venus])),
             play: Some(|g, p, this| {
                 let open = [Parameter::Temperature, Parameter::Venus].into_iter().filter(|&what| g.steps_left(what) > 0);
                 let question = open.fold(Question::options(Reaction::Go(Step::new(this, 0))), |q, what| q.option(what as u8));
@@ -164,8 +165,7 @@ pub const CARDS: &[Entry] = &[
     (
         ATMOSPHERIC_ENHANCERS,
         Code {
-            // The game asks for a price of 0
-            can_play: Some(|g, p, _, _| !g.is_short(p)),
+            can_play: Some(|g, p, _, budget| can_raise_one(g, p, budget, &[Parameter::Oxygen, Parameter::Temperature, Parameter::Venus])),
             play: Some(|g, p, _| {
                 draw_floater_cards(g, p);
                 Ok(None)
@@ -238,7 +238,10 @@ pub const CARDS: &[Entry] = &[
         VENUS_SHUTTLES,
         Code {
             // Not `can_pay`: the game refuses it while plants are below zero
-            can_act: Some(|g, p, _| g.can_afford(p, &Budget { cost: shuttle_cost(g, p), ..Budget::default() })),
+            can_act: Some(|g, p, _| {
+                let reds = g.reds_cost(p, &Raises::one(Parameter::Venus));
+                g.can_afford(p, &Budget { cost: shuttle_cost(g, p), reds, ..Budget::default() })
+            }),
             act: Some(|g, p, this| {
                 let then = Then::Go(Step::new(this, 0));
                 g.defer(p, Act::Pay { amount: shuttle_cost(g, p) as u16, steel: false, titanium: false, then })?;
@@ -254,6 +257,11 @@ const ATTACK: u8 = 0;
 const LEAVE: u8 = 1;
 const ADD: u8 = 0;
 const SPEND: u8 = 1;
+
+/// Whether the player can pay the Reds for two steps of one of these parameters.
+fn can_raise_one(g: &Game, p: P, budget: &Budget, parameters: &[Parameter]) -> bool {
+    parameters.iter().any(|&what| g.can_afford(p, &Budget { reds: g.reds_cost(p, &Raises::of(what, 2)), ..*budget }))
+}
 
 /// Resources for a card of the player with a Venus tag that collects one of these. A single such card gets them at once.
 fn add_to_venus_card(g: &mut Game, p: P, stores: &[Store], count: u8) -> Asks {

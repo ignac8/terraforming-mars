@@ -4,8 +4,9 @@ use crate::cards::code;
 use crate::colonies::{Fee, Trades};
 use crate::def::*;
 use crate::jobs::*;
-use crate::rules::GOALS;
+use crate::rules::{Budget, GOALS};
 use crate::state::*;
+use crate::turmoil::SIDES;
 
 /// What a player can do in a turn.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -27,13 +28,24 @@ pub struct Menu {
     pub projects: u8,
     /// Whether there is something to sell.
     pub sell: bool,
+    /// Whether a delegate can be sent to any party.
+    pub delegate: bool,
+    /// Whether the policy of the ruling party can be used.
+    pub policy: bool,
 }
 
 impl Menu {
     /// Whether there is nothing to do but to pass.
     pub fn is_empty(&self) -> bool {
         let goals = self.milestones | self.awards;
-        goals | self.projects == 0 && self.greenery == 0 && !self.heat && !self.sell && self.actions.is_empty() && self.cards.is_empty()
+        goals | self.projects == 0
+            && self.greenery == 0
+            && !self.heat
+            && !self.sell
+            && !self.delegate
+            && !self.policy
+            && self.actions.is_empty()
+            && self.cards.is_empty()
     }
 }
 
@@ -47,8 +59,8 @@ impl Game {
         let must_act = self.has_head_start(p);
         let mut menu = Menu {
             milestones: if can_claim { set(self.goals().milestones.len(), &|i| self.may_claim(p, i)) } else { 0 },
-            greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
-            heat: self.available_heat(p) >= 8 && !self.is_short(p),
+            greenery: if self.can_convert_plants(p) { self.spaces_for(p, Place::Greenery, None) } else { 0 },
+            heat: self.can_convert_heat(p),
             actions: self.usable_actions(p),
             cards: self.playable_cards(p),
             trades: self.trades(p),
@@ -57,6 +69,8 @@ impl Game {
             awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(self.goals().awards.len(), &|i| !self.is_funded(i)) } else { 0 },
             projects: self.usable_projects(p),
             sell: self.len(Zone::Hand, p) > 0 && !self.is_short(p),
+            delegate: self.can_send_delegate(p),
+            policy: self.can_use_policy(p),
         };
         if *barred != Barred::default() {
             barred.cards.iter().for_each(|card| menu.cards.remove(card));
@@ -71,6 +85,19 @@ impl Game {
             }
         }
         menu
+    }
+
+    /// Whether the player has the plants for a greenery, and the M€ for the Reds.
+    fn can_convert_plants(&self, p: P) -> bool {
+        let player = &self.players[p];
+        let reds = self.reds_cost(p, &Raises::one(Parameter::Oxygen));
+        player.stock[PLANTS] >= player.greenery_cost as i16 && (reds == 0 || self.can_afford(p, &Budget { reds, ..Budget::default() }))
+    }
+
+    fn can_convert_heat(&self, p: P) -> bool {
+        let mut reserved = [0; 6];
+        reserved[HEAT] = 8;
+        self.can_afford(p, &Budget { reds: self.reds_cost(p, &Raises::one(Parameter::Temperature)), reserved, ..Budget::default() })
     }
 
     fn may_claim(&self, p: P, milestone: u8) -> bool {
@@ -161,12 +188,12 @@ impl Game {
         match *answer {
             Answer::Greenery(space) => {
                 let cost = self.players[p].greenery_cost as i16;
-                allow(self.players[p].stock[PLANTS] >= cost && has(self.spaces_for(p, Place::Greenery, None), space))?;
+                allow(self.can_convert_plants(p) && has(self.spaces_for(p, Place::Greenery, None), space))?;
                 self.add_greenery(p, space, true, true)?;
                 self.add_stock(p, PLANTS, -cost);
             }
             Answer::Heat => {
-                allow(self.available_heat(p) >= 8 && !self.is_short(p))?;
+                allow(self.can_convert_heat(p))?;
                 self.spend_heat(p, 8, Then::BonusTemperature)?;
             }
             Answer::Action(card) => {
@@ -215,6 +242,14 @@ impl Game {
                 self.add_stock(p, MONEY, cards.len() as i16);
                 self.discard_from_hand(p, |card| cards.has(card));
             }
+            Answer::Policy => {
+                allow(self.can_use_policy(p))?;
+                self.use_policy(p)?;
+            }
+            Answer::Delegate(party) => {
+                allow(self.can_send_delegate(p))?;
+                self.send_from_menu(p, party)?;
+            }
             Answer::EndTurn => {
                 allow(self.players[p].actions > 0 && !self.others_have_passed(p) && !self.has_head_start(p))?;
                 self.players[p].actions = 2;
@@ -253,6 +288,10 @@ impl Game {
             (Ask::Player, &Answer::Player(player)) => {
                 allow(has(q.players as Spaces, player))?;
                 reply.player = player;
+            }
+            (Ask::Delegate, &Answer::Remove(party, side)) => {
+                reply.tag = party as u8 * SIDES as u8 + side;
+                allow((side as usize) < SIDES && has(q.spaces, reply.tag))?;
             }
             (Ask::Pay, Answer::Pay(paid)) => {
                 if !self.is_enough(p, paid, &self.bill(q)) {

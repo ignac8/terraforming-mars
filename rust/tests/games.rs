@@ -4,7 +4,7 @@ use tm::bot::{Bot, Mind};
 use tm::cards::code;
 use tm::data::BOARDS;
 use tm::data::card::*;
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MONEY, MOST_GOALS, Milestone, PLANTS, Parameter, module, source};
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MONEY, MOST_GOALS, Milestone, PLANTS, Parameter, Party, module, source};
 use tm::jobs::{Act, Answer, Payment, Reaction, Step, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -17,6 +17,7 @@ use tm::words::{describe_answer, parse_answer};
 fn start(number: u32) -> Game {
     let tournament = number.is_multiple_of(3);
     let with_preludes = HAS_EXPANSIONS && !tournament && number % 7 > 2;
+    let with_turmoil = HAS_EXPANSIONS && !tournament && number % 3 == 1;
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
     // The goals of the map or any others, each at most once, and not always as many
@@ -43,6 +44,7 @@ fn start(number: u32) -> Game {
             (number / 4 % 2 == 1, module::PROMO),
             (number / 5 % 2 == 1, module::COLONIES),
             (number % 11 > 6, module::VENUS),
+            (with_turmoil, module::TURMOIL),
         ]
         .iter()
         .filter(|(is_in, module)| *is_in && HAS_EXPANSIONS && !tournament && (with_preludes || *module != module::PRELUDE_2))
@@ -81,6 +83,8 @@ fn nonsense(rng: &mut Rng) -> Answer {
         17 => Answer::Trade(b % 4, c % 12),
         18 => Answer::Colony(b % 12),
         19 => Answer::Heats([b as u16 % 12, c as u16 % 6]),
+        20 => Answer::Delegate(Party::ALL[b as usize % Party::COUNT]),
+        21 => Answer::Units([a % 3, b % 3, c % 3, 0, 0, 0]),
         _ => Answer::Option(b % 12, c as u16),
     }
 }

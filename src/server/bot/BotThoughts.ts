@@ -118,7 +118,8 @@ export class BotThoughts {
     if (input instanceof OrOptions && response.type === 'or') {
       const option = input.options[response.index];
       if (BotWords.isMenu(input)) {
-        const inner = option instanceof OrOptions && response.response.type === 'or' ? {name: structuredClone(option.options[response.response.index].title)} : {};
+        const inner = option instanceof OrOptions && response.response.type === 'or' ? {name: structuredClone(option.options[response.response.index].title)} :
+          response.response.type === 'party' ? {name: response.response.partyName} : {};
         return {kind: BotWords.entryOf(option), ...inner, ...BotThoughts.details(response)};
       }
       return {kind: 'option', name: structuredClone(option.title), ...BotThoughts.details(response)};

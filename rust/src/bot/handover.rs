@@ -29,7 +29,8 @@ impl Handover {
             let mut known = notes[of].take().unwrap_or_else(Notes::new);
             known.go_on(g, of, true);
             let theirs = View::with(g, of, view.mind, view.powers, known);
-            let found = pack.iter().map(|&card| (theirs.potential(card) - view.w.dear_buy * g.card_price(of) as f64).max(0.0)).collect();
+            let price = g.card_price(of) as f64;
+            let found = pack.iter().map(|&card| (theirs.potential(card) - view.w.dear_buy * price).max(0.0)).collect();
             notes[of] = Some(theirs.notes);
             found
         };

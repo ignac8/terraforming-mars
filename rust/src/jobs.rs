@@ -95,6 +95,10 @@ pub enum Then {
     BonusOcean,
     /// The step of temperature on Vastitas Borealis.
     BonusTemperature,
+    /// The Reds are paid for so many steps of the rating.
+    Rating(u8),
+    /// What the player gets for the policy of the ruling party.
+    Policy,
     /// Other tiles of `Act::Tiles`.
     Tiles(u8, Step),
     /// The colony on Terra Cimmeria.
@@ -347,6 +351,22 @@ pub enum Act {
     },
     /// A prelude that couldn't be played leaves the game.
     Fizzled(Card),
+    /// Steps of the rating.
+    Rating {
+        steps: i8,
+    },
+    /// So many delegates from the reserve go to one party.
+    Delegates {
+        count: u8,
+    },
+    /// An ocean leaves the board.
+    RemoveOcean,
+    /// Corrosive Rain takes floaters from a card, or M€.
+    LoseFloaters,
+    /// So many resources of any kinds.
+    Split {
+        count: u8,
+    },
     /// The game goes on in this phase.
     Phase(Phase),
 }
@@ -395,11 +415,23 @@ pub enum Between {
     WorldGovernment,
     /// The colony tiles are free again and their markers go up.
     Colonies,
+    /// The rating falls and the current event takes place. Without Turmoil nothing happens in these three.
+    GlobalEvent,
+    NewGovernment,
+    EndOfTurmoil,
     NextGeneration,
 }
 
-/// In the order of the game. Turmoil has its place before the last one.
-pub const BETWEEN: [Between; 4] = [Between::FinalGreeneries, Between::WorldGovernment, Between::Colonies, Between::NextGeneration];
+/// In the order of the game.
+pub const BETWEEN: [Between; 7] = [
+    Between::FinalGreeneries,
+    Between::WorldGovernment,
+    Between::Colonies,
+    Between::GlobalEvent,
+    Between::NewGovernment,
+    Between::EndOfTurmoil,
+    Between::NextGeneration,
+];
 
 impl Between {
     /// How the game goes on when this step is done.
@@ -482,6 +514,8 @@ pub enum Ask {
     Project,
     /// `most` resources of any kinds.
     Resources,
+    /// A delegate of some side in some party: `spaces` has a bit for each, `turmoil::SIDES` in a row for each party.
+    Delegate,
 }
 
 /// What to do with the answer.
@@ -523,6 +557,11 @@ pub enum Reaction {
     Merge(Drawn),
     /// The tag of the choice is a parameter, which goes up one step.
     WorldGovernment,
+    /// So many delegates. The tag of the choice is a party.
+    Delegates(u8),
+    RemoveOcean,
+    LoseFloaters,
+    Split,
 }
 
 /// Sabotage has the most: three resources of each opponent, or none.
@@ -692,6 +731,12 @@ pub enum Answer {
     /// The place in `Fee::ALL` and the number of the colony tile.
     Trade(u8, u8),
     Sell(CardSet),
+    /// The policy of the ruling party.
+    Policy,
+    /// A delegate to this party.
+    Delegate(Party),
+    /// The delegate of this side in this party.
+    Remove(Party, u8),
     EndTurn,
     // Also `Waiting::FirstAction`
     Pass,
@@ -828,7 +873,12 @@ impl Act {
             | Act::OwnersBonus { .. }
             | Act::OwnBonus { .. }
             | Act::AddHere { .. }
-            | Act::Fizzled(_) => Priority::Default,
+            | Act::Fizzled(_)
+            | Act::Rating { .. }
+            | Act::Delegates { .. }
+            | Act::RemoveOcean
+            | Act::LoseFloaters
+            | Act::Split { .. } => Priority::Default,
             Act::Phase(_) => Priority::BackOfTheLine,
         }
     }

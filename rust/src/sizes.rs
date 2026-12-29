@@ -37,6 +37,9 @@ pub const QUESTIONS: usize = PLAYERS + 2;
 /// Zones of cards, each for every player. The last three of `Zone` are only for expansions.
 pub const ZONES: usize = if HAS_EXPANSIONS { 7 } else { 4 } * PLAYERS;
 
+/// The government of Turmoil.
+pub const GOVERNMENTS: usize = HAS_EXPANSIONS as usize;
+
 /// How many numbers these are.
 pub const fn count(ranges: &[Range<u16>]) -> usize {
     let (mut sum, mut i) = (0, 0);

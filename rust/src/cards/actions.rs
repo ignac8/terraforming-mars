@@ -88,7 +88,10 @@ pub const CARDS: &[Entry] = &[
         },
     ),
     // The action is declared. The game also asks whether nothing can be paid, which matters with Reds.
-    (WATER_SPLITTING_PLANT, Code { can_act: Some(|g, p, _| g.can_afford(p, &Budget::default())), ..Code::NONE }),
+    (
+        WATER_SPLITTING_PLANT,
+        Code { can_act: Some(|g, p, _| g.can_afford(p, &Budget { reds: g.reds_cost(p, &Raises::one(Parameter::Oxygen)), ..Budget::default() })), ..Code::NONE },
+    ),
     // A card for a card after each science tag, when its turn comes
     (
         MARS_UNIVERSITY,

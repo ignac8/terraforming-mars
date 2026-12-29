@@ -18,11 +18,13 @@ use super::{promo, venus};
 use crate::colonies::Fee;
 use crate::data::card::*;
 use crate::def::*;
+use crate::events::RAIN_MONEY;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::random::simple_payment;
 use crate::rules::Budget;
 use crate::state::*;
+use crate::turmoil::{DELEGATE_COST, POLICY_COST, SIDES};
 
 /// Hired Raiders and Sabotage word an option as the victim times this plus the resource.
 const UNITS: usize = 6;
@@ -211,7 +213,7 @@ fn with_the_last(view: &View, budget: &Budget, mut payment: Payment, mut rest: i
 /// The same for a card. If that leaves too few M€ for the space of its tile, metal pays as much as it can.
 pub(super) fn pay_for_card(view: &View, card: Card) -> Payment {
     let (g, p, me) = (view.g, view.p, view.me());
-    let budget = g.budget(card, view.discounts());
+    let budget = g.budget(p, card, view.discounts());
     let paid = pay_for(view, &budget);
     if g.pays_for(p, card, &paid, view.discounts()) {
         return paid;
@@ -514,6 +516,32 @@ impl<'a> Bot<'a> {
                 best.offer(score, answer, Card::NONE);
             }
         }
+        if menu.policy
+            && let Some(government) = g.turmoil()
+        {
+            let bill = POLICY_COST as f64 * money;
+            let gain = |then: &Prices| if government.ruling == Party::Scientists { 3.0 * then.card } else { then.production[ENERGY] + then.production[HEAT] };
+            let worth = gain(now);
+            let score = rate(view, worth, gain(next), bill);
+            let wanted = worth > bill && score > w.pass_at;
+            self.idea(Answer::Policy, Card::NONE, if wanted { score } else { worth - bill }, wanted);
+            if wanted {
+                best.offer(score, Answer::Policy, Card::NONE);
+            }
+        }
+        if menu.delegate
+            && let (Some((worth, party)), Some(government)) = (view.best_party(), g.turmoil())
+        {
+            // The free one always goes somewhere
+            let is_free = government.sent >> p & 1 == 0;
+            let bill = DELEGATE_COST as f64 * money;
+            let score = if is_free { 50.0 + worth } else { rate(view, worth, 0.5 * worth, bill) };
+            let wanted = (is_free || worth > bill) && score > w.pass_at;
+            self.idea(Answer::Delegate(party), Card::NONE, if wanted { score } else { worth - bill }, wanted);
+            if wanted {
+                best.offer(score, Answer::Delegate(party), Card::NONE);
+            }
+        }
         if self.ideas.is_some() && menu.sell && !sellable(view).is_empty() {
             self.idea(Answer::Sell(sellable(view)), Card::NONE, 0.0, best.answer.is_none());
         }
@@ -644,6 +672,10 @@ impl<'a> Bot<'a> {
                 bills.max_by(|a, b| score(a).total_cmp(&score(b))).ok_or(NoAnswer::Nothing)?.0
             }
             Ask::Project => self.best_project(view, q.projects).ok_or(NoAnswer::Nothing)?.1,
+            Ask::Delegate => {
+                let bit = view.best_delegate_to_remove(q.spaces).ok_or(NoAnswer::Nothing)?;
+                Answer::Remove(Party::ALL[bit as usize / SIDES], bit % SIDES as u8)
+            }
         })
     }
 
@@ -777,6 +809,8 @@ impl<'a> Bot<'a> {
                     (worth + front, 0)
                 }
                 (MARS_UNIVERSITY | FLOODING | HIRED_RAIDERS | SABOTAGE, _) => (0.0, 0),
+                (SPECIAL_PERMIT, _) => (4.0 * p.stock[PLANTS] * (1.0 + view.hurt) + 0.01 * rival(&g.players[tag as usize]), 0),
+                (RECRUITMENT, _) => (g.turmoil().map_or(0.0, |government| view.party(government, Party::ALL[tag as usize])), 0),
                 (card, _) => option_of_prelude(view, q, choice)
                     .or_else(|| promo::option(view, q, step, choice))
                     .or_else(|| colonies::option(view, q, step, choice))
@@ -787,6 +821,13 @@ impl<'a> Bot<'a> {
             // Nobody gains by it, and there is no estimate yet for what it does to the length of the game
             Reaction::WorldGovernment if choice.pick == Pick::Space => (0.0, view.choose(q.spaces, TileKind::Ocean).ok_or(NoAnswer::Nothing)?.0 as u16),
             Reaction::WorldGovernment => (0.0, 0),
+            Reaction::LoseFloaters if tag == 0 => (-(p.stock[MONEY] * g.players[view.p].stock[MONEY].min(RAIN_MONEY) as f64), 0),
+            Reaction::LoseFloaters => {
+                let worths = q.cards.iter().map(|card| (view.resource_worth(card, p), card));
+                let (worth, card) = worths.min_by(|a, b| a.0.total_cmp(&b.0)).ok_or(NoAnswer::Nothing)?;
+                (-2.0 * worth, card.0)
+            }
+            Reaction::Delegates(_) => (g.turmoil().map_or(0.0, |government| view.party(government, Party::ALL[tag as usize])), 0),
             _ => return Err(NoAnswer::Nothing),
         })
     }

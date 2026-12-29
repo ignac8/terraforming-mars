@@ -184,7 +184,7 @@ pub const CARDS: &[Entry] = &[
         SUPERCAPACITORS,
         Code {
             go: Some(|g, p, _, reply| {
-                g.finish_production(p, reply.amount as i16);
+                g.finish_production(p, reply.amount as i16)?;
                 Ok(None)
             }),
             ..Code::NONE
