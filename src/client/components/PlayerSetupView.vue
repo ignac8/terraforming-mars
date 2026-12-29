@@ -52,8 +52,8 @@
     <DynamicTitle title="Game details" :color="thisPlayer.color" />
 
     <div class="player-home-block" v-if="game.mode !== 'solo'">
-      <Milestones :showScores="false" :milestones="game.milestones" :isAutoma="game.gameOptions.automa" :automaMapSet="automaMapSet" />
-      <Awards :show-scores="false" :awards="game.awards" :isAutoma="game.gameOptions.automa" :automaMapSet="automaMapSet" />
+      <Milestones :showScores="false" :milestones="game.milestones" :isAutoma="game.gameOptions.automa.enabled" :automaMapSet="automaMapSet" />
+      <Awards :show-scores="false" :awards="game.awards" :isAutoma="game.gameOptions.automa.enabled" :automaMapSet="automaMapSet" />
     </div>
 
     <div class="player-home-block player-home-block--turnorder nofloat" v-if="game.mode === 'multiplayer'">

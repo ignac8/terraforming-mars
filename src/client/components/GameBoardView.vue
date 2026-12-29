@@ -35,8 +35,8 @@
 
   <div v-if="game.mode !== 'solo'" class="player-home-block--milestones-and-awards">
     <a class="hotkey-target"></a>
-    <Milestones :milestones="game.milestones" :isAutoma="game.gameOptions.automa" :automaMapSet="automaMapSet" />
-    <Awards :awards="game.awards" :isAutoma="game.gameOptions.automa" :automaMapSet="automaMapSet" />
+    <Milestones :milestones="game.milestones" :isAutoma="game.gameOptions.automa.enabled" :automaMapSet="automaMapSet" />
+    <Awards :awards="game.awards" :isAutoma="game.gameOptions.automa.enabled" :automaMapSet="automaMapSet" />
   </div>
 </template>
 

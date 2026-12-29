@@ -6,6 +6,7 @@ import Awards from '@/client/components/Awards.vue';
 import Milestones from '@/client/components/Milestones.vue';
 import {BoardName} from '@/common/boards/BoardName';
 import {fakeGameModel, fakePublicPlayerModel} from './testHelpers';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('GameBoardView', () => {
   it('mounts without errors', () => {
@@ -22,7 +23,7 @@ describe('GameBoardView', () => {
 
   it('tells the milestones and awards whose MarsBot rules apply', () => {
     const game = fakeGameModel({mode: 'automa'});
-    game.gameOptions.automa = true;
+    game.gameOptions.automa = {enabled: true, difficulty: Difficulty.NORMAL};
     game.gameOptions.boardName = BoardName.HELLAS;
     const wrapper = shallowMount(GameBoardView, {
       ...globalConfig,
