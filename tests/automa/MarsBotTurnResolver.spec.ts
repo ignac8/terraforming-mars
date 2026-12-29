@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {TrackAction, TrackDefinition} from '@/common/automa/AutomaTypes';
+import {Difficulty, TrackAction, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {CardResource} from '@/common/CardResource';
 import {CardType} from '@/common/cards/CardType';
 import {Tag} from '@/common/cards/Tag';
@@ -143,10 +143,10 @@ describe('MarsBotTurnResolver', () => {
   }
 
   for (const run of [
-    {difficulty: 'easy', expected: [1, 0, 0, 0, 0, 0, 0]},
-    {difficulty: 'normal', expected: [2, 0, 0, 0, 0, 0, 0]},
-    {difficulty: 'hard', expected: [2, 0, 0, 0, 0, 0, 0]},
-    {difficulty: 'brutal', expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.EASY, expected: [1, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.NORMAL, expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.HARD, expected: [2, 0, 0, 0, 0, 0, 0]},
+    {difficulty: Difficulty.BRUTAL, expected: [2, 0, 0, 0, 0, 0, 0]},
   ] as const) {
     it('ignores the Advance icon on Easy: ' + JSON.stringify(run), () => {
       const {resolver, positions} = setup('advance', {difficulty: run.difficulty});
