@@ -142,6 +142,8 @@ public class MainActivity extends Activity {
         webView.loadUrl(serverUrl("/"));
       } else if (id == R.id.menu_saved_games) {
         webView.loadUrl(serverUrl(SAVED_GAMES_PATH));
+      } else if (id == R.id.menu_delete_game) {
+        SavedGames.chooseAndDelete(this, () -> webView.loadUrl(serverUrl("/")));
       } else if (id == R.id.menu_admin) {
         webView.loadUrl(serverUrl(ADMIN_PATH));
       } else if (id == R.id.menu_diagnostics) {

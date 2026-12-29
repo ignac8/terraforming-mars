@@ -8,6 +8,9 @@
         android:id="@+id/menu_saved_games"
         android:title="@string/menu_saved_games" />
     <item
+        android:id="@+id/menu_delete_game"
+        android:title="@string/menu_delete_game" />
+    <item
         android:id="@+id/menu_admin"
         android:title="@string/menu_admin" />
     <item
