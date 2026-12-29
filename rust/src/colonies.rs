@@ -3,7 +3,7 @@
 //! A tile goes by its number in `data::COLONIES` everywhere. A program without expansions has no room for them.
 
 use crate::cards::Asks;
-use crate::data::card::{POSEIDON, STORMCRAFT_INCORPORATED, TITAN_FLOATING_LAUNCH_PAD};
+use crate::data::card::{COLONY_TRADE_HUB, POSEIDON, STORMCRAFT_INCORPORATED, TITAN_FLOATING_LAUNCH_PAD};
 use crate::data::{COLONIES, STANDARD_PROJECTS, WITH_COLONIES};
 use crate::def::*;
 use crate::jobs::*;
@@ -134,7 +134,7 @@ impl Colonies {
 impl Setup {
     /// The standard projects in the order in which the game offers them. Answers and `Menu::projects` count by these places.
     pub fn projects(&self) -> &'static [(Project, u8)] {
-        if HAS_EXPANSIONS && self.expansions & Setup::COLONIES != 0 { &WITH_COLONIES } else { &STANDARD_PROJECTS }
+        if HAS_EXPANSIONS && self.modules & module::COLONIES != 0 { &WITH_COLONIES } else { &STANDARD_PROJECTS }
     }
 }
 
@@ -234,6 +234,9 @@ impl Game {
         for owner in self.seats() {
             if self.has(owner, POSEIDON) {
                 self.add_production(owner, MONEY, 1)?;
+            }
+            if self.has(owner, COLONY_TRADE_HUB) {
+                self.add_stock(owner, MONEY, 2);
             }
         }
         Ok(())
@@ -353,7 +356,7 @@ impl Game {
             (Benefit::Add(store), count) => self.defer(p, Act::AddTo { store: Some(store), count, min: 0, robots: false, tag: None })?,
             (Benefit::Draw, count) => self.defer(p, Act::DrawAll { count })?,
             (Benefit::DrawAndDiscard, _) => self.defer(p, Act::DrawAndDiscard)?,
-            (Benefit::Ocean, _) => self.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Nothing })?,
+            (Benefit::Ocean, _) => self.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Nothing })?,
         }
         Ok(())
     }

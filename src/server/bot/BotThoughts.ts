@@ -128,7 +128,7 @@ export class BotThoughts {
 
   private static kindOfChoice(player: IPlayer, input: SelectCard<ICard>): BotMove['kind'] {
     const kind = BotWords.kindOfCards(player.game, input);
-    return kind === 'again' ? 'draft' : kind;
+    return kind === 'again' ? 'draft' : kind === 'prelude' ? 'cards' : kind;
   }
 
   private static kindOf({type}: InputResponse): BotMove['kind'] {

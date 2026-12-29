@@ -25,7 +25,7 @@ function run(script: string, setting: string): Promise<void> {
   });
 }
 
-/** Picked from 1,200 games: nearly everything that the cards of the base game can do happens in them. */
+/** Picked from 1,200 games, and the last ones from 150 with Prelude: nearly everything that the cards can do happens in them. */
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
 /** The same for the promo cards. The build of the server doesn't play these: bots don't get such games yet. */
@@ -45,7 +45,7 @@ const COLONIES_GAMES = {
 };
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '6e9becb95396480b5131ed7f769141ca2d4289fcd9b3522e5915fc9f170111fd'};
+const KNOWN = {bot: 2, hash: '183a1581b3e0a33a2b2d92f8f48a03aa8565d8325882940f5728b017eff370ec'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

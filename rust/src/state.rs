@@ -1,11 +1,10 @@
 //! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
 
-use std::sync::LazyLock;
-
 use crate::colonies::Colonies;
-use crate::data::{BOARDS, DEFS, EXPANSIONS, ROWS};
+use crate::data::{BOARDS, DEFS, MODULES, ROWS};
 use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
+use crate::preludes::Pile;
 use crate::rng::Rng;
 pub use crate::sizes::*;
 
@@ -139,7 +138,7 @@ pub fn has(set: Spaces, space: u8) -> bool {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Zone {
     Hand,
-    /// Played project cards. The corporation comes before them.
+    /// Played project cards and preludes, and corporations that came later. The first corporation comes before them.
     Table,
     /// Picked in the draft, or dealt at the start.
     Drafted,
@@ -149,6 +148,8 @@ pub enum Zone {
     Hosted,
     /// Drawn to keep one of them.
     Drawn,
+    /// Dealt or drafted preludes, and once the corporation is chosen those that are still to be played.
+    Preludes,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -156,7 +157,11 @@ pub enum Phase {
     Research,
     Drafting,
     InitialDrafting,
+    /// Everybody plays their preludes, before the first action.
+    Preludes,
     Action,
+    /// Somebody acts for the World Government in the middle of their turn: they raise a parameter but gain nothing from it.
+    Solar,
     Production,
     Between,
     End,
@@ -189,8 +194,14 @@ pub struct Player {
     /// Helion.
     pub heat_is_money: bool,
     pub raised_rating: bool,
-    /// The first action of the corporation is still to be taken.
-    pub first_action: bool,
+    /// Whether they did so in this generation while it was a time for actions.
+    pub raised_in_action: bool,
+    /// Preservation Program: the next step of the rating in a time for actions is lost.
+    pub loses_step: bool,
+    /// Corporations whose first action is still to be taken, in the order in which they were played.
+    pub first_actions: [Card; FIRST_ACTIONS],
+    /// Steps by which requirements are easier while the game only looks at what would be possible.
+    pub easier: u8,
     /// Whether the player has to pick a card in this round of the draft.
     pub to_draft: bool,
     /// Those who took something from this player in this generation, as bits.
@@ -215,45 +226,53 @@ pub struct Setup {
     pub initial_draft: bool,
     /// How many corporations each player chooses from, unless it is a tournament game.
     pub corporations: u8,
-    /// Bits by the place in `data::EXPANSIONS`.
-    pub expansions: u8,
+    /// Whose cards are in the decks, as bits of `module`.
+    pub modules: u8,
+    /// How many preludes each player chooses two from. 0: nobody has any.
+    pub preludes: u8,
+    /// A draft of these preludes after that of the first ten cards.
+    pub prelude_draft: bool,
     pub goals: GoalSet,
 }
 
-/// For each value of `Setup::expansions` the cards that such games don't have.
-static MISSING: LazyLock<[CardSet; SETS]> = LazyLock::new(|| {
-    std::array::from_fn(|set| {
-        let mut missing = CardSet::EMPTY;
-        for (i, expansion) in EXPANSIONS.iter().enumerate() {
-            let new = expansion.projects.clone().chain(expansion.corporations.clone()).map(Card);
-            let new = new.filter(|card| (card.0 as usize) < NUMBERS);
-            if set >> i & 1 == 1 { expansion.removes.iter().for_each(|&card| missing.add(card)) } else { new.for_each(|card| missing.add(card)) }
-        }
-        missing
-    })
-});
-
 impl Setup {
+    /// The simplest game for two: others only name what they have in another way.
+    pub const USUAL: Setup = Setup {
+        players: 2,
+        board: 0,
+        first: 0,
+        rebalance: 0,
+        tournament: false,
+        draft: false,
+        initial_draft: false,
+        corporations: 2,
+        modules: 0,
+        preludes: 0,
+        prelude_draft: false,
+        goals: BOARDS[0].goals,
+    };
     /// Corporations that all players of a tournament game choose from.
     pub const TOURNAMENT_POOL: usize = 5;
 
-    pub const COLONIES: u8 = 1;
-    pub const PROMO: u8 = 2;
-
-    /// Cards and printed corporations that these games don't have.
-    pub fn missing(&self) -> &'static CardSet {
-        &MISSING[self.expansions as usize]
+    /// The printed corporations of these games in the order of their deck.
+    pub fn printed_corporations(self) -> impl Iterator<Item = Card> {
+        Card::printed_corporations().filter(move |&card| self.has(card))
     }
 
-    /// The printed corporations of these games in the order of their deck.
-    pub fn printed_corporations(&self) -> impl Iterator<Item = Card> + use<> {
-        let missing = self.missing();
-        Card::printed_corporations().filter(|&card| !missing.has(card))
+    /// Whether corporations can still be drawn later in the game. Only Merger does that.
+    pub fn draws_corporations(&self) -> bool {
+        HAS_EXPANSIONS && self.modules & module::PROMO != 0 && self.preludes > 0 && !self.tournament
     }
 
     /// Whether there are enough printed corporations for everybody.
     pub fn has_enough_corporations(&self) -> bool {
         self.tournament || self.corporations > 0 && self.players as usize * self.corporations as usize <= self.printed_corporations().count()
+    }
+
+    /// Whether games with these modules have the card. The corporations of a tournament need no module.
+    pub fn has(&self, card: Card) -> bool {
+        let (needed, without) = MODULES[card.0 as usize];
+        needed & !self.modules == 0 && without & self.modules == 0
     }
 }
 
@@ -311,16 +330,20 @@ pub struct Game {
     pub discards_count: u16,
 
     /// The next card in the same zone.
-    next: [Card; CARDS],
+    next: [Card; HELD],
     zone_first: [Card; ZONES],
     zone_last: [Card; ZONES],
     zone_len: [u8; ZONES],
-    /// Resources on each played project card. Also free as a memory for cards that need one and collect nothing.
-    pub on_card: [u8; CARDS],
+    /// Resources on each played project card or prelude. Also free as a memory for cards that need one and collect nothing.
+    pub on_card: [u8; HELD],
 
     pub players: [Player; PLAYERS],
     /// Without a place in the program that has no Colonies. See `Game::colonies`.
     pub(crate) colonies: [Colonies; HAS_EXPANSIONS as usize],
+
+    /// The preludes that nobody has, and the corporations that nobody was offered or has chosen. Tournament games don't note the corporations.
+    pub preludes: Pile<PRELUDE_DECK>,
+    pub corporation_pile: Pile<CORPORATION_DECK>,
 
     /// Corporations to choose from, see `offered_to`.
     pub offered: [Card; PRINTED],
@@ -355,6 +378,14 @@ pub struct Barred {
 }
 
 impl Player {
+    /// Leaves out a corporation whose first action is taken or can't be taken any more.
+    pub(crate) fn drop_first_action(&mut self, card: Card) {
+        if let Some(at) = self.first_actions.iter().position(|&other| other == card) {
+            self.first_actions.copy_within(at + 1.., at);
+            self.first_actions[FIRST_ACTIONS - 1] = Card::NONE;
+        }
+    }
+
     pub const NEW: Player = Player {
         stock: [0; 6],
         production: [0; 6],
@@ -374,7 +405,10 @@ impl Player {
         actions: 0,
         heat_is_money: false,
         raised_rating: false,
-        first_action: false,
+        raised_in_action: false,
+        loses_step: false,
+        first_actions: [Card::NONE; FIRST_ACTIONS],
+        easier: 0,
         to_draft: false,
         attackers: 0,
         is_disabled: false,
@@ -420,13 +454,15 @@ impl Game {
             deck_end: 0,
             discards: [Card::NONE; DECK],
             discards_count: 0,
-            next: [Card::NONE; CARDS],
+            next: [Card::NONE; HELD],
             zone_first: [Card::NONE; ZONES],
             zone_last: [Card::NONE; ZONES],
             zone_len: [0; ZONES],
-            on_card: [0; CARDS],
+            on_card: [0; HELD],
             players: [Player::NEW; PLAYERS],
             colonies: [Colonies::NONE; HAS_EXPANSIONS as usize],
+            preludes: Pile::new(),
+            corporation_pile: Pile::new(),
             offered: [Card::NONE; PRINTED],
             waiting: [Waiting::No; PLAYERS],
             cont: [Cont::Nothing; PLAYERS],
@@ -444,11 +480,16 @@ impl Game {
 
     /// Whether the game has promo cards.
     pub fn has_promo(&self) -> bool {
-        HAS_EXPANSIONS && self.setup.expansions & Setup::PROMO != 0
+        HAS_EXPANSIONS && self.setup.modules & module::PROMO != 0
+    }
+
+    /// Whether the game has cards of Prelude or Prelude 2, and with them all that only these bring.
+    pub fn has_preludes(&self) -> bool {
+        HAS_EXPANSIONS && self.setup.modules & (module::PRELUDE | module::PRELUDE_2) != 0
     }
 
     pub fn has_colonies(&self) -> bool {
-        HAS_EXPANSIONS && self.setup.expansions & Setup::COLONIES != 0
+        HAS_EXPANSIONS && self.setup.modules & module::COLONIES != 0
     }
 
     pub fn goals(&self) -> &GoalSet {
@@ -472,6 +513,11 @@ impl Game {
     /// Whether this game has the changed copy of the card.
     pub fn is_changed(&self, card: Card) -> bool {
         ROWS[self.setup.rebalance as usize][card.0 as usize] != card.0 as u16
+    }
+
+    /// Whether the players take turns, so that only one of them can have something to do.
+    pub fn is_turn(&self) -> bool {
+        matches!(self.phase, Phase::Preludes | Phase::Action | Phase::Solar)
     }
 
     pub fn count(&self) -> usize {
@@ -572,6 +618,11 @@ impl Game {
         true
     }
 
+    /// The card behind this one in the same zone.
+    pub(crate) fn after_card(&self, card: Card) -> Option<Card> {
+        Some(self.next[card.0 as usize]).filter(|&next| next != Card::NONE)
+    }
+
     pub fn clear(&mut self, zone: Zone, p: P) {
         let z = Game::zone(zone, p);
         self.zone_first[z] = Card::NONE;
@@ -599,19 +650,28 @@ impl Game {
         self.players[p].played.has(card)
     }
 
-    /// The corporation, then all played project cards in order.
+    /// The corporation, then all played project cards and preludes in order.
     pub fn table(&self, p: P) -> impl Iterator<Item = Card> + '_ {
         let corporation = self.players[p].corporation;
         (corporation != Card::NONE).then_some(corporation).into_iter().chain(self.cards(Zone::Table, p))
     }
 
+    fn is_first_corporation(&self, p: P, card: Card) -> bool {
+        card.0 as usize >= HELD || card == self.players[p].corporation
+    }
+
+    /// The corporations whose first action the player still has to take.
+    pub fn first_actions(&self, p: P) -> impl Iterator<Item = Card> + use<> {
+        self.players[p].first_actions.into_iter().take_while(|&card| card != Card::NONE)
+    }
+
     /// Resources on a card of this player.
     pub fn stored(&self, p: P, card: Card) -> u8 {
-        if card.is_corporation() { self.players[p].on_corporation } else { self.on_card[card.0 as usize] }
+        if self.is_first_corporation(p, card) { self.players[p].on_corporation } else { self.on_card[card.0 as usize] }
     }
 
     pub fn stored_mut(&mut self, p: P, card: Card) -> &mut u8 {
-        if card.is_corporation() { &mut self.players[p].on_corporation } else { &mut self.on_card[card.0 as usize] }
+        if self.is_first_corporation(p, card) { &mut self.players[p].on_corporation } else { &mut self.on_card[card.0 as usize] }
     }
 
     // Cities

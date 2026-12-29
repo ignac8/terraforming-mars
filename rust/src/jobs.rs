@@ -46,6 +46,8 @@ pub struct Part {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Which {
     Play,
+    /// Double Down plays a prelude again that lies on the table: it gets no new resources.
+    Again,
     Action,
     First,
 }
@@ -99,16 +101,69 @@ pub enum Then {
     Trade(u8),
 }
 
-/// Up to four cards from the deck.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Drawn {
-    pub cards: [Card; 4],
-    pub count: u8,
-}
+/// Up to seven cards from the deck. They take nine bits each, because states with all their jobs and questions are copied all the time.
+///
+/// Cards that a seat can't see are `Card::NONE`: only their number is known.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Drawn([u32; 2]);
+
+const _: () = assert!(crate::sizes::NUMBERS < Drawn::HIDDEN as usize);
 
 impl Drawn {
+    pub const MOST: usize = 7;
+    /// All places are free.
+    pub const EMPTY: Drawn = Drawn([u32::MAX; 2]);
+    const BITS: usize = 9;
+    const FREE: u64 = (1 << Drawn::BITS) - 1;
+    const HIDDEN: u64 = Drawn::FREE - 1;
+
+    fn all(&self) -> u64 {
+        self.0[0] as u64 | (self.0[1] as u64) << 32
+    }
+
+    pub fn len(&self) -> usize {
+        let all = self.all();
+        (0..Drawn::MOST).take_while(|at| all >> (at * Drawn::BITS) & Drawn::FREE != Drawn::FREE).count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = Card> + use<> {
-        self.cards.into_iter().take(self.count as usize)
+        let all = self.all();
+        (0..self.len()).map(move |at| match all >> (at * Drawn::BITS) & Drawn::FREE {
+            Drawn::HIDDEN => Card::NONE,
+            card => Card(card as u16),
+        })
+    }
+
+    /// Puts another card at this place, which isn't free.
+    pub fn set(&mut self, at: usize, card: Card) {
+        let card = if card == Card::NONE { Drawn::HIDDEN } else { card.0 as u64 };
+        let all = self.all() & !(Drawn::FREE << (at * Drawn::BITS)) | card << (at * Drawn::BITS);
+        self.0 = [all as u32, (all >> 32) as u32];
+    }
+
+    pub fn push(&mut self, card: Card) -> Done {
+        let at = self.len();
+        if at == Drawn::MOST {
+            return Err(Refused::Full);
+        }
+        self.set(at, card);
+        Ok(())
+    }
+
+    pub fn of(cards: impl IntoIterator<Item = Card>) -> Result<Drawn, Refused> {
+        let mut drawn = Drawn::EMPTY;
+        cards.into_iter().try_for_each(|card| drawn.push(card))?;
+        Ok(drawn)
+    }
+}
+
+impl std::fmt::Debug for Drawn {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
     }
 }
 
@@ -123,6 +178,8 @@ pub enum On {
 }
 
 impl On {
+    pub const OCEAN: On = On::Place(Place::Ocean);
+
     pub fn these(spaces: Spaces) -> On {
         On::These(std::array::from_fn(|word| (spaces >> (32 * word)) as u32))
     }
@@ -148,7 +205,7 @@ pub enum Act {
         then: Then,
     },
     Ocean {
-        on: Place,
+        on: On,
         bonuses: bool,
         then: Then,
     },
@@ -236,6 +293,7 @@ pub enum Act {
     ChooseOne,
     DiscardCards {
         count: u8,
+        then: Then,
     },
     /// Draws cards into the hand.
     DrawAll {
@@ -267,6 +325,10 @@ pub enum Act {
     OwnBonus {
         tile: u8,
     },
+    /// A prelude that couldn't be played leaves the game.
+    Fizzled(Card),
+    /// The game goes on in this phase.
+    Phase(Phase),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -284,18 +346,38 @@ impl Job {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Cont {
     Nothing,
-    /// The player has used an action.
-    ActionDone(u8),
+    /// The player has used an action, or one of those that Head Start gives.
+    ActionDone(u8, bool),
+    /// The same for the first action of a corporation.
+    FirstActionDone(u8, bool),
     /// The next action of this player.
     TakeAction(u8),
+    /// The player has played a prelude.
+    PreludeDone(u8),
     TurnDone,
-    ProductionDone,
-    /// All jobs of this player, not those of others.
-    ResearchDone(u8),
+    /// The step at this place in `BETWEEN`.
+    Between(u8),
+    /// Everybody does this part of the game at the same time, and this player is done but for own jobs, not those of others.
+    PartDone(u8),
     FinalGreenery(u8),
     /// The next of the bonuses in `Colonies::giving` for this player.
     Bonuses(u8),
 }
+
+/// What comes between the production of one generation and the drafting or buying of the next.
+///
+/// A step that asks nobody goes on to the next one at once. One that asks everybody at the same time ends each part with `Cont::PartDone`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Between {
+    /// The end of the game instead of all others, if Mars is terraformed.
+    FinalGreeneries,
+    /// Trade fleets come home and the markers of the colony tiles go up.
+    Colonies,
+    NextGeneration,
+}
+
+/// In the order of the game. The World Government has its place before the colonies, and Turmoil after them.
+pub const BETWEEN: [Between; 3] = [Between::FinalGreeneries, Between::Colonies, Between::NextGeneration];
 
 /// What a player is asked. Everything but `Question` follows from the state.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -306,7 +388,9 @@ pub enum Waiting {
     Draft,
     /// Another pick is allowed as long as others still draft. Needs no answer.
     DraftAgain,
-    /// The first action of the corporation.
+    /// A prelude to play.
+    Prelude,
+    /// The first action of a corporation.
     FirstAction,
     /// Any action: see `Game::menu`.
     Menu,
@@ -329,7 +413,7 @@ pub enum Pick {
     Player,
     /// One of `Question::spaces`.
     Space,
-    /// From `Question::least` to `Question::most`.
+    /// A number from `least` to `most`.
     Amount,
     /// One of `Question::cards` that lies on Self-Replicating Robots, and one that doesn't.
     Hosted,
@@ -363,6 +447,10 @@ pub enum Ask {
     Colony,
     /// `most` heat, also in floaters.
     Heat,
+    /// One of `cards` from the hand, to play it for its price.
+    Play,
+    /// A standard project. `projects` are those that the player can use, but all are shown.
+    Project,
     /// `most` resources of any kinds.
     Resources,
 }
@@ -373,6 +461,8 @@ pub enum Reaction {
     Go(Step),
     /// The tag of the choice is a place in `Behavior::or`.
     Or(Part),
+    /// So many of the resource that is the tag of the choice.
+    Gain(u8),
     Pay(Then),
     Ocean(bool, Then),
     /// This player places the ocean.
@@ -389,11 +479,17 @@ pub enum Reaction {
     Choose(Drawn, bool),
     ChooseOne,
     Research(Drawn),
-    DiscardCards,
+    DiscardCards(Then),
     BuildColony(Then),
     SpendHeat(Then),
     /// The tag of the choice is the number of steps.
     RaiseMarker(u8),
+    Play,
+    Project(Then),
+    /// One of these preludes is played and the others are discarded. True: they lie on the table and one is played again.
+    Prelude(Drawn, bool),
+    /// Merger: one of these corporations comes into play and the others are discarded.
+    Merge(Drawn),
 }
 
 /// Sabotage has the most: three resources of each opponent, or none.
@@ -411,6 +507,8 @@ pub struct Question {
     /// Cities off Mars that can be chosen besides `spaces`, as bits by their place.
     pub off_mars: u8,
     pub players: u8,
+    /// Bits by the place in `Setup::projects`.
+    pub projects: u8,
     pub least: u8,
     pub most: u16,
     pub reaction: Reaction,
@@ -427,9 +525,10 @@ impl Question {
         spaces: 0,
         off_mars: 0,
         players: 0,
+        projects: 0,
         least: 1,
         most: 1,
-        reaction: Reaction::DiscardCards,
+        reaction: Reaction::Play,
     };
 
     /// One of these spaces. Without any the whole answer is refused, as in the game.
@@ -544,6 +643,7 @@ pub enum Answer {
     // `Waiting::Start`
     Start {
         corporation: Card,
+        /// Project cards to buy, and two preludes in games with them.
         cards: CardSet,
     },
     // `Waiting::Menu`
@@ -562,7 +662,8 @@ pub enum Answer {
     EndTurn,
     // Also `Waiting::FirstAction`
     Pass,
-    FirstAction,
+    /// By its place in `Player::first_actions`.
+    FirstAction(u8),
     // Drafts and questions
     Cards(CardSet),
     Space(u8),
@@ -573,7 +674,7 @@ pub enum Answer {
     Colony(u8),
     /// Heat, and floaters for heat.
     Heats([u16; 2]),
-    /// By its place in `Question::choices`, with the card, player or space that it needs.
+    /// By its place in `Question::choices`, with the card, player, space or number that it needs.
     Option(u8, u16),
     /// The same for an option that has to be paid.
     PaidOption(u8, Payment),
@@ -692,7 +793,9 @@ impl Act {
             | Act::DrawAndDiscard
             | Act::OwnersBonus { .. }
             | Act::OwnBonus { .. }
-            | Act::AddHere { .. } => Priority::Default,
+            | Act::AddHere { .. }
+            | Act::Fizzled(_) => Priority::Default,
+            Act::Phase(_) => Priority::BackOfTheLine,
         }
     }
 }

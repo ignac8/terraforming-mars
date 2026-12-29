@@ -264,6 +264,71 @@ pub const CARDS: &[Entry] = &[
     (POSEIDON, Code::NONE),
     // Its action is declared, and its floaters are heat: see `Game::spend_heat`
     (STORMCRAFT_INCORPORATED, Code::NONE),
+    // Cards that need Colonies and another expansion
+
+    // M€ for every new colony: see `Game::build_colony`
+    (COLONY_TRADE_HUB, Code::NONE),
+    // All markers go up before the colony is built
+    (
+        EARLY_COLONIZATION,
+        Code {
+            play: Some(|g, _, _| {
+                g.colonies_mut()
+                    .into_iter()
+                    .flat_map(|colonies| colonies.tiles.iter_mut())
+                    .filter(|tile| tile.awake)
+                    .for_each(|tile| tile.marker = tile.raised(2));
+                Ok(None)
+            }),
+            ..Code::NONE
+        },
+    ),
+    (
+        OLD_MINING_COLONY,
+        Code {
+            can_play: Some(|g, p, _, _| g.len(Zone::Hand, p) > 0),
+            play: Some(|g, p, _| {
+                g.defer(p, Act::DiscardCards { count: 1, then: Then::Nothing })?;
+                Ok(None)
+            }),
+            ..Code::NONE
+        },
+    ),
+    (STRATEGIC_BASE_PLANNING, super::preludes::priced::<3>()),
+    // Any cards of the hand for 2 M€ each
+    (
+        CERES_TECH_MARKET,
+        Code {
+            can_act: Some(|g, p, _| g.len(Zone::Hand, p) > 0),
+            act: Some(|g, p, this| Ok(Some(Question::cards(g.cards(Zone::Hand, p).collect(), 1, g.len(Zone::Hand, p), Reaction::Go(Step::new(this, 0)))))),
+            go: Some(|g, p, _, reply| {
+                g.discard_from_hand(p, |card| reply.cards.has(card));
+                g.add_stock(p, MONEY, 2 * reply.cards.len() as i16);
+                Ok(None)
+            }),
+            ..Code::NONE
+        },
+    ),
+    // A resource for up to 3 cards that have some. It only asks if there are more, or if a card loses points by it.
+    (
+        L1_TRADE_TERMINAL,
+        Code {
+            play: Some(|g, p, this| {
+                let mut cards = g.cards_or_robots(p, None, 1, true);
+                cards.remove(this);
+                if cards.len() > 3 || cards.has(VERMIN) {
+                    return Ok(Some(Question::cards(cards, 0, 3, Reaction::Go(Step::new(this, 0)))));
+                }
+                cards.iter().try_for_each(|card| g.add_to_card(p, card, 1))?;
+                Ok(None)
+            }),
+            go: Some(|g, p, _, reply| {
+                reply.cards.iter().try_for_each(|card| g.add_to_card(p, card, 1))?;
+                Ok(None)
+            }),
+            ..Code::NONE
+        },
+    ),
 ];
 
 /// Tags of options.

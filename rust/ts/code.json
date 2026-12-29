@@ -447,6 +447,164 @@
   "canAct": "fdd004da",
   "action": "7a804da5"
  },
+ "Lava Tube Settlement": {
+  "getSpacesForCity": "93553944",
+  "bespokeCanPlay": "534872e6",
+  "bespokePlay": "cca73f60"
+ },
+ "Point Luna": {
+  "onCardPlayed": "b1ce5b32"
+ },
+ "Robinson Industries": {
+  "canAct": "84a7b3f5",
+  "action": "ed492cec"
+ },
+ "Valley Trust": {
+  "initialAction": "71720bb8"
+ },
+ "Vitor": {
+  "selectAwardToFund": "bb7107c9",
+  "initialAction": "90ff2a46",
+  "onCardPlayed": "0f9fa9cd"
+ },
+ "Palladin Shipping": {
+  "onCardPlayed": "152d533d"
+ },
+ "Sagitta Frontier Services": {
+  "bespokePlay": "1681aae3",
+  "onCardPlayed": "8cf932e6"
+ },
+ "EcoTec": {
+  "process": "63750266",
+  "onCardPlayed": "79c19efc",
+  "onNonCardTagAdded": "f6943028"
+ },
+ "Spire": {
+  "initialAction": "dd41fe58",
+  "onCardPlayed": "6e7832b2"
+ },
+ "Aquifer Turbines": {
+  "availableSpaces": "276298fc",
+  "megacreditsFromCards": "ab5d1b10",
+  "spendable": "d1836932",
+  "bespokeCanPlay": "c64e570c",
+  "bespokePlay": "57110c32"
+ },
+ "Business Empire": {
+  "bespokeCanPlay": "0ffbea95",
+  "bespokePlay": "ca189953"
+ },
+ "Galilean Mining": {
+  "bespokeCanPlay": "00bdd777",
+  "bespokePlay": "ca189953"
+ },
+ "Huge Asteroid": {
+  "bespokeCanPlay": "00bdd777",
+  "bespokePlay": "ca189953"
+ },
+ "Eccentric Sponsor": {
+  "getCardDiscount": "458d6c41",
+  "bespokePlay": "0d2dbf00"
+ },
+ "Ecology Experts": {
+  "getGlobalParameterRequirementBonus": "a8897be6",
+  "canPlay": "f54dae4c",
+  "bespokePlay": "2f365568"
+ },
+ "Board of Directors": {
+  "canAct": "5edec3fa",
+  "discard": "dd68fd02",
+  "action": "c3d42be0"
+ },
+ "Floating Trade Hub": {
+  "canAct": "357f5e71",
+  "action": "8525d98b",
+  "add2FloatersOption": "06446aee",
+  "add2Floaters": "7d951841"
+ },
+ "Focused Organization": {
+  "canAct": "f7f6f7ee",
+  "action": "17025190"
+ },
+ "Industrial Complex": {
+  "bespokeCanPlay": "1ef672f4",
+  "bespokePlay": "4eb243df"
+ },
+ "Main Belt Asteroids": {
+  "onResourceAdded": "82ec1196",
+  "bespokeCanPlay": "00bdd777",
+  "bespokePlay": "ca189953"
+ },
+ "Nobel Prize": {
+  "bespokePlay": "d34ae183"
+ },
+ "Preservation Program": {
+  "bespokePlay": "887c0356"
+ },
+ "Project Eden": {
+  "bespokeCanPlay": "f2c154aa",
+  "selectNextAction": "7be4e09e",
+  "play": "14707577"
+ },
+ "Recession": {
+  "bespokeCanPlay": "1741bfb7",
+  "bespokePlay": "87d5b00e"
+ },
+ "Soil Bacteria": {
+  "onNonCardTagAdded": "f19466e9",
+  "onCardPlayed": "f5063567"
+ },
+ "Suitable Infrastructure": {
+  "onProductionGain": "b4b3096a"
+ },
+ "Terraforming Deal": {
+  "onIncreaseTerraformRatingByAnyPlayer": "546b390b"
+ },
+ "World Government Advisor": {
+  "canAct": "db947b15",
+  "action": "79f9dfc8"
+ },
+ "New Partner": {
+  "bespokeCanPlay": "8a3aecab",
+  "bespokePlay": "0d7b5310"
+ },
+ "Merger": {
+  "bespokePlay": "fa48017e",
+  "spendableMegacredits": "17a7cdd0"
+ },
+ "Double Down": {
+  "cloneablePreludes": "43f3a717",
+  "bespokeCanPlay": "4b84c0da",
+  "bespokePlay": "c6f45635"
+ },
+ "Head Start": {
+  "bespokePlay": "19cb4692"
+ },
+ "Established Methods": {
+  "askForStandardProject": "aeec5192",
+  "prepareForSecondStandardProject": "9ffb08e4",
+  "bespokePlay": "a1105976"
+ },
+ "Albedo Plants": {
+  "onCardPlayed": "da59064e",
+  "onNonCardTagAdded": "dfe2cf2b"
+ },
+ "Boom Town": {
+  "availableSpaces": "6be17ee1",
+  "bespokeCanPlay": "41920894",
+  "bespokePlay": "afecacd0"
+ },
+ "Ceres Tech Market": {
+  "canAct": "9a0fc0e0",
+  "action": "c2928256"
+ },
+ "L1 Trade Terminal": {
+  "addResources": "6f4889c6",
+  "losesVPFromResources": "3ec7a664",
+  "getEligibleCards": "4e7955d2",
+  "bespokeCanPlay": "8b94de76",
+  "bespokePlay": "274f4f6f"
+ },
  "Air Raid": {
   "bespokeCanPlay": "b3bd2a9e",
   "bespokePlay": "1d52504c"
@@ -525,6 +683,20 @@
  },
  "Stormcraft Incorporated": {
   "spendHeat": "88503817"
+ },
+ "Colony Trade Hub": {
+  "onColonyAddedByAnyPlayer": "48241fc5"
+ },
+ "Early Colonization": {
+  "bespokePlay": "f11b29cd"
+ },
+ "Old Mining Colony": {
+  "bespokeCanPlay": "8a628c18",
+  "bespokePlay": "1760004b"
+ },
+ "Strategic Base Planning": {
+  "bespokeCanPlay": "44a3a89a",
+  "bespokePlay": "ca189953"
  },
  "Hackers:rebalanced": {
   "bespokePlay": "eb000aec"

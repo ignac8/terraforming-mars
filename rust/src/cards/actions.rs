@@ -32,6 +32,11 @@ pub const CARDS: &[Entry] = &[
     (
         LOCAL_HEAT_TRAPPING,
         Code {
+            // The game takes a whole floater of Stormcraft for a price of 1 M€ if there is nothing else, although it is worth 2 heat
+            can_play: Some(|g, p, _, budget| {
+                let stock = &g.players[p].stock;
+                stock[MONEY] > 0 || stock[HEAT] > 0 || budget.cost != 1 || 2 * (g.floaters_for_heat(p) - 1) >= budget.reserved[HEAT]
+            }),
             play: Some(|g, p, this| {
                 if g.floaters_for_heat(p) == 0 {
                     return plants_or_animals(g, p, this, 4);
@@ -128,20 +133,20 @@ pub const CARDS: &[Entry] = &[
     ),
     // Energy production without energy, or a building card for money
     (FACTORUM_TOURNAMENT, FACTORUM_EFFECT),
-    // Titanium for space events. The action is declared, and so is the wild tag.
-    (
-        PALLADIN_SHIPPING_TOURNAMENT,
-        Code {
-            on_card_played: Some(|g, p, _, card| {
-                if is_space_event(g, card) {
-                    g.add_stock(p, TITANIUM, 1);
-                }
-                Ok(None)
-            }),
-            ..Code::NONE
-        },
-    ),
+    (PALLADIN_SHIPPING, PALLADIN_EFFECT),
+    (PALLADIN_SHIPPING_TOURNAMENT, PALLADIN_EFFECT),
 ];
+
+/// Titanium for space events. The action is declared, and so is the wild tag of the tournament corporation.
+const PALLADIN_EFFECT: Code = Code {
+    on_card_played: Some(|g, p, _, card| {
+        if is_space_event(g, card) {
+            g.add_stock(p, TITANIUM, 1);
+        }
+        Ok(None)
+    }),
+    ..Code::NONE
+};
 
 /// Tags of the options that give something to the player or to a card.
 const FOR_THE_PLAYER: u8 = 0;

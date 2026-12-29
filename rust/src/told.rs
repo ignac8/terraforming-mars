@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use crate::ahead::seat::{drawn_cards, drawn_in, plus};
+use crate::ahead::seat::{drawn_cards, drawn_in};
 use crate::ahead::sight::is_about_the_hand;
 use crate::ahead::{Seat, Sight};
 use crate::cards::promo;
@@ -48,6 +48,7 @@ pub struct Told<'a> {
     pub seat: P,
     /// Seats of bots, as bits.
     pub bots: u8,
+    /// Cards that this game doesn't have.
     banned: CardSet,
     /// What the seat remembers from the question before.
     pub memory: Recall,
@@ -101,7 +102,8 @@ impl<'a> Told<'a> {
             };
             match kind {
                 "memory" => told.memory = Recall::parse(rest),
-                "opened" => told.opened = cards(rest).into_iter().collect(),
+                // Nobody remembers other cards than projects
+                "opened" => told.opened = cards(rest).into_iter().filter(|card| card.is_project()).collect(),
                 "drawn" => told.steps.push(Step { drawn: cards(rest), ..Step::default() }),
                 "state" => {
                     if told.steps.last().is_none_or(|step| !step.state.is_empty()) {
@@ -131,7 +133,11 @@ impl<'a> Told<'a> {
             seat,
             bots: flags(words.take("bots")?),
             // Also those that such games don't have
-            banned: plus(numbers(words.take("banned")?).into_iter().filter_map(Card::numbered).collect(), *setup.missing()),
+            banned: (0..NUMBERS as u16)
+                .map(Card)
+                .filter(|&card| !setup.has(card))
+                .chain(numbers(words.take("banned")?).into_iter().filter_map(Card::numbered))
+                .collect(),
             memory: Recall::default(),
             opened: CardSet::EMPTY,
             steps: Vec::new(),
@@ -222,6 +228,7 @@ impl<'a> Told<'a> {
                 seen.add(card);
             }
             sight.hidden = Card::projects().filter(|&card| !seen.has(card)).collect();
+            sight.hidden_preludes = if self.setup.preludes > 0 { Card::preludes().filter(|&card| !seen.has(card)).collect() } else { CardSet::EMPTY };
             // A pack with a card that the bot doesn't know is smaller here than those of others, but a draft needs equal ones
             for (zone, counts) in [(Zone::Pack, &mut sight.packs), (Zone::Drafted, &mut sight.drafted)] {
                 let own = sight.open.len(zone, p) as u8;
@@ -244,7 +251,9 @@ impl<'a> Told<'a> {
             "research" => Phase::Research,
             "drafting" => Phase::Drafting,
             "initial_drafting" => Phase::InitialDrafting,
+            "preludes" => Phase::Preludes,
             "action" => Phase::Action,
+            "solar" => Phase::Solar,
             "production" => Phase::Production,
             other => return Err(format!("nobody is asked in the phase {other}")),
         };
@@ -299,7 +308,10 @@ impl<'a> Told<'a> {
                 }
                 places.zip(offered).for_each(|(place, card)| g.offered[place] = card);
             }
-            for (zone, name) in [(Zone::Hand, "hand"), (Zone::Drafted, "drafted"), (Zone::Pack, "pack")] {
+            for (zone, name) in [(Zone::Hand, "hand"), (Zone::Drafted, "drafted"), (Zone::Pack, "pack"), (Zone::Preludes, "preludes")] {
+                if zone == Zone::Preludes && self.setup.preludes == 0 {
+                    continue;
+                }
                 match field(name)?.strip_prefix('#') {
                     Some(count) => hidden.push((zone, p, count.parse::<usize>().map_err(|_| "no number of cards")?)),
                     None => cards(field(name)?).into_iter().for_each(|card| g.put(zone, p, card)),
@@ -321,7 +333,13 @@ impl<'a> Told<'a> {
                 _ => {}
             }
         }
-        self.hide(&mut g, waiting, step, &hidden, (number("deck")? as usize, number("discards")? as usize), asked)?;
+        // Of the discarded ones nothing has to be told: they are what is left
+        let deck = |used: bool, name: &str| match used {
+            true => field(name)?.parse::<u8>().map_err(|_| format!("no number of {name}")),
+            false => Ok(0),
+        };
+        let small = (deck(self.setup.preludes > 0, "preludes")?, deck(self.setup.draws_corporations(), "corporations")?);
+        self.hide(&mut g, waiting, step, &hidden, (number("deck")? as usize, number("discards")? as usize), small, asked)?;
         Ok(g)
     }
 
@@ -331,7 +349,7 @@ impl<'a> Told<'a> {
         for owner in g.seats() {
             g.cards(Zone::Hosted, owner).for_each(|card| seen.add(card));
         }
-        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Preludes] {
             g.cards(zone, self.seat).for_each(|card| seen.add(card));
         }
         for q in g.seats() {
@@ -349,6 +367,7 @@ impl<'a> Told<'a> {
         step: &Step,
         hidden: &[(Zone, P, usize)],
         (deck, discards): (usize, usize),
+        (prelude_deck, corporation_deck): (u8, u8),
         asked: u8,
     ) -> Result<(), String> {
         let p = self.seat;
@@ -356,10 +375,15 @@ impl<'a> Told<'a> {
         g.corporations(p).iter().chain(&step.offer).filter(|&&card| card != Card::NONE).for_each(|&card| seen.add(card));
         let mut others = Card::projects().filter(|&card| !seen.has(card));
         let mut other = || others.next().ok_or(String::from("more cards than there are"));
+        let mut other_preludes = Card::preludes().filter(|&card| !seen.has(card));
         for &(zone, q, count) in hidden {
             for _ in 0..count {
-                g.put(zone, q, other()?);
+                let of_preludes = zone == Zone::Preludes || zone == Zone::Pack && g.drafts_preludes();
+                g.put(zone, q, if of_preludes { other_preludes.next().ok_or("more preludes than there are")? } else { other()? });
             }
+        }
+        if self.setup.preludes > 0 {
+            g.fill_preludes(other_preludes.collect(), prelude_deck);
         }
         for i in 0..deck {
             g.deck[i] = other()?;
@@ -387,11 +411,14 @@ impl<'a> Told<'a> {
         // Corporations that others could choose from
         let mut others = self.setup.printed_corporations().filter(|card| !seen.has(*card));
         for q in g.others(p) {
-            if !self.setup.tournament {
+            if !self.setup.tournament && g.players[q].corporation == Card::NONE {
                 for place in g.offered_to(q) {
                     g.offered[place] = others.next().unwrap_or(Card::NONE);
                 }
             }
+        }
+        if self.setup.draws_corporations() {
+            g.fill_corporations(others.collect(), corporation_deck);
         }
         Ok(())
     }
@@ -440,6 +467,10 @@ impl Game {
         let card = |text: &str| if text == "-" { Ok(Card::NONE) } else { text.parse().map(Card).map_err(|_| String::from("no card")) };
         let mut player = Player { stock: exact(numbers(field("stock")?))?, production: exact(numbers(field("production")?))?, ..Player::NEW };
         let [rating, raised] = exact(numbers(field("rating")?))?;
+        if self.has_preludes() {
+            let [in_action, loses_step] = exact(numbers(field("raised")?))?;
+            (player.raised_in_action, player.loses_step) = (in_action == 1, loses_step == 1);
+        }
         (player.rating, player.raised_rating) = (rating, raised == 1);
         let [steel, titanium, greenery, heat] = exact(numbers(field("values")?))?;
         (player.steel_value, player.titanium_value, player.greenery_cost) = (steel as u8, titanium as u8, greenery as u8);
@@ -451,8 +482,10 @@ impl Game {
         player.steps = exact(numbers(field("steps")?))?.map(|steps: i16| steps as u8);
         player.picked = card(field("picked")?)?;
         player.last_played = card(field("last")?)?;
-        let [actions, first] = exact(numbers(field("actions")?))?;
-        (player.actions, player.first_action) = (actions as u8, first > 0);
+        let (actions, first) = field("actions")?.split_once(',').unwrap_or((field("actions")?, ""));
+        player.actions = actions.parse().map_err(|_| "no number of actions")?;
+        let first = cards(first);
+        player.first_actions.get_mut(..first.len()).ok_or("too many first actions")?.copy_from_slice(&first);
         if field("corporation")? != "-" {
             let &[corporation, stored] = &numbers::<u16>(&field("corporation")?.replace(':', " "))[..] else { return Err("no corporation".into()) };
             player.corporation = Card(corporation);
@@ -461,7 +494,7 @@ impl Game {
         }
         for played in field("table")?.split(',').filter(|played| !played.is_empty()) {
             let &[id, stored] = &numbers::<u16>(&played.replace(':', " "))[..] else { return Err("no played card".into()) };
-            if !Card(id).is_project() {
+            if Card::numbered(id).is_none() {
                 return Err("a corporation among the projects".into());
             }
             player.played.add(Card(id));
@@ -490,11 +523,7 @@ impl Game {
 
     /// Cards that this player can buy now.
     fn offer_cards(&mut self, p: P, cards: &[Card]) -> Result<(), String> {
-        let mut drawn = Drawn { cards: [Card::NONE; 4], count: 0 };
-        for &card in cards {
-            *drawn.cards.get_mut(drawn.count as usize).ok_or("too many cards to buy")? = card;
-            drawn.count += 1;
-        }
+        let drawn = why("cards to buy", Drawn::of(cards.iter().copied()))?;
         let question = self.choose(p, drawn, 0, true, Reaction::Research(drawn));
         self.waiting[p] = Waiting::Question(why("questions", self.keep_question(question))?);
         self.cont[p] = Cont::Nothing;
@@ -510,10 +539,13 @@ impl Game {
             "again" => Waiting::DraftAgain,
             // Already asked along with the others
             "buy" => self.waiting[p],
+            "prelude" => Waiting::Prelude,
             "first" => Waiting::FirstAction,
             "menu" => Waiting::Menu,
             "last" => Waiting::FinalGreenery,
-            "cards" if self.phase == Phase::Action && self.active as P != p => return self.wait_for_bonus(p, step),
+            "cards" if self.has_colonies() && matches!(self.phase, Phase::Action | Phase::Preludes) && self.active as P != p => {
+                return self.wait_for_bonus(p, step);
+            }
             _ => {
                 let question = self.of_another(p, step).ok_or("a question in the middle of an effect without what came before")?;
                 Waiting::Question(why("questions", self.keep_question(question))?)
@@ -521,14 +553,23 @@ impl Game {
         };
         if kind == "amount" && self.phase == Phase::Production {
             // All produce, nobody places a last greenery yet
-            (self.done, self.cont[p]) = (0, Cont::ProductionDone);
+            (self.done, self.cont[p]) = (0, Cont::Between(0));
             return Ok(());
         }
-        if matches!(self.waiting[p], Waiting::Question(_)) && matches!(self.phase, Phase::Action | Phase::Production) {
-            self.cont[p] = if self.phase == Phase::Action { Cont::ActionDone(self.active) } else { Cont::FinalGreenery(self.active) };
-            return Ok(());
-        }
-        self.cont[p] = if matches!(kind, "first" | "menu") { Cont::ActionDone(p as u8) } else { Cont::Nothing };
+        let active = self.active;
+        let head_start = self.has_head_start(active as P);
+        self.cont[p] = match (kind, self.phase) {
+            ("prelude", _) => Cont::PreludeDone(p as u8),
+            ("first", _) => Cont::FirstActionDone(p as u8, head_start),
+            ("menu", _) => Cont::ActionDone(p as u8, head_start),
+            // Somebody is in the middle of a turn. Actions of Head Start come before the next prelude
+            (_, Phase::Action | Phase::Preludes) if self.phase == Phase::Action || head_start => self.turn_goes_on(),
+            // In the middle of an action of World Government Advisor
+            (_, Phase::Solar) => self.turn_goes_on(),
+            (_, Phase::Preludes) => Cont::PreludeDone(active),
+            (_, Phase::Production) if matches!(self.waiting[p], Waiting::Question(_)) => Cont::FinalGreenery(active),
+            _ => Cont::Nothing,
+        };
         Ok(())
     }
 
@@ -565,7 +606,7 @@ impl Game {
         let mut then = *self;
         then.placer = Some(p as u8);
         why("the start", then.take_jobs(p, &scratch))?;
-        why("the start", then.go_on(Cont::ResearchDone(p as u8)))?;
+        why("the start", then.go_on(Cont::PartDone(p as u8)))?;
         self.placer = Some(p as u8);
         self.wait_like(p, &then)
     }
@@ -584,6 +625,13 @@ impl Game {
         why("jobs", self.take_jobs(p, then))
     }
 
+    /// How the turn goes on after what its player does now.
+    fn turn_goes_on(&self) -> Cont {
+        let (active, head_start) = (self.active, self.has_head_start(self.active as P));
+        let is_first = self.first_actions(active as P).next().is_some();
+        if is_first { Cont::FirstActionDone(active, head_start) } else { Cont::ActionDone(active, head_start) }
+    }
+
     /// Another player trades with a colony tile, and this one gets a bonus for a colony there: resources for a card, or a card for a discarded one.
     ///
     /// The seat sees the tile and who else still chooses, and it can work out what they are asked. How many more bonuses somebody gets isn't told:
@@ -591,9 +639,9 @@ impl Game {
     fn wait_for_bonus(&mut self, p: P, step: &Step) -> Result<(), String> {
         let first = step.offer.first().ok_or("nothing to choose from")?;
         let active = self.active;
-        let turn = Cont::ActionDone(active);
+        let turn = self.turn_goes_on();
         if self.holds(Zone::Hand, p, *first) {
-            let question = Question::cards(self.cards(Zone::Hand, p).collect(), 1, 1, Reaction::DiscardCards);
+            let question = Question::cards(self.cards(Zone::Hand, p).collect(), 1, 1, Reaction::DiscardCards(Then::Nothing));
             self.waiting[p] = Waiting::Question(why("questions", self.keep_question(question))?);
             self.cont[p] = turn;
             return Ok(());
@@ -613,7 +661,7 @@ impl Game {
 
     /// Takes over what others are asked at the same time as this player, if they haven't answered yet.
     fn others_wait_like(&mut self, p: P, then: &Game, asked: u8) -> Result<(), String> {
-        if self.phase != Phase::Action {
+        if !matches!(self.phase, Phase::Action | Phase::Preludes) {
             return Ok(());
         }
         if let (Some(ours), Some(theirs)) = (self.colonies_mut(), then.colonies()) {
@@ -648,7 +696,7 @@ impl Game {
     /// Jobs of this player, or all in a turn: other cards in play react to it too.
     fn take_jobs(&mut self, p: P, from: &Game) -> Done {
         for job in &from.jobs[..from.jobs_count as usize] {
-            if job.player as P == p || self.phase == Phase::Action {
+            if job.player as P == p || self.is_turn() {
                 let act = match job.act {
                     Act::Ask(place) => Act::Ask(self.keep_question(from.questions[place as usize])?),
                     act => act,
@@ -661,8 +709,10 @@ impl Game {
 
     /// Puts cards on top of the deck, the first to be drawn uppermost, wherever they are hidden now.
     fn stack(&mut self, p: P, drawn: &[Card]) {
+        drawn.iter().rev().filter(|card| !card.is_project()).for_each(|&card| self.stack_small(p, card, drawn));
+        let drawn: Vec<Card> = drawn.iter().copied().filter(|card| card.is_project()).collect();
         let mut deck: Vec<Card> = self.draw_pile().to_vec();
-        for &card in drawn {
+        for &card in &drawn {
             if let Some(at) = deck.iter().position(|&other| other == card) {
                 deck.remove(at);
                 continue;
@@ -683,13 +733,14 @@ impl Game {
                 self.discards_count -= 1;
                 continue;
             }
-            for q in self.others(p) {
-                for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
-                    if self.take(zone, q, card)
-                        && let Some(other) = instead(self)
-                    {
-                        self.put(zone, q, other);
-                    }
+            let places = self.others(p).flat_map(|q| [Zone::Hand, Zone::Drafted, Zone::Pack].map(|zone| (zone, q)));
+            let from = places.into_iter().find(|&(zone, q)| self.holds(zone, q, card));
+            // Also for a card that was nowhere: there are still as many
+            let other = instead(self);
+            if let Some((zone, q)) = from {
+                self.take(zone, q, card);
+                if let Some(other) = other {
+                    self.put(zone, q, other);
                 }
             }
         }
@@ -726,12 +777,7 @@ impl Game {
                     if question.ask == Ask::Cards {
                         question.most = question.most.min(question.cards.len() as u16);
                         if let Some(drawn) = drawn_in(&mut question.reaction) {
-                            let mut known = Drawn { cards: [Card::NONE; 4], count: 0 };
-                            for card in drawn.iter().filter(|&card| there.has(card)) {
-                                known.cards[known.count as usize] = card;
-                                known.count += 1;
-                            }
-                            *drawn = known;
+                            *drawn = why("cards to choose from", Drawn::of(drawn.iter().filter(|&card| there.has(card))))?;
                         }
                     }
                     self.questions[place as usize] = question;

@@ -2,7 +2,8 @@
 
 use std::ops::Range;
 
-use crate::data::{CORPORATIONS, PROJECTS, TOURNAMENT_CORPORATIONS, USUAL_PROJECTS};
+pub use crate::data::module;
+use crate::data::{CORPORATIONS, PRELUDES, PROJECTS, TOURNAMENT_CORPORATIONS, USUAL_PROJECTS};
 use crate::sizes::{HAS_EXPANSIONS, NUMBERS};
 
 /// A card by its number in `data::DEFS`. A changed copy has the number of its printed card.
@@ -17,19 +18,34 @@ impl Card {
     }
 
     pub fn is_corporation(self) -> bool {
-        !self.is_project() && self != Card::NONE
+        !self.is_project() && !self.is_prelude() && self != Card::NONE
     }
 
-    /// The place among all project cards, or among all corporations, by the numbers.
+    pub fn is_prelude(self) -> bool {
+        HAS_EXPANSIONS && PRELUDES.iter().any(|numbers| numbers.contains(&self.0))
+    }
+
+    /// The place among all cards of its kind, by the numbers: project cards, preludes or corporations.
     pub fn place(self) -> usize {
         let before = |ranges: &[Range<u16>]| ranges.iter().map(|numbers| (self.0.clamp(numbers.start, numbers.end) - numbers.start) as usize).sum::<usize>();
         let projects = if HAS_EXPANSIONS { before(&PROJECTS) } else { (self.0 as usize).min(USUAL_PROJECTS) };
-        if self.is_project() { projects } else { self.0 as usize - projects }
+        if self.is_project() {
+            projects
+        } else if self.is_prelude() {
+            before(&PRELUDES)
+        } else {
+            self.0 as usize - projects - if HAS_EXPANSIONS { before(&PRELUDES) } else { 0 }
+        }
     }
 
     /// All project cards in the order of the game's deck before it is shuffled.
     pub fn projects() -> impl Iterator<Item = Card> {
         PROJECTS.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card)
+    }
+
+    /// The same for the preludes.
+    pub fn preludes() -> impl Iterator<Item = Card> {
+        PRELUDES.into_iter().flatten().filter(|&number| (number as usize) < NUMBERS).map(Card)
     }
 
     /// The same for the printed corporations.
@@ -58,7 +74,7 @@ pub const HEAT: usize = 5;
 /// to the end, together with its card in `ON_CARDS`.
 pub mod source {
     use super::Card;
-    use crate::data::card::{CARBON_NANOSYSTEMS, KUIPER_COOPERATIVE};
+    use crate::data::card::{CARBON_NANOSYSTEMS, KUIPER_COOPERATIVE, PSYCHROPHILES, SPIRE};
     use crate::sizes::HAS_EXPANSIONS;
 
     pub const MONEY: usize = 0;
@@ -75,6 +91,8 @@ pub mod source {
     pub const SCIENCE: usize = 8;
     /// Those of Dirigibles.
     pub const FLOATERS: usize = 9;
+    /// Not a source: with this bit in `Budget::with` one microbe has to stay.
+    pub const KEPT_MICROBE: usize = 15;
     pub const COUNT: usize = if HAS_EXPANSIONS { FIRST_ON_CARD + ON_CARDS.len() } else { FIRST_ON_CARD };
 
     /// Which resource of the stock each of the first ones is.
@@ -83,7 +101,7 @@ pub mod source {
     pub const PLANT_VALUE: i16 = 3;
     pub const FIRST_ON_CARD: usize = GRAPHENE;
     /// The cards that the others lie on, and how many M€ one of them pays. `Card::NONE` stands for a card that these rules don't have yet.
-    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (Card::NONE, 2), (Card::NONE, 2), (Card::NONE, 3)];
+    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (PSYCHROPHILES, 2), (SPIRE, 2), (Card::NONE, 3)];
 
     /// Those that lie on cards, each with its card and how many M€ one of them pays.
     pub fn on_cards() -> impl Iterator<Item = (usize, Card, i16)> {
@@ -137,6 +155,7 @@ pub enum Kind {
     Active,
     Automated,
     Corporation,
+    Prelude,
 }
 
 /// What a card collects on itself.
@@ -152,6 +171,7 @@ pub enum Store {
     Graphene,
     Hydroelectric,
     Camp,
+    Director,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -346,6 +366,8 @@ pub struct Behavior {
     /// Steps by which a trade raises the marker first, and how much less it costs.
     pub trade_offset: u8,
     pub trade_discount: u8,
+    /// So many of one resource that the player chooses.
+    pub any_resource: u8,
 }
 
 impl Behavior {
@@ -378,25 +400,35 @@ impl Behavior {
         fleets: 0,
         trade_offset: 0,
         trade_discount: 0,
+        any_resource: 0,
     };
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Needs {
     Tag(usize),
-    Oceans,
-    Oxygen,
-    Temperature,
+    Level(Parameter),
     Greeneries,
     Cities,
     Production(usize),
+    Rating,
+    /// On all cards of the player together.
+    Stored(Store),
     /// Different resources that the player has, also those on cards.
     ResourceTypes,
     /// Somebody has lost plants to another player in this generation.
     PlantsRemoved,
     Colonies,
-    /// Such resources on cards of the player.
-    Stored(Store),
+}
+
+/// Makes requirements for the levels of parameters easier.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Easier {
+    pub steps: u8,
+    /// Only for this one, or for all.
+    pub what: Option<Parameter>,
+    /// Only for the card that is played right after this one.
+    pub next_only: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -442,9 +474,7 @@ pub struct Def {
     /// Nobody can take the resources on it.
     pub protected: bool,
     pub discounts: &'static [Discount],
-    /// Steps by which the requirements for temperature, oxygen and oceans get easier.
-    pub easier: u8,
-    pub easier_next_only: bool,
+    pub easier: Option<Easier>,
     pub reserved_heat: u8,
     pub start_money: u8,
     /// What the player of a corporation pays for each card they buy.
@@ -469,8 +499,7 @@ impl Def {
         store: None,
         protected: false,
         discounts: &[],
-        easier: 0,
-        easier_next_only: false,
+        easier: None,
         reserved_heat: 0,
         start_money: 0,
         card_price: 3,
@@ -719,15 +748,6 @@ pub mod bonus {
     pub const TEMPERATURE: usize = 6;
     pub const ENERGY: usize = 7;
     pub const COUNT: usize = 8;
-}
-
-/// What an expansion adds to the decks, as numbers of cards, and what it takes out of them.
-#[derive(Clone, Debug)]
-pub struct Expansion {
-    pub name: &'static str,
-    pub projects: std::ops::Range<u16>,
-    pub corporations: std::ops::Range<u16>,
-    pub removes: &'static [Card],
 }
 
 /// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces, and they have no neighbours.

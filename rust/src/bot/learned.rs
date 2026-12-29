@@ -229,6 +229,9 @@ impl Mind {
         let mut more = || misjudge * rng.below(1000) as f64 / 1000.0;
         // By the numbers, so an expansion doesn't change what the player thinks of the other cards
         for card in (0..NUMBERS as u16).map(Card) {
+            if card.is_prelude() {
+                continue; // Nothing is learned about them
+            }
             let more = more();
             if card.is_corporation() {
                 mind.corps[card.place()] += more;
@@ -603,6 +606,16 @@ const MIND: Mind = Mind {
         [0.0, 0.0], // Weather Balloons
         [0.0, 0.0], // Sterling Vents
         [0.0, 0.0], // Shipment to Earth
+        [0.0, 0.0], // SF Memorial
+        [0.0, 0.0], // House Printing
+        [0.0, 0.0], // Space Hotels
+        [0.0, 0.0], // Martian Survey
+        [0.0, 0.0], // Research Coordination
+        [0.0, 0.0], // Lava Tube Settlement
+        [0.0, 0.0], // Psychrophiles
+        [0.0, 0.0], // Ceres Tech Market
+        [0.0, 0.0], // L1 Trade Terminal
+        [0.0, 0.0], // Microgravity Nutrition
         [0.0, 0.0], // Airliners
         [0.0, 0.0], // Air Raid
         [0.0, 0.0], // Atmo Collectors
@@ -692,6 +705,16 @@ const MIND: Mind = Mind {
         0.0, // Splice
         0.0, // Tycho Magnetics
         0.0, // Kuiper Cooperative
+        0.0, // Cheung Shing MARS
+        0.0, // Point Luna
+        0.0, // Robinson Industries
+        0.0, // Valley Trust
+        0.0, // Vitor
+        0.0, // Nirgal Enterprises
+        0.0, // Palladin Shipping
+        0.0, // Sagitta Frontier Services
+        0.0, // EcoTec
+        0.0, // Spire
         0.0, // Aridor
         0.0, // Arklight
         0.0, // Polyphemos
@@ -1142,6 +1165,16 @@ const DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Weather Balloons
     [0.0, 0.0, 0.0], // Sterling Vents
     [0.0, 0.0, 0.0], // Shipment to Earth
+    [0.0, 0.0, 0.0], // SF Memorial
+    [0.0, 0.0, 0.0], // House Printing
+    [0.0, 0.0, 0.0], // Space Hotels
+    [0.0, 0.0, 0.0], // Martian Survey
+    [0.0, 0.0, 0.0], // Research Coordination
+    [0.0, 0.0, 0.0], // Lava Tube Settlement
+    [0.0, 0.0, 0.0], // Psychrophiles
+    [0.0, 0.0, 0.0], // Ceres Tech Market
+    [0.0, 0.0, 0.0], // L1 Trade Terminal
+    [0.0, 0.0, 0.0], // Microgravity Nutrition
     [0.0, 0.0, 0.0], // Airliners
     [0.0, 0.0, 0.0], // Air Raid
     [0.0, 0.0, 0.0], // Atmo Collectors
@@ -1476,6 +1509,16 @@ const DUEL_DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Weather Balloons
     [0.0, 0.0, 0.0], // Sterling Vents
     [0.0, 0.0, 0.0], // Shipment to Earth
+    [0.0, 0.0, 0.0], // SF Memorial
+    [0.0, 0.0, 0.0], // House Printing
+    [0.0, 0.0, 0.0], // Space Hotels
+    [0.0, 0.0, 0.0], // Martian Survey
+    [0.0, 0.0, 0.0], // Research Coordination
+    [0.0, 0.0, 0.0], // Lava Tube Settlement
+    [0.0, 0.0, 0.0], // Psychrophiles
+    [0.0, 0.0, 0.0], // Ceres Tech Market
+    [0.0, 0.0, 0.0], // L1 Trade Terminal
+    [0.0, 0.0, 0.0], // Microgravity Nutrition
     [0.0, 0.0, 0.0], // Airliners
     [0.0, 0.0, 0.0], // Air Raid
     [0.0, 0.0, 0.0], // Atmo Collectors

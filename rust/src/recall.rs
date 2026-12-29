@@ -57,9 +57,10 @@ impl Recall {
     /// Looks at the table when `p` is asked something. `waiting`: cards to choose or to pay for. `opened`: cards that the player has drawn
     /// since the last question and that went to the discard pile.
     pub fn look(&mut self, g: &Game, p: P, waiting: CardSet, opened: CardSet) {
-        let cards = |zone: Zone| g.cards(zone, p).collect::<CardSet>();
+        // Nobody remembers preludes: they are played before anything else
+        let cards = |zone: Zone| g.cards(zone, p).filter(|card| card.is_project()).collect::<CardSet>();
         let (drafted, pack) = (cards(Zone::Drafted), cards(Zone::Pack));
-        let own = plus(plus(cards(Zone::Hand), drafted), waiting);
+        let own = plus(plus(cards(Zone::Hand), drafted), waiting.iter().filter(|card| card.is_project()).collect());
         let played = g.seats().fold(g.hosted(), |all, seat| plus(all, g.players[seat].played));
         let (deck, discards) = (g.draw_pile().len() as u16, g.discard_pile().len() as u16);
 

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::data::card::*;
-use crate::jobs::{Act, Pick, Priority, Reaction, Then};
+use crate::jobs::{Act, On, Pick, Priority, Reaction, Then};
 use crate::rules::Tags;
 
 pub const CARDS: &[Entry] = &[
@@ -30,7 +30,7 @@ pub const CARDS: &[Entry] = &[
         FLOODING,
         Code {
             play: Some(|g, p, this| {
-                g.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Go(Step::new(this, 0)) })?;
+                g.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Go(Step::new(this, 0)) })?;
                 Ok(None)
             }),
             go: Some(flooding),
