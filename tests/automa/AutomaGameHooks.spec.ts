@@ -15,8 +15,8 @@ describe('AutomaGameHooks', () => {
   let marsBot: MarsBot;
 
   beforeEach(() => {
-    [game, human] = testGame(1, {automa: true});
-    marsBot = game.automaHooks!.marsBot;
+    [game, human] = testGame(1, {automa: {enabled: true}});
+    marsBot = game.marsBot!;
   });
 
   /** Ends the human's turn, passing for the generation with `pass`. */
@@ -89,11 +89,11 @@ describe('AutomaGameHooks', () => {
     // MarsBot took the last turn of generation 1, so it is the active player of the save the research phase starts with.
     expect(saved.phase).eq(Phase.RESEARCH);
     expect(saved.activePlayer).eq(marsBot.player.id);
-    expect(game.automaHooks!.getFirstPlayerForActionPhase()).eq(marsBot.player);
+    expect(marsBot.hooks.getFirstPlayerForActionPhase()).eq(marsBot.player);
 
-    const loadedHooks = Game.deserialize(saved).automaHooks!;
+    const loaded = Game.deserialize(saved).marsBot!;
 
-    expect(loadedHooks.marsBot.playedProjectCards.map(toName)).deep.eq(marsBot.playedProjectCards.map(toName));
-    expect(loadedHooks.getFirstPlayerForActionPhase()).eq(loadedHooks.marsBot.player);
+    expect(loaded.playedProjectCards.map(toName)).deep.eq(marsBot.playedProjectCards.map(toName));
+    expect(loaded.hooks.getFirstPlayerForActionPhase()).eq(loaded.player);
   });
 });

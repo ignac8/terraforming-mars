@@ -1,5 +1,5 @@
 import {IGame} from '@/server/IGame';
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {Difficulty, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {VictoryPointsBreakdownBuilder} from '@/server/game/VictoryPointsBreakdownBuilder';
@@ -52,7 +52,7 @@ export class MarsBotScoring {
 
   /** On Hard and Brutal, scores 1 VP for each played project card with a VP icon that isn't negative. */
   private cardVP(): number {
-    if (this.marsBot.difficulty !== 'hard' && this.marsBot.difficulty !== 'brutal') {
+    if (this.marsBot.difficulty < Difficulty.HARD) {
       return 0;
     }
     // A conditional or per-resource icon counts too (BGG 3386410)
