@@ -179,5 +179,20 @@ describe('ApiRewind', () => {
         expect(res.statusCode, query).eq(expected);
       }
     });
+
+    it('needs the password of the only person among bots also after the game, when everyone knows the id', async () => {
+      game.players[1].isBot = true;
+      for (const phase of [Phase.ACTION, Phase.END]) {
+        game.phase = phase;
+        for (const [query, expected] of [
+          ['', statusCode.unauthorized],
+          // Let through to the service, which doesn't know the save.
+          ['&password=0123456789ab', statusCode.notFound],
+        ] as const) {
+          await post(JSON.stringify({saveId: 9999, cards: 'same'}), query);
+          expect(res.statusCode, `${phase} ${query}`).eq(expected);
+        }
+      }
+    });
   });
 });

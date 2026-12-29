@@ -251,6 +251,7 @@ import {getPreferences} from '@/client/utils/PreferencesManager';
 import {paths} from '@/common/app/paths';
 import {passwordParam} from '@/client/utils/playerPassword';
 import {FINISHED_GAME_VOTE_POLL_MS} from '@/common/rewind/RewindVoteModel';
+import {isRewindPutToVote} from '@/client/utils/fetchReplay';
 import {isPlayerId, PlayerId} from '@/common/Types';
 import {GameModel} from '@/common/models/GameModel';
 import {WaitingForModel} from '@/common/models/WaitingForModel';
@@ -298,7 +299,7 @@ export default defineComponent({
     },
     /** The players of a table with Player undo vote to rewind a finished game. The judge rewinds without one. */
     votesOnRewind(): boolean {
-      return isPlayerId(this.participant.id) && this.game.mode === 'multiplayer' && this.game.gameOptions.undoOption;
+      return isPlayerId(this.participant.id) && isRewindPutToVote(this.participant);
     },
     /** A rewind reopens the game for every page on this screen. The vote banner reloads players who vote, so the others poll. */
     pollsForRewind(): boolean {

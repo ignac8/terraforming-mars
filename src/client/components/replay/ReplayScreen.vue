@@ -145,7 +145,7 @@ import {vueRoot} from '@/client/components/vueRoot';
 import {setTranslationContext} from '@/client/directives/i18n';
 import {autoplayDelay} from '@/client/utils/replayAutoplay';
 import {isLogShown, isRealTime, setLogShown, setRealTime} from '@/client/utils/replayPreferences';
-import {fetchReplayMoves, fetchReplayView, judgeCredentials, postJudgeFreeze, postJudgeRewind, postRewind, postVote, ReplayResponseError, translateRefusal} from '@/client/utils/fetchReplay';
+import {fetchReplayMoves, fetchReplayView, isRewindPutToVote, judgeCredentials, postJudgeFreeze, postJudgeRewind, postRewind, postVote, ReplayResponseError, seatPasswordParam, translateRefusal} from '@/client/utils/fetchReplay';
 import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {MoveMarks} from '@/client/utils/MoveMarks';
 import {MoveAnalysisOffer} from '@/common/bot/MoveAnalysis';
@@ -290,8 +290,7 @@ export default defineComponent({
   computed: {
     /** The page of a player at a table where a rewind is put to a vote. The judge rewinds without one. */
     votesOnRewind(): boolean {
-      const view = this.liveView;
-      return view !== undefined && view.game.mode === 'multiplayer' && view.game.gameOptions.undoOption;
+      return this.liveView !== undefined && isRewindPutToVote(this.liveView);
     },
     /** The player on the replay URL of a table that votes on a rewind, once the page has what the banner needs. */
     replayVoter(): {id: PlayerId; color: Color; players: Array<PublicPlayerModel>} | undefined {
@@ -585,7 +584,7 @@ export default defineComponent({
           }
         } else {
           await postRewind(id, saveId, cards, this.liveView);
-          window.location.href = `${paths.PLAYER}?id=${id}`;
+          window.location.href = `${paths.PLAYER}?id=${id}${seatPasswordParam(id, this.passwordFragment)}`;
         }
       } catch (err) {
         console.error(err);
