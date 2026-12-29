@@ -184,7 +184,7 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     });
   }
 
-  if (playerCount === 1 && config.expansions.corpera === false && config.automa !== true) {
+  if (playerCount === 1 && config.expansions.corpera === false && config.automa?.enabled !== true) {
     errors.soloWithoutCorporateEra = true;
   }
 
@@ -197,7 +197,7 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     errors.altVenusBoardOnAmazonis = true;
   }
 
-  if (config.automa === true && config.boards.some((board) => modularMABlocksMarsBot(board, config))) {
+  if (config.automa?.enabled === true && config.boards.some((board) => modularMABlocksMarsBot(board, config))) {
     if (config.randomMA === RandomMAOptionType.MANUAL) {
       errors.marsBotManualModularMAOnAmazonis = true;
     } else {
@@ -260,7 +260,7 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     errors.ceosMissingExpansions = config.customCeos.filter(isMissingExpansion);
   }
 
-  if (playerCount > 1 || config.automa === true) {
+  if (playerCount > 1 || config.automa?.enabled === true) {
     try {
       validateCustomMA(config.customMA, config.randomMA);
     } catch (e) {

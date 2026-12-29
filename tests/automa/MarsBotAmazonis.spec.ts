@@ -25,8 +25,8 @@ import {recordingMarsBot} from './corps/RecordingMarsBot';
 
 describe('MarsBot on Amazonis Planitia', () => {
   function amazonisGame(options: Partial<TestGameOptions> = {}) {
-    const [game, human] = testGame(1, {automa: true, boardName: BoardName.AMAZONIS_PLANITIA, ...options});
-    return {game, human, marsBot: game.automaHooks!.marsBot};
+    const [game, human] = testGame(1, {automa: {enabled: true}, boardName: BoardName.AMAZONIS_PLANITIA, ...options});
+    return {game, human, marsBot: game.marsBot!};
   }
 
   for (const run of [
@@ -182,7 +182,7 @@ describe('MarsBot on Amazonis Planitia', () => {
     {boardName: BoardName.THARSIS, reduction: 10, expected: 10},
   ] as const) {
     it('starts one TR lower with Turmoil ' + JSON.stringify(run), () => {
-      const {marsBot} = amazonisGame({boardName: run.boardName, expansions: {turmoil: true}, automaTurmoilTRReduction: run.reduction});
+      const {marsBot} = amazonisGame({boardName: run.boardName, expansions: {turmoil: true}, automa: {enabled: true, turmoilTRReduction: run.reduction}});
 
       expect(marsBot.player.terraformRating).eq(run.expected);
     });

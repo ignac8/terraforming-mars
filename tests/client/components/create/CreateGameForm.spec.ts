@@ -19,6 +19,7 @@ import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {PreferencesManager} from '@/client/utils/PreferencesManager';
 import GoalButton from '@/client/components/create/goals/GoalButton.vue';
 import {CustomMA} from '@/common/ma/CustomMA';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 // Minimal serialized Create Game payload used by settings restore tests.
 function createNewGameConfig(overrides: JSONObject = {}): NewGameConfig & JSONObject {
@@ -95,8 +96,8 @@ describe('CreateGameForm', () => {
     await wrapper.find('#automa-checkbox').setValue(true);
     expect(wrapper.find('#soloTR-checkbox').exists()).is.false;
     const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
+    expect(config?.automa?.enabled).is.true;
     expect(config).deep.include({
-      automa: true,
       expansions: DEFAULT_EXPANSIONS,
       boards: [BoardName.THARSIS],
       solarPhaseOption: false,
@@ -151,7 +152,7 @@ describe('CreateGameForm', () => {
       players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
       expansions: expected,
       solarPhaseOption: false,
-      automa: true,
+      automa: {enabled: true, difficulty: Difficulty.NORMAL},
     }));
     await wrapper.vm.$nextTick();
     await wrapper.vm.$nextTick();
@@ -176,7 +177,7 @@ describe('CreateGameForm', () => {
         expansions: {...DEFAULT_EXPANSIONS, ares: true},
         boards: [BoardName.ARABIA_TERRA],
         solarPhaseOption: true,
-        automa: true,
+        automa: {enabled: true, difficulty: Difficulty.NORMAL},
       }));
       await wrapper.vm.$nextTick();
       await wrapper.vm.$nextTick();
@@ -315,7 +316,7 @@ describe('CreateGameForm', () => {
           players: [{name: 'Alice', color: 'red', beginner: false, handicap: 0, first: false}],
           expansions: {...DEFAULT_EXPANSIONS, ares: true},
           solarPhaseOption: false,
-          automa: true,
+          automa: {enabled: true, difficulty: Difficulty.NORMAL},
         }));
       }
       await wrapper.vm.$nextTick();
@@ -394,7 +395,7 @@ describe('CreateGameForm', () => {
           twoCorpsVariant: true,
           altVenusBoard: true,
           customColoniesList: [ColonyName.CERES],
-          automa: true,
+          automa: {enabled: true, difficulty: Difficulty.NORMAL},
         }));
         await wrapper.vm.$nextTick();
         await wrapper.vm.$nextTick();
@@ -487,9 +488,9 @@ describe('CreateGameForm', () => {
     const model = wrapper.vm as unknown as CreateGameModel;
     model.playersCount = 1;
     await wrapper.find('#automa-checkbox').setValue(true);
-    await wrapper.find('#automa-difficulty').setValue('hard');
+    await wrapper.find('#automa-difficulty').setValue(Difficulty.HARD);
     const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
-    expect(config?.automaDifficulty).eq('hard');
+    expect(config?.automa?.difficulty).eq(Difficulty.HARD);
   });
 
   it('sends the MarsBot options, and loads them back from saved settings', async () => {
@@ -504,21 +505,21 @@ describe('CreateGameForm', () => {
     await wrapper.find('#automa-turmoil-tr').setValue('7');
     await wrapper.find('#automa-turmoil-delegates').setValue('2');
     const expected = {
-      automaCorpOption: true,
-      automaNoGenerationLimit: true,
-      automaFinalGreeneryNoCorpEffects: true,
-      automaColonyVP: true,
-      automaTurmoilTRReduction: 7,
-      automaTurmoilSetupDelegates: 2,
+      corporation: true,
+      noGenerationLimit: true,
+      finalGreeneryNoCorpEffects: true,
+      colonyVP: true,
+      turmoilTRReduction: 7,
+      turmoilSetupDelegates: 2,
     } as const;
     const config = await wrapper.vm.serializeSettings();
-    expect(config).deep.include(expected);
+    expect(config?.automa).deep.include(expected);
 
     const loaded = shallowMount(CreateGameForm, {...globalConfig});
     loaded.vm.applySettings(JSON.parse(JSON.stringify(config)));
     await loaded.vm.$nextTick();
     await loaded.vm.$nextTick();
-    expect(loaded.vm.newGameConfig).deep.include(expected);
+    expect(loaded.vm.newGameConfig.automa).deep.include(expected);
   });
 
   for (const run of [
@@ -550,17 +551,17 @@ describe('CreateGameForm', () => {
 
     model.expansions.colonies = false;
 
-    expect(wrapper.vm.newGameConfig.automaColonyVP).is.false;
+    expect(wrapper.vm.newGameConfig.automa?.colonyVP).is.false;
   });
 
   for (const run of [
-    {preset: 'easiest', plain: 'easy', expected: {
-      automaDifficulty: 'easy', automaCorpOption: false, automaNoGenerationLimit: true, automaFinalGreeneryNoCorpEffects: true,
-      automaColonyVP: false, automaTurmoilTRReduction: 10, automaTurmoilSetupDelegates: 0,
+    {preset: 'easiest', plain: Difficulty.EASY, expected: {
+      difficulty: Difficulty.EASY, corporation: false, noGenerationLimit: true, finalGreeneryNoCorpEffects: true,
+      colonyVP: false, turmoilTRReduction: 10, turmoilSetupDelegates: 0,
     }},
-    {preset: 'hardest', plain: 'brutal', expected: {
-      automaDifficulty: 'brutal', automaCorpOption: true, automaNoGenerationLimit: false, automaFinalGreeneryNoCorpEffects: false,
-      automaColonyVP: true, automaTurmoilTRReduction: 7, automaTurmoilSetupDelegates: 2,
+    {preset: 'hardest', plain: Difficulty.BRUTAL, expected: {
+      difficulty: Difficulty.BRUTAL, corporation: true, noGenerationLimit: false, finalGreeneryNoCorpEffects: false,
+      colonyVP: true, turmoilTRReduction: 7, turmoilSetupDelegates: 2,
     }},
   ] as const) {
     it(`sets every MarsBot option with ${run.preset}`, async () => {
@@ -573,11 +574,11 @@ describe('CreateGameForm', () => {
 
       await difficulty.setValue(run.preset);
 
-      expect(wrapper.vm.newGameConfig).deep.include(run.expected);
+      expect(wrapper.vm.newGameConfig.automa).deep.include(run.expected);
       expect(difficulty.element.value).eq(run.preset);
       // Changing one option leaves the preset.
-      await wrapper.find('#automa-corp-checkbox').setValue(!run.expected.automaCorpOption);
-      expect(difficulty.element.value).eq(run.plain);
+      await wrapper.find('#automa-corp-checkbox').setValue(!run.expected.corporation);
+      expect(difficulty.element.value).eq(String(run.plain));
     });
   }
 

@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {VastitasBorealisBoard} from '../../src/server/boards/VastitasBorealisBoard';
-import {addGreenery, runAllActions} from '../TestingUtils';
+import {addGreenery, runAllActions, setTemperature} from '../TestingUtils';
 import {BoardName} from '../../src/common/boards/BoardName';
 import {testGame} from '../TestGame';
 import {SpaceBonus} from '../../src/common/boards/SpaceBonus';
@@ -131,7 +131,7 @@ describe('VastitasBorealisBoard', () => {
   }
 
   it('MarsBot can use delegate spaces with no delegate in its reserve', () => {
-    const [game] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.VASTITAS_BOREALIS, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     game.turmoil!.delegateReserve.clear();
     const delegateSpace = game.board.spaces.filter((space) => space.bonus.includes(SpaceBonus.DELEGATE))[0];
@@ -156,5 +156,17 @@ describe('VastitasBorealisBoard', () => {
 
     expect(player.megaCredits).eq(0);
     expect(game.getTemperature()).eq(-28);
+  });
+
+  it('Temperature space costs M€ when the temperature is maxed out', () => {
+    const [game, player] = testGame(2, {boardName: BoardName.VASTITAS_BOREALIS});
+    const space = game.board.spaces.find((space) => space.bonus.includes(SpaceBonus.TEMPERATURE))!;
+    setTemperature(game, game.max.temperature);
+    player.megaCredits = 4;
+
+    game.addCity(player, space);
+    runAllActions(game);
+
+    expect(player.megaCredits).eq(0);
   });
 });

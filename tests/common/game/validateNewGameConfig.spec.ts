@@ -10,6 +10,7 @@ import {ColonyName} from '../../../src/common/colonies/ColonyName';
 import {Expansion} from '../../../src/common/cards/GameModule';
 import {LogMessageDataType} from '../../../src/common/logs/LogMessageDataType';
 import {CEO_CARDS_DEALT_PER_PLAYER} from '../../../src/common/constants';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function player(first: boolean = false): NewPlayerModel {
   return {name: 'Robot', color: 'blue', beginner: false, handicap: 0, first};
@@ -171,7 +172,7 @@ describe('validateNewGameConfig', () => {
 
   it('no solo Corporate Era warning against MarsBot', () => {
     const expansions = {...newGameConfig().expansions, corpera: false};
-    expect(validate({players: players(1), expansions, automa: true}).soloWithoutCorporateEra).is.false;
+    expect(validate({players: players(1), expansions, automa: {enabled: true, difficulty: Difficulty.NORMAL}}).soloWithoutCorporateEra).is.false;
   });
 
   it('infinite energy bug', () => {
@@ -308,7 +309,7 @@ describe('validateNewGameConfig', () => {
     it('checks the hand-picked milestones and awards of a one-player game against MarsBot ' + JSON.stringify(run), () => {
       const customMA = {milestones: ['Terraformer', 'Gardener', 'Builder'], awards: ['Banker']} as const;
 
-      const errors = validate({players: newGameConfig().players.slice(0, 1), automa: run.automa, randomMA: RandomMAOptionType.MANUAL, customMA});
+      const errors = validate({players: newGameConfig().players.slice(0, 1), automa: {enabled: run.automa, difficulty: Difficulty.NORMAL}, randomMA: RandomMAOptionType.MANUAL, customMA});
 
       expect({
         invalidCustomMA: errors.invalidCustomMA,
@@ -323,7 +324,7 @@ describe('validateNewGameConfig', () => {
     {randomMA: RandomMAOptionType.NONE, expected: {random: false, manual: false}},
   ] as const) {
     it('keeps MarsBot off Amazonis Planitia with the Milestones & Awards expansion ' + JSON.stringify(run), () => {
-      const errors = validate({automa: true, modularMA: true, randomMA: run.randomMA, boards: [BoardName.AMAZONIS_PLANITIA]});
+      const errors = validate({automa: {enabled: true, difficulty: Difficulty.NORMAL}, modularMA: true, randomMA: run.randomMA, boards: [BoardName.AMAZONIS_PLANITIA]});
 
       expect({random: errors.marsBotModularMAOnAmazonis, manual: errors.marsBotManualModularMAOnAmazonis}).deep.eq(run.expected);
     });

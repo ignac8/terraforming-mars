@@ -78,11 +78,11 @@ describe('LogPanel', () => {
   });
 
   for (const run of [
-    {automaNoGenerationLimit: false, expected: 20},
-    {automaNoGenerationLimit: true, expected: undefined},
+    {noGenerationLimit: false, expected: 20},
+    {noGenerationLimit: true, expected: undefined},
   ] as const) {
     it('shows the last generation only when the game has a limit, ' + JSON.stringify(run), () => {
-      const viewModel = fakeViewModel({game: {...fakeGameModel(), lastSoloGeneration: 20, gameOptions: fakeGameOptionsModel(run)}});
+      const viewModel = fakeViewModel({game: {...fakeGameModel(), lastSoloGeneration: 20, gameOptions: fakeGameOptionsModel({automa: {noGenerationLimit: run.noGenerationLimit}})}});
       const wrapper = shallowMount(LogPanel, {...globalConfig, props: {viewModel}});
 
       expect(wrapper.findComponent(LogGenerationList).props('lastSoloGeneration')).eq(run.expected);

@@ -4,6 +4,7 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {Phase} from '@/common/Phase';
 import {BeamFromAThoriumAsteroid} from '@/server/cards/base/BeamFromAThoriumAsteroid';
 import {TileType} from '@/common/TileType';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {Banker} from '@/server/awards/Banker';
@@ -30,6 +31,7 @@ function setup(fields: Partial<IMarsBot> = {}, awardValues: Record<string, numbe
     megacredits: 0,
     neuralInstanceSpace: undefined,
     awardValue: (award) => awardValues[award.name] ?? 0,
+    difficulty: Difficulty.NORMAL,
     ...fields,
   });
   return {game, human, botPlayer, marsBot};
@@ -126,10 +128,10 @@ describe('MarsBotScoring', () => {
   }
 
   for (const run of [
-    {difficulty: 'easy', expected: undefined},
-    {difficulty: 'normal', expected: undefined},
-    {difficulty: 'hard', expected: 2},
-    {difficulty: 'brutal', expected: 2},
+    {difficulty: Difficulty.EASY, expected: undefined},
+    {difficulty: Difficulty.NORMAL, expected: undefined},
+    {difficulty: Difficulty.HARD, expected: 2},
+    {difficulty: Difficulty.BRUTAL, expected: 2},
   ] as const) {
     it('scores the played cards with a VP icon that is not negative on Hard and Brutal: ' + JSON.stringify(run), () => {
       // No icon, a negative one, a fixed one and a per-resource one
@@ -141,15 +143,15 @@ describe('MarsBotScoring', () => {
   }
 
   for (const run of [
-    {automaColonyVP: true, colonies: true, venus: true, expected: 3},
-    {automaColonyVP: true, colonies: true, venus: false, expected: 3},
-    {automaColonyVP: false, colonies: true, venus: true, expected: undefined},
-    {automaColonyVP: true, colonies: false, venus: true, expected: undefined},
+    {colonyVP: true, colonies: true, venus: true, expected: 3},
+    {colonyVP: true, colonies: true, venus: false, expected: 3},
+    {colonyVP: false, colonies: true, venus: true, expected: undefined},
+    {colonyVP: true, colonies: false, venus: true, expected: undefined},
   ] as const) {
     it("scores 1 VP for each 2 of MarsBot's leftover resources and floaters with the house rule: " + JSON.stringify(run), () => {
-      const {automaColonyVP, colonies, venus} = run;
-      const [game] = testGame(1, {automa: true, automaColonyVP, expansions: {colonies, venus}});
-      const marsBot = game.automaHooks!.marsBot;
+      const {colonyVP, colonies, venus} = run;
+      const [game] = testGame(1, {automa: {enabled: true, colonyVP}, expansions: {colonies, venus}});
+      const marsBot = game.marsBot!;
       marsBot.shippingBoard.add(ColonyName.CERES, 3);
       marsBot.addFloaters(4);
 
@@ -163,8 +165,8 @@ describe('MarsBotScoring', () => {
     {generation: 25, expected: 17},
   ] as const) {
     it('keeps turning M€ into VP without a generation limit: ' + JSON.stringify(run), () => {
-      const [game] = testGame(1, {automa: true, automaNoGenerationLimit: true});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game] = testGame(1, {automa: {enabled: true, noGenerationLimit: true}});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = 17;
       game.generation = run.generation;
 
@@ -190,19 +192,19 @@ describe('MarsBotScoring', () => {
     {automa: false, expected: {human: ['Beam From A Thorium Asteroid', 'Turmoil Points'], other: ['Turmoil Points']}},
   ] as const) {
     it('lists Turmoil points first only in a MarsBot game ' + JSON.stringify(run), () => {
-      const [game, human] = testGame(run.automa ? 1 : 2, {automa: run.automa, expansions: {turmoil: true}});
+      const [game, human] = testGame(run.automa ? 1 : 2, {automa: {enabled: run.automa}, expansions: {turmoil: true}});
       const other = game.playersPlusMarsBot[1];
       human.playedCards.push(new BeamFromAThoriumAsteroid());
       const turmoil = Turmoil.getTurmoil(game);
       turmoil.chairman = human;
       turmoil.parties[0].partyLeader = other;
-      if (game.automaHooks !== undefined) {
-        game.automaHooks.marsBot.megacredits = 100;
+      if (game.marsBot !== undefined) {
+        game.marsBot.megacredits = 100;
       }
       game.phase = Phase.END;
 
       // MarsBot's own list comes from MarsBot, not from its player
-      const otherVP = (game.automaHooks?.marsBot ?? other).getVictoryPoints();
+      const otherVP = (game.marsBot ?? other).getVictoryPoints();
       const names = (vp: VictoryPointsBreakdown) => vp.detailsCards.map((detail) => detail.cardName);
 
       expect(names(human.getVictoryPoints())).deep.eq(run.expected.human);
