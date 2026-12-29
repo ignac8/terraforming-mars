@@ -65,6 +65,11 @@ if [ -z "${SKIP_GAME_BUILD:-}" ]; then
 fi
 log "Building the client with TM_BOTS_ONLY=1"
 (cd "$MAIN_CHECKOUT" && TM_BOTS_ONLY=1 npm run build:client)
+# As the server's image does: the computer players have the rules once more in
+# their own program, and leave out the cards that no longer match the game's.
+# This writes down which, and never fails the build.
+log "Comparing the computer players' rules with the game's"
+(cd "$MAIN_CHECKOUT" && npm run bot:check) || true
 for f in build/src/server/server.js build/src/server/bot/botThread.js build/index.html assets/bot/bot.wasm; do
     [ -f "$MAIN_CHECKOUT/$f" ] || die "$MAIN_CHECKOUT/$f is missing; run npm run build there"
 done

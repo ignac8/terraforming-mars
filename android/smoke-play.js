@@ -27,7 +27,7 @@ function createGame() {
   return request('/api/creategame', {
     players: [seat('Me', 'blue'), seat('Bot', 'red', {bot: true})],
     expansions: {corpera: true, tournament: true, ...Object.fromEntries(off.map((name) => [name, false]))},
-    boards: ['tharsis'], seed: 0.5, randomFirstPlayer: false, undoOption: true, showTimers: true, fastModeOption: false, showVP: 'yours',
+    boards: ['Tharsis'], seed: 0.5, randomFirstPlayer: false, undoOption: true, showTimers: true, fastModeOption: false, showVP: 'yours',
     aresExtremeVariant: false, politicalAgendasExtension: 'Standard', solarPhaseOption: false, removeNegativeGlobalEventsOption: false,
     modularMA: false, draftVariant: true, initialDraft: true, preludeDraftVariant: false, ceosDraftVariant: false, startingCorporations: 5,
     shuffleMapOption: false, randomMA: 'No randomization', includeFanMA: false, soloTR: false, customCorporationsList: [], bannedCards: [],

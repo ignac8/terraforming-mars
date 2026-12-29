@@ -80,14 +80,16 @@ node "$ANDROID_DIR/smoke-play.js" "$BASE" resume "$STATE" || die "the game did n
 # The app's admin button relies on the fixed server id main.js sets.
 curl -fsS -o /dev/null "$BASE/admin?serverId=offline" || die "GET /admin?serverId=offline failed"
 
+grep -q "nobody knows whether the bots have the rules" "$LOG" && die "build/bot-rules.json is missing, see build-apk.sh"
+
 # A bot that fails still moves by simple rules, so only the log tells that its program did not play.
 if grep -qE "bot: (no good answer|plain answer|something went wrong|.*A BOT ONLY PASSES|stuck)" "$LOG"; then
     die "the computer player failed"
 fi
-THOUGHTS=$(grep -cE "^bot: thought (work|sure|time) [0-9]+ [0-9]+ in [0-9]+ ms" "$LOG" || true)
-[ "$THOUGHTS" -gt 0 ] || die "the computer player never thought ahead"
-awk '/^bot: thought (work|sure|time) / {n++; ms += $(NF-1); games += $4; if ($3 == "time") late++}
-    END {printf "computer player: %d thoughts, mean %d ms and %d imagined games, %d stopped by time\n", n, ms / n, games / n, late}' "$LOG"
+THOUGHTS="$WORK/thoughts.txt"
+grep -oE "bot: thought (work|sure|time) [0-9]+ [0-9]+ in [0-9]+ ms" "$LOG" > "$THOUGHTS" || die "the computer player never thought ahead"
+awk '{n++; games += $4; ms += $7; if ($3 == "time") late++}
+    END {printf "computer player: %d thoughts, mean %d ms and %d imagined games, %d stopped by time\n", n, ms / n, games / n, late}' "$THOUGHTS"
 
 if grep -qiE "uncaught exception|TypeError|ReferenceError" "$LOG"; then
     die "the server log has errors"
