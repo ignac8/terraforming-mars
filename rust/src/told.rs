@@ -7,15 +7,18 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::ahead::seat::{drawn_cards, drawn_in};
+use crate::ahead::sight::is_about_the_hand;
 use crate::ahead::{Seat, Sight};
 use crate::cards::promo;
+use crate::colonies::{Giving, Tile, Trader};
+use crate::data::COLONIES;
 use crate::def::*;
 use crate::jobs::*;
 use crate::random::random_answer;
 use crate::recall::Recall;
 use crate::rng::Rng;
 use crate::state::*;
-use crate::words::{Named, numbers, parse_answer};
+use crate::words::{Named, numbers, parse_answer, parse_tiles};
 
 /// A question to the seat, with what it saw at that moment.
 #[derive(Default, Debug)]
@@ -35,6 +38,13 @@ impl Step<'_> {
         let tiles = self.state.split(' ').find_map(|field| field.strip_prefix("tiles=")).unwrap_or("");
         let spaces = tiles.split(';').filter_map(|tile| tile.split(':').next()?.parse::<u32>().ok());
         spaces.fold(0, |sum, space| sum | Spaces::checked_shl(1, space).unwrap_or(0))
+    }
+
+    /// The resources of a player.
+    fn stock(&self, p: P) -> Option<[i16; 6]> {
+        let name = format!("{p}.stock=");
+        let stock = self.state.split(' ').find_map(|field| field.strip_prefix(name.as_str()))?;
+        numbers(stock).try_into().ok()
     }
 }
 
@@ -76,6 +86,13 @@ fn waiting_cards(g: &Game, p: P) -> CardSet {
 /// `Refused` in words.
 fn why<T>(what: &str, result: Result<T, Refused>) -> Result<T, String> {
     result.map_err(|refused| format!("{what}: {refused:?}"))
+}
+
+impl Step<'_> {
+    /// Who has to answer something at that moment, as bits.
+    fn asked(&self) -> Result<u8, String> {
+        self.state.split(' ').find_map(|field| field.strip_prefix("asked=")).map(flags).ok_or("nothing says who is asked".into())
+    }
 }
 
 impl<'a> Told<'a> {
@@ -176,9 +193,10 @@ impl<'a> Told<'a> {
                 (Some(mut then), Some(answer)) => {
                     then.stack(p, &step.drawn);
                     why("an answer that the site took", then.answer(p, &answer))?;
-                    then.skip_others(p, step.tiles())?;
+                    then.skip_others(p, step)?;
                     let mut now = self.read(step, waiting_cards(&then, p))?;
                     now.wait_like(p, &then)?;
+                    now.others_wait_like(p, &then, step.asked()?)?;
                     now.barred = then.barred;
                     now
                 }
@@ -249,6 +267,9 @@ impl<'a> Told<'a> {
         g.generation = number("generation")? as u8;
         g.levels[Parameter::Temperature as usize] = number("temperature")? as i8;
         g.levels[Parameter::Oxygen as usize] = number("oxygen")? as i8;
+        if g.has_venus() {
+            g.levels[Parameter::Venus as usize] = number("venus")? as i8;
+        }
         (g.first, g.active) = (number("first")? as u8, number("active")? as u8);
         g.setup.first = g.first;
         g.passed = flags(field("passed")?);
@@ -268,6 +289,10 @@ impl<'a> Told<'a> {
         }
         for tile in field("tiles")?.split(';').filter(|tile| !tile.is_empty()) {
             g.read_tile(tile).ok_or(format!("no tile: {tile}"))?;
+        }
+        if g.has_colonies() {
+            let tiles = parse_tiles(field("colonies")?).ok_or("no colony tiles")?;
+            *g.colonies_mut().ok_or("no room for colonies")? = tiles;
         }
         if g.has_promo() {
             for city in numbers::<u8>(field("cathedrals")?) {
@@ -461,7 +486,13 @@ impl Game {
         (player.steel_value, player.titanium_value, player.greenery_cost) = (steel as u8, titanium as u8, greenery as u8);
         player.heat_is_money = heat == 1;
         player.used = cards(field("used")?).into_iter().collect();
-        let tags: [i16; tag::EVENT] = exact(numbers(field("tags")?))?;
+        let mut tags: Vec<i16> = numbers(field("tags")?);
+        if self.has_venus()
+            && let Some(venus) = player.tags.get_mut(tag::VENUS)
+        {
+            *venus = tags.pop().ok_or("no tags")? as u8;
+        }
+        let tags: [i16; tag::EVENT] = exact(tags)?;
         (0..tag::EVENT).for_each(|tag| player.tags[tag] = tags[tag] as u8);
         player.events = field("events")?.parse().map_err(|_| "no number of events")?;
         player.steps = exact(numbers(field("steps")?))?.map(|steps: i16| steps as u8);
@@ -499,6 +530,10 @@ impl Game {
             player.is_disabled = field("disabled")? == "1";
         }
         self.players[p] = player;
+        if let Some(colonies) = self.colonies_mut() {
+            let [fleets, used, offset, discount] = exact(numbers(field("trading")?))?.map(|number: i16| number as u8);
+            colonies.traders[p] = Trader { fleets, used, offset, discount };
+        }
         Ok(())
     }
 
@@ -514,6 +549,13 @@ impl Game {
     /// The question follows from the state alone.
     fn wait_for_whole(&mut self, p: P, step: &Step) -> Result<(), String> {
         let kind = step.question.split([' ', '[']).next().unwrap_or("");
+        if kind == "government" {
+            return if self.first as P == p {
+                why("the World Government", self.ask_world_government())
+            } else {
+                Err("another player is the World Government".into())
+            };
+        }
         self.waiting[p] = match kind {
             "start" => Waiting::Start,
             "draft" => Waiting::Draft,
@@ -524,6 +566,9 @@ impl Game {
             "first" => Waiting::FirstAction,
             "menu" => Waiting::Menu,
             "last" => Waiting::FinalGreenery,
+            "cards" if self.has_colonies() && matches!(self.phase, Phase::Action | Phase::Preludes) && self.active as P != p => {
+                return self.wait_for_bonus(p, step);
+            }
             _ => {
                 let question = self.of_another(p, step).ok_or("a question in the middle of an effect without what came before")?;
                 Waiting::Question(why("questions", self.keep_question(question))?)
@@ -546,10 +591,10 @@ impl Game {
                     let before = if head_start { Phase::Preludes } else { Phase::Action };
                     why("the end of an action", self.defer(active as P, Act::Phase(before)))?;
                 }
-                let is_first = self.first_actions(active as P).next().is_some();
-                if is_first { Cont::FirstActionDone(active, head_start) } else { Cont::ActionDone(active, head_start) }
+                self.turn_goes_on()
             }
             (_, Phase::Preludes) => Cont::PreludeDone(active),
+            (_, Phase::Solar) => Between::WorldGovernment.done(),
             (_, Phase::Production) if matches!(self.waiting[p], Waiting::Question(_)) => Cont::FinalGreenery(active),
             _ => Cont::Nothing,
         };
@@ -567,14 +612,21 @@ impl Game {
 
     /// Lets others answer something, until this player is asked again. What the site tells next has their real answers.
     ///
-    /// `tiles`: the spaces with a tile there. Where another player has put one can decide what is asked next.
-    fn skip_others(&mut self, p: P, tiles: Spaces) -> Result<(), String> {
+    /// What they did can decide what is asked next, so tiles and resources of their choice are those of `next`.
+    fn skip_others(&mut self, p: P, next: &Step) -> Result<(), String> {
+        let tiles = next.tiles();
         let mut rng = Rng::Mulberry(0);
         while self.phase != Phase::Research && self.waiting[p] == Waiting::No {
             let Some(other) = self.others(p).find(|&other| matches!(self.waiting[other], Waiting::Question(_))) else { break };
             let Waiting::Question(place) = self.waiting[other] else { break };
-            let placed = self.questions[place as usize].spaces & tiles & !self.tiles;
-            let answer = if placed == 0 { random_answer(self, other, &mut rng) } else { Answer::Space(placed.trailing_zeros() as u8) };
+            let question = &self.questions[place as usize];
+            let placed = question.spaces & tiles & !self.tiles;
+            let gained = next.stock(other).map(|stock| std::array::from_fn(|unit| (stock[unit] - self.players[other].stock[unit]).max(0) as u8));
+            let answer = match (question.ask, gained) {
+                (Ask::Space, _) if placed != 0 => Answer::Space(placed.trailing_zeros() as u8),
+                (Ask::Resources, Some(gained)) if gained.iter().map(|&count| count as u16).sum::<u16>() == question.most => Answer::Units(gained),
+                _ => random_answer(self, other, &mut rng),
+            };
             why("an answer of another player", self.answer(other, &answer))?;
         }
         Ok(())
@@ -597,10 +649,83 @@ impl Game {
     /// Takes over what waits for this player from the same game played from the last question on.
     fn wait_like(&mut self, p: P, then: &Game) -> Result<(), String> {
         let Waiting::Question(place) = then.waiting[p] else { return Err(format!("no question in the middle, but {:?}", then.waiting[p])) };
-        self.waiting[p] = Waiting::Question(why("questions", self.keep_question(then.questions[place as usize]))?);
+        let mut question = then.questions[place as usize];
+        if self.has_colonies() && is_about_the_hand(&question.reaction) {
+            // Others may have drawn cards too, before or after
+            question.cards = self.cards(Zone::Hand, p).collect();
+        }
+        self.waiting[p] = Waiting::Question(why("questions", self.keep_question(question))?);
         self.cont[p] = then.cont[p];
         then.cards(Zone::Drawn, p).for_each(|card| self.put(Zone::Drawn, p, card));
         why("jobs", self.take_jobs(p, then))
+    }
+
+    /// How the turn goes on after what its player does now.
+    fn turn_goes_on(&self) -> Cont {
+        let (active, head_start) = (self.active, self.has_head_start(self.active as P));
+        let is_first = self.first_actions(active as P).next().is_some();
+        if is_first { Cont::FirstActionDone(active, head_start) } else { Cont::ActionDone(active, head_start) }
+    }
+
+    /// Another player trades with a colony tile, and this one gets a bonus for a colony there: resources for a card, or a card for a discarded one.
+    ///
+    /// The seat sees the tile and who else still chooses, and it can work out what they are asked. How many more bonuses somebody gets isn't told:
+    /// here it is the last one.
+    fn wait_for_bonus(&mut self, p: P, step: &Step) -> Result<(), String> {
+        let first = step.offer.first().ok_or("nothing to choose from")?;
+        let active = self.active;
+        let turn = self.turn_goes_on();
+        if self.holds(Zone::Hand, p, *first) {
+            let question = Question::cards(self.cards(Zone::Hand, p).collect(), 1, 1, Reaction::DiscardCards(Then::Nothing));
+            self.waiting[p] = Waiting::Question(why("questions", self.keep_question(question))?);
+            self.cont[p] = turn;
+            return Ok(());
+        }
+        let gives = |tile: &&Tile| matches!(tile.printed().owner.0, Benefit::Add(store) if self.def(*first).store == Some(store));
+        let fits = |tile: &&Tile| tile.visitor == Some(active) && tile.colonies_of(p) > 0 && gives(tile);
+        let tile = *self.colony_tiles().iter().find(fits).ok_or("a question that no colony asks")?;
+        let (Benefit::Add(store), count) = tile.printed().owner else { return Err("no resources".into()) };
+        self.colonies_mut().ok_or("no colonies")?.giving = Giving { tile: tile.number, then: turn, ..Giving::NONE };
+        for q in bits(step.asked()?) {
+            let question = Question::cards(self.cards_to_add(q as P, Some(store), 0), 1, 1, Reaction::AddTo(count));
+            self.waiting[q as usize] = Waiting::Question(why("questions", self.keep_question(question))?);
+            self.cont[q as usize] = Cont::Bonuses(q);
+        }
+        why("the marker", self.defer(active as P, Act::LowerMarker { tile: tile.number }))
+    }
+
+    /// Takes over what others are asked at the same time as this player, if they haven't answered yet.
+    fn others_wait_like(&mut self, p: P, then: &Game, asked: u8) -> Result<(), String> {
+        if !matches!(self.phase, Phase::Action | Phase::Preludes) {
+            return Ok(());
+        }
+        if let (Some(ours), Some(theirs)) = (self.colonies_mut(), then.colonies()) {
+            ours.giving = theirs.giving;
+        }
+        for other in self.others(p) {
+            let is_asked = asked >> other & 1 == 1;
+            if is_asked {
+                let Waiting::Question(place) = then.waiting[other] else { return Err(format!("player {other} is asked something else")) };
+                self.waiting[other] = Waiting::Question(why("questions", self.keep_question(then.questions[place as usize]))?);
+                self.cont[other] = then.cont[other];
+            }
+            if then.cont[other] == Cont::Bonuses(other as u8)
+                && let Some(giving) = then.colonies().map(|colonies| colonies.giving)
+                && let (Benefit::Add(store), count) = COLONIES[giving.tile as usize].owner
+            {
+                // Some may have come since then: they lie on cards for everybody to see
+                let mut come = 0;
+                for card in self.cards_to_add(other, Some(store), 0).iter() {
+                    let bonuses = self.stored(other, card).saturating_sub(then.stored(other, card)) / count;
+                    why("what waits for others", (0..bonuses).try_for_each(|_| self.tell_resource_added(other, card, count)))?;
+                    come += bonuses;
+                }
+                if let Some(ours) = self.colonies_mut() {
+                    ours.giving.left[other] = if is_asked { giving.left[other].saturating_sub(come) } else { 0 };
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Jobs of this player, or all in a turn: other cards in play react to it too.
@@ -735,6 +860,7 @@ impl Game {
                 "award" => barred.awards = places(),
                 "greenery" => barred.greenery = true,
                 "heat" => barred.heat = true,
+                "trade" => barred.trade = true,
                 _ => return Err(format!("question: {}", difference(site, ours))),
             }
             if !matches!(name, "play" | "action") {

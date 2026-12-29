@@ -1,7 +1,7 @@
 //! What a player can do and what an answer does.
 
 use crate::cards::code;
-use crate::data::STANDARD_PROJECTS;
+use crate::colonies::{Fee, Trades};
 use crate::def::*;
 use crate::jobs::*;
 use crate::rules::GOALS;
@@ -17,12 +17,13 @@ pub struct Menu {
     pub heat: bool,
     pub actions: CardSet,
     pub cards: CardSet,
+    pub trades: Trades,
     pub end_turn: bool,
     /// Not with an action that Head Start gives.
     pub pass: bool,
     /// Bits by the place in `Setup::goals`.
     pub awards: u8,
-    /// Bits by the place in `data::STANDARD_PROJECTS`.
+    /// Bits by the place in `Setup::projects`.
     pub projects: u8,
     /// Whether there is something to sell.
     pub sell: bool,
@@ -47,9 +48,10 @@ impl Game {
         let mut menu = Menu {
             milestones: if can_claim { set(self.goals().milestones.len(), &|i| self.may_claim(p, i)) } else { 0 },
             greenery: if player.stock[PLANTS] >= player.greenery_cost as i16 { self.spaces_for(p, Place::Greenery, None) } else { 0 },
-            heat: player.stock[HEAT] >= 8 && !self.is_short(p),
+            heat: self.available_heat(p) >= 8 && !self.is_short(p),
             actions: self.usable_actions(p),
             cards: self.playable_cards(p),
+            trades: self.trades(p),
             end_turn: player.actions > 0 && !self.others_have_passed(p) && !must_act,
             pass: !must_act,
             awards: if self.awards_count < GOALS && self.can_pay(p, self.award_cost(p)) { set(self.goals().awards.len(), &|i| !self.is_funded(i)) } else { 0 },
@@ -64,6 +66,9 @@ impl Game {
             menu.awards &= !barred.awards;
             menu.greenery *= !barred.greenery as Spaces;
             menu.heat &= !barred.heat;
+            if barred.trade {
+                menu.trades = Trades::default();
+            }
         }
         menu
     }
@@ -161,9 +166,8 @@ impl Game {
                 self.add_stock(p, PLANTS, -cost);
             }
             Answer::Heat => {
-                allow(self.players[p].stock[HEAT] >= 8 && !self.is_short(p))?;
-                self.add_stock(p, HEAT, -8);
-                self.change_level(Cause::Player(p), Parameter::Temperature, 1)?;
+                allow(self.available_heat(p) >= 8 && !self.is_short(p))?;
+                self.spend_heat(p, 8, Then::BonusTemperature)?;
             }
             Answer::Action(card) => {
                 allow(card != Card::NONE && self.can_use(p, card))?;
@@ -191,13 +195,19 @@ impl Game {
                 self.awards_count += 1;
             }
             Answer::Project(project, payment) => {
-                let &(project, printed) = STANDARD_PROJECTS.get(project as usize).ok_or(Refused::NotAllowed)?;
+                let &(project, printed) = self.setup.projects().get(project as usize).ok_or(Refused::NotAllowed)?;
                 allow(self.can_do_project(p, project, printed))?;
                 if !self.is_enough(p, &payment, &self.project_budget(p, project, printed)) {
                     return Err(Refused::Payment);
                 }
-                self.pay(p, &payment);
+                self.pay(p, &payment)?;
                 self.do_project(p, project)?;
+            }
+            Answer::Trade(fee, tile) => {
+                let trades = self.trades(p);
+                let &(kind, _) = Fee::ALL.get(fee as usize).ok_or(Refused::NotAllowed)?;
+                allow(trades.fees >> fee & 1 == 1 && has(trades.tiles as Spaces, tile))?;
+                self.pay_and_trade(p, kind, tile)?;
             }
             Answer::Sell(cards) => {
                 let hand: CardSet = self.cards(Zone::Hand, p).collect();
@@ -227,6 +237,14 @@ impl Game {
             (Ask::Space, &Answer::Space(space)) => {
                 allow(q.places().any(|place| place == space))?;
                 reply.space = space;
+            }
+            (Ask::Colony, &Answer::Colony(tile)) => {
+                allow(has(q.spaces, tile))?;
+                reply.space = tile;
+            }
+            (Ask::Heat, &Answer::Heats(paid)) => {
+                allow(q.is_right_heat(paid))?;
+                (reply.amount, reply.tag) = (paid[0], paid[1] as u8);
             }
             (Ask::Amount, &Answer::Amount(amount)) => {
                 allow(amount >= q.least as u16 && amount <= q.most)?;
@@ -287,7 +305,7 @@ impl Game {
                 (reply.card, payment) = (card, paid);
             }
             (Ask::Project, &Answer::Project(place, paid)) => {
-                let &(project, printed) = STANDARD_PROJECTS.get(place as usize).ok_or(Refused::NotAllowed)?;
+                let &(project, printed) = self.setup.projects().get(place as usize).ok_or(Refused::NotAllowed)?;
                 allow(self.can_do_project(p, project, printed))?;
                 if !self.is_enough(p, &paid, &self.project_budget(p, project, printed)) {
                     return Err(Refused::Payment);

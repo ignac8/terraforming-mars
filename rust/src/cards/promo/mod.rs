@@ -7,7 +7,7 @@ mod board;
 mod corporations;
 mod plays;
 
-pub(crate) use actions::supercapacitors;
+pub(crate) use actions::{supercapacitors, used_actions};
 pub(crate) use board::ocean_for;
 
 pub(super) const CARDS: [&[Entry]; 4] = [plays::CARDS, actions::CARDS, board::CARDS, corporations::CARDS];

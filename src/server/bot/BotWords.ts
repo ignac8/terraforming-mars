@@ -5,11 +5,14 @@ import {escapeVelocityPenalty} from '@/server/game/calculateVictoryPoints';
 import {Space} from '@/server/boards/Space';
 import {ICard} from '@/server/cards/ICard';
 import {HeadStart} from '@/server/cards/promo/HeadStart';
-import {AndOptions} from '@/server/inputs/AndOptions';
 import {PharmacyUnion} from '@/server/cards/promo/PharmacyUnion';
+import {BASE_COLONIES_TILES} from '@/server/colonies/ColonyManifest';
+import {IColony} from '@/server/colonies/IColony';
+import {AndOptions} from '@/server/inputs/AndOptions';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
 import {SelectCard} from '@/server/inputs/SelectCard';
+import {SelectColony} from '@/server/inputs/SelectColony';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
@@ -34,9 +37,12 @@ import {Payment} from '@/common/inputs/Payment';
 import {SpendableResource} from '@/common/inputs/Spendable';
 import {Phase} from '@/common/Phase';
 import {ALL_RESOURCES, Resource} from '@/common/Resource';
+import {PlayerId, SpaceId} from '@/common/Types';
 import {Units} from '@/common/Units';
-import {SpaceId} from '@/common/Types';
+import {Message} from '@/common/logs/Message';
+import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {SpaceName} from '@/common/boards/SpaceName';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {cast, sum} from '@/common/utils/utils';
 import {BotRules} from './BotRules';
 
@@ -47,17 +53,22 @@ export const PARAMETERS = [GlobalParameter.TEMPERATURE, GlobalParameter.OXYGEN, 
 const SOURCES: ReadonlyArray<SpendableResource> =
   ['megacredits', 'steel', 'titanium', 'heat', 'plants', 'graphene', 'kuiperAsteroids', 'microbes', 'spireScience', 'floaters'];
 /** The places off Mars, as `CITIES_OFF_MARS` in `rust/src/data.rs`. A new one goes to the end, and `npm run bot:cards` reads them from here. */
-export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN, SpaceName.STANFORD_TORUS];
+export const OFF_MARS: ReadonlyArray<SpaceId> = [SpaceName.GANYMEDE_COLONY, SpaceName.PHOBOS_SPACE_HAVEN, SpaceName.STANFORD_TORUS,
+  SpaceName.LUNA_METROPOLIS, SpaceName.DAWN_CITY, SpaceName.STRATOPOLIS, SpaceName.MAXWELL_BASE];
 /** The number of the first of them. */
 const FIRST_OFF_MARS = 200;
+/** The colony tiles, as `COLONIES` in `rust/src/data.rs`. */
+const COLONIES: ReadonlyArray<ColonyName> = BASE_COLONIES_TILES.map((tile) => tile.colonyName);
+/** The ways to pay for a trade by their titles, as `Fee::ALL` in `rust/src/colonies.rs`. */
+const FEES: ReadonlyArray<{title: string, name: string}> = [{title: 'Pay 1 floater (use ${0} action)', name: 'floater'}, {title: 'Pay ${0} energy', name: 'energy'}, {title: 'Pay ${0} titanium', name: 'titanium'}, {title: 'Pay ${0} M€', name: 'money'}];
 /** Whose cards the Rust bot knows besides those of the base game and Corporate Era. `npm run bot:cards` makes its bits from them, in this order. */
-export const MODULES = ['prelude', 'prelude2', 'promo'] as const;
+export const MODULES = ['prelude', 'prelude2', 'promo', 'venus', 'colonies'] as const;
 
 type Named = {name: string};
 /** What a text for one of the two programs of the Rust bot begins with: nothing for the smaller one. */
 export type Program = '' | 'big\n';
 /** An entry of the menu of a turn. */
-type Entry = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'end' | 'award' | 'project' | 'pass' | 'sell';
+type Entry = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'trade' | 'end' | 'award' | 'project' | 'pass' | 'sell';
 
 const flag = (value: boolean): string => value ? '1' : '0';
 
@@ -168,6 +179,26 @@ export class BotWords {
     return place === -1 ? Number(id) - 1 : FIRST_OFF_MARS + place;
   }
 
+  /** The number of a colony tile on the Rust side. */
+  private static tileNumber(tile: IColony | ColonyName): number {
+    const number = COLONIES.indexOf(typeof tile === 'string' ? tile : tile.name);
+    if (number === -1) {
+      throw new Error(`the bot does not know the colony ${typeof tile === 'string' ? tile : tile.name}`);
+    }
+    return number;
+  }
+
+  private static tileSet(tiles: ReadonlyArray<IColony>): string {
+    return tiles.reduce((sum, tile) => sum | 1 << BotWords.tileNumber(tile), 0).toString(16);
+  }
+
+  /** All colony tiles of the game: number, marker, owners, whose fleet is there, and whether it is active. */
+  public static colonies(game: IGame): string {
+    const seat = (id: PlayerId) => game.players.findIndex((player) => player.id === id);
+    return game.colonies.map((tile) =>
+      [BotWords.tileNumber(tile), tile.trackPosition, tile.colonies.map(seat).join(''), tile.visitors.map(seat).join('') || '-', flag(tile.isActive)].join(':')).join(';');
+  }
+
   private static spaces(spaces: ReadonlyArray<Space>): string {
     return spaces.reduce((sum, space) => sum | 1n << BigInt(BotWords.spaceNumber(space.id)), 0n).toString(16);
   }
@@ -178,7 +209,7 @@ export class BotWords {
    * The Rust bot refuses a name that it doesn't know. `rust/ts/record.ts` starts its games with the same words.
    */
   public static rules(game: IGame): string {
-    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, startingPreludes, preludeDraftVariant, expansions} = game.gameOptions;
+    const {boardName, cardRebalance, draftVariant, initialDraftVariant, startingCorporations, startingPreludes, preludeDraftVariant, solarPhaseOption, expansions} = game.gameOptions;
     const goals = [game.milestones, game.awards].map((goals) => goals.map(({name}) => BotWords.oneWord(name)).join(',')).join('|');
     return [
       `players=${game.players.length}`,
@@ -193,6 +224,7 @@ export class BotWords {
       // Games without these leave the words out
       ...MODULES.some((module) => expansions[module]) ? [`expansions=${MODULES.filter((module) => expansions[module]).join(',')}`] : [],
       ...expansions.prelude ? [`preludes=${startingPreludes}`, `preludeDraft=${flag(preludeDraftVariant === true)}`] : [],
+      ...solarPhaseOption ? ['worldGovernment=1'] : [],
     ].join(' ');
   }
 
@@ -257,6 +289,7 @@ export class BotWords {
       `first=${seat(game.first)}`,
       `active=${seat(game.activePlayer)}`,
       `passed=${seats((one) => passed.includes(one.color))}`,
+      ...game.gameOptions.expansions.venus ? [`venus=${game.getVenusScaleLevel()}`] : [],
       `asked=${seats((one) => this.isAsked(one, player))}`,
       `draft=${game.draftRound},${game.initialDraftIteration}`,
       `milestones=${game.claimedMilestones.map((one) => `${game.milestones.findIndex((milestone) => milestone.name === one.milestone.name)}:${seat(one.player)}`)}`,
@@ -271,6 +304,7 @@ export class BotWords {
         `cathedrals=${game.stJosephCathedrals.map(BotWords.spaceNumber).sort((a, b) => a - b).join(',')}`,
       ],
       `tiles=${tiles.join(';')}`,
+      ...game.gameOptions.expansions.colonies ? [`colonies=${BotWords.colonies(game)}`] : [],
       ...players.flatMap((one, p) => this.seat(one, player, countHidden).map((field) => `${p}.${field}`)),
     ].join(' ');
   }
@@ -323,9 +357,10 @@ export class BotWords {
       ...BotWords.hasPreludes(game) ? [`raised=${flag(one.trThisGeneration > 0)},${flag(one.preservationProgram)}`] : [],
       `values=${one.getSteelValue()},${one.getTitaniumValue()},${one.plantsNeededForGreenery},${flag(one.canUseHeatAsMegaCredits)}`,
       `used=${this.sortedIds(Array.from(one.actionsThisGeneration, (name) => ({name})))}`,
-      `tags=${TAGS.map((tag) => one.playedCards.tags[tag]).join(',')}`,
+      `tags=${[...TAGS, ...game.gameOptions.expansions.venus ? [Tag.VENUS] : []].map((tag) => one.playedCards.tags[tag]).join(',')}`,
       `events=${one.playedCards.eventCount}`,
       `steps=${PARAMETERS.map((parameter) => one.globalParameterSteps[parameter])}`,
+      ...game.gameOptions.expansions.colonies ? [`trading=${BotWords.trading(one)}`] : [],
       `corporation=${corporation === undefined ? '-' : this.played(corporation, game)}`,
       `offered=${corporation !== undefined ? '' : own ? this.corporations(one.dealtCorporationCards) : `#${one.dealtCorporationCards.length}`}`,
       `picked=${picked === undefined ? '-' : this.id(picked)}`,
@@ -344,6 +379,11 @@ export class BotWords {
       ...game.gameOptions.expansions.prelude ? [`preludes=${open(preludes)}`] : [],
       `points=${this.points(one)}`,
     ];
+  }
+
+  /** Trade fleets, those that have traded in this generation, by how much a trade raises the marker first, and the discount. */
+  public static trading({colonies}: IPlayer): string {
+    return [colonies.getFleetSize(), colonies.usedTradeFleets, colonies.tradeOffset, colonies.tradeDiscount].join(',');
   }
 
   /** A played card with its resources, or with what else it has to remember. */
@@ -389,7 +429,7 @@ export class BotWords {
 
   /** Whether these are the words of a question that the state alone explains, not one in the middle of an effect. */
   public static isWhole(question: string): boolean {
-    return /^(start|draft|again|buy|prelude|menu|first|last)\b/.test(question);
+    return /^(start|draft|again|buy|prelude|menu|first|last|government)\b/.test(question);
   }
 
   /** Whether this asks for the next of the preludes that a player starts with. The same question is also asked about preludes that a card draws. */
@@ -422,6 +462,15 @@ export class BotWords {
     return input instanceof OrOptions && titleOf(input) === 'Place any final greenery from plants';
   }
 
+  /**
+   * Whether this is the question between two generations, not that of World Government Advisor.
+   *
+   * After the card the game still has to go back to the phase before it, so something waits.
+   */
+  private static isWorldGovernment(game: IGame, input: PlayerInput): boolean {
+    return game.phase === Phase.SOLAR && game.deferredActions.length === 0 && titleOf(input) === 'Select action for World Government Terraforming';
+  }
+
   private static enabled(input: SelectCard<ICard>): ReadonlyArray<ICard> {
     return input.cards.filter((_card, i) => input.config.enabled?.[i] !== false);
   }
@@ -445,7 +494,11 @@ export class BotWords {
       return `last ${this.simple(player, input.options[0]).replace('space ', '')}`;
     }
     if (input instanceof OrOptions) {
-      return `or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
+      const kind = BotWords.isWorldGovernment(player.game, input) ? 'government ' : '';
+      return `${kind}or(${input.options.flatMap((option) => this.choices(player, option)).join('|')})`;
+    }
+    if (BotWords.isHeat(input)) {
+      return `heat ${[input.title.data[0].value, ...input.options.flatMap((option) => option instanceof SelectAmount ? [option.max] : [])].join(',')}`;
     }
     if (input instanceof SelectOption || input instanceof SelectResource || input instanceof AndOptions) {
       return `or(${this.choices(player, input).join('|')})`;
@@ -458,6 +511,9 @@ export class BotWords {
     }
     if (input instanceof SelectSpace) {
       return `space ${BotWords.spaces(input.spaces)}`;
+    }
+    if (input instanceof SelectColony) {
+      return `colony ${BotWords.tileSet(input.colonies)}`;
     }
     if (input instanceof SelectAmount) {
       return `amount[${input.min},${input.max}]`;
@@ -511,6 +567,9 @@ export class BotWords {
     if (option instanceof SelectSpace) {
       return 'greenery';
     }
+    if (option instanceof AndOptions) {
+      return title === 'Trade with a colony tile' ? 'trade' : unknown(option);
+    }
     if (option instanceof SelectStandardProjectToPlay) {
       return 'project';
     }
@@ -526,6 +585,21 @@ export class BotWords {
     case 'Pass for this generation': return 'pass';
     default: return unknown(option);
     }
+  }
+
+  /** Whether Stormcraft Incorporated asks how to spend heat. The answer is an amount of heat and one of floaters. */
+  private static isHeat(input: PlayerInput): input is AndOptions & {title: Message} {
+    return input instanceof AndOptions && titleOf(input) === 'Select how to spend ${0} heat';
+  }
+
+  /** The two choices of a trade: how to pay and with which tile. */
+  private static trade(input: AndOptions): {fees: OrOptions, tiles: SelectColony} {
+    return {fees: cast(input.options[0], OrOptions), tiles: cast(input.options[1], SelectColony)};
+  }
+
+  private static fee(option: PlayerInput): number {
+    const fee = FEES.findIndex(({title}) => title === titleOf(option));
+    return fee === -1 ? unknown(option) : fee;
   }
 
   private static milestone(game: IGame, option: PlayerInput): number {
@@ -547,6 +621,11 @@ export class BotWords {
       }
       if (option instanceof SelectSpace) {
         return `${entry}=${BotWords.spaces(option.spaces)}`;
+      }
+      if (option instanceof AndOptions) {
+        const {fees, tiles} = BotWords.trade(option);
+        const costs = fees.options.map((fee) => `${FEES[BotWords.fee(fee)].name}:${typeof fee.title === 'string' || fee.title.data[0].type === LogMessageDataType.CARD ? 1 : fee.title.data[0].value}`);
+        return `${entry}=${[...costs, `tiles:${BotWords.tileSet(tiles.colonies)}`].join(',')}`;
       }
       if (option instanceof SelectStandardProjectToPlay || option instanceof SelectProjectCardToPlay) {
         return this.prices(player, option);
@@ -614,6 +693,9 @@ export class BotWords {
       }
       return unknown(input);
     }
+    if (BotWords.isHeat(input)) {
+      return {type: 'and', responses: numbers.map((amount) => ({type: 'amount', amount}))};
+    }
     if (input instanceof SelectResource || input instanceof AndOptions) {
       return this.choice(game, input, numbers[0], numbers[1]);
     }
@@ -636,6 +718,11 @@ export class BotWords {
     if (option instanceof OrOptions) {
       const place = BotWords.entryOf(option) === 'claim' ? BotWords.milestone : BotWords.award;
       return {type: 'or', index: option.options.findIndex((one) => place(game, one) === numbers[0]), response: {type: 'option'}};
+    }
+    if (option instanceof AndOptions) {
+      const {fees} = BotWords.trade(option);
+      const index = fees.options.findIndex((fee) => BotWords.fee(fee) === numbers[0]);
+      return {type: 'and', responses: [{type: 'or', index, response: {type: 'option'}}, {type: 'colony', colonyName: COLONIES[numbers[1]]}]};
     }
     if (option instanceof SelectStandardProjectToPlay) {
       return {type: 'projectCard', card: option.cards[numbers[0]].name, payment: BotWords.payment(numbers.slice(1))};
@@ -667,6 +754,9 @@ export class BotWords {
     }
     if (input instanceof SelectPlayer) {
       return {type: 'player', player: game.players[number].color};
+    }
+    if (input instanceof SelectColony) {
+      return {type: 'colony', colonyName: COLONIES[number]};
     }
     if (input instanceof SelectResource) {
       return {type: 'resource', resource: input.include[number]};
@@ -708,6 +798,9 @@ export class BotWords {
       const [which, detail] = this.choiceOf(player, option, inner);
       return `option ${before + which} ${detail}`;
     }
+    if (BotWords.isHeat(input) && response.type === 'and') {
+      return `heats ${response.responses.map((one) => this.detailOf(player, one)).join(' ')}`;
+    }
     if (input instanceof SelectResource || input instanceof AndOptions) {
       return `option ${this.choiceOf(player, input, response).join(' ')}`;
     }
@@ -728,6 +821,11 @@ export class BotWords {
     if (option instanceof OrOptions && response.type === 'or') {
       const place = entry === 'claim' ? BotWords.milestone : BotWords.award;
       return `${entry} ${place(player.game, option.options[response.index])}`;
+    }
+    if (option instanceof AndOptions && response.type === 'and') {
+      const [fee, tile] = response.responses;
+      const paid = fee.type === 'or' ? BotWords.fee(BotWords.trade(option).fees.options[fee.index]) : unknown(option);
+      return `${entry} ${paid} ${this.detailOf(player, tile)}`;
     }
     if (response.type === 'projectCard') {
       return this.projectAnswer(entry, option, response);
@@ -768,6 +866,7 @@ export class BotWords {
       return player.game.players.findIndex((one) => one.color === color);
     }
     case 'amount': return response.amount;
+    case 'colony': return BotWords.tileNumber(response.colonyName);
     default: throw new Error(`the bot has no words for the answer ${response.type}`);
     }
   }

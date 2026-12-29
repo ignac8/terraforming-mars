@@ -6,7 +6,6 @@
 use super::choose::{Bot, best_of, pay_for, pay_for_card, price_of, project_worth, set};
 use super::view::{TileKind, View};
 use crate::answer::Menu;
-use crate::data::STANDARD_PROJECTS;
 use crate::data::card::*;
 use crate::def::*;
 use crate::jobs::*;
@@ -64,7 +63,7 @@ impl Bot<'_> {
     /// The standard project that brings most for its price, of those that the player can use.
     pub(super) fn best_project(&self, view: &View, projects: u8) -> Option<(f64, Answer)> {
         let found = bits(projects as Spaces).map(|i| {
-            let (project, printed) = STANDARD_PROJECTS[i as usize];
+            let (project, printed) = view.g.setup.projects()[i as usize];
             let payment = pay_for(view, &view.g.project_budget(view.p, project, printed));
             (project_worth(view, project, view.now(), 0.0) - price_of(&payment, view.now()), Answer::Project(i, payment))
         });

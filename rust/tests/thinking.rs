@@ -7,17 +7,26 @@ use tm::bot::Bot;
 use tm::bot::Mind;
 use tm::bot::worth::PARTS;
 use tm::data::BOARDS;
-use tm::def::{MONEY, Place};
+use tm::def::{MONEY, Place, module};
 use tm::jobs::{Answer, Waiting};
 use tm::recall::Recall;
 use tm::rng::Rng;
+use tm::sizes::HAS_EXPANSIONS;
 use tm::state::*;
 use tm::words::describe_answer;
 
 /// Plays games of bots and calls `each` before every answer.
 fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
     for number in 0..count {
-        let setup = Setup { players: 2 + (number % 4) as u8, board: (number % 3) as u8, draft: true, goals: BOARDS[number as usize % 3].goals, ..Setup::USUAL };
+        let modules = if HAS_EXPANSIONS && number % 2 == 1 { module::COLONIES } else { 0 };
+        let setup = Setup {
+            players: 2 + (number % 4) as u8,
+            board: (number % 3) as u8,
+            draft: true,
+            modules,
+            goals: BOARDS[number as usize % 3].goals,
+            ..Setup::USUAL
+        };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
         while let Some(p) = game.next_player() {
@@ -268,7 +277,7 @@ fn a_pick_tells_what_was_learned_about_drafts() {
         let learned = parts[PARTS.iter().position(|&part| part == "draft").unwrap()];
         if game.phase == Phase::Drafting {
             let mind = Mind::of(&game.setup);
-            let numbers = mind.draft[card.0 as usize].map(|number| mind.weights.draft * number);
+            let numbers = mind.draft[card.place()].map(|number| mind.weights.draft * number);
             let [least, most] = [f64::min, f64::max].map(|of| numbers.into_iter().reduce(of).unwrap());
             assert!(learned > least - 1e-9 && learned < most + 1e-9, "{card:?} {learned}");
             picks += (learned != 0.0) as usize;

@@ -3,6 +3,7 @@
 //! `Bot::answer` weighs each option from the table as it is and changes nothing.
 
 pub mod choose;
+mod colonies;
 mod data;
 pub mod goals;
 pub mod handover;
@@ -14,6 +15,7 @@ pub mod plan;
 mod preludes;
 mod promo;
 mod touch;
+mod venus;
 pub mod view;
 pub mod worth;
 

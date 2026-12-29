@@ -3,7 +3,6 @@
 //! `onNonCardTagAdded` needs an expansion that isn't here.
 
 use super::*;
-use crate::data::STANDARD_PROJECTS;
 use crate::data::card::*;
 use crate::jobs::{Act, Priority, Reaction};
 
@@ -29,7 +28,7 @@ pub const CARDS: &[Entry] = &[
     (
         MOSS,
         Code {
-            can_play: Some(|g, p, _, _| g.players[p].stock[PLANTS] >= 1 || g.has(p, VIRAL_ENHANCERS) || g.has(p, MANUTECH_TOURNAMENT)),
+            can_play: Some(|g, p, _, _| g.players[p].stock[PLANTS] >= 1 || g.has(p, VIRAL_ENHANCERS) || g.has_manutech(p)),
             play: Some(|g, p, _| {
                 g.players[p].stock[PLANTS] -= 1;
                 Ok(None)
@@ -42,7 +41,7 @@ pub const CARDS: &[Entry] = &[
         Code {
             can_play: Some(|g, p, _, _| {
                 let plants = g.players[p].stock[PLANTS];
-                plants >= 2 || g.has(p, MANUTECH_TOURNAMENT) || plants >= 1 && g.has(p, VIRAL_ENHANCERS)
+                plants >= 2 || g.has_manutech(p) || plants >= 1 && g.has(p, VIRAL_ENHANCERS)
             }),
             play: Some(|g, p, _| {
                 g.players[p].stock[PLANTS] -= 2;
@@ -115,7 +114,7 @@ const CREDICOR_EFFECT: Code = Code {
         Ok(None)
     }),
     on_standard_project: Some(|g, p, _, project| {
-        if STANDARD_PROJECTS.iter().any(|&(other, cost)| other == project && cost >= 20) {
+        if g.setup.projects().iter().any(|&(other, cost)| other == project && cost >= 20) {
             g.add_stock(p, MONEY, 4);
         }
         Ok(())

@@ -42,7 +42,7 @@ A difference names the game, the answer and the first part of the state that isn
 
 ## New cards and expansions
 
-Cards of games without expansions have the first numbers, those of each expansion come after them, in `NUMBERED` of `ts/cards.ts`. So a new expansion
+Cards of games without expansions have the first numbers, those of each expansion come after them, in `names` of `ts/cards.ts`. So a new expansion
 goes to the end and changes no other number. The order of the decks is another one: `data::PROJECTS` and `data::CORPORATIONS` have it.
 A new project card or corporation of the base game, Corporate Era or the tournament rules does move all numbers behind it. A new card needs lines in
 `src/bot/learned.rs`, where the compiler asks for them: M€ that the card is worth beyond what its effects say, and how much more to pick it in a
@@ -53,6 +53,13 @@ The rules here know Prelude, Prelude 2 and the promo cards as well, without card
 form doesn't offer them: nothing is learned about these cards, they have zeros in `learned.rs`, and `src/bot/preludes.rs` and `src/bot/promo.rs` only
 have a first estimate for what they ask. What only these cards need in a state is left out of the words for other games.
 `npm run bot:prove '{"first": 0, "last": 60, "preludes": 1}'` and `npm run bot:prove '{"first": 0, "last": 60, "promo": 1, "only": "promo"}'` prove them.
+
+World Government Terraforming is known too, and the form doesn't offer it either. A bot that is asked takes the first parameter that isn't finished,
+unless it thinks ahead: what the choice does to the length of the game isn't estimated yet. `npm run bot:prove '{"first": 0, "last": 60,
+"government": 1}'` plays such games.
+
+Venus is known with its cards, its tag, its two goals and the standard project Air Scrapping. Bots have learned nothing about it either.
+`npm run bot:prove '{"first": 0, "last": 60, "venus": 1, "only": "venus"}'` proves it, and with `"short": true` players often have just too little M€.
 
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
@@ -99,6 +106,21 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 What the bot thinks a goal is worth was learned with the maps Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned
 about them yet.
 
+## Colonies
+
+The rules of the colony tiles are in `src/colonies.rs`, and the code of the cards and corporations of that expansion in `src/cards/colonies.rs`.
+Cards that need Turmoil too aren't here. Bots haven't learned any of it: what a trade, a colony and these cards are worth to them is a
+first guess, in `src/bot/colonies.rs`. So the form doesn't offer bots there. This proves the rules:
+
+```bash
+npm run bot:prove '{"first": 0, "last": 60, "colonies": true, "only": "colonies"}'
+```
+
+- A tile goes by its number in `data::COLONIES`, which is its place in the list that the game deals from.
+- When several players have a colony where somebody trades, all choose at the same time, and the turn goes on after the last one: `Colonies::giving`.
+  A seat that is asked there isn't told how many more bonuses the others get, so while thinking ahead it takes this one to be the last.
+- Floaters of Stormcraft Incorporated are heat. Everything that spends heat asks `Game::spend_heat`, and what is allowed looks at `available_heat`.
+
 ## What is where
 
 | | |
@@ -108,7 +130,8 @@ about them yet.
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/preludes.rs` | how preludes are dealt, drafted and played, Head Start and Merger |
 | `src/aims.rs` | what milestones and awards count, for the rules and for the bot |
-| `src/cards` | effects of cards that are code, those of the promo cards in `src/cards/promo` |
+| `src/colonies.rs` | colony tiles, trade fleets and trades |
+| `src/cards` | effects of cards that are code, those of the promo cards in `src/cards/promo` and those of Colonies in `src/cards/colonies.rs` |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
 | `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |
 | `src/bot/touch.rs` | what a card changes and what milestones, awards and paying cards look at, so that a worth that can't change isn't worked out again. A new one of these needs its line there; `cargo test` stops where one is missing |

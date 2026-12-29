@@ -21,7 +21,10 @@ import {PRELUDE_CARD_MANIFEST} from '@/server/cards/prelude/PreludeCardManifest'
 import {PRELUDE2_CARD_MANIFEST} from '@/server/cards/prelude2/Prelude2CardManifest';
 import {BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST} from '@/server/cards/StandardCardManifests';
 import {ModuleManifest} from '@/server/cards/ModuleManifest';
+import {COLONIES_CARD_MANIFEST} from '@/server/cards/colonies/ColoniesCardManifest';
 import {PROMO_CARD_MANIFEST} from '@/server/cards/promo/PromoCardManifest';
+import {floaterCards} from '@/server/cards/venusNext/floaterCards';
+import {VENUS_CARD_MANIFEST} from '@/server/cards/venusNext/VenusCardManifest';
 import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {CardName} from '@/common/cards/CardName';
@@ -41,14 +44,20 @@ import {ICard} from '@/server/cards/ICard';
 import {Space} from '@/server/boards/Space';
 import {getCandidates} from '@/server/ma/MilestoneAwardSelector';
 import {BotWords, MODULES, OFF_MARS, PARAMETERS} from '@/server/bot/BotWords';
+import {CARD_COST, TERRA_CIMMERIA_COLONY_COST} from '@/common/constants';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {ColonyBenefit} from '@/common/colonies/ColonyBenefit';
+import {Resource} from '@/common/Resource';
+import {CardResource} from '@/common/CardResource';
+import {BASE_COLONIES_TILES} from '@/server/colonies/ColonyManifest';
 import {getGlobalParameterTracks, GlobalParameterThreshold, GlobalParameterTrackBonus} from '@/server/boards/GlobalParameterTracks';
 
-const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event'];
+const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event', 'venus'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
 const CARD_RESOURCES: Record<string, string> = {
   'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter',
   'Asteroid': 'Asteroid', 'Floater': 'Floater', 'Disease': 'Disease', 'Graphene': 'Graphene', 'Hydroelectric resource': 'Hydroelectric',
-  'Director': 'Director',
+  'Camp': 'Camp', 'Director': 'Director',
 };
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic', 'away-from-cities': 'AwayFromCities'};
 const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
@@ -111,7 +120,7 @@ function struct(type: string, fields: Array<[string, unknown, unknown?]>): strin
 }
 
 function counter(where: string, c: any): string {
-  only(where, c, ['tag', 'cities', 'greeneries', 'oceans', 'resourcesHere', 'nextToThis', 'all', 'others', 'eventsPlayed', 'each', 'per']);
+  only(where, c, ['tag', 'cities', 'greeneries', 'oceans', 'resourcesHere', 'nextToThis', 'all', 'others', 'eventsPlayed', 'floaters', 'colonies', 'each', 'per']);
   const tags: Array<string> = c.tag === undefined ? [] : Array.isArray(c.tag) ? c.tag : [c.tag];
   if (Array.isArray(c.tag) && tags.length < 2) {
     fail(where, c);
@@ -123,6 +132,8 @@ function counter(where: string, c: any): string {
     ['oceans', c.oceans !== undefined, false],
     ['here', c.resourcesHere !== undefined, false],
     ['events', c.eventsPlayed !== undefined, false],
+    ['stored', c.floaters && 'Some(Store::Floater)'],
+    ['colonies', c.colonies !== undefined, false],
     ['next_to_this', c.nextToThis !== undefined, false],
     ['all', c.all === undefined ? undefined : `Some(${c.all})`],
     ['others', c.others === true, false],
@@ -145,10 +156,10 @@ function counts(where: string, units: any): string | undefined {
 
 function behavior(where: string, b: Behavior & {title?: string, text?: string}): string {
   only(where, b, ['title', 'text', 'or', 'spend', 'production', 'stock', 'addResources', 'addResourcesToAnyCard', 'removeResourcesFromAnyCard', 'decreaseAnyProduction',
-    'removeAnyPlants', 'tr', 'global', 'city', 'greenery', 'ocean', 'tile', 'titaniumValue', 'steelValue', 'drawCard', 'greeneryDiscount', 'standardResource']);
+    'removeAnyPlants', 'tr', 'global', 'city', 'greenery', 'ocean', 'tile', 'titaniumValue', 'steelValue', 'drawCard', 'greeneryDiscount', 'colonies', 'standardResource']);
   const spend = b.spend as Record<string, any> | undefined;
   if (spend !== undefined) {
-    only(where, spend, [...RESOURCES, 'resourcesHere', 'resourceFromAnyCard', 'canUseSteel', 'canUseTitanium']);
+    only(where, spend, [...RESOURCES, 'resourcesHere', 'resourceFromAnyCard', 'cards', 'canUseSteel', 'canUseTitanium']);
     only(where, spend.resourceFromAnyCard ?? {}, ['type']);
   }
   const draw = b.drawCard;
@@ -162,16 +173,18 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
     fail(where, b.standardResource);
   }
   const add = b.addResourcesToAnyCard === undefined ? [] : [b.addResourcesToAnyCard].flat() as Array<any>;
-  add.forEach((a) => only(where, a, ['count', 'type', 'mustHaveCard', 'min', 'robotCards', 'autoSelect']));
+  add.forEach((a) => only(where, a, ['count', 'type', 'tag', 'mustHaveCard', 'min', 'robotCards', 'autoSelect']));
   const remove = b.removeResourcesFromAnyCard;
   if (remove !== undefined) {
     only(where, remove, ['type', 'count', 'source']);
   }
-  only(where, b.global ?? {}, ['temperature', 'oxygen']);
-  if ((b.global?.temperature ?? 1) < 0 || (b.global?.oxygen ?? 1) < 0) {
+  only(where, b.global ?? {}, ['temperature', 'oxygen', 'venus']);
+  if (Object.values(b.global ?? {}).some((steps) => steps < 0)) {
     fail(where, b.global);
   }
   only(where, b.city ?? {}, ['space', 'on']);
+  only(where, b.colonies ?? {}, ['buildColony', 'addTradeFleet', 'tradeOffset', 'tradeDiscount']);
+  only(where, b.colonies?.buildColony ?? {}, ['allowDuplicates']);
   only(where, b.ocean ?? {}, ['count', 'on', 'firstPlayerPlaces']);
   only(where, b.tile ?? {}, ['type', 'on', 'title', 'adjacencyBonus']);
   only(where, b.or ?? {}, ['behaviors', 'autoSelect', 'title']);
@@ -187,6 +200,7 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
       ['units', `[${RESOURCES.map((unit) => spend[unit] ?? 0).join(', ')}]`, '[0, 0, 0, 0, 0, 0]'],
       ['here', spend.resourcesHere ?? 0, 0],
       ['from_any', spend.resourceFromAnyCard && `Some(${own(spend.resourceFromAnyCard.type)})`],
+      ['cards', spend.cards ?? 0, 0],
       ['steel_too', spend.canUseSteel === true, false],
       ['titanium_too', spend.canUseTitanium === true, false],
     ])})`],
@@ -199,6 +213,7 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
       ['min', a.min ?? 0, 0],
       ['must', a.mustHaveCard === true, false],
       ['robots', a.robotCards === true, false],
+      ['tag', a.tag && `Some(${index(where, TAGS, a.tag)})`],
     ])).join(', ')}]`],
     ['remove_from_any', remove && `Some((${own(remove.type)}, ${count(where, remove.count ?? 1)}, Whose::${word(where, {self: 'Own', opponents: 'Others', all: 'All'}, remove.source ?? 'self')}))`],
     ['decrease_any', b.decreaseAnyProduction && `Some((${index(where, RESOURCES, b.decreaseAnyProduction.type)}, ${b.decreaseAnyProduction.count}))`],
@@ -206,6 +221,7 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
     ['tr', b.tr === undefined ? undefined : `Some(${count(where, b.tr)})`],
     ['temperature', b.global?.temperature ?? 0, 0],
     ['oxygen', b.global?.oxygen ?? 0, 0],
+    ['venus', b.global?.venus ?? 0, 0],
     ['city', b.city && b.city.space === undefined ? `Some(${place(b.city.on ?? 'city')})` : undefined],
     ['city_at', b.city?.space === undefined ? undefined : `Some(${index(where, OFF_MARS, b.city.space)})`],
     ['greenery', b.greenery && `Some(${place(b.greenery.on ?? 'greenery')})`],
@@ -222,6 +238,10 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
       ['tag', typeof draw === 'number' || draw.tag === undefined ? undefined : `Some(${index(where, TAGS, draw.tag)})`],
     ])})`],
     ['greenery_discount', b.greeneryDiscount ?? 0, 0],
+    ['colony', b.colonies?.buildColony && `Some(${b.colonies.buildColony.allowDuplicates === true})`],
+    ['fleets', b.colonies?.addTradeFleet ?? 0, 0],
+    ['trade_offset', b.colonies?.tradeOffset ?? 0, 0],
+    ['trade_discount', b.colonies?.tradeDiscount ?? 0, 0],
     ['any_resource', b.standardResource ?? 0, 0],
   ]);
 }
@@ -230,10 +250,10 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
 const PARAMETER_NAMES = {temperature: 'Temperature', oxygen: 'Oxygen', oceans: 'Oceans', venus: 'Venus'};
 function requirement(where: string, r: any): string {
   only(where, r, ['tag', 'oceans', 'oxygen', 'temperature', 'greeneries', 'cities', 'production', 'venus', 'tr', 'floaters', 'count', 'max', 'all', 'text', 'nextTo',
-    'resourceTypes', 'plantsRemoved']);
+    'resourceTypes', 'plantsRemoved', 'colonies']);
   const kinds: Array<[string, string]> = [...Object.entries(PARAMETER_NAMES).map(([key, name]): [string, string] => [key, `Level(Parameter::${name})`]),
     ['greeneries', 'Greeneries'], ['cities', 'Cities'], ['tr', 'Rating'], ['floaters', 'Stored(Store::Floater)'], ['resourceTypes', 'ResourceTypes'],
-    ['plantsRemoved', 'PlantsRemoved']];
+    ['plantsRemoved', 'PlantsRemoved'], ['colonies', 'Colonies']];
   const kind = r.tag !== undefined ? `Tag(${index(where, TAGS, r.tag)})` : r.production !== undefined ? `Production(${index(where, RESOURCES, r.production)})` :
     kinds.find(([key]) => r[key] !== undefined)?.[1] ?? fail(where, r);
   return `Requirement { kind: Needs::${kind}, count: ${r.count ?? 1}, max: ${r.max === true}, all: ${r.all === true} }`;
@@ -266,7 +286,7 @@ function definition(name: string): string {
   const card = newCard(name as any) as any;
   const p = card.properties;
   only(name, p, ['adjacencyBonus', 'action', 'behavior', 'cardDiscount', 'type', 'cost', 'initialActionText', 'firstAction', 'globalParameterRequirementBonus', 'metadata',
-    'requirements', 'compiledRequirements', 'name', 'resourceType', 'protectedResources', 'startingMegaCredits', 'tags', 'tr', 'victoryPoints', 'reserveUnits', 'tilesBuilt']);
+    'requirements', 'compiledRequirements', 'name', 'resourceType', 'protectedResources', 'startingMegaCredits', 'cardCost', 'tags', 'tr', 'victoryPoints', 'reserveUnits', 'tilesBuilt']);
   const easier = p.globalParameterRequirementBonus;
   only(name, easier ?? {}, ['steps', 'nextCardOnly', 'parameter']);
   only(name, Object.fromEntries(Object.entries(p.reserveUnits ?? {}).filter(([, amount]) => amount !== 0)), ['heat']);
@@ -276,19 +296,19 @@ function definition(name: string): string {
     coded[name] = own;
   }
   const vp = p.victoryPoints;
-  // No card of these games has a Venus tag
-  const discounts = p.cardDiscount === undefined ? [] : [p.cardDiscount].flat().filter((d: any) => d.tag !== 'venus');
+  const discounts = p.cardDiscount === undefined ? [] : [p.cardDiscount].flat();
   discounts.forEach((d: any) => only(name, d, ['tag', 'amount', 'per']));
   return struct('Def', [
     ['name', JSON.stringify(name)],
     ['cost', card.cost, 0],
     ['kind', `Kind::${word(name, {event: 'Event', active: 'Active', automated: 'Automated', corporation: 'Corporation', prelude: 'Prelude'}, card.type)}`],
-    ['tags', `[${TAGS.map((tag) => card.tags.filter((t: string) => t === tag).length).join(', ')}]`],
+    ['tags', `tags([${TAGS.map((tag) => card.tags.filter((t: string) => t === tag).length).join(', ')}])`],
     ['requirements', p.requirements.length === 0 ? undefined : `&[${p.requirements.map((r: any) => requirement(name, r)).join(', ')}]`],
     ['behavior', p.behavior && `Some(&${behavior(name, p.behavior)})`],
     ['action', p.action && `Some(&${behavior(name, p.action)})`],
     ['first', p.firstAction && `Some(&${behavior(name, p.firstAction)})`],
     ['points', vp === undefined || vp === 0 ? undefined : vp === 'special' ? 'Points::Code' : typeof vp === 'number' ? `Points::N(${vp})` : `Points::Of(&${counter(name, vp)})`],
+    ['about_floaters', floaterCards.has(name as any) || p.resourceType === 'Floater', false],
     ['store', p.resourceType && `Some(Store::${word(name, CARD_RESOURCES, p.resourceType)})`],
     ['protected', p.protectedResources === true, false],
     ['discounts', discounts.length === 0 ? undefined : `&[${discounts.map((d: any) =>
@@ -298,12 +318,16 @@ function definition(name: string): string {
     ['reserved_heat', p.reserveUnits?.heat ?? 0, 0],
     // For a prelude it is only what the game shows
     ['start_money', card.type === 'corporation' ? p.startingMegaCredits ?? 0 : 0, 0],
+    ['card_price', p.cardCost ?? CARD_COST, CARD_COST],
     ['coded', isCoded, false],
     ['shows_points', showsPoints(card), false],
   ]);
 }
 
 const EVERY_MODULE = (1 << MODULES.length) - 1;
+/** The bits of games with only one of these. */
+const COLONIES = 1 << MODULES.indexOf('colonies');
+const VENUS = 1 << MODULES.indexOf('venus');
 const options = (tournament: boolean, boardName = BoardName.THARSIS, modules = 0): GameOptions => ({
   ...DEFAULT_GAME_OPTIONS, boardName, expansions: {
     ...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament,
@@ -313,11 +337,13 @@ const options = (tournament: boolean, boardName = BoardName.THARSIS, modules = 0
 const newBoard = (name: BoardName) => GameSetup.newBoard(options(false, name), new SeededRandom(0));
 const spaceIds = newBoard(BoardName.THARSIS).spaces.map((space) => space.id as string);
 
+/** Whether any of these modules has preludes. */
+const hasPreludes = (modules: number) => (modules & ~(COLONIES | VENUS)) !== 0;
 const decks = Array.from({length: EVERY_MODULE + 1}, (_, modules) => {
   const cards = new GameCards(options(false, BoardName.THARSIS, modules));
   const inDeck = (cards: ReadonlyArray<{name: string}>) => cards.map((card) => card.name);
   // Without a module that has preludes the game shuffles those of Prelude, which nobody gets
-  return {projects: inDeck(cards.getProjectCards()), preludes: modules === 0 ? [] : inDeck(cards.getPreludeCards()), corporations: inDeck(cards.getCorporationCards())};
+  return {projects: inDeck(cards.getProjectCards()), preludes: hasPreludes(modules) ? inDeck(cards.getPreludeCards()) : [], corporations: inDeck(cards.getCorporationCards())};
 });
 /** The modules that a game needs to have this card, and those that take it out again, as bits. Nothing if no game has it. */
 function modulesOf(name: string): [number, number] | undefined {
@@ -330,15 +356,21 @@ const cardsOf = (key: 'projectCards' | 'corporationCards' | 'preludeCards', mani
   manifests.flatMap((manifest) => Object.keys(manifest[key])).filter((name) => modulesOf(name) !== undefined);
 const USUAL = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST];
 /** In the order in which the game builds its decks. */
-const manifests = [...USUAL, PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST, PROMO_CARD_MANIFEST];
+const manifests = [...USUAL, PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST, VENUS_CARD_MANIFEST, COLONIES_CARD_MANIFEST, PROMO_CARD_MANIFEST];
 const [projects, printed, preludes] = [cardsOf('projectCards', manifests), cardsOf('corporationCards', manifests), cardsOf('preludeCards', manifests)];
 const tournament = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
 const usual = [...cardsOf('projectCards', USUAL), ...cardsOf('corporationCards', USUAL), ...tournament];
+/** The expansions whose cards come one after the other behind all others. A card that needs several of them comes with the last one. */
+const LATER = [VENUS, COLONIES];
+const blockOf = (name: string) => LATER.findLastIndex((module) => ((modulesOf(name) ?? [0])[0] & module) !== 0);
 /** The numbers of the cards. New ones go to the end, so that no card ever gets another number: small programs have no room for the others. */
 const names = [
-  ...usual, ...cardsOf('projectCards', [PROMO_CARD_MANIFEST]), ...cardsOf('corporationCards', [PROMO_CARD_MANIFEST]),
-  ...cardsOf('projectCards', [PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST]), ...cardsOf('corporationCards', [PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST]),
-  ...preludes,
+  ...[
+    ...usual, ...cardsOf('projectCards', [PROMO_CARD_MANIFEST]), ...cardsOf('corporationCards', [PROMO_CARD_MANIFEST]),
+    ...cardsOf('projectCards', [PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST]), ...cardsOf('corporationCards', [PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST]),
+    ...preludes,
+  ].filter((name) => blockOf(name) === -1),
+  ...LATER.flatMap((_, block) => [...projects, ...printed, ...preludes].filter((name) => blockOf(name) === block)),
 ];
 const modulesOfNames = names.map((name) => modulesOf(name) ?? [0, 0]);
 /** The numbers of cards that follow each other, in the order of the cards. */
@@ -353,6 +385,10 @@ function ranges(cards: ReadonlyArray<string>): Array<string> {
     }
   }
   return found.map(([first, end]) => `${first}..${end}`);
+}
+
+if (TERRA_CIMMERIA_COLONY_COST !== 5) {
+  fail('the space with a colony', TERRA_CIMMERIA_COLONY_COST);
 }
 
 // The decks before shuffling have to be in the order of our numbers
@@ -386,11 +422,20 @@ function bonusesOnTrack(name: BoardName, parameter: typeof PARAMETERS[number]): 
   return track.map(({value, bonus}) => `(${value}, TrackBonus::${TRACK_BONUSES[bonus] ?? fail(name, bonus)})`).join(', ');
 }
 
+/** The space that comes with a colony, in games with Colonies. */
+function colonySpace(name: BoardName): string {
+  const [space, ...others] = GameSetup.newBoard(options(false, name, COLONIES), new SeededRandom(0)).spaces.filter((space) => space.bonus.includes(SpaceBonus.COLONY));
+  return space === undefined ? 'None' : others.length > 0 || space.bonus.length > 1 ? fail(name, space) : `Some(${spaceIds.indexOf(space.id)})`;
+}
+
 function board(name: BoardName): string {
   const b = newBoard(name);
   const mask = (test: (space: any) => boolean) => '0x' + b.spaces.reduce((sum, space, i) => test(space) ? sum | 1n << BigInt(i) : sum, 0n).toString(16);
   if (new Set(b.spaces.map((space) => (b as any).spaceCosts(space).megacredits)).size > 2) {
     fail(name, 'spaces with different costs');
+  }
+  if (colonySpace(name) !== 'None' && b.spaces.some((space) => (b as any).spaceCosts(space).megacredits > 0)) {
+    fail(name, 'a space with a colony next to others that cost M€');
   }
   const types = new Set([SpaceType.LAND, SpaceType.OCEAN, SpaceType.COLONY]);
   for (const space of b.spaces) {
@@ -409,6 +454,7 @@ function board(name: BoardName): string {
         noctis: ${b.noctisCitySpaceId === undefined ? 'None' : `Some(${spaceIds.indexOf(b.noctisCitySpaceId)})`},
         costly: ${mask((space) => (b as any).spaceCosts(space).megacredits > 0)},
         cost: ${Math.max(...b.spaces.map((space) => (b as any).spaceCosts(space).megacredits))},
+        colony: ${colonySpace(name)},
         bonus: for_spaces([${b.spaces.map((space) => `[${BONUSES.map((bonus) => bonusesOf(space).filter((s) => s === bonus).length).join(', ')}]`).join(', ')}], [0; bonus::COUNT]),
         next: for_spaces([${b.spaces.map((space) => { const next = b.getAdjacentSpaces(space); return mask((other) => next.includes(other)); }).join(', ')}], 0),
         max: [${PARAMETERS.map((parameter) => b.max[parameter]).join(', ')}],
@@ -420,11 +466,36 @@ function board(name: BoardName): string {
     }`;
 }
 
-function standardProjects(): string {
-  const wanted: Record<string, string> = {'Power Plant:SP': 'PowerPlant', 'Asteroid:SP': 'Asteroid', 'Aquifer': 'Aquifer', 'Greenery': 'Greenery', 'City': 'City'};
+function standardProjects(modules: number): string {
+  const wanted: Record<string, string> = {
+    'Power Plant:SP': 'PowerPlant', 'Asteroid:SP': 'Asteroid', 'Aquifer': 'Aquifer', 'Greenery': 'Greenery', 'City': 'City', 'Air Scrapping': 'AirScrapping', 'Build Colony': 'Colony',
+  };
   // As Game.computeStandardProjects does
-  const cards = new GameCards(options(false)).getStandardProjects().filter((card) => card.name in wanted).toSorted((a, b) => a.cost - b.cost);
-  return cards.map((card) => `(Project::${wanted[card.name]}, ${card.cost})`).join(', ');
+  const cards = new GameCards(options(false, undefined, modules)).getStandardProjects().filter((card) => card.name in wanted).toSorted((a, b) => a.cost - b.cost);
+  return `&[${cards.map((card) => `(Project::${wanted[card.name]}, ${card.cost})`).join(', ')}]`;
+}
+
+function colonyTile(tile: typeof BASE_COLONIES_TILES[number]): string {
+  const {name, metadata, isActive} = new tile.Factory();
+  const {build, trade, colony, cardResource, shouldIncreaseTrack} = metadata;
+  const benefit = (type: ColonyBenefit, quantity: number, resource: Resource | undefined, store: CardResource | undefined = cardResource) => {
+    switch (type) {
+    case ColonyBenefit.GAIN_RESOURCES: return `(Benefit::Stock(${index(name, RESOURCES, resource ?? '')}), ${quantity})`;
+    case ColonyBenefit.GAIN_PRODUCTION: return `(Benefit::Production(${index(name, RESOURCES, resource ?? '')}), ${quantity})`;
+    case ColonyBenefit.ADD_RESOURCES_TO_CARD: return `(Benefit::Add(Store::${word(name, CARD_RESOURCES, store ?? '')}), ${quantity})`;
+    case ColonyBenefit.DRAW_CARDS: return `(Benefit::Draw, ${quantity})`;
+    case ColonyBenefit.DRAW_CARDS_AND_DISCARD_ONE: return '(Benefit::DrawAndDiscard, 1)';
+    case ColonyBenefit.PLACE_OCEAN_TILE: return '(Benefit::Ocean, 1)';
+    default: return fail(name, type);
+    }
+  };
+  const places = trade.quantity.map((quantity, at) => benefit(trade.type, quantity, Array.isArray(trade.resource) ? trade.resource[at] : trade.resource));
+  if (isActive !== (cardResource === undefined) || !['yes', 'ask'].includes(shouldIncreaseTrack)) {
+    fail(name, metadata);
+  }
+  return `    Printed { name: ${JSON.stringify(name)}, build: [${build.quantity.map((quantity) => benefit(build.type, quantity, build.resource)).join(', ')}], ` +
+    `trade: [${places.join(', ')}], owner: ${benefit(colony.type, colony.quantity, colony.resource)}, ` +
+    `sleeps: ${cardResource === undefined ? 'None' : `Some(Store::${word(name, CARD_RESOURCES, cardResource)})`}, asks: ${shouldIncreaseTrack === 'ask'} },`;
 }
 
 const rows = [...names, ...REBALANCED_CARDS.map((card) => card.name)];
@@ -438,7 +509,8 @@ function always(where: string, count: (cards: GameCards) => number): number {
   return others.every((other) => other === first) ? first : fail(where, others);
 }
 const tagsInGame = always('kinds of tags', (cards) =>
-  new Set([cards.getProjectCards(), cards.getCorporationCards(), cards.getPreludeCards(), cards.getCeoCards()].flat().flatMap((card) => card.tags).filter((tag) => tag !== 'wild' && tag !== 'event' && tag !== 'clone')).size);
+  new Set([cards.getProjectCards(), cards.getCorporationCards(), cards.getPreludeCards(), cards.getCeoCards()].flat().flatMap((card) => card.tags)
+    .filter((tag) => tag !== 'wild' && tag !== 'event' && tag !== 'clone' && tag !== 'venus')).size);
 const ceos = always('CEOs', (cards) => cards.getCeoCards().length);
 if (preludes.includes('By-Election') && preludes.includes('The New Space Race')) {
   fail('preludes', 'an order of its own'); // The game moves one of them behind the other
@@ -463,9 +535,17 @@ pub const TOURNAMENT_CORPORATIONS: [Range<u16>; ${ranges(tournament).length}] = 
 pub const OTHER_SHUFFLED: usize = ${ceos};
 /// Preludes that the game shuffles if no module has any.
 pub const PRELUDES_WITHOUT_MODULE: usize = ${Object.keys(PRELUDE_CARD_MANIFEST.preludeCards).length};
-/// Kinds of tags on the cards of the decks, without wild and event tags.
+/// Kinds of tags on the cards of the decks, without wild and event tags. With Venus it is one more.
 pub const TAGS_IN_GAME: i16 = ${tagsInGame};
-pub const STANDARD_PROJECTS: [(Project, u8); 5] = [${standardProjects()}];
+/// In the order of the game: without Venus and Colonies, with Venus, with Colonies and with both.
+pub static STANDARD_PROJECTS: [&[(Project, u8)]; 4] = [${[0, VENUS, COLONIES, VENUS | COLONIES].map(standardProjects).join(', ')}];
+
+/// The colony tiles in the order in which the game deals them.
+pub static COLONIES: [Printed; ${BASE_COLONIES_TILES.length}] = [
+${BASE_COLONIES_TILES.map(colonyTile).join('\n')}
+];
+/// The number of the tile that some cards name.
+pub const LUNA: u8 = ${BASE_COLONIES_TILES.findIndex((tile) => tile.colonyName === ColonyName.LUNA)};
 
 /// The number of each card, the same for a printed card and its changed copies.
 pub mod card {
@@ -551,16 +631,16 @@ ${bonuses.join('\n')}
 ];
 `;
 
-/** What a player has to do for the milestones and awards of the boards, and for those that can come up at random without goals of fans. */
+/** What a player has to do for the milestones and awards of the boards and of Venus, and for those that can come up at random without goals of fans. */
 const goals: typeof coded = {};
-const [milestones, awards] = getCandidates({...options(false), modularMA: true});
-for (const name of new Set([...BOARDS.flatMap((board) => milestoneManifest.boards[board]), ...milestones])) {
+const [milestones, awards] = getCandidates({...options(false, undefined, COLONIES), modularMA: true});
+for (const name of new Set([...BOARDS.flatMap((board) => milestoneManifest.boards[board]), ...milestones, ...milestoneManifest.expansions.venus])) {
   const one = milestoneManifest.createOrThrow(name);
   const {canClaim, ...others} = methodsOf(one);
   const needs = [['threshold', (one as any).threshold], ['quantity', (one as any).quantity]].filter(([, value]) => value !== undefined);
   goals[name] = {...Object.fromEntries(needs.map(([key, value]) => [key, String(value)])), ...canClaim === undefined ? {} : {canClaim}, ...others};
 }
-for (const name of new Set([...BOARDS.flatMap((board) => awardManifest.boards[board]), ...awards])) {
+for (const name of new Set([...BOARDS.flatMap((board) => awardManifest.boards[board]), ...awards, ...awardManifest.expansions.venus])) {
   goals[name] = methodsOf(awardManifest.createOrThrow(name));
 }
 /** The methods of a milestone or award that count something for players. */

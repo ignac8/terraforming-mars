@@ -132,7 +132,7 @@ export class BotThoughts {
   }
 
   private static kindOf({type}: InputResponse): BotMove['kind'] {
-    return type === 'space' || type === 'player' || type === 'amount' || type === 'option' ? type : type === 'payment' ? 'pay' : 'other';
+    return type === 'space' || type === 'player' || type === 'amount' || type === 'colony' || type === 'option' ? type : type === 'payment' ? 'pay' : 'other';
   }
 
   private static details(response: InputResponse): Omit<BotMove, 'kind'> {
@@ -153,6 +153,11 @@ export class BotThoughts {
       return response.player === 'NEUTRAL' ? {} : {color: response.player};
     case 'amount':
       return {amount: response.amount};
+    case 'colony':
+      return {name: response.colonyName};
+    case 'and':
+      // A trade: the way to pay, and the tile
+      return Object.assign({}, ...response.responses.map(BotThoughts.details));
     default:
       return {};
     }

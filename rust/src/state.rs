@@ -1,5 +1,6 @@
 //! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
 
+use crate::colonies::Colonies;
 use crate::data::card::WORLD_GOVERNMENT_ADVISOR;
 use crate::data::{BOARDS, DEFS, MODULES, ROWS};
 use crate::def::*;
@@ -232,6 +233,8 @@ pub struct Setup {
     pub preludes: u8,
     /// A draft of these preludes after that of the first ten cards.
     pub prelude_draft: bool,
+    /// After each production the first player raises a parameter that nobody gains from.
+    pub world_government: bool,
     pub goals: GoalSet,
 }
 
@@ -249,6 +252,7 @@ impl Setup {
         modules: 0,
         preludes: 0,
         prelude_draft: false,
+        world_government: false,
         goals: BOARDS[0].goals,
     };
     /// Corporations that all players of a tournament game choose from.
@@ -338,6 +342,8 @@ pub struct Game {
     pub on_card: [u8; HELD],
 
     pub players: [Player; PLAYERS],
+    /// Without a place in the program that has no Colonies. See `Game::colonies`.
+    pub(crate) colonies: [Colonies; HAS_EXPANSIONS as usize],
 
     /// The preludes that nobody has, and the corporations that nobody was offered or has chosen. Tournament games don't note the corporations.
     pub preludes: Pile<PRELUDE_DECK>,
@@ -365,13 +371,14 @@ pub struct Barred {
     pub cards: CardSet,
     /// Cards whose action isn't used.
     pub actions: CardSet,
-    /// Bits by the place in `data::STANDARD_PROJECTS`.
+    /// Bits by the place in `Setup::projects`.
     pub projects: u8,
     /// Bits by the place in `Setup::goals`.
     pub milestones: u8,
     pub awards: u8,
     pub greenery: bool,
     pub heat: bool,
+    pub trade: bool,
 }
 
 impl Player {
@@ -457,6 +464,7 @@ impl Game {
             zone_len: [0; ZONES],
             on_card: [0; HELD],
             players: [Player::NEW; PLAYERS],
+            colonies: [Colonies::NONE; HAS_EXPANSIONS as usize],
             preludes: Pile::new(),
             corporation_pile: Pile::new(),
             offered: [Card::NONE; PRINTED],
@@ -484,6 +492,10 @@ impl Game {
         HAS_EXPANSIONS && self.setup.modules & (module::PRELUDE | module::PRELUDE_2) != 0
     }
 
+    pub fn has_colonies(&self) -> bool {
+        HAS_EXPANSIONS && self.setup.modules & module::COLONIES != 0
+    }
+
     pub fn goals(&self) -> &GoalSet {
         &self.setup.goals
     }
@@ -494,7 +506,12 @@ impl Game {
 
     /// How many steps are left until the parameter is at its highest level.
     pub fn steps_left(&self, what: Parameter) -> i8 {
-        (self.board().max[what as usize] - self.level(what)) / Parameter::STEP[what as usize]
+        what.steps_to(self.board().max[what as usize]) - what.steps_to(self.level(what))
+    }
+
+    /// Whether Venus is played with: its level, its standard project and its place among the choices of the World Government.
+    pub fn has_venus(&self) -> bool {
+        HAS_EXPANSIONS && self.setup.modules & module::VENUS != 0
     }
 
     /// What the card declares under the rules of this game.

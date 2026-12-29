@@ -205,6 +205,8 @@ export class BotThoughtWords {
     case 'action': return say('Use the action of ${0}', [cards]);
     case 'play': return say('Play ${0} for ${1}', [cards, paid]);
     case 'project': return say('Standard project ${0} for ${1}', [cards, paid]);
+    case 'trade': return say('Trade with ${0}', [named]);
+    case 'colony': return say('Colony tile: ${0}', [named]);
     case 'sell': return say('Sell patents: ${0}', [cards]);
     case 'pass': return translateText('Pass for this generation');
     case 'end': return translateText('End Turn');

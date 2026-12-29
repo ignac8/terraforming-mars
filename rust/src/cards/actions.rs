@@ -28,12 +28,26 @@ pub const CARDS: &[Entry] = &[
             ..Code::NONE
         },
     ),
-    // Plants or animals. The heat is taken like the reserved heat of every card.
+    // Plants or animals. The heat is taken like the reserved heat of every card, but floaters of Stormcraft can pay for it: step 1 comes after that.
     (
         LOCAL_HEAT_TRAPPING,
         Code {
-            play: Some(|g, p, this| plants_or_animals(g, p, this, 4)),
-            go: Some(|g, p, _, reply| {
+            // The game takes a whole floater of Stormcraft for a price of 1 M€ if there is nothing else, although it is worth 2 heat
+            can_play: Some(|g, p, _, budget| {
+                let stock = &g.players[p].stock;
+                stock[MONEY] > 0 || stock[HEAT] > 0 || budget.cost != 1 || 2 * (g.floaters_for_heat(p) - 1) >= budget.reserved[HEAT]
+            }),
+            play: Some(|g, p, this| {
+                if g.floaters_for_heat(p) == 0 {
+                    return plants_or_animals(g, p, this, 4);
+                }
+                g.spend_heat(p, g.def(this).reserved_heat as i16, Then::Go(Step::new(this, 1)))?;
+                Ok(None)
+            }),
+            go: Some(|g, p, step, reply| {
+                if step.step == 1 {
+                    return plants_or_animals(g, p, step.card, 4);
+                }
                 match reply.tag {
                     ON_A_CARD => g.add_to_card(p, reply.card, 2)?,
                     _ => g.add_stock(p, PLANTS, 4),

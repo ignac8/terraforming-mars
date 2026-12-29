@@ -74,7 +74,7 @@ pub const HEAT: usize = 5;
 /// to the end, together with its card in `ON_CARDS`.
 pub mod source {
     use super::Card;
-    use crate::data::card::{CARBON_NANOSYSTEMS, KUIPER_COOPERATIVE, PSYCHROPHILES, SPIRE};
+    use crate::data::card::{CARBON_NANOSYSTEMS, DIRIGIBLES, KUIPER_COOPERATIVE, PSYCHROPHILES, SPIRE};
     use crate::sizes::HAS_EXPANSIONS;
 
     pub const MONEY: usize = 0;
@@ -91,7 +91,8 @@ pub mod source {
     pub const SCIENCE: usize = 8;
     /// Those of Dirigibles.
     pub const FLOATERS: usize = 9;
-    /// Not a source: with this bit in `Budget::with` one microbe has to stay.
+    /// Not sources: with these bits in `Budget::with` one floater or one microbe has to stay.
+    pub const KEPT_FLOATER: usize = 14;
     pub const KEPT_MICROBE: usize = 15;
     pub const COUNT: usize = if HAS_EXPANSIONS { FIRST_ON_CARD + ON_CARDS.len() } else { FIRST_ON_CARD };
 
@@ -100,8 +101,8 @@ pub mod source {
     /// How many M€ a plant pays.
     pub const PLANT_VALUE: i16 = 3;
     pub const FIRST_ON_CARD: usize = GRAPHENE;
-    /// The cards that the others lie on, and how many M€ one of them pays. `Card::NONE` stands for a card that these rules don't have yet.
-    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (PSYCHROPHILES, 2), (SPIRE, 2), (Card::NONE, 3)];
+    /// The cards that the others lie on, and how many M€ one of them pays.
+    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (PSYCHROPHILES, 2), (SPIRE, 2), (DIRIGIBLES, 3)];
 
     /// Those that lie on cards, each with its card and how many M€ one of them pays.
     pub fn on_cards() -> impl Iterator<Item = (usize, Card, i16)> {
@@ -132,7 +133,25 @@ pub mod tag {
     pub const CITY: usize = 9;
     pub const WILD: usize = 10;
     pub const EVENT: usize = 11;
-    pub const COUNT: usize = 12;
+    /// Only games with Venus have cards with it.
+    pub const VENUS: usize = 12;
+    pub const COUNT: usize = if crate::sizes::HAS_EXPANSIONS { 13 } else { 12 };
+
+    /// All tags that count as different ones, without wild and event tags.
+    pub fn kinds() -> impl Iterator<Item = usize> {
+        (0..WILD).chain(VENUS..COUNT)
+    }
+}
+
+/// How often a card has each tag, without those that only expansions have in a program without them.
+pub const fn tags(all: [u8; 13]) -> [u8; tag::COUNT] {
+    let mut found = [0; tag::COUNT];
+    let mut i = 0;
+    while i < found.len() {
+        found[i] = all[i];
+        i += 1;
+    }
+    found
 }
 
 /// Tiles with the numbers of the game's own `TileType`.
@@ -170,6 +189,7 @@ pub enum Store {
     Disease,
     Graphene,
     Hydroelectric,
+    Camp,
     Director,
 }
 
@@ -217,6 +237,10 @@ pub struct Counter {
     /// Resources on the card itself.
     pub here: bool,
     pub events: bool,
+    /// Resources of this kind on all cards of the player.
+    pub stored: Option<Store>,
+    /// Those of the player, or of everybody only with `Some(true)`.
+    pub colonies: bool,
     /// Only tiles beside the tile of this card.
     pub next_to_this: bool,
     /// Tiles count for everybody unless this is `Some(false)`, tags and events only with `Some(true)`.
@@ -235,6 +259,8 @@ impl Counter {
         oceans: false,
         here: false,
         events: false,
+        stored: None,
+        colonies: false,
         next_to_this: false,
         all: None,
         others: false,
@@ -283,12 +309,14 @@ pub struct Spend {
     pub here: u8,
     /// One such resource from a card of the player.
     pub from_any: Option<Store>,
+    /// So many other cards from the hand.
+    pub cards: u8,
     pub steel_too: bool,
     pub titanium_too: bool,
 }
 
 impl Spend {
-    pub const NONE: Spend = Spend { units: [0; 6], here: 0, from_any: None, steel_too: false, titanium_too: false };
+    pub const NONE: Spend = Spend { units: [0; 6], here: 0, from_any: None, cards: 0, steel_too: false, titanium_too: false };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -302,10 +330,12 @@ pub struct AddTo {
     pub must: bool,
     /// Also cards on Self-Replicating Robots, with their robots as resources.
     pub robots: bool,
+    /// Only cards with this tag or a wild one.
+    pub tag: Option<usize>,
 }
 
 impl AddTo {
-    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false, robots: false };
+    pub const NONE: AddTo = AddTo { store: None, count: Count::N(0), min: 0, must: false, robots: false, tag: None };
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -338,6 +368,7 @@ pub struct Behavior {
     pub tr: Option<Count>,
     pub temperature: u8,
     pub oxygen: u8,
+    pub venus: u8,
     pub city: Option<Place>,
     /// A city off Mars, by its place in `data::CITIES_OFF_MARS`.
     pub city_at: Option<u8>,
@@ -351,6 +382,12 @@ pub struct Behavior {
     pub steel_value: i8,
     pub draw: Option<Draw>,
     pub greenery_discount: u8,
+    /// A colony, with `true` also on a tile where the player has one.
+    pub colony: Option<bool>,
+    pub fleets: u8,
+    /// Steps by which a trade raises the marker first, and how much less it costs.
+    pub trade_offset: u8,
+    pub trade_discount: u8,
     /// So many of one resource that the player chooses.
     pub any_resource: u8,
 }
@@ -370,6 +407,7 @@ impl Behavior {
         tr: None,
         temperature: 0,
         oxygen: 0,
+        venus: 0,
         city: None,
         city_at: None,
         greenery: None,
@@ -381,6 +419,10 @@ impl Behavior {
         steel_value: 0,
         draw: None,
         greenery_discount: 0,
+        colony: None,
+        fleets: 0,
+        trade_offset: 0,
+        trade_discount: 0,
         any_resource: 0,
     };
 }
@@ -399,6 +441,7 @@ pub enum Needs {
     ResourceTypes,
     /// Somebody has lost plants to another player in this generation.
     PlantsRemoved,
+    Colonies,
 }
 
 /// Makes requirements for the levels of parameters easier.
@@ -451,12 +494,16 @@ pub struct Def {
     pub first: Option<&'static Behavior>,
     pub points: Points,
     pub store: Option<Store>,
+    /// Collects floaters or does something with them.
+    pub about_floaters: bool,
     /// Nobody can take the resources on it.
     pub protected: bool,
     pub discounts: &'static [Discount],
     pub easier: Option<Easier>,
     pub reserved_heat: u8,
     pub start_money: u8,
+    /// What the player of a corporation pays for each card they buy.
+    pub card_price: u8,
     /// Some of its effects are code in the game, so it needs an entry in `cards/`.
     pub coded: bool,
     /// Its picture has points above 0, whatever they come to at the end.
@@ -475,11 +522,13 @@ impl Def {
         first: None,
         points: Points::None,
         store: None,
+        about_floaters: false,
         protected: false,
         discounts: &[],
         easier: None,
         reserved_heat: 0,
         start_money: 0,
+        card_price: 3,
         coded: false,
         shows_points: false,
     };
@@ -496,6 +545,46 @@ pub enum Project {
     Aquifer,
     Greenery,
     City,
+    /// Only with Venus.
+    AirScrapping,
+    /// Only with Colonies.
+    Colony,
+}
+
+/// What a colony tile gives, some number of it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Benefit {
+    Stock(usize),
+    Production(usize),
+    /// Resources to a card that collects them.
+    Add(Store),
+    Draw,
+    /// Draws one card and then discards one.
+    DrawAndDiscard,
+    Ocean,
+}
+
+/// A colony tile as printed.
+#[derive(Debug)]
+pub struct Printed {
+    pub name: &'static str,
+    /// For the first, second and third colony on it.
+    pub build: [(Benefit, u8); Printed::MOST],
+    /// For a trade, by the place of the marker.
+    pub trade: [(Benefit, u8); Printed::HIGHEST as usize + 1],
+    /// For each colony there when somebody trades.
+    pub owner: (Benefit, u8),
+    /// It sleeps until somebody plays a card that collects this.
+    pub sleeps: Option<Store>,
+    /// Whether a player who can raise the marker before a trade is asked, because the trade then gives something else.
+    pub asks: bool,
+}
+
+impl Printed {
+    /// Colonies on one tile.
+    pub const MOST: usize = 3;
+    /// The last place of the marker.
+    pub const HIGHEST: u8 = 6;
 }
 
 /// An enum that also knows the names of its values. The site tells goals by these names.
@@ -527,6 +616,7 @@ named! {
     Terran Landshaper Merchant3 Sponsor Lobbyist
     Briber Builder7 Hydrologist Legend4 Merchant Metallurgist Philantropist
     Producer Spacefarer Tactician4 Terraformer29 Thawer Tycoon10
+    Hoverlord
 }
 
 named! {
@@ -540,6 +630,7 @@ named! {
     Electrician Founder Mogul AZoologist Forecaster
     Collector Innovator Constructor Manufacturer Physicist
     Administrator Biologist Visionary
+    Venuphile
 }
 
 /// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
@@ -648,9 +739,24 @@ pub enum Parameter {
 
 impl Parameter {
     pub const COUNT: usize = 4;
+    pub const ALL: [Parameter; Parameter::COUNT] = [Parameter::Temperature, Parameter::Oxygen, Parameter::Oceans, Parameter::Venus];
     /// Where they begin, and how much one step is.
     pub const START: [i8; Parameter::COUNT] = [-30, 0, 0, 0];
     pub const STEP: [i8; Parameter::COUNT] = [2, 1, 1, 2];
+    /// Above this level of Venus one step is 1 and not 2. Only Amazonis Planitia goes so far.
+    const VENUS_HALF_STEPS: i8 = 30;
+
+    /// How many steps lead from the start to this level.
+    pub fn steps_to(self, level: i8) -> i8 {
+        let of_half = if self == Parameter::Venus { (level - Parameter::VENUS_HALF_STEPS).max(0) } else { 0 };
+        (level - of_half - Parameter::START[self as usize]) / Parameter::STEP[self as usize] + of_half
+    }
+
+    /// The level after so many steps from the start.
+    pub fn level_after(self, steps: i8) -> i8 {
+        let level = Parameter::START[self as usize] + steps * Parameter::STEP[self as usize];
+        if self == Parameter::Venus && level > Parameter::VENUS_HALF_STEPS { (level + Parameter::VENUS_HALF_STEPS) / 2 } else { level }
+    }
 }
 
 /// What a parameter gives when it is raised to a certain level.
@@ -711,6 +817,8 @@ pub struct Board {
     /// Spaces where placing a tile costs `cost` M€ because of the ocean or the step of temperature that comes with it.
     pub costly: Spaces,
     pub cost: u8,
+    /// The space that comes with a colony, in games with Colonies. It costs `Board::COLONY_COST` M€.
+    pub colony: Option<u8>,
     pub bonus: [[u8; bonus::COUNT]; SPACES],
     /// The neighbours of each space.
     pub next: [Spaces; SPACES],
@@ -720,4 +828,8 @@ pub struct Board {
     pub track: [&'static [(i8, TrackBonus)]; Parameter::COUNT],
     /// Those of a game without random milestones and awards.
     pub goals: GoalSet,
+}
+
+impl Board {
+    pub const COLONY_COST: u8 = 5;
 }

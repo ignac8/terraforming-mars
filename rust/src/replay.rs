@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 use crate::ahead::{Plan, think};
 use crate::bot::{Bot, Mind};
 use crate::cards::is_written;
-use crate::data::{BOARDS, DEFS, STANDARD_PROJECTS};
+use crate::colonies::Fee;
+use crate::data::{BOARDS, COLONIES, DEFS, STANDARD_PROJECTS};
 use crate::def::*;
 use crate::jobs::*;
 use crate::recall::Recall;
@@ -77,15 +78,34 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
     match kind {
         "stock" => g.players[p].stock[n[1] as usize] = n[2],
         "production" => g.players[p].production[n[1] as usize] = n[2],
-        "levels" => (0..2).for_each(|what| g.levels[what] = n[what] as i8),
+        // The third one is Venus, if it is in the game
+        "levels" => {
+            [Parameter::Temperature, Parameter::Oxygen, Parameter::Venus].iter().zip(&n).for_each(|(&what, &level)| g.levels[what as usize] = level as i8)
+        }
         "steps" => g.players[p].steps = std::array::from_fn(|what| n[1 + what] as u8),
+        "trading" => {
+            let trader = &mut g.colonies_mut()?.traders[p];
+            (trader.fleets, trader.offset, trader.discount) = (n[1] as u8, n[2] as u8, n[3] as u8);
+        }
+        "colony" => {
+            let tile = g.tile_mut(n[1] as u8).ok()?;
+            *tile.owners.get_mut(tile.count as usize)? = p as u8;
+            tile.count += 1;
+            tile.marker = tile.marker.max(tile.count);
+        }
         "on" => *g.stored_mut(p, Card(n[1] as u16)) = n[2] as u8,
-        "hand" => {
+        "wake" => g.tile_mut(n[0] as u8).ok()?.awake = true,
+        "hand" | "table" => {
             let card = Card(n[1] as u16);
             let at = g.deck_start as usize + g.draw_pile().iter().position(|&other| other == card)?;
             g.deck.copy_within(at + 1..g.deck_end as usize, at);
             g.deck_end -= 1;
-            g.put(Zone::Hand, p, card);
+            if kind == "hand" {
+                g.put(Zone::Hand, p, card);
+            } else {
+                g.put(Zone::Table, p, card);
+                g.count_card(p, card);
+            }
         }
         "prelude" => {
             let card = Card(n[1] as u16);
@@ -128,14 +148,21 @@ fn corporations_each(count: u8) -> String {
 }
 
 const ENDED: &str = "flow: the game ends";
+/// What the World Government can lead to besides the step that it takes.
+const GOVERNMENT: [&str; 3] = [
+    "flow: the World Government places the ocean of the temperature",
+    "flow: the World Government raises the temperature by the oxygen",
+    "flow: the World Government finishes Mars, and another generation is played",
+];
 const INSURED: &str = "flow: Mons Insurance has to pay";
 const INFESTED: &str = "points at the end: cities with too much vermin";
-const PAID_WITH: [(usize, &str); 5] = [
+const PAID_WITH: [(usize, &str); 6] = [
     (source::PLANTS, "paid with plants"),
     (source::GRAPHENE, "paid with graphene"),
     (source::ASTEROIDS, "paid with asteroids"),
     (source::MICROBES, "paid with microbes"),
     (source::SCIENCE, "paid with science"),
+    (source::FLOATERS, "paid with floaters"),
 ];
 
 struct Reader {
@@ -352,6 +379,10 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     }
     same!(phase generation levels first active passed draft_round initial_draft milestones milestones_count awards awards_count);
     same!(tiles oceans cities greeneries owned tile tile_card off_mars plants_removed nomads cathedrals);
+    let table = |g: &Game| g.colonies().map(|colonies| (colonies.tiles().to_vec(), colonies.traders));
+    if table(real) != table(ours) {
+        return Some(format!("colonies: the game has {:?}, we have {:?}", table(real), table(ours)));
+    }
     if !secret {
         same!(researched done);
         if real.discard_pile().len() != ours.discard_pile().len() {
@@ -393,12 +424,17 @@ fn seen_difference(real: &Game, ours: &Game, p: P) -> Option<String> {
     if real.question(p) != ours.question(p) {
         return Some(format!("question: the game has {:?}, we have {:?}", real.question(p), ours.question(p)));
     }
+    if matches!(real.cont[p], Cont::Bonuses(_)) && real.active as P != p {
+        // How many more bonuses this one gets isn't told
+        return None;
+    }
     let cont = |g: &Game| match g.cont[p] {
         // The words can't tell whether this was the last one, and it makes no difference
         Cont::FirstActionDone(q, head_start) if g.first_actions(q as P).next().is_none() => Cont::ActionDone(q, head_start),
         cont => cont,
     };
-    if cont(real) != cont(ours) {
+    let bonuses = |g: &Game| g.colonies().map_or(0, |colonies| colonies.giving.left[p]);
+    if (cont(real), bonuses(real)) != (cont(ours), bonuses(ours)) {
         return Some(format!("then: the game has {:?}, we have {:?}", real.cont[p], ours.cont[p]));
     }
     if real.is_turn() && real.acts() != p {
@@ -429,7 +465,11 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
         Answer::Play(card, _) => see(format!("played: {}{}", name(card), version(card))),
         Answer::Milestone(i) => see(format!("milestone: {:?}", before.goals().milestones[i as usize])),
         Answer::Award(i) => see(format!("award: {:?}", before.goals().awards[i as usize])),
-        Answer::Project(i, _) => see(format!("project: {:?}", STANDARD_PROJECTS[i as usize].0)),
+        Answer::Project(i, _) => see(format!("project: {:?}", before.setup.projects()[i as usize].0)),
+        Answer::Trade(fee, tile) => {
+            see(format!("trade: {}", COLONIES[tile as usize].name));
+            see(format!("trade paid with {}", Fee::ALL[fee as usize].1));
+        }
         Answer::Heat => see("heat for temperature".into()),
         Answer::Greenery(_) => see("plants for a greenery".into()),
         Answer::Sell(_) => see("sold cards".into()),
@@ -485,6 +525,18 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     for space in bits(after.tiles & !before.tiles) {
         see(format!("tile {} on {} space {space}", after.tile[space as usize], after.board().name));
     }
+    if matches!(before.cont[p], Cont::Between(_)) {
+        if matches!(before.question(p), Some(Question { reaction: Reaction::Ocean(..), .. })) {
+            see(GOVERNMENT[0].into());
+        }
+        let raised = |what: Parameter| after.level(what) > before.level(what);
+        if raised(Parameter::Oxygen) && raised(Parameter::Temperature) {
+            see(GOVERNMENT[1].into());
+        }
+        if after.is_terraformed() {
+            see(GOVERNMENT[2].into());
+        }
+    }
     if let Answer::Play(_, paid) | Answer::Project(_, paid) = *answer {
         PAID_WITH.iter().filter(|&&(source, _)| paid.0.get(source).is_some_and(|&amount| amount > 0)).for_each(|(_, what)| see(what.to_string()));
     }
@@ -504,6 +556,24 @@ fn look(seen: &mut BTreeSet<String>, before: &Game, after: &Game, p: P, answer: 
     }
     if after.waiting_placers_count > 0 {
         see("flow: a player waits until another has placed the first tiles".into());
+    }
+    for (then, now) in before.colony_tiles().iter().zip(after.colony_tiles()) {
+        let name = then.printed().name;
+        if now.count > then.count {
+            see(format!("colony {} on {name}", now.count));
+        }
+        if now.visitor.is_some() && then.visitor.is_none() && then.count > 0 {
+            see(format!("bonuses: {} on {name}", then.count));
+        }
+        if now.awake && !then.awake {
+            see(format!("woke: {name}"));
+        }
+    }
+    if after.asked().count_ones() > 1 && after.phase == Phase::Action {
+        see("flow: several owners choose at the same time".into());
+    }
+    if after.colony_space().is_some_and(|space| has(after.tiles & !before.tiles, space)) {
+        see("flow: a colony with a tile on Terra Cimmeria".into());
     }
     if after.is_over() {
         if after.is_infested() {
@@ -555,8 +625,8 @@ fn expected() -> Vec<String> {
             all.extend((0..behavior.or.len()).map(|tag| format!("option: {}{version}, tag {tag}", name(card))));
         }
     }
-    // Nobody can claim these without Colonies and Venus
-    let can_be = |milestone: &Milestone| (ALL_MAPS || milestone.is_usual()) && !matches!(milestone, Milestone::Pioneer | Milestone::Planetologist);
+    // Nobody can claim Lobbyist without Turmoil
+    let can_be = |&milestone: &Milestone| (ALL_MAPS || milestone.is_usual()) && milestone != Milestone::Lobbyist;
     all.extend(Milestone::ALL.iter().filter(|(milestone, _)| can_be(milestone)).map(|(_, name)| format!("milestone: {name}")));
     all.extend(
         Award::ALL
@@ -573,6 +643,8 @@ fn expected() -> Vec<String> {
     }
     all.extend((1..=PRINTED as u8 / 2).map(corporations_each));
     all.push(ENDED.into());
+    all.extend((0..Parameter::COUNT).map(|parameter| format!("option: WorldGovernment, tag {parameter}")));
+    all.extend(GOVERNMENT.map(String::from));
     all.push(INSURED.into());
     all.push(INFESTED.into());
     all.extend(PAID_WITH.map(|(_, what)| what.into()));
@@ -580,6 +652,16 @@ fn expected() -> Vec<String> {
     all.push("flow: a draft with fewer cards".into());
     all.push("flow: no cards for a draft".into());
     all.push("flow: a player waits until another has placed the first tiles".into());
-    all.extend(STANDARD_PROJECTS.iter().map(|(project, _)| format!("project: {project:?}")));
+    if HAS_EXPANSIONS {
+        for tile in &COLONIES {
+            all.push(format!("trade: {}", tile.name));
+            all.extend((1..=Printed::MOST).map(|place| format!("colony {place} on {}", tile.name)));
+            all.extend((1..=Printed::MOST).map(|count| format!("bonuses: {count} on {}", tile.name)));
+        }
+        all.extend(Fee::ALL.iter().map(|(_, name)| format!("trade paid with {name}")));
+        all.extend((0..=2).map(|steps| format!("option: RaiseMarker, tag {steps}")));
+        all.extend(["flow: several owners choose at the same time".into(), "flow: a colony with a tile on Terra Cimmeria".into()]);
+    }
+    all.extend(STANDARD_PROJECTS[3].iter().map(|(project, _)| format!("project: {project:?}")));
     all
 }

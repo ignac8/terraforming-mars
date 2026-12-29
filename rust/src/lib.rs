@@ -5,6 +5,7 @@ mod aims;
 pub mod answer;
 pub mod bot;
 pub mod cards;
+pub mod colonies;
 pub mod course;
 pub mod data;
 pub mod def;

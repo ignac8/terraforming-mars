@@ -1,12 +1,11 @@
 //! A player who answers at random with what is allowed: to measure speed and as an example of how to drive a game.
 
-use crate::data::STANDARD_PROJECTS;
 use crate::data::card::SOIL_ENRICHMENT;
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
-use crate::rules::{Budget, CARD_COST};
+use crate::rules::Budget;
 use crate::state::*;
 
 fn one_of(rng: &mut Rng, set: Spaces) -> u8 {
@@ -48,7 +47,7 @@ pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
     }
     payment[source::MONEY] = take(MONEY, 1);
     if player.heat_is_money {
-        payment[source::HEAT] = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
+        payment[source::HEAT] = (left.max(0)).min(g.available_heat(p) - budget.reserved[HEAT]) as u16;
         left -= payment[source::HEAT] as i16;
     }
     // Not enough money for the rest: one more metal than would fit
@@ -86,7 +85,7 @@ fn play_one(g: &Game, p: P, rng: &mut Rng, cards: &CardSet) -> Answer {
 
 fn do_one_project(g: &Game, p: P, rng: &mut Rng, projects: u8) -> Answer {
     let i = one_of(rng, projects as Spaces);
-    let (project, printed) = STANDARD_PROJECTS[i as usize];
+    let (project, printed) = g.setup.projects()[i as usize];
     Answer::Project(i, simple_payment(g, p, &g.project_budget(p, project, printed)))
 }
 
@@ -97,7 +96,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
             let corporations = g.corporations(p);
             let written: CardSet = corporations.iter().copied().filter(|&card| crate::cards::is_written(card)).collect();
             let corporation = if written.is_empty() { corporations[0] } else { one_card(rng, &written) };
-            let most = (g.def(corporation).start_money as i16 / CARD_COST).min(10) as usize;
+            let most = (g.def(corporation).start_money as i16 / g.def(corporation).card_price as i16).min(10) as usize;
             let count = rng.below(most + 1);
             let mut cards = some_cards(rng, g.cards(Zone::Drafted, p).collect(), count);
             some_cards(rng, g.cards(Zone::Preludes, p).filter(|&card| crate::cards::is_written(card)).collect(), PRELUDES_EACH)
@@ -121,9 +120,14 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                     Answer::Cards(some_cards(rng, q.cards, count))
                 }
                 Ask::Space => Answer::Space(one_place(rng, q)),
+                Ask::Colony => Answer::Colony(one_of(rng, q.spaces)),
                 Ask::Amount => Answer::Amount(amount(rng)),
                 Ask::Player => Answer::Player(one_of(rng, q.players as Spaces)),
                 Ask::Pay => Answer::Pay(simple_payment(g, p, &g.bill(q))),
+                Ask::Heat => {
+                    let ways: Vec<_> = q.ways_to_spend_heat().collect();
+                    Answer::Heats(ways[rng.below(ways.len())])
+                }
                 Ask::Resources => {
                     let mut units = [0; 6];
                     (0..q.most).for_each(|_| units[rng.below(6)] += 1);
@@ -166,6 +170,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         2 * (menu.awards != 0) as usize,
         3 * (menu.projects != 0) as usize,
         menu.sell as usize,
+        12 * (menu.trades.tiles != 0) as usize,
         menu.pass as usize,
     ];
     let mut at = rng.below(weights.iter().sum());
@@ -184,6 +189,7 @@ fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
         Some(6) => Answer::Award(one_of(rng, menu.awards as Spaces)),
         Some(7) => do_one_project(g, p, rng, menu.projects),
         Some(8) => Answer::Sell(some_cards(rng, g.cards(Zone::Hand, p).collect(), 1)),
+        Some(9) => Answer::Trade(one_of(rng, menu.trades.fees as Spaces), one_of(rng, menu.trades.tiles as Spaces)),
         _ => Answer::Pass,
     }
 }

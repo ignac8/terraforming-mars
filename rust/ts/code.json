@@ -594,6 +594,186 @@
   "bespokeCanPlay": "41920894",
   "bespokePlay": "afecacd0"
  },
+ "Cloud Tourism": {
+  "bespokePlay": "c3130070"
+ },
+ "Venus Orbital Survey": {
+  "canAct": "1722a26e",
+  "action": "a9fe8232"
+ },
+ "Venus Shuttles": {
+  "actionCost": "6f7d655c",
+  "canAct": "53d908ae",
+  "action": "6fbd97ec"
+ },
+ "Air-Scrapping Expedition": {
+  "bespokePlay": "81882f89"
+ },
+ "Atmoscoop": {
+  "bespokeCanPlay": "0126ed68",
+  "bespokePlay": "437f9f49",
+  "temperatureIsMaxed": "b67d44b1",
+  "venusIsMaxed": "964cf1ed"
+ },
+ "Comet for Venus": {
+  "bespokePlay": "0150a2e7"
+ },
+ "Freyja Biodomes": {
+  "getResCards": "d2ee257a",
+  "bespokePlay": "6be607c0"
+ },
+ "Io Sulphur Research": {
+  "bespokePlay": "81dd2f9b"
+ },
+ "Sponsored Academies": {
+  "bespokeCanPlay": "469f45e4",
+  "bespokePlay": "e311cbbc"
+ },
+ "Stratospheric Birds": {
+  "bespokeCanPlay": "57705da5",
+  "bespokePlay": "3a417b13"
+ },
+ "Sulphur-Eating Bacteria": {
+  "canAct": "357f5e71",
+  "action": "00ac0b0e",
+  "spendResource": "4b9b7fe7"
+ },
+ "Venusian Animals": {
+  "onCardPlayed": "43309747",
+  "onNonCardTagAdded": "999b2287"
+ },
+ "Venusian Plants": {
+  "bespokePlay": "e32c056e",
+  "getResCards": "1fe6e6a2"
+ },
+ "Luxury Foods": {
+  "bespokeCanPlay": "fead5785"
+ },
+ "Celestic": {
+  "initialAction": "689a1c99"
+ },
+ "Manutech": {
+  "onProductionGain": "9f297f8c"
+ },
+ "Viron": {
+  "getActionCards": "22c86897",
+  "canAct": "158d2312",
+  "action": "ecdfd53e"
+ },
+ "Atmospheric Enhancers": {
+  "bespokeCanPlay": "de392cd2",
+  "bespokePlay": "9e1326d6"
+ },
+ "Planetary Alliance": {
+  "bespokePlay": "2aaae794"
+ },
+ "Venus Contract": {
+  "onGlobalParameterIncrease": "c49a2085"
+ },
+ "Ceres Tech Market": {
+  "canAct": "9a0fc0e0",
+  "action": "c2928256"
+ },
+ "L1 Trade Terminal": {
+  "addResources": "6f4889c6",
+  "losesVPFromResources": "3ec7a664",
+  "getEligibleCards": "4e7955d2",
+  "bespokeCanPlay": "8b94de76",
+  "bespokePlay": "274f4f6f"
+ },
+ "Air Raid": {
+  "bespokeCanPlay": "b3bd2a9e",
+  "bespokePlay": "1d52504c"
+ },
+ "Community Services": {
+  "bespokePlay": "2be1ac32"
+ },
+ "Conscription": {
+  "getCardDiscount": "f6a443cf"
+ },
+ "Ecology Research": {
+  "bespokePlay": "7f349b27"
+ },
+ "Ice Moon Colony": {
+  "bespokeCanPlay": "e82c7123"
+ },
+ "Jupiter Floating Station": {
+  "canAct": "357f5e71",
+  "action": "b061ccc2"
+ },
+ "Martian Zoo": {
+  "onCardPlayed": "b7fa83b5",
+  "canAct": "a0ae6bef",
+  "action": "77489301"
+ },
+ "Market Manipulation": {
+  "bespokeCanPlay": "ea8a9340",
+  "getIncreasableColonies": "b183bbd7",
+  "getDecreasableColonies": "2d3b8092",
+  "bespokePlay": "30146a7d"
+ },
+ "Minority Refuge": {
+  "bespokeCanPlay": "e3cc64b2",
+  "bespokePlay": "9f9d1276"
+ },
+ "Pioneer Settlement": {
+  "bespokeCanPlay": "1da68f5b",
+  "bespokePlay": "f14c272e"
+ },
+ "Productive Outpost": {
+  "bespokePlay": "e55a3f32"
+ },
+ "Quantum Communications": {
+  "bespokePlay": "ab583d64"
+ },
+ "Spin-off Department": {
+  "onCardPlayed": "c7270070"
+ },
+ "Titan Floating Launch-pad": {
+  "canAct": "357f5e71",
+  "action": "5136d3e1"
+ },
+ "Titan Shuttles": {
+  "canAct": "357f5e71",
+  "action": "0c43e2c4"
+ },
+ "Urban Decomposers": {
+  "bespokeCanPlay": "0e797ebf"
+ },
+ "Aridor": {
+  "tagsForCard": "33418879",
+  "bespokePlay": "4570a78d",
+  "initialAction": "21648345",
+  "processTags": "04de6b16",
+  "onNonCardTagAdded": "26f724f3",
+  "onCardPlayed": "9624d45f",
+  "serialize": "f584e5f2",
+  "deserialize": "4510ded3"
+ },
+ "Arklight": {
+  "onNonCardTagAdded": "cb2c388d",
+  "onCardPlayed": "0e5bb2a9"
+ },
+ "Poseidon": {
+  "onColonyAddedByAnyPlayer": "33ec92c4"
+ },
+ "Stormcraft Incorporated": {
+  "spendHeat": "88503817"
+ },
+ "Colony Trade Hub": {
+  "onColonyAddedByAnyPlayer": "48241fc5"
+ },
+ "Early Colonization": {
+  "bespokePlay": "f11b29cd"
+ },
+ "Old Mining Colony": {
+  "bespokeCanPlay": "8a628c18",
+  "bespokePlay": "1760004b"
+ },
+ "Strategic Base Planning": {
+  "bespokeCanPlay": "44a3a89a",
+  "bespokePlay": "ca189953"
+ },
  "Hackers:rebalanced": {
   "bespokePlay": "eb000aec"
  },

@@ -42,9 +42,9 @@ pub const CARDS: &[Entry] = &[
     (
         PROJECT_INSPECTION,
         Code {
-            can_play: Some(|g, p, _, _| !used_actions(g, p).is_empty()),
+            can_play: Some(|g, p, this, _| !used_actions(g, p, this).is_empty()),
             play: Some(|g, p, this| {
-                let cards = used_actions(g, p);
+                let cards = used_actions(g, p, this);
                 Ok((!cards.is_empty()).then(|| Question::cards(cards, 1, 1, Reaction::Go(Step::new(this, 0)))))
             }),
             go: Some(|g, p, _, reply| {
@@ -199,16 +199,16 @@ fn can_link(g: &Game, card: Card) -> bool {
     g.def(card).has(tag::SPACE) || g.def(card).has(tag::BUILDING)
 }
 
-/// Cards of the player whose action was used in this generation and could be used again.
-fn used_actions(g: &Game, p: P) -> CardSet {
-    // Project Inspection itself is no card in the hand for them
-    let has_hand = g.cards(Zone::Hand, p).any(|card| card != PROJECT_INSPECTION);
+/// Cards of the player whose action was used in this generation and could be used again, for the card `this` that does it.
+pub(crate) fn used_actions(g: &Game, p: P, this: Card) -> CardSet {
+    // For Project Inspection it is itself no card in the hand
+    let has_hand = g.cards(Zone::Hand, p).any(|card| card != this);
     let fits = |&card: &Card| g.has(p, card) && listeners().action.has(card) && g.can_act(p, card) && (has_hand || !NEED_HAND.contains(&card));
     g.players[p].used.iter().filter(fits).collect()
 }
 
 /// Cards whose action needs any card in the hand.
-const NEED_HAND: [Card; 1] = [FOCUSED_ORGANIZATION];
+const NEED_HAND: [Card; 2] = [FOCUSED_ORGANIZATION, CERES_TECH_MARKET];
 
 /// One card for one energy, or one of as many cards as energy is spent.
 const ENERGY_FOR_CARDS: Code = Code {

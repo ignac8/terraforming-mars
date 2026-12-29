@@ -8,21 +8,21 @@ use crate::def::*;
 
 /// Tags have the bits of their numbers.
 pub type Touch = u32;
-pub const EVENT: Touch = 1 << 12;
-pub const ACTIVE: Touch = 1 << 13;
-pub const AUTOMATED: Touch = 1 << 14;
+pub const EVENT: Touch = 1 << 13;
+pub const ACTIVE: Touch = 1 << 14;
+pub const AUTOMATED: Touch = 1 << 15;
 /// Cards with requirements, cards for 20 M€ or more, and cards with at most one tag.
-pub const DEMANDING: Touch = 1 << 15;
-pub const DEAR: Touch = 1 << 16;
-pub const FEW_TAGS: Touch = 1 << 17;
-pub const RATING: Touch = 1 << 18;
-pub const TILES: Touch = 1 << 19;
+pub const DEMANDING: Touch = 1 << 16;
+pub const DEAR: Touch = 1 << 17;
+pub const FEW_TAGS: Touch = 1 << 18;
+pub const RATING: Touch = 1 << 19;
+pub const TILES: Touch = 1 << 20;
 /// Production of the first resource. The other five follow.
-const PRODUCTION: u32 = 20;
+const PRODUCTION: u32 = 21;
 /// Cards for 10 M€ or less, those without tags but wild ones, and those with points.
-pub const CHEAP: Touch = 1 << 26;
-pub const UNTAGGED: Touch = 1 << 27;
-pub const POINTED: Touch = 1 << 28;
+pub const CHEAP: Touch = 1 << 27;
+pub const UNTAGGED: Touch = 1 << 28;
+pub const POINTED: Touch = 1 << 29;
 
 pub const LIFE: Touch = tags(&[tag::PLANT, tag::MICROBE, tag::ANIMAL]);
 
@@ -92,7 +92,7 @@ pub fn of_milestone(milestone: Milestone) -> Touch {
         Milestone::VSpacefarer | Milestone::Spacefarer => tags(&[tag::SPACE, tag::WILD]),
         Milestone::Architect => tags(&[tag::CITY, tag::WILD]),
         Milestone::Terran => tags(&[tag::EARTH, tag::WILD]),
-        Milestone::Planetologist => tags(&[tag::EARTH, tag::JOVIAN, tag::WILD]),
+        Milestone::Planetologist => tags(&[tag::EARTH, tag::VENUS, tag::JOVIAN, tag::WILD]),
         Milestone::Tactician | Milestone::Tactician4 => DEMANDING,
         Milestone::Sponsor => DEAR,
         Milestone::Philantropist => POINTED,
@@ -107,9 +107,14 @@ pub fn of_milestone(milestone: Milestone) -> Touch {
         // Cards in the hand: no play here changes them
         Milestone::Planner => 0,
         // Resources of the player and on cards, and who raised a parameter
-        Milestone::Briber | Milestone::Merchant | Milestone::Merchant3 | Milestone::Trader | Milestone::Farmer | Milestone::Hydrologist | Milestone::Thawer => {
-            0
-        }
+        Milestone::Briber
+        | Milestone::Merchant
+        | Milestone::Merchant3
+        | Milestone::Trader
+        | Milestone::Farmer
+        | Milestone::Hydrologist
+        | Milestone::Thawer
+        | Milestone::Hoverlord => 0,
         Milestone::Pioneer | Milestone::Lobbyist => 0,
     }
 }
@@ -133,6 +138,7 @@ pub fn of_award(award: Award) -> Touch {
         Award::Physicist => tags(&[tag::SCIENCE, tag::SPACE]),
         Award::Innovator => ACTIVE | AUTOMATED | EVENT,
         Award::Traveller => tags(&[tag::JOVIAN, tag::EARTH]),
+        Award::Venuphile => tags(&[tag::VENUS]),
         Award::Electrician => tags(&[tag::POWER]),
         Award::Biologist => LIFE,
         Award::Botanist => production(PLANTS),

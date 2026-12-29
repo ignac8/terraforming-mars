@@ -2,7 +2,9 @@
 //!
 //! The game's code keeps functions for later. Here everything that waits is a small value that says what to do.
 
+use crate::colonies::Tiles;
 use crate::def::*;
+use crate::sizes::HAS_EXPANSIONS;
 use crate::state::*;
 
 /// When a job runs, lower first, then in the order they came. The game's `Priority`.
@@ -14,13 +16,17 @@ pub enum Priority {
     BeforeOpponentTrigger,
     OpponentTrigger,
     OlympusConference,
+    SponsoredAcademies,
     DrawCards,
+    BuildColony,
+    RaiseMarker,
     PlaceOcean,
     Default,
     DiscardAndDraw,
     AttackOpponent,
     Gain,
     Lose,
+    LowerMarker,
     DiscardCards,
     RoboticWorkforce,
     BackOfTheLine,
@@ -91,31 +97,46 @@ pub enum Then {
     BonusTemperature,
     /// Other tiles of `Act::Tiles`.
     Tiles(u8, Step),
+    /// The colony on Terra Cimmeria.
+    BonusColony,
+    /// The trade with this colony tile is paid.
+    Trade(u8),
 }
 
-/// Up to seven cards from the deck. They take nine bits each, because states with all their jobs and questions are copied all the time.
+/// Up to seven cards from the deck. They take nine bits each, or ten with expansions, because states with all their jobs and questions are
+/// copied all the time.
 ///
 /// Cards that a seat can't see are `Card::NONE`: only their number is known.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Drawn([u32; 2]);
+pub struct Drawn([u32; if HAS_EXPANSIONS { 3 } else { 2 }]);
 
 const _: () = assert!(crate::sizes::NUMBERS < Drawn::HIDDEN as usize);
 
 impl Drawn {
     pub const MOST: usize = 7;
     /// All places are free.
-    pub const EMPTY: Drawn = Drawn([u32::MAX; 2]);
-    const BITS: usize = 9;
+    pub const EMPTY: Drawn = Drawn([u32::MAX; _]);
+    const BITS: usize = if HAS_EXPANSIONS { 10 } else { 9 };
     const FREE: u64 = (1 << Drawn::BITS) - 1;
     const HIDDEN: u64 = Drawn::FREE - 1;
+    /// How many cards share a word, if none lies in two of them.
+    const IN_WORD: usize = 32 / Drawn::BITS;
 
-    fn all(&self) -> u64 {
+    /// The first two words. All cards of the smaller program are there.
+    fn both(&self) -> u64 {
         self.0[0] as u64 | (self.0[1] as u64) << 32
     }
 
+    fn at(&self, at: usize) -> u64 {
+        if HAS_EXPANSIONS {
+            (self.0[at / Drawn::IN_WORD] >> (at % Drawn::IN_WORD * Drawn::BITS)) as u64 & Drawn::FREE
+        } else {
+            self.both() >> (at * Drawn::BITS) & Drawn::FREE
+        }
+    }
+
     pub fn len(&self) -> usize {
-        let all = self.all();
-        (0..Drawn::MOST).take_while(|at| all >> (at * Drawn::BITS) & Drawn::FREE != Drawn::FREE).count()
+        (0..Drawn::MOST).take_while(|&at| self.at(at) != Drawn::FREE).count()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -123,8 +144,8 @@ impl Drawn {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = Card> + use<> {
-        let all = self.all();
-        (0..self.len()).map(move |at| match all >> (at * Drawn::BITS) & Drawn::FREE {
+        let drawn = *self;
+        (0..self.len()).map(move |at| match drawn.at(at) {
             Drawn::HIDDEN => Card::NONE,
             card => Card(card as u16),
         })
@@ -133,8 +154,13 @@ impl Drawn {
     /// Puts another card at this place, which isn't free.
     pub fn set(&mut self, at: usize, card: Card) {
         let card = if card == Card::NONE { Drawn::HIDDEN } else { card.0 as u64 };
-        let all = self.all() & !(Drawn::FREE << (at * Drawn::BITS)) | card << (at * Drawn::BITS);
-        self.0 = [all as u32, (all >> 32) as u32];
+        if HAS_EXPANSIONS {
+            let (word, from) = (&mut self.0[at / Drawn::IN_WORD], at % Drawn::IN_WORD * Drawn::BITS);
+            *word = *word & !((Drawn::FREE as u32) << from) | (card as u32) << from;
+        } else {
+            let both = self.both() & !(Drawn::FREE << (at * Drawn::BITS)) | card << (at * Drawn::BITS);
+            (self.0[0], self.0[1]) = (both as u32, (both >> 32) as u32);
+        }
     }
 
     pub fn push(&mut self, card: Card) -> Done {
@@ -232,6 +258,8 @@ pub enum Act {
         count: u8,
         min: u8,
         robots: bool,
+        /// Only cards with this tag or a wild one.
+        tag: Option<u8>,
     },
     /// Resources to this card.
     AddHere {
@@ -287,6 +315,36 @@ pub enum Act {
         count: u8,
         then: Then,
     },
+    /// Draws cards into the hand.
+    DrawAll {
+        count: u8,
+    },
+    DrawAndDiscard,
+    /// A colony on a tile that the player chooses, if there is one.
+    BuildColony {
+        /// Also where the player has one already.
+        again: bool,
+        /// Only on this tile, also if the player has a colony there.
+        only: Option<u8>,
+        /// Not without a colony.
+        then: Then,
+    },
+    /// Asks how far to raise the marker of a colony tile before a trade.
+    RaiseMarker {
+        tile: u8,
+        steps: u8,
+    },
+    /// The bonuses of all who have a colony on the tile. `Game::go_on` does it, because several players can be asked.
+    OwnersBonus {
+        tile: u8,
+    },
+    LowerMarker {
+        tile: u8,
+    },
+    /// The bonus for one colony of the player on the tile, without a trade.
+    OwnBonus {
+        tile: u8,
+    },
     /// A prelude that couldn't be played leaves the game.
     Fizzled(Card),
     /// The game goes on in this phase.
@@ -322,6 +380,8 @@ pub enum Cont {
     /// Everybody does this part of the game at the same time, and this player is done but for own jobs, not those of others.
     PartDone(u8),
     FinalGreenery(u8),
+    /// The next of the bonuses in `Colonies::giving` for this player.
+    Bonuses(u8),
 }
 
 /// What comes between the production of one generation and the drafting or buying of the next.
@@ -329,13 +389,24 @@ pub enum Cont {
 /// A step that asks nobody goes on to the next one at once. One that asks everybody at the same time ends each part with `Cont::PartDone`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Between {
-    /// The end of the game instead of all others, if Mars is terraformed.
+    /// The end of the game instead of all others, if Mars is terraformed. If not, trade fleets come home.
     FinalGreeneries,
+    /// If it finishes Mars, one more whole generation is played.
+    WorldGovernment,
+    /// The colony tiles are free again and their markers go up.
+    Colonies,
     NextGeneration,
 }
 
-/// In the order of the game. The World Government, colonies and Turmoil have their places before the last one.
-pub const BETWEEN: [Between; 2] = [Between::FinalGreeneries, Between::NextGeneration];
+/// In the order of the game. Turmoil has its place before the last one.
+pub const BETWEEN: [Between; 4] = [Between::FinalGreeneries, Between::WorldGovernment, Between::Colonies, Between::NextGeneration];
+
+impl Between {
+    /// How the game goes on when this step is done.
+    pub fn done(self) -> Cont {
+        BETWEEN.iter().position(|&step| step == self).map_or(Cont::Nothing, |at| Cont::Between(at as u8 + 1))
+    }
+}
 
 /// What a player is asked. Everything but `Question` follows from the state.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -401,6 +472,10 @@ pub enum Ask {
     Pay,
     /// One of `choices`.
     Options,
+    /// One of the colony tiles in `spaces`, by their numbers.
+    Colony,
+    /// `most` heat, also in floaters.
+    Heat,
     /// One of `cards` from the hand, to play it for its price.
     Play,
     /// A standard project. `projects` are those that the player can use, but all are shown.
@@ -436,12 +511,18 @@ pub enum Reaction {
     ChooseOne,
     Research(Drawn),
     DiscardCards(Then),
+    BuildColony(Then),
+    SpendHeat(Then),
+    /// The tag of the choice is the number of steps.
+    RaiseMarker(u8),
     Play,
     Project(Then),
     /// One of these preludes is played and the others are discarded. True: they lie on the table and one is played again.
     Prelude(Drawn, bool),
     /// Merger: one of these corporations comes into play and the others are discarded.
     Merge(Drawn),
+    /// The tag of the choice is a parameter, which goes up one step.
+    WorldGovernment,
 }
 
 /// Sabotage has the most: three resources of each opponent, or none.
@@ -459,7 +540,7 @@ pub struct Question {
     /// Cities off Mars that can be chosen besides `spaces`, as bits by their place.
     pub off_mars: u8,
     pub players: u8,
-    /// Bits by the place in `data::STANDARD_PROJECTS`.
+    /// Bits by the place in `Setup::projects`.
     pub projects: u8,
     pub least: u8,
     pub most: u16,
@@ -489,6 +570,10 @@ impl Question {
             return Err(Refused::NoSpace);
         }
         Ok(Question { ask: Ask::Space, spaces, reaction, ..Question::NONE })
+    }
+
+    pub fn colony(tiles: Tiles, reaction: Reaction) -> Question {
+        Question { ask: Ask::Colony, spaces: tiles as Spaces, reaction, ..Question::NONE }
     }
 
     /// Everything that can be chosen as a space.
@@ -602,8 +687,10 @@ pub enum Answer {
     /// By the place on the board.
     Milestone(u8),
     Award(u8),
-    /// By the place in `data::STANDARD_PROJECTS`.
+    /// By the place in `Setup::projects`.
     Project(u8, Payment),
+    /// The place in `Fee::ALL` and the number of the colony tile.
+    Trade(u8, u8),
     Sell(CardSet),
     EndTurn,
     // Also `Waiting::FirstAction`
@@ -616,6 +703,10 @@ pub enum Answer {
     Amount(u16),
     Player(u8),
     Pay(Payment),
+    /// A colony tile by its number.
+    Colony(u8),
+    /// Heat, and floaters for heat.
+    Heats([u16; 2]),
     /// By its place in `Question::choices`, with the card, player, space or number that it needs.
     Option(u8, u16),
     /// The same for an option that has to be paid.
@@ -633,7 +724,7 @@ pub struct Reply {
     pub tag: u8,
     pub card: Card,
     pub player: u8,
-    /// Also the space where a tile was placed. 255: none was.
+    /// Also the space where a tile was placed, or the number of a colony tile. 255: none was.
     pub space: u8,
     pub amount: u16,
     pub cards: CardSet,
@@ -721,7 +812,10 @@ impl Act {
                     Priority::AttackOpponent
                 }
             }
-            Act::Draw { .. } | Act::Choose { .. } | Act::DrawMany { .. } | Act::ChooseOne => Priority::DrawCards,
+            Act::Draw { .. } | Act::Choose { .. } | Act::DrawAll { .. } | Act::DrawMany { .. } | Act::ChooseOne => Priority::DrawCards,
+            Act::BuildColony { .. } => Priority::BuildColony,
+            Act::RaiseMarker { .. } => Priority::RaiseMarker,
+            Act::LowerMarker { .. } => Priority::LowerMarker,
             Act::DiscardCards { .. } => Priority::DiscardCards,
             Act::Ask(_)
             | Act::Go(_)
@@ -730,6 +824,9 @@ impl Act {
             | Act::Greenery { .. }
             | Act::Tile { .. }
             | Act::Tiles { .. }
+            | Act::DrawAndDiscard
+            | Act::OwnersBonus { .. }
+            | Act::OwnBonus { .. }
             | Act::AddHere { .. }
             | Act::Fizzled(_) => Priority::Default,
             Act::Phase(_) => Priority::BackOfTheLine,
