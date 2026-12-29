@@ -1,3 +1,6 @@
+import {CardName} from '@/common/cards/CardName';
+import {Tag} from '@/common/cards/Tag';
+import {Resource} from '@/common/Resource';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Space} from '@/server/boards/Space';
@@ -112,5 +115,51 @@ export class AutomaGameHooks {
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
     this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
+  }
+
+  // ---- Cards ----
+
+  /**
+   * Has MarsBot pay 2 M€ for a St. Joseph cathedral on its city, and advance its least advanced track.
+   *
+   * Returns false when `cityOwner` is the human.
+   */
+  public handleStJosephCathedral(cityOwner: IPlayer): boolean {
+    if (!cityOwner.isMarsBot) {
+      return false;
+    }
+    if (this.marsBot.megacredits >= 2) {
+      this.marsBot.loseMc(2);
+      this.marsBot.advanceTrack(this.marsBot.marsBotBoard.getLeastAdvancedTrackIndex());
+      this.game.log('${0} pays 2:r:mc: and advances its least advanced track (${1})', (b) => b.player(this.marsBot.player).cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
+    } else {
+      this.game.log('${0} cannot afford 2:r:mc: (${1})', (b) => b.player(this.marsBot.player).cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
+    }
+    return true;
+  }
+
+  /**
+   * Pays MarsBot 1 M€ instead of the card Sponsored Academies deals an opponent.
+   *
+   * Returns false when `opponent` is the human.
+   */
+  public handleOpponentCardDraw(opponent: IPlayer): boolean {
+    if (!opponent.isMarsBot) {
+      return false;
+    }
+    this.marsBot.gainMc(1);
+    this.game.log('${0} gains 1:r:mc: (${1})', (b) => b.player(this.marsBot.player).cardName(CardName.SPONSORED_ACADEMIES));
+    return true;
+  }
+
+  /**
+   * Cuts `player`'s Galilean Waystation production to count half of MarsBot's Jovian track position, rounded down.
+   *
+   * The card counts the whole position, as it does every opponent's Jovian tags.
+   */
+  public adjustGalileanWaystation(player: IPlayer): void {
+    const position = this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN);
+    const excess = Math.ceil(position / 2);
+    player.production.add(Resource.MEGACREDITS, -excess, {log: true});
   }
 }
