@@ -205,10 +205,9 @@ pub const CARDS: &[Entry] = &[
         PUBLIC_PLANS,
         Code {
             play: Some(|g, p, this| {
-                // The card itself is still in the hand, so the game always asks
                 let mut cards: CardSet = g.cards(Zone::Hand, p).collect();
                 cards.remove(this);
-                Ok(Some(Question::cards(cards, 0, cards.len(), Reaction::Go(Step::new(this, 0)))))
+                Ok((!cards.is_empty()).then(|| Question::cards(cards, 0, cards.len(), Reaction::Go(Step::new(this, 0)))))
             }),
             go: Some(|g, p, _, reply| {
                 g.add_stock(p, MONEY, reply.cards.len() as i16);

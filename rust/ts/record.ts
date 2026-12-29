@@ -431,7 +431,7 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
     const {preludeCardsInHand} = player;
     const isNextPrelude = game.phase === 'preludes' && textOf(input) === 'Select prelude card to play' && cards.map(idOf).join() === preludeCardsInHand.map(idOf).join();
     const kind = input.optional ? 'again' : isNextPrelude ? 'prelude' : !inside && /draft/.test(game.phase) ? 'draft' : !inside && game.phase === 'research' && game.generation > 1 ? 'buy' : 'cards';
-    // Public Plans counts itself, though it has left the hand by then
+    // Cards that can't be chosen don't count
     const max = Math.max(config.min, Math.min(config.max, enabled.length));
     return `${kind}[${config.min},${max}]${sorted(enabled.map(idOf))}`;
   }
