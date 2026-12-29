@@ -3,11 +3,16 @@ import {SpaceType} from '@/common/boards/SpaceType';
 import {Phase} from '@/common/Phase';
 import {BeamFromAThoriumAsteroid} from '@/server/cards/base/BeamFromAThoriumAsteroid';
 import {TileType} from '@/common/TileType';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import {IMarsBot} from '@/server/automa/IMarsBot';
 import {MarsBotScoring} from '@/server/automa/MarsBotScoring';
 import {Banker} from '@/server/awards/Banker';
 import {Thermalist} from '@/server/awards/Thermalist';
 import {Space} from '@/server/boards/Space';
+import {Birds} from '@/server/cards/base/Birds';
+import {DustSeals} from '@/server/cards/base/DustSeals';
+import {Mine} from '@/server/cards/base/Mine';
+import {NuclearZone} from '@/server/cards/base/NuclearZone';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {Terraformer} from '@/server/milestones/Terraformer';
 import {Turmoil} from '@/server/turmoil/Turmoil';
@@ -25,6 +30,7 @@ function setup(fields: Partial<IMarsBot> = {}, awardValues: Record<string, numbe
     megacredits: 0,
     neuralInstanceSpace: undefined,
     awardValue: (award) => awardValues[award.name] ?? 0,
+    difficulty: Difficulty.NORMAL,
     ...fields,
   });
   return {game, human, botPlayer, marsBot};
@@ -134,23 +140,38 @@ describe('MarsBotScoring', () => {
   });
 
   for (const run of [
+    {difficulty: Difficulty.EASY, expected: undefined},
+    {difficulty: Difficulty.NORMAL, expected: undefined},
+    {difficulty: Difficulty.HARD, expected: 2},
+    {difficulty: Difficulty.BRUTAL, expected: 2},
+  ] as const) {
+    it('scores the played cards with a VP icon that is not negative on Hard and Brutal: ' + JSON.stringify(run), () => {
+      // No icon, a negative one, a fixed one and a per-resource one
+      const playedProjectCards = [new Mine(), new NuclearZone(), new DustSeals(), new Birds()];
+      const {marsBot} = setup({difficulty: run.difficulty, playedProjectCards});
+
+      expect(lineVP(marsBot, 'Card VP (hard mode)')).eq(run.expected);
+    });
+  }
+
+  for (const run of [
     {automa: true, expected: {human: ['Turmoil Points', 'Beam From A Thorium Asteroid'], other: ['Turmoil Points', 'M€ to VP']}},
     {automa: false, expected: {human: ['Beam From A Thorium Asteroid', 'Turmoil Points'], other: ['Turmoil Points']}},
   ] as const) {
     it('lists Turmoil points first only in a MarsBot game ' + JSON.stringify(run), () => {
-      const [game, human] = testGame(run.automa ? 1 : 2, {automa: run.automa, expansions: {turmoil: true}});
+      const [game, human] = testGame(run.automa ? 1 : 2, {automa: {enabled: run.automa}, expansions: {turmoil: true}});
       const other = game.playersPlusMarsBot[1];
       human.playedCards.push(new BeamFromAThoriumAsteroid());
       const turmoil = Turmoil.getTurmoil(game);
       turmoil.chairman = human;
       turmoil.parties[0].partyLeader = other;
-      if (game.automaHooks !== undefined) {
-        game.automaHooks.marsBot.megacredits = 100;
+      if (game.marsBot !== undefined) {
+        game.marsBot.megacredits = 100;
       }
       game.phase = Phase.END;
 
       // MarsBot's own list comes from MarsBot, not from its player
-      const otherVP = (game.automaHooks?.marsBot ?? other).getVictoryPoints();
+      const otherVP = (game.marsBot ?? other).getVictoryPoints();
       const names = (vp: VictoryPointsBreakdown) => vp.detailsCards.map((detail) => detail.cardName);
 
       expect(names(human.getVictoryPoints())).deep.eq(run.expected.human);

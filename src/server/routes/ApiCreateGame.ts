@@ -24,6 +24,7 @@ import {isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -86,7 +87,7 @@ function validateCustomLists(config: NewGameConfig): void {
     }
     const required = playerCount * perPlayerCount;
     // Mons Insurance never reaches the deck of a MarsBot game.
-    const dealt = config.automa === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
+    const dealt = config.automa?.enabled === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
     if (list.length > 0 && dealt.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
@@ -105,13 +106,13 @@ function validate(config: NewGameConfig): void {
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
   }
-  if (config.automa === true && config.players.length > 1) {
+  if (config.automa?.enabled === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
-  if (![undefined, 7, 10].includes(config.automaTurmoilTRReduction)) {
+  if (![undefined, 7, 10].includes(config.automa?.turmoilTRReduction)) {
     throw RouteError.badRequest('Turmoil lowers MarsBot\'s TR by 7 or 10');
   }
-  if (![undefined, 0, 1, 2].includes(config.automaTurmoilSetupDelegates)) {
+  if (![undefined, 0, 1, 2].includes(config.automa?.turmoilSetupDelegates)) {
     throw RouteError.badRequest('MarsBot can start with at most 2 delegates in parties');
   }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
@@ -143,9 +144,12 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: config.automa === true,
-    automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
-    automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
+    automa: {
+      enabled: config.automa?.enabled === true,
+      difficulty: Difficulty.NORMAL,
+      turmoilTRReduction: config.automa?.turmoilTRReduction ?? 10,
+      turmoilSetupDelegates: config.automa?.turmoilSetupDelegates ?? 0,
+    },
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
@@ -193,7 +197,7 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const firstPlayerId = players[firstPlayerIdx].id;
   const boardName = config.boards[Math.floor(Math.random() * config.boards.length)];
   const gameOptions = toGameOptions(config, boardName);
-  if (gameOptions.automa) {
+  if (gameOptions.automa.enabled) {
     AutomaGameSetup.sanitizeGameOptions(gameOptions);
   }
 

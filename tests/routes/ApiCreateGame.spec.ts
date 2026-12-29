@@ -397,19 +397,19 @@ describe('ApiCreateGame', () => {
       twoCorpsVariant: true,
       soloTR: true,
     };
-    await postConfig({...config, automa: true});
+    await postConfig({...config, automa: {enabled: true}});
     const plain = await createdGame();
     res = new MockResponse();
-    await postConfig({...config, ...unsupported, automa: true});
+    await postConfig({...config, ...unsupported, automa: {enabled: true}});
     const corrected = await createdGame();
 
-    expect(corrected.automaHooks).is.not.undefined;
+    expect(corrected.marsBot).is.not.undefined;
     expect(corrected.gameOptions).deep.eq(plain.gameOptions);
   });
 
   it('creates a MarsBot game with the Extras cards', async () => {
     const config = newGameConfigForTest();
-    await postConfig({...config, expansions: {...config.expansions, extras: true}, automa: true});
+    await postConfig({...config, expansions: {...config.expansions, extras: true}, automa: {enabled: true}});
 
     const game = await createdGame();
     expect(game.gameOptions.expansions.extras).is.true;
@@ -422,7 +422,7 @@ describe('ApiCreateGame', () => {
     it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
       await postConfig({
         ...newGameConfigForTest(),
-        automa: run.automa,
+        automa: {enabled: run.automa},
         customCorporationsList: [CardName.MONS_INSURANCE],
         startingCorporations: 1,
       });
@@ -432,7 +432,7 @@ describe('ApiCreateGame', () => {
   }
 
   it('rejects MarsBot with more than one player', async () => {
-    await postConfig({...twoPlayerConfig, automa: true});
+    await postConfig({...twoPlayerConfig, automa: {enabled: true}});
 
     expect(res.statusCode).eq(statusCode.badRequest);
     expect(res.content).contains('MarsBot plays against one player only');
@@ -440,12 +440,12 @@ describe('ApiCreateGame', () => {
 
   for (const run of [
     {options: {}, expected: {terraformRating: 10, delegatesInReserve: 7}},
-    {options: {automaTurmoilTRReduction: 7, automaTurmoilSetupDelegates: 2}, expected: {terraformRating: 13, delegatesInReserve: 5}},
+    {options: {turmoilTRReduction: 7, turmoilSetupDelegates: 2}, expected: {terraformRating: 13, delegatesInReserve: 5}},
   ] as const) {
     it('creates a MarsBot game with Turmoil and its options ' + JSON.stringify(run.options), async () => {
       const config = newGameConfigForTest();
 
-      await postConfig({...config, expansions: {...config.expansions, turmoil: true}, automa: true, ...run.options});
+      await postConfig({...config, expansions: {...config.expansions, turmoil: true}, automa: {enabled: true, ...run.options}});
 
       const game = await createdGame();
       const botPlayer = game.marsBotPlayer!;
@@ -455,11 +455,11 @@ describe('ApiCreateGame', () => {
   }
 
   for (const run of [
-    {options: {automaTurmoilTRReduction: 0}, expected: 'Turmoil lowers MarsBot\'s TR by 7 or 10'},
-    {options: {automaTurmoilSetupDelegates: 1000}, expected: 'MarsBot can start with at most 2 delegates in parties'},
+    {options: {turmoilTRReduction: 0}, expected: 'Turmoil lowers MarsBot\'s TR by 7 or 10'},
+    {options: {turmoilSetupDelegates: 1000}, expected: 'MarsBot can start with at most 2 delegates in parties'},
   ] as const) {
     it('rejects the MarsBot options ' + JSON.stringify(run.options), async () => {
-      await postConfig({...newGameConfigForTest(), automa: true, ...run.options});
+      await postConfig({...newGameConfigForTest(), automa: {enabled: true, ...run.options}});
 
       expect(res.statusCode).eq(statusCode.badRequest);
       expect(res.content).contains(run.expected);
@@ -467,10 +467,10 @@ describe('ApiCreateGame', () => {
   }
 
   it('ignores an automa that is not a boolean', async () => {
-    await postConfig({...twoPlayerConfig, automa: 'yes'});
+    await postConfig({...twoPlayerConfig, automa: {enabled: 'yes'}});
 
     const game = await createdGame();
-    expect(game.gameOptions.automa).is.false;
+    expect(game.gameOptions.automa.enabled).is.false;
     expect(game.marsBotPlayer).is.undefined;
   });
 
