@@ -220,6 +220,10 @@ export class BotRunner {
         this.process(player, response, this.thoughts.of(player, input, response, told));
         turn.answered(answer);
         this.answers.taken(way, player, input, took, reason, error);
+        // For the diagnostics of the Android app: how it stopped to think, the games it imagined and the moves it tried
+        if (process.env.LOG_BOT_TIMES === '1') {
+          console.log(`bot: ${told[0]} in ${Math.round(took)} ms`);
+        }
         return true;
       } catch (e) {
         report(way, e);
