@@ -124,12 +124,4 @@ describe('LocalFilesystem in the Android app', () => {
 
     expect(await new LocalFilesystem(folder).getMoveAnalyses(analysis.gameId)).to.deep.eq([analysis]);
   });
-
-  it('does not write a deleted game again', async () => {
-    const [game] = testGame(1);
-    fs.writeFileSync(path.join(folder, `${game.id}.deleted`), '');
-    await db.saveGame(game);
-
-    expect(await db.getGameIds()).to.be.empty;
-  });
 });

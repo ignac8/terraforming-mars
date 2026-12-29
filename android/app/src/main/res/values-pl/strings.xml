@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_starting">Uruchamianie serwera gry…</string>
+    <string name="menu_button">Menu: menu główne, zapisane gry, usuwanie zapisanej gry, panel administratora, diagnostyka</string>
+    <string name="menu_main">Menu główne</string>
+    <string name="menu_saved_games">Zapisane gry</string>
+    <string name="menu_delete_game">Usuń zapisaną grę</string>
+    <string name="delete_game_title">Usunąć tę grę?</string>
+    <string name="delete">Usuń</string>
+    <string name="no_saved_games">Brak zapisanych gier</string>
+    <string name="saved_game">%1$s, pokolenie %2$d, gracze komputerowi: %3$d</string>
+    <string name="saved_game_finished">%1$s, koniec w pokoleniu %2$d, gracze komputerowi: %3$d</string>
+    <string name="menu_admin">Panel administratora</string>
+    <string name="share_diagnostics">Wyślij diagnostykę (logi i zapisane gry)</string>
+    <string name="diagnostics_failed">Nie udało się przygotować diagnostyki: %1$s</string>
+    <string name="server_failed">Serwer gry się nie uruchomił (%1$s).\n\nWyślij poniższą diagnostykę albo uruchom adb logcat -s TMTournament.</string>
+</resources>

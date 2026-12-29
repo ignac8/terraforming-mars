@@ -2,6 +2,8 @@ package it.zerko.terraformingmars;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -29,26 +31,47 @@ import java.util.zip.GZIPInputStream;
  */
 final class SavedGames {
   private static final String DATABASE = "db/files";
-  /** Beside the game's newest save and its history, what else the server keeps about a game. */
+  private static final String PREFERENCES = "saved-games";
+  private static final String TO_DELETE = "toDelete";
+  /** Where the server keeps something about a game beside its newest save and its history. */
   private static final String[] OTHER_FOLDERS = {"completed", "marks", "analysis"};
 
   private static final class Game {
     String id;
     String label;
     long played;
-    final List<File> files = new ArrayList<>();
   }
 
   private SavedGames() {
   }
 
-  /** Asks which game to delete, deletes it and then runs `onDeleted`. */
-  static void chooseAndDelete(Activity activity, Runnable onDeleted) {
+  /**
+   * Asks which game to delete and then runs `restart`. The game is deleted by `deleteChosen` after it: the running
+   * server has its games in memory, and it cannot be restarted inside this process.
+   */
+  static void chooseAndDelete(Activity activity, Runnable restart) {
     new Thread(() -> {
       File database = new File(ProjectInstaller.projectDir(activity), DATABASE);
       List<Game> games = list(activity, database);
-      activity.runOnUiThread(() -> choose(activity, database, games, onDeleted));
+      activity.runOnUiThread(() -> choose(activity, games, restart));
     }, "saved-games").start();
+  }
+
+  /** Deletes the game chosen before the app restarted. Only while no server runs. */
+  static void deleteChosen(Context context) {
+    SharedPreferences preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
+    String id = preferences.getString(TO_DELETE, null);
+    if (id == null) {
+      return;
+    }
+    File database = new File(ProjectInstaller.projectDir(context), DATABASE);
+    for (File file : filesOf(database, id, listOrEmpty(new File(database, "history")))) {
+      if (!file.delete()) {
+        AppLog.w("Cannot delete " + file);
+      }
+    }
+    preferences.edit().remove(TO_DELETE).apply();
+    AppLog.i("Deleted the saved game " + id);
   }
 
   /** The contents of a file of the database, which the server gzips. */
@@ -63,7 +86,7 @@ final class SavedGames {
     return isGzipped ? new GZIPInputStream(in) : in;
   }
 
-  private static void choose(Activity activity, File database, List<Game> games, Runnable onDeleted) {
+  private static void choose(Activity activity, List<Game> games, Runnable restart) {
     if (games.isEmpty()) {
       Toast.makeText(activity, R.string.no_saved_games, Toast.LENGTH_SHORT).show();
       return;
@@ -79,28 +102,32 @@ final class SavedGames {
             .setMessage(games.get(which).label)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.delete, (confirmation, button) -> {
-              delete(database, games.get(which));
-              onDeleted.run();
+              // Written at once: the process ends right after
+              activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putString(TO_DELETE, games.get(which).id).commit();
+              restart.run();
             })
             .show())
         .setNegativeButton(android.R.string.cancel, null)
         .show();
   }
 
-  private static void delete(File database, Game game) {
-    try {
-      // The server may still have the game in memory; this mark keeps it from saving the game again.
-      new File(database, game.id + ".deleted").createNewFile();
-    } catch (IOException e) {
-      AppLog.e("Cannot mark " + game.id + " as deleted", e);
-      return;
-    }
-    for (File file : game.files) {
-      if (!file.delete()) {
-        AppLog.w("Cannot delete " + file);
+  /** The files of one game that are there: its newest save, its history and what else the server keeps about it. */
+  private static List<File> filesOf(File database, String id, File[] history) {
+    List<File> files = new ArrayList<>();
+    for (String folder : OTHER_FOLDERS) {
+      File file = new File(new File(database, folder), id + ".json");
+      if (file.isFile()) {
+        files.add(file);
       }
     }
-    AppLog.i("Deleted the saved game " + game.id);
+    for (File save : history) {
+      if (save.getName().startsWith(id + "-")) {
+        files.add(save);
+      }
+    }
+    // Last: a game whose deletion was interrupted stays in the list
+    files.add(new File(database, id + ".json"));
+    return files;
   }
 
   /** The saved games, the one played last first. */
@@ -115,20 +142,8 @@ final class SavedGames {
       Game game = new Game();
       game.id = name.substring(0, name.length() - ".json".length());
       game.played = newest.lastModified();
-      game.files.add(newest);
-      for (File save : history) {
-        if (save.getName().startsWith(game.id + "-")) {
-          game.files.add(save);
-        }
-      }
-      for (String folder : OTHER_FOLDERS) {
-        File file = new File(new File(database, folder), name);
-        if (file.isFile()) {
-          game.files.add(file);
-        }
-      }
       long bytes = 0;
-      for (File file : game.files) {
+      for (File file : filesOf(database, game.id, history)) {
         bytes += file.length();
       }
       game.label = describe(activity, newest, game.id) + "\n"

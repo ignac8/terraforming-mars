@@ -34,8 +34,8 @@ APK
   the system browser. A game page has no links out of it, so the round
   button in the bottom-right corner opens a menu: the main menu (`/`), the
   saved games (`/games-overview?serverId=offline`, one join link per seat),
-  "Delete a saved game" (`SavedGames.java` removes that game's files and marks
-  it, so that the server cannot write it again),
+  "Delete a saved game" (`SavedGames.java` restarts the app and removes that
+  game's files before the server starts, which has its games in memory),
   the admin panel (`/admin?serverId=offline`, with the stats and metrics
   pages for debugging) and the diagnostics bundle.
 - The WebView never goes to the network. A page draws nothing until its

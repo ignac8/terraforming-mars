@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
       } else if (id == R.id.menu_saved_games) {
         webView.loadUrl(serverUrl(SAVED_GAMES_PATH));
       } else if (id == R.id.menu_delete_game) {
-        SavedGames.chooseAndDelete(this, () -> webView.loadUrl(serverUrl("/")));
+        SavedGames.chooseAndDelete(this, this::restart);
       } else if (id == R.id.menu_admin) {
         webView.loadUrl(serverUrl(ADMIN_PATH));
       } else if (id == R.id.menu_diagnostics) {
@@ -154,6 +154,14 @@ public class MainActivity extends Activity {
       return true;
     });
     menu.show();
+  }
+
+  /** Starts the app afresh, in a new process. */
+  private void restart() {
+    // The last page may be of the game that goes
+    preferences().edit().remove(LAST_PATH).commit();
+    startActivity(Intent.makeRestartActivityTask(getComponentName()));
+    Runtime.getRuntime().exit(0);
   }
 
   private static boolean isLocalServer(Uri uri) {
@@ -167,7 +175,9 @@ public class MainActivity extends Activity {
           port = pickFreePort();
         }
       }
-      NodeRuntime.start(ProjectInstaller.install(this), port, getCacheDir());
+      File project = ProjectInstaller.install(this);
+      SavedGames.deleteChosen(this);
+      NodeRuntime.start(project, port, getCacheDir());
       waitForServer();
       AppLog.i("Server answering on port " + port);
     } catch (IOException | InterruptedException e) {

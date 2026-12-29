@@ -69,10 +69,6 @@ export class LocalFilesystem implements IDatabase {
   }
 
   saveSerializedGame(serializedGame: SerializedGame): void {
-    // The Android app deletes a game's files itself and leaves this mark: a server that still has the game must not bring it back.
-    if (existsSync(this.filename(serializedGame.id).replace(/json$/, 'deleted'))) {
-      return;
-    }
     const text = JSON.stringify(serializedGame, null, 2);
     LocalFilesystem.replaceFile(this.filename(serializedGame.id), text);
     LocalFilesystem.replaceFile(this.historyFilename(serializedGame.id, serializedGame.lastSaveId), text);
