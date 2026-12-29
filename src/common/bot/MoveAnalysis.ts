@@ -26,5 +26,42 @@ export type MoveAnalysisReply =
   | {status: 'busy', reason: string}
   | {status: 'cannot', reason: string | Message};
 
+/** Asks for all moves of the player of this color. */
+export type WholeGameRequest = {whole: true, color: Color};
+
+export type WholeGameSummary = {
+  /** How many moves the player made, and how many of them were looked at. */
+  moves: number,
+  seen: number,
+  /** How many answers have this verdict. A move can have several. */
+  verdicts: Record<MoveAnalysis['verdict'], number>,
+  /** Moves that the computer player can't judge. */
+  unread: number,
+  /** The moves with the clearest leads of another one, the largest first. */
+  differences: ReadonlyArray<Difference>,
+};
+
+export type Difference = {
+  saveId: number,
+  analyses: ReadonlyArray<MoveAnalysis>,
+  /** The place of the clearest one in `analyses`. */
+  clearest: number,
+  /** At how many other moves of the same generation the computer player would have done the same, also clearly better. They aren't listed. */
+  more: number,
+};
+
+export type WholeGameReply =
+  /** `thinking`: with what is known so far. `partial`: the same, but nobody goes on with the other moves. */
+  | {status: 'done' | 'thinking' | 'partial', summary: WholeGameSummary}
+  /** The summary has what is known already. */
+  | {status: 'busy', reason: string, summary: WholeGameSummary}
+  | Extract<MoveAnalysisReply, {status: 'cannot'}>;
+
 /** Whether the moves of a game can be analysed at all, and whose: those of `movers`. `off`: this server doesn't do it. */
 export type MoveAnalysisOffer = {status: 'ready', movers: ReadonlyArray<Color>} | {status: 'cannot', reason: string | Message} | {status: 'off'};
+
+/** What is known about all moves of the player of this color. */
+export type KnownMoves = {color: Color, reply: WholeGameReply};
+
+/** The offer, with what is known already about the moves of `movers`. Players without any known move are left out. */
+export type OpenedAnalysis = MoveAnalysisOffer & {known?: ReadonlyArray<KnownMoves>};

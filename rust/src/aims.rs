@@ -51,6 +51,9 @@ pub(crate) trait Counts {
     fn cards(&self, sort: Sort) -> i16;
     fn rating(&self) -> i16;
     fn production(&self, unit: usize) -> i16;
+    fn stock(&self, unit: usize) -> i16;
+    /// Resources on own cards.
+    fn stored(&self) -> i16;
     /// Own tiles, and which of them are cities and greeneries.
     fn tiles(&self) -> Spaces;
     fn cities(&self) -> Spaces;
@@ -138,15 +141,15 @@ pub(crate) trait Counts {
             Award::Landlord => count(self.tiles()) + self.off_mars(),
             Award::Scientist => self.tag(tag::SCIENCE),
             Award::Banker => self.production(MONEY),
-            Award::Thermalist => me.stock[HEAT] + coming(HEAT) + if last() { 0 } else { me.stock[ENERGY] },
-            Award::Miner => me.stock[STEEL] + coming(STEEL) + me.stock[TITANIUM] + coming(TITANIUM),
+            Award::Thermalist => self.stock(HEAT) + coming(HEAT) + if last() { 0 } else { self.stock(ENERGY) },
+            Award::Miner => self.stock(STEEL) + coming(STEEL) + self.stock(TITANIUM) + coming(TITANIUM),
             Award::Cultivator => count(self.greeneries()),
             Award::Magnate => self.cards(Sort::Automated),
             Award::SpaceBaron => self.tag(tag::SPACE),
-            Award::Excentric => g.with_resources(p).map(|(_, stored)| stored).sum(),
+            Award::Excentric => self.stored(),
             Award::Contractor => self.tag(tag::BUILDING),
             Award::Celebrity => self.cards(Sort::Dear),
-            Award::Industrialist => me.stock[STEEL] + coming(STEEL) + if last() { me.stock[ENERGY] } else { self.production(ENERGY) },
+            Award::Industrialist => self.stock(STEEL) + coming(STEEL) + if last() { self.stock(ENERGY) } else { self.production(ENERGY) },
             Award::DesertSettler => count(self.tiles() & g.board().south),
             Award::EstateDealer => count(self.tiles() & around(g.board(), g.oceans)),
             Award::Benefactor => self.rating(),
@@ -214,6 +217,12 @@ impl Counts for Now<'_> {
     }
     fn production(&self, unit: usize) -> i16 {
         self.g.players[self.p].production[unit]
+    }
+    fn stock(&self, unit: usize) -> i16 {
+        self.g.players[self.p].stock[unit]
+    }
+    fn stored(&self) -> i16 {
+        self.g.all_stored(self.p)
     }
     fn tiles(&self) -> Spaces {
         self.g.owned[self.p] & self.g.tiles
@@ -302,6 +311,11 @@ impl Game {
     /// Cards of the player that can have resources, with what is on them.
     fn with_resources(&self, p: P) -> impl Iterator<Item = (Store, i16)> + '_ {
         self.listening(p, &listeners().store).filter_map(move |card| Some((self.def(card).store?, self.stored(p, card) as i16)))
+    }
+
+    /// All resources on cards.
+    pub(crate) fn all_stored(&self, p: P) -> i16 {
+        self.with_resources(p).map(|(_, stored)| stored).sum()
     }
 
     /// Animals and microbes on cards.

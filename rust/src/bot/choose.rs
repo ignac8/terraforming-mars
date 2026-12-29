@@ -62,6 +62,8 @@ pub struct Bot<'a> {
     last: [Card; PLAYERS],
     powers: Rc<Powers>,
     before: Option<Rc<Before>>,
+    /// In play-outs the seat that thinks. The others hit who makes most, as they always did.
+    pub thinks: Option<P>,
     /// Notes for the next question: of each seat in a draft, the same without its hand, and one for all other questions.
     own: [Option<Box<Notes>>; PLAYERS],
     blind: [Option<Box<Notes>>; PLAYERS],
@@ -109,9 +111,27 @@ pub(super) fn price_of(payment: &Payment, p: &Prices) -> f64 {
         + if HAS_EXPANSIONS { (payment[source::MICROBES] + payment[source::SCIENCE]) as f64 * p.stock[MONEY] } else { 0.0 }
 }
 
-/// How much it helps to hurt this opponent: the one in front more.
-pub(super) fn rival(player: &Player) -> f64 {
-    (player.rating + player.production[MONEY]) as f64 + 2.0 * player.production[TITANIUM] as f64 + 1.5 * player.production[PLANTS] as f64
+/// What a payment costs with what it does for awards.
+pub(super) fn full_price(view: &View, payment: &Payment) -> f64 {
+    let price = price_of(payment, view.now());
+    if view.w.stock_goal == 0.0 || payment[source::STEEL] + payment[source::TITANIUM] + payment[source::HEAT] == 0 {
+        return price;
+    }
+    let change = [0, -(payment[source::STEEL] as i16), -(payment[source::TITANIUM] as i16), 0, 0, -(payment[source::HEAT] as i16)];
+    price - view.w.stock_goal * view.goals().stock(view, change)
+}
+
+/// How much it helps to hurt this opponent: the one in front more, see `Weights::lead`.
+pub(super) fn rival(view: &View, other: P) -> f64 {
+    let player = &view.g.players[other];
+    let income = (player.rating + player.production[MONEY]) as f64 + 2.0 * player.production[TITANIUM] as f64 + 1.5 * player.production[PLANTS] as f64;
+    if view.lead == 0.0 { income } else { view.g.points(other) as f64 + view.remaining * income / view.lead }
+}
+
+/// What that adds to the worth of an attack.
+pub(super) fn in_front(view: &View, other: P) -> f64 {
+    let more = if view.lead == 0.0 { 1.0 } else { 1.0 + view.w.lead_more };
+    0.01 * more * rival(view, other)
 }
 
 /// The metal (steel, titanium) that the player needs for the lead in a funded award, in what is probably the last generation.
@@ -251,14 +271,25 @@ impl<'a> Bot<'a> {
     }
 
     fn with_powers(mind: &'a Mind, seats: u8, powers: Rc<Powers>) -> Bot<'a> {
-        Bot { mind, seats, last: [Card::NONE; PLAYERS], powers, before: None, own: Default::default(), blind: Default::default(), spare: None, ideas: None }
+        Bot {
+            mind,
+            seats,
+            last: [Card::NONE; PLAYERS],
+            powers,
+            before: None,
+            thinks: None,
+            own: Default::default(),
+            blind: Default::default(),
+            spare: None,
+            ideas: None,
+        }
     }
 
     /// The same bot for a copy of the game. It knows which cards were used last, but starts without
     /// notes: they are about another table.
     pub fn for_a_copy(&self) -> Bot<'a> {
         let bot = Bot::with_powers(self.mind, self.seats, self.powers.clone());
-        Bot { last: self.last, before: self.before.clone(), ..bot }
+        Bot { last: self.last, thinks: self.thinks, before: self.before.clone(), ..bot }
     }
 
     /// Tells which card a player really used, if the answer wasn't this bot's. `Card::NONE`: a standard project.
@@ -284,7 +315,10 @@ impl<'a> Bot<'a> {
         } else {
             notes.start(g, p, false)
         }
-        let view = View::with(g, p, self.mind, &powers, notes);
+        let mut view = View::with(g, p, self.mind, &powers, notes);
+        if self.thinks.is_some_and(|thinks| thinks != p) {
+            view.lead = 0.0;
+        }
         let answer = self.answer_with(&view);
         *(if drafting { &mut self.own[p] } else { &mut self.spare }) = Some(view.notes);
         answer
@@ -322,6 +356,12 @@ impl<'a> Bot<'a> {
             }
             Waiting::Question(place) => self.question(view, &g.questions[place as usize]),
         }
+    }
+
+    /// What it would be worth to the player to have each of these cards.
+    pub fn worths(&self, g: &Game, p: P, cards: &CardSet) -> Vec<(Card, f64)> {
+        let view = View::new(g, p, self.mind, &self.powers);
+        cards.iter().map(|card| (card, view.potential(card))).collect()
     }
 
     /// What the card of this answer is worth to the player, in M€: its price and `View::parts_of_gain`. Only for a card to play and a card picked
@@ -403,7 +443,14 @@ impl<'a> Bot<'a> {
         }
         let before = self.before(view.g);
         let (corporation, _) = self.best_corporation(view, &before).ok_or(NoAnswer::Nothing)?;
-        let found = with(view, &before, corporation, |worth_of| self.best(&cards, 1, |card| or_closest(view, card, worth_of(card))));
+        let deny = view.w.first_deny;
+        // Nobody has chosen a corporation yet, so it is what the cards would bring without one
+        let handover = (deny != 0.0 && cards.len() > 1).then(|| Handover::new(view, &cards, &mut self.blind));
+        let given = |card: Card| match (&handover, cards.iter().position(|&other| other == card)) {
+            (Some(handover), Some(place)) => deny * handover.given(view, place),
+            _ => 0.0,
+        };
+        let found = with(view, &before, corporation, |worth_of| self.best(&cards, 1, |card| or_closest(view, card, worth_of(card)) - given(card)));
         Ok(Answer::Cards(set(&found)))
     }
 
@@ -445,7 +492,10 @@ impl<'a> Bot<'a> {
         }
         if menu.heat {
             let bill = if me.heat_is_money { 8.0 * money } else { 0.0 };
-            let worth = view.raise(now, Parameter::Temperature, 1.0);
+            let mut worth = view.raise(now, Parameter::Temperature, 1.0);
+            if w.stock_goal > 0.0 {
+                worth += w.stock_goal * view.goals().stock(view, [0, 0, 0, 0, 0, -8]);
+            }
             let wanted = worth > bill + 1.0;
             let score = if !wanted {
                 worth - bill
@@ -464,7 +514,11 @@ impl<'a> Bot<'a> {
             if worth > 0.05 {
                 let spend = g.def(card).action.and_then(|action| action.spend).map_or(0, |spend| spend.units[MONEY]) as f64;
                 // Free ones first. One that costs money competes with cards.
-                let score = if spend > 4.0 { rate(view, worth + spend * money, 0.42 * worth, spend * money) } else { 50.0 + worth };
+                let is_unmi = matches!(card, UNITED_NATIONS_MARS_INITIATIVE | UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT);
+                let competes = if w.rate_cheap > 0.0 { spend > 0.0 || is_unmi } else { spend > 4.0 };
+                // The worth of UNMI's action already has its price taken off
+                let spend = if spend == 0.0 && competes { 3.0 } else { spend };
+                let score = if competes { rate(view, worth + spend * money, 0.42 * worth, spend * money) } else { 50.0 + worth };
                 self.idea(Answer::Action(card), card, score, score > w.pass_at);
                 best.offer(score, Answer::Action(card), card);
             } else {
@@ -474,7 +528,7 @@ impl<'a> Bot<'a> {
         let can_play = |card| menu.cards.has(card) && g.is_payable(p, card, view.discounts()) && !colonies::builds_fourth(view, card);
         for &card in view.hand().iter().filter(|&&card| can_play(card)) {
             let payment = pay_for_card(view, card);
-            let bill = price_of(&payment, now) + 0.0;
+            let bill = full_price(view, &payment) + 0.0;
             let worth = view.gain(card, 0.0);
             if worth > bill {
                 let later = view.gain(card, 1.0);
@@ -493,7 +547,7 @@ impl<'a> Bot<'a> {
         for i in bits(menu.projects) {
             let (project, printed) = g.setup.projects()[i as usize];
             let payment = pay_for(view, &g.project_budget(p, project, printed));
-            let bill = price_of(&payment, now) + w.project_shy;
+            let bill = full_price(view, &payment) + w.project_shy;
             let bonus = if g.has(p, STANDARD_TECHNOLOGY) { 3.0 } else { 0.0 } + if printed >= 20 && view.has_played(p, CREDICOR) { 4.0 } else { 0.0 };
             let worth = project_worth(view, project, now, 0.0) + bonus;
             if worth > bill {
@@ -613,7 +667,7 @@ impl<'a> Bot<'a> {
             Ask::Colony => Answer::Colony(view.best_tile(q).ok_or(NoAnswer::Nothing)?),
             Ask::Player => {
                 let others = bits(q.players).map(|other| other as P).filter(|&other| other != view.p);
-                let ahead = others.reduce(|a, b| if rival(&view.g.players[b]) > rival(&view.g.players[a]) { b } else { a });
+                let ahead = others.reduce(|a, b| if rival(view, b) > rival(view, a) { b } else { a });
                 Answer::Player(ahead.or(bits(q.players).next().map(|p| p as P)).ok_or(NoAnswer::Nothing)? as u8)
             }
             Ask::Amount => {
@@ -719,7 +773,9 @@ impl<'a> Bot<'a> {
                 let spends_here = branch.spend.is_some_and(|spend| spend.here > 0);
                 // A resource on the card that isn't spent now is worth a little less than its share, as the end may come before it is
                 let worth = view.effects(last, branch, p, if spends_here { Only::Gains } else { Only::All });
-                return Some(if spends_here && worth > 0.0 { worth + 1.0 } else { worth });
+                let lost =
+                    branch.spend.filter(|_| view.w.stored_goal > 0.0).map_or(0.0, |spend| view.w.stored_goal * view.goals().stored(view, -(spend.here as f64)));
+                return Some(lost + if spends_here && worth > 0.0 { worth + 1.0 } else { worth });
             }
         }
         None
@@ -731,7 +787,10 @@ impl<'a> Bot<'a> {
         let tag = choice.tag;
         // Plants that a player loses
         let plants = |victim: P, most: i16| {
-            let front = if victim == view.p { 0.0 } else { 0.01 * rival(&g.players[victim]) };
+            if victim == view.p && view.w.spare_own > 0.0 {
+                return -(g.players[victim].stock[PLANTS].min(most) as f64) * p.stock[PLANTS];
+            }
+            let front = if victim == view.p { 0.0 } else { in_front(view, victim) };
             g.players[victim].stock[PLANTS].min(most) as f64 * view.hurt * p.stock[PLANTS] + front
         };
         // Resources for the best of these cards
@@ -770,7 +829,10 @@ impl<'a> Bot<'a> {
                 (VIRUS, _) if tag as usize >= 6 * PLAYERS => (0.0, 0),
                 (VIRUS, _) => {
                     let victim = tag as usize % PLAYERS;
-                    let front = if victim == view.p { 0.0 } else { 0.01 * rival(&g.players[victim]) };
+                    if victim == view.p && view.w.spare_own > 0.0 {
+                        return Ok((-((tag as usize / PLAYERS) as f64) * p.stock[PLANTS], 0));
+                    }
+                    let front = if victim == view.p { 0.0 } else { in_front(view, victim) };
                     ((tag as usize / PLAYERS) as f64 * view.hurt * p.stock[PLANTS] + front, 0)
                 }
                 // The tags of the options are those of the cards in src/cards
@@ -794,12 +856,12 @@ impl<'a> Bot<'a> {
                 }
                 (FLOODING, Pick::Player) => {
                     let others = bits(q.players).map(|other| other as P);
-                    let ahead = others.reduce(|a, b| if rival(&g.players[b]) > rival(&g.players[a]) { b } else { a });
+                    let ahead = others.reduce(|a, b| if rival(view, b) > rival(view, a) { b } else { a });
                     (1.0, ahead.ok_or(NoAnswer::Nothing)? as u16)
                 }
                 (HIRED_RAIDERS | SABOTAGE, _) if (tag as usize) < UNITS * PLAYERS => {
                     let (victim, unit) = (&g.players[tag as usize / UNITS], tag as usize % UNITS);
-                    let front = 0.01 * rival(victim);
+                    let front = in_front(view, tag as usize / UNITS);
                     let had = |most: i16| victim.stock[unit].min(most) as f64;
                     let worth = match (step.card, unit) {
                         (HIRED_RAIDERS, STEEL) => had(2) * (p.stock[STEEL] + view.hurt * p.stock[STEEL]),
@@ -809,7 +871,7 @@ impl<'a> Bot<'a> {
                     (worth + front, 0)
                 }
                 (MARS_UNIVERSITY | FLOODING | HIRED_RAIDERS | SABOTAGE, _) => (0.0, 0),
-                (SPECIAL_PERMIT, _) => (4.0 * p.stock[PLANTS] * (1.0 + view.hurt) + 0.01 * rival(&g.players[tag as usize]), 0),
+                (SPECIAL_PERMIT, _) => (4.0 * p.stock[PLANTS] * (1.0 + view.hurt) + in_front(view, tag as usize), 0),
                 (RECRUITMENT, _) => (g.turmoil().map_or(0.0, |government| view.party(government, Party::ALL[tag as usize])), 0),
                 (card, _) => option_of_prelude(view, q, choice)
                     .or_else(|| promo::option(view, q, step, choice))
@@ -858,7 +920,7 @@ impl<'a> Bot<'a> {
             let each = view.resource_worth(card, p);
             match g.seats().find(|&owner| g.has(owner, card)) {
                 Some(owner) if owner == view.p => -each - 0.5,
-                Some(owner) => 0.3 * each + 0.01 * rival(&g.players[owner]) + 0.2,
+                Some(owner) => 0.3 * view.plain_resource_worth(card, p) + in_front(view, owner) + 0.2,
                 None => 0.3 * each + 0.01 * 0.0 + 0.2,
             }
         })
@@ -1033,13 +1095,14 @@ fn with<T>(view: &View, before: &Before, corporation: Card, then: impl FnOnce(&d
 const PROJECT_CARD: Card = Card(u16::MAX - 1);
 
 pub(super) fn project_worth(view: &View, project: Project, p: &Prices, delay: f64) -> f64 {
+    let goal = |unit: usize| if view.w.project_goals > 0.0 { view.w.project_goals * view.goals().production(view, unit, 1.0) } else { 0.0 };
     match project {
-        Project::PowerPlant => p.production[ENERGY] + view.gained_too(p, ENERGY, 1.0) + view.missing_energy(1.0) + view.hungry_worth(p, 1.0),
+        Project::PowerPlant => p.production[ENERGY] + view.gained_too(p, ENERGY, 1.0) + view.missing_energy(1.0) + view.hungry_worth(p, 1.0) + goal(ENERGY),
         Project::Asteroid => view.raise(p, Parameter::Temperature, 1.0),
         Project::Aquifer => view.oceans(p, 1.0),
         Project::Colony => view.best_tile_to_build(view.g.tiles_to_build(view.p, false, &Budget::default()) as Spaces).map_or(0.0, |(_, worth)| worth),
         Project::Greenery => view.greenery(delay),
-        Project::City => view.city() + p.production[MONEY] + view.gained_too(p, MONEY, 1.0),
+        Project::City => view.city() + p.production[MONEY] + view.gained_too(p, MONEY, 1.0) + goal(MONEY),
         Project::AirScrapping => view.raise(p, Parameter::Venus, 1.0),
     }
 }

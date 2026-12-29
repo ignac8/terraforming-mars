@@ -23,6 +23,9 @@ const PRODUCTION: u32 = 21;
 pub const CHEAP: Touch = 1 << 27;
 pub const UNTAGGED: Touch = 1 << 28;
 pub const POINTED: Touch = 1 << 29;
+/// Resources on cards, and what lies in stock.
+pub const STORED: Touch = 1 << 30;
+pub const STOCK: Touch = 1 << 31;
 
 pub const LIFE: Touch = tags(&[tag::PLANT, tag::MICROBE, tag::ANIMAL]);
 
@@ -130,9 +133,9 @@ pub fn of_award(award: Award) -> Touch {
         Award::Magnate => AUTOMATED,
         Award::Celebrity => DEAR,
         Award::Banker => production(MONEY),
-        Award::Thermalist => production(HEAT),
-        Award::Miner => production(STEEL) | production(TITANIUM),
-        Award::Industrialist => production(STEEL) | production(ENERGY),
+        Award::Thermalist => production(HEAT) | STOCK,
+        Award::Miner => production(STEEL) | production(TITANIUM) | STOCK,
+        Award::Industrialist => production(STEEL) | production(ENERGY) | STOCK,
         Award::Benefactor => RATING,
         Award::Investor => tags(&[tag::EARTH]),
         Award::Physicist => tags(&[tag::SCIENCE, tag::SPACE]),
@@ -149,7 +152,8 @@ pub fn of_award(award: Award) -> Touch {
         Award::Administrator => UNTAGGED,
         Award::Forecaster => DEMANDING,
         Award::Promoter => EVENT,
-        // Resources on cards, cards in the hand and delegates
-        Award::Excentric | Award::AZoologist | Award::Collector | Award::Visionary | Award::Politician => 0,
+        Award::Excentric => STORED,
+        // Kinds of resources, cards in the hand and delegates
+        Award::AZoologist | Award::Collector | Award::Visionary | Award::Politician => 0,
     }
 }

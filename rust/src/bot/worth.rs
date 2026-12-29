@@ -253,8 +253,21 @@ impl View<'_> {
         now + more * c.each as f64 / c.per as f64
     }
 
-    /// Points per resource on the card and what else a resource there buys.
+    /// The most plants that one of the others has who can lose them.
+    fn plants_to_take(&self) -> i16 {
+        let g = self.g;
+        let open = |&other: &P| self.w.see_shield == 0.0 || !g.is_protected(other, PLANTS);
+        g.others(self.p).filter(open).map(|other| g.players[other].stock[PLANTS]).max().unwrap_or(0).max(0)
+    }
+
+    /// What a resource on an own card is worth: `plain_resource_worth`, and what it does for awards.
     pub fn resource_worth(&self, card: Card, p: &Prices) -> f64 {
+        let value = self.plain_resource_worth(card, p);
+        if self.w.stored_goal > 0.0 { value + self.w.stored_goal * self.goals().stored(self, 1.0) } else { value }
+    }
+
+    /// Points per resource on the card and what else a resource there buys.
+    pub fn plain_resource_worth(&self, card: Card, p: &Prices) -> f64 {
         let def = self.g.def(card);
         let mut value: f64 = 0.0;
         if let Some(points) = counted(def)
@@ -384,6 +397,16 @@ impl View<'_> {
         if count > 0.0 && self.g.has_manutech(self.p) { count * p.stock[unit] } else { 0.0 }
     }
 
+    /// What it does for awards if so much of this comes or goes now.
+    fn stock_goal(&self, p: &Prices, unit: usize, count: f64) -> f64 {
+        if self.w.stock_goal == 0.0 || !p.now || matches!(unit, MONEY | PLANTS) {
+            return 0.0;
+        }
+        let mut change = [0; 6];
+        change[unit] = count as i16;
+        self.w.stock_goal * self.goals().stock(self, change)
+    }
+
     /// What declared effects are worth.
     pub fn effects(&self, card: Card, b: &Behavior, p: &Prices, only: Only) -> f64 {
         let (w, me) = (self.w, self.me());
@@ -399,6 +422,7 @@ impl View<'_> {
                     if spend.units[unit] > 0 {
                         let metal = unit == MONEY && (spend.titanium_too && me.stock[TITANIUM] > 0 || spend.steel_too && me.stock[STEEL] > 0);
                         value -= spend.units[unit] as f64 * p.stock[unit] * if metal { 0.9 } else { 1.0 };
+                        value += self.stock_goal(p, unit, -(spend.units[unit] as f64));
                     }
                 }
             }
@@ -424,7 +448,9 @@ impl View<'_> {
         }
         if let Some(stock) = &b.stock {
             for (unit, count) in stock.some() {
-                value += self.count_of(card, count, p) * p.stock[unit] * if unit == MONEY { w.cash } else { w.goods };
+                let count = self.count_of(card, count, p);
+                value += count * p.stock[unit] * if unit == MONEY { w.cash } else { w.goods };
+                value += self.stock_goal(p, unit, round(count));
             }
         }
         if let Some(count) = &b.add_here {
@@ -446,7 +472,7 @@ impl View<'_> {
             value += count * p.production[unit] * if hit { self.hurt } else { -0.5 };
         }
         if b.remove_plants > 0 {
-            let most = self.others().map(|other| other.stock[PLANTS]).max().unwrap_or(0).max(0) as f64;
+            let most = self.plants_to_take() as f64;
             value += (b.remove_plants as f64).min(most.max(if p.now { 0.0 } else { 2.0 })) * p.stock[PLANTS] * self.hurt;
         }
         if let Some(tr) = &b.tr {
@@ -520,6 +546,10 @@ impl View<'_> {
                 from < there && from + steps >= there
             });
             value += given.fold(0.0, |sum, (_, bonus)| sum + worth_on_track(p, *bonus));
+            // Those of Venus bring no end closer
+            if what != Parameter::Venus {
+                value += self.sooner(p, steps);
+            }
         }
         value
     }
@@ -527,7 +557,8 @@ impl View<'_> {
     pub fn oceans(&self, p: &Prices, wanted: f64) -> f64 {
         let count = if p.now { wanted.min(self.left[2]) } else { still_open(wanted, self.left_later(Parameter::Oceans, self.remaining - p.n)) };
         let algae = if self.g.has(self.p, ARCTIC_ALGAE) { 2.0 * p.stock[PLANTS] } else { 0.0 };
-        count * (p.tr + self.w.ocean_spot + algae) + self.goals().rating(self, round(count))
+        let sooner = if p.now { self.sooner(p, count) } else { 0.0 };
+        count * (p.tr + self.w.ocean_spot + algae) + self.goals().rating(self, round(count)) + sooner
     }
 
     /// One use of a card's action, 0 if it isn't worth doing.
@@ -659,7 +690,7 @@ impl View<'_> {
         let mut each = self.plants_lost((1.5 + self.me().production[PLANTS] as f64).min(7.0)) * p.stock[PLANTS];
         for (card, store) in [(PREDATORS, Store::Animal), (ANTS, Store::Microbe)] {
             let holders = self.table().iter().filter(|&&own| g.def(own).store == Some(store));
-            let own = holders.map(|&own| self.resource_worth(own, p)).fold(0.0, f64::max);
+            let own = holders.map(|&own| self.plain_resource_worth(own, p)).fold(0.0, f64::max);
             let in_play = g.others(self.p).any(|other| g.has(other, card));
             each += own * if in_play { 0.6 } else { self.threat(card) * 0.3 * p.n };
         }
@@ -704,7 +735,9 @@ impl View<'_> {
                 (3.0 * stock[PLANTS]).max(microbes).max(2.0 * self.best_holder(card, Some(Store::Animal), 0, p))
             }
             LARGE_CONVOY => (5.0 * stock[PLANTS]).max(4.0 * self.best_holder(card, Some(Store::Animal), 0, p)),
-            LOCAL_HEAT_TRAPPING => (4.0 * stock[PLANTS]).max(2.0 * self.best_holder(card, Some(Store::Animal), 0, p)) - 5.0 * stock[HEAT],
+            LOCAL_HEAT_TRAPPING => {
+                (4.0 * stock[PLANTS]).max(2.0 * self.best_holder(card, Some(Store::Animal), 0, p)) - 5.0 * stock[HEAT] + self.stock_goal(p, HEAT, -5.0)
+            }
             INSULATION => own_production(HEAT) * (production[MONEY] - production[HEAT]).max(0.0),
             MINING_RIGHTS => production[STEEL] + 0.4 * (production[TITANIUM] - production[STEEL]) + 2.0 + w.own_tile,
             MINING_AREA => production[STEEL] + 0.3 * (production[TITANIUM] - production[STEEL]) + 2.0 + w.own_tile,
@@ -726,7 +759,7 @@ impl View<'_> {
             HACKERS => self.drain(p, MONEY, 2.0, false),
             HIRED_RAIDERS => 3.0 * stock[MONEY] * (w.cash + self.hurt) + if self.others().any(|other| other.stock[STEEL] > 1) { 0.5 } else { 0.0 },
             SABOTAGE => 7.0 * self.hurt * stock[MONEY],
-            VIRUS => self.hurt * self.others().map(|other| other.stock[PLANTS].min(5)).max().unwrap_or(0).max(0) as f64 * stock[PLANTS],
+            VIRUS => self.hurt * self.plants_to_take().min(5) as f64 * stock[PLANTS],
             INDENTURED_WORKERS => {
                 if p.now && !self.hand().iter().any(|&card| g.def(card).cost >= 8) {
                     0.0
@@ -1023,16 +1056,26 @@ impl View<'_> {
             Needs::Level(what) => Some(((wanted - g.level(what) as f64) / Parameter::STEP[what as usize] as f64, self.left[what as usize])),
             _ => None,
         };
+        let easier = match need.kind {
+            Needs::Level(what) if w.see_easier > 0.0 => g.always_easier(self.p, what) as f64,
+            _ => 0.0,
+        };
         if need.max {
             // Close to the limit others may end it before there is money for the card
-            let steps = steps.map_or(9.0, |(steps, _)| steps);
+            let steps = steps.map_or(9.0, |(steps, _)| steps + easier);
             return if met { (0.0, 1.0 - w.closing / (steps.max(0.0) + 1.0)) } else { (f64::INFINITY, 0.0) };
         }
         if met {
             return (0.0, 1.0);
         }
         if let Some((steps, left)) = steps {
-            let nearer = if g.has(self.p, INVENTRIX_TOURNAMENT) { 2.0 } else { 0.0 };
+            let nearer = if w.see_easier > 0.0 {
+                easier
+            } else if g.has(self.p, INVENTRIX_TOURNAMENT) {
+                2.0
+            } else {
+                0.0
+            };
             // A tenth of the steps takes a third of the time that is left, a half two thirds, nearly all of them 0.9
             return (0.91 * time * ((steps - nearer).max(0.0) / left.max(1.0)).min(1.0).sqrt(), 1.0);
         }

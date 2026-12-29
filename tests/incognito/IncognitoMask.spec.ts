@@ -193,11 +193,13 @@ describe('IncognitoMask', () => {
 
     const masked = maskModel({
       passedPlayers: [other.color, player.color],
+      waitingFor: {players: [other.color, player.color], initial: other.color},
       thisPlayer: {color: player.color, name: player.name},
     }, mask);
 
     expect(masked).deep.eq({
       passedPlayers: [fake, player.color],
+      waitingFor: {players: [fake, player.color], initial: fake},
       thisPlayer: {color: player.color, name: player.name},
     });
   });

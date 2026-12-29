@@ -28,7 +28,7 @@ export class BotThoughts {
    *
    * It goes up by 1 whenever new learned numbers, formulas or settings of `Thinking` make the bot play in another way. Other cards and rules don't count.
    */
-  public static readonly BOT = 2;
+  public static readonly BOT = 3;
 
   private hasFailed = false;
 

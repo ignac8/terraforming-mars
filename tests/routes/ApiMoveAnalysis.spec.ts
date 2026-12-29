@@ -54,7 +54,14 @@ describe('ApiMoveAnalysis', () => {
 
   it('offers the moves of people in a finished game', async () => {
     const offer = JSON.parse((await request(game.spectatorId)).content);
-    expect(offer).deep.eq({status: 'ready', movers: game.players.map(({color}) => color)});
+    expect(offer).deep.eq({status: 'ready', movers: game.players.map(({color}) => color), known: []});
+  });
+
+  it('tells about a whole game', async () => {
+    // Its saves have no answers of anybody
+    expect(JSON.parse((await request(player.id, JSON.stringify({whole: true, color: player.color}))).content)).deep.eq({
+      status: 'done', summary: {moves: 0, seen: 0, verdicts: {same: 0, equal: 0, better: 0}, unread: 0, differences: []},
+    });
   });
 
   it('can be turned off for the whole server', async () => {
@@ -69,6 +76,7 @@ describe('ApiMoveAnalysis', () => {
       const id = {player: player.id, spectator: game.spectatorId, judge: game.judgeId}[who];
       expect(JSON.parse((await request(id)).content)).deep.eq(NOT_ENDED);
       expect(JSON.parse((await request(id, JSON.stringify({saveId: 0, color: player.color}))).content)).deep.eq(NOT_ENDED);
+      expect(JSON.parse((await request(id, JSON.stringify({whole: true, color: player.color}))).content)).deep.eq(NOT_ENDED);
     });
   }
 

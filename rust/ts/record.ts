@@ -2,7 +2,8 @@
 //   record.ts '{"first": 0, "last": 100, "bots": 0.5}'
 // `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
-// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€. On Amazonis
+// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€. "full": and all
+// oceans are placed, so that the one on Hellas is paid for nothing. On Amazonis
 // Planitia it leaves those that give any resource, for a mine and the tiles after it.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
@@ -95,7 +96,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, turmoil?: number, without?: string, government?: number, venus?: number, promo?: number, colonies?: boolean, corporations?: string, keep?: string, pairs?: boolean, generations?: number, big?: boolean, both?: boolean, work?: number, short?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean | 'full', seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, turmoil?: number, without?: string, government?: number, venus?: number, promo?: number, colonies?: boolean, corporations?: string, keep?: string, pairs?: boolean, generations?: number, big?: boolean, both?: boolean, work?: number, short?: boolean};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -1004,13 +1005,14 @@ class Tweaker {
         const cities = name === 'Urbanized Area' || name === 'Industrial Center';
         // Sometimes all oceans are placed and nothing is free
         const full = name === 'Artificial Lake' && dice.chance(0.5);
+        const isMaxed = settings.edge === 'full';
         const set = (space: any, tile: TileType, p: number) => {
           space.tile = {tileType: tile};
           space.player = tile === TileType.OCEAN ? undefined : game.players[p];
           write(`t tile ${p} ${tile} ${spaceAt(space)}`);
         };
         for (const space of game.board.spaces as ReadonlyArray<any>) {
-          if (full && space.spaceType === 'ocean' && space.tile === undefined && game.canAddOcean()) {
+          if ((full || isMaxed) && space.spaceType === 'ocean' && space.tile === undefined && game.canAddOcean()) {
             set(space, TileType.OCEAN, turn);
           }
           if (space.spaceType === 'land' && space.tile === undefined && space.player === undefined && (space !== spot || full)) {

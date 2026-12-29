@@ -15,7 +15,7 @@ pub(super) fn option(view: &View, q: &Question, step: Step, choice: &Choice) -> 
         (ATMOSCOOP, _) => (view.raise(p, Parameter::ALL[choice.tag as usize], 2.0), 0),
         (COMET_FOR_VENUS, Pick::Player) => {
             let others = bits(q.players as Spaces).map(|other| other as P);
-            let victim = others.reduce(|a, b| if rival(&g.players[b]) > rival(&g.players[a]) { b } else { a })?;
+            let victim = others.reduce(|a, b| if rival(view, b) > rival(view, a) { b } else { a })?;
             (g.players[victim].stock[MONEY].min(4) as f64 * view.hurt * price + 0.01, victim as u16)
         }
         (COMET_FOR_VENUS, _) => (0.0, 0),

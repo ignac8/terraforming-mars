@@ -3,7 +3,7 @@
 //! Only a start, so that it can play such games at all: nothing here is learned, neither numbers for single preludes nor which ones go well
 //! together or with the corporation. Effects that are code count for nothing in `View::gain`.
 
-use super::choose::{Bot, best_of, pay_for, pay_for_card, price_of, project_worth, set};
+use super::choose::{Bot, best_of, full_price, pay_for, pay_for_card, project_worth, set};
 use super::view::{TileKind, View};
 use crate::answer::Menu;
 use crate::data::card::*;
@@ -65,7 +65,7 @@ impl Bot<'_> {
         let found = bits(projects as Spaces).map(|i| {
             let (project, printed) = view.g.setup.projects()[i as usize];
             let payment = pay_for(view, &view.g.project_budget(view.p, project, printed));
-            (project_worth(view, project, view.now(), 0.0) - price_of(&payment, view.now()), Answer::Project(i, payment))
+            (project_worth(view, project, view.now(), 0.0) - full_price(view, &payment), Answer::Project(i, payment))
         });
         found.max_by(|a, b| a.0.total_cmp(&b.0))
     }

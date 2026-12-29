@@ -6,6 +6,7 @@ import {globalConfig} from '../getLocalVue';
 import MoveAnalysis from '@/client/components/replay/MoveAnalysis.vue';
 import ReplayPanel from '@/client/components/replay/ReplayPanel.vue';
 import RewindControls from '@/client/components/replay/RewindControls.vue';
+import WholeGame from '@/client/components/replay/WholeGame.vue';
 import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {fakeGameModel, fakePublicPlayerModel, fakeViewModel} from '../testHelpers';
 import {ReplayMove} from '@/common/replay/ReplayModel';
@@ -83,6 +84,12 @@ describe('ReplayPanel', () => {
   afterEach(() => {
     restoreLayout?.();
     restoreLayout = undefined;
+  });
+
+  it('goes to a move from the list of the whole game', () => {
+    const wrapper = mountPanel({analyses: new MoveAnalyses('p-viewer'), offer: {status: 'ready', movers: ['blue']}});
+    wrapper.findComponent(WholeGame).vm.$emit('select', 3);
+    expect(wrapper.emitted('select')).deep.eq([[2]]);
   });
 
   for (const run of [

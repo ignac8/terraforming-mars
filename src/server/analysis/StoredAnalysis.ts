@@ -7,5 +7,8 @@ export type StoredAnalysis = {
   gameId: GameId;
   saveId: number;
   color: Color;
+  /** Empty when the computer player can't judge the move. */
   analyses: ReadonlyArray<MoveAnalysis>;
+  /** True when nobody asked about just this move. */
+  whole?: true;
 };

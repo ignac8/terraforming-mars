@@ -1,6 +1,7 @@
 import {isDeepStrictEqual} from 'node:util';
 import {Color} from '@/common/Color';
 import {InputResponse} from '@/common/inputs/InputResponse';
+import {LogMessageType} from '@/common/logs/LogMessageType';
 import {Timer} from '@/common/Timer';
 import {BotTurn} from '@/server/bot/BotTurn';
 import {BotWords} from '@/server/bot/BotWords';
@@ -54,7 +55,7 @@ export class SeatWalk {
    * Rejects when that state can't be built again just as it was. Answers after the first one are left out then.
    */
   public async visit(saveId: number, each: (question: AnsweredQuestion) => Promise<void>): Promise<boolean> {
-    const own = (await finishedMoves(this.game) ?? []).filter(({movers}) => movers?.includes(this.color)).map((move) => move.saveId);
+    const own = Array.from((await SeatWalk.generations(this.game, this.color)).keys());
     const last = own.indexOf(saveId);
     if (last === -1) {
       return false;
@@ -67,8 +68,27 @@ export class SeatWalk {
       memory = this.memories.get(next) ?? await this.step(id, known);
       this.memories.set(next, memory);
     }
-    await this.step(saveId, memory, each);
+    this.memories.set(own[last + 1], await this.step(saveId, memory, each));
     return true;
+  }
+
+  /** The saves from which the player of this color made a move, in order, each with its generation. */
+  public static async generations(game: IGame, color: Color): Promise<ReadonlyMap<number, number>> {
+    const generations = new Map<number, number>();
+    let generation = 1;
+    for (const {saveId, movers, messages} of await finishedMoves(game) ?? []) {
+      if (movers?.includes(color)) {
+        generations.set(saveId, generation);
+      }
+      const started = messages.filter(({type}) => type === LogMessageType.NEW_GENERATION).map(({data}) => Number(data[0]?.value));
+      generation = Math.max(generation, ...started);
+    }
+    return generations;
+  }
+
+  /** Lets the server do other things. Reading and loading a save take several milliseconds each. */
+  private static breathe(): Promise<void> {
+    return new Promise((resolve) => setImmediate(resolve));
   }
 
   /** Gives the answers from the state of a save again, and returns what the seat remembers then. */
@@ -76,7 +96,9 @@ export class SeatWalk {
     const database = Database.getInstance();
     const next = Math.min(...(await database.getSaveIds(this.game.id)).filter((id) => id > saveId));
     const save = await database.getGameVersion(this.game.id, saveId);
+    await SeatWalk.breathe();
     const inputs = (await database.getGameVersion(this.game.id, next)).inputs ?? [];
+    await SeatWalk.breathe();
     const sandbox = Timer.keepingLastStop(() => loadSandboxGame(save));
     const player = sandbox.players.find(({color}) => color === this.color);
     if (player === undefined) {
@@ -85,6 +107,7 @@ export class SeatWalk {
     player.botMemory = memory.words;
     const isRecorded = SeatWalk.stateCheck(save, sandbox);
     const turn = new BotTurn(this.words, player, memory.opened);
+    await SeatWalk.breathe();
     for (const recorded of inputs) {
       const actor = sandbox.players.find(({id}) => id === recorded.playerId);
       const input = actor?.getWaitingFor();

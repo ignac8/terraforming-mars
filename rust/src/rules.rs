@@ -601,6 +601,12 @@ impl Game {
         self.listening(p, &listeners().store).filter(|&card| self.def(card).store == Some(store)).map(|card| self.stored(p, card) as i16).sum()
     }
 
+    /// By how many steps requirements for this parameter are easier for all cards of this player.
+    pub fn always_easier(&self, p: P, what: Parameter) -> i16 {
+        let always = self.listening(p, &listeners().easier).filter_map(|card| self.def(card).easier).filter(|easier| !easier.next_only);
+        always.filter(|easier| easier.what.is_none_or(|only| only == what)).map(|easier| easier.steps as i16).sum()
+    }
+
     /// How many different resources the player has, on cards too.
     fn resource_types(&self, p: P) -> i16 {
         let stores = self.listening(p, &listeners().store).filter(|&card| self.stored(p, card) > 0).filter_map(|card| self.def(card).store);

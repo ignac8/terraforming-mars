@@ -355,7 +355,8 @@ impl Game {
         {
             self.defer(p, Act::Delegates { count })?;
         }
-        if bonus[bonus::OCEAN] > 0 && self.can_add_ocean() {
+        // Paid even if all oceans are placed, and then for nothing
+        if bonus[bonus::OCEAN] > 0 {
             self.defer(p, Act::Pay { amount: self.board().cost as u16, steel: false, titanium: false, then: Then::BonusOcean })?;
         }
         if ALL_MAPS && bonus[bonus::TEMPERATURE] > 0 && self.steps_left(Parameter::Temperature) > 0 {

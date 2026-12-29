@@ -23,6 +23,9 @@ struct Facts {
     new_card: Option<&'static Def>,
     rating: i16,
     production: [i16; 6],
+    stock: [i16; 6],
+    /// Resources that come to those on own cards.
+    more_stored: i16,
     /// Own tiles, and which of them are cities and greeneries.
     tiles: Spaces,
     cities: Spaces,
@@ -43,6 +46,8 @@ impl Facts {
             new_card: None,
             rating: me.rating,
             production: me.production,
+            stock: me.stock,
+            more_stored: 0,
             tiles: own,
             cities: own & g.cities,
             greeneries: own & g.greeneries,
@@ -89,6 +94,12 @@ impl Counts for After<'_> {
     }
     fn production(&self, unit: usize) -> i16 {
         self.facts.production[unit]
+    }
+    fn stock(&self, unit: usize) -> i16 {
+        self.facts.stock[unit]
+    }
+    fn stored(&self) -> i16 {
+        self.g.all_stored(self.p) + self.facts.more_stored
     }
     fn tiles(&self) -> Spaces {
         self.facts.tiles
@@ -295,5 +306,15 @@ impl Goals {
                 _ => facts.more_special |= bit,
             }
         })
+    }
+
+    /// Resources on own cards, more or fewer.
+    pub fn stored(&self, view: &View, count: f64) -> f64 {
+        self.worth_of(view, None, touch::STORED, |facts| facts.more_stored += count as i16)
+    }
+
+    /// Steel, titanium, energy and heat that come or go.
+    pub fn stock(&self, view: &View, change: [i16; 6]) -> f64 {
+        self.worth_of(view, None, touch::STOCK, |facts| facts.stock.iter_mut().zip(change).for_each(|(stock, change)| *stock += change))
     }
 }

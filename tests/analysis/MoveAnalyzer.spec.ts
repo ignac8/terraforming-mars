@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import {MoveAnalyzer} from '@/server/analysis/MoveAnalyzer';
 import {Busy, SeatWalk} from '@/server/analysis/SeatWalk';
+import {WholeGame} from '@/server/analysis/WholeGame';
 import {botRunner} from '@/server/bot/BotRunner';
 import {BotTurn} from '@/server/bot/BotTurn';
 import {BotWords, Program} from '@/server/bot/BotWords';
@@ -17,12 +18,13 @@ import {GameLoader} from '@/server/database/GameLoader';
 import {clearReplayCache} from '@/server/replay/ReplayService';
 import {loadSandboxGame} from '@/server/replay/sandbox';
 import {stateHash} from '@/server/rewind/stateHash';
-import {MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
+import {BotMove} from '@/common/bot/BotThought';
+import {MoveAnalysis, MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {Phase} from '@/common/Phase';
-import {GameId, ParticipantId} from '@/common/Types';
+import {GameId, ParticipantId, SpaceId} from '@/common/Types';
 import {FakeClock} from '../common/FakeClock';
 import {testGame, TestGameOptions} from '../TestGame';
 import {restoreTestDatabase, restoreTestGameLoader, setTestDatabase, setTestGameLoader} from '../testing/setup';
@@ -358,6 +360,154 @@ describe('MoveAnalyzer', () => {
     Object.assign(game.gameOptions, {boardName: BoardName.HOLLANDIA});
     expect(await newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)).offer(game))
       .deep.eq({status: 'cannot', reason: 'Computer players can only play on Tharsis, Hellas and Elysium.'});
+  });
+
+  describe('a whole game', () => {
+    const color = () => action.player.color;
+    const own = () => new Set(asked.filter(({player}) => player.id === action.player.id).map(({saveId}) => saveId));
+
+    it('goes through all moves of a player and works nothing out twice', async () => {
+      const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+      const analyzer = newAnalyzer(bot);
+      const [started, ended] = [await analyzer.askWholeGame(game, color(), 'p-one'), await analyzer.whenDone().then(() => analyzer.askWholeGame(game, color(), 'p-one'))];
+      expect(started).deep.include({status: 'thinking'});
+      if (ended.status !== 'done') {
+        throw new Error(ended.status);
+      }
+      expect(ended.summary).deep.include({moves: own().size, seen: own().size});
+      expect(ended.summary.verdicts.better).is.greaterThan(0);
+
+      const {length} = bot.thoughts;
+      expect(await newAnalyzer(bot).askWholeGame(game, color(), 'p-two')).deep.eq(ended);
+      expect((await newAnalyzer(bot).ask(game, {saveId: ended.summary.differences[0].saveId, color: color()}, 'p-two')).status).eq('done');
+      expect(bot.thoughts).has.length(length);
+    }).timeout(20_000);
+
+    it('tells what is known when a replay is opened, and starts nothing', async () => {
+      const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+      const analyzer = newAnalyzer(bot);
+      expect(await analyzer.open(game)).deep.include({status: 'ready', known: []});
+      const [first, second] = [...own()];
+      await db.saveMoveAnalysis({gameId: game.id, saveId: first, color: color(), analyses: [], whole: true});
+      const partial = await analyzer.open(game);
+      expect(partial.known).has.length(1);
+      expect(partial.known?.[0]).deep.include({color: color()}).and.has.nested.property('reply.status', 'partial');
+      expect(partial.known?.[0]).has.nested.property('reply.summary.seen', 1);
+      expect(bot.thoughts).is.empty;
+
+      bot.next = () => new Promise((_, reject) => bot.onStop = () => reject(new Error('stopped')));
+      await analyzer.askWholeGame(game, color(), 'p-one');
+      expect((await analyzer.open(game)).known).has.nested.property('[0].reply.status', 'thinking');
+      analyzer.resetForTesting();
+      bot.onStop();
+
+      for (const saveId of [second, ...own()]) {
+        await db.saveMoveAnalysis({gameId: game.id, saveId, color: color(), analyses: [], whole: true});
+      }
+      expect((await newAnalyzer(bot).open(game)).known).has.nested.property('[0].reply.status', 'done');
+    });
+
+    it('goes on where it was after a restart', async () => {
+      const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+      const known = [...own()].slice(1);
+      for (const saveId of known) {
+        await db.saveMoveAnalysis({gameId: game.id, saveId, color: color(), analyses: [], whole: true});
+      }
+      const analyzer = newAnalyzer(bot);
+      await analyzer.askWholeGame(game, color(), 'p-one');
+      await analyzer.whenDone();
+      expect(await analyzer.askWholeGame(game, color(), 'p-one')).has.nested.property('summary.unread').that.is.gte(known.length);
+      expect(bot.thoughts.length).is.lessThan(5);
+    });
+
+    it('lets single moves go first, and does not count towards their limit', async () => {
+      const analyzer = newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER));
+      for (let saveId = 0; saveId < 60; saveId++) {
+        await db.saveMoveAnalysis({gameId: game.id, saveId: 10_000 + saveId, color: color(), analyses: [], whole: true});
+      }
+      await analyzer.askWholeGame(game, color(), 'p-one');
+      const {saveId} = action;
+      let reply = await analyzer.ask(game, {saveId, color: color()}, 'p-one');
+      while (reply.status === 'thinking') {
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        reply = await analyzer.ask(game, {saveId, color: color()}, 'p-one');
+      }
+      expect(reply.status).eq('done');
+      expect((await analyzer.askWholeGame(game, color(), 'p-one')).status).eq('thinking');
+      await analyzer.whenDone();
+    }).timeout(20_000);
+
+    it('ends when the game is taken back', async () => {
+      const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+      const analyzer = newAnalyzer(bot);
+      bot.next = () => {
+        game.phase = Phase.ACTION;
+        return Promise.reject(new Error('gone'));
+      };
+      console.warn = () => {};
+      await analyzer.askWholeGame(game, color(), 'p-one');
+      await analyzer.whenDone();
+      expect(bot.thoughts).has.length(1);
+      expect(await db.getMoveAnalyses(game.id)).is.empty;
+    });
+
+    it('is refused to the same person twice at a time, and once when bots take all the time', async () => {
+      let isBusy = true;
+      Object.defineProperty(botRunner, 'isThinking', {configurable: true, get: () => isBusy});
+      const analyzer = new MoveAnalyzer(new Thinking('work=1000'), new FakeBot(quick, ...PASS_IS_BETTER), () => true, 100);
+      const other = game.players.find((player) => player.color !== color());
+      const statuses = [await analyzer.askWholeGame(game, color(), 'p-one'), await analyzer.askWholeGame(game, other?.color ?? 'red', 'p-one')];
+      await analyzer.whenDone();
+      isBusy = false;
+      statuses.push(await analyzer.askWholeGame(game, color(), 'p-one'), await analyzer.askWholeGame(game, color(), 'p-one'));
+      Reflect.deleteProperty(botRunner, 'isThinking');
+      expect(statuses.map(({status}) => status)).deep.eq(['thinking', 'busy', 'busy', 'thinking']);
+      expect(statuses[2]).has.property('reason').that.includes('is kept').and.not.eq(statuses[1].status === 'busy' && statuses[1].reason);
+      await analyzer.whenDone();
+    }).timeout(20_000);
+
+    const measured = (verdict: MoveAnalysis['verdict'], other: BotMove, ahead: number, error = 1, about?: string): MoveAnalysis => ({
+      verdict, played: 1, thought: {
+        ended: 'sure', games: 1, tried: 2, ...(about === undefined ? {} : {about}),
+        moves: [{...other, odds: [50, 80, 1.5, 100, 0, 0]}, {kind: 'end', odds: [50, 80, 1.5, 100, ahead, error]}],
+      },
+    });
+
+    it('lists the same advice for one generation once', () => {
+      const play = (card: CardName, megacredits: number): BotMove => ({kind: 'play', cards: [card], paid: {megacredits}});
+      const space = (id: string): BotMove => ({kind: 'space', space: id as SpaceId});
+      const wholeGame = new WholeGame(game, 'red', new Map([[1, 4], [2, 4], [3, 4], [4, 5], [5, 5], [6, 5], [7, 5], [8, 5]]));
+      wholeGame.add(1, [measured('better', play(CardName.BIRDS, 10), 5)]);
+      wholeGame.add(2, [measured('equal', play(CardName.PETS, 10), 5), measured('better', play(CardName.BIRDS, 8), 9)]);
+      wholeGame.add(3, [measured('equal', play(CardName.BIRDS, 8), 9)]);
+      wholeGame.add(4, [measured('better', play(CardName.BIRDS, 10), 6)]);
+      wholeGame.add(5, [measured('better', play(CardName.PETS, 10), 8)]);
+      wholeGame.add(6, [measured('better', space('30'), 20, 1, 'Where?')]);
+      wholeGame.add(7, [measured('better', space('31'), 19, 1, 'Where?')]);
+      const {differences, verdicts} = wholeGame.summary();
+      expect(differences.map(({saveId, clearest, more}) => [saveId, clearest, more])).deep.eq([[6, 0, 0], [7, 0, 0], [2, 1, 1], [5, 0, 0], [4, 0, 0]]);
+      expect(verdicts).deep.eq({same: 0, equal: 2, better: 6});
+    });
+
+    it('knows the generation of each move', async () => {
+      const generations = await SeatWalk.generations(game, color());
+      expect([...generations.keys()]).deep.eq([...own()]);
+      expect(Array.from(generations)).deep.eq(Array.from(generations.keys(), (id) => [id, save(id).generation]));
+    });
+
+    it('lists the largest differences first, and uncertain ones later', () => {
+      const wholeGame = new WholeGame(game, 'red', new Map(Array.from({length: 14}, (_, i) => [i, 1])));
+      const analysis = (verdict: MoveAnalysis['verdict'], ahead: number) => measured(verdict, {kind: 'draft', name: String(ahead)}, ahead, ahead === 15 ? 5 : 1);
+      for (let i = 0; i < 11; i++) {
+        wholeGame.add(i, [analysis('better', i === 3 ? 50 : 5 + i)]);
+      }
+      wholeGame.add(11, [analysis('equal', 90), analysis('same', 90)]);
+      wholeGame.add(12, []);
+      expect(wholeGame.next).eq(13);
+      const {differences, ...counts} = wholeGame.summary();
+      expect(counts).deep.eq({moves: 14, seen: 13, verdicts: {same: 1, equal: 1, better: 11}, unread: 1});
+      expect(differences.map(({saveId}) => saveId)).deep.eq([3, 9, 8, 7, 6, 5, 4, 2, 10, 1]);
+    });
   });
 
   it('takes one move at a time from each person', async () => {

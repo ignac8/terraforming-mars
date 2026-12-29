@@ -2,12 +2,13 @@
 
 use std::cell::Cell;
 
-use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together, why};
+use tm::ahead::{Ended, Plan, Seat, Sight, Thought, Together, think, think_together, why};
 use tm::bot::Bot;
 use tm::bot::Mind;
+use tm::bot::view::{Places, Powers, TileKind, View};
 use tm::bot::worth::PARTS;
 use tm::data::BOARDS;
-use tm::def::{MONEY, Place, module};
+use tm::def::{MONEY, PLANTS, Place, module};
 use tm::jobs::{Answer, Waiting};
 use tm::recall::Recall;
 use tm::rng::Rng;
@@ -171,17 +172,22 @@ fn asking_why_changes_nothing_and_tells_the_answer_first() {
     assert!(cards > 10, "{cards}");
 }
 
+/// Of the questions that take all the work, more than a quarter need less of it if small differences don't count. The number of questions is so
+/// large that this doesn't hang on a few of them.
 #[test]
 fn thinking_ends_earlier_where_little_depends_on_it() {
-    let (mut count, mut all, mut less) = (0, 0, 0);
-    games(6, |game, p, bot| {
+    let (mut count, mut long, mut earlier) = (0, 0, 0);
+    games(32, |game, p, bot| {
         count += 1;
         if count % 97 == 0 {
-            all += thought(game, p, bot, &Plan { work: 20_000, little: 0.0, ..Plan::USUAL }, usize::MAX).0.work;
-            less += thought(game, p, bot, &Plan { work: 20_000, little: 0.05, ..Plan::USUAL }, usize::MAX).0.work;
+            let ended = |little: f64| thought(game, p, bot, &Plan { work: 20_000, little, ..Plan::USUAL }, usize::MAX).0.ended;
+            if ended(0.0) == Ended::Work {
+                long += 1;
+                earlier += (ended(0.05) != Ended::Work) as usize;
+            }
         }
     });
-    assert!(less < all * 3 / 4, "{less} of {all}");
+    assert!(long > 80 && earlier * 4 > long, "{earlier} of {long}");
 }
 
 #[test]
@@ -242,6 +248,27 @@ fn the_last_greenery_goes_to_the_best_place() {
         better += (chosen > ends(&thought.tried[0].answer)) as usize;
     });
     assert!(count > 20 && better > 0, "{count} {better}");
+}
+
+/// The south pole of Hellas is a good place while it gives an ocean, and the worst when its M€ are paid for nothing.
+#[test]
+fn nobody_wants_to_pay_for_an_ocean_that_does_not_come() {
+    let hellas = 1;
+    let setup = Setup { board: hellas, draft: true, goals: BOARDS[hellas as usize].goals, ..Setup::USUAL };
+    let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+    let (mind, board) = (Mind::of(&game.setup), game.board());
+    let rank = |game: &Game| {
+        let powers = Powers::new(&mind);
+        let view = View::new(game, 0, &mind, &powers);
+        let places = Places::new(&view);
+        let worth = |space: u8| places.worth(space, TileKind::Greenery);
+        let pole = worth(board.costly.trailing_zeros() as u8);
+        bits(board.land & !board.costly).filter(|&space| worth(space) > pole).count() as u32
+    };
+    assert!(rank(&game) < 5);
+    game.oceans = bits(board.ocean).take(9).fold(0, |sum, space| sum | 1 << space);
+    game.tiles |= game.oceans;
+    assert_eq!(rank(&game), board.land.count_ones() - 1);
 }
 
 /// A player who misjudges cards buys more of them and loses, and the same person always has the same opinions.
@@ -327,4 +354,50 @@ fn a_given_answer_is_tried_and_told_even_if_the_bot_would_not_think_of_it() {
         assert_eq!(two, if own == given { vec![own] } else { vec![own, given] });
     });
     assert!(count > 100, "{count}");
+}
+
+/// Selling just enough for a milestone or an award is tried, and then the claim is the first answer.
+#[test]
+fn cards_are_sold_for_a_milestone_or_an_award() {
+    let plan = Plan { work: 1, ..Plan::USUAL };
+    let mut sales = 0;
+    games(16, |game, p, bot| {
+        if game.waiting[p] != Waiting::Menu || game.players[p].actions > 0 || game.spendable_money(p) >= game.milestone_cost(p).max(game.award_cost(p)) {
+            return;
+        }
+        let sold = |game: &Game, bot: &Bot| -> Vec<Answer> {
+            let tried = thought(game, p, bot, &plan, usize::MAX).0.tried;
+            tried.iter().map(|one| one.answer).filter(|answer| matches!(answer, Answer::Sell(_))).collect()
+        };
+        let silent = Mind { sells: false, ..bot.mind.clone() };
+        let others = sold(game, &Bot::new(&silent, u8::MAX));
+        for sale in sold(game, bot).into_iter().filter(|sale| !others.contains(sale)) {
+            let mut after = *game;
+            after.answer(p, &sale).unwrap();
+            assert!([after.milestone_cost(p), after.award_cost(p)].contains(&after.spendable_money(p)));
+            let claim = thought(&after, p, bot, &plan, usize::MAX).0.tried[0].answer;
+            assert!(matches!(claim, Answer::Milestone(_) | Answer::Award(_)), "{claim:?}");
+            after.answer(p, &claim).unwrap();
+            sales += 1;
+        }
+    });
+    assert!(sales > 10, "{sales}");
+}
+
+/// A card that takes plants from any player never takes them from the bot itself.
+#[test]
+fn own_plants_are_spared() {
+    let mut count = 0;
+    games(60, |game, p, bot| {
+        let Waiting::Question(_) = game.waiting[p] else { return };
+        let answer = bot.answer(game, p).unwrap();
+        let mut after = *game;
+        after.answer(p, &answer).unwrap();
+        count += game.others(p).any(|other| after.players[other].stock[PLANTS] < game.players[other].stock[PLANTS]) as usize;
+        let lost = game.players[p].stock[PLANTS] - after.players[p].stock[PLANTS];
+        // Electro Catapult pays for an own plant
+        let is_paid = after.players[p].stock[MONEY] > game.players[p].stock[MONEY];
+        assert!(lost <= 0 || is_paid, "{answer:?} costs {lost} own plants");
+    });
+    assert!(count > 10, "{count}");
 }

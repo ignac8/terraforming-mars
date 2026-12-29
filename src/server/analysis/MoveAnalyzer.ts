@@ -1,9 +1,10 @@
 import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {BotThought} from '@/common/bot/BotThought';
-import {MoveAnalysis, MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest} from '@/common/bot/MoveAnalysis';
+import {KnownMoves, MoveAnalysis, MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest, OpenedAnalysis, WholeGameReply} from '@/common/bot/MoveAnalysis';
 import {whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 import {Message} from '@/common/logs/Message';
 import {Phase} from '@/common/Phase';
+import {Color} from '@/common/Color';
 import {GameId, isGameId, ParticipantId} from '@/common/Types';
 import {botRunner} from '@/server/bot/BotRunner';
 import {BotThoughts} from '@/server/bot/BotThoughts';
@@ -16,6 +17,8 @@ import {GameLoader} from '@/server/database/GameLoader';
 import {IGame} from '@/server/IGame';
 import {isFinished} from '@/server/replay/ReplayService';
 import {AnsweredQuestion, Busy, SeatWalk} from './SeatWalk';
+import {StoredAnalysis} from './StoredAnalysis';
+import {WholeGame} from './WholeGame';
 
 const THREADS = 2;
 /** Fewer threads than those of a bot in a game need more time for the same work. */
@@ -29,6 +32,9 @@ const CLEAR_POINTS = 1;
 const SURE_ERRORS = 5;
 const MOST_WAITING = 10;
 const MOST_FOR_A_GAME = 60;
+const MOST_WHOLE_GAMES = 3;
+/** Results of whole games that are kept for those who ask again. */
+const MOST_WHOLE_REPLIES = 20;
 const MOST_WALKS = 8;
 /** Replies that are kept for those who ask again, such as why something can't be told. */
 const MOST_REPLIES = 100;
@@ -46,7 +52,7 @@ type Job = {key: string, game: IGame, request: MoveAnalysisRequest, asker: Parti
 /**
  * Tells what the computer player would have done in the seat of a person, for moves of games that have ended.
  *
- * It works on one move at a time in threads of its own, and only while no bot of a running game thinks. When one begins, it stops
+ * It works on one move at a time in threads of its own, single ones before those of whole games, and only while no bot of a running game thinks. When one begins, it stops
  * and starts the same thought again later.
  */
 export class MoveAnalyzer {
@@ -58,6 +64,9 @@ export class MoveAnalyzer {
   private readonly jobs: Array<Job> = [];
   private readonly replies = new Map<string, MoveAnalysisReply>();
   private readonly walks = new Map<string, SeatWalk>();
+  /** Gone through when no single move waits. */
+  private readonly wholeGames: Array<WholeGame> = [];
+  private readonly wholeReplies = new Map<string, {game: IGame, reply: WholeGameReply}>();
   private isWorking = false;
   /** How often it had to stop for a bot of a running game. */
   private stops = 0;
@@ -82,19 +91,32 @@ export class MoveAnalyzer {
       {status: 'ready', movers: game.players.filter((player) => !player.isBot).map(({color}) => color)};
   }
 
+  /** The offer for a game, with what is known already. Starts nothing. */
+  public async open(game: IGame): Promise<OpenedAnalysis> {
+    const offer = await this.offer(game);
+    if (offer.status !== 'ready') {
+      return offer;
+    }
+    const known: Array<KnownMoves> = [];
+    for (const color of offer.movers) {
+      const wholeGame = this.running(game, color) ?? await MoveAnalyzer.stored(game, color);
+      const summary = wholeGame.summary();
+      if (summary.seen > 0 || wholeGame.asker !== undefined) {
+        known.push({color, reply: {status: wholeGame.next === undefined ? 'done' : wholeGame.asker === undefined ? 'partial' : 'thinking', summary}});
+      }
+    }
+    return {...offer, known};
+  }
+
   /**
    * What came out for the answers to this move, or that it isn't ready yet. The first one who asks starts it.
    *
    * `asker`: who asks. Everybody can wait for one move at a time.
    */
   public async ask(game: IGame, request: MoveAnalysisRequest, asker: ParticipantId): Promise<MoveAnalysisReply> {
-    // Checked each time: a rewind may have brought the game back
-    const offer = await this.offer(game);
-    if (offer.status !== 'ready') {
-      return offer.status === 'off' ? {status: 'cannot', reason: CANNOT_TELL} : offer;
-    }
-    if (!offer.movers.includes(request.color)) {
-      return {status: 'cannot', reason: CANNOT_TELL};
+    const refusal = await this.refusal(game, request.color);
+    if (refusal !== undefined) {
+      return refusal;
     }
     const key = `${game.id}/${request.saveId}/${request.color}`;
     if (this.jobs.some((job) => job.key === key)) {
@@ -103,7 +125,7 @@ export class MoveAnalyzer {
     const stored = await Database.getInstance().getMoveAnalyses(game.id).catch(() => []);
     const known = stored.find(({saveId, color}) => saveId === request.saveId && color === request.color);
     if (known !== undefined) {
-      return {status: 'done', analyses: known.analyses};
+      return known.analyses.length === 0 ? {status: 'cannot', reason: CANNOT_TELL} : {status: 'done', analyses: known.analyses};
     }
     const reply = this.replies.get(key);
     if (reply !== undefined) {
@@ -113,7 +135,7 @@ export class MoveAnalyzer {
       }
       return reply;
     }
-    if (stored.length + this.jobs.filter((job) => job.game.id === game.id).length >= MOST_FOR_A_GAME) {
+    if (stored.filter(({whole}) => !whole).length + this.jobs.filter((job) => job.game.id === game.id).length >= MOST_FOR_A_GAME) {
       return {status: 'cannot', reason: 'No more moves of this game can be analysed.'};
     }
     if (this.jobs.some((job) => job.asker === asker)) {
@@ -130,17 +152,74 @@ export class MoveAnalyzer {
     return {status: 'thinking'};
   }
 
+  /**
+   * What came out for all moves of the player of this color. The first one who asks starts it.
+   *
+   * What is stored isn't worked out again, so that a restart of the server costs one move at most.
+   */
+  public async askWholeGame(game: IGame, color: Color, asker: ParticipantId): Promise<WholeGameReply> {
+    const refusal = await this.refusal(game, color);
+    if (refusal !== undefined) {
+      return refusal;
+    }
+    const key = `${game.id}/${color}`;
+    const ended = this.wholeReplies.get(key);
+    // Another object of the same game may come from a rewind
+    if (ended?.game === game) {
+      if (ended.reply.status === 'busy') {
+        this.wholeReplies.delete(key);
+      }
+      return ended.reply;
+    }
+    const wholeGame = await MoveAnalyzer.stored(game, color, asker);
+    const running = this.running(game, color);
+    if (running !== undefined) {
+      return {status: 'thinking', summary: running.summary()};
+    }
+    if (wholeGame.next === undefined) {
+      return {status: 'done', summary: wholeGame.summary()};
+    }
+    if (this.wholeGames.length >= MOST_WHOLE_GAMES || this.wholeGames.some((one) => one.asker === asker)) {
+      return {status: 'busy', reason: 'The computer player is still going through another game. Try again later.', summary: wholeGame.summary()};
+    }
+    this.wholeGames.push(wholeGame);
+    void this.work();
+    return {status: 'thinking', summary: wholeGame.summary()};
+  }
+
+  private running(game: IGame, color: Color): WholeGame | undefined {
+    return this.wholeGames.find((one) => one.game === game && one.color === color);
+  }
+
+  private static async stored(game: IGame, color: Color, asker?: ParticipantId): Promise<WholeGame> {
+    const wholeGame = new WholeGame(game, color, await SeatWalk.generations(game, color), asker);
+    const stored = await Database.getInstance().getMoveAnalyses(game.id).catch(() => []);
+    stored.filter((one) => one.color === color).forEach(({saveId, analyses}) => wholeGame.add(saveId, analyses));
+    return wholeGame;
+  }
+
   /** Resolves when nothing is left to do. */
   public async whenDone(): Promise<void> {
-    while (this.jobs.length > 0) {
+    while (this.jobs.length > 0 || this.wholeGames.length > 0) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
   }
 
   public resetForTesting(): void {
     this.jobs.length = 0;
+    this.wholeGames.length = 0;
+    this.wholeReplies.clear();
     this.replies.clear();
     this.walks.clear();
+  }
+
+  /** Why nothing is told about the moves of this color. Checked each time: a rewind may have brought the game back. */
+  private async refusal(game: IGame, color: Color): Promise<Extract<MoveAnalysisReply, {status: 'cannot'}> | undefined> {
+    const offer = await this.offer(game);
+    if (offer.status === 'cannot') {
+      return offer;
+    }
+    return offer.status === 'off' || !offer.movers.includes(color) ? {status: 'cannot', reason: CANNOT_TELL} : undefined;
   }
 
   private async whyNot(game: IGame): Promise<string | Message | undefined> {
@@ -186,39 +265,81 @@ export class MoveAnalyzer {
       return;
     }
     this.isWorking = true;
-    for (let job = this.jobs[0]; job !== undefined; job = this.jobs[0]) {
-      const reply = await this.analyse(job);
+    while (this.jobs.length > 0 || this.wholeGames.length > 0) {
+      const [job] = this.jobs;
+      if (job === undefined) {
+        await this.goOn(this.wholeGames[0]);
+        continue;
+      }
+      const reply = await this.analyse(job.game, job.request);
       if (this.replies.size >= MOST_REPLIES) {
         this.replies.clear();
       }
       this.replies.set(job.key, reply);
-      this.jobs.splice(this.jobs.indexOf(job), 1);
+      if (reply.status === 'done') {
+        await MoveAnalyzer.store(job.game, {gameId: job.game.id, ...job.request, analyses: reply.analyses});
+        this.running(job.game, job.request.color)?.add(job.request.saveId, reply.analyses);
+      }
+      this.jobs.shift();
     }
     this.isWorking = false;
     this.rustBot.stop();
   }
 
-  private async analyse({game, request}: Job): Promise<MoveAnalysisReply> {
+  /** Looks at the next move of the game, or ends it when there is none or something is in the way. */
+  private async goOn(wholeGame: WholeGame): Promise<void> {
+    const {game, color, next} = wholeGame;
+    const ended = await this.refusal(game, color) ??
+      (next === undefined ? {status: 'done', summary: wholeGame.summary()} as const : await this.look(wholeGame, next));
+    if (ended === undefined) {
+      return;
+    }
+    if (this.wholeReplies.size >= MOST_WHOLE_REPLIES) {
+      this.wholeReplies.clear();
+    }
+    this.wholeReplies.set(`${game.id}/${color}`, {game, reply: ended});
+    this.wholeGames.shift();
+  }
+
+  /** Returns a reply only if there is no time for the move. */
+  private async look(wholeGame: WholeGame, saveId: number): Promise<WholeGameReply | undefined> {
+    const {game, color} = wholeGame;
+    const reply = await this.analyse(game, {saveId, color});
+    if (reply.status === 'busy') {
+      return {
+        status: 'busy',
+        reason: 'The computer player had to stop, because games that are being played need all the time. What it has done is kept, and asking again goes on from there.',
+        summary: wholeGame.summary(),
+      };
+    }
+    const analyses = reply.status === 'done' ? reply.analyses : [];
+    wholeGame.add(saveId, analyses);
+    await MoveAnalyzer.store(game, {gameId: game.id, saveId, color, analyses, whole: true});
+    return undefined;
+  }
+
+  private async analyse(game: IGame, request: MoveAnalysisRequest): Promise<Exclude<MoveAnalysisReply, {status: 'thinking'}>> {
     this.until = Date.now() + this.giveUpMs;
     const analyses: Array<MoveAnalysis> = [];
     try {
       const isThere = await this.walk(game, request).visit(request.saveId, async (question) => {
         analyses.push(await this.compare(question));
       });
-      if (!isThere) {
-        return {status: 'cannot', reason: CANNOT_TELL};
-      }
-      if (game.phase === Phase.END && !game.retired) {
-        await Database.getInstance().saveMoveAnalysis({gameId: game.id, ...request, analyses})
-          .catch((e) => console.warn(`analysis: unable to store save ${request.saveId} of ${game.id}`, e));
-      }
-      return {status: 'done', analyses};
+      return isThere ? {status: 'done', analyses} : {status: 'cannot', reason: CANNOT_TELL};
     } catch (e) {
       if (e instanceof Busy) {
         return {status: 'busy', reason: 'Computer players in running games need all the time now. Try again later.'};
       }
       console.warn(`analysis: nothing to tell about save ${request.saveId} of ${game.id}`, e);
       return {status: 'cannot', reason: CANNOT_TELL};
+    }
+  }
+
+  /** Keeps what came out, unless the game has been taken back meanwhile. */
+  private static async store(game: IGame, analysis: StoredAnalysis): Promise<void> {
+    if (game.phase === Phase.END && !game.retired) {
+      await Database.getInstance().saveMoveAnalysis(analysis)
+        .catch((e) => console.warn(`analysis: unable to store save ${analysis.saveId} of ${game.id}`, e));
     }
   }
 
