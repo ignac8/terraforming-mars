@@ -60,7 +60,9 @@ describe('ApiMoveAnalysis', () => {
   it('tells about a whole game', async () => {
     // Its saves have no answers of anybody
     expect(JSON.parse((await request(player.id, JSON.stringify({whole: true, color: player.color}))).content)).deep.eq({
-      status: 'done', summary: {moves: 0, seen: 0, verdicts: {same: 0, equal: 0, better: 0}, unread: 0, differences: []},
+      status: 'done', summary: {
+        moves: 0, seen: 0, grades: {beats: 0, best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0}, marked: [], average: 0, unread: 0, differences: [],
+      },
     });
   });
 
