@@ -557,11 +557,18 @@ impl Game {
     /// The question follows from the state alone.
     fn wait_for_whole(&mut self, p: P, step: &Step) -> Result<(), String> {
         let kind = step.question.split([' ', '[']).next().unwrap_or("");
-        if kind == "event" {
-            let kind = step.question["event ".len()..].split([' ', '[']).next().unwrap_or("");
-            why("an event", self.wait_for_event(p, kind))?;
+        if let Some(question) = step.question.strip_prefix("event ") {
             let place = BETWEEN.iter().position(|&step| step == Between::NewGovernment).ok_or("no government")?;
-            return why("an event", self.go_on(Cont::Between(place as u8)));
+            let then = Cont::Between(place as u8);
+            // A card asks because of the ocean of an event
+            if question.starts_with("or(") {
+                let asked = self.of_another(p, question).ok_or("a question that no card asks")?;
+                self.waiting[p] = Waiting::Question(why("questions", self.keep_question(asked))?);
+                self.cont[p] = then;
+                return Ok(());
+            }
+            why("an event", self.wait_for_event(p, question.split([' ', '[']).next().unwrap_or("")))?;
+            return why("an event", self.go_on(then));
         }
         self.waiting[p] = match kind {
             "start" => Waiting::Start,
@@ -574,7 +581,7 @@ impl Game {
             "menu" => Waiting::Menu,
             "last" => Waiting::FinalGreenery,
             _ => {
-                let question = self.of_another(p, step).ok_or("a question in the middle of an effect without what came before")?;
+                let question = self.of_another(p, step.question).ok_or("a question in the middle of an effect without what came before")?;
                 Waiting::Question(why("questions", self.keep_question(question))?)
             }
         };
@@ -589,8 +596,16 @@ impl Game {
             ("prelude", _) => Cont::PreludeDone(p as u8),
             ("first", _) => Cont::FirstActionDone(p as u8, head_start),
             ("menu", _) => Cont::ActionDone(p as u8, head_start),
-            // Somebody is in the middle of a turn
-            (_, Phase::Action) => Cont::ActionDone(active, head_start),
+            // Somebody is in the middle of a turn. Actions of Head Start come before the next prelude
+            (_, Phase::Action | Phase::Preludes | Phase::Solar) if self.phase != Phase::Preludes || head_start => {
+                // World Government Advisor has changed the phase only for its own action
+                if self.phase == Phase::Solar {
+                    let before = if head_start { Phase::Preludes } else { Phase::Action };
+                    why("jobs", self.later(active as P, Priority::Default, Act::Phase(before)))?;
+                }
+                let is_first = self.first_actions(active as P).next().is_some();
+                if is_first { Cont::FirstActionDone(active, head_start) } else { Cont::ActionDone(active, head_start) }
+            }
             (_, Phase::Preludes) => Cont::PreludeDone(active),
             (_, Phase::Production) if matches!(self.waiting[p], Waiting::Question(_)) => Cont::FinalGreenery(active),
             _ => Cont::Nothing,
@@ -601,10 +616,10 @@ impl Game {
     /// What a card asks this player because of something that another one has done, or in the production phase.
     ///
     /// What else waits in the turn of the other one stays unknown.
-    fn of_another(&self, p: P, step: &Step) -> Option<Question> {
-        let numbers: Vec<u16> = numbers(&step.question.replace(['[', ']', '(', '|'], " "));
+    fn of_another(&self, p: P, question: &str) -> Option<Question> {
+        let numbers: Vec<u16> = numbers(&question.replace(['[', ']', '(', '|'], " "));
         let first = numbers.first().copied().unwrap_or(0);
-        promo::asked_by_another(self, p, step.question.split([' ', '[', '(']).next()?, first)
+        promo::asked_by_another(self, p, question.split([' ', '[', '(']).next()?, first)
     }
 
     /// Lets others answer something, until this player is asked again. What the site tells next has their real answers.

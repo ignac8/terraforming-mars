@@ -2,7 +2,7 @@
 
 use crate::cards::code;
 use crate::data::EVENTS;
-use crate::data::card::EVENT_ANALYSTS;
+use crate::data::card::{EVENT_ANALYSTS, PHARMACY_UNION};
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::Pile;
@@ -463,14 +463,17 @@ impl Game {
     /// What the card raises when the player plays it, as the game looks at it before that.
     pub fn raised_by_card(&self, p: P, card: Card) -> Raises {
         let def = self.def(card);
-        if let Some(raises) = def.raises {
-            return raises;
+        let mut raises = match (def.raises, code(card).raises, def.behavior) {
+            (Some(raises), ..) => raises,
+            (None, Some(raises), _) => raises(self, p),
+            (None, None, Some(behavior)) => self.raised_by(p, card, behavior),
+            (None, None, None) => Raises::NONE,
+        };
+        // Its science tag will take a disease from the corporation
+        if def.has(tag::SCIENCE) && self.has(p, PHARMACY_UNION) && self.stored(p, PHARMACY_UNION) > 0 {
+            raises.rating += 1;
         }
-        match (code(card).raises, def.behavior) {
-            (Some(raises), _) => raises(self, p),
-            (None, Some(behavior)) => self.raised_by(p, card, behavior),
-            (None, None) => Raises::NONE,
-        }
+        raises
     }
 
     /// What declared effects raise.

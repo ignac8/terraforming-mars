@@ -403,7 +403,8 @@ export class BotWords {
   /** Whether a card asks `player` this because of what somebody else does, or while all produce. The state and the question explain it. */
   public static isAside(player: IPlayer, input: PlayerInput): boolean {
     const {phase, activePlayer} = player.game;
-    return (phase === Phase.ACTION || phase === Phase.PRELUDES) && activePlayer !== player || phase === Phase.PRODUCTION && (activePlayer !== player || input instanceof SelectAmount);
+    // World Government Advisor acts in the solar phase, in the middle of a turn
+    return (phase === Phase.ACTION || phase === Phase.PRELUDES || phase === Phase.SOLAR) && activePlayer !== player || phase === Phase.PRODUCTION && (activePlayer !== player || input instanceof SelectAmount);
   }
 
   public static isMenu(input: PlayerInput): input is OrOptions {

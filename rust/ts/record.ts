@@ -14,6 +14,7 @@
 // `corporations`: at least five names of printed ones: all others are banned.
 // `keep`: a file for the recording of the last game that differs.
 // `only`: "coded" stands for all cards with effects that are code.
+// `pairs`: each prelude of `only` comes up once in every game, together with any other one. `generations`: games end after so many.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
 //   game NUMBER NAME=VALUE ...  who begins, the words of BotWords.rules, random numbers and banned cards. In older recordings all go by their places
@@ -78,7 +79,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, turmoil?: number, without?: string, promo?: number, corporations?: string, keep?: string};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, turmoil?: number, without?: string, promo?: number, corporations?: string, keep?: string, pairs?: boolean, generations?: number};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -95,7 +96,7 @@ const PARTIES = ['Mars First', 'Scientists', 'Unity', 'Greens', 'Reds', 'Kelvini
 const EVENTS: ReadonlyArray<string> = Object.keys(TURMOIL_CARD_MANIFEST.globalEvents);
 const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
-const MOST_GENERATIONS = 40;
+const MOST_GENERATIONS = settings.generations ?? 40;
 
 console.log = () => {};
 markAsLiveServer(); // Cards needn't build their pictures
@@ -781,9 +782,20 @@ class Tweaker {
     write(`t on ${p} ${idOf(card)} ${count}`);
   }
 
+  /** Preludes of `only` that are still in the deck and have to come up. */
+  pairs(): Array<number> {
+    const drawPile: ReadonlyArray<any> = settings.pairs && this.game.gameOptions.expansions.prelude ? this.game.preludeDeck.drawPile : [];
+    return drawPile.filter((card) => wanted.includes(card.name)).map(idOf);
+  }
+
   /** For the player whose turn it is and sometimes for others. */
   now(turn: number) {
     const {dice, game} = this;
+    const pairs = this.pairs();
+    if (pairs.length > 0) {
+      const others = (game.preludeDeck.drawPile as ReadonlyArray<any>).map(idOf).filter((card) => !pairs.includes(card));
+      return [dice.one(others), dice.one(pairs)].forEach((card) => this.prelude(turn, card));
+    }
     if ((settings.boards !== undefined || settings.goals) && dice.chance(0.6)) {
       return this.helpTowardsGoals(dice.chance(0.8) ? turn : dice.below(game.players.length));
     }
@@ -1089,7 +1101,7 @@ function play(number: number) {
       throw new Error(`game ${number}: nobody is asked`);
     }
     const p = players.indexOf(player);
-    if (isMenu(player.getWaitingFor()!) && dice.chance(tweaks * (wanted.length > 0 ? 3 : 1))) {
+    if (isMenu(player.getWaitingFor()!) && dice.chance(tweaker.pairs().length > 0 ? 0.5 : tweaks * (wanted.length > 0 ? 3 : 1))) {
       tweaker.now(p);
       (player as any).waitingFor = undefined;
       (player as any).waitingForCb = undefined;
