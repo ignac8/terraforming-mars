@@ -22,8 +22,8 @@ describe('MarsBotDraft', () => {
   let marsBot: MarsBot;
 
   beforeEach(() => {
-    [game, human] = testGame(1, {automa: true, draftVariant: true});
-    marsBot = game.automaHooks!.marsBot;
+    [game, human] = testGame(1, {automa: {enabled: true}, draftVariant: true});
+    marsBot = game.marsBot!;
     // Buy nothing and pass, which leads into the research phase of generation 2.
     human.popWaitingFor();
     game.playerIsFinishedWithResearchPhase(human);
@@ -143,7 +143,7 @@ describe('MarsBotDraft', () => {
         return {
           offered,
           bought: cast(player.getWaitingFor(), SelectCard<IProjectCard>).cards.map(toName),
-          actionDeck: g.automaHooks!.marsBot.actionDeck.cards.map((card) => card.name),
+          actionDeck: g.marsBot!.actionDeck.cards.map((card) => card.name),
         };
       }
 
