@@ -148,10 +148,17 @@ impl Game {
 
     /// The same with discounts that are known already.
     pub fn price(&self, card: Card, discounts: &Discounts) -> i16 {
-        let def = self.def(card);
-        if !self.has_promo() {
-            return discounts.cost(def, 0);
-        }
+        self.price_of(card, self.def(card), discounts)
+    }
+
+    /// `def`: what the card declares in this game.
+    #[inline(always)]
+    fn price_of(&self, card: Card, def: &Def, discounts: &Discounts) -> i16 {
+        if self.has_promo() { discounts.cost(def, self.off_with_promo(card, def, discounts)) } else { discounts.cost(def, 0) }
+    }
+
+    /// What a card costs less by promo cards.
+    fn off_with_promo(&self, card: Card, def: &Def, discounts: &Discounts) -> i16 {
         let mut more = 0;
         if discounts.demanding > 0 && !def.requirements.is_empty() {
             more += discounts.demanding;
@@ -161,7 +168,7 @@ impl Game {
         {
             more += self.on_card[card.0 as usize] as i16;
         }
-        discounts.cost(def, more)
+        more
     }
 
     /// Resources on a card that the player may not have played. Then there are none.
@@ -218,7 +225,7 @@ impl Game {
         let with = source::metals(is_building, is_space)
             | source::only_if(discounts.plants && is_building, source::PLANTS)
             | source::only_if(discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
-        Budget { cost: self.price(card, discounts), with, reserved }
+        Budget { cost: self.price_of(card, def, discounts), with, reserved }
     }
 
     pub fn project_cost(&self, p: P, project: Project, printed: u8) -> i16 {
