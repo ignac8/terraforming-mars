@@ -177,6 +177,10 @@ export default defineComponent({
     },
     /** The pages that any player can reach, except the pages of a game being played. */
     showReportProblems(): boolean {
+      // Reporting takes the network, which the offline Android app doesn't have
+      if (process.env.TM_MARSBOT_ONLY === '1') {
+        return false;
+      }
       switch (this.screen) {
       case 'start-screen':
       case 'create-game-form':

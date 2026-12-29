@@ -111,7 +111,7 @@
 
     <div class="preferences-panel-actions">
       <button class="btn btn-lg btn-primary" @click="okClicked" v-i18n>Ok</button>
-      <button class="btn btn-lg btn-primary" @click="showBugDialog" v-i18n>Report a bug</button>
+      <button v-if="canReportBugs" class="btn btn-lg btn-primary" @click="showBugDialog" v-i18n>Report a bug</button>
     </div>
     <BugReportDialog ref="bugDialog" />
   </div>
@@ -206,6 +206,10 @@ export default defineComponent({
     },
   },
   computed: {
+    canReportBugs(): boolean {
+      // A report goes to sites on the network, which the offline Android app doesn't have
+      return process.env.TM_MARSBOT_ONLY !== '1';
+    },
     typedRefs(): Refs {
       return this.$refs as unknown as Refs;
     },
