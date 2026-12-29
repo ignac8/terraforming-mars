@@ -364,7 +364,8 @@ export class Game implements IGame, Logger {
     // Add colonies stuff
     if (gameOptions.expansions.colonies) {
       const colonyDealer = new ColonyDealer(rng, gameOptions);
-      colonyDealer.drawColonies(players.length);
+      // A MarsBot game deals the colony tiles of a two-player game (rulebook C, p.4)
+      colonyDealer.drawColonies(game.playersPlusMarsBot.length);
       game.colonies = colonyDealer.colonies;
       game.discardedColonies = colonyDealer.discardedColonies;
     }
@@ -618,7 +619,7 @@ export class Game implements IGame, Logger {
 
     const venusMaxed = this.getVenusScaleLevel() === this.max.venus;
     // Solo games with Venus needs Venus maxed to end the game.
-    if (this.players.length === 1 && this.gameOptions.expansions.venus) {
+    if (this.gameMode === 'solo' && this.gameOptions.expansions.venus) {
       return globalParametersMaxed && venusMaxed;
     }
     // Option "requiresVenusTrackCompletion" also makes maximizing Venus a game-end requirement
@@ -788,7 +789,7 @@ export class Game implements IGame, Logger {
         player.setWaitingFor(this.selectInitialCards(player));
       }
     }
-    if (this.players.length === 1 && this.gameOptions.expansions.colonies) {
+    if (this.gameMode === 'solo' && this.gameOptions.expansions.colonies) {
       this.players[0].production.add(Resource.MEGACREDITS, -2);
       this.defer(new RemoveColonyFromGame(this.players[0]));
     }
@@ -1104,6 +1105,7 @@ export class Game implements IGame, Logger {
         this.passedPlayers.clear();
         this.potentiallyChangeFirstPlayer();
 
+        this.marsBot?.hooks.handleBeforeActionPhase();
         this.startActionsForPlayer(this.marsBot?.hooks.getFirstPlayerForActionPhase() ?? this.first);
       }
     });
@@ -1320,6 +1322,8 @@ export class Game implements IGame, Logger {
 
     this.venusScaleLevel = newValue;
 
+    this.marsBot?.hooks.handleVenusRaised(steps);
+
     return steps;
   }
 
@@ -1443,7 +1447,7 @@ export class Game implements IGame, Logger {
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
-    this.marsBot?.hooks.handleTilePlaced(player, space);
+    this.marsBot?.hooks.handleTilePlaced(player, tile.tileType, space);
 
     if (initialTileType !== undefined) {
       AresHandler.ifAres(this, () => {

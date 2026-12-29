@@ -66,7 +66,10 @@
       <li v-if="gameMode !== 'multiplayer'">
         <div class="setup-item" v-i18n>Solo:</div>
         <div v-if="gameOptions.automa.enabled" class="game-config generic" v-i18n>MarsBot (Automa)</div>
-        <div class="game-config generic" v-i18n>{{ lastSoloGeneration }} Gens</div>
+        <div v-if="gameOptions.automa.noGenerationLimit" class="game-config generic" v-i18n>No generation limit</div>
+        <div v-else class="game-config generic" v-i18n>{{ lastSoloGeneration }} Gens</div>
+        <div v-if="gameOptions.automa.enabled && gameOptions.automa.colonyVP" class="game-config generic" v-i18n>Leftover resources 1/2 VP</div>
+        <div v-if="gameOptions.automa.enabled && gameOptions.automa.finalGreeneryNoCorpEffects" class="game-config generic" v-i18n>Final greeneries skip corp</div>
         <div v-if="gameOptions.soloTR" class="game-config generic" v-i18n>63 TR</div>
         <div v-else class="game-config generic" v-i18n>TR all</div>
       </li>

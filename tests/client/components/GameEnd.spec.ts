@@ -4,17 +4,18 @@ import {globalConfig} from './getLocalVue';
 import GameEnd from '@/client/components/GameEnd.vue';
 import VictoryPointChart from '@/client/components/gameend/VictoryPointChart.vue';
 import {fakeGameModel, fakePlayerViewModel, fakePublicPlayerModel, fakeVictoryPointsBreakdown} from './testHelpers';
+import {CardName} from '@/common/cards/CardName';
 import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function mountAutomaGame(total: number, instantWin: boolean, victoryPointsByGeneration: Array<number> = []) {
+function mountAutomaGame(total: number, instantWin: boolean, victoryPointsByGeneration: Array<number> = [], corpName?: CardName) {
   const marsBotPlayer = fakePublicPlayerModel({
     name: 'MarsBot',
     color: 'bronze',
     megacredits: 0,
-    victoryPointsBreakdown: fakeVictoryPointsBreakdown({total}),
+    victoryPointsBreakdown: fakeVictoryPointsBreakdown({total, detailsCards: corpName === undefined ? [] : [{cardName: 'Corporation', victoryPoint: 4}]}),
     victoryPointsByGeneration,
     globalParameterSteps: {'temperature': 2, 'oceans': 1},
-    marsBot: {difficulty: Difficulty.NORMAL, tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin},
+    marsBot: {difficulty: Difficulty.NORMAL, tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin, corpName},
   });
   const participant = fakePlayerViewModel({game: fakeGameModel({mode: 'automa'})});
   participant.players[0].megacredits = 10;
@@ -51,6 +52,14 @@ describe('GameEnd', () => {
       expect(wrapper.find('.game-end-winner-announcement').exists()).is.false;
     });
   }
+
+  it("names MarsBot's corporation under its name and on its VP line", () => {
+    const wrapper = mountAutomaGame(30, false, [], CardName.THORGATE);
+
+    const row = wrapper.findAll('tbody tr').find((r) => r.find('td').text().startsWith('MarsBot'))!;
+    expect(row.find('.column-corporation').text()).eq(CardName.THORGATE);
+    expect(wrapper.findAll('.game-end-column-text').map((text) => text.text())).to.include('Corporation (ThorGate)');
+  });
 
   for (const run of [
     {instantWin: false, expected: {row: true, column: true, chartLine: true}},

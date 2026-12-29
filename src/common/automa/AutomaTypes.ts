@@ -28,7 +28,7 @@ export type TrackDefinition = {
 };
 
 
-/** A corp cube's colour. `credit` is a silver resource cube, worth 5 M€. */
+/** The colour of a cube on MarsBot's tracks. `credit` is a silver resource cube, worth 5 M€. */
 export type CubeType = 'white' | 'black' | 'credit';
 
 /** MarsBot's difficulty levels, from the easiest to the hardest. Saved games store the numbers. */

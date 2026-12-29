@@ -14,6 +14,7 @@ import {Timer} from '../../src/common/Timer';
 import {FakeClock} from '../common/FakeClock';
 import {setTrack} from '../automa/FakeMarsBot';
 import {Tag} from '@/common/cards/Tag';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('ServerModel', () => {
   let player: TestPlayer;
@@ -228,4 +229,13 @@ describe('ServerModel', () => {
       }
     });
   }
+
+  it("sends each of MarsBot's options", () => {
+    const options = {
+      automa: {enabled: true, noGenerationLimit: true, difficulty: Difficulty.HARD, corporation: true, turmoilTRReduction: 7, turmoilSetupDelegates: 2, colonyVP: true, finalGreeneryNoCorpEffects: true},
+    } as const;
+    [game, player] = testGame(1, options);
+
+    expect(Server.getPlayerModel(player).game.gameOptions).to.deep.include(options);
+  });
 });

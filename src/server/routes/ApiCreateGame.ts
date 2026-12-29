@@ -109,6 +109,12 @@ function validate(config: NewGameConfig): void {
   if (config.automa?.enabled === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
+  if (![undefined, 7, 10].includes(config.automa?.turmoilTRReduction)) {
+    throw RouteError.badRequest('Turmoil lowers MarsBot\'s TR by 7 or 10');
+  }
+  if (![undefined, 0, 1, 2].includes(config.automa?.turmoilSetupDelegates)) {
+    throw RouteError.badRequest('MarsBot can start with at most 2 delegates in parties');
+  }
   if (![undefined, ...Object.values(Difficulty)].includes(config.automa?.difficulty)) {
     throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
   }
@@ -144,6 +150,12 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
     automa: {
       enabled: config.automa?.enabled === true,
       difficulty: config.automa?.difficulty ?? Difficulty.NORMAL,
+      corporation: config.automa?.corporation === true,
+      finalGreeneryNoCorpEffects: config.automa?.finalGreeneryNoCorpEffects === true,
+      colonyVP: config.automa?.enabled === true && config.automa?.colonyVP === true,
+      turmoilTRReduction: config.automa?.turmoilTRReduction ?? 10,
+      turmoilSetupDelegates: config.automa?.turmoilSetupDelegates ?? 0,
+      noGenerationLimit: config.automa?.enabled === true && config.automa?.noGenerationLimit === true,
     },
     bannedCards: config.bannedCards,
     boardName: boardName,

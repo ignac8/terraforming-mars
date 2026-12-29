@@ -104,6 +104,7 @@ export abstract class Colony implements IColony {
         card.onColonyAddedByAnyPlayer?.(cardOwner, player);
       }
     }
+    player.game.marsBot?.hooks.handleColonyBuilt(player);
 
     if (this.name === ColonyName.LEAVITT) {
       player.triggerOnNonCardTagAdded(Tag.SCIENCE);
