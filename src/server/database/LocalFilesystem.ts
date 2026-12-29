@@ -3,7 +3,7 @@ import {IGame, Score} from '../IGame';
 import {GameOptions} from '../game/GameOptions';
 import {GameId, isGameId, ParticipantId} from '../../common/Types';
 import {SerializedGame} from '../SerializedGame';
-import {Dirent, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync} from 'fs';
+import {Dirent, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'fs';
 import {Session, SessionId} from '../auth/Session';
 import {toID} from '../../common/utils/utils';
 import {TableStatePatch, withTableState} from '../rewind/tableState';
@@ -69,8 +69,16 @@ export class LocalFilesystem implements IDatabase {
 
   saveSerializedGame(serializedGame: SerializedGame): void {
     const text = JSON.stringify(serializedGame, null, 2);
-    writeFileSync(this.filename(serializedGame.id), text);
-    writeFileSync(this.historyFilename(serializedGame.id, serializedGame.lastSaveId), text);
+    LocalFilesystem.replaceFile(this.filename(serializedGame.id), text);
+    LocalFilesystem.replaceFile(this.historyFilename(serializedGame.id, serializedGame.lastSaveId), text);
+  }
+
+  /** Writes a save in one step: a process that is killed meanwhile leaves the old file, not a part of the new one. */
+  private static replaceFile(filename: string, text: string): void {
+    // Not named .json, or it would be listed as a game or a save
+    const temporary = filename.replace(/json$/, 'tmp');
+    writeFileSync(temporary, text);
+    renameSync(temporary, filename);
   }
 
   getGame(gameId: GameId): Promise<SerializedGame> {
@@ -122,8 +130,8 @@ export class LocalFilesystem implements IDatabase {
       }
       const saved: SerializedGame = JSON.parse(readFileSync(this.historyFilename(gameId, saveId)).toString());
       const text = JSON.stringify(withTableState(saved, patch), null, 2);
-      writeFileSync(this.filename(gameId), text);
-      writeFileSync(this.historyFilename(gameId, saveId), text);
+      LocalFilesystem.replaceFile(this.filename(gameId), text);
+      LocalFilesystem.replaceFile(this.historyFilename(gameId, saveId), text);
       return Promise.resolve(true);
     } catch (e) {
       return Promise.reject(e);
