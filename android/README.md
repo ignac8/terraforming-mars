@@ -65,6 +65,9 @@ APK
 - The server listens on port 8386, or any free one when that is taken. A page's
   storage in the browser belongs to the port, so preferences such as the
   language are kept only while the port stays the same.
+- A WebView older than Chrome 110 lacks a few methods the client uses, and a
+  page would stay blank there: `build-apk.sh` puts `webview-polyfills.js` into
+  the app's `index.html`.
 - nodejs-mobile only ships Node 18, so `main.js` polyfills the ES2023
   array methods (`toSorted` and friends) the server uses, and `build-apk.sh`
   bundles the server with esbuild because Node 18 cannot `require()` the
@@ -172,3 +175,9 @@ TMTournament` shows the same output live.
   last page. Every action is saved to disk before it is acknowledged, so
   nothing is lost.
 - **Desktop-sized UI.** The app does not restyle the client for phones.
+- **Storage only grows.** Every move is kept as a whole save, so that replays
+  and rewinds work: about 45 KB each in the first generations, and more later.
+  Nothing on the phone removes finished games.
+- **Move analysis is not kept.** The file database holds its results in memory,
+  so they are worked out again after the app was stopped. Saves, the computer
+  players' thoughts and marked moves are kept.

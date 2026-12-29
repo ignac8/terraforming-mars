@@ -104,6 +104,14 @@ find "$PROJECT/build" -name '*.map' -o -name '*.map.gz' -o -name '*.map.br' | xa
 
 cp -R "$MAIN_CHECKOUT/assets" "$PROJECT/assets"
 
+# Old WebViews lack a few methods the client uses, see webview-polyfills.js.
+node -e '
+  const fs = require("fs");
+  const [script, page] = process.argv.slice(1);
+  const polyfills = "<head>\n<script>\n" + fs.readFileSync(script, "utf8") + "</script>";
+  fs.writeFileSync(page, fs.readFileSync(page, "utf8").replace("<head>", () => polyfills));
+' "$ANDROID_DIR/webview-polyfills.js" "$PROJECT/build/index.html"
+
 # One zip asset, unpacked by ProjectInstaller on the phone. Loose asset files
 # would not do: the Android asset merger strips ".gz" from asset names, so
 # main.js and main.js.gz would collide.
