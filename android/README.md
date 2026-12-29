@@ -28,6 +28,8 @@ APK
   the system browser. A game page has no links out of it, so the round
   button in the bottom-right corner opens a menu: the main menu (`/`), the
   saved games (`/games-overview?serverId=offline`, one join link per seat),
+  "Delete a saved game" (`SavedGames.java` restarts the app and removes that
+  game's files before the server starts, which has its games in memory),
   the admin panel (`/admin?serverId=offline`, with the stats and metrics
   pages for debugging) and the diagnostics bundle.
 - The WebView never goes to the network. A page draws nothing until its
@@ -37,27 +39,42 @@ APK
   that is not for the local server: the Google Fonts stylesheet and font
   files come from `assets/fonts/` (what Google Fonts serves a current
   Chrome, under the Ubuntu Font Licence in `UFL.txt`), anything else gets an
-  empty 404 at once and a line in the app log. `smoke-test.sh` fails when
-  the page links anything else off the phone.
+  empty 404 at once and a line in the app log.
+- Nothing shown in the app leads off the phone. `offline-links.js`, put into the
+  packaged page, hides links of words to other sites, leaves their pictures,
+  and hides the help page's rulebooks tab. The client built with
+  `TM_MARSBOT_ONLY` has no "Report a bug" and no warning about purged games.
+- `build-apk.sh` runs `smoke-test.sh` on the packaged game before it makes the
+  APK, with `node@18` and `no-network.js` preloaded: the build fails when the
+  server reaches for anything off the device, when the page or the client loads
+  something from off the phone, or when the game no longer runs on the Node
+  version of the app.
 - The server runs the code of the game checkout, configured through the
   environment the launcher sets: `HOST=127.0.0.1`, `LOCAL_FS_DB` (the
   JSON-files database), `NODE_ENV=production`, `SERVER_ID=offline` (fixed,
   so the admin button works; the server only listens on the phone's own
-  loopback). The one game-code change on this branch is a build-time
-  switch: `vite.config.mts` defines `process.env.TM_MARSBOT_ONLY`, off by
-  default. When it is `1`, `CreateGameForm.vue` fixes one human seat with
-  MarsBot on and hides, rather than greys out, everything that cannot be
-  changed in such a game: the player count, the MarsBot toggle, the board
-  (Tharsis), the first player, the options and fan expansions MarsBot
-  disables, the Discord invite. `build-apk.sh` always rebuilds the client
-  with the switch on, so a normal `npm run build` of this branch behaves like
+  loopback) and `GZIP_SAVES=1` (a save takes about a tenth of the room; plain
+  ones of older versions still open).
+- `vite.config.mts` defines `process.env.TM_MARSBOT_ONLY`, off by default. When
+  it is `1`, `CreateGameForm.vue` fixes one human seat with MarsBot on, hides
+  what MarsBot rules out rather than greying it out, and lays the page out for
+  a phone. Every option MarsBot can play with stays, which
+  `CreateGameForm.spec.ts` checks. `build-apk.sh` always builds the client with
+  the switch on, so a normal `npm run build` of this branch behaves like
   `automa`.
+- The server listens on port 8385, or any free one when that is taken. A page's
+  storage in the browser belongs to the port, so preferences such as the
+  language are kept only while the port stays the same.
+- A WebView older than Chrome 110 lacks a few methods the client uses, and a
+  page would stay blank there: `build-apk.sh` puts `webview-polyfills.js` into
+  the app's `index.html`.
 - nodejs-mobile only ships Node 18, so `main.js` polyfills the ES2023
   array methods (`toSorted` and friends) the server uses, and `build-apk.sh`
   bundles the server with esbuild because Node 18 cannot `require()` the
   ESM-only packages (`uuid`, `html-escaper`, `ansi-escape-sequences`) the
-  server depends on. The native database drivers (`pg`, `better-sqlite3`)
-  are replaced by empty stubs; the app never uses them.
+  server depends on. It also gives `crypto` to the server as a global. The
+  native database drivers (`pg`, `better-sqlite3`) are replaced by empty
+  stubs; the app never uses them.
 
 ## Building
 
@@ -84,10 +101,9 @@ Gradle, the Android Gradle plugin and the nodejs-mobile zip (57 MB, cached
 in `android/.cache/`).
 
 `android/smoke-test.sh` boots the assembled project (`android/build/nodejs-project`)
-with the `node` on PATH, fetches the client bundle, creates a game, checks
-that the admin panel lists it, plays its first move, restarts the server and
-finds the game again behind the same player id. Run it under Node 18 (`nvm use 18`) to exercise the runtime
-major the app embeds; CI does the same after every build.
+with the `node` on PATH and the network refused, fetches the client bundle, plays
+a generation against MarsBot, restarts the server and checks that the game goes
+on. `build-apk.sh` runs it under Node 18.
 
 ### GitHub Actions
 
@@ -162,3 +178,6 @@ TerraformingMars` shows the same output live.
   last page. Every action is saved to disk before it is acknowledged, so
   nothing is lost.
 - **Desktop-sized UI.** The app does not restyle the client for phones.
+- **Storage grows with every game.** Every move is kept as a whole save, so
+  that replays and rewinds work. The menu's "Delete a saved game" gives the room
+  back.
