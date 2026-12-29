@@ -86,6 +86,8 @@ impl Game {
         player.stock[MONEY] + if player.heat_is_money { player.stock[HEAT] } else { 0 }
     }
 
+    // Inline, as `budget`, `can_play` and `has_effects`: thinking asks them all the time, and with more callers the compiler stops doing it by itself
+    #[inline(always)]
     pub fn can_afford(&self, p: P, budget: &Budget) -> bool {
         let player = &self.players[p];
         // All of it together can be more than the numbers of the state can hold
@@ -207,6 +209,7 @@ impl Game {
         sorts(self.setup.rebalance)
     }
 
+    #[inline(always)]
     pub fn budget(&self, card: Card, discounts: &Discounts) -> Budget {
         let def = self.def(card);
         let mut reserved = [0; 6];
@@ -488,6 +491,7 @@ impl Game {
             .sum()
     }
 
+    #[inline(always)]
     pub fn can_play(&self, p: P, card: Card, discounts: &Discounts) -> bool {
         // Cheapest test first: most cards in a hand are too expensive
         let budget = self.budget(card, discounts);
@@ -495,6 +499,7 @@ impl Game {
     }
 
     /// Whether the effects of the card can take place next to what `budget` takes.
+    #[inline(always)]
     fn has_effects(&self, p: P, card: Card, budget: &Budget) -> bool {
         self.def(card).behavior.is_none_or(|behavior| self.can_execute(p, card, behavior, Some(budget)))
             && code(card).can_play.is_none_or(|can_play| can_play(self, p, card, budget))
