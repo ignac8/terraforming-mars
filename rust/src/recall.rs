@@ -18,6 +18,8 @@ pub struct Recall {
     round: u8,
     deck: u16,
     discards: u16,
+    /// How often the discard pile had become the deck.
+    shuffles: u16,
     /// Cards that the player held or could keep then, without the pack.
     own: CardSet,
     // As in `Seat`
@@ -33,13 +35,15 @@ impl Recall {
         let cards = |text: &str| numbers::<u16>(text).into_iter().map(Card).filter(|card| card.is_project()).collect::<CardSet>();
         let parts: Vec<&str> = text.split('|').collect();
         let &[times, own, discarded, passed, fresh, ref packs @ ..] = &parts[..] else { return Recall::default() };
-        let &[generation, iteration, round, deck, discards] = &numbers::<u16>(times)[..] else { return Recall::default() };
+        // Those of older saves don't count the shuffles
+        let &[generation, iteration, round, deck, discards, ref shuffles @ ..] = &numbers::<u16>(times)[..] else { return Recall::default() };
         Recall {
             generation: generation as u8,
             iteration: iteration as u8,
             round: round as u8,
             deck,
             discards,
+            shuffles: shuffles.first().copied().unwrap_or(0),
             own: cards(own),
             discarded: cards(discarded),
             passed: cards(passed),
@@ -49,14 +53,14 @@ impl Recall {
     }
 
     pub fn describe(&self) -> String {
-        let times = join([self.generation as u16, self.iteration as u16, self.round as u16, self.deck, self.discards], ",");
+        let times = join([self.generation as u16, self.iteration as u16, self.round as u16, self.deck, self.discards, self.shuffles], ",");
         let sets = [self.own, self.discarded, self.passed, self.fresh].into_iter().chain(self.packs);
         std::iter::once(times).chain(sets.map(|cards| ids(cards.iter()))).collect::<Vec<_>>().join("|")
     }
 
     /// Looks at the table when `p` is asked something. `waiting`: cards to choose or to pay for. `opened`: cards that the player has drawn
-    /// since the last question and that went to the discard pile.
-    pub fn look(&mut self, g: &Game, p: P, waiting: CardSet, opened: CardSet) {
+    /// since the last question and that went to the discard pile. `shuffles`: how often the discard pile has become the deck in this game.
+    pub fn look(&mut self, g: &Game, p: P, waiting: CardSet, opened: CardSet, shuffles: u16) {
         // Nobody remembers preludes: they are played before anything else
         let cards = |zone: Zone| g.cards(zone, p).filter(|card| card.is_project()).collect::<CardSet>();
         let (drafted, pack) = (cards(Zone::Drafted), cards(Zone::Pack));
@@ -66,13 +70,6 @@ impl Recall {
 
         let table = plus(plus(own, pack), played);
         let gone = minus(plus(self.own, opened), table);
-        let is_back = minus(self.discarded, table) != self.discarded;
-        if deck > self.deck || discards < self.discards || is_back {
-            // The discarded cards were shuffled. From now on these cards can be anywhere.
-            (self.discarded, self.passed) = (CardSet::EMPTY, CardSet::EMPTY);
-        } else {
-            self.discarded = plus(self.discarded, gone);
-        }
 
         let (iteration, round) = if is_draft(g.phase) { (g.initial_draft, g.draft_round) } else { (0, 0) };
         if (self.generation, self.iteration) != (g.generation, iteration) || round == 0 {
@@ -90,11 +87,20 @@ impl Recall {
             self.fresh = plus(self.fresh, pack);
         }
 
+        let is_back = minus(self.discarded, table) != self.discarded;
+        if shuffles != self.shuffles || deck > self.deck || discards < self.discards || is_back {
+            // The discarded cards were shuffled. From now on these cards can be anywhere.
+            (self.discarded, self.passed) = (CardSet::EMPTY, CardSet::EMPTY);
+        } else {
+            self.discarded = plus(self.discarded, gone);
+        }
+
         let seen = plus(own, played);
         self.discarded = minus(self.discarded, plus(seen, pack));
         self.passed = minus(self.passed, plus(plus(seen, pack), self.discarded));
         self.fresh = minus(self.fresh, seen);
-        (self.generation, self.iteration, self.round, self.deck, self.discards, self.own) = (g.generation, iteration, round, deck, discards, own);
+        (self.generation, self.iteration, self.round) = (g.generation, iteration, round);
+        (self.deck, self.discards, self.shuffles, self.own) = (deck, discards, shuffles, own);
     }
 
     /// The memory for thinking ahead.

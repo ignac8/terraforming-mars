@@ -1262,7 +1262,7 @@ function play(number: number) {
   Game.prototype.save = saved;
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
-  game.log = () => {};
+  game.log = (message: string) => message.includes('shuffled') && log.call(game, message); // The bot is told of these
   programs = settings.both ? ['', BotWords.BIG] : [settings.big ? BotWords.BIG : BotWords.program(game)];
   programs.forEach((program) => used.add(program));
   const {boardName, expansions, solarPhaseOption} = game.gameOptions as GameOptions;
