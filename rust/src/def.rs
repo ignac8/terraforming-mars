@@ -391,8 +391,9 @@ named! {
     LandSpecialist Pioneer Trader Smith Researcher
     Agronomist VSpacefarer Geologist Engineer Farmer
     Planetologist Architect Coastguard CForester Fundraiser
-    Briber Builder7 Hydrologist Landshaper Legend4 Merchant Metallurgist Philantropist
-    Producer Spacefarer Sponsor Tactician4 Terraformer29 Terran Thawer Tycoon10
+    Terran Landshaper Merchant3 Sponsor Lobbyist
+    Briber Builder7 Hydrologist Legend4 Merchant Metallurgist Philantropist
+    Producer Spacefarer Tactician4 Terraformer29 Thawer Tycoon10
 }
 
 named! {
@@ -404,16 +405,14 @@ named! {
     Suburbian Investor Botanist Incorporator Metropolist
     Traveller Landscaper Highlander Promoter Blacksmith
     Electrician Founder Mogul AZoologist Forecaster
-    Administrator Biologist Collector Manufacturer Visionary
+    Collector Innovator Constructor Manufacturer Physicist
+    Administrator Biologist Visionary
 }
 
 /// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
 ///
-/// What only the others need asks this first, so that it isn't even there in a program without them. It can follow the switch for the larger program
-/// once the server chooses between the two.
-pub const ALL_MAPS: bool = true;
-/// How many maps in `data::BOARDS` every program knows: the first ones.
-pub const USUAL_MAPS: usize = 3;
+/// What only the others need asks this first, so that it isn't even there in a program without them. `BotWords.program` chooses between the two.
+pub const ALL_MAPS: bool = cfg!(feature = "big");
 
 impl Milestone {
     /// Whether it belongs to Tharsis, Hellas or Elysium.
@@ -432,7 +431,7 @@ impl Award {
 /// The most milestones and the most awards of a game. It is 5 of each, and one more with Venus. Only three of each can be claimed and funded.
 ///
 /// The program for smaller games has no room for the sixth, since each place takes time.
-pub const MOST_GOALS: usize = if cfg!(feature = "big-map") { 6 } else { 5 };
+pub const MOST_GOALS: usize = if cfg!(feature = "big") { 6 } else { 5 };
 
 /// The milestones or the awards of a game, from 1 to `MOST_GOALS`, but always 5 in the smaller program. It is read as a slice.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -443,7 +442,7 @@ pub struct Few<T> {
 }
 
 const fn is_possible(count: usize) -> bool {
-    count == MOST_GOALS || cfg!(feature = "big-map") && count > 0 && count < MOST_GOALS
+    count == MOST_GOALS || cfg!(feature = "big") && count > 0 && count < MOST_GOALS
 }
 
 impl<T: Copy> Few<T> {
@@ -472,7 +471,7 @@ impl<T: Copy> Few<T> {
 impl<T> std::ops::Deref for Few<T> {
     type Target = [T];
     fn deref(&self) -> &[T] {
-        let count = if cfg!(feature = "big-map") { self.count as usize } else { MOST_GOALS };
+        let count = if cfg!(feature = "big") { self.count as usize } else { MOST_GOALS };
         &self.all[..count]
     }
 }
@@ -485,12 +484,12 @@ pub struct GoalSet {
 }
 
 /// How many spaces a map can have. Those of a smaller one come first.
-pub const SPACES: usize = if cfg!(feature = "big-map") { 93 } else { 63 };
+pub const SPACES: usize = if cfg!(feature = "big") { 93 } else { 63 };
 
 /// A set of spaces, a bit for each.
-#[cfg(not(feature = "big-map"))]
+#[cfg(not(feature = "big"))]
 pub type Spaces = u64;
-#[cfg(feature = "big-map")]
+#[cfg(feature = "big")]
 pub type Spaces = u128;
 
 /// A table with a row for each space, from the rows for the first ones.
@@ -553,7 +552,9 @@ pub mod bonus {
     /// A step of temperature. As the ocean it has to be paid.
     pub const TEMPERATURE: usize = 6;
     pub const ENERGY: usize = 7;
-    pub const COUNT: usize = 8;
+    /// One of any resource of the player.
+    pub const ANY: usize = 8;
+    pub const COUNT: usize = 9;
 }
 
 /// The number of the first place off Mars, those of `data::CITIES_OFF_MARS` in order. They aren't in any set of spaces: the game never offers one, and

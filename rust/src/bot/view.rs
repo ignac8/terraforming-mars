@@ -413,6 +413,7 @@ impl<'v, 'a> Places<'v, 'a> {
         gives[bonus::HEAT] = p.stock[HEAT];
         gives[bonus::CARD] = p.card;
         gives[bonus::ENERGY] = p.stock[ENERGY];
+        gives[bonus::ANY] = p.stock.iter().copied().fold(0.0, f64::max);
         // Hellas and Vastitas Borealis ask for M€ if there is a step left
         gives[bonus::OCEAN] = (p.ocean - board.cost as f64 * p.stock[MONEY]).max(0.0);
         gives[bonus::TEMPERATURE] = (p.temperature - board.cost as f64 * p.stock[MONEY]).max(0.0);

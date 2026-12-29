@@ -40,9 +40,11 @@ const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
 const CARD_RESOURCES: Record<string, string> = {'Microbe': 'Microbe', 'Animal': 'Animal', 'Science': 'Science', 'Fighter': 'Fighter'};
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic'};
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
+/** Those of them that only the larger program has. They come last. */
+const LARGE = BOARDS.filter((name) => !BotWords.USUAL_BOARDS.includes(name));
 /** Places in `Board::bonus`. */
-const BONUSES = [SpaceBonus.STEEL, SpaceBonus.TITANIUM, SpaceBonus.PLANT, SpaceBonus.HEAT, SpaceBonus.DRAW_CARD, SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE, SpaceBonus.ENERGY];
+const BONUSES = [SpaceBonus.STEEL, SpaceBonus.TITANIUM, SpaceBonus.PLANT, SpaceBonus.HEAT, SpaceBonus.DRAW_CARD, SpaceBonus.OCEAN, SpaceBonus.TEMPERATURE, SpaceBonus.ENERGY, SpaceBonus.STANDARD_RESOURCE];
 
 /** Something that the bot has no word for. */
 class Unknown extends Error {}
@@ -293,6 +295,8 @@ function bonusesOf(space: Space): Array<SpaceBonus> {
   return space.bonus.filter((bonus) => bonus !== SpaceBonus.DELEGATE);
 }
 
+const largeOnly = (name: BoardName) => LARGE.includes(name) ? '#[cfg(feature = "big")]\n    ' : '';
+
 const TRACK_BONUSES: Record<GlobalParameterTrackBonus, string> = {
   heatproduction: 'HeatProduction', plant: 'PlantProduction', drawcard: 'Card', tr: 'Rating', colony: 'Colony', ocean: 'Ocean', temperature: 'Temperature',
 };
@@ -385,8 +389,11 @@ pub static ROWS: [[u16; ${names.length}]; 4] = [
 ${levels.map((level) => `    [${level.join(', ')}],`).join('\n')}
 ];
 
-pub static BOARDS: [Board; ${BOARDS.length}] = [
-    ${BOARDS.map(board).join(',\n    ')},
+/// How many maps this program knows.
+pub const MAPS: usize = if cfg!(feature = "big") { ${BOARDS.length} } else { ${BOARDS.length - LARGE.length} };
+
+pub static BOARDS: [Board; MAPS] = [
+    ${BOARDS.map((name) => largeOnly(name) + board(name)).join(',\n    ')},
 ];
 `;
 const titles: Array<string> = [];
@@ -410,11 +417,12 @@ const extras = rows.map((name) => row(name, () => {
 }, ''));
 const bonuses = BOARDS.map((name) => {
   const {spaces} = GameSetup.newBoard(options(false, name), new SeededRandom(0));
-  return `    for_spaces([${spaces.map((space) => `&[${bonusesOf(space).map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}], &[]),`;
+  return `    ${largeOnly(name)}for_spaces([${spaces.map((space) => `&[${bonusesOf(space).map((bonus) => BONUSES.indexOf(bonus)).join(', ')}]`).join(', ')}], &[]),`;
 });
 
 const botData = `// Made by ts/cards.ts from the code of the game. Don't edit it.
 #![cfg_attr(rustfmt, rustfmt_skip)]
+use crate::data::MAPS;
 use crate::def::{SPACES, for_spaces};
 
 pub struct Extra {
@@ -431,7 +439,7 @@ ${extras.join('\n')}
 ];
 
 /// What each space gives, in the order of the game's lists.
-pub static BONUSES: [[&[u8]; SPACES]; ${BOARDS.length}] = [
+pub static BONUSES: [[&[u8]; SPACES]; MAPS] = [
 ${bonuses.join('\n')}
 ];
 `;
