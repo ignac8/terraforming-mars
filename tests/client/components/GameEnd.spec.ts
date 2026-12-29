@@ -5,6 +5,7 @@ import GameEnd from '@/client/components/GameEnd.vue';
 import VictoryPointChart from '@/client/components/gameend/VictoryPointChart.vue';
 import {fakeGameModel, fakePlayerViewModel, fakePublicPlayerModel, fakeVictoryPointsBreakdown} from './testHelpers';
 import {CardName} from '@/common/cards/CardName';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function mountAutomaGame(total: number, instantWin: boolean, victoryPointsByGeneration: Array<number> = [], corpName?: CardName) {
   const marsBotPlayer = fakePublicPlayerModel({
@@ -14,7 +15,7 @@ function mountAutomaGame(total: number, instantWin: boolean, victoryPointsByGene
     victoryPointsBreakdown: fakeVictoryPointsBreakdown({total, detailsCards: corpName === undefined ? [] : [{cardName: 'Corporation', victoryPoint: 4}]}),
     victoryPointsByGeneration,
     globalParameterSteps: {'temperature': 2, 'oceans': 1},
-    marsBot: {difficulty: 'normal', tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin, corpName},
+    marsBot: {difficulty: Difficulty.NORMAL, tracks: [], actionDeckSize: 0, bonusDeckSize: 0, instantWin, corpName},
   });
   const participant = fakePlayerViewModel({game: fakeGameModel({mode: 'automa'})});
   participant.players[0].megacredits = 10;
