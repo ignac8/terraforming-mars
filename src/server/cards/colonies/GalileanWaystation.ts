@@ -31,7 +31,7 @@ export class GalileanWaystation extends Card implements IProjectCard {
   }
 
   public override bespokePlay(player: IPlayer) {
-    player.game.automaHooks?.adjustGalileanWaystation(player);
+    player.game.marsBot?.hooks.adjustGalileanWaystation(player);
     return undefined;
   }
 }
