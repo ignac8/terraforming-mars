@@ -140,6 +140,10 @@ export class SeatWalk {
     const {save, inputs, sandbox, player} = await this.load(saveId);
     player.botMemory = memory.words;
     const isRecorded = SeatWalk.stateCheck(save, sandbox);
+    // A new game logs these after its first save, unless it was loaded again before the first answer
+    if (saveId === 0 && inputs[0] !== undefined && !isRecorded(inputs[0])) {
+      sandbox.logBotLevels();
+    }
     const turn = new BotTurn(this.words, player, memory.opened);
     await SeatWalk.breathe();
     for (const recorded of inputs) {
