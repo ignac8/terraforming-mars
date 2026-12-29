@@ -10,3 +10,4 @@ crate-type = ["cdylib"]
 
 [dependencies]
 tm = { path = ".." }
+tm-big = { path = "../big" }

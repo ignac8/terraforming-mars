@@ -47,7 +47,7 @@ describe('SeatWalk', () => {
 
   after(() => quick.stop());
 
-  const think = (text: string) => quick.answer({text: 'plan work=0\n' + text, ms: 0, seed: 0});
+  const think = (text: string) => quick.answer({program: BotWords.BIG, text: 'plan work=0\n' + text, ms: 0, seed: 0});
 
   function take<T extends {name: CardName}>(deck: Array<T>, name: CardName): T {
     return deck.splice(deck.findIndex((card) => card.name === name), 1)[0];

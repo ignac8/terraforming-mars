@@ -7,8 +7,14 @@ use crate::jobs::{Question, Reaction, Then};
 use crate::rules::{Budget, around};
 use crate::state::*;
 
-/// What a player has to have of each resource after paying for the milestone Merchant.
-const MERCHANT: i16 = 2;
+/// What a player has to have of each resource after paying for this milestone.
+fn kept(milestone: Milestone) -> i16 {
+    match milestone {
+        Milestone::Merchant => 2,
+        Milestone::Merchant3 => 3,
+        _ => 0,
+    }
+}
 /// M€ that the milestone Briber costs more than others.
 const BRIBE: i16 = 12;
 
@@ -81,6 +87,8 @@ pub(crate) trait Counts {
             Milestone::LandSpecialist => count(self.tiles() & self.special()),
             // Colonies, and nobody has any without that expansion. The game has the milestone on Utopia Planitia all the same.
             Milestone::Pioneer => 0,
+            // Delegates of Turmoil. Amazonis Planitia has the milestone also without that expansion.
+            Milestone::Lobbyist => 0,
             Milestone::Trader => g.kinds_stored(p),
             Milestone::Smith | Milestone::Metallurgist => self.production(STEEL) + self.production(TITANIUM),
             Milestone::Researcher => with_wild(tag::SCIENCE),
@@ -107,7 +115,7 @@ pub(crate) trait Counts {
             Milestone::Landshaper => {
                 (self.tiles() & self.special() != 0) as i16 + (self.cities() != 0 || self.off_mars() > 0) as i16 + (self.greeneries() != 0) as i16
             }
-            Milestone::Merchant => me.stock.iter().filter(|&&amount| amount >= MERCHANT).count() as i16,
+            Milestone::Merchant | Milestone::Merchant3 => me.stock.iter().filter(|&&amount| amount >= kept(milestone)).count() as i16,
             Milestone::Philantropist => self.cards(Sort::Pointed),
             Milestone::Producer => (0..6).map(|unit| self.production(unit)).sum(),
             Milestone::Sponsor => self.cards(Sort::Dear),
@@ -159,6 +167,11 @@ pub(crate) trait Counts {
             Award::Administrator => self.cards(Sort::Untagged),
             Award::Biologist => self.tag(tag::MICROBE) + self.tag(tag::PLANT) + self.tag(tag::ANIMAL),
             Award::Collector => me.stock.iter().filter(|&&amount| amount > 0).count() as i16 + g.kinds_stored(p),
+            // Only project cards
+            Award::Innovator => self.cards(Sort::Automated) + self.cards(Sort::Active) + self.events() - g.has_corporation_in_events(p) as i16,
+            // And colonies, which nobody has without that expansion
+            Award::Constructor => count(self.cities()) + self.off_mars(),
+            Award::Physicist => self.tag(tag::SCIENCE) + self.tag(tag::SPACE),
             Award::Manufacturer => self.production(STEEL) + self.production(HEAT),
             Award::Visionary => g.len(Zone::Hand, p) as i16,
         }
@@ -211,7 +224,7 @@ impl Counts for Now<'_> {
 }
 
 impl Milestone {
-    /// The score that reaches it. For Merchant and Briber see `Game::reaches`.
+    /// The score that reaches it. For Briber and both kinds of Merchant see `Game::reaches`.
     pub fn needs(self) -> i16 {
         match self {
             Milestone::Briber => 1,
@@ -222,8 +235,9 @@ impl Milestone {
             Milestone::Ecologist | Milestone::Pioneer | Milestone::Researcher | Milestone::Agronomist => 4,
             Milestone::VSpacefarer | Milestone::Spacefarer | Milestone::Hydrologist | Milestone::Legend4 | Milestone::Tactician4 => 4,
             Milestone::Tactician | Milestone::Legend | Milestone::Farmer | Milestone::Philantropist | Milestone::Terran | Milestone::Thawer => 5,
-            Milestone::Energizer | Milestone::Generalist | Milestone::Smith | Milestone::Metallurgist | Milestone::Merchant => 6,
-            Milestone::Builder7 => 7,
+            Milestone::Energizer | Milestone::Generalist | Milestone::Smith | Milestone::Metallurgist => 6,
+            Milestone::Merchant | Milestone::Merchant3 => 6,
+            Milestone::Builder7 | Milestone::Lobbyist => 7,
             Milestone::Builder | Milestone::Diversifier => 8,
             Milestone::Specialist | Milestone::Engineer | Milestone::Tycoon10 => 10,
             Milestone::Fundraiser => 12,
@@ -240,7 +254,9 @@ impl Game {
     pub fn reaches(&self, p: P, milestone: Milestone) -> bool {
         match milestone {
             Milestone::Briber if ALL_MAPS => self.can_pay(p, self.claim_cost(p, milestone)),
-            Milestone::Merchant if ALL_MAPS => self.can_afford(p, &Budget { cost: self.milestone_cost(p), reserved: [MERCHANT; 6], ..Budget::default() }),
+            Milestone::Merchant | Milestone::Merchant3 if ALL_MAPS => {
+                self.can_afford(p, &Budget { cost: self.milestone_cost(p), reserved: [kept(milestone); 6], ..Budget::default() })
+            }
             _ => Now { g: self, p }.milestone(milestone) >= milestone.needs(),
         }
     }
@@ -256,9 +272,11 @@ impl Game {
 
     /// What a question about a payment asks for.
     pub fn bill(&self, q: &Question) -> Budget {
-        let keeps = ALL_MAPS && matches!(q.reaction, Reaction::Pay(Then::Milestone(place)) if self.goals().milestones[place as usize] == Milestone::Merchant);
-        let with = source::metals(q.steel, q.titanium);
-        Budget { cost: q.most as i16, with, reserved: [if keeps { MERCHANT } else { 0 }; 6] }
+        let keeps = match q.reaction {
+            Reaction::Pay(Then::Milestone(place)) if ALL_MAPS => kept(self.goals().milestones[place as usize]),
+            _ => 0,
+        };
+        Budget { cost: q.most as i16, with: source::metals(q.steel, q.titanium), reserved: [keeps; 6] }
     }
 
     /// Tiles that are no oceans, greeneries or plain cities.

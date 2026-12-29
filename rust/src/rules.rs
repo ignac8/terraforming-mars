@@ -271,7 +271,12 @@ impl Game {
 
     /// Played events. Pharmacy Union counts as one once it lies face down.
     pub fn events(&self, p: P) -> i16 {
-        (self.players[p].events + (self.has_promo() && self.players[p].is_disabled) as u8) as i16
+        (self.players[p].events + self.has_corporation_in_events(p) as u8) as i16
+    }
+
+    /// Whether Pharmacy Union lies among the events of the player.
+    pub fn has_corporation_in_events(&self, p: P) -> bool {
+        self.has_promo() && self.players[p].is_disabled
     }
 
     /// The player with Mons Insurance.

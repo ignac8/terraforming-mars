@@ -2,14 +2,18 @@
 //   record.ts '{"first": 0, "last": 100, "bots": 0.5}'
 // `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
-// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€.
+// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€. On Amazonis
+// Planitia it leaves those that give any resource, for a mine and the tiles after it.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
-// `each`: with `goals`, how many milestones and how many awards a game has, for the larger program. 5 if it isn't there.
+// `each`: with `goals`, how many milestones and how many awards a game has, 5 if it isn't there.
 // `promo`: the part of the games with promo cards, all of them or none if it is left out. `only`: "promo" stands for all these cards.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `corporations`: at least five names of printed ones: all others are banned.
 // `keep`: a file for the recording of the last game that differs.
+// `big`: always with the larger program. Without it each game goes to the one that the server would choose.
+// `both`: with both programs, for games that the smaller one knows. The bots of both have to give the same answers.
+// `work`: how much the bots think ahead. Not at all if it isn't there.
 // `only`: "coded" stands for all cards with effects that are code.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
@@ -49,6 +53,7 @@ import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
 import {SelectResources} from '@/server/inputs/SelectResources';
+import {SelectResource} from '@/server/inputs/SelectResource';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
 import {Player} from '@/server/Player';
@@ -68,18 +73,21 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, promo?: number, corporations?: string, keep?: string};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, promo?: number, corporations?: string, keep?: string, big?: boolean, both?: boolean, work?: number};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
 const promoCards = Object.keys(PROMO_CARD_MANIFEST.projectCards).filter((name) => names.includes(name));
 const wanted = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : list(settings.only);
 const TOURNAMENT = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
+/** The programs for this game, and all of them so far. */
+let programs: ReadonlyArray<string> = [];
+const used = new Set<string>();
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
 const boards = settings.boards === undefined ? BOARDS.slice(0, 3) : settings.boards === 'all' ? BOARDS : list(settings.boards) as Array<BoardName>;
 const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
@@ -261,6 +269,9 @@ function questionOf(game: any, player: any, input: PlayerInput, inside = false):
   if (input instanceof SelectOption) {
     return 'or(o)';
   }
+  if (input instanceof SelectResource) {
+    return `or(${input.include.map(() => 'o').join('|')})`;
+  }
   if (input instanceof SelectCard) {
     const {cards, config} = input;
     const enabled = cards.filter((_, i) => config.enabled?.[i] !== false);
@@ -330,6 +341,7 @@ function answerOf(game: any, input: PlayerInput, response: any): string {
   case 'payment': return ['pay', ...BotWords.paid(response.payment)].join(' ');
   case 'resources': return `units ${RESOURCES.map((unit) => response.units[unit]).join(' ')}`;
   case 'option': return 'option 0 0';
+  case 'resource': return `option ${(input as SelectResource).include.indexOf(response.resource)} 0`;
   }
   return bad(input);
 }
@@ -491,6 +503,9 @@ class RandomPlayer {
       const amount = dice.chance(0.3) ? dice.one([input.min, input.max]) : input.min + dice.below(input.max - input.min + 1);
       return {type: 'amount', amount: dice.chance(wrong) ? input.max + 1 : amount};
     }
+    if (input instanceof SelectResource) {
+      return {type: 'resource', resource: dice.one(input.include)};
+    }
     if (input instanceof SelectPlayer) {
       return {type: 'player', player: dice.one(dice.chance(wrong) ? player.game.players as ReadonlyArray<any> : input.players).color};
     }
@@ -636,6 +651,19 @@ class Tweaker {
         return;
       }
     }
+    // Not before a first action, which could need some of this land
+    if (settings.edge && game.gameOptions.boardName === BoardName.AMAZONIS_PLANITIA && game.players.every((one: any) => one.pendingInitialActions.length === 0) && dice.chance(0.5)) {
+      const free = (game.board.spaces as ReadonlyArray<any>).filter((space) => space.spaceType === 'land' && space.tile === undefined && space.player === undefined);
+      for (const space of free.filter((space) => !space.bonus.includes(SpaceBonus.STANDARD_RESOURCE))) {
+        const p = dice.below(game.players.length);
+        space.tile = {tileType: TileType.GREENERY};
+        space.player = game.players[p];
+        write(`t tile ${p} ${TileType.GREENERY} ${spaceAt(space)}`);
+      }
+      this.hand(turn, id(dice.one([CardName.MINING_RIGHTS, CardName.MINING_AREA])));
+      this.stock(turn, 0, 40 + dice.below(40));
+      return this.stock(turn, 3, 8 + dice.below(10));
+    }
     const count = game.players.length;
     const any = () => dice.chance(0.7) ? turn : dice.below(count);
     for (const card of dice.some(wanted, 2)) {
@@ -667,8 +695,8 @@ class Tweaker {
       }
       this.production(any(), 0, dice.below(8) - 5);
     } else if (what < 8) {
-      game.temperature = Math.max(game.temperature, -30 + 2 * dice.below(20));
-      game.oxygenLevel = Math.max(game.oxygenLevel, dice.below(15));
+      game.temperature = Math.max(game.temperature, -30 + 2 * dice.below((game.max.temperature + 30) / 2 + 1));
+      game.oxygenLevel = Math.max(game.oxygenLevel, dice.below(game.max.oxygen + 1));
       write(`t levels ${game.temperature} ${game.oxygenLevel}`);
     } else if (what < 9) {
       for (let i = dice.below(8); i > 0; i--) {
@@ -802,6 +830,8 @@ function play(number: number) {
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
   game.log = () => {};
+  programs = settings.both ? ['', BotWords.BIG] : [settings.big ? BotWords.BIG : BotWords.program(game)];
+  programs.forEach((program) => used.add(program));
   const {boardName, expansions, draftVariant, initialDraftVariant, startingCorporations} = game.gameOptions as GameOptions;
   if (boardName !== BOARDS[board] || expansions.prelude || expansions.venus || expansions.promo !== promo) {
     throw new Error('wrong options');
@@ -880,7 +910,12 @@ function play(number: number) {
     const input = player.getWaitingFor()!;
     let response: InputResponse | undefined;
     if (isBot[p] && !input.optional) {
-      const [answer, memory] = bot.answer('plan work=0\n' + turns[p].ask(input), 0).split('\n');
+      const question = `plan work=${settings.work ?? 0}\n${turns[p].ask(input)}`;
+      const [reply, other] = programs.map((program) => bot.answer(program + question, 0));
+      if (other !== undefined && other !== reply) {
+        write(`leak the smaller program answers ${reply}, the larger one ${other}`.replaceAll('\n', '\t'));
+      }
+      const [answer, memory] = reply.split('\n');
       turns[p].remember(memory);
       response = site.response(player, input, answer);
     }
@@ -921,7 +956,6 @@ function play(number: number) {
 }
 
 let bot = loadBot();
-const expected = bot.follow('');
 const seen = new Set<string>();
 const different: Array<string> = [];
 const numbers = settings.numbers ?? Array.from({length: settings.last - settings.first}, (_, i) => settings.first + i);
@@ -936,7 +970,7 @@ for (const number of numbers) {
   }
   try {
     questions += recording.filter((line) => line.startsWith('q ')).length;
-    const happened = bot.follow(recording.join('\n'));
+    const happened = programs.flatMap((program) => bot.follow(program + recording.join('\n')));
     if (error !== undefined) {
       throw error;
     }
@@ -956,6 +990,7 @@ for (const number of numbers) {
     }
   }
 }
+const expected = Array.from(new Set(Array.from(used).flatMap((program) => bot.follow(program))));
 const never = expected.filter((what) => !seen.has(what));
 process.stdout.write([
   ...different,

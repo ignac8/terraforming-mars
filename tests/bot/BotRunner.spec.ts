@@ -174,6 +174,8 @@ describe('BotRunner', () => {
     {boardName: BoardName.ELYSIUM, players: 2, tournament: false},
     {boardName: BoardName.HELLAS, players: 5, tournament: true},
     {boardName: BoardName.THARSIS, players: 5, tournament: false},
+    {boardName: BoardName.AMAZONIS_PLANITIA, players: 3, tournament: false},
+    {boardName: BoardName.AMAZONIS_PLANITIA, players: 5, tournament: false},
   ] as const) {
     it('plays a whole game with a person ' + JSON.stringify(run), async () => {
       console.error = (...args) => {
