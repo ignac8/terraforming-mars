@@ -316,13 +316,16 @@ export default defineComponent({
     },
     /** Creates the game and goes to the person's page in it, as there is nobody to give the other links to. */
     async createGame() {
+      // Before the form puts a color's name where there is none, which must not be kept for the next game.
+      const typedName = this.players[0].name;
       const config = await this.serializeSettings();
       if (config === undefined) {
         return;
       }
       if (this.rememberSettings) {
         // The page takes the first seat for the person's, which a random first player would have moved.
-        const players = [...config.players].sort((a, b) => Number(a.bot === true) - Number(b.bot === true));
+        const players = config.players.map((player) => ({...player, name: player.bot ? '' : typedName}))
+          .sort((a, b) => Number(a.bot === true) - Number(b.bot === true));
         createGameSettingsStorage.save(this.toSettings({...config, players}));
       }
       try {

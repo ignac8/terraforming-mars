@@ -127,6 +127,20 @@ describe('BotsCreateGameForm', () => {
     expect(reset.expansions.tournament).is.true;
   });
 
+  it('keeps only a typed name for the next game', async () => {
+    PreferencesManager.INSTANCE.set('remember_create_game_settings', true);
+    const first = mount(BotsCreateGameForm, {...globalConfig});
+    await create(first);
+    first.unmount();
+
+    const second = mount(BotsCreateGameForm, {...globalConfig});
+    await flushPromises();
+    await second.find('#color-blue-radio').setValue(true);
+    const restored = await create(second);
+
+    expect(restored.players.find((player) => !player.bot)?.name).eq('Blue');
+  });
+
   it('deals a saved game again, to as many seats as it had', async () => {
     savedGames = [{id: 'g123', board: BoardName.HELLAS, generation: 5, players: 3, createdTimeMs: 0}];
     const wrapper = mount(BotsCreateGameForm, {...globalConfig});
