@@ -13,6 +13,9 @@
             <span class="resource-icon resource-icon--megacredits tooltip tooltip-bottom" :data-tooltip="$t('MegaCredits (M€)')"></span>
             <div class="resource-item-stock-count">{{ player.megacredits }}</div>
           </div>
+          <div class="resource-item-prod">
+            <span class="resource-item-prod-count tooltip tooltip-bottom" :data-tooltip="$t('M€ per VP')">{{ mcPerVPLabel }}</span>
+          </div>
         </div>
         <div v-for="deck in decks" :key="deck.label" class="resource-item marsbot-deck">
           <div class="resource-item-stock">
@@ -73,6 +76,9 @@ export default defineComponent({
     colorClass(): string {
       return playerColorClass(this.player.color, 'bg_transparent');
     },
+    mcPerVPLabel(): string {
+      return this.marsBot.mcPerVP ? `${this.marsBot.mcPerVP}/VP` : '';
+    },
     decks(): Array<{label: string, tooltip: string, size: number}> {
       return [
         {label: 'Action', tooltip: 'Action Deck', size: this.marsBot.actionDeckSize},
@@ -82,7 +88,7 @@ export default defineComponent({
   },
   methods: {
     trackTooltip(track: MarsBotTrackModel): string {
-      const names = track.tags.map((tag) => this.$t(tag)).join(', ');
+      const names = [...track.tags, ...track.productions].map((name) => this.$t(name)).join(', ');
       return translateTextWithParams('${0} track', [names]);
     },
   },
@@ -93,6 +99,10 @@ export default defineComponent({
 // Nothing opens on click, unlike a player's name.
 .marsbot-row .player-info-details .player-info-name {
   cursor: default;
+}
+// MarsBot's row in the player overview (MarsBotRow.vue).
+.marsbot-row .resource-item-prod-count {
+  font-size: 11px;
 }
 // A player's row has the card buttons here, which keep the VP off the last resource box.
 .marsbot-row .resource-items-cont {

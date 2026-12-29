@@ -12,7 +12,7 @@ function mount(layout: MarsBotTrackModel['layout'], victoryPoints: Partial<Victo
   const player = fakePublicPlayerModel({victoryPointsBreakdown: fakeVictoryPointsBreakdown(victoryPoints)});
   const marsBot: MarsBotModel = {
     difficulty: Difficulty.NORMAL,
-    tracks: [{tags: [Tag.SCIENCE], position: 2, layout}],
+    tracks: [{tags: [Tag.SCIENCE], productions: [], position: 2, layout}],
     actionDeckSize: 0,
     bonusDeckSize: 0,
     instantWin: false,

@@ -9,6 +9,7 @@
       <div v-for="(track, trackIndex) in marsBot.tracks" :key="trackIndex" class="marsbot-track">
         <div class="marsbot-track-label">
           <div v-for="tag in track.tags" :key="tag" class="marsbot-tag tooltip tooltip-bottom" :class="'tag-' + tag" :data-tooltip="$t(tag)"></div>
+          <div v-for="production in track.productions" :key="production" class="marsbot-prod tooltip tooltip-bottom" :class="'marsbot-prod--' + production" :data-tooltip="$t(production)"></div>
         </div>
         <span class="marsbot-track-pos">{{ track.position }}</span>
         <div class="marsbot-track-squares">
@@ -225,6 +226,21 @@ export default defineComponent({
   background-position: center !important;
   box-shadow: 0 0 2px #000;
 }
+.marsbot-prod {
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  background: center / contain no-repeat;
+  outline: 2px solid #8b5a2b;
+  outline-offset: -1px;
+  border-radius: 2px;
+}
+.marsbot-prod--megacredits { background-image: url(/assets/resources/megacredit.png); }
+.marsbot-prod--steel { background-image: url(/assets/resources/steel.png); }
+.marsbot-prod--titanium { background-image: url(/assets/resources/titanium.png); }
+.marsbot-prod--plants { background-image: url(/assets/resources/plant.png); }
+.marsbot-prod--energy { background-image: url(/assets/resources/power.png); }
+.marsbot-prod--heat { background-image: url(/assets/resources/heat.png); }
 .marsbot-track-pos {
   font-family: Prototype, monospace;
   font-size: 14px;
