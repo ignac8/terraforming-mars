@@ -191,8 +191,8 @@ describe('ServerModel', () => {
   });
 
   it('sends MarsBot after the other players', () => {
-    [game, player] = testGame(1, {automa: true, showVP: 'all'});
-    const marsBot = game.automaHooks!.marsBot;
+    [game, player] = testGame(1, {automa: {enabled: true}, showVP: 'all'});
+    const marsBot = game.marsBot!;
     marsBot.megacredits = 17;
     setTrack(marsBot, Tag.SPACE, 3);
     const spaceTrack = marsBot.marsBotBoard.tracks[marsBot.marsBotBoard.tagToTrack[Tag.SPACE]!];
@@ -216,8 +216,8 @@ describe('ServerModel', () => {
     {showVP: 'none', phase: Phase.END, expected: {total: 22, vpByGeneration: [20]}},
   ] as const) {
     it("sends MarsBot's VP " + JSON.stringify(run), () => {
-      [game, player] = testGame(1, {automa: true, showVP: run.showVP});
-      const marsBot = game.automaHooks!.marsBot;
+      [game, player] = testGame(1, {automa: {enabled: true}, showVP: run.showVP});
+      const marsBot = game.marsBot!;
       marsBot.megacredits = 17; // 2 VP
       marsBot.player.victoryPointsByGeneration = [20];
       game.phase = run.phase;
