@@ -1,5 +1,11 @@
 <template>
   <div class="player-home-block player-home-block--setup nofloat">
+    <div class="player-home-block" v-if="marsBotPlayer?.marsBot?.corpName !== undefined">
+      <DynamicTitle title="MarsBot" :color="marsBotPlayer.color" />
+      <b v-i18n>{{ marsBotPlayer.marsBot.corpName }}</b>
+      <div class="marsbot-corp-desc" v-i18n>{{ marsBotPlayer.marsBot.corpDescription }}</div>
+    </div>
+
     <template v-if="isInitialDraftingPhase">
       <div v-for="card in playerView.dealtCorporationCards" :key="card.name" class="cardbox">
         <Card :card="card" />
@@ -138,6 +144,9 @@ export default defineComponent({
     isInitialDraftingPhase(): boolean {
       return (this.game.phase === Phase.INITIALDRAFTING) && this.game.gameOptions.initialDraftVariant;
     },
+    marsBotPlayer(): PublicPlayerModel | undefined {
+      return this.playerView.players.find((player) => player.marsBot !== undefined);
+    },
   },
   components: {
     Board,
@@ -168,3 +177,13 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped lang="less">
+.marsbot-corp-desc {
+  font-size: 12px;
+  color: #aaa;
+  font-style: italic;
+  margin-bottom: 6px;
+  contain: inline-size;
+}
+</style>
