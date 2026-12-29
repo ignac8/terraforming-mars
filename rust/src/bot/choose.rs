@@ -599,7 +599,8 @@ impl<'a> Bot<'a> {
             }
             Ask::Options => {
                 let mut best: Option<(f64, Answer)> = None;
-                for (i, choice) in q.choices().iter().enumerate() {
+                let can_pay = !view.g.is_short(view.p);
+                for (i, choice) in q.choices().iter().enumerate().filter(|(_, choice)| can_pay || choice.pick != Pick::Pay) {
                     let (score, detail) = self.option(view, q, choice)?;
                     if best.is_none_or(|(most, _)| score > most) {
                         let answer = if choice.pick == Pick::Pay {

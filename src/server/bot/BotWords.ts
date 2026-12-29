@@ -402,6 +402,11 @@ export class BotWords {
   /** Whether a card asks `player` this because of what somebody else does, or while all produce. The state and the question explain it. */
   public static isAside(player: IPlayer, input: PlayerInput): boolean {
     const {phase, activePlayer} = player.game;
+    if (phase === Phase.SOLAR) {
+      // Either World Government Advisor acts in the middle of a turn, or the first player for the World Government
+      const isTurn = activePlayer.actionsThisGeneration.has(CardName.WORLD_GOVERNMENT_ADVISOR);
+      return player !== (isTurn ? activePlayer : player.game.first);
+    }
     return (phase === Phase.ACTION || phase === Phase.PRELUDES) && activePlayer !== player || phase === Phase.PRODUCTION && (activePlayer !== player || input instanceof SelectAmount);
   }
 

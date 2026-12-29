@@ -166,7 +166,12 @@ pub const CARDS: &[Entry] = &[
     ),
     (
         PROJECT_EDEN,
-        Code { can_play: Some(|g, p, _, _| g.len(Zone::Hand, p) >= 3), play: Some(|g, _, this| Ok(eden_question(g, this, 0))), go: Some(eden), ..Code::NONE },
+        Code {
+            can_play: Some(|g, p, _, _| g.len(Zone::Hand, p) >= 3 && !g.is_short(p)),
+            play: Some(|g, _, this| Ok(eden_question(g, this, 0))),
+            go: Some(eden),
+            ..Code::NONE
+        },
     ),
     (
         RECESSION,

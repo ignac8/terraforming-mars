@@ -2,8 +2,8 @@
 
 use tm::bot::{Bot, Mind};
 use tm::data::BOARDS;
-use tm::data::card::{DECOMPOSERS, LAW_SUIT, PSYCHROPHILES, SOIL_ENRICHMENT};
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, module, source};
+use tm::data::card::{DECOMPOSERS, LAW_SUIT, PROJECT_EDEN, PSYCHROPHILES, SOIL_ENRICHMENT};
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, PLANTS, Parameter, module, source};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -136,6 +136,23 @@ fn every_card_lies_in_one_place() {
                 .sum();
             assert_eq!(with_players + offered + waiting + game.draw_pile().len() + game.discard_pile().len(), all, "game {number}");
         }
+    }
+}
+
+#[test]
+fn project_eden_needs_cards_and_no_debt_of_plants() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    for (cards, plants, expected) in [(3, 0, true), (2, 0, false), (3, -1, false)] {
+        let mut game = (0..).map(start).find(|game| game.setup.modules == module::PRELUDE | module::PRELUDE_2).unwrap();
+        while game.len(Zone::Hand, 0) > 0 {
+            let card = game.cards(Zone::Hand, 0).next().unwrap();
+            game.take(Zone::Hand, 0, card);
+        }
+        (0..cards).for_each(|card| game.put(Zone::Hand, 0, Card(card)));
+        game.players[0].stock[PLANTS] = plants;
+        assert_eq!(game.can_play_prelude(0, PROJECT_EDEN), expected, "{cards} cards, {plants} plants");
     }
 }
 

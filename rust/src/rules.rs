@@ -118,7 +118,7 @@ impl Game {
     }
 
     /// Whether anything in the stock is below zero, which Moss can do to the plants. Then nothing is affordable but a
-    /// plain number of M€ that the player has.
+    /// plain number of M€ that the player has: not even a rise of the rating that costs nothing.
     pub fn is_short(&self, p: P) -> bool {
         self.players[p].stock.iter().any(|&amount| amount < 0)
     }

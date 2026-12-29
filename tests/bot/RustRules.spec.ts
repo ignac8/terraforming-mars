@@ -35,14 +35,14 @@ const PROMO_GAMES: ReadonlyArray<object> = [
   {numbers: [73228], bots: 0.4, promo: 1, only: 'promo', boards: 'all', goals: true},
 ];
 
-/** Where promo cards and those of Prelude meet: an action that needs cards in the hand, a bill paid with what is worth nothing for it, and questions to others in all parts of a turn. */
+/** Where promo cards and those of Prelude meet: an action that needs cards in the hand, a bill paid with what is worth nothing for it, questions to others in all parts of a turn, and one to another player while World Government Advisor acts. */
 const BOTH_GAMES: ReadonlyArray<object> = [
-  {numbers: [50402, 57011], bots: 0.4, preludes: 1, promo: 1, tournament: false},
+  {numbers: [50402, 57011, 50431], bots: 0.4, preludes: 1, promo: 1, tournament: false},
   {numbers: [9321, 9457], bots: 0.3, preludes: 1, promo: 1, tournament: false, only: 'Double Down,Merger', pairs: true, generations: 1},
 ];
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '2e27fc433e46fe9c0e16ecd0042d5ccb79d9d1b0c047981cb67b2b39cfc68cda'};
+const KNOWN = {bot: 2, hash: 'fb2a69501ffd345d1ad1763253ec0dfc9cf309ad2dfaef1fccccbca6e71672fb'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

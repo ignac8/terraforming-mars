@@ -1,5 +1,6 @@
 //! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
 
+use crate::data::card::WORLD_GOVERNMENT_ADVISOR;
 use crate::data::{BOARDS, DEFS, MODULES, ROWS};
 use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
@@ -509,6 +510,16 @@ impl Game {
     /// Whether the players take turns, so that only one of them can have something to do.
     pub fn is_turn(&self) -> bool {
         matches!(self.phase, Phase::Preludes | Phase::Action | Phase::Solar)
+    }
+
+    /// Whether World Government Advisor acts in the middle of a turn, and not the World Government between two generations.
+    pub fn is_advised(&self) -> bool {
+        self.phase == Phase::Solar && self.players[self.active as P].used.has(WORLD_GOVERNMENT_ADVISOR)
+    }
+
+    /// Whose turn it is. For the World Government the first player acts.
+    pub fn acts(&self) -> P {
+        (if self.phase == Phase::Solar && !self.is_advised() { self.first } else { self.active }) as P
     }
 
     pub fn count(&self) -> usize {
