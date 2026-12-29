@@ -340,3 +340,14 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped>
+/* The bar at the bottom clears the preferences gear on its left and the app's own menu button on its right. */
+.create-game-action-row .create-game-action {
+  width: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding-left: 44px;
+  padding-right: 44px;
+}
+</style>

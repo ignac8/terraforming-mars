@@ -11,6 +11,12 @@
     var i = Math.trunc(index) || 0;
     return this[i < 0 ? this.length + i : i];
   }
+  // No Android WebView has notifications, and the client asks for permission when the person's turn comes.
+  if (window.Notification === undefined) {
+    window.Notification = {permission: 'denied', requestPermission: function() {
+      return Promise.resolve('denied');
+    }};
+  }
   polyfill(Array.prototype, 'at', at);
   polyfill(String.prototype, 'at', at);
   polyfill(Array.prototype, 'toSorted', function(compareFn) {
