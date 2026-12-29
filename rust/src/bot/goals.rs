@@ -66,6 +66,7 @@ struct After<'a> {
     g: &'a Game,
     p: P,
     facts: &'a Facts,
+    played: &'a [Cell<Option<i16>>; Sort::ALL.len()],
 }
 
 impl Counts for After<'_> {
@@ -82,7 +83,13 @@ impl Counts for After<'_> {
         self.facts.events
     }
     fn cards(&self, sort: Sort) -> i16 {
-        self.g.count_played(self.p, &self.g.sorts()[sort]) + self.facts.new_card.is_some_and(|def| sort.has(def)) as i16
+        let kept = &self.played[sort as usize];
+        let played = kept.get().unwrap_or_else(|| {
+            let count = self.g.count_played(self.p, &self.g.sorts()[sort]);
+            kept.set(Some(count));
+            count
+        });
+        played + self.facts.new_card.is_some_and(|def| sort.has(def)) as i16
     }
     fn rating(&self) -> i16 {
         self.facts.rating
@@ -131,6 +138,8 @@ pub struct Goals {
     list: [Option<Goal>; 2 * MOST_GOALS],
     count: usize,
     facts: Facts,
+    /// How many cards of each `Sort` the player has in play, as far as a goal has asked.
+    played: [Cell<Option<i16>>; Sort::ALL.len()],
 }
 
 /// Places in `Notes::known`: cards, then steps of production and of the rating from -8 to 8, then tiles of three kinds.
@@ -148,7 +157,7 @@ fn place_of(first: usize, steps: i16) -> Option<usize> {
 impl Goals {
     pub fn new(view: &View) -> Goals {
         let (g, p, w, vp) = (view.g, view.p, view.w, view.now().vp);
-        let mut goals = Goals { list: [const { None }; 2 * MOST_GOALS], count: 0, facts: Facts::new(g, p) };
+        let mut goals = Goals { list: [const { None }; 2 * MOST_GOALS], count: 0, facts: Facts::new(g, p), played: Default::default() };
         if g.milestones_count < GOALS {
             for (i, &milestone) in g.goals().milestones.iter().enumerate() {
                 let what = What::Milestone(milestone);
@@ -196,7 +205,7 @@ impl Goals {
     }
 
     fn score(&self, view: &View, what: What, facts: &Facts) -> i16 {
-        let after = After { g: view.g, p: view.p, facts };
+        let after = After { g: view.g, p: view.p, facts, played: &self.played };
         match what {
             What::Milestone(milestone) => after.milestone(milestone),
             What::Award(award) => after.award(award),
