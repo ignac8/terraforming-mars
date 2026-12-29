@@ -410,7 +410,7 @@
 .create-game--marsbot-only {
   input:disabled,
   input:disabled + label,
-  .create-game-subsection-label {
+  .create-game-fan-heading {
     display: none;
   }
 }
@@ -534,5 +534,92 @@
   .create-game-page-container,
   .create-game-page-column {
     display: block;
+  }
+}
+
+// On a phone, MarsBot's options come first and the buttons stand two in a row.
+@media only screen and (max-width: 767px) {
+  .create-game--marsbot-only {
+    .create-game-page-container {
+      display: flex;
+      flex-flow: column nowrap;
+    }
+
+    .create-game-page-column-stack,
+    .create-game-fan-expansions {
+      display: contents;
+    }
+
+    .create-game-page-column-stack > .create-game-page-column:last-child {
+      order: -1;
+    }
+
+    .create-game-page-column {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      padding: 8px 0;
+
+      > h4,
+      > .create-game-subsection-label,
+      > .create-game-option-note,
+      > .create-game-page-column-row,
+      > label[for="automa-turmoil-tr"],
+      > label[for="automa-turmoil-delegates"] {
+        grid-column: 1 / -1;
+        margin: 0;
+      }
+
+      > .create-game-subsection-label {
+        padding: 6px 0 0;
+      }
+
+      label {
+        margin: 0;
+        padding: 6px 8px;
+        font-size: 16px;
+      }
+    }
+
+    .create-game-page-column-row {
+      gap: 6px;
+    }
+
+    .create-game-corporations-count {
+      width: 56px;
+      margin-right: 6px;
+      padding-left: 12px;
+    }
+
+    .create-game-player {
+      box-sizing: border-box;
+      margin: 0;
+    }
+
+    .create-game-player-name {
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    // Keeps clear of the preferences gear on the left and the app's menu button on the right.
+    .create-game-action {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 10px 52px 10px 40px;
+
+      .btn {
+        padding: 0 10px;
+        font-size: 16px;
+      }
+
+      .form-checkbox {
+        margin-right: 0;
+        font-size: 16px;
+      }
+    }
+
+    .create-game-action-gap {
+      margin-left: 4px;
+    }
   }
 }

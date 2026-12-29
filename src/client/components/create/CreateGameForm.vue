@@ -275,7 +275,7 @@
             <label for="undo-checkbox">
               <span v-i18n>Player undo</span>&nbsp;<a :href="wikiUrls.allowUndo" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank">&#9432;</a>
             </label>
-            <div class="create-game-option-note" v-if="undoOption">
+            <div class="create-game-option-note" v-if="undoOption && !marsBotOnly">
               <span v-i18n>Rewind to any earlier move. With more than one player, every other player must agree, and only while the game runs.</span>
             </div>
 
@@ -361,7 +361,7 @@
 
           <div class="create-game-page-column-stack">
             <div class="create-game-page-column" v-if="playersCount > 1 || automa">
-              <h4 v-i18n>Multiplayer Options</h4>
+              <h4 v-if="!marsBotOnly" v-i18n>Multiplayer Options</h4>
 
               <div class="create-game-page-column-row">
                 <div>
@@ -559,12 +559,12 @@
 
       <div class="create-game-action-row">
         <div class="create-game-action">
-          <label>
+          <label v-if="!marsBotOnly">
             <div class="btn btn-primary btn-action btn-lg btn-rounded"><i class="icon icon-upload"></i></div>
             <input style="display: none" type="file" accept=".json" id="settings-file" ref="file" @change="uploadSettings()">
           </label>
 
-          <label>
+          <label v-if="!marsBotOnly">
             <div @click="downloadSettings()" class="btn btn-primary btn-action btn-lg btn-rounded"><i class="icon icon-download"></i></div>
           </label>
 
@@ -581,7 +581,7 @@
       </div>
     </div>
 
-    <div class="changelog"><a :href="wikiUrls.changelog" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank"><u v-i18n>Read our changelog to get the latest updates.</u></a></div>
+    <div class="changelog" v-if="!marsBotOnly"><a :href="wikiUrls.changelog" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank"><u v-i18n>Read our changelog to get the latest updates.</u></a></div>
     <div class="discord-invite" v-if="!marsBotOnly">
       (<span v-i18n>Looking for people to play with</span>? <a :href="constants.DISCORD_INVITE" class="tooltip" v-i18n data-tooltip="Link opens in a new tab/window" target="_blank"><u v-i18n>Join us on Discord</u></a>.)
     </div>
@@ -902,7 +902,8 @@ export default defineComponent({
     // TM_MARSBOT_ONLY is a build-time switch (vite.config.mts), off by
     // default. The Android app's build turns it on: one human seat against
     // MarsBot, and whatever MarsBot rules out is hidden rather than greyed
-    // (see .create-game--marsbot-only in create_game_form.less).
+    // (see .create-game--marsbot-only in create_game_form.less). Everything
+    // MarsBot can play with stays. The app can't open or save files.
     marsBotOnly(): boolean {
       return process.env.TM_MARSBOT_ONLY === '1';
     },

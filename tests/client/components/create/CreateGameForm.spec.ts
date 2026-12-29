@@ -634,6 +634,34 @@ describe('CreateGameForm', () => {
     expect(wrapper.vm.solarPhaseOption).eq(true);
   });
 
+  it('leaves out no option that MarsBot can play with when built with TM_MARSBOT_ONLY', async () => {
+    const marsBotOnly = process.env.TM_MARSBOT_ONLY;
+    const optionIds = async () => {
+      const wrapper = mount(CreateGameForm, {...globalConfig});
+      wrapper.vm.initialDraft = true;
+      wrapper.vm.escapeVelocityMode = true;
+      await wrapper.vm.$nextTick();
+      return wrapper.findAll<HTMLInputElement>('input, select').filter((input) => !input.element.disabled).map((input) => input.element.id || input.element.name || input.element.placeholder);
+    };
+    try {
+      const onTheSite = await optionIds();
+      process.env.TM_MARSBOT_ONLY = '1';
+      const inTheApp = await optionIds();
+
+      const left = onTheSite.filter((id) => !inTheApp.includes(id));
+      expect(left).to.have.members([
+        ...[1, 2, 3, 4, 5, 6].map((count) => `${count}-radio`), 'automa-checkbox', 'firstIndex', // Always one person against MarsBot
+        'settings-file', // The app has no file picker
+      ]);
+    } finally {
+      if (marsBotOnly === undefined) {
+        delete process.env.TM_MARSBOT_ONLY;
+      } else {
+        process.env.TM_MARSBOT_ONLY = marsBotOnly;
+      }
+    }
+  });
+
   it('offers MarsBot games only when built with TM_MARSBOT_ONLY (the Android app)', async () => {
     const marsBotOnly = process.env.TM_MARSBOT_ONLY;
     process.env.TM_MARSBOT_ONLY = '1';
