@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {DifficultyLevel} from '@/common/automa/AutomaTypes';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '../../common/GlobalParameter';
 import {Tag} from '../../common/cards/Tag';
 import {IGame} from '../IGame';
@@ -28,7 +28,7 @@ export interface IMarsBot {
   /** The bot's M€ pool. */
   megacredits: number;
   /** The game's difficulty level. */
-  readonly difficulty: DifficultyLevel;
+  readonly difficulty: Difficulty;
   /** The M€ a Failed Action pays at the game's difficulty. */
   readonly failedActionMc: number;
   /** M€ that Government Intervention lets the bot keep. Undefined outside Government Intervention. */

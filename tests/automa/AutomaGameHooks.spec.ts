@@ -42,8 +42,8 @@ describe('AutomaGameHooks', () => {
   let marsBot: MarsBot;
 
   beforeEach(() => {
-    [game, human] = testGame(1, {automa: true});
-    marsBot = game.automaHooks!.marsBot;
+    [game, human] = testGame(1, {automa: {enabled: true}});
+    marsBot = game.marsBot!;
   });
 
   const chooseCorp = MarsBotCorps.choose;
@@ -63,8 +63,8 @@ describe('AutomaGameHooks', () => {
       excluded.push(humanCorp);
       return newCorp(corp);
     };
-    [game, human] = testGame(1, {automa: true, ...options});
-    marsBot = game.automaHooks!.marsBot;
+    [game, human] = testGame(1, {automa: {enabled: true}, ...options});
+    marsBot = game.marsBot!;
     human.pickedCorporationCard = new CrediCor();
     // A loaded game goes back to the first research phase unless the corporation is in play
     human.playedCards.push(human.pickedCorporationCard);
@@ -149,8 +149,8 @@ describe('AutomaGameHooks', () => {
     {floaters: 5, milestones: ['Hoverlord'], claimed: ['Builder', 'Gardener', 'Mayor'], expected: {floaters: 0, cards: 6}},
   ] as const) {
     it('spends 5 floaters on an extra card once Hoverlord is out of reach: ' + JSON.stringify(run), () => {
-      [game] = testGame(1, {automa: true, expansions: {venus: true}});
-      marsBot = game.automaHooks!.marsBot;
+      [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}});
+      marsBot = game.marsBot!;
       const all = [new Hoverlord(), new Builder(), new Gardener(), new Mayor()];
       game.milestones = all.filter((milestone) => run.milestones.some((name) => name === milestone.name));
       for (const name of run.claimed) {
@@ -158,7 +158,7 @@ describe('AutomaGameHooks', () => {
       }
       marsBot.addFloaters(run.floaters);
 
-      game.automaHooks!.handleResearchPhase();
+      game.marsBot!.hooks.handleResearchPhase();
 
       const actual = {floaters: marsBot.floaters, cards: marsBot.actionDeck.cards.length};
       expect(actual).deep.eq(run.expected);
@@ -171,8 +171,8 @@ describe('AutomaGameHooks', () => {
     {raiser: 'human', intervention: false, expected: {mc: 0, marsBotCards: 0, humanCards: 1}},
   ] as const) {
     it('pays MarsBot M€ instead of the card on the Venus track: ' + JSON.stringify(run), () => {
-      [game, human] = testGame(1, {automa: true, expansions: {venus: true}});
-      marsBot = game.automaHooks!.marsBot;
+      [game, human] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}});
+      marsBot = game.marsBot!;
       marsBot.bonusMcBlocked = run.intervention;
       setVenusScaleLevel(game, 6);
 
@@ -189,7 +189,7 @@ describe('AutomaGameHooks', () => {
     {automa: false, expected: false},
   ] as const) {
     it('needs no Venus to terraform Mars with MarsBot, unlike solo: ' + JSON.stringify(run), () => {
-      [game, human] = testGame(1, {automa: run.automa, expansions: {venus: true}});
+      [game, human] = testGame(1, {automa: {enabled: run.automa}, expansions: {venus: true}});
       setTemperature(game, 8);
       setOxygenLevel(game, 14);
       maxOutOceans(human);
@@ -206,20 +206,20 @@ describe('AutomaGameHooks', () => {
     // MarsBot took the last turn of generation 1, so it is the active player of the save the research phase starts with.
     expect(saved.phase).eq(Phase.RESEARCH);
     expect(saved.activePlayer).eq(marsBot.player.id);
-    expect(game.automaHooks!.getFirstPlayerForActionPhase()).eq(marsBot.player);
+    expect(marsBot.hooks.getFirstPlayerForActionPhase()).eq(marsBot.player);
 
-    const loadedHooks = Game.deserialize(saved).automaHooks!;
+    const loaded = Game.deserialize(saved).marsBot!;
 
-    expect(loadedHooks.marsBot.playedProjectCards.map(toName)).deep.eq(marsBot.playedProjectCards.map(toName));
-    expect(loadedHooks.getFirstPlayerForActionPhase()).eq(loadedHooks.marsBot.player);
+    expect(loaded.playedProjectCards.map(toName)).deep.eq(marsBot.playedProjectCards.map(toName));
+    expect(loaded.hooks.getFirstPlayerForActionPhase()).eq(loaded.player);
   });
 
   for (const run of [
-    {automaCorpOption: false, expected: {corp: undefined, excluded: []}},
-    {automaCorpOption: true, expected: {corp: CardName.ECOLINE, excluded: [CardName.CREDICOR]}},
+    {corporation: false, expected: {corp: undefined, excluded: []}},
+    {corporation: true, expected: {corp: CardName.ECOLINE, excluded: [CardName.CREDICOR]}},
   ]) {
     it("gives MarsBot a corporation other than the human's, only with the option, " + JSON.stringify(run), () => {
-      const excluded = newCorpGame(CardName.ECOLINE, {automaCorpOption: run.automaCorpOption});
+      const excluded = newCorpGame(CardName.ECOLINE, {automa: {enabled: true, corporation: run.corporation}});
 
       skipResearch();
 
@@ -228,7 +228,7 @@ describe('AutomaGameHooks', () => {
   }
 
   it("resolves the corp's box before the action phase, across a reload and into the next generation", () => {
-    newCorpGame(CardName.ECOLINE, {automaCorpOption: true});
+    newCorpGame(CardName.ECOLINE, {automa: {enabled: true, corporation: true}});
     let saved: SerializedGame | undefined;
     game.save = () => saved ??= game.serialize();
     skipResearch();
@@ -237,7 +237,7 @@ describe('AutomaGameHooks', () => {
     expect(pending.automaState?.beforeActionPhasePending).is.true;
 
     const loaded = Game.deserialize(pending);
-    const loadedMarsBot = loaded.automaHooks!.marsBot;
+    const loadedMarsBot = loaded.marsBot!;
     const loadedHuman = loaded.players[0] as TestPlayer;
     expect(loadedMarsBot.actionDeck.cards.map((card) => card.name).filter((name) => name === BonusCardName.RAPID_SPROUTING)).has.length(1);
     expect(loadedMarsBot.actionDeck.cards).has.length(5);
@@ -259,7 +259,7 @@ describe('AutomaGameHooks', () => {
     marsBot.beforeActionPhasePending = true;
     marsBot.takeTurn = () => {};
 
-    game.automaHooks!.handleStartActions(marsBot.player);
+    game.marsBot!.hooks.handleStartActions(marsBot.player);
 
     expect(actionDeckNames()).includes(BonusCardName.RAPID_SPROUTING);
   });
@@ -282,7 +282,7 @@ describe('AutomaGameHooks', () => {
   it('tells the corp at the start of a generation', () => {
     marsBot.corp = newCorp(CardName.CELESTIC);
 
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
 
     expect(marsBot.floaters).eq(1);
   });
@@ -298,8 +298,8 @@ describe('AutomaGameHooks', () => {
   // Poseidon advances once for a colony, whoever builds it
   for (const builder of ['human', 'MarsBot'] as const) {
     it('tells the corp once about a colony built by ' + builder, () => {
-      [game, human] = testGame(1, {automa: true, expansions: {colonies: true}});
-      marsBot = game.automaHooks!.marsBot;
+      [game, human] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}});
+      marsBot = game.marsBot!;
       marsBot.corp = newCorp(CardName.POSEIDON);
 
       if (builder === 'human') {
@@ -313,8 +313,8 @@ describe('AutomaGameHooks', () => {
   }
 
   it('tells the corp about a Venus raise', () => {
-    [game, human] = testGame(1, {automa: true, expansions: {venus: true}});
-    marsBot = game.automaHooks!.marsBot;
+    [game, human] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}});
+    marsBot = game.marsBot!;
     marsBot.corp = newCorp(CardName.APHRODITE);
 
     game.increaseVenusScaleLevel(human, 2);
@@ -342,7 +342,7 @@ describe('AutomaGameHooks', () => {
     {prelude: true, expected: 18},
   ] as const) {
     it('ends when the last generation starts, ' + JSON.stringify(run), () => {
-      [game, human] = testGame(1, {automa: true, expansions: {prelude: run.prelude}});
+      [game, human] = testGame(1, {automa: {enabled: true}, expansions: {prelude: run.prelude}});
       game.generation = run.expected - 1;
       skipResearch();
 
@@ -360,7 +360,7 @@ describe('AutomaGameHooks', () => {
     {prelude: true, expected: 18},
   ] as const) {
     it('goes on past the last generation without a generation limit, ' + JSON.stringify(run), () => {
-      [game, human] = testGame(1, {automa: true, automaNoGenerationLimit: true, expansions: {prelude: run.prelude}});
+      [game, human] = testGame(1, {automa: {enabled: true, noGenerationLimit: true}, expansions: {prelude: run.prelude}});
       game.generation = run.expected - 1;
       skipResearch();
 
@@ -440,7 +440,7 @@ describe('AutomaGameHooks', () => {
     {boardName: BoardName.VASTITAS_BOREALIS, bonus: SpaceBonus.DELEGATE}, // Asks for a party
   ] as const) {
     it("gives MarsBot's player no placement bonus, " + JSON.stringify(run), () => {
-      [game] = testGame(1, {automa: true, boardName: run.boardName, expansions: {turmoil: true}});
+      [game] = testGame(1, {automa: {enabled: true}, boardName: run.boardName, expansions: {turmoil: true}});
       const botPlayer = game.marsBotPlayer!;
 
       game.addGreenery(botPlayer, spaceWithBonus(game.board, run.bonus));
@@ -452,8 +452,8 @@ describe('AutomaGameHooks', () => {
   }
 
   it('lets MarsBot pay for the ocean of the South Pole on Hellas', () => {
-    [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
-    marsBot = game.automaHooks!.marsBot;
+    [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.HELLAS});
+    marsBot = game.marsBot!;
     marsBot.megacredits = 6;
 
     game.addGreenery(marsBot.player, spaceWithBonus(game.board, SpaceBonus.OCEAN));
@@ -526,8 +526,8 @@ describe('AutomaGameHooks', () => {
   });
 
   it('charges MarsBot nothing when the human covers the South Pole on Hellas', () => {
-    [game, human] = testGame(1, {automa: true, boardName: BoardName.HELLAS});
-    marsBot = game.automaHooks!.marsBot;
+    [game, human] = testGame(1, {automa: {enabled: true}, boardName: BoardName.HELLAS});
+    marsBot = game.marsBot!;
     marsBot.megacredits = 6;
     human.megaCredits = 6;
 
@@ -567,8 +567,8 @@ describe('AutomaGameHooks', () => {
     {colonyName: ColonyName.TITAN, expected: {stored: 1, megacredits: 0}},
   ] as const) {
     it('pays MarsBot its own colony bonus when you trade, ' + JSON.stringify(run), () => {
-      [game, human] = testGame(1, {automa: true, expansions: {colonies: true}});
-      marsBot = game.automaHooks!.marsBot;
+      [game, human] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}});
+      marsBot = game.marsBot!;
       const colony = ColonyDeserializer.deserialize(run.colonyName)!;
       colony.colonies = [marsBot.player.id];
       colony.trackPosition = 3;
@@ -585,8 +585,8 @@ describe('AutomaGameHooks', () => {
   }
 
   it('puts the Titan colony bonus in the floater pool, not Titan storage, with Venus Next and Colonies', () => {
-    [game, human] = testGame(1, {automa: true, expansions: {venus: true, colonies: true}});
-    marsBot = game.automaHooks!.marsBot;
+    [game, human] = testGame(1, {automa: {enabled: true}, expansions: {venus: true, colonies: true}});
+    marsBot = game.marsBot!;
     const colony = ColonyDeserializer.deserialize(ColonyName.TITAN)!;
     colony.colonies = [marsBot.player.id];
     colony.trackPosition = 3;
@@ -600,12 +600,12 @@ describe('AutomaGameHooks', () => {
   });
 
   it('spends 5 floaters from the pool on an extra card with Venus Next and Colonies', () => {
-    [game] = testGame(1, {automa: true, expansions: {venus: true, colonies: true}});
-    marsBot = game.automaHooks!.marsBot;
+    [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true, colonies: true}});
+    marsBot = game.marsBot!;
     game.milestones = [new Builder()];
     marsBot.addFloaters(5);
 
-    game.automaHooks!.handleResearchPhase();
+    game.marsBot!.hooks.handleResearchPhase();
 
     const actual = {floaters: marsBot.floaters, cards: marsBot.actionDeck.cards.length};
     expect(actual).deep.eq({floaters: 0, cards: 6});
@@ -616,11 +616,11 @@ describe('AutomaGameHooks', () => {
     {titan: 4, expected: {titan: 4, cards: 4}},
   ] as const) {
     it('spends 5 Titan floaters on an extra card after research, ' + JSON.stringify(run), () => {
-      [game] = testGame(1, {automa: true, expansions: {colonies: true}});
-      marsBot = game.automaHooks!.marsBot;
+      [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}});
+      marsBot = game.marsBot!;
       marsBot.shippingBoard.add(ColonyName.TITAN, run.titan);
 
-      game.automaHooks!.handleResearchPhase();
+      game.marsBot!.hooks.handleResearchPhase();
 
       const actual = {titan: marsBot.shippingBoard.get(ColonyName.TITAN), cards: marsBot.actionDeck.cards.length};
       expect(actual).deep.eq(run.expected);

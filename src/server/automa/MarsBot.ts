@@ -1,5 +1,5 @@
 import {BonusCardName} from '@/common/automa/BonusCardName';
-import {DifficultyLevel, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {Difficulty, FAILED_ACTION_MC, FAILED_ACTION_MC_EASY, LAKEFRONT_OCEAN_BONUS, TrackDefinition, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
@@ -18,6 +18,7 @@ import {IProjectCard} from '@/server/cards/IProjectCard';
 import {cardsFromJSON} from '@/server/createCard';
 import {calculateVictoryPoints} from '@/server/game/calculateVictoryPoints';
 import {IMarsBot} from '@/server/automa/IMarsBot';
+import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBotActionDeck} from '@/server/automa/MarsBotActionDeck';
 import {MarsBotBoard} from '@/server/automa/MarsBotBoard';
 import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
@@ -52,6 +53,8 @@ export class MarsBot implements IMarsBot {
   public readonly turnResolver: MarsBotTurnResolver = new MarsBotTurnResolver(this, this.tilePlacer);
   public readonly colonyPlacer: MarsBotColonyPlacer = new MarsBotColonyPlacer(this);
   private readonly trader: MarsBotTrader = new MarsBotTrader(this);
+  /** Where the game calls MarsBot. */
+  public readonly hooks: AutomaGameHooks = new AutomaGameHooks(this);
 
   public megacredits: number = 0;
   public mcKeptThroughIntervention: number | undefined = undefined;
@@ -76,6 +79,11 @@ export class MarsBot implements IMarsBot {
   /** The colony cubes the bot's tracks haven't reached yet, by `MarsBotCorpTrackCubes.key`. */
   public colonyCubePositions: Set<string> = new Set();
 
+  /** MarsBot's corporation (rulebook B). Undefined until `setCorpAndSetup`. */
+  public corp: MarsBotCorp | undefined = undefined;
+  /** The corp's cubes the bot's tracks have reached, by `MarsBotCorpTrackCubes.key`. They stay reached when a track regresses. */
+  public triggeredCubePositions: Set<string> = new Set();
+
   constructor(
     public readonly game: IGame,
     boardData: ReadonlyArray<TrackDefinition>,
@@ -92,12 +100,12 @@ export class MarsBot implements IMarsBot {
     this.actionDeck = new MarsBotActionDeck(this);
   }
 
-  public get difficulty(): DifficultyLevel {
-    return this.game.gameOptions.automaDifficulty;
+  public get difficulty(): Difficulty {
+    return this.game.gameOptions.automa.difficulty;
   }
 
   public get failedActionMc(): number {
-    return this.difficulty === 'easy' ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
+    return this.difficulty === Difficulty.EASY ? FAILED_ACTION_MC_EASY : FAILED_ACTION_MC;
   }
 
   /**
@@ -123,7 +131,7 @@ export class MarsBot implements IMarsBot {
    * meets add up to 3 or more (rulebook A p.11).
    */
   private hardModeFirstTurnMilestone(): void {
-    if ((this.difficulty !== 'hard' && this.difficulty !== 'brutal') || this.megacredits < 8) {
+    if (this.difficulty < Difficulty.HARD || this.megacredits < 8) {
       return;
     }
     const claimable = this.milestoneAwardEval.getClaimableMilestones();
@@ -143,7 +151,7 @@ export class MarsBot implements IMarsBot {
    * Places the bot's final greeneries, one for each track whose next space is a greenery.
    *
    * The track moves onto that space and the corp's cube there triggers, unless
-   * `automaFinalGreeneryNoCorpEffects` is on. Nothing chains from that space (BGG 3385156): the game has
+   * `finalGreeneryNoCorpEffects` is on. Nothing chains from that space (BGG 3385156): the game has
    * ended, so a cube's track advances and card draws do nothing, while its M€ and temperature step still
    * count. With no legal space for the tile the track stays, and the bot
    * takes a Failed Action (rulebook A p.8, BGG 3404826).
@@ -165,7 +173,7 @@ export class MarsBot implements IMarsBot {
       this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
       track.advance();
       this.game.log('${0} places final greenery (${1} track)', (b) => b.player(this.player).string(name));
-      if (!this.game.gameOptions.automaFinalGreeneryNoCorpEffects) {
+      if (!this.game.gameOptions.automa.finalGreeneryNoCorpEffects) {
         this.triggerTrackCube(trackIndex, track.position);
       }
     }
@@ -178,7 +186,7 @@ export class MarsBot implements IMarsBot {
   /**
    * The generation the bot wins at when it starts (rulebook A, p.10).
    *
-   * The game goes past it with the `automaNoGenerationLimit` option.
+   * The game goes past it with the `noGenerationLimit` option.
    */
   public get maxGeneration(): number {
     return getAutomaMaxGeneration(this.game.gameOptions.expansions.prelude);
@@ -187,10 +195,10 @@ export class MarsBot implements IMarsBot {
   /**
    * True once the game reaches its generation limit, 20 or 18 with Prelude, which wins it for the bot.
    *
-   * Never true with the `automaNoGenerationLimit` option.
+   * Never true with the `noGenerationLimit` option.
    */
   public isInstantWin(): boolean {
-    return !this.game.gameOptions.automaNoGenerationLimit && this.game.generation >= this.maxGeneration;
+    return !this.game.gameOptions.automa.noGenerationLimit && this.game.generation >= this.maxGeneration;
   }
 
   public get destroyedBonusCards(): number {
@@ -334,7 +342,7 @@ export class MarsBot implements IMarsBot {
   public placeNeuralInstance(space: Space): void {
     this.game.simpleAddTile(this.player, space, {tileType: TileType.NEURAL_INSTANCE});
     this.gainMc(this.tilePlacer.getTotalPlacementMC(space));
-    this.game.automaHooks?.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
+    this.hooks.handleTilePlaced(this.player, TileType.NEURAL_INSTANCE, space);
     this.neuralInstanceSpace = space;
   }
 
@@ -414,7 +422,7 @@ export class MarsBot implements IMarsBot {
 
   public awardValue(award: IAward): number {
     const score = award.marsBotScore?.(this) ?? award.getScore(this.player);
-    const handicap = this.difficulty === 'easy' ? -5 : 0;
+    const handicap = this.difficulty === Difficulty.EASY ? -5 : 0;
     return score + handicap + (this.corp?.awardScoreBonus?.(this) ?? 0);
   }
 
@@ -649,6 +657,7 @@ export class MarsBot implements IMarsBot {
       neuralInstanceSpaceId: this.neuralInstanceSpace?.id,
       shippingBoard: this.shippingBoard.serialize(),
       temperatureRaises: this.temperatureRaises,
+      firstTurnCheckedGeneration: this.firstTurnCheckedGeneration,
       corpId: this.corp?.name,
       triggeredCubePositions: Array.from(this.triggeredCubePositions),
       vpByGeneration: [...this.player.victoryPointsByGeneration],
@@ -677,6 +686,7 @@ export class MarsBot implements IMarsBot {
     marsBot.neuralInstanceSpace = game.board.spaces.find((space) => space.id === d.neuralInstanceSpaceId);
     marsBot.shippingBoard = MarsBotShippingBoard.deserialize(d.shippingBoard, marsBot);
     marsBot.temperatureRaises = d.temperatureRaises;
+    marsBot.firstTurnCheckedGeneration = d.firstTurnCheckedGeneration;
     marsBot.corp = d.corpId === undefined ? undefined : MarsBotCorps.get(d.corpId);
     // What the corp's setup put on the bot's player, which the setup doesn't run again to restore
     if (marsBot.corp?.name === CardName.LAKEFRONT_RESORTS) {
