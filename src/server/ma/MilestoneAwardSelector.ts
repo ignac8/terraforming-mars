@@ -175,7 +175,7 @@ export function getCandidates(gameOptions: GameOptions): [Array<MilestoneName>, 
     if (manifest.all[name].deprecated) {
       return false;
     }
-    if (gameOptions.automa && !supportedByAutoma(name, gameOptions)) {
+    if (gameOptions.automa.enabled && !supportedByAutoma(name, gameOptions)) {
       return false;
     }
 
