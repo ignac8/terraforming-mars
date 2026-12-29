@@ -17,19 +17,10 @@
                 <label class="label-showVP" :for="`bots-${count}-radio`">{{ count }}</label>
               </div>
             </div>
-
-            <h4 v-i18n>Board</h4>
-            <div v-for="board in shownBoards" :key="board">
-              <input type="checkbox" :id="`${board}-checkbox`" :value="board" v-model="boards">
-              <label :for="`${board}-checkbox`" class="expansion-button">
-                <span class="create-game-board-hexagon" :class="boardColorClass(board)">&#x2B22;</span>
-                <span v-i18n>{{ boardNameToString(board) }}</span>
-              </label>
-            </div>
           </div>
 
           <div class="create-game-page-column">
-            <h4 v-i18n>Options</h4>
+            <h4 v-i18n>Expansions</h4>
             <input type="checkbox" id="tournament-checkbox" name="tournament" v-model="expansions.tournament">
             <label for="tournament-checkbox" class="expansion-button">
               <div class="create-game-expansion-icon expansion-icon-tournament"></div>
@@ -41,19 +32,37 @@
                 <input type="checkbox" :id="`${expansion}-checkbox`" :name="expansion" v-model="expansions[expansion]">
                 <label :for="`${expansion}-checkbox`" class="expansion-button"><span v-i18n>{{ MODULE_NAMES[expansion] }}</span></label>
               </template>
-
-              <input type="checkbox" id="draft-checkbox" v-model="draftVariant">
-              <label for="draft-checkbox"><span v-i18n>Draft variant</span></label>
-
-              <input type="checkbox" id="initialDraft-checkbox" v-model="initialDraft">
-              <label for="initialDraft-checkbox"><span v-i18n>Initial Draft variant</span></label>
             </template>
+          </div>
+
+          <div class="create-game-page-column">
+            <h4 v-i18n>Options</h4>
+            <div v-for="board in shownBoards" :key="board">
+              <input type="checkbox" :id="`${board}-checkbox`" :value="board" v-model="boards">
+              <label :for="`${board}-checkbox`" class="expansion-button">
+                <span class="create-game-board-hexagon" :class="boardColorClass(board)">&#x2B22;</span>
+                <span v-i18n>{{ boardNameToString(board) }}</span>
+              </label>
+            </div>
+
+            <label v-if="!expansions.tournament" for="startingCorpNum-checkbox">
+              <input type="number" class="create-game-corporations-count" min="1" :max="mostCorporations" v-model="startingCorporations" id="startingCorpNum-checkbox" @input="hasChosenCorporations = true">
+              <span v-i18n>Starting Corporations</span>
+            </label>
+
+            <input type="checkbox" id="timer-checkbox" v-model="showTimers">
+            <label for="timer-checkbox"><span v-i18n>Show timers</span></label>
 
             <input type="checkbox" id="undo-checkbox" v-model="undoOption">
             <label for="undo-checkbox"><span v-i18n>Player undo</span></label>
 
-            <input type="checkbox" id="timer-checkbox" v-model="showTimers">
-            <label for="timer-checkbox"><span v-i18n>Show timers</span></label>
+            <template v-if="savedGames.length > 0">
+              <input type="checkbox" id="seeded-checkbox" v-model="seededGame">
+              <label for="seeded-checkbox"><span v-i18n>Set Predefined Game</span></label>
+              <select v-if="seededGame" class="form-input" data-test="saved-game" v-model="clonedGameId">
+                <option v-for="game in savedGames" :key="game.id" :value="game.id">{{ savedGameLabel(game) }}</option>
+              </select>
+            </template>
 
             <div class="create-game-subsection-label" v-i18n>Card rebalance</div>
             <div class="create-game-page-column-row create-game-showVP-options">
@@ -62,6 +71,29 @@
                 <label class="label-showVP" :for="`cardRebalance-${option.value}-radio`" :title="$t(option.tooltip)"><span v-i18n>{{ option.label }}</span></label>
               </div>
             </div>
+
+            <template v-if="!expansions.tournament">
+              <div class="create-game-subsection-label" v-i18n>Filter</div>
+              <input type="checkbox" id="bannedCards-checkbox" v-model="showBannedCards">
+              <label for="bannedCards-checkbox">
+                <span v-i18n>Exclude some cards</span>
+                <span v-if="bannedCards.length">&nbsp;({{ bannedCards.length }})</span>
+              </label>
+            </template>
+          </div>
+
+          <div class="create-game-page-column">
+            <h4 v-i18n>Multiplayer Options</h4>
+            <template v-if="!expansions.tournament">
+              <input type="checkbox" id="draft-checkbox" v-model="draftVariant">
+              <label for="draft-checkbox"><span v-i18n>Draft variant</span></label>
+
+              <input type="checkbox" id="initialDraft-checkbox" v-model="initialDraft">
+              <label for="initialDraft-checkbox"><span v-i18n>Initial Draft variant</span></label>
+            </template>
+
+            <input type="checkbox" id="randomFirstPlayer-checkbox" v-model="randomFirstPlayer">
+            <label for="randomFirstPlayer-checkbox"><span v-i18n>Random first player</span></label>
 
             <template v-if="!expansions.tournament">
               <div class="create-game-subsection-label" v-i18n>Show real-time VP</div>
@@ -77,18 +109,30 @@
           <div class="create-game-players-cont">
             <div class="container">
               <div class="columns">
-                <div class="form-group col6 create-game-player" :class="getPlayerContainerColorClass(players[0].color)">
-                  <input class="form-input create-game-player-name" :placeholder="$t('Your name')" :maxlength="constants.MAX_PLAYER_NAME_LENGTH" v-model="players[0].name">
-                  <div class="create-game-page-color-row">
-                    <div v-for="color in PLAYER_COLORS" :key="color">
-                      <input type="radio" name="playerColor" :id="`color-${color}-radio`" :value="color" v-model="players[0].color">
-                      <label :for="`color-${color}-radio`"><div class="create-game-colorbox" :class="getPlayerCubeColorClass(color)"></div></label>
+                <div v-for="(player, index) in getPlayers" :key="index" class="form-group col6 create-game-player" :class="getPlayerContainerColorClass(player.color)">
+                  <template v-if="index === 0">
+                    <input class="form-input create-game-player-name" :placeholder="$t('Your name')" :maxlength="constants.MAX_PLAYER_NAME_LENGTH" v-model="player.name">
+                    <div class="create-game-page-color-row">
+                      <div v-for="color in PLAYER_COLORS" :key="color">
+                        <input type="radio" name="playerColor" :id="`color-${color}-radio`" :value="color" v-model="player.color">
+                        <label :for="`color-${color}-radio`"><div class="create-game-colorbox" :class="getPlayerCubeColorClass(color)"></div></label>
+                      </div>
                     </div>
-                  </div>
-                </div>
-                <div v-for="(player, index) in getPlayers.slice(1)" :key="player.color" class="form-group col6 create-game-player" :class="getPlayerContainerColorClass(player.color)">
-                  <span v-i18n>Computer player</span> {{ index + 1 }}
-                  <BotLevelSelect v-model="player.botLevel" :levels="botLevels" @set-all="setBotLevels" />
+                  </template>
+                  <template v-else>
+                    <span v-i18n>Computer player</span> {{ index }}
+                    <BotLevelSelect v-model="player.botLevel" :levels="botLevels" @set-all="setBotLevels" />
+                  </template>
+
+                  <label v-if="!expansions.tournament" class="form-label">
+                    <input type="number" class="form-input form-inline player-handicap" min="0" :max="10" v-model.number="player.handicap">
+                    <i class="form-icon"></i><span v-i18n>TR Boost</span>
+                  </label>
+
+                  <label v-if="!randomFirstPlayer" class="form-radio form-inline">
+                    <input type="radio" name="firstIndex" :value="index + 1" v-model="firstIndex">
+                    <i class="form-icon"></i> <span v-i18n>Goes First?</span>
+                  </label>
                 </div>
               </div>
             </div>
@@ -100,16 +144,34 @@
       <p v-else-if="botsHaveToLearn" class="create-game-bots-note" v-i18n>The game has been updated. Computer players do not know everything new yet and may play badly in places.</p>
       <div class="create-game-action-row">
         <div class="create-game-action">
-          <AppButton title="Create game" size="big" data-test="create-game" @click="createGame" :disabled="hasBlockingValidationErrors || boards.length === 0" />
+          <AppButton class="create-game-action-gap" title="Reset" size="big" data-test="reset" @click="resetForBots" />
+          <AppButton class="create-game-action-gap" title="Create game" size="big" data-test="create-game" @click="createGame" :disabled="hasBlockingValidationErrors || boards.length === 0" />
+          <label class="form-checkbox form-inline create-game-action-gap">
+            <input type="checkbox" v-model="rememberSettings" data-test="remember-settings">
+            <i class="form-icon"></i> <span v-i18n>Remember</span>
+          </label>
         </div>
       </div>
     </div>
+
+    <CardsFilter
+      v-if="showBannedCards"
+      @cards-list-changed="updateBannedCards"
+      :title="'Cards to exclude from the game'"
+      :hint="'Start typing the card name to exclude'"
+      :selected="bannedCards"
+      @close="showBannedCards = false"
+    />
   </div>
 </template>
 
 <script lang="ts">
 import {defineComponent} from 'vue';
 import CreateGameForm from '@/client/components/create/CreateGameForm.vue';
+import {createGameSettingsStorage} from '@/client/components/create/createGameSettingsStorage';
+import {translateText} from '@/client/directives/i18n';
+import {SavedGameModel} from '@/common/models/SavedGameModel';
+import {GameId} from '@/common/Types';
 import {boardColorClass} from '@/client/utils/boardColorClass';
 import {BoardName, boardNameToString} from '@/common/boards/BoardName';
 import {DEFAULT_EXPANSIONS, Expansion, EXPANSIONS, MODULE_NAMES} from '@/common/cards/GameModule';
@@ -147,12 +209,40 @@ const SHOW_VP_OPTIONS = [
 export default defineComponent({
   name: 'BotsCreateGameForm',
   extends: CreateGameForm,
+  data() {
+    return {
+      savedGames: [] as ReadonlyArray<SavedGameModel>,
+    };
+  },
   created() {
-    this.playersCount = 2;
-    this.players.forEach((player, i) => player.bot = i > 0);
-    this.boards = [...this.shownBoards];
+    this.setUpForBots();
+  },
+  /** Runs after `CreateGameForm` has restored the settings of the last game. */
+  mounted() {
+    const first = this.getPlayers.findIndex((player) => player.first);
+    if (first !== -1) {
+      this.firstIndex = first + 1;
+    }
+    this.fetchSavedGames();
   },
   watch: {
+    playersCount(value: number) {
+      if (this.firstIndex > value) {
+        this.firstIndex = 1;
+      }
+    },
+    seededGame(value: boolean) {
+      if (value === true && this.clonedGameId === undefined) {
+        this.clonedGameId = this.savedGames[0]?.id;
+      }
+    },
+    /** A game is dealt again to as many seats as it had. */
+    clonedGameId(value: GameId | undefined) {
+      const source = this.savedGames.find((game) => game.id === value);
+      if (source !== undefined) {
+        this.playersCount = source.players;
+      }
+    },
     /** Bots don't choose colors, so the one who has the person's new color gets the old one. */
     'players.0.color': function(value, old) {
       const other = this.players.slice(1).find((player) => player.color === value);
@@ -166,6 +256,15 @@ export default defineComponent({
     botCounts(): ReadonlyArray<number> {
       return this.players.map((_, i) => i).filter((count) => count > 0 &&
         whyBotsCannotSit(Array.from({length: count + 1}, (_, seat) => ({beginner: false, bot: seat > 0}))) === '');
+    },
+    /** The most corporations that every seat of this table can be dealt. */
+    mostCorporations(): number {
+      const players = this.getPlayers.map((player) => ({beginner: false, bot: player.bot}));
+      let most = 0;
+      while (botsCanPlay({players, bannedCards: this.bannedCards, startingCorporations: most + 1})) {
+        most++;
+      }
+      return most;
     },
     /** The boards that bots can play on and that the rules allow. */
     shownBoards(): ReadonlyArray<BoardName> {
@@ -186,11 +285,44 @@ export default defineComponent({
   methods: {
     boardColorClass,
     boardNameToString,
+    /** Sets the form to one person against one computer player, on any board that bots know. */
+    setUpForBots() {
+      this.playersCount = 2;
+      this.players.forEach((player, i) => player.bot = i > 0);
+      this.boards = [...this.shownBoards];
+    },
+    resetForBots() {
+      this.resetSettings();
+      this.setUpForBots();
+    },
+    async fetchSavedGames() {
+      try {
+        const response = await fetch(paths.API_SAVEDGAMES);
+        if (response.ok) {
+          this.savedGames = await response.json();
+        }
+      } catch (error) {
+        console.error('Could not list the saved games', error);
+      }
+    },
+    savedGameLabel(game: SavedGameModel): string {
+      return [
+        translateText(boardNameToString(game.board)),
+        `${translateText('Generation')} ${game.generation}`,
+        `${translateText('Computer players')}: ${game.players - 1}`,
+        new Date(game.createdTimeMs).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'}),
+      ].join(', ');
+    },
     /** Creates the game and goes to the person's page in it, as there is nobody to give the other links to. */
     async createGame() {
       const config = await this.serializeSettings();
       if (config === undefined) {
         return;
+      }
+      if (this.rememberSettings) {
+        // The page takes the first seat for the person's, which a random first player would have moved.
+        const players = [...config.players].sort((a, b) => Number(a.bot === true) - Number(b.bot === true));
+        createGameSettingsStorage.save(this.toSettings({...config, players}));
       }
       try {
         const response = await fetch(paths.API_CREATEGAME, {method: 'POST', body: JSON.stringify(config), headers: {'Content-Type': 'application/json'}});
