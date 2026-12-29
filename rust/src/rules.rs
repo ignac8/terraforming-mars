@@ -407,6 +407,9 @@ impl Game {
         if c.here {
             sum += self.stored(p, card) as i16;
         }
+        if let Some(store) = c.stored {
+            sum += self.stored_of(p, store);
+        }
         if c.events {
             sum += if c.all == Some(true) { self.seats().map(|p| self.events(p)).sum() } else { self.events(p) };
         }
@@ -421,18 +424,20 @@ impl Game {
 
     // Spaces
 
-    pub(crate) fn payable(&self, p: P, spaces: Spaces, budget: Option<&Budget>) -> Spaces {
+    /// Without those that ask for more than the player has. `times`: how often what is printed there is gained.
+    pub(crate) fn payable(&self, p: P, spaces: Spaces, budget: Option<&Budget>, times: i8) -> Spaces {
         let board = self.board();
         if spaces & board.costly == 0 {
             return spaces;
         }
         let mut budget = budget.copied().unwrap_or_default();
-        budget.cost += board.cost as i16;
+        let cost = board.cost as i16 * times as i16;
+        budget.cost += cost;
         // The game looks at what the space raises instead of what the card does, not at both
         let gives_ocean = bits(board.costly).any(|space| board.bonus[space as usize][bonus::OCEAN] > 0);
-        budget.reds = self.reds_cost(p, &Raises::one(if gives_ocean { Parameter::Oceans } else { Parameter::Temperature }));
+        budget.reds = self.reds_cost(p, &Raises::of(if gives_ocean { Parameter::Oceans } else { Parameter::Temperature }, times));
         // Metal can pay for a card, but not for the space of its tile
-        let space_alone = Budget { cost: board.cost as i16, reds: budget.reds, reserved: budget.reserved, ..Budget::default() };
+        let space_alone = Budget { cost, reds: budget.reds, reserved: budget.reserved, ..Budget::default() };
         if self.can_afford(p, &budget) && self.can_afford(p, &space_alone) { spaces } else { spaces & !board.costly }
     }
 
@@ -443,7 +448,7 @@ impl Game {
 
     pub fn land_for(&self, p: P, budget: Option<&Budget>) -> Spaces {
         let reserved = self.board().noctis.map_or(0, |space| 1 << space);
-        self.payable(p, self.board().land & !reserved & !self.nomads & self.unclaimed(p) & !self.too_many_delegates(p), budget)
+        self.payable(p, self.board().land & !reserved & !self.nomads & self.unclaimed(p) & !self.too_many_delegates(p, 1), budget, 1)
     }
 
     /// Land without a tile or a marker, also of the player's own.
@@ -456,7 +461,7 @@ impl Game {
     pub fn spaces_for(&self, p: P, place: Place, budget: Option<&Budget>) -> Spaces {
         let board = self.board();
         if place == Place::Ocean {
-            return self.payable(p, board.ocean & self.unclaimed(p), budget);
+            return self.payable(p, board.ocean & self.unclaimed(p), budget, 1);
         }
         let land = self.land_for(p, budget);
         match place {
@@ -525,13 +530,16 @@ impl Game {
             Needs::Party(party) => self.turmoil().map_or(0, |government| (government.ruling == party || government.delegates[party as usize][p] >= 2) as i16),
             Needs::PartyLeaders => self.led_parties(p),
             Needs::Chairman => self.is_chairman(p) as i16,
-            Needs::Stored(store) => {
-                self.listening(p, &listeners().store).filter(|&card| self.def(card).store == Some(store)).map(|card| self.stored(p, card) as i16).sum()
-            }
+            Needs::Stored(store) => self.stored_of(p, store),
             Needs::ResourceTypes => self.resource_types(p),
             Needs::PlantsRemoved => self.plants_removed as i16,
         };
         if r.max { level <= r.count as i16 } else { level >= r.count as i16 }
+    }
+
+    /// How many resources of this kind lie on the player's cards.
+    pub fn stored_of(&self, p: P, store: Store) -> i16 {
+        self.listening(p, &listeners().store).filter(|&card| self.def(card).store == Some(store)).map(|card| self.stored(p, card) as i16).sum()
     }
 
     /// How many different resources the player has, on cards too.

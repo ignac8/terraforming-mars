@@ -784,6 +784,7 @@ impl<'a> Bot<'a> {
                     (worth + front, 0)
                 }
                 (MARS_UNIVERSITY | FLOODING | HIRED_RAIDERS | SABOTAGE, _) => (0.0, 0),
+                (SPECIAL_PERMIT, _) => (4.0 * p.stock[PLANTS] * (1.0 + view.hurt) + 0.01 * rival(&g.players[tag as usize]), 0),
                 (RECRUITMENT, _) => (g.turmoil().map_or(0.0, |government| view.party(government, Party::ALL[tag as usize])), 0),
                 (card, _) => option_of_prelude(view, q, choice).or_else(|| promo::option(view, q, step, choice)).ok_or(NoAnswer::NoRule(card))?,
             },

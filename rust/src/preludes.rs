@@ -146,8 +146,13 @@ impl Game {
         }
     }
 
+    /// How many can still be drawn.
+    pub fn preludes_left(&self) -> usize {
+        self.preludes.draw_pile().len() + self.preludes.discard_pile().len()
+    }
+
     pub fn can_draw_prelude(&self) -> bool {
-        self.preludes.draw_pile().len() + self.preludes.discard_pile().len() > 0
+        self.preludes_left() > 0
     }
 
     pub fn draw_prelude(&mut self) -> Option<Card> {

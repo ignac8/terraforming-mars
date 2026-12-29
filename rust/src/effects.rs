@@ -285,7 +285,8 @@ impl Game {
         Ok(())
     }
 
-    fn gain_space(&mut self, p: P, space: u8) -> Done {
+    /// Gives the player what is printed on the space.
+    pub(crate) fn gain_space(&mut self, p: P, space: u8) -> Done {
         let bonus = &self.board().bonus[space as usize];
         for (kind, unit) in [(bonus::STEEL, STEEL), (bonus::TITANIUM, TITANIUM), (bonus::PLANT, PLANTS), (bonus::HEAT, HEAT)] {
             self.add_stock(p, unit, bonus[kind] as i16);
@@ -531,7 +532,14 @@ impl Game {
                 self.raise_rating(p, steps)?;
             }
         }
-        if b.delegates > 0 {
+        if b.influence > 0
+            && let Some(government) = self.governments.first_mut()
+        {
+            government.bonus[p] += b.influence;
+        }
+        if b.many_parties {
+            (0..b.delegates).try_for_each(|_| self.defer(p, Act::Delegates { count: 1 }))?;
+        } else if b.delegates > 0 {
             self.defer(p, Act::Delegates { count: b.delegates })?;
         }
         if let Some(count) = &b.add_here

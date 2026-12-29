@@ -98,6 +98,7 @@ fn tweak(g: &mut Game, text: &str) -> Option<()> {
                 (g.waiting[p], g.cont[p]) = (Waiting::Prelude, Cont::PreludeDone(p as u8));
             }
         }
+        "delegate" => g.send_delegate(p as u8, *Party::ALL.get(n[1] as usize)?).ok()?,
         "drop" => {
             g.deck_start += n[0] as u16;
             g.discards.copy_within(n[1] as usize..g.discards_count as usize, 0);

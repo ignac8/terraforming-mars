@@ -50,6 +50,7 @@ import {AndOptions} from '@/server/inputs/AndOptions';
 import {GainResources} from '@/server/inputs/GainResources';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectAmount} from '@/server/inputs/SelectAmount';
+import {newCard} from '@/server/createCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
@@ -142,6 +143,7 @@ function governmentOf(game: any): Array<string> {
     `government=${[turmoil.rulingParty, turmoil.dominantParty].map((party) => PARTIES.indexOf(party.name)).join(',')},${side(turmoil.chairman)}`,
     `parties=${PARTIES.map((name) => turmoil.getPartyByName(name)).map((party) => `${side(party.partyLeader)}:${counts(party.delegates)}`).join(';')}`,
     `reserve=${counts(turmoil.delegateReserve)}`,
+    `influence=${players.map((player: any) => turmoil.playersInfluenceBonus.get(player.id) ?? 0).join(',')}`,
     `sent=${players.map((player: any) => flag(turmoil.usedFreeDelegateAction.has(player))).join('')}`,
     `policy=${players.map((player: any) => flag(player.turmoilPolicyActionUsed)).join('')}`,
     `events=${[turmoil.currentGlobalEvent, turmoil.comingGlobalEvent, turmoil.distantGlobalEvent].map((one) => one === undefined ? '-' : eventOf(one)).join(',')}`,
@@ -168,7 +170,7 @@ function stateOf(game: any): string {
     `awards=${game.fundedAwards.map((one: any) => `${game.awards.findIndex((a: any) => a.name === one.award.name)}:${seat(one.player)}`).join(',')}`,
     `rng=${words.map((word: number) => word.toString(16)).join(',')}`,
     `deck=${pile(game.projectDeck.drawPile)}`, `discards=${pile(game.projectDeck.discardPile)}`,
-    ...game.gameOptions.expansions.prelude ? [`preludes=${pile(game.preludeDeck.drawPile)}/${pile(game.preludeDeck.discardPile)}`] : [],
+    ...BotWords.drawsPreludes(game) ? [`preludes=${pile(game.preludeDeck.drawPile)}/${pile(game.preludeDeck.discardPile)}`] : [],
     ...!BotWords.drawsCorporations(game) ? [] : [`corporations=${pile(game.corporationDeck.drawPile)}/${pile(game.corporationDeck.discardPile)}`],
     `waiting=${game.deferredActions.length}`,
     ...governmentOf(game),
@@ -779,6 +781,19 @@ class Tweaker {
     }
   }
 
+  /** Often two delegates in the party that a card asks for. */
+  private party(p: number, name: CardName) {
+    const party = newCard(name)?.requirements.find((one) => one.party !== undefined)?.party;
+    const {turmoil} = this.game;
+    if (party === undefined || turmoil === undefined || turmoil.delegateReserve.get(this.game.players[p]) < 2 || this.dice.chance(0.3)) {
+      return;
+    }
+    for (let i = 0; i < 2; i++) {
+      turmoil.sendDelegateToParty(this.game.players[p], party, this.game);
+      write(`t delegate ${p} ${PARTIES.indexOf(party)}`);
+    }
+  }
+
   /** Resources on a card, with what the game remembers about them. */
   store(p: number, card: any, count: number) {
     card.resourceCount = count;
@@ -829,7 +844,9 @@ class Tweaker {
           }
         }
         const card = game.players[turn].cardsInHand.find((one: any) => idOf(one) === id(name));
-        this.stock(turn, 0, dice.below(game.players[turn].getCardCost(card) + 10));
+        this.party(turn, name as CardName);
+        // Frontier Town pays three times for the space
+        this.stock(turn, 0, dice.below(game.players[turn].getCardCost(card) + (name === 'Frontier Town' ? 30 : 10)));
         this.stock(turn, 1, dice.below(12));
         this.stock(turn, 2, 0);
         this.production(turn, 4, 1 + dice.below(3));
@@ -850,6 +867,10 @@ class Tweaker {
     for (const card of dice.some(wanted, 2)) {
       if (this.hand(turn, id(card))) {
         this.stock(turn, 0, 60);
+        this.party(turn, card as CardName);
+        if (card === 'Frontier Town') {
+          this.production(turn, 4, 1 + dice.below(2));
+        }
       }
     }
     if (dice.chance(0.04)) {
@@ -989,6 +1010,10 @@ function play(number: number) {
   }
   const withTurmoil = settings.turmoil !== undefined && !tournament && dice.chance(settings.turmoil);
   options.expansions.turmoil = withTurmoil;
+  if (withTurmoil && !withPreludes) {
+    // Its project cards without preludes for the players
+    options.expansions.prelude2 = dice.chance(0.4);
+  }
   options.cardRebalance = rebalance as any;
   options.undoOption = false;
   // Cards that are new in the game. The bot does without them, and everything else should still be the same
@@ -1072,7 +1097,12 @@ function play(number: number) {
   if (dice.chance(0.3)) {
     reload(game, site);
   }
+  // With less than 0 M€, which a rating below 0 brings after many generations, the game takes no answer to the question what cards to buy
+  const isStuck = () => players.some((player) => player.megaCredits < 0);
   const ask = () => {
+    if (isStuck()) {
+      return;
+    }
     write('s ' + state);
     players.forEach((player, p) => {
       const input = player.getWaitingFor();
@@ -1099,7 +1129,7 @@ function play(number: number) {
     }
   };
   ask();
-  for (let answers = 0; answers < MOST_ANSWERS && game.generation <= MOST_GENERATIONS && game.phase !== 'end'; answers++) {
+  for (let answers = 0; answers < MOST_ANSWERS && game.generation <= MOST_GENERATIONS && game.phase !== 'end' && !isStuck(); answers++) {
     const again = players.filter((player) => player.getWaitingFor()?.optional);
     const asked = players.filter((player) => player.getWaitingFor() !== undefined && !player.getWaitingFor()!.optional);
     const player = again.length > 0 && dice.chance(0.1) ? dice.one(again) : dice.one(asked);

@@ -54,14 +54,17 @@ form doesn't offer them: nothing is learned about these cards, they have zeros i
 have a first estimate for what they ask. What only these cards need in a state is left out of the words for other games.
 `npm run bot:prove '{"first": 0, "last": 60, "preludes": 1}'` and `npm run bot:prove '{"first": 0, "last": 60, "promo": 1, "only": "promo"}'` prove them.
 
-They know Turmoil too, with its cards and corporations and all global events that need neither Venus nor Colonies, but no random political agendas and
-no cards of other expansions that need Turmoil. The form doesn't offer it either: `src/bot/government.rs` only has a first estimate for delegates, and
-bots don't keep M€ back for the Reds. `npm run bot:prove '{"first": 0, "last": 60, "turmoil": 1}'` plays such games. What to look out for:
+They know Turmoil too, with its cards and corporations, those of Prelude 2 that need it, and all global events that need neither Venus nor Colonies, but
+no random political agendas. Colonial Representation, Colonial Envoys and Envoys From Venus wait for these two expansions as well.
+The form doesn't offer it either: `src/bot/government.rs` only has a first estimate for delegates, and bots don't keep M€ back for the Reds.
+`npm run bot:prove '{"first": 0, "last": 60, "turmoil": 1}'` plays such games. What to look out for:
 
 - Whatever raises the rating costs M€ while the Reds rule. What a card declares is counted by itself, and one with `computeTr` needs `raises` in its
   `Code`. A rule of its own that raises the rating adds `Game::reds_cost` to what the player has to have. `Game::raise_rating` takes
   the M€, and without them the rating stays.
 - `Game::is_policy` is only true in the action phase, `Turmoil::ruling` always names the party.
+- In a game with Prelude 2 but without Prelude nobody starts with preludes, and WG Project still draws some: `Setup::draws_preludes` says whether there
+  is a deck of them, `Setup::preludes` whether the players get any.
 - The deck of global events is hidden, and only the three that lie open and those that are over are told to a bot.
 
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:

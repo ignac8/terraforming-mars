@@ -630,6 +630,14 @@ const MIND: Mind = Mind {
         [0.0, 0.0], // Supported Research
         [0.0, 0.0], // Wildlife Dome
         [0.0, 0.0], // Vote Of No Confidence
+        [0.0, 0.0], // Summit Logistics
+        [0.0, 0.0], // Red Appeasement
+        [0.0, 0.0], // GHG Shipment
+        [0.0, 0.0], // Sponsoring Nation
+        [0.0, 0.0], // Special Permit
+        [0.0, 0.0], // Frontier Town
+        [0.0, 0.0], // Jovian Envoys
+        [0.0, 0.0], // WG Project
     ],
     corps: [
         5.042, // CrediCor
@@ -1154,6 +1162,14 @@ const DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Supported Research
     [0.0, 0.0, 0.0], // Wildlife Dome
     [0.0, 0.0, 0.0], // Vote Of No Confidence
+    [0.0, 0.0, 0.0], // Summit Logistics
+    [0.0, 0.0, 0.0], // Red Appeasement
+    [0.0, 0.0, 0.0], // GHG Shipment
+    [0.0, 0.0, 0.0], // Sponsoring Nation
+    [0.0, 0.0, 0.0], // Special Permit
+    [0.0, 0.0, 0.0], // Frontier Town
+    [0.0, 0.0, 0.0], // Jovian Envoys
+    [0.0, 0.0, 0.0], // WG Project
 ];
 
 /// `Mind::draft` for games of 2.
@@ -1463,6 +1479,14 @@ const DUEL_DRAFT: [[f64; 3]; CARDS_LEARNED] = [
     [0.0, 0.0, 0.0], // Supported Research
     [0.0, 0.0, 0.0], // Wildlife Dome
     [0.0, 0.0, 0.0], // Vote Of No Confidence
+    [0.0, 0.0, 0.0], // Summit Logistics
+    [0.0, 0.0, 0.0], // Red Appeasement
+    [0.0, 0.0, 0.0], // GHG Shipment
+    [0.0, 0.0, 0.0], // Sponsoring Nation
+    [0.0, 0.0, 0.0], // Special Permit
+    [0.0, 0.0, 0.0], // Frontier Town
+    [0.0, 0.0, 0.0], // Jovian Envoys
+    [0.0, 0.0, 0.0], // WG Project
 ];
 
 /// How the generations that are left follow from the steps of the parameters that are left, for 2 to 5 players.

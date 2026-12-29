@@ -173,7 +173,7 @@ pub(crate) fn ocean_for(g: &Game, p: P, owner: P) -> Result<Question, Refused> {
 }
 
 fn own_greeneries(g: &Game, p: P, budget: Option<&Budget>) -> Spaces {
-    g.payable(p, g.greeneries & g.owned[p], budget)
+    g.payable(p, g.greeneries & g.owned[p], budget, 1)
 }
 
 const NOMADS_COME: u8 = 0;
@@ -187,5 +187,5 @@ fn ways_of_nomads(g: &Game, p: P) -> Spaces {
         let bonus = &board.bonus[space as usize];
         bonus[bonus::OCEAN] > 0 && g.can_add_ocean() || bonus[bonus::TEMPERATURE] > 0 && g.steps_left(Parameter::Temperature) > 0
     });
-    if has_to_pay { g.payable(p, spaces, None) } else { spaces }
+    if has_to_pay { g.payable(p, spaces, None, 1) } else { spaces }
 }

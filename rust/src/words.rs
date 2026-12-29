@@ -175,6 +175,7 @@ impl Game {
                 join(Party::ALL.map(|party| format!("{}:{}", side(government.leaders[party as usize]), counts(&government.delegates[party as usize]))), ";"),
             ),
             ("reserve", counts(&government.reserve)),
+            ("influence", join(self.seats().map(|p| government.bonus[p]), ",")),
             ("sent", seats(government.sent)),
             ("policy", seats(government.policy_used)),
             ("events", join([government.current, government.coming, government.distant].map(event), ",")),
@@ -190,7 +191,7 @@ impl Game {
 
     /// The piles of the small decks that this game uses, by the names that the words of a state have for them.
     fn small_piles(&self) -> Vec<(&'static str, [Vec<Card>; 2])> {
-        let preludes = (self.setup.preludes > 0).then(|| ("preludes", self.prelude_piles()));
+        let preludes = self.setup.draws_preludes().then(|| ("preludes", self.prelude_piles()));
         let corporations = self.setup.draws_corporations().then(|| ("corporations", self.corporation_piles()));
         preludes.into_iter().chain(corporations).collect()
     }

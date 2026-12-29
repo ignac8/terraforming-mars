@@ -2,7 +2,7 @@
 
 use crate::cards::code;
 use crate::data::EVENTS;
-use crate::data::card::{EVENT_ANALYSTS, PHARMACY_UNION};
+use crate::data::card::{CORRIDORS_OF_POWER, PHARMACY_UNION};
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::Pile;
@@ -37,6 +37,8 @@ pub struct Turmoil {
     /// The side that leads each party, or `NOBODY`.
     pub leaders: [u8; Party::COUNT],
     pub reserve: [u8; SIDES],
+    /// The influence that each seat has from cards.
+    pub bonus: [u8; PLAYERS],
     /// Seats that have used their free delegate in this generation, as bits.
     pub sent: u8,
     /// Seats that have used the policy which can be used once a generation, as bits.
@@ -60,6 +62,7 @@ impl Turmoil {
         delegates: [[0; SIDES]; Party::COUNT],
         leaders: [NOBODY; Party::COUNT],
         reserve: [0; SIDES],
+        bonus: [0; PLAYERS],
         sent: 0,
         policy_used: 0,
         current: Event::NONE,
@@ -94,12 +97,12 @@ impl Turmoil {
         self
     }
 
-    /// The influence of a seat, without that from cards.
+    /// The influence of a seat.
     pub fn influence(&self, p: P) -> i16 {
         let dominant = self.dominant as usize;
         let delegates = self.delegates[dominant][p];
         let in_party = if self.leaders[dominant] == p as u8 { 1 + (delegates > 1) as i16 } else { (delegates > 0) as i16 };
-        (self.chairman == p as u8) as i16 + in_party
+        (self.chairman == p as u8) as i16 + in_party + self.bonus[p] as i16
     }
 
     /// Whether a game can have such a government.
@@ -215,8 +218,10 @@ impl Game {
         if *reserve > 0 {
             *reserve -= 1;
             government.delegates[party as usize][side as usize] += 1;
+            let before = government.leaders[party as usize];
             government.check_leader(party, side, active, players);
             government.check_dominant();
+            self.greet_leader(party, before);
         }
         Ok(())
     }
@@ -232,10 +237,10 @@ impl Game {
         (count > 0).then(|| Party::ALL.iter().fold(Question::options(Reaction::Delegates(count)), |question, &party| question.option(party as u8)))
     }
 
-    /// Spaces that give more delegates than the player has left. The game doesn't offer them for a tile.
-    pub(crate) fn too_many_delegates(&self, p: P) -> Spaces {
+    /// Spaces that give more delegates than the player has left when what is printed there is gained so many times. The game doesn't offer them for a tile.
+    pub(crate) fn too_many_delegates(&self, p: P, times: u8) -> Spaces {
         let Some(government) = self.turmoil() else { return 0 };
-        let spaces = self.board().delegates.iter().filter(|&&(_, count)| count > government.reserve[p]);
+        let spaces = self.board().delegates.iter().filter(|&&(_, count)| count * times > government.reserve[p]);
         spaces.fold(0, |sum, &(space, _)| sum | 1 << space)
     }
 
@@ -269,8 +274,18 @@ impl Game {
         let count = &mut government.delegates[party as usize][side as usize];
         *count = count.checked_sub(1).ok_or(Refused::NotAllowed)?;
         government.reserve[side as usize] += 1;
+        let before = government.leaders[party as usize];
         government.check_leader(party, side, active, players);
+        self.greet_leader(party, before);
         Ok(())
+    }
+
+    /// A player with Corridors of Power who leads the party now and didn't before draws a card.
+    fn greet_leader(&mut self, party: Party, before: u8) {
+        let leader = self.turmoil().map_or(NOBODY, |government| government.leaders[party as usize]);
+        if leader != before && leader < NEUTRAL && self.has(leader as P, CORRIDORS_OF_POWER) {
+            self.draw_cards(leader as P, 1);
+        }
     }
 
     /// A delegate from the reserve comes for the chairman, and the rating of the player rises.
@@ -295,7 +310,7 @@ impl Game {
     }
 
     pub fn influence(&self, p: P) -> i16 {
-        self.turmoil().map_or(0, |government| government.influence(p) + self.has(p, EVENT_ANALYSTS) as i16)
+        self.turmoil().map_or(0, |government| government.influence(p))
     }
 
     /// The points for the chairman and for the leaders of parties. They count from the moment when Mars is terraformed.

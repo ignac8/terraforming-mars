@@ -252,7 +252,7 @@ export class BotWords {
       `awards=${game.fundedAwards.map((one) => `${game.awards.findIndex((award) => award.name === one.award.name)}:${seat(one.player)}`)}`,
       `deck=${Math.max(0, deck)}`,
       `discards=${Math.max(0, discards)}`,
-      ...expansions.prelude ? [`preludes=${game.preludeDeck.drawPile.length}`] : [],
+      ...BotWords.drawsPreludes(game) ? [`preludes=${game.preludeDeck.drawPile.length}`] : [],
       ...BotWords.drawsCorporations(game) ? [`corporations=${game.corporationDeck.drawPile.length}`] : [],
       ...game.turmoil === undefined ? [] : BotWords.government(game, game.turmoil),
       ...!expansions.promo ? [] : [
@@ -275,6 +275,7 @@ export class BotWords {
       `government=${PARTIES.indexOf(turmoil.rulingParty.name)},${PARTIES.indexOf(turmoil.dominantParty.name)},${side(turmoil.chairman)}`,
       `parties=${turmoil.parties.map((party) => `${side(party.partyLeader)}:${counts(party.delegates)}`).join(';')}`,
       `reserve=${counts(turmoil.delegateReserve)}`,
+      `influence=${players.map((one) => turmoil.playersInfluenceBonus.get(one.id) ?? 0).join(',')}`,
       `sent=${players.map((one) => flag(turmoil.usedFreeDelegateAction.has(one))).join('')}`,
       `policy=${players.map((one) => flag(one.turmoilPolicyActionUsed)).join('')}`,
       `events=${[turmoil.currentGlobalEvent, turmoil.comingGlobalEvent, turmoil.distantGlobalEvent].map(event).join(',')}`,
@@ -286,6 +287,11 @@ export class BotWords {
   /** Whether the game has cards of Prelude or Prelude 2. */
   public static hasPreludes({gameOptions: {expansions}}: IGame): boolean {
     return expansions.prelude || expansions.prelude2;
+  }
+
+  /** Whether preludes can be drawn during the game, even if nobody starts with any. Then only WG Project does that. */
+  public static drawsPreludes({gameOptions: {expansions}}: IGame): boolean {
+    return expansions.prelude || expansions.prelude2 && expansions.turmoil;
   }
 
   /** Whether corporations can still be drawn later in the game. Only Merger does that. */

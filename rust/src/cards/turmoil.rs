@@ -1,9 +1,9 @@
-//! The cards and corporations of Turmoil.
+//! The cards and corporations of Turmoil, and those of Prelude 2 that only games with Turmoil have.
 
 use super::various::trigger;
 use super::*;
 use crate::data::card::*;
-use crate::jobs::{Act, Ask, Priority, Question, Reaction, Then};
+use crate::jobs::{Act, Ask, On, Priority, Question, Reaction, Then};
 use crate::rules::around;
 use crate::turmoil::{NEUTRAL, SIDES};
 
@@ -111,7 +111,90 @@ pub const CARDS: &[Entry] = &[
             ..Code::NONE
         },
     ),
+    // Prelude 2: a city, and what is printed there three times
+    (
+        FRONTIER_TOWN,
+        Code {
+            can_play: Some(|g, p, _, budget| g.players[p].production[ENERGY] > 0 && frontier_spaces(g, p, budget.cost) != 0),
+            play: Some(|g, p, this| {
+                g.defer(p, Act::City { on: On::these(frontier_spaces(g, p, 0)), bonuses: true, then: Then::Go(Step::new(this, 0)) })?;
+                Ok(None)
+            }),
+            go: Some(|g, p, _, reply| {
+                g.later(p, Priority::Lose, Act::Production { unit: ENERGY as u8, count: -1, then: Then::Nothing })?;
+                if reply.space != Reply::NONE.space {
+                    g.gain_space(p, reply.space)?;
+                    g.gain_space(p, reply.space)?;
+                }
+                Ok(None)
+            }),
+            production_box: Some(|_, _, _| [0, 0, 0, 0, -1, 0]),
+            ..Code::NONE
+        },
+    ),
+    // The player passes with it. The production is declared.
+    (
+        RED_APPEASEMENT,
+        Code {
+            can_play: Some(|g, _, _, _| g.passed == 0),
+            play: Some(|g, p, _| {
+                g.passed |= 1 << p;
+                g.players[p].last_played = Card::NONE;
+                Ok(None)
+            }),
+            ..Code::NONE
+        },
+    ),
+    // Plants of somebody who has enough of them
+    (
+        SPECIAL_PERMIT,
+        Code {
+            can_play: Some(|g, p, _, _| plant_owners(g, p).next().is_some()),
+            play: Some(|g, p, this| {
+                g.later(p, Priority::AttackOpponent, Act::Go(Step::new(this, 0)))?;
+                Ok(None)
+            }),
+            go: Some(|g, p, step, reply| {
+                if step.step == 1 {
+                    g.attack(p, reply.tag as P, PLANTS, STOLEN_PLANTS, true);
+                    return Ok(None);
+                }
+                let question = Question::options(Reaction::Go(Step::new(step.card, 1)));
+                let question = plant_owners(g, p).fold(question, |question, owner| question.option(owner as u8));
+                Ok((question.choices_count > 0).then_some(question))
+            }),
+            ..Code::NONE
+        },
+    ),
+    // One of three preludes
+    (WG_PROJECT, Code { can_play: Some(|g, _, _, _| g.preludes_left() >= 3), play: Some(|g, _, _| g.offer_preludes(3)), ..Code::NONE }),
+    // `Game::greet_leader` has its effect
+    (CORRIDORS_OF_POWER, Code::NONE),
+    // A card with a party among its requirements
+    (
+        HIGH_CIRCLES,
+        Code {
+            play: Some(|g, p, _| {
+                let asks_for_party = |g: &Game, card: Card| g.def(card).requirements.iter().any(|r| matches!(r.kind, Needs::Party(_)));
+                g.draw_where(1, asks_for_party, |g, card| g.put(Zone::Hand, p, card));
+                Ok(None)
+            }),
+            ..Code::NONE
+        },
+    ),
 ];
+
+/// Where Frontier Town can go. The player pays three times for what costs something there, but not with steel. `price`: what the card itself costs.
+fn frontier_spaces(g: &Game, p: P, price: i16) -> Spaces {
+    let spaces = g.spaces_for(p, Place::City, None) & !g.too_many_delegates(p, 3);
+    g.payable(p, spaces, Some(&Budget { cost: price, ..Budget::default() }), 3)
+}
+
+const STOLEN_PLANTS: i16 = 4;
+
+fn plant_owners(g: &Game, p: P) -> impl Iterator<Item = P> + '_ {
+    g.others(p).filter(|&other| g.players[other].stock[PLANTS] >= STOLEN_PLANTS && !g.is_protected(other, PLANTS))
+}
 
 /// One bit for each side with a delegate that isn't the leader, for `SIDES` bits in each party.
 fn removable_delegates(g: &Game) -> Spaces {

@@ -630,6 +630,27 @@
   "canAct": "357f5e71",
   "action": "6c0e96a0"
  },
+ "Red Appeasement": {
+  "bespokeCanPlay": "1525f1e3",
+  "bespokePlay": "0881b611"
+ },
+ "Special Permit": {
+  "bespokeCanPlay": "723404b1",
+  "bespokePlay": "431a9a3e"
+ },
+ "Frontier Town": {
+  "productionBox": "e999a637",
+  "availableSpaces": "6b895b00",
+  "bespokeCanPlay": "17f39688",
+  "bespokePlay": "44324b11"
+ },
+ "WG Project": {
+  "bespokeCanPlay": "e775e956",
+  "bespokePlay": "27242080"
+ },
+ "High Circles": {
+  "bespokePlay": "ebcf5316"
+ },
  "Hackers:rebalanced": {
   "bespokePlay": "eb000aec"
  },

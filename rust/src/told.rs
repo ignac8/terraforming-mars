@@ -220,7 +220,7 @@ impl<'a> Told<'a> {
                 seen.add(card);
             }
             sight.hidden = Card::projects().filter(|&card| !seen.has(card)).collect();
-            sight.hidden_preludes = if self.setup.preludes > 0 { Card::preludes().filter(|&card| !seen.has(card)).collect() } else { CardSet::EMPTY };
+            sight.hidden_preludes = if self.setup.draws_preludes() { Card::preludes().filter(|&card| !seen.has(card)).collect() } else { CardSet::EMPTY };
             // A pack with a card that the bot doesn't know is smaller here than those of others, but a draft needs equal ones
             for (zone, counts) in [(Zone::Pack, &mut sight.packs), (Zone::Drafted, &mut sight.drafted)] {
                 let own = sight.open.len(zone, p) as u8;
@@ -329,7 +329,7 @@ impl<'a> Told<'a> {
             true => field(name)?.parse::<u8>().map_err(|_| format!("no number of {name}")),
             false => Ok(0),
         };
-        let small = (deck(self.setup.preludes > 0, "preludes")?, deck(self.setup.draws_corporations(), "corporations")?);
+        let small = (deck(self.setup.draws_preludes(), "preludes")?, deck(self.setup.draws_corporations(), "corporations")?);
         self.hide(&mut g, waiting, step, &hidden, (number("deck")? as usize, number("discards")? as usize), small, asked)?;
         Ok(g)
     }
@@ -373,7 +373,7 @@ impl<'a> Told<'a> {
                 g.put(zone, q, if of_preludes { other_preludes.next().ok_or("more preludes than there are")? } else { other()? });
             }
         }
-        if self.setup.preludes > 0 {
+        if self.setup.draws_preludes() {
             g.fill_preludes(other_preludes.collect(), prelude_deck);
         }
         for i in 0..deck {
@@ -544,6 +544,8 @@ impl Game {
             (government.leaders[i], government.delegates[i]) = (side(leader)?, counts(delegates)?);
         }
         government.reserve = counts(field("reserve").ok()?)?;
+        let bonus: Vec<u8> = numbers(field("influence").ok()?);
+        government.bonus[..players].copy_from_slice(bonus.get(..players)?);
         (government.sent, government.policy_used) = (flags(field("sent").ok()?), flags(field("policy").ok()?));
         government.is_phase = field("turmoil").ok()? == "1";
         let event =

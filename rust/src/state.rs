@@ -260,6 +260,12 @@ impl Setup {
         Card::printed_corporations().filter(move |&card| self.has(card))
     }
 
+    /// Whether preludes can be drawn during the game, even if nobody starts with any. Then only WG Project does that.
+    pub fn draws_preludes(&self) -> bool {
+        const BOTH: u8 = module::PRELUDE_2 | module::TURMOIL;
+        self.preludes > 0 || HAS_EXPANSIONS && self.modules & BOTH == BOTH
+    }
+
     /// Whether corporations can still be drawn later in the game. Only Merger does that.
     pub fn draws_corporations(&self) -> bool {
         HAS_EXPANSIONS && self.modules & module::PROMO != 0 && self.preludes > 0 && !self.tournament

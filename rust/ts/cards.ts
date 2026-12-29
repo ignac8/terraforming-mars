@@ -116,8 +116,9 @@ function struct(type: string, fields: Array<[string, unknown, unknown?]>): strin
 }
 
 function counter(where: string, c: any): string {
-  only(where, c, ['tag', 'cities', 'greeneries', 'oceans', 'resourcesHere', 'nextToThis', 'all', 'others', 'eventsPlayed', 'each', 'per']);
-  const tags: Array<string> = c.tag === undefined ? [] : Array.isArray(c.tag) ? c.tag : [c.tag];
+  only(where, c, ['tag', 'cities', 'greeneries', 'oceans', 'resourcesHere', 'nextToThis', 'all', 'others', 'eventsPlayed', 'floaters', 'colonies', 'each', 'per']);
+  // No game here has colonies or cards with these tags
+  const tags = (c.tag === undefined ? [] : [c.tag].flat() as Array<string>).filter((tag) => !['venus', 'mars'].includes(tag) || TAGS.includes(tag));
   if (Array.isArray(c.tag) && tags.length < 2) {
     fail(where, c);
   }
@@ -127,6 +128,7 @@ function counter(where: string, c: any): string {
     ['greeneries', c.greeneries !== undefined, false],
     ['oceans', c.oceans !== undefined, false],
     ['here', c.resourcesHere !== undefined, false],
+    ['stored', c.floaters && 'Some(Store::Floater)'],
     ['events', c.eventsPlayed !== undefined, false],
     ['next_to_this', c.nextToThis !== undefined, false],
     ['all', c.all === undefined ? undefined : `Some(${c.all})`],
@@ -152,10 +154,7 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
   only(where, b, ['title', 'text', 'or', 'spend', 'production', 'stock', 'addResources', 'addResourcesToAnyCard', 'removeResourcesFromAnyCard', 'decreaseAnyProduction',
     'removeAnyPlants', 'tr', 'global', 'city', 'greenery', 'ocean', 'tile', 'titaniumValue', 'steelValue', 'drawCard', 'greeneryDiscount', 'standardResource', 'turmoil']);
   only(where, b.turmoil ?? {}, ['influenceBonus', 'sendDelegates']);
-  only(where, b.turmoil?.sendDelegates ?? {}, ['count']);
-  if (b.turmoil?.influenceBonus !== undefined && where !== 'Event Analysts') {
-    fail(where, b.turmoil); // Game::influence has this card by name
-  }
+  only(where, b.turmoil?.sendDelegates ?? {}, ['count', 'manyParties']);
   const spend = b.spend as Record<string, any> | undefined;
   if (spend !== undefined) {
     only(where, spend, [...RESOURCES, 'resourcesHere', 'resourceFromAnyCard', 'canUseSteel', 'canUseTitanium']);
@@ -234,6 +233,8 @@ function behavior(where: string, b: Behavior & {title?: string, text?: string}):
     ['greenery_discount', b.greeneryDiscount ?? 0, 0],
     ['any_resource', b.standardResource ?? 0, 0],
     ['delegates', b.turmoil?.sendDelegates?.count ?? 0, 0],
+    ['many_parties', b.turmoil?.sendDelegates?.manyParties === true, false],
+    ['influence', b.turmoil?.influenceBonus ?? 0, 0],
   ]);
 }
 
@@ -351,23 +352,25 @@ function modulesOf(name: string): [number, number] | undefined {
   return having.length === 0 ? undefined :
     [having.reduce((sum, modules) => sum & modules, EVERY_MODULE), EVERY_MODULE & ~having.reduce((sum, modules) => sum | modules, 0)];
 }
-/** Those that wait for another expansion are left out, and so are those that other expansions only have in games with Turmoil: they aren't written yet. */
+/** Those that wait for another expansion are left out. */
 const cardsOf = (key: 'projectCards' | 'corporationCards' | 'preludeCards', manifests: ReadonlyArray<ModuleManifest>) =>
-  manifests.flatMap((manifest) => Object.keys(manifest[key]).filter((name) => {
-    const [needed] = modulesOf(name) ?? [];
-    return needed !== undefined && (manifest === TURMOIL_CARD_MANIFEST || (needed >> MODULES.indexOf('turmoil') & 1) === 0);
-  }));
+  manifests.flatMap((manifest) => Object.keys(manifest[key]).filter((name) => modulesOf(name) !== undefined));
 const USUAL = [BASE_CARD_MANIFEST, CORP_ERA_CARD_MANIFEST];
 /** In the order in which the game builds its decks. */
 const manifests = [...USUAL, PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST, TURMOIL_CARD_MANIFEST, PROMO_CARD_MANIFEST];
 const [projects, printed, preludes] = [cardsOf('projectCards', manifests), cardsOf('corporationCards', manifests), cardsOf('preludeCards', manifests)];
 const tournament = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
 const usual = [...cardsOf('projectCards', USUAL), ...cardsOf('corporationCards', USUAL), ...tournament];
-/** The numbers of the cards. New ones go to the end, so that no card ever gets another number: small programs have no room for the others. */
-const names = [
+const needsTurmoil = (name: string) => ((modulesOf(name)?.[0] ?? 0) >> MODULES.indexOf('turmoil') & 1) === 1;
+const ofOthers = [
   ...usual, ...cardsOf('projectCards', [PROMO_CARD_MANIFEST]), ...cardsOf('corporationCards', [PROMO_CARD_MANIFEST]),
   ...cardsOf('projectCards', [PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST]), ...cardsOf('corporationCards', [PRELUDE_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST]),
-  ...preludes, ...cardsOf('projectCards', [TURMOIL_CARD_MANIFEST]), ...cardsOf('corporationCards', [TURMOIL_CARD_MANIFEST]),
+  ...preludes,
+];
+/** The numbers of the cards. New ones go to the end, so that no card ever gets another number: small programs have no room for the others. */
+const names = [
+  ...ofOthers.filter((name) => !needsTurmoil(name)), ...cardsOf('projectCards', [TURMOIL_CARD_MANIFEST]), ...cardsOf('corporationCards', [TURMOIL_CARD_MANIFEST]),
+  ...ofOthers.filter(needsTurmoil),
 ];
 const modulesOfNames = names.map((name) => modulesOf(name) ?? [0, 0]);
 /** The numbers of cards that follow each other, in the order of the cards. */

@@ -253,6 +253,8 @@ pub struct Counter {
     pub oceans: bool,
     /// Resources on the card itself.
     pub here: bool,
+    /// Resources of this kind on all cards of the player.
+    pub stored: Option<Store>,
     pub events: bool,
     /// Only tiles beside the tile of this card.
     pub next_to_this: bool,
@@ -271,6 +273,7 @@ impl Counter {
         greeneries: false,
         oceans: false,
         here: false,
+        stored: None,
         events: false,
         next_to_this: false,
         all: None,
@@ -390,8 +393,11 @@ pub struct Behavior {
     pub greenery_discount: u8,
     /// So many of one resource that the player chooses.
     pub any_resource: u8,
-    /// So many delegates to one party.
+    /// So many delegates, all to one party unless `many_parties`.
     pub delegates: u8,
+    pub many_parties: bool,
+    /// More influence from now on.
+    pub influence: u8,
 }
 
 impl Behavior {
@@ -422,6 +428,8 @@ impl Behavior {
         greenery_discount: 0,
         any_resource: 0,
         delegates: 0,
+        many_parties: false,
+        influence: 0,
     };
 }
 
@@ -719,8 +727,12 @@ impl Raises {
 
     /// One step of a parameter.
     pub const fn one(what: Parameter) -> Raises {
+        Raises::of(what, 1)
+    }
+
+    pub const fn of(what: Parameter, count: i8) -> Raises {
         let mut steps = [0; Parameter::COUNT];
-        steps[what as usize] = 1;
+        steps[what as usize] = count;
         Raises { rating: 0, steps }
     }
 
