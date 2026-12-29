@@ -1111,6 +1111,7 @@ describe('Game', () => {
       'lastPatch',
       'marsBotPlayer',
       'playersPlusMarsBot',
+      'playersPlusMarsBotInGenerationOrder',
       'playersInGenerationOrder',
       'monsInsuranceOwner',
       'resettable',

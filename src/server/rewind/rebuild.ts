@@ -95,6 +95,10 @@ function replay(saves: ReadonlyArray<SerializedGame>, onTarget: ((game: Game) =>
   if (skipsLoadingSaves) {
     sandbox.lastSaveId = baseId + 1;
   }
+  // A new game logs these after its first save, unless it was loaded again before the first answer
+  if (baseId === 0 && inputs[0] !== undefined && stateHash(sandbox.serialize()) !== inputs[0].stateHash) {
+    sandbox.logBotLevels();
+  }
 
   for (let i = 0; !reached; i++) {
     const input = inputs[i];

@@ -281,13 +281,7 @@ async function createGame(config: NewGameConfig, ctx: Context): Promise<IGame> {
   const game = source !== undefined ?
     Cloner.clone(gameId, spectatorId, players, firstPlayerId, source) :
     Game.newInstance(gameId, players, firstPlayerId, spectatorId, gameOptions, StrongRandom.newInstance());
-  // Not in the first save, so that a clone doesn't have the lines of its source
-  for (const player of game.players) {
-    const {botLevel} = player;
-    if (botLevel !== undefined) {
-      game.log('Level of ${0}: ${1}. ${2}', (b) => b.player(player).number(botLevel).string(BOT_LEVELS[botLevel - 1].name));
-    }
-  }
+  game.logBotLevels();
   return game;
 }
 export class ApiCreateGame extends Handler {
