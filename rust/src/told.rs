@@ -597,14 +597,13 @@ impl Game {
                 self.discards_count -= 1;
                 continue;
             }
-            for q in self.others(p) {
-                for zone in [Zone::Hand, Zone::Drafted, Zone::Pack] {
-                    if self.take(zone, q, card)
-                        && let Some(other) = instead(self)
-                    {
-                        self.put(zone, q, other);
-                    }
-                }
+            let places = self.others(p).flat_map(|q| [(Zone::Hand, q), (Zone::Drafted, q), (Zone::Pack, q)]);
+            let holder = places.into_iter().find(|&(zone, q)| self.take(zone, q, card));
+            // It can also be one of those that lie nowhere here, as nobody tells which events were played. One card less is hidden then too, which
+            // matters when the deck runs out
+            let other = instead(self);
+            if let Some(((zone, q), other)) = holder.zip(other) {
+                self.put(zone, q, other);
             }
         }
         deck.extend(drawn.iter().rev());
