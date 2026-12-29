@@ -1,33 +1,30 @@
 import {shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
 import {globalConfig} from '../getLocalVue';
-import {fakeVictoryPointsBreakdown} from '../testHelpers';
+import {fakePublicPlayerModel, fakeVictoryPointsBreakdown} from '../testHelpers';
 import MarsBotPanel from '@/client/components/automa/MarsBotPanel.vue';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
 import {Tag} from '@/common/cards/Tag';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function fakeMarsBot(overrides: Partial<MarsBotModel> = {}): MarsBotModel {
   return {
-    name: 'MarsBot',
-    color: 'bronze',
-    difficulty: 'normal',
+    difficulty: Difficulty.NORMAL,
     tracks: [],
-    megacredits: 0,
     actionDeckSize: 0,
     bonusDeckSize: 0,
     instantWin: false,
-    vpBreakdown: fakeVictoryPointsBreakdown({terraformRating: 20, total: 20}),
-    vpByGeneration: [],
     ...overrides,
-  } as Partial<MarsBotModel> as MarsBotModel;
+  };
 }
 
 function withLayout(layout: MarsBotTrackModel['layout']): MarsBotModel {
   return fakeMarsBot({tracks: [{tags: [Tag.SCIENCE], productions: [], position: 0, layout}]});
 }
 
-function mount(model: MarsBotModel) {
-  return shallowMount(MarsBotPanel, {...globalConfig, props: {model, showVp: true}});
+function mount(marsBot: MarsBotModel, victoryPointsBreakdown = fakeVictoryPointsBreakdown({terraformRating: 20, total: 20}), showVp = true) {
+  const player = fakePublicPlayerModel({victoryPointsBreakdown});
+  return shallowMount(MarsBotPanel, {...globalConfig, props: {player, marsBot, showVp}});
 }
 
 function iconClasses(model: MarsBotModel): Array<string> {
@@ -37,10 +34,8 @@ function iconClasses(model: MarsBotModel): Array<string> {
 describe('MarsBotPanel', () => {
   it('shows the VP its corporation adds', () => {
     const detailsCards = [{cardName: 'Turmoil Points', victoryPoint: 3}, {cardName: 'Corporation', victoryPoint: 6}];
-    const model = fakeMarsBot({
-      vpBreakdown: fakeVictoryPointsBreakdown({terraformRating: 20, victoryPoints: 9, total: 29, detailsCards}),
-    });
-    const sources = mount(model).findAll('.marsbot-vp-source').map((source) => source.text());
+    const breakdown = fakeVictoryPointsBreakdown({terraformRating: 20, victoryPoints: 9, total: 29, detailsCards});
+    const sources = mount(fakeMarsBot(), breakdown).findAll('.marsbot-vp-source').map((source) => source.text());
     expect(sources).to.deep.eq(['TR 20', 'Turmoil Points 3', 'Corporation 6']);
   });
 
@@ -100,7 +95,7 @@ describe('MarsBotPanel', () => {
   });
 
   it('leaves out the VP sources when VP is hidden', () => {
-    const wrapper = shallowMount(MarsBotPanel, {...globalConfig, props: {model: fakeMarsBot(), showVp: false}});
+    const wrapper = mount(fakeMarsBot(), undefined, false);
 
     expect(wrapper.find('.marsbot-vp-sources').exists()).is.false;
   });

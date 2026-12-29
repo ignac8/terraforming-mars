@@ -24,8 +24,8 @@ import {runAllActions} from '../TestingUtils';
 import {cast} from '../../src/common/utils/utils';
 
 function createAutomaGame(venus: boolean = false): {game: Game, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, expansions: {venus}, boardName: BoardName.THARSIS});
-  return {game: game as Game, human, marsBot: game.automaHooks!.marsBot};
+  const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {venus}, boardName: BoardName.THARSIS});
+  return {game: game as Game, human, marsBot: game.marsBot!};
 }
 
 function helperAction(marsBot: MarsBot, awardName: AwardName): boolean {
@@ -141,7 +141,7 @@ describe("MarsBot and the player's Splice", () => {
     // asked again and MarsBot's deck still starts with Sulphur-Eating Bacteria.
     const restored = Game.deserialize(saves[0]);
     const restoredHuman = restored.players[0] as TestPlayer;
-    const restoredBot = restored.automaHooks!.marsBot;
+    const restoredBot = restored.marsBot!;
     expect(restored.activePlayer).to.eq(restoredHuman);
     expect(restoredHuman.getWaitingFor()).is.not.undefined;
     const top = restoredBot.actionDeck.cards[0];
@@ -247,8 +247,8 @@ describe("MarsBot track advances and the player's Saturn Systems", () => {
   });
 
   it('Traveller on Vastitas Borealis advances the Earth/Jovian row, a Jovian bump', () => {
-    const [game, human] = testGame(1, {automa: true, boardName: BoardName.VASTITAS_BOREALIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true}, boardName: BoardName.VASTITAS_BOREALIS});
+    const marsBot = game.marsBot!;
     human.playedCards.push(new SaturnSystems());
 
     helperAction(marsBot, 'Traveller');

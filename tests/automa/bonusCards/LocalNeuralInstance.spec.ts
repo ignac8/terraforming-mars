@@ -58,7 +58,7 @@ describe('LocalNeuralInstance', () => {
   it('is removed once its tile is placed', () => {
     const {marsBot} = createAutomaGame();
 
-    const destroyed = marsBot.actionDeck.playBonusCard(neuralInstance());
+    const destroyed = marsBot.actionDeck.playCard(neuralInstance());
 
     expect(marsBot.neuralInstanceSpace?.tile?.tileType).to.eq(TileType.NEURAL_INSTANCE);
     const placementMc = new MarsBotTilePlacer(marsBot).getTotalPlacementMC(marsBot.neuralInstanceSpace!);
@@ -73,7 +73,7 @@ describe('LocalNeuralInstance', () => {
     leaveNoNeuralInstanceSpace(marsBot);
     const played = marsBot.playedProjectCards.length;
 
-    const destroyed = marsBot.actionDeck.playBonusCard(neuralInstance());
+    const destroyed = marsBot.actionDeck.playCard(neuralInstance());
 
     expect(marsBot.neuralInstanceSpace).to.be.undefined;
     expect(marsBot.playedProjectCards).has.length(played + 1); // The project card it resolved instead
@@ -87,7 +87,7 @@ describe('LocalNeuralInstance', () => {
     leaveNoNeuralInstanceSpace(marsBot);
     const b07 = MarsBotBonusCards.create(BonusCardName.LOCAL_NEURAL_INSTANCE);
 
-    marsBot.actionDeck.playBonusCard(b07);
+    marsBot.actionDeck.playCard(b07);
 
     expect(marsBot.playedProjectCards).to.have.length(1);
   });

@@ -27,7 +27,7 @@ describe('ShippingLines', () => {
   });
 
   it('selects best colony and trades', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     luna.trackPosition = 4;
@@ -35,7 +35,7 @@ describe('ShippingLines', () => {
     marsBot.megacredits = 3;
     const card = b19Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     // Should have spent 1 MC and gained 2 resources to Luna
     expect(marsBot.megacredits).to.eq(2);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(2);
@@ -44,14 +44,14 @@ describe('ShippingLines', () => {
 
   // Nick: with no M€ to pay, the card does nothing (BGG 3599965); rulebook A p.5: no Failed Action.
   it('no effect and no Failed Action with 0 M€', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];
     marsBot.megacredits = 0;
     const card = b19Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.megacredits).to.eq(0);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(0);
     expect(luna.visitors).is.empty;
@@ -59,18 +59,18 @@ describe('ShippingLines', () => {
 
   // A bonus card that can't resolve is not a Failed Action (rulebook A, p.5)
   it('no effect and no Failed Action if no tradeable colony', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     game.colonies = [];
     marsBot.megacredits = 3;
     const card = b19Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.megacredits).to.eq(3);
   });
 
   it('Europa trade raises TR instead of resources', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const europa = new Europa();
     europa.trackPosition = 5;
@@ -79,7 +79,7 @@ describe('ShippingLines', () => {
     const trBefore = marsBot.player.terraformRating;
     const card = b19Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.player.terraformRating).to.eq(trBefore + 1);
     expect(marsBot.shippingBoard.get(ColonyName.EUROPA)).to.eq(0);
   });
@@ -87,8 +87,8 @@ describe('ShippingLines', () => {
   it('stays out of the bonus deck after it resolves, and so does Extended Shipping Lines', () => {
     const {marsBot} = createAutomaGame({expansions: {colonies: true}});
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.SHIPPING_LINES));
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.EXTENDED_SHIPPING_LINES));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.SHIPPING_LINES));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.EXTENDED_SHIPPING_LINES));
 
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.SHIPPING_LINES);
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.EXTENDED_SHIPPING_LINES);

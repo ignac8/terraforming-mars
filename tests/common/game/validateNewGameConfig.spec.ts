@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {validationDetails, Helpers, validateNewGameConfig, ValidationErrors} from '../../../src/common/game/validateNewGameConfig';
-import {NewGameConfig, NewPlayerModel} from '../../../src/common/game/NewGameConfig';
+import {AutomaOptions, NewGameConfig, NewPlayerModel} from '../../../src/common/game/NewGameConfig';
 import {RandomBoardOption} from '../../../src/common/boards/RandomBoardOption';
 import {BoardName} from '../../../src/common/boards/BoardName';
 import {boardOptions} from '@/common/boards/randomBoardOptions';
@@ -10,6 +10,7 @@ import {ColonyName} from '../../../src/common/colonies/ColonyName';
 import {Expansion} from '../../../src/common/cards/GameModule';
 import {LogMessageDataType} from '../../../src/common/logs/LogMessageDataType';
 import {CEO_CARDS_DEALT_PER_PLAYER} from '../../../src/common/constants';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function player(first: boolean = false): NewPlayerModel {
   return {name: 'Robot', color: 'blue', beginner: false, handicap: 0, first};
@@ -17,6 +18,10 @@ function player(first: boolean = false): NewPlayerModel {
 
 function players(count: number): Array<NewPlayerModel> {
   return Array.from({length: count}, (_, idx) => player(idx === 0));
+}
+
+function marsBot(enabled: boolean = true): AutomaOptions {
+  return {enabled, difficulty: Difficulty.NORMAL, corporation: false};
 }
 
 function newGameConfig(overrides: Partial<NewGameConfig> = {}): NewGameConfig {
@@ -194,7 +199,7 @@ describe('validateNewGameConfig', () => {
   });
 
   it('marsbot modular milestones and awards on amazonis', () => {
-    const marsBotModularMA = {automa: true, modularMA: true, randomMA: RandomMAOptionType.LIMITED};
+    const marsBotModularMA = {automa: marsBot(), modularMA: true, randomMA: RandomMAOptionType.LIMITED};
     expect(validate({...marsBotModularMA, boards: [BoardName.AMAZONIS_PLANITIA]}).marsBotModularMAOnAmazonis).is.true;
     expect(validate({...marsBotModularMA, boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}).marsBotModularMAOnAmazonis).is.true;
     expect(validate({...marsBotModularMA, boards: boardOptions(RandomBoardOption.ALL)}).marsBotModularMAOnAmazonis).is.true;
@@ -204,12 +209,12 @@ describe('validateNewGameConfig', () => {
     expect(validate({...marsBotModularMA, boards: [BoardName.THARSIS]}).marsBotModularMAOnAmazonis).is.false;
     expect(validate({...marsBotModularMA, modularMA: false, boards: [BoardName.AMAZONIS_PLANITIA]}).marsBotModularMAOnAmazonis).is.false;
     expect(validate({...marsBotModularMA, randomMA: RandomMAOptionType.NONE, boards: [BoardName.AMAZONIS_PLANITIA]}).marsBotModularMAOnAmazonis).is.false;
-    expect(validate({...marsBotModularMA, automa: false, boards: [BoardName.AMAZONIS_PLANITIA]}).marsBotModularMAOnAmazonis).is.false;
+    expect(validate({...marsBotModularMA, automa: marsBot(false), boards: [BoardName.AMAZONIS_PLANITIA]}).marsBotModularMAOnAmazonis).is.false;
     expect(validate({...marsBotModularMA, automa: undefined, boards: [BoardName.AMAZONIS_PLANITIA]}).marsBotModularMAOnAmazonis).is.false;
   });
 
   it('marsbot modular milestones and awards on amazonis with a hand-picked list', () => {
-    const manual = {automa: true, modularMA: true, randomMA: RandomMAOptionType.MANUAL, boards: [BoardName.AMAZONIS_PLANITIA]};
+    const manual = {automa: marsBot(), modularMA: true, randomMA: RandomMAOptionType.MANUAL, boards: [BoardName.AMAZONIS_PLANITIA]};
     const errors = validate(manual);
     // The form hides the Official Random α checkbox here, so the error that says to untick it stays off
     expect(errors.marsBotManualModularMAOnAmazonis).is.true;
@@ -218,7 +223,7 @@ describe('validateNewGameConfig', () => {
     expect(validate({...manual, randomMA: RandomMAOptionType.LIMITED}).marsBotManualModularMAOnAmazonis).is.false;
     expect(validate({...manual, modularMA: false}).marsBotManualModularMAOnAmazonis).is.false;
     expect(validate({...manual, boards: [BoardName.THARSIS]}).marsBotManualModularMAOnAmazonis).is.false;
-    expect(validate({...manual, automa: false}).marsBotManualModularMAOnAmazonis).is.false;
+    expect(validate({...manual, automa: marsBot(false)}).marsBotManualModularMAOnAmazonis).is.false;
   });
 
   it('marsbot modular milestones and awards on amazonis blocks the game', () => {
@@ -359,7 +364,7 @@ describe('validateNewGameConfig', () => {
   });
 
   it('validates milestones and awards in MarsBot games', () => {
-    expect(validate({players: players(1), automa: true, randomMA: RandomMAOptionType.MANUAL}).invalidCustomMA).eq('randomMA Manual requires customMA');
+    expect(validate({players: players(1), automa: marsBot(), randomMA: RandomMAOptionType.MANUAL}).invalidCustomMA).eq('randomMA Manual requires customMA');
   });
 
   it('messages', () => {

@@ -32,8 +32,7 @@ describe('SelectDelegate', () => {
         ...globalConfig,
         props: {
           playerView: {
-            players: [{name: 'alpha', color: 'blue'}],
-            game: {marsBot: {name: 'MarsBot', color: 'bronze'}},
+            players: [{name: 'alpha', color: 'blue'}, {name: 'MarsBot', color: 'bronze', marsBot: {}}],
           } as unknown as PlayerViewModel,
           playerinput: {
             title: 'Select player delegate to remove from Greens party',

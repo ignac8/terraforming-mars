@@ -37,7 +37,7 @@ export class DecreaseAnyProduction extends DeferredAction<boolean> {
   }
 
   public execute() {
-    if (this.player.game.isSoloMode()) {
+    if (this.player.game.gameMode === 'solo') {
       this.player.resolveInsuranceInSoloGame();
       this.cb(true);
     } else {
@@ -50,8 +50,9 @@ export class DecreaseAnyProduction extends DeferredAction<boolean> {
       if (targets.length > 0) {
         if (targets.length > 1 || targets[0] === this.player) {
           // A player rarely wants to decrease their own production, so they come last.
-          const sorted = partition(targets, (p) => p !== this.player).flat();
-          return new SelectPlayer(sorted, this.title, 'Decrease')
+          const [opponents, self] = partition(targets, (p) => p !== this.player);
+          const initial = opponents.length === 1 ? opponents[0] : undefined;
+          return new SelectPlayer([...opponents, ...self], this.title, 'Decrease', initial)
             .andThen((candidate) => {
               this.attack(candidate);
               return undefined;

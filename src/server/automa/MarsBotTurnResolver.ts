@@ -5,7 +5,7 @@ import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {TrackAction} from '@/common/automa/AutomaTypes';
+import {Difficulty, TrackAction} from '@/common/automa/AutomaTypes';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {MarsBotTilePlacer} from '@/server/automa/MarsBotTilePlacer';
 import {IMarsBot} from '@/server/automa/IMarsBot';
@@ -117,7 +117,7 @@ export class MarsBotTurnResolver {
 
     // A cube's effect can move this track on again, so this keeps the space reached here
     const position = track.position;
-    this.marsBot.game.log('MarsBot: ${0} track to ${1}', (b) => b.string(this.trackName(trackIndex)).number(position));
+    this.marsBot.game.log('${0}: ${1} track to ${2}', (b) => b.player(this.marsBot.player).string(this.trackName(trackIndex)).number(position));
 
     // A cube fires before the icon on its space resolves (corp, colony and trade fleet cubes)
     if (!this.marsBot.triggerTrackCube(trackIndex, position) && result.type === 'action') {
@@ -179,7 +179,7 @@ export class MarsBotTurnResolver {
     switch (action) {
     case 'advance':
       // Easy ignores the Advance icons
-      if (this.marsBot.difficulty === 'easy') {
+      if (this.marsBot.difficulty === Difficulty.EASY) {
         return;
       }
       this.advanceTrack(currentTrackIndex);
@@ -313,12 +313,12 @@ export class MarsBotTurnResolver {
    */
   private gainFloaters(count: number): void {
     const {game} = this.marsBot;
-    if (game.gameOptions.expansions.venus) {
+    const {venus, colonies} = game.gameOptions.expansions;
+    if (venus || (colonies && game.colonies.some((colony) => colony.name === ColonyName.TITAN))) {
       this.marsBot.addFloaters(count);
-      game.log('MarsBot gains ${0} floater(s)', (b) => b.number(count));
-    } else if (game.gameOptions.expansions.colonies && game.colonies.some((colony) => colony.name === ColonyName.TITAN)) {
-      this.marsBot.addFloaters(count);
-      game.log('MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
+      game.log(venus ?
+        'MarsBot gains ${0} floater(s)' :
+        'MarsBot gains ${0} floater token(s) in Titan storage', (b) => b.number(count));
     }
   }
 
@@ -342,7 +342,7 @@ export class MarsBotTurnResolver {
   public failedAction(): void {
     const mc = this.marsBot.failedActionMc;
     this.marsBot.gainMc(mc);
-    this.marsBot.game.log('MarsBot takes a Failed Action, gains ${0} M€', (b) => b.number(mc));
+    this.marsBot.game.log('${0} takes a Failed Action, gains ${1}:r:mc:', (b) => b.player(this.marsBot.player).number(mc));
     this.marsBot.notifyFailedAction();
   }
 }

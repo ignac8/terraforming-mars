@@ -5,7 +5,6 @@ import {BoardName} from '../../src/common/boards/BoardName';
 import {MARSBOT_BOARD_NAMES, modularMABlocksMarsBot} from '../../src/common/automa/MarsBotBoards';
 import {MARSBOT_BOARDS} from '../../src/server/automa/boards/MarsBotBoards';
 import {VENUS_MARSBOT_TRACK} from '../../src/server/automa/boards/VenusMarsBot';
-import {AutomaGameHooks} from '../../src/server/automa/AutomaGameHooks';
 import {MarsBot} from '../../src/server/automa/MarsBot';
 import {ColonyName} from '../../src/common/colonies/ColonyName';
 import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
@@ -13,7 +12,7 @@ import {RandomMAOptionType} from '../../src/common/ma/RandomMAOptionType';
 const MARS_TAGS = [Tag.BUILDING, Tag.SPACE, Tag.EVENT, Tag.SCIENCE, Tag.POWER, Tag.JOVIAN, Tag.EARTH, Tag.CITY, Tag.PLANT, Tag.ANIMAL, Tag.MICROBE];
 
 function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
-  return (game.automaHooks as AutomaGameHooks).marsBot;
+  return game.marsBot!;
 }
 
 function tracksOf(boardName: BoardName) {
@@ -65,7 +64,7 @@ describe('MarsBot boards', () => {
       });
 
       it('plays its board, with the Venus track last', () => {
-        const [game] = testGame(1, {automa: true, boardName, expansions: {venus: true, colonies: true}});
+        const [game] = testGame(1, {automa: {enabled: true}, boardName, expansions: {venus: true, colonies: true}});
         const marsBot = getMarsBot(game);
         expect(marsBot.marsBotBoard.tracks.map((track) => track.definition)).deep.eq([...tracksOf(boardName), VENUS_MARSBOT_TRACK]);
       });
@@ -103,7 +102,7 @@ describe('MarsBot boards', () => {
   }
 
   it('uses the Tharsis board with the Milestones & Awards expansion, whatever the map', () => {
-    const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS, randomMA: RandomMAOptionType.UNLIMITED, modularMA: true});
+    const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.HELLAS, randomMA: RandomMAOptionType.UNLIMITED, modularMA: true});
     const marsBot = getMarsBot(game);
     expect(game.gameOptions.boardName).eq(BoardName.HELLAS);
     // Jovian sits on the Energy track on Tharsis, on the Science track on Hellas
@@ -111,7 +110,7 @@ describe('MarsBot boards', () => {
   });
 
   it('Enceladus microbes advance the Science track on Vastitas Borealis', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.VASTITAS_BOREALIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.VASTITAS_BOREALIS});
     const marsBot = getMarsBot(game);
     const science = marsBot.marsBotBoard.tracks[3];
     const bio = marsBot.marsBotBoard.tracks[6];
@@ -135,7 +134,7 @@ describe('MarsBot boards', () => {
   });
 
   it('plays Amazonis Planitia on its own board, with Animal on the Science track', () => {
-    const [game] = testGame(1, {automa: true, boardName: BoardName.AMAZONIS_PLANITIA});
+    const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.AMAZONIS_PLANITIA});
     const board = getMarsBot(game).marsBotBoard;
 
     expect(game.gameOptions.boardName).eq(BoardName.AMAZONIS_PLANITIA);

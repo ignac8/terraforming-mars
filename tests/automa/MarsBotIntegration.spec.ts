@@ -9,10 +9,11 @@ import {TileType} from '../../src/common/TileType';
 import {Phase} from '../../src/common/Phase';
 import {Color} from '../../src/common/Color';
 import {vpLine} from './vpLine';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+  const [game, human] = testGame(1, {automa: {enabled: true, difficulty: difficulty}, boardName: BoardName.THARSIS});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBot Integration', () => {
@@ -193,23 +194,6 @@ describe('MarsBot Integration', () => {
   });
 
   describe('Game end model', () => {
-    it('model includes vpBreakdown at game end', () => {
-      const {game, marsBot} = createAutomaGame();
-      game.phase = Phase.END;
-
-      const model = marsBot.toModel();
-      expect(model.vpBreakdown).to.not.be.undefined;
-      expect(model.vpBreakdown!.terraformRating).to.eq(20);
-    });
-
-    it('model includes vpBreakdown during play', () => {
-      const {game, marsBot} = createAutomaGame();
-      game.phase = Phase.ACTION;
-
-      const model = marsBot.toModel();
-      expect(model.vpBreakdown).to.not.be.undefined;
-    });
-
     it('instantWin is true at gen 20', () => {
       const {game, marsBot} = createAutomaGame();
       game.generation = 20;
@@ -226,7 +210,7 @@ describe('MarsBot Integration', () => {
       game.claimedMilestones.push({player: marsBot.player, milestone: game.milestones[0]});
       game.phase = Phase.END;
 
-      const vp = marsBot.toModel().vpBreakdown!;
+      const vp = marsBot.getVictoryPoints();
       expect(vp.terraformRating).to.eq(30);
       expect(vp.greenery).to.eq(1);
       expect(vp.milestones).to.eq(5);

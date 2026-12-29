@@ -24,7 +24,7 @@ describe('ResearchAndDevelopment', () => {
     const {marsBot} = createAutomaGame();
     const rnd = MarsBotBonusCards.create(BonusCardName.RESEARCH_AND_DEVELOPMENT);
 
-    marsBot.actionDeck.playBonusCard(rnd);
+    marsBot.actionDeck.playCard(rnd);
 
     expect(marsBot.playedProjectCards).to.have.length(1);
   });

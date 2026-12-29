@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-24, after #8886 merged.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-29, 21:55 CET. The fork PRs sit on main a8c192ad37: options in the `automa` bucket, `game.marsBot` and `marsBot.hooks`.
 
 ## Merged
 
@@ -88,6 +88,42 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-24, after
 | [#8884](https://github.com/terraforming-mars/terraforming-mars/pull/8884) | `delegate-spaces-need-delegates`: a delegate space needs that many delegates in reserve, Kaguya Tech and Frontier Town included (merged 2026-12-23). MarsBot's exemption is a `hasDelegatesFor` override in `MarsBoard.ts` on automa. Automa's and tournament's own tests are in `SendDelegateToAreaReserve.spec.ts` |
 | [#8885](https://github.com/terraforming-mars/terraforming-mars/pull/8885) | `polish-gain-loss-logs`: Polish texts for three gain and loss log lines (merged 2026-12-23). Automa also has the MarsBot and Splice forms |
 | [#8886](https://github.com/terraforming-mars/terraforming-mars/pull/8886) | `vitor-initial-action`: Vitor's first action is skipped in a loaded game once all awards are funded. The test plays the turn with the original player too, on kberg's ask (merged 2026-12-24). No automa or tournament divergence |
+| [#8756](https://github.com/terraforming-mars/terraforming-mars/pull/8756) | `marsbot-core-scoring`: `MarsBotScoring(marsBot)` scores into `MarsBotVPModel` (merged 2026-12-24). Automa has the same shape |
+| [#8825](https://github.com/terraforming-mars/terraforming-mars/pull/8825) | `marsbot-corp-choice`: `MarsBotCorps`, MarsBot's corporation list and choice (merged 2026-12-24) |
+| [#8826](https://github.com/terraforming-mars/terraforming-mars/pull/8826) | `marsbot-production`: `MarsBotProduction`, a production loss moves MarsBot's track back (merged 2026-12-24) |
+| [#8827](https://github.com/terraforming-mars/terraforming-mars/pull/8827) | `marsbot-stock`: `MarsBotStock`, M€ only (merged 2026-12-24). Colony storage and the corporation card's plants come with fork #116 and #117 |
+| [#8758](https://github.com/terraforming-mars/terraforming-mars/pull/8758) | `marsbot-reveal-card`: ties go through `marsBot.breakTie` and `discardForCost`, with #8829's proposal folded in (merged 2026-12-24). Automa has the same shape plus the random pick of #8894 |
+| [#8894](https://github.com/terraforming-mars/terraforming-mars/pull/8894) | `marsbot-empty-deck-upstream`: a tie is broken at random when no project card is left (merged 2026-12-25). Was fork #126 |
+| [#8765](https://github.com/terraforming-mars/terraforming-mars/pull/8765) | `marsbot-core-action-deck`: `MarsBotActionDeck`, `MarsBotDeckCard` and one loader for both decks (merged 2026-12-25). Was fork #94. Automa has the same shape |
+| [#8893](https://github.com/terraforming-mars/terraforming-mars/pull/8893) | `marsbot-end-screen-upstream`: MarsBot on the end-game screen (merged 2026-12-25). Was fork #106. Automa adds the corporation and the difficulty |
+| [#8892](https://github.com/terraforming-mars/terraforming-mars/pull/8892) | `marsbot-overview-row-upstream`: MarsBot's row in the player overview (merged 2026-12-25). Was fork #103. Automa adds the corporation, the difficulty and M€ per VP |
+| [#8898](https://github.com/terraforming-mars/terraforming-mars/pull/8898) | `marsbot-turn-loop-upstream`: MarsBot's turn, final greeneries and score (merged 2026-12-25). Was fork #100. Automa adds Hard mode's milestone, corporation cubes and the no-limit option |
+| [#8903](https://github.com/terraforming-mars/terraforming-mars/pull/8903) | `marsbot-log-name`: MarsBot's name tag in its log lines, and the bonus deck is called "MarsBot bonus" (merged 2026-12-26). Automa's own log lines still name MarsBot in plain text |
+| [#8907](https://github.com/terraforming-mars/terraforming-mars/pull/8907) | `payment-leaves-space-cost`: not MarsBot, a payment that leaves too little M€ for the space is refused (merged 2026-12-27). No automa divergence |
+| [#8910](https://github.com/terraforming-mars/terraforming-mars/pull/8910) | `marsbot-model-in-player`, kberg's own: MarsBot is an entry of `players`, with what only it has in `player.marsBot` (merged 2026-12-27). Automa fills the model in `ServerModel`, shows MarsBot's VP with `showVP` 'yours' too (goes up with fork #115), and counts people with `humanPlayers` for rewind votes, the replay, the tab title and the turn order |
+| [#8905](https://github.com/terraforming-mars/terraforming-mars/pull/8905) | `count-cost-for-spaces`: not MarsBot, the card's cost counts when looking for a space for its tile (merged 2026-12-27). No automa divergence |
+| [#8904](https://github.com/terraforming-mars/terraforming-mars/pull/8904) | `marsbot-log-icons`: icons and named items in MarsBot's log lines (merged 2026-12-27). Automa's own log lines still use words |
+| [#8900](https://github.com/terraforming-mars/terraforming-mars/pull/8900) | `marsbot-save-upstream`: `MarsBot.serialize` and the static `MarsBot.deserialize`, `SerializedMarsBot` (merged 2026-12-28). Was fork #101. Automa divergence: keeps its own `serialize`/`restoreState`, which read every older save and leave empty fields out, as `stateHash` needs |
+| [#8901](https://github.com/terraforming-mars/terraforming-mars/pull/8901) | `marsbot-tracks-upstream`: MarsBot's tracks under its row, styles scoped in `MarsBotPanel.vue` and `MarsBotRow.vue` (merged 2026-12-28). Was fork #104. Automa and the fork PRs keep their extra styles there too; `marsbot_panel.less` is gone |
+| [#8902](https://github.com/terraforming-mars/terraforming-mars/pull/8902) | `marsbot-pick-player-upstream`: `SelectPlayer` takes an optional `initial` player from its caller, used by `DecreaseAnyProduction` (merged 2026-12-28). Was fork #113. Automa divergence: without `initial` it still selects MarsBot, also in `SelectDelegate`; `initial` is in `COLOR_KEYS` (localColors.ts) |
+| [#8906](https://github.com/terraforming-mars/terraforming-mars/pull/8906) | `space-cost-without-steel`: not MarsBot, steel doesn't count towards the cost of a space (merged 2026-12-28). No divergence |
+| [#8926](https://github.com/terraforming-mars/terraforming-mars/pull/8926) | `colony-card-reds-tax`: not MarsBot, colony cards and Terra Cimmeria's colony spaces need M€ for their cost and the Reds tax of Europa or Venus (merged 2026-12-29). No divergence |
+| [#8931](https://github.com/terraforming-mars/terraforming-mars/pull/8931) | `marsbot-turmoil-game-upstream`: MarsBot starts on 10 TR with Turmoil, Election and Revolution by the solo rules. Was fork #107 (merged 2026-12-29). No divergence in the rules |
+| [#8934](https://github.com/terraforming-mars/terraforming-mars/pull/8934) | `marsbot-wiring-bonuses-upstream`: MarsBot's placement and temperature bonuses, hooks called for the bot only. Was fork #112 (merged 2026-12-29). Automa divergence: `handleTilePlaced` takes both players for the corporations, the Amazonis bonuses |
+| [#8930](https://github.com/terraforming-mars/terraforming-mars/pull/8930) | `marsbot-wiring-end-upstream`: the end of a game against MarsBot, and `Game` keeping MarsBot's place in the turn order (`first`, `playersPlusMarsBotInGenerationOrder`). Was fork #111 (merged 2026-12-29). Automa divergence: its own save fields instead of `SerializedMarsBot.player`, older saves get MarsBot as first player in even generations, and `stateHash` keeps the human as `first` |
+| [#8932](https://github.com/terraforming-mars/terraforming-mars/pull/8932) | `marsbot-venus-upstream`: MarsBot's side of Venus Next. Was fork #110 (merged 2026-12-29). Automa divergence: the draft and the corporation share in the floater card |
+| [#8929](https://github.com/terraforming-mars/terraforming-mars/pull/8929) | `tr-not-below-zero`: not MarsBot, a terraform rating stops at 0 (merged 2026-12-29). No divergence |
+| [#8925](https://github.com/terraforming-mars/terraforming-mars/pull/8925) | `pharmacy-union-same-tax`: not MarsBot, checking a science card doesn't raise the card's own TR for Pharmacy Union (Wetlands with Habitat Marte) (merged 2026-12-29). No divergence |
+| [#8924](https://github.com/terraforming-mars/terraforming-mars/pull/8924) | `buy-no-cards-in-debt`: not MarsBot, a negative income takes only the M€ a player has (merged 2026-12-29). No divergence |
+| [#8923](https://github.com/terraforming-mars/terraforming-mars/pull/8923) | `seeded-political-agendas`: not MarsBot, random political agendas come from the game's seed (merged 2026-12-29). No divergence |
+| [#8922](https://github.com/terraforming-mars/terraforming-mars/pull/8922) | `reds-costly-spaces`: not MarsBot, the Reds tax counts for both the tile and the space it goes on (Hellas south pole) (merged 2026-12-29). No divergence |
+| [#8921](https://github.com/terraforming-mars/terraforming-mars/pull/8921) | `soil-enrichment-last-microbe`: not MarsBot, Soil Enrichment is only offered if it can be paid for without the last microbe on Psychrophiles (merged 2026-12-29). No divergence |
+| [#8920](https://github.com/terraforming-mars/terraforming-mars/pull/8920) | `poseidon-full-luna`: not MarsBot, Minority Refuge and Pioneer Settlement build no fourth colony on Luna with Poseidon (merged 2026-12-29). No divergence |
+| [#8919](https://github.com/terraforming-mars/terraforming-mars/pull/8919) | `marsbot-corp-setup-upstream`: MarsBot's corporation setup. Was fork #109 (merged 2026-12-29). Automa divergence: its save code (see #8900), the initial draft's revealed corporation, and the colony and trade fleet cubes |
+| [#8918](https://github.com/terraforming-mars/terraforming-mars/pull/8918) | `marsbot-difficulty-upstream`: MarsBot's difficulty levels, and the options bucket `automa: {enabled, difficulty}`. Was fork #105 (merged 2026-12-29). Automa divergence: 6 more options in the bucket, and `moveIntoAutomaBucket` in place of the conversion in `Game.deserialize`, because older saves have the options on their own |
+| [#8917](https://github.com/terraforming-mars/terraforming-mars/pull/8917) | `marsbot-turns-upstream`: MarsBot takes turns in a game. `Game.marsBot`, with the hooks in `MarsBot.hooks`. Was fork #102 (merged 2026-12-29). Automa divergence: more hooks, its save code (see #8900) and one `AutomaGameSetup.setup` for new and loaded games |
+| [#8916](https://github.com/terraforming-mars/terraforming-mars/pull/8916) | `public-plans-other-cards`: not MarsBot, Public Plans doesn't offer or count itself (merged 2026-12-29). No divergence |
+| [#8915](https://github.com/terraforming-mars/terraforming-mars/pull/8915) | `free-placement-bonus-spaces`: not MarsBot, the Hellas south pole and the Vastitas Borealis temperature space cost their M€ even when the ocean or the temperature step can't happen (Jacob Fryxelius, BGG 1705209, article 30001005) (merged 2026-12-29). No divergence |
 
 ## Open
 
@@ -120,14 +156,7 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 
 | PR | Branch | Contents | Divergence from automa branch |
 |----|--------|----------|-------------------------------|
-| [#8756](https://github.com/terraforming-mars/terraforming-mars/pull/8756) | `marsbot-core-scoring` | Core plan A3: `MarsBotScoring(marsBot)` into `MarsBotVPModel` (TR, milestones, awards, greeneries, city adjacency, Neural Instance, M€ table, Vermin, Turmoil VP T-13); corp VP through the new `IMarsBot.corpVictoryPoints()` (user chose a member over a constructor parameter); `IMarsBot.neuralInstanceSpace` and `awardValue`. 25 tests on `fakeMarsBot`, 21 break-checks. Opened 09:35 CET. Head `034ab7918` (STYLE.md pass, then rulebook pages instead of checklist labels, 2026-11-22) 2026-12-05: main merged in, `currentMcPerVP` a static of `MarsBotScoring` and `getMcPerVP` inlined (`db98f894e`). Head `db98f894e` 2026-12-07: still merges and compiles against main after #8798 and #8799 (488 MarsBot tests), nothing pushed 2026-12-08: STYLE.md loop-section pass after kberg's #8803 (1 commit, head `b0779c484`) 2026-12-15, kberg: why a different VP model for the bot? `calculate()` builds a `VictoryPointsBreakdown` through `VictoryPointsBreakdownBuilder` now and `MarsBotVPModel` is gone; what only MarsBot scores is a named line in `detailsCards`, left out at 0. Head `82a9f77fb`. Overlaps #8754 in `MarsBot.ts` 2026-12-16, kberg: how is this different from a 2-player game, and can the breakdown builder do most of it? Main merged in, then `calculateVictoryPoints(player, marsBot?)` scores TR, milestones, tiles, Vermin and Turmoil, and `MarsBotScoring.score(builder)` adds the awards, Neural Instance, M€ and corp. Turmoil counts only once the game is over, as for players. Head `999636a2e`. Automa has the same shape. | No card VP (`cardVP: 0`, the field is already upstream) or leftover-resources VP, no Amazonis `boardName`, no `automaNoGenerationLimit`; `getMcPerVP` not exported (automa specs import it). 2026-12-15: automa has the same shape (`fc8e4a29d`), with two more lines, Hard mode card VP and leftover resources |
-| [#8758](https://github.com/terraforming-mars/terraforming-mars/pull/8758) | `marsbot-reveal-card` | kberg on #8752: a flipped card is just a drawn one. The tiebreak card is called revealed, like #8740's `revealedCard` and the "MarsBot reveals X" log (user chose reveal over draw or flip): `pickByFlippedCard` is `pickByRevealedCard` in `MarsBotCardReveal.ts`, comments and test titles in the tile placer, bonus card helpers, colony placer and Turmoil helper. 9 files, no behavior change. Opened 2026-11-21 13:15 CET (11 of ours open; user chose to open now with a warning). Head `b6c51bc39`. The body says merge after #8752 and #8753, which each add a `pickByFlippedCard` call: whichever lands second needs the name updated (no textual conflict, a compile break) 2026-12-05: main merged in, `MarsBotCardReveal` a static class, `MarsBotCardReveal.pick(game, options)` (`d2d720b0e`). #8752 and #8753 still call `pickByFlippedCard`: whichever lands after this needs the call updated. Head `d2d720b0e` API round 2026-12-05: the revealed card goes through `Deck.discard` (`77e50530a`). Head `77e50530a` 2026-12-07: main merged in (`5cc1fa301`); #8798 moved `maybeRemoveAnimalOrMicrobe` into `MarsBotBonusCard.ts`, so the rename follows it there. Head `5cc1fa301` 2026-12-15, kberg: too much code, use `game.discardForCost`. `MarsBotCardReveal` is gone: `discardForCost(cardCount, toPlace?)` and `Game.pickByDiscardedCard(options)`, retitled "Break MarsBot's ties through discardForCost". Head `0da1b344e`. **After #8753 merges:** merge main and change `MarsBotTrader`'s `pickByFlippedCard` call 2026-12-16: #8753 merged, so main is merged in and the trader uses `pickByDiscardedCard`. Head `3db8e1e6b`. Draft #8829 (`marsbot-break-tie`, `marsBot.breakTie` instead) carries the same plus its own trader line, head `11912aa54`. | Automa `70d86f8af` renames 50 lines in 16 files (also the trader, Amazonis, map placement, Gray Eminence, Party Politics and colony specs, the T-15 setup comment, whose rulebook quote keeps "flip"); the 4 shared files are identical. 2026-12-15: automa has `pickByDiscardedCard` too (`e315308df`, trader `089e5df46`). 2026-12-15 evening: main with #8822 merged in (`a74cb2213`), the PR now adds only the discard and `pickByDiscardedCard` to `Game` |
-| [#8765](https://github.com/terraforming-mars/terraforming-mars/pull/8765) | `marsbot-core-action-deck` | Core plan A4: `MarsBotActionDeck`: the generation decks, bonus card joins (Venus, Turmoil, Colonies, 2nd Trade Fleet), play, discard and destroy, save as `actionDeckCardNames` and `destroyedBonusCards`. New `IMarsBot` members `actionDeckBonusCard`, `replacesPartyPolitics`, `hasSecondTradeFleet`; the bonus deck holds project cards. Was fork #94; opened 2026-11-23 after #8747 merged, main merged in. Discards project cards through `Deck.discard` (same on automa). Merges cleanly with the other open MarsBot PRs. Fills the action deck placeholders of #8763 once both land 2026-12-05: main merged in, `MarsBotBonusCards` a static class with `create` and `isName` (`3715be449`). Head `3715be449` 2026-12-07: main merged in (`bfc3898c8`); `ACTION_DECK_BONUS_CARD_REMOVED` lives in `MarsBotCorp.ts` now that `corpHelpers` is gone, the imports follow the helper classes (`f53b62687`), and the three bonus deck shuffles go through `Deck.addAndShuffle` as on automa (`8003a926b`). Head `8003a926b` Same day: the Polyphemos discard log takes the corporation as a `cardName` parameter (`986939429`, kberg's `${1}` note on #8798), and the body names `Deck.addAndShuffle`. Head `986939429` 2026-12-08: STYLE.md loop-section pass after kberg's #8803 (6 commits, head `7ad07b11f`) 2026-12-15: main merged in. Head `f2a423042`. Overlaps #8754 in `MarsBot.ts` 2026-12-16: main merged in after #8754 and #8755; the "still in review" placeholder test is gone, this PR fills the last placeholder. Head `601996599`. | No Brutal 4th project card (difficulty); automa's spec and bonus deck spec hold these tests on top of its own |
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
-| [#8825](https://github.com/terraforming-mars/terraforming-mars/pull/8825) | `marsbot-corp-choice` | `MarsBotCorps`: MarsBot's corporation list and choice | See Remaining phases |
-| [#8826](https://github.com/terraforming-mars/terraforming-mars/pull/8826) | `marsbot-production` | `MarsBotProduction`: a production loss moves MarsBot's track back | See Remaining phases |
-| [#8827](https://github.com/terraforming-mars/terraforming-mars/pull/8827) | `marsbot-stock` | `MarsBotStock`, M€ only. Colony storage and the corporation card's plants come with fork #116 and #117 | See Remaining phases |
-| [#8829](https://github.com/terraforming-mars/terraforming-mars/pull/8829) | `marsbot-break-tie` | Proposal: break MarsBot's ties on `MarsBot`, not `Game`. No fork PR waits for it | None |
 
 ### Held on the fork
 
@@ -142,9 +171,9 @@ Each fork PR's body starts with what it waits for. Fork #73 to #81 were folded i
 | [#95](https://github.com/ignac8/terraforming-mars/pull/95) | `game-rng-random-type` (on `strong-game-rng`) | **CLOSED 2026-11-22** (kberg: "let's let this one go", it would only make sense limited to sfc32 and mulberry32; branch kept at `a5384c6c9`) | kberg's follow-up on #8749 ("What if rng was type Random? Could be a follow-up", we replied we'd do it once #8749 is in): `serialize()` abstract on `Random` (user chose this over a default throw, to keep the compile-time check), `ConstRandom` saves as `{kind: 'const', value}`, `UnseededRandom` as `{kind: 'unseeded'}`; `Game`/`IGame.rng` take `Random`; `GameRandom` gone; live games still save `sfc32`. 3 tests. Opened 2026-11-22. Head `a5384c6c9`. Never ported to automa |
 | [#29](https://github.com/ignac8/terraforming-mars/pull/29) | `fix-ocean-count-text` (on `main`) | **CLOSED 2026-11-22** (user: won't move it; branch kept at `7d2307c14`) | Stops hardcoding 9 oceans in card and tile text. Merges cleanly with main now. It changes translation keys, so check the locale edits (Polish and English text only) before it goes up |
 
-Moved upstream and closed on the fork: #94 as #8765, #48 as #8671, #49 and #67 as #8677, #51 as #8662, #56 as #8663, #64 as
+Moved upstream and closed on the fork: #112 as #8934, #107 as #8931, #110 as #8932, #111 as #8930, #100 as #8898, #101 as #8900, #103 as #8892, #104 as #8901, #113 as #8902, #106 as #8893, #126 as #8894, #94 as #8765, #48 as #8671, #49 and #67 as #8677, #51 as #8662, #56 as #8663, #64 as
 #8675, #65 as #8724, #66 as #8676, #68 as #8689, #69 as #8690, #70 as #8691, #71 as #8692, #72 as #8693. #57 went into #69 and
-#70 (its big-map MarsBot board stays unofficial and unbuilt). #25 closed 2026-11-02: upstream made the same fix in
+#70 (its big-map MarsBot board stays unofficial and unbuilt). #128 closed 2026-12-27: #115 and #8901 cover it. #25 closed 2026-11-02: upstream made the same fix in
 693109c97. #14 (Head Start) merged into automa on 2026-11-02 and went up as #8666.
 
 Checked 2026-11-09: every open upstream and fork PR's changes are on automa, apart from the divergences in the rows
@@ -152,66 +181,53 @@ above.
 
 ### The MarsBot chain on the fork (2026-12-23)
 
-These 52 fork PRs hold everything MarsBot still needs upstream. Base branch: `marsbot-next-base` (main plus the open upstream PRs).
-With all of them merged, upstream's MarsBot played the same as automa's in 5150 of 5150 seeded games, and its screens matched.
+These 37 fork PRs hold everything MarsBot still needs upstream. Base branch: `automa-open-prs` (main plus the open upstream PRs).
+With all of them merged on 2026-12-23, upstream's MarsBot played the same as automa's in 5150 of 5150 seeded games, and its screens matched.
+Since 2026-12-27 they follow #8910: MarsBot is an entry of `players`. That round was compared line by line, without the seeded games.
+The round of 2026-12-29 (options bucket, `game.marsBot`) was compared the same way.
 Differences kept on purpose: the human's own gain and loss lines, the "2nd Trade Fleet cube placed" setup line, Turmoil Points
-first in ordinary games, the form's starting settings, and the fork's own features.
+first in ordinary games, the form's starting settings, no delegate selected at the start for Banned Delegate (#8902), and the fork's own features.
 A PR goes up once everything it waits for is merged, with main merged in and its list of fork PRs taken out of the body.
 Amazonis Planitia (#157, #158) stays on the fork until the user decides otherwise.
 
 | Fork PR | Branch | Waits for | Contents |
 |---------|--------|-----------|----------|
-| [#100](https://github.com/ignac8/terraforming-mars/pull/100) | `marsbot-turn-loop` | #8756, #8758, #8765, #8825, #8826, #8827 | Add MarsBot's turn, final greeneries and score |
-| [#101](https://github.com/ignac8/terraforming-mars/pull/101) | `marsbot-save` | fork #100 | Save and restore MarsBot |
-| [#102](https://github.com/ignac8/terraforming-mars/pull/102) | `marsbot-wiring-turns` | fork #101 | Let MarsBot take turns in a game |
-| [#103](https://github.com/ignac8/terraforming-mars/pull/103) | `marsbot-overview-row` | #8756 | Show MarsBot's row in the player overview |
-| [#104](https://github.com/ignac8/terraforming-mars/pull/104) | `marsbot-tracks` | fork #103 | Show MarsBot's tracks under its row |
-| [#105](https://github.com/ignac8/terraforming-mars/pull/105) | `marsbot-difficulty` | fork #101 | Add MarsBot's difficulty levels |
-| [#106](https://github.com/ignac8/terraforming-mars/pull/106) | `marsbot-end-screen` | #8756 | Show MarsBot on the end-game screen |
-| [#107](https://github.com/ignac8/terraforming-mars/pull/107) | `marsbot-turmoil-game` | fork #102 | Apply Turmoil's rules in games against MarsBot |
 | [#108](https://github.com/ignac8/terraforming-mars/pull/108) | `marsbot-draft` | fork #132 | Draft the research phase against MarsBot |
-| [#109](https://github.com/ignac8/terraforming-mars/pull/109) | `marsbot-corp-setup` | fork #101 | Set up MarsBot's corporation |
-| [#110](https://github.com/ignac8/terraforming-mars/pull/110) | `marsbot-venus` | fork #102 | Add MarsBot's side of Venus Next |
-| [#111](https://github.com/ignac8/terraforming-mars/pull/111) | `marsbot-wiring-end` | fork #102 | End and score a game against MarsBot |
-| [#112](https://github.com/ignac8/terraforming-mars/pull/112) | `marsbot-wiring-bonuses` | fork #111 | Resolve MarsBot's placement and temperature bonuses |
-| [#113](https://github.com/ignac8/terraforming-mars/pull/113) | `marsbot-pick-player` | fork #103 | Let the player pick MarsBot in choice prompts |
 | [#114](https://github.com/ignac8/terraforming-mars/pull/114) | `marsbot-colonies-game` | fork #115 | Set up and play Colonies against MarsBot |
-| [#115](https://github.com/ignac8/terraforming-mars/pull/115) | `marsbot-create-game` | fork #112 | Create games against MarsBot |
+| [#115](https://github.com/ignac8/terraforming-mars/pull/115) | `marsbot-create-game` | Nothing | Create games against MarsBot |
 | [#116](https://github.com/ignac8/terraforming-mars/pull/116) | `marsbot-stock-targets` | fork #115 | Let attack cards hit MarsBot's stock |
 | [#117](https://github.com/ignac8/terraforming-mars/pull/117) | `marsbot-colony-storage` | fork #116 | Let attack cards hit the resources MarsBot stores |
 | [#118](https://github.com/ignac8/terraforming-mars/pull/118) | `marsbot-card-hooks` | fork #116 | Resolve player cards that affect MarsBot |
 | [#119](https://github.com/ignac8/terraforming-mars/pull/119) | `marsbot-prelude` | fork #115 | Play Prelude against MarsBot |
-| [#120](https://github.com/ignac8/terraforming-mars/pull/120) | `marsbot-corp-events` | fork #109, fork #115 | Trigger MarsBot's corporation effects |
+| [#120](https://github.com/ignac8/terraforming-mars/pull/120) | `marsbot-corp-events` | fork #115 | Trigger MarsBot's corporation effects |
 | [#121](https://github.com/ignac8/terraforming-mars/pull/121) | `marsbot-corp-option` | fork #120 | Add MarsBot's corporation option to create-game requests |
-| [#126](https://github.com/ignac8/terraforming-mars/pull/126) | `marsbot-empty-deck` | #8758 | Break MarsBot's ties at random when no card is left |
-| [#127](https://github.com/ignac8/terraforming-mars/pull/127) | `marsbot-panel-colonies` | fork #104, fork #114 | Show MarsBot's colony cubes and shipping board |
-| [#128](https://github.com/ignac8/terraforming-mars/pull/128) | `marsbot-hidden-vp` | fork #104, fork #115 | Withhold MarsBot's VP when the game hides all VP |
-| [#129](https://github.com/ignac8/terraforming-mars/pull/129) | `marsbot-panel-details` | fork #104, fork #115 | Show MarsBot's productions and M€ per VP in its panel |
-| [#130](https://github.com/ignac8/terraforming-mars/pull/130) | `marsbot-options` | fork #107, fork #115 | Add the harder Turmoil options against MarsBot |
-| [#131](https://github.com/ignac8/terraforming-mars/pull/131) | `marsbot-corp-panel` | fork #106, fork #121, fork #127 | Show MarsBot's corporation in the overview and on the end screen |
+| [#127](https://github.com/ignac8/terraforming-mars/pull/127) | `marsbot-panel-colonies` | fork #114 | Show MarsBot's colony cubes and shipping board |
+| [#129](https://github.com/ignac8/terraforming-mars/pull/129) | `marsbot-panel-details` | fork #115 | Show MarsBot's productions and M€ per VP in its panel |
+| [#130](https://github.com/ignac8/terraforming-mars/pull/130) | `marsbot-options` | fork #115 | Add the harder Turmoil options against MarsBot |
+| [#131](https://github.com/ignac8/terraforming-mars/pull/131) | `marsbot-corp-panel` | fork #121, fork #127 | Show MarsBot's corporation in the overview and on the end screen |
 | [#132](https://github.com/ignac8/terraforming-mars/pull/132) | `marsbot-create-form` | fork #115 | Let players create a game against MarsBot in the form |
 | [#133](https://github.com/ignac8/terraforming-mars/pull/133) | `marsbot-goal-pool` | fork #116 | Pick milestones and awards MarsBot can play |
 | [#134](https://github.com/ignac8/terraforming-mars/pull/134) | `marsbot-boards` | fork #133 | Play against MarsBot on six maps |
 | [#135](https://github.com/ignac8/terraforming-mars/pull/135) | `marsbot-goal-greyout` | fork #133 | Grey out the goals MarsBot can't play in the goal popup |
 | [#136](https://github.com/ignac8/terraforming-mars/pull/136) | `marsbot-goal-filter` | fork #134, fork #135, fork #132 | Choose milestones and awards for a MarsBot game in the form |
 | [#137](https://github.com/ignac8/terraforming-mars/pull/137) | `marsbot-goal-rules` | fork #133 | Show MarsBot's own rule on each milestone and award |
-| [#138](https://github.com/ignac8/terraforming-mars/pull/138) | `marsbot-no-generation-limit` | fork #115, fork #126 | Add an option to play on past MarsBot's generation limit |
-| [#139](https://github.com/ignac8/terraforming-mars/pull/139) | `marsbot-venus-on` | fork #110, fork #115 | Let MarsBot games use Venus Next |
+| [#138](https://github.com/ignac8/terraforming-mars/pull/138) | `marsbot-no-generation-limit` | fork #115 | Add an option to play on past MarsBot's generation limit |
+| [#139](https://github.com/ignac8/terraforming-mars/pull/139) | `marsbot-venus-on` | fork #115 | Let MarsBot games use Venus Next |
 | [#140](https://github.com/ignac8/terraforming-mars/pull/140) | `marsbot-final-greenery` | fork #120 | Add an option to skip corporation cubes on MarsBot's final greeneries |
 | [#141](https://github.com/ignac8/terraforming-mars/pull/141) | `marsbot-leftover-vp` | fork #114, fork #139 | Add an option to score MarsBot's leftover floaters and colony resources |
-| [#144](https://github.com/ignac8/terraforming-mars/pull/144) | `marsbot-turmoil-on` | fork #130, fork #113 | Let MarsBot games use Turmoil |
+| [#144](https://github.com/ignac8/terraforming-mars/pull/144) | `marsbot-turmoil-on` | fork #130 | Let MarsBot games use Turmoil |
 | [#145](https://github.com/ignac8/terraforming-mars/pull/145) | `marsbot-promo` | fork #118 | Let MarsBot games use the promo cards |
-| [#146](https://github.com/ignac8/terraforming-mars/pull/146) | `marsbot-difficulty-form` | fork #132, fork #105 | Pick MarsBot's difficulty when creating a game |
-| [#150](https://github.com/ignac8/terraforming-mars/pull/150) | `marsbot-difficulty-corp` | fork #120, fork #105 | Apply MarsBot's difficulty to its corporations |
-| [#151](https://github.com/ignac8/terraforming-mars/pull/151) | `marsbot-difficulty-badge` | fork #129, fork #146, fork #106 | Show MarsBot's difficulty next to its name |
+| [#146](https://github.com/ignac8/terraforming-mars/pull/146) | `marsbot-difficulty-form` | fork #132 | Pick MarsBot's difficulty when creating a game |
+| [#150](https://github.com/ignac8/terraforming-mars/pull/150) | `marsbot-difficulty-corp` | fork #120 | Apply MarsBot's difficulty to its corporations |
+| [#151](https://github.com/ignac8/terraforming-mars/pull/151) | `marsbot-difficulty-badge` | fork #129, fork #146 | Show MarsBot's difficulty next to its name |
 | [#152](https://github.com/ignac8/terraforming-mars/pull/152) | `marsbot-setup-details` | fork #131, fork #140, fork #141, fork #130, fork #146, fork #138 | Show MarsBot's house rules in the game's setup details |
-| [#153](https://github.com/ignac8/terraforming-mars/pull/153) | `marsbot-form-options` | fork #132, fork #146, fork #121, fork #144, fork #140, fork #141, fork #138, fork #126 | Add MarsBot's options to the create-game form |
+| [#153](https://github.com/ignac8/terraforming-mars/pull/153) | `marsbot-form-options` | fork #132, fork #146, fork #121, fork #144, fork #140, fork #141, fork #138 | Add MarsBot's options to the create-game form |
 | [#154](https://github.com/ignac8/terraforming-mars/pull/154) | `marsbot-corp-floaters` | fork #120, fork #141 | Tell MarsBot's corporation when floaters buy a card |
 | [#155](https://github.com/ignac8/terraforming-mars/pull/155) | `marsbot-draft-priority` | fork #108, fork #120 | Draft by MarsBot's corporation priority |
 | [#156](https://github.com/ignac8/terraforming-mars/pull/156) | `marsbot-draft-initial` | fork #136, fork #121, fork #155, fork #119 | Draft against MarsBot at the start of the game |
 | [#157](https://github.com/ignac8/terraforming-mars/pull/157) | `marsbot-amazonis` | fork #134 | Play against MarsBot on Amazonis Planitia |
 | [#158](https://github.com/ignac8/terraforming-mars/pull/158) | `marsbot-amazonis-expansions` | fork #157, fork #153, fork #136, fork #127 | Play MarsBot on Amazonis Planitia with Venus, Colonies and Turmoil |
-| [#159](https://github.com/ignac8/terraforming-mars/pull/159) | `marsbot-draft-extras` | fork #156, fork #105, fork #139, fork #154 | Add difficulty and floaters to MarsBot's draft |
+| [#159](https://github.com/ignac8/terraforming-mars/pull/159) | `marsbot-draft-extras` | fork #156, fork #139, fork #154 | Add difficulty and floaters to MarsBot's draft |
 | [#160](https://github.com/ignac8/terraforming-mars/pull/160) | `marsbot-corp-setup-view` | fork #131 | Show MarsBot's corporation on the setup screen |
 
 On GitHub they are linked as stacks: 100-101-102-111-112-115, 103-104, 116-117, 120-121, 110-139-141, 133-135-136, 107-130-144,
@@ -255,8 +271,8 @@ These ride along with whichever automa PR needs them:
 - `boards/TerraCimmeriaNovaBoard.ts`, `boards/VastitasBorealisNovaBoard.ts`: MarsBot can
   always use the MSL and Viking hexes.
 - `Game.ts`: oxygen's temperature bonus with temperature maxed calls
-  `automaHooks.handleUnresolvableTerraformingBonus` (Failed Action for MarsBot).
-- `Player.ts`: generation 1 calls `automaHooks.handleActionPhaseStart` once preludes are
+  `marsBot.hooks.handleUnresolvableTerraformingBonus` (Failed Action for MarsBot).
+- `Player.ts`: generation 1 calls `marsBot.hooks.handleActionPhaseStart` once preludes are
   done, so MarsBot's before-action-phase box resolves after them.
 - `milestones/IMilestone.ts`, `Terraformer.ts`, `amazonisPlanitia/Minimalist.ts`: optional
   `remaining(player)` for MarsBot's "closest to meeting" milestone tiebreaker.
@@ -265,9 +281,9 @@ These ride along with whichever automa PR needs them:
   `awards/modular/Founder`, `awards/Magnate`): `marsBotCanClaim` / `marsBotScore` with map
   rules keyed by `marsBotMapSet`.
 - `deferredActions/RemoveResourcesFromCard.ts`: MarsBot's colony storage as a target (C-25).
-- `colonies/Colony.ts`: `addColony` calls `automaHooks.handleColonyBuilt`, so the human's
+- `colonies/Colony.ts`: `addColony` calls `marsBot.hooks.handleColonyBuilt`, so the human's
   colonies trigger MarsBot's Poseidon.
-- `Game.ts`: the Venus 8% card bonus calls `automaHooks.handleVenusCardBonus` first, so MarsBot
+- `Game.ts`: the Venus 8% card bonus calls `marsBot.hooks.handleVenusCardBonus` first, so MarsBot
   gains 2 M€ instead of drawing a card.
 - `client/components/GameEnd.vue`, `GameSetupDetail.vue`, `automa/MarsBotPanel.vue`,
   `create/CreateGameForm.vue`: the `automaColonyVP` labels read "Leftover resources" (fork-only
@@ -369,13 +385,13 @@ The other corporation manifests, the map boards and the expansion bonus cards on
    one-type fold and `BonusCardName` (merged 2026-11-22), so fork #89 is closed.
 2. **Colonies:** shipping board #8750 and Shipping Lines #8751 merged; placer #8752 merged (2026-12-15); trader #8753 merged (2026-12-16).
    Colony hooks come with the hooks PRs.
-3. **Core pieces** (core plan A1-A4): turn resolver #8754 and goals #8755 merged (2026-12-16); scoring #8756 open; action deck
-   #8765 (was fork #94) open; #89 closed, superseded by #8760.
+3. **Core pieces** (core plan A1-A4): turn resolver #8754 and goals #8755 merged (2026-12-16); scoring #8756 merged (2026-12-24); action deck
+   #8765 (was fork #94) merged; #89 closed, superseded by #8760.
    Since 2026-12-05 every open one carries the class conversion (#8798 for the files already on main).
-   Opened ahead of the wiring on 2026-12-15, each only new files off main and unused there until it: #8825 corporation list
+   Opened ahead of the wiring on 2026-12-15, each only new files off main and unused there until it, all merged 2026-12-24: #8825 corporation list
    and choice (`marsbot-corp-choice`, class `MarsBotCorps`), #8826 production (`marsbot-production`), #8827 stock
    (`marsbot-stock`, M€ only). They are smaller than automa's `MarsBotCorpRegistry`, `selectCorp` and `MarsBotStock.ts`:
-   converge automa once they merge. Follow-ups: corp setup and track cubes after #8765 (#8754 is in), colony storage and the
+   converge automa once they merge. Follow-ups: corp setup and track cubes (#8765 and #8754 are in), colony storage and the
    plants on the corp card after #8827, `setStock` and `setProduction` on `Player` with the wiring.
 4. **MarsBot itself** (B1-B4): the `MarsBot` class once A1-A4 and #8753 merge; then the engine
    wiring (`AutomaGameHooks` grown per PR), the create-game route, and the client panel. First playable

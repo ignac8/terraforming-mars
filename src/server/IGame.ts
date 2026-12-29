@@ -21,7 +21,7 @@ import {GlobalParameterMaximums} from '../common/boards/GlobalParameterMaximums'
 import {TileType} from '../common/TileType';
 import {ICard} from './cards/ICard';
 import {Turmoil} from './turmoil/Turmoil';
-import {AutomaGameHooks} from './automa/AutomaGameHooks';
+import {MarsBot} from './automa/MarsBot';
 import {AresData} from '../common/ares/AresData';
 import {MoonData} from './moon/MoonData';
 import {GameRandom} from '../common/utils/Random';
@@ -43,6 +43,7 @@ import {GlobalParameterTracks} from '@/server/boards/GlobalParameterTracks';
 import {RewindRecord} from './rewind/RewindRecord';
 import {Resource} from '@/common/Resource';
 import {isObject} from '@/common/utils/utils';
+import {GameMode} from '@/common/game/GameMode';
 
 export interface Score {
   corporation: String;
@@ -53,6 +54,7 @@ export interface IGame extends Logger {
   readonly id: GameId;
   readonly name: string;
   readonly gameOptions: Readonly<GameOptions>;
+  readonly gameMode: GameMode;
   // Game-level data
   lastSaveId: number;
   readonly rng: GameRandom;
@@ -147,8 +149,8 @@ export interface IGame extends Logger {
   pathfindersData: PathfindersData | undefined;
   underworldData: UnderworldData;
 
-  /** The hooks MarsBot plays the game through. Undefined without MarsBot. */
-  automaHooks: AutomaGameHooks | undefined;
+  /** The game's MarsBot. Undefined in a game without one. */
+  marsBot: MarsBot | undefined;
 
   // Card-specific data
 
@@ -201,7 +203,6 @@ export interface IGame extends Logger {
   /** Writes the game as its next save. The promise settles when the write does. */
   save(): Promise<void>;
   serialize(): SerializedGame;
-  isSoloMode() :boolean;
   /** Writes the scores of the game, as it ends. The promise, if any, settles when the write does. */
   saveGameResults(): void | Promise<void>;
   // Retrieve a player by its id
@@ -269,8 +270,11 @@ export interface IGame extends Logger {
    *
    * This only applies to the Mars board. See MoonExpansion.addTile for placing
    * a tile on The Moon.
+   *
+   * When `options.placementBonuses` is false, `player` collects neither the space's printed bonuses
+   * nor the ocean adjacency bonus. Policy, Ares adjacency, and other placement effects still apply.
    */
-  addTile(player: IPlayer, space: Space, tile: Tile): void;
+  addTile(player: IPlayer, space: Space, tile: Tile, options?: {placementBonuses?: boolean}): void;
   /**
    * Add `tile` to `space` for `player` without triggering any effects.
    *
@@ -329,12 +333,6 @@ export interface IGame extends Logger {
   log(message: string, f?: (builder: LogMessageBuilder) => void, options?: {reservedFor?: IPlayer}): void;
   /** Draws and discards `cardCount` project cards, for placing `toPlace` if set, and returns their total cost. */
   discardForCost(cardCount: number, toPlace?: TileType): number;
-  /**
-   * Discards the top project card and returns the option its cost counts to, starting at 1 on the first option.
-   *
-   * The count wraps around, and a card that costs 0 picks the last option. `options` must not be empty.
-   */
-  pickByDiscardedCard<T>(options: ReadonlyArray<T>): T;
   expectedPurgeTimeMs(): number;
   logIllegalState(description: string, metadata: {}): void;
 

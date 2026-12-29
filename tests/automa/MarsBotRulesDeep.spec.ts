@@ -16,10 +16,11 @@ import {FAILED_ACTION_MC} from '../../src/common/automa/AutomaTypes';
 import {MAX_TEMPERATURE} from '../../src/common/constants';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 import {vpLine} from './vpLine';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+  const [game, human] = testGame(1, {automa: {enabled: true, difficulty: difficulty}, boardName: BoardName.THARSIS});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 function emptyLayout(): Array<TrackAction | undefined> {
@@ -35,7 +36,7 @@ function makeBoard(track1Layout: ReadonlyArray<TrackAction | undefined>): Readon
 describe('MarsBot Deep Rules Tests', () => {
   describe('Expansion icons ignored when expansion not in use (page 8)', () => {
     it('venus action is ignored (no Failed Action) when Venus not enabled', () => {
-      const [game] = testGame(1, {automa: true}); // No Venus expansion
+      const [game] = testGame(1, {automa: {enabled: true}}); // No Venus expansion
 
       const layout = emptyLayout();
       layout[1] = 'venus';
@@ -77,7 +78,7 @@ describe('MarsBot Deep Rules Tests', () => {
 
   describe('Multiple tags where one track is maxed (page 5)', () => {
     it('maxed track gets Failed Action, other track still advances', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
 
       const allEmpty = emptyLayout();
       const boardData = THARSIS_MARSBOT_BOARD.map((def) => ({...def, layout: allEmpty}));
@@ -103,7 +104,7 @@ describe('MarsBot Deep Rules Tests', () => {
 
   describe('MarsBot does not pay for milestones or awards (page 8)', () => {
     it('milestone claim does not deduct MC from megacredits', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
       botPlayer.setTerraformRating(35); // Meets Terraformer
 
@@ -119,7 +120,7 @@ describe('MarsBot Deep Rules Tests', () => {
     });
 
     it('award funding does not deduct MC from megacredits', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
       const botPlayer = definedOrThrow(game.marsBotPlayer);
 
       // Give bot some tiles so it's ahead on Landlord
@@ -196,13 +197,13 @@ describe('MarsBot Deep Rules Tests', () => {
   describe('Research phase deck building (page 4)', () => {
     it('action deck has exactly 4 cards after research (normal)', () => {
       const {marsBot} = createAutomaGame();
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
 
     it('action deck has exactly 5 cards after research (brutal)', () => {
-      const {marsBot} = createAutomaGame('brutal');
-      marsBot.actionDeck.buildResearch();
+      const {marsBot} = createAutomaGame(Difficulty.BRUTAL);
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
 
@@ -276,7 +277,7 @@ describe('MarsBot Deep Rules Tests', () => {
 
   describe('Event cards inject Event tag (page 5)', () => {
     it('event card with Building tag advances both Building and Event tracks', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
 
       const allEmpty = emptyLayout();
       const boardData = THARSIS_MARSBOT_BOARD.map((def) => ({...def, layout: allEmpty}));
@@ -291,7 +292,7 @@ describe('MarsBot Deep Rules Tests', () => {
     });
 
     it('event card with NO explicit tags still advances Event track', () => {
-      const [game] = testGame(1, {automa: true});
+      const [game] = testGame(1, {automa: {enabled: true}});
 
       const allEmpty = emptyLayout();
       const boardData = THARSIS_MARSBOT_BOARD.map((def) => ({...def, layout: allEmpty}));
@@ -346,7 +347,7 @@ describe('MarsBot Deep Rules Tests', () => {
     }
 
     it('claims before the card resolves, once per generation', () => {
-      const {game, marsBot} = createAutomaGame('hard');
+      const {game, marsBot} = createAutomaGame(Difficulty.HARD);
       qualifyForThree(marsBot);
       marsBot.megacredits = 30;
       marsBot.actionDeck.cards = [
@@ -381,7 +382,7 @@ describe('MarsBot Deep Rules Tests', () => {
     });
 
     it('does not claim on the first turn when MarsBot has less than 8 MC', () => {
-      const {game, marsBot} = createAutomaGame('hard');
+      const {game, marsBot} = createAutomaGame(Difficulty.HARD);
       qualifyForThree(marsBot);
       marsBot.megacredits = 7;
       marsBot.actionDeck.cards = [fakeCard({cost: 5, tags: [Tag.MICROBE], type: CardType.AUTOMATED})];
@@ -393,7 +394,7 @@ describe('MarsBot Deep Rules Tests', () => {
     });
 
     it('applies the page 8 tiebreakers, preferring a milestone the player also meets', () => {
-      const {game, human, marsBot} = createAutomaGame('hard');
+      const {game, human, marsBot} = createAutomaGame(Difficulty.HARD);
       marsBot.player.setTerraformRating(35);
       const land = game.board.getAvailableSpacesOnLand(marsBot.player);
       for (const i of [5, 15, 25]) {
@@ -446,7 +447,7 @@ describe('MarsBot Deep Rules Tests', () => {
     });
 
     it('measures Terraformer against 26 with Turmoil', () => {
-      const [game, human] = testGame(1, {automa: true, boardName: BoardName.THARSIS, expansions: {turmoil: true}});
+      const [game, human] = testGame(1, {automa: {enabled: true}, boardName: BoardName.THARSIS, expansions: {turmoil: true}});
       human.setTerraformRating(25);
 
       const terraformer = game.milestones.find((m) => m.name === 'Terraformer')!;
@@ -489,7 +490,7 @@ describe('MarsBot Deep Rules Tests', () => {
 
       const greenery = game.board.spaces.find((s) => s.tile?.tileType === TileType.GREENERY)!;
       expect(greenery).is.not.undefined;
-      const placementMC = marsBot['tilePlacer'].getTotalPlacementMC(greenery);
+      const placementMC = marsBot.tilePlacer.getTotalPlacementMC(greenery);
       expect(marsBot.megacredits).to.eq(placementMC);
     });
 
@@ -554,8 +555,8 @@ describe('MarsBot Deep Rules Tests', () => {
   // temperature track (BGG 3358342 TDaver, 3424237 and 3733436 njshaw2)
   describe('Venus 8% card bonus', () => {
     function venusGame() {
-      const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+      const marsBot = game.marsBot!;
       setVenusScaleLevel(game, 6);
       return {game, marsBot, hand: marsBot.player.cardsInHand.length, deck: game.projectDeck.drawPile.length};
     }

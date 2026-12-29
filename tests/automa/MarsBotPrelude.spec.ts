@@ -15,16 +15,16 @@ import {cast} from '@/common/utils/utils';
 import {newPrelude} from '@/server/createCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {runAllActions} from '../TestingUtils';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(opts: {prelude?: boolean, prelude2?: boolean, difficulty?: 'easy' | 'normal' | 'hard' | 'brutal'} = {}): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+function createAutomaGame(opts: {prelude?: boolean, prelude2?: boolean, difficulty?: Difficulty} = {}): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: opts.difficulty ?? 'normal',
+    automa: {enabled: true, difficulty: opts.difficulty ?? Difficulty.NORMAL},
     boardName: BoardName.THARSIS,
     expansions: {prelude: opts.prelude ?? false, prelude2: opts.prelude2 ?? false},
   });
-  expect(game.automaHooks?.marsBot).to.not.be.undefined;
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  expect(game.marsBot).to.not.be.undefined;
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBot Prelude Support', () => {
@@ -46,12 +46,12 @@ describe('MarsBot Prelude Support', () => {
     });
 
     it('Brutal MarsBot starts with 4 project cards instead of 3', () => {
-      const {marsBot} = createAutomaGame({difficulty: 'brutal'});
+      const {marsBot} = createAutomaGame({difficulty: Difficulty.BRUTAL});
       expect(marsBot.actionDeck.cards.length).to.eq(5);
     });
 
     it('Brutal MarsBot with Prelude starts with 7 project cards', () => {
-      const {marsBot} = createAutomaGame({prelude: true, difficulty: 'brutal'});
+      const {marsBot} = createAutomaGame({prelude: true, difficulty: Difficulty.BRUTAL});
       expect(marsBot.actionDeck.cards.length).to.eq(8);
     });
 
@@ -104,6 +104,17 @@ describe('MarsBot Prelude Support', () => {
       expect(recession).to.be.undefined;
     });
 
+    it('Recession is removed from a custom prelude list without Prelude 2', () => {
+      const [game] = testGame(1, {
+        automa: {enabled: true},
+        expansions: {prelude: true},
+        customPreludes: [CardName.RECESSION, CardName.ALLIED_BANK, CardName.SUPPLIER],
+      });
+      const names = [...game.preludeDeck.drawPile, ...game.players[0].dealtPreludeCards].map((card) => card.name);
+      expect(names).to.include(CardName.SUPPLIER);
+      expect(names).to.not.include(CardName.RECESSION);
+    });
+
     it('Recession is NOT removed in non-automa games with Prelude 2', () => {
       const [game] = testGame(2, {
         expansions: {prelude: true, prelude2: true},
@@ -150,46 +161,46 @@ describe('MarsBot Prelude Support', () => {
   describe('Generation limits', () => {
     it('lastSoloGeneration returns 18 with Prelude', () => {
       const {game} = createAutomaGame({prelude: true});
-      expect(game.automaHooks!.lastSoloGeneration()).to.eq(18);
+      expect(game.marsBot!.hooks.lastSoloGeneration()).to.eq(18);
     });
 
     it('lastSoloGeneration returns 20 without Prelude', () => {
       const {game} = createAutomaGame();
-      expect(game.automaHooks!.lastSoloGeneration()).to.eq(20);
+      expect(game.marsBot!.hooks.lastSoloGeneration()).to.eq(20);
     });
 
     it('lastSoloGeneration returns 18 with Prelude', () => {
       const {game} = createAutomaGame({prelude: true});
-      expect(game.automaHooks!.lastSoloGeneration()).to.eq(MARSBOT_MAX_GENERATION_PRELUDE);
+      expect(game.marsBot!.hooks.lastSoloGeneration()).to.eq(MARSBOT_MAX_GENERATION_PRELUDE);
     });
 
     it('lastSoloGeneration returns 20 without Prelude', () => {
       const {game} = createAutomaGame();
-      expect(game.automaHooks!.lastSoloGeneration()).to.eq(MARSBOT_MAX_GENERATION);
+      expect(game.marsBot!.hooks.lastSoloGeneration()).to.eq(MARSBOT_MAX_GENERATION);
     });
 
     it('isGameOver returns true at generation 18 with Prelude', () => {
       const {game} = createAutomaGame({prelude: true});
       game.generation = 18;
-      expect(game.automaHooks!.isGameOver()).to.be.true;
+      expect(game.marsBot!.hooks.isGameOver()).to.be.true;
     });
 
     it('isGameOver returns false at generation 17 with Prelude', () => {
       const {game} = createAutomaGame({prelude: true});
       game.generation = 17;
-      expect(game.automaHooks!.isGameOver()).to.be.false;
+      expect(game.marsBot!.hooks.isGameOver()).to.be.false;
     });
 
     it('isGameOver returns false at generation 18 without Prelude', () => {
       const {game} = createAutomaGame();
       game.generation = 18;
-      expect(game.automaHooks!.isGameOver()).to.be.false;
+      expect(game.marsBot!.hooks.isGameOver()).to.be.false;
     });
 
     it('isGameOver returns true at generation 20 without Prelude', () => {
       const {game} = createAutomaGame();
       game.generation = 20;
-      expect(game.automaHooks!.isGameOver()).to.be.true;
+      expect(game.marsBot!.hooks.isGameOver()).to.be.true;
     });
   });
 

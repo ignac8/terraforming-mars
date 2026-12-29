@@ -76,8 +76,8 @@ export class MarsBotCorpResolver {
     }
 
     // 2nd Trade Fleet cube (Colonies, rulebook C, p.4 and p.6): unlock when the Energy track reaches the cube
-    if (marsBot.tradeFleetCubeKey === key && !marsBot.hasSecondTradeFleet) {
-      marsBot.hasSecondTradeFleet = true;
+    if (marsBot.tradeFleetCubeKey === key && marsBot.player.colonies.getFleetSize() <= 1) {
+      marsBot.player.colonies.increaseFleetSize();
       marsBot.game.log('MarsBot unlocks 2nd Trade Fleet: Extended Shipping Lines available next generation');
     }
 

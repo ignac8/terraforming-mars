@@ -188,7 +188,7 @@ export class Executor implements BehaviorExecutor {
       const r = behavior.removeResourcesFromAnyCard;
       const source = r.source ?? 'self';
       // Solo mode has no opponents to steal from, but the attack still resolves (as insurance) — see execute().
-      if (!(source !== 'self' && game.isSoloMode())) {
+      if (!(source !== 'self' && game.gameMode === 'solo')) {
         const count = ctx.count(r.count ?? 1);
         // hasAvailableTargets, not getAvailableTargetCards: in an automa game MarsBot's
         // MC supply is a target even when no card holds the resource.
@@ -199,7 +199,7 @@ export class Executor implements BehaviorExecutor {
     }
 
     if (behavior.decreaseAnyProduction !== undefined) {
-      if (!game.isSoloMode()) {
+      if (game.gameMode !== 'solo') {
         const dap = behavior.decreaseAnyProduction;
         const targets = game.playersPlusMarsBot.filter((p) => p.canHaveProductionReduced(dap.type, dap.count, player));
 
@@ -213,7 +213,7 @@ export class Executor implements BehaviorExecutor {
     }
 
     if (behavior.colonies?.buildColony !== undefined) {
-      if (player.colonies.getPlayableColonies(behavior.colonies.buildColony.allowDuplicates).length === 0) {
+      if (player.colonies.getPlayableColonies(behavior.colonies.buildColony.allowDuplicates, canAffordOptions).length === 0) {
         return false;
       }
     }
@@ -316,6 +316,7 @@ export class Executor implements BehaviorExecutor {
   public execute(behavior: Behavior, player: IPlayer, inputCard: ICard | IGlobalEvent) {
     const card = isIGlobalEvent(inputCard) ? new ProxyCard(CardName.GLOBAL_EVENT_PROXY) : inputCard;
     const globalEvent = isIGlobalEvent(inputCard) ? inputCard : undefined;
+    const game = player.game;
 
     // Only log from for global events
     const from: From | undefined = globalEvent ? {globalEvent} : undefined;
@@ -362,7 +363,7 @@ export class Executor implements BehaviorExecutor {
       delete remainder['spend'];
 
       if (spend.megacredits) {
-        player.game.defer(new SelectPaymentDeferred(player, spend.megacredits, {
+        game.defer(new SelectPaymentDeferred(player, spend.megacredits, {
           title: TITLES.payForCardAction(card.name),
           canUseSteel: spend.canUseSteel,
           canUseTitanium: spend.canUseTitanium,
@@ -393,7 +394,7 @@ export class Executor implements BehaviorExecutor {
         player.removeResourceFrom(card, spend.resourcesHere);
       }
       if (spend.resourceFromAnyCard) {
-        player.game.defer(new RemoveResourcesFromCard(player, spend.resourceFromAnyCard.type, 1, {source: 'self', blockable: false}))
+        game.defer(new RemoveResourcesFromCard(player, spend.resourceFromAnyCard.type, 1, {source: 'self', blockable: false}))
           .andThen(() => this.execute(remainder, player, card));
         // Exit early as the rest of handled by the deferred action.
         return;
@@ -413,7 +414,7 @@ export class Executor implements BehaviorExecutor {
           ).andThen((cards) => {
             for (const c of cards) {
               inplaceRemove(player.cardsInHand, c);
-              player.game.projectDeck.discard(c);
+              game.projectDeck.discard(c);
             }
             this.execute(remainder, player, card);
             return undefined;
@@ -430,7 +431,7 @@ export class Executor implements BehaviorExecutor {
       delete remainder['removeResourcesFromAnyCard'];
       const source = r.source ?? 'self';
       const count = ctx.count(r.count ?? 1);
-      player.game.defer(new RemoveResourcesFromCard(player, r.type, count, {source, blockable: source !== 'self', min: count}))
+      game.defer(new RemoveResourcesFromCard(player, r.type, count, {source, blockable: source !== 'self', min: count}))
         .andThen((response) => {
           if (response.proceed) {
             this.execute(remainder, player, inputCard);
@@ -515,13 +516,13 @@ export class Executor implements BehaviorExecutor {
     if (behavior.global !== undefined) {
       const g = behavior.global;
       if (g.temperature !== undefined) {
-        player.game.increaseTemperature(player, g.temperature);
+        game.increaseTemperature(player, g.temperature);
       }
       if (g.oxygen !== undefined) {
-        player.game.increaseOxygenLevel(player, g.oxygen);
+        game.increaseOxygenLevel(player, g.oxygen);
       }
       if (g.venus !== undefined) {
-        player.game.increaseVenusScaleLevel(player, g.venus);
+        game.increaseVenusScaleLevel(player, g.venus);
       }
     }
 
@@ -536,8 +537,8 @@ export class Executor implements BehaviorExecutor {
     }
     const addResources = behavior.addResources;
     if (addResources !== undefined) {
-      if (player.game.inDoubleDown && player.game.doubleDownPrelude === card.name) {
-        player.game.log('Resources from ${0} cannot be added to ${1}', (b) => b.card(card).cardName(CardName.DOUBLE_DOWN));
+      if (game.inDoubleDown && game.doubleDownPrelude === card.name) {
+        game.log('Resources from ${0} cannot be added to ${1}', (b) => b.card(card).cardName(CardName.DOUBLE_DOWN));
       } else {
         const count = ctx.count(addResources);
         player.defer(() => {
@@ -553,15 +554,15 @@ export class Executor implements BehaviorExecutor {
     }
 
     if (behavior.decreaseAnyProduction !== undefined) {
-      player.game.defer(new DecreaseAnyProduction(player, behavior.decreaseAnyProduction.type, {count: behavior.decreaseAnyProduction.count}));
+      game.defer(new DecreaseAnyProduction(player, behavior.decreaseAnyProduction.type, {count: behavior.decreaseAnyProduction.count}));
     }
     if (behavior.removeAnyPlants !== undefined) {
-      player.game.defer(new RemoveAnyPlants(player, behavior.removeAnyPlants));
+      game.defer(new RemoveAnyPlants(player, behavior.removeAnyPlants));
     }
     if (behavior.colonies !== undefined) {
       const colonies = behavior.colonies;
       if (colonies.buildColony !== undefined) {
-        player.game.defer(new BuildColony(player, {allowDuplicate: colonies.buildColony.allowDuplicates}));
+        game.defer(new BuildColony(player, {allowDuplicate: colonies.buildColony.allowDuplicates}));
       }
       if (colonies.addTradeFleet !== undefined) {
         for (let idx = 0; idx < colonies.addTradeFleet; idx++) {
@@ -578,34 +579,36 @@ export class Executor implements BehaviorExecutor {
 
     if (behavior.ocean !== undefined) {
       if (behavior.ocean.count === 2) {
-        player.game.defer(new PlaceOceanTile(player, {title: 'Select space for first ocean'}));
-        player.game.defer(new PlaceOceanTile(player, {title: 'Select space for second ocean'}));
+        game.defer(new PlaceOceanTile(player, {title: 'Select space for first ocean'}));
+        game.defer(new PlaceOceanTile(player, {title: 'Select space for second ocean'}));
       } else if (behavior.ocean.firstPlayerPlaces === true) {
-        player.game.defer(new PlaceOceanTile(player.game.first, {
+        // When playing with the Automa, this makes the human player choose on its behalf. (BGG 3340756).
+        const firstPlayer = game.gameMode === 'automa' ? game.playersInGenerationOrder[0] : game.first;
+        game.defer(new PlaceOceanTile(firstPlayer, {
           creditedPlayer: player,
           title: message('Select space for ${0} to place an ocean', (b) => b.player(player)),
         }));
       } else {
-        player.game.defer(new PlaceOceanTile(player, {on: behavior.ocean.on}));
+        game.defer(new PlaceOceanTile(player, {on: behavior.ocean.on}));
       }
     }
     if (behavior.city !== undefined) {
       if (behavior.city.space !== undefined) {
-        const space = player.game.board.getSpaceOrThrow(behavior.city.space);
-        player.game.addCity(player, space);
+        const space = game.board.getSpaceOrThrow(behavior.city.space);
+        game.addCity(player, space);
         if (space.tile !== undefined) { // Should never be undefined
           space.tile.card = card.name;
         }
       } else {
-        player.game.defer(new PlaceCityTile(player, {on: behavior.city.on}));
+        game.defer(new PlaceCityTile(player, {on: behavior.city.on}));
       }
     }
     if (behavior.greenery !== undefined) {
-      player.game.defer(new PlaceGreeneryTile(player, behavior.greenery.on));
+      game.defer(new PlaceGreeneryTile(player, behavior.greenery.on));
     }
     if (behavior.tile !== undefined) {
       const tile = behavior.tile;
-      player.game.defer(new PlaceTile(player, {
+      game.defer(new PlaceTile(player, {
         tile: {
           tileType: tile.type,
           card: card.name,
@@ -617,7 +620,7 @@ export class Executor implements BehaviorExecutor {
     }
 
     if (behavior.turmoil) {
-      const turmoil = Turmoil.getTurmoil(player.game);
+      const turmoil = Turmoil.getTurmoil(game);
       if (behavior.turmoil.influenceBonus === 1) {
         turmoil.addInfluenceBonus(player);
       }
@@ -625,12 +628,17 @@ export class Executor implements BehaviorExecutor {
       if (behavior.turmoil.sendDelegates) {
         const sendDelegates = behavior.turmoil.sendDelegates;
         const count = ctx.count(sendDelegates.count);
-        if (sendDelegates.manyParties) {
+        if (sendDelegates.party !== undefined) {
           for (let i = 0; i < count; i++) {
-            player.game.defer(new SendDelegateToArea(player, 'Select where to send delegate'));
+            turmoil.sendDelegateToParty(player, sendDelegates.party, game);
+          }
+          player.totalDelegatesPlaced += count;
+        } else if (sendDelegates.manyParties) {
+          for (let i = 0; i < count; i++) {
+            game.defer(new SendDelegateToArea(player, 'Select where to send delegate'));
           }
         } else {
-          player.game.defer(new SendDelegateToArea(player, `Select where to send ${sendDelegates.count} delegates`, {count: count}));
+          game.defer(new SendDelegateToArea(player, `Select where to send ${sendDelegates.count} delegates`, {count: count}));
         }
       }
     }
@@ -639,7 +647,7 @@ export class Executor implements BehaviorExecutor {
       const moon = behavior.moon;
       if (moon.habitatTile !== undefined) {
         if (moon.habitatTile.space === undefined) {
-          player.game.defer(new PlaceMoonHabitatTile(player));
+          game.defer(new PlaceMoonHabitatTile(player));
         } else {
           MoonExpansion.addHabitatTile(player, moon.habitatTile.space, card?.name);
           MoonExpansion.raiseHabitatRate(player);
@@ -647,7 +655,7 @@ export class Executor implements BehaviorExecutor {
       }
       if (moon.mineTile !== undefined) {
         if (moon.mineTile.space === undefined) {
-          player.game.defer(new PlaceMoonMineTile(player));
+          game.defer(new PlaceMoonMineTile(player));
         } else {
           MoonExpansion.addMineTile(player, moon.mineTile.space, card?.name);
           MoonExpansion.raiseMiningRate(player);
@@ -655,7 +663,7 @@ export class Executor implements BehaviorExecutor {
       }
       if (moon.roadTile !== undefined) {
         if (moon.roadTile.space === undefined) {
-          player.game.defer(new PlaceMoonRoadTile(player));
+          game.defer(new PlaceMoonRoadTile(player));
         } else {
           MoonExpansion.addRoadTile(player, moon.roadTile.space, card?.name);
           MoonExpansion.raiseLogisticRate(player);
@@ -675,7 +683,7 @@ export class Executor implements BehaviorExecutor {
       if (moon.tile === undefined) {
         raiseRates();
       } else if (moon.tile.space === undefined) {
-        player.game.defer(new PlaceSpecialMoonTile(player, {tileType: moon.tile.type, card: card?.name}))
+        game.defer(new PlaceSpecialMoonTile(player, {tileType: moon.tile.type, card: card?.name}))
           .andThen(raiseRates);
       } else {
         MoonExpansion.addTile(player, moon.tile.space, {tileType: moon.tile.type, card: card?.name});
@@ -688,13 +696,13 @@ export class Executor implements BehaviorExecutor {
       const identify = underworld.identify;
       if (identify !== undefined) {
         if (typeof(identify) === 'number') {
-          player.game.defer(new IdentifySpacesDeferred(player, identify));
+          game.defer(new IdentifySpacesDeferred(player, identify));
         } else {
-          const deferred = player.game.defer(new IdentifySpacesDeferred(player, identify.count));
+          const deferred = game.defer(new IdentifySpacesDeferred(player, identify.count));
           const claim = identify.claim ?? 0;
           if (claim > 0) {
             deferred.andThen((spaces) => {
-              player.game.defer(new ClaimSpacesDeferred(player, ctx.count(claim), spaces));
+              game.defer(new ClaimSpacesDeferred(player, ctx.count(claim), spaces));
             });
           }
         }
@@ -702,9 +710,9 @@ export class Executor implements BehaviorExecutor {
       if (underworld.excavate !== undefined) {
         const excavate = underworld.excavate;
         if (typeof(excavate) === 'number') {
-          player.game.defer(new ExcavateSpacesDeferred(player, excavate));
+          game.defer(new ExcavateSpacesDeferred(player, excavate));
         } else {
-          player.game.defer(new ExcavateSpacesDeferred(
+          game.defer(new ExcavateSpacesDeferred(
             player, ctx.count(excavate.count), excavate.ignorePlacementRestrictions));
         }
       }
@@ -713,7 +721,7 @@ export class Executor implements BehaviorExecutor {
       }
       if (underworld.markThisGeneration !== undefined) {
         if (isIProjectCard(card)) {
-          card.generationUsed = player.game.generation;
+          card.generationUsed = game.generation;
         }
       }
     }

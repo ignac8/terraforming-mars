@@ -307,8 +307,8 @@ Game.ts has `automaHooks?: AutomaGameHooks` with thin `this.automaHooks?.method(
 | `lastSoloGeneration()` | returns 20 (18 with Prelude), plus two on Amazonis Planitia | MarsBot instant win at that generation |
 | `gameIsOver()` | `isGameOver()` | Gen 20 (18 with Prelude, plus two on Amazonis Planitia) or Mars terraformed |
 | `allMilestonesClaimed/allAwardsFunded` | (inline check) | Not disabled for automa |
-| `gotoResearchPhase()` | `handleResearchPhase()` | Build action deck, alternate first player |
-| `playerIsFinishedWithResearchPhase` | `getFirstPlayerForActionPhase()` | Start with MarsBot if goesFirst |
+| `gotoResearchPhase()` | `handleResearchPhase()` | Build action deck |
+| `playerIsFinishedWithResearchPhase` | `getFirstPlayerForActionPhase()` | Start with MarsBot in even generations |
 | `playerIsFinishedTakingActions()` | `getNextPlayer()` | Turn alternation |
 | `startActionsForPlayer()` | `handleStartActions()` | Auto-resolve MarsBot turn |
 | `gotoProductionPhase()` | `handleProductionPhase()` | Skip production for MarsBot |
@@ -657,7 +657,7 @@ Venus actions on the MarsBot board (`venus`, `venus2`) are silently ignored when
 
 ### 9.4 VP Display
 - Added `currentVP` to MarsBot model (live VP during game)
-- Added `mcPerVP` and `mcVP` to model (MC-to-VP ratio and resulting VP)
+- Added `mcPerVP` to model (MC-to-VP ratio)
 - Added `vpByGeneration` tracking (for end-game VP chart)
 - Added `globalParameterSteps` to model (for end-game contributions table)
 - MarsBot appears in VP chart, global parameter contributions, and VP details at game end

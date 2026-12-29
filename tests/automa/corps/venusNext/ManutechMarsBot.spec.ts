@@ -15,8 +15,8 @@ import {TRACK, recordingMarsBot, trackCubes} from '../RecordingMarsBot';
 
 
 function createVenusGame(): MarsBot {
-  const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-  return game.automaHooks!.marsBot;
+  const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+  return game.marsBot!;
 }
 
 describe('ManutechMarsBot', () => {
@@ -101,7 +101,7 @@ describe('ManutechMarsBot', () => {
     const state = serialized.automaState!;
     state.trackCubePositions = state.trackCubePositions!.filter((c) => c.trackIndex !== 7);
 
-    const restored = Game.deserialize(serialized).automaHooks!.marsBot;
+    const restored = Game.deserialize(serialized).marsBot!;
     expect(restored.trackCubePositions.get('7:5')).is.undefined;
     restored.marsBotBoard.tracks[7].position = 4;
     restored.advanceTrack(7);

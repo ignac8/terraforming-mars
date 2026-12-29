@@ -2,12 +2,12 @@
 <template>
   <div class="marsbot-panel">
     <h2 class="marsbot-title" v-i18n>MarsBot tracks</h2>
-    <div v-if="model.corpDescription" class="marsbot-corp-desc" v-i18n>{{ model.corpDescription }}</div>
+    <div v-if="marsBot.corpDescription" class="marsbot-corp-desc" v-i18n>{{ marsBot.corpDescription }}</div>
     <div v-if="showVp" class="marsbot-vp-sources">
       <span v-for="source in vpSources" :key="source.label" class="marsbot-vp-source"><span v-i18n>{{ source.label }}</span> <b>{{ source.vp }}</b></span>
     </div>
     <div class="marsbot-tracks">
-      <div v-for="(track, trackIndex) in model.tracks" :key="trackIndex" class="marsbot-track">
+      <div v-for="(track, trackIndex) in marsBot.tracks" :key="trackIndex" class="marsbot-track">
         <div class="marsbot-track-label">
           <div v-for="tag in track.tags" :key="tag" class="marsbot-tag tooltip tooltip-bottom" :class="'tag-' + tag" :data-tooltip="$t(tag)"></div>
           <div v-for="production in track.productions" :key="production" class="marsbot-prod tooltip tooltip-bottom" :class="'marsbot-prod--' + production" :data-tooltip="$t(production)"></div>
@@ -35,9 +35,9 @@
         </div>
       </div>
     </div>
-    <div v-if="model.shippingBoard" class="marsbot-shipping-board">
+    <div v-if="marsBot.shippingBoard" class="marsbot-shipping-board">
       <div class="marsbot-shipping-board-title" v-i18n>Shipping Board</div>
-      <span v-for="(amount, colony) in model.shippingBoard" :key="colony" class="marsbot-shipping-area">
+      <span v-for="(amount, colony) in marsBot.shippingBoard" :key="colony" class="marsbot-shipping-area">
         <span v-i18n>{{ colony }}</span>: <b>{{ amount }}</b>
       </span>
     </div>
@@ -48,6 +48,7 @@
 import {defineComponent} from 'vue';
 import {CubeType, TrackAction} from '@/common/automa/AutomaTypes';
 import {MarsBotModel, MarsBotTrackModel} from '@/common/models/MarsBotModel';
+import {PublicPlayerModel} from '@/common/models/PlayerModel';
 import {translateTextWithParams} from '@/client/directives/i18n';
 
 const ACTION_LABELS: Partial<Record<TrackAction, string>> = {
@@ -82,7 +83,11 @@ type ActionIcon = {className: string, text: string, count: string};
 export default defineComponent({
   name: 'MarsBotPanel',
   props: {
-    model: {
+    player: {
+      type: Object as () => PublicPlayerModel,
+      required: true,
+    },
+    marsBot: {
       type: Object as () => MarsBotModel,
       required: true,
     },
@@ -93,7 +98,7 @@ export default defineComponent({
   },
   computed: {
     vpSources(): Array<{label: string, vp: number}> {
-      const breakdown = this.model.vpBreakdown;
+      const breakdown = this.player.victoryPointsBreakdown;
       return [
         {label: 'TR', vp: breakdown.terraformRating},
         {label: 'Milestones', vp: breakdown.milestones},
@@ -106,7 +111,7 @@ export default defineComponent({
   },
   methods: {
     hasCube(trackIndex: number, position: number, cubeType: CubeType): boolean {
-      return this.model.trackCubes?.some((cube) => cube.trackIndex === trackIndex && cube.position === position && cube.cubeType === cubeType) === true;
+      return this.marsBot.trackCubes?.some((cube) => cube.trackIndex === trackIndex && cube.position === position && cube.cubeType === cubeType) === true;
     },
     trackLength(track: MarsBotTrackModel): number {
       return track.layout ? track.layout.length - 1 : 18;
@@ -139,7 +144,7 @@ export default defineComponent({
       if (action.startsWith('tag_')) {
         return 'tag-' + action.slice(4);
       }
-      if (/^tr\d$/.test(action)) {
+      if (this.trSteps(action) !== undefined) {
         return 'marsbot-action-icon--tr';
       }
       if (TWO_STEP_ACTIONS.includes(action)) {
@@ -149,13 +154,11 @@ export default defineComponent({
     },
     /* Numbers the corner of the action's square: its TR steps, 2 for a two-step action, or nothing. */
     actionCount(action: TrackAction): string {
-      if (/^tr\d$/.test(action)) {
-        return action.slice(2);
-      }
-      if (TWO_STEP_ACTIONS.includes(action)) {
-        return '2';
-      }
-      return '';
+      return this.trSteps(action) ?? (TWO_STEP_ACTIONS.includes(action) ? '2' : '');
+    },
+    /* Gets the TR steps of a `tr<n>` action. Undefined for any other action. */
+    trSteps(action: TrackAction): string | undefined {
+      return /^tr(\d)$/.exec(action)?.[1];
     },
     getActionTooltip(track: MarsBotTrackModel, position: number): string {
       const action = this.getAction(track, position);
@@ -165,8 +168,9 @@ export default defineComponent({
       if (action.startsWith('tag_')) {
         return translateTextWithParams('Advance ${0} track', [this.$t(action.slice(4))]);
       }
-      if (/^tr\d$/.test(action)) {
-        return translateTextWithParams('Raise TR +${0}', [action.slice(2)]);
+      const steps = this.trSteps(action);
+      if (steps !== undefined) {
+        return translateTextWithParams('Raise TR +${0}', [steps]);
       }
       const label = ACTION_LABELS[action];
       return label ? this.$t(label) : action;
@@ -174,3 +178,218 @@ export default defineComponent({
   },
 });
 </script>
+
+<style scoped lang="less">
+.marsbot-panel {
+  background: @bg_main;
+  border: 1px solid rgba(170, 170, 170, 0.6);
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  color: @text_main;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  font-family: @font_family_main;
+  text-shadow: 1px 1px 1px @grey_900;
+}
+.marsbot-title {
+  font-family: @font_family_main;
+  margin: 0 0 6px 0;
+  font-size: 16px;
+  color: #ffcc64;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.marsbot-corp-desc {
+  font-size: 12px;
+  color: #aaa;
+  font-style: italic;
+  margin-bottom: 6px;
+  contain: inline-size;
+}
+.marsbot-vp-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 12px;
+  color: #aaa;
+  margin-bottom: 8px;
+  // Wraps to the tracks' width instead of widening the overview (and so both rows).
+  contain: inline-size;
+}
+.marsbot-vp-source b {
+  color: @text_main;
+  font-weight: normal;
+  font-family: Prototype, monospace;
+}
+// One grid for all rows, so the squares start on the same column whatever the label width.
+.marsbot-tracks {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  align-items: center;
+  gap: 3px 8px;
+}
+.marsbot-track {
+  display: contents;
+}
+.marsbot-track-label {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.marsbot-tag {
+  width: 22px;
+  height: 22px;
+  border-radius: @radius_circle;
+  background-size: cover !important;
+  background-position: center !important;
+  box-shadow: 0 0 2px #000;
+}
+.marsbot-prod {
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  background: center / contain no-repeat;
+  outline: 2px solid #8b5a2b;
+  outline-offset: -1px;
+  border-radius: 2px;
+}
+.marsbot-prod--megacredits { background-image: url(/assets/resources/megacredit.png); }
+.marsbot-prod--steel { background-image: url(/assets/resources/steel.png); }
+.marsbot-prod--titanium { background-image: url(/assets/resources/titanium.png); }
+.marsbot-prod--plants { background-image: url(/assets/resources/plant.png); }
+.marsbot-prod--energy { background-image: url(/assets/resources/power.png); }
+.marsbot-prod--heat { background-image: url(/assets/resources/heat.png); }
+.marsbot-track-pos {
+  font-family: Prototype, monospace;
+  font-size: 14px;
+  color: #ffcc64;
+  min-width: 18px;
+  text-align: right;
+}
+.marsbot-track-squares {
+  display: flex;
+  gap: 2px;
+}
+.marsbot-square {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1px solid #555;
+  border-radius: 3px;
+  background: @grey_900;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.marsbot-square.has-action {
+  border-color: #777;
+}
+.marsbot-square.filled {
+  background: @bg_action;
+  border-color: @border_action;
+}
+.marsbot-square.cube-white {
+  border-color: #fff;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+// The light outline keeps a black cube visible on the dark board.
+.marsbot-square.cube-black {
+  border-color: #c8c8c8;
+  box-shadow: inset 0 0 0 3px #000;
+}
+.marsbot-square.cube-credit {
+  border-color: #ffcc64;
+  box-shadow: inset 0 0 0 2px #ffcc64;
+}
+.marsbot-square.filled.cube-white {
+  background: #7b79e0;
+}
+.marsbot-square.filled.cube-black {
+  background: #000;
+}
+// A colony cube can share a space with a corp's cube: a white ring around a black one.
+.marsbot-square.cube-white.cube-black {
+  border-color: #fff;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #000;
+}
+.marsbot-square.filled.cube-white.cube-black {
+  background: #7b79e0;
+}
+.marsbot-square.filled.cube-credit {
+  background: #d4a017;
+}
+.marsbot-action-icon {
+  width: 19px;
+  height: 19px;
+  // Longhands, so that the tag classes of cards.less keep their image.
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0.55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Prototype, monospace;
+  font-size: 11px;
+  color: #888;
+}
+.marsbot-square.filled .marsbot-action-icon {
+  opacity: 1;
+  color: @text_action;
+}
+.marsbot-action-count {
+  position: absolute;
+  right: 1px;
+  bottom: -1px;
+  font-family: Prototype, monospace;
+  font-size: 10px;
+  color: #fff;
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+}
+.marsbot-action-icon--greenery { background-image: url(/assets/tiles/greenery_no_O2.png); }
+.marsbot-action-icon--ocean { background-image: url(/assets/tiles/ocean.png); }
+.marsbot-action-icon--city { background-image: url(/assets/tiles/city.png); }
+.marsbot-action-icon--colony { background-image: url(/assets/tiles/colony.png); }
+.marsbot-action-icon--temperature { background-image: url(/assets/global-parameters/temperature.png); }
+.marsbot-action-icon--venus { background-image: url(/assets/global-parameters/venus.png); }
+.marsbot-action-icon--floater { background-image: url(/assets/resources/floater.png); }
+.marsbot-action-icon--tr { background-image: url(/assets/resources/tr.png); }
+.marsbot-action-icon--milestone,
+.marsbot-action-icon--award {
+  width: auto;
+  height: auto;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: #ffcc64;
+  color: @grey_900;
+  text-shadow: none;
+}
+.marsbot-square.filled .marsbot-action-icon--milestone,
+.marsbot-square.filled .marsbot-action-icon--award {
+  color: @grey_900;
+}
+.marsbot-shipping-board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #ccc;
+  // Wraps to the tracks' width instead of widening the overview (and so both rows).
+  contain: inline-size;
+}
+.marsbot-shipping-board-title {
+  font-size: 12px;
+  color: #aaa;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.marsbot-shipping-area b {
+  color: #ffcc64;
+  font-family: Prototype, monospace;
+}
+</style>

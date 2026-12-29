@@ -2,6 +2,10 @@ import {createHash} from 'crypto';
 import {SerializedAutomaState, SerializedGame} from '../SerializedGame';
 import {GameOptions} from '../game/GameOptions';
 import {LEGACY_BONUS_CARD_IDS, bonusCardNameFromSave} from '../automa/legacyBonusCards';
+import {DIFFICULTY_NAMES} from '../../common/automa/AutomaTypes';
+import {LEGACY_AUTOMA_NAMES} from '../../common/automa/legacyAutomaOptions';
+import {AutomaOptions} from '../../common/game/NewGameConfig';
+import {isObject} from '../../common/utils/utils';
 
 type Json = string | number | boolean | null | undefined | ReadonlyArray<Json> | {readonly [key: string]: Json};
 
@@ -38,11 +42,28 @@ function comparable(d: SerializedGame): string {
     ...rest
   } = d;
   const players = d.players.map(({timer: _timer, ...player}) => ({...player, autoPass: false}));
-  // Hashes recorded before automaOption was renamed to automa hold the old name, so the comparison keeps it.
-  const {automa, ...options} = d.gameOptions as Partial<GameOptions> & {automaOption?: boolean};
-  const gameOptions = {...options, automaOption: automa ?? options.automaOption};
+  const gameOptions = withLegacyAutomaOptions(d.gameOptions);
   const automaState = d.automaState === undefined ? undefined : withLegacyBonusCards(d.automaState);
-  return canonical({...rest, gameOptions, automaState, players, gameLog: gameLog.length} as unknown as Json);
+  // Hashes recorded before MarsBot could be the first player hold the human, so the comparison keeps that form.
+  const first = d.automaState === undefined ? d.first : d.players[0]?.id;
+  return canonical({...rest, first, gameOptions, automaState, players, gameLog: gameLog.length} as unknown as Json);
+}
+
+// Hashes recorded before the MarsBot options moved into the `automa` bucket hold them on their own, the first one as
+// `automaOption` and the difficulty by name, so the comparison keeps that form.
+function withLegacyAutomaOptions(options: Partial<GameOptions>): Record<string, unknown> {
+  const {automa, ...rest} = options as Record<string, unknown>;
+  if (!isObject(automa)) {
+    return {...rest, automaOption: automa ?? rest.automaOption};
+  }
+  const legacy: Record<string, unknown> = {...rest};
+  const {enabled, difficulty, ...others} = automa as AutomaOptions;
+  legacy.automaOption = enabled;
+  legacy[LEGACY_AUTOMA_NAMES.difficulty] = DIFFICULTY_NAMES[difficulty];
+  for (const [key, value] of Object.entries(others)) {
+    legacy[LEGACY_AUTOMA_NAMES[key as keyof typeof others]] = value;
+  }
+  return legacy;
 }
 
 // Hashes recorded before BonusCardName hold bonus cards by their legacy id, so the comparison keeps that form.

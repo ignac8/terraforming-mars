@@ -47,6 +47,7 @@ import {Trader} from '@/server/milestones/modular/Trader';
 import {SpaceName} from '../src/common/boards/SpaceName';
 import {SpaceType} from '../src/common/boards/SpaceType';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('Game', () => {
   it('should initialize with right defaults', () => {
@@ -1081,6 +1082,7 @@ describe('Game', () => {
     const unserializedFieldsInGame: Array<keyof Game | 'onSandboxSave' | 'lastWrite' | 'lastPatch'> = [
       'createdTime',
       'discardedColonies',
+      'gameMode',
       'inDoubleDown',
       'inputsSinceSave', // Serialized as `inputs`.
       'inputsThisRound',
@@ -1098,6 +1100,7 @@ describe('Game', () => {
       'lastPatch',
       'marsBotPlayer',
       'playersPlusMarsBot',
+      'playersPlusMarsBotInGenerationOrder',
       'playersInGenerationOrder',
       'monsInsuranceOwner',
       'resettable',
@@ -1709,6 +1712,16 @@ describe('Game', () => {
     });
   }
 
+  it('discardForCost discards the cards it draws and returns their total cost', () => {
+    const [game] = testGame(1);
+    const cards = [fakeCard({cost: 5}), fakeCard({cost: 12})];
+    game.projectDeck.drawPile.push(...cards);
+
+    expect(game.discardForCost(2)).eq(17);
+
+    expect(game.projectDeck.discardPile.slice(-2)).to.have.members(cards);
+  });
+
   it('timer is disabled until the player picks their corporation', () => {
     const [/* game */, player, player2] = testGame(2, {skipInitialCardSelection: false});
     const selectInitialCards = cast(player.getWaitingFor(), SelectInitialCards);
@@ -1724,31 +1737,19 @@ describe('Game', () => {
     expect(player2.timer.serialize().enabled).is.false;
   });
 
-  // The count starts at 1 on the first option and wraps around. A cost of 0 picks the last one.
   for (const run of [
-    {cost: 1, expected: 'a'},
-    {cost: 3, expected: 'c'},
-    {cost: 4, expected: 'a'},
-    {cost: 26, expected: 'b'},
-    {cost: 0, expected: 'c'},
+    {automa: true, expected: {enabled: true, difficulty: Difficulty.NORMAL}},
+    {automa: false, expected: {enabled: false, difficulty: Difficulty.NORMAL}},
+    {automa: undefined, expected: {enabled: false, difficulty: Difficulty.NORMAL}},
   ] as const) {
-    it('pickByDiscardedCard ' + JSON.stringify(run), () => {
-      const [game] = testGame(1);
-      game.projectDeck.drawPile.push(fakeCard({cost: run.cost}));
-
-      expect(game.pickByDiscardedCard(['a', 'b', 'c'])).eq(run.expected);
+    it('deserializing a game converts legacy automa ' + JSON.stringify(run), () => {
+      const player = TestPlayer.BLUE.newPlayer();
+      const game = Game.newInstance('gameid', [player], player.id, 'spectatorid');
+      const serialized = game.serialize();
+      Reflect.set(serialized.gameOptions, 'automa', run.automa);
+      expect(Game.deserialize(serialized).gameOptions.automa).deep.eq(run.expected);
     });
   }
-
-  it('discardForCost discards the cards it draws and returns their total cost', () => {
-    const [game] = testGame(1);
-    const cards = [fakeCard({cost: 5}), fakeCard({cost: 12})];
-    game.projectDeck.drawPile.push(...cards);
-
-    expect(game.discardForCost(2)).eq(17);
-
-    expect(game.projectDeck.discardPile.slice(-2)).to.have.members(cards);
-  });
 });
 
 function assertIsJSON(serialized: unknown) {

@@ -22,9 +22,9 @@ describe('Diversification', () => {
     const {marsBot} = createAutomaGame();
     marsBot.turnResolver.advanceTrack = () => true;
     marsBot.megacredits = 6;
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
     expect(marsBot.megacredits).to.eq(2);
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
     expect(marsBot.megacredits).to.eq(0);
   });
 
@@ -36,7 +36,7 @@ describe('Diversification', () => {
     // Least advanced should be one of the others (all at 0)
     const leastIdx = marsBot.marsBotBoard.getLeastAdvancedTrackIndex();
     const trackBefore = marsBot.marsBotBoard.tracks[leastIdx].position;
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.marsBotBoard.tracks[leastIdx].position).to.be.gte(trackBefore + 1);
   });
 
@@ -46,7 +46,7 @@ describe('Diversification', () => {
     const {marsBot} = createAutomaGame();
     maxTracks(marsBot);
     marsBot.megacredits = 4;
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.DIVERSIFICATION));
     expect(marsBot.megacredits).to.eq(0);
   });
 });

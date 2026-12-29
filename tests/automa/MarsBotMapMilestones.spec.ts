@@ -38,13 +38,14 @@ import {Merchant} from '../../src/server/milestones/modular/Merchant';
 import {Pioneer} from '../../src/server/milestones/arabiaTerra/Pioneer';
 import {Founder} from '../../src/server/awards/modular/Founder';
 import {Traveller} from '../../src/server/awards/modular/Traveller';
+import {DEFAULT_GAME_OPTIONS} from '@/server/game/GameOptions';
 
 // The Milestones & Awards expansion plays against the Tharsis board and its own rules.
 const MODULAR: Partial<TestGameOptions> = {randomMA: RandomMAOptionType.UNLIMITED, modularMA: true};
 
 function createGame(options: Partial<TestGameOptions>) {
-  const [game, human] = testGame(1, {automa: true, ...options});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  const [game, human] = testGame(1, {...options, automa: {enabled: true, ...options.automa}});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 function setTrack(marsBot: MarsBot, tag: Tag, position: number): void {
@@ -53,7 +54,7 @@ function setTrack(marsBot: MarsBot, tag: Tag, position: number): void {
 
 /** Resolves a bonus card the way a turn does, from the action deck. */
 function resolveFromDeck(marsBot: MarsBot, id: BonusCardName): void {
-  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(id));
+  marsBot.actionDeck.playCard(MarsBotBonusCards.create(id));
 }
 
 function claims(milestone: IMilestone, marsBot: MarsBot): boolean {
@@ -222,14 +223,14 @@ describe('MarsBot map milestones and awards', () => {
 
       const restored = Game.deserialize(game.serialize());
 
-      expect(restored.automaHooks!.marsBot.destroyedBonusCards).to.eq(2);
+      expect(restored.marsBot!.destroyedBonusCards).to.eq(2);
     });
 
     it('a fresh game starts without destroyed bonus cards', () => {
       const {game} = createGame({boardName: BoardName.UTOPIA_PLANITIA});
 
       expect(game.serialize().automaState?.destroyedBonusCards).is.undefined;
-      expect(Game.deserialize(game.serialize()).automaHooks!.marsBot.destroyedBonusCards).to.eq(0);
+      expect(Game.deserialize(game.serialize()).marsBot!.destroyedBonusCards).to.eq(0);
     });
 
     it('Trader needs space 2 on the Energy, Earth and Venus tracks', () => {
@@ -345,7 +346,7 @@ describe('MarsBot map milestones and awards', () => {
 
     function newUtopiaGame(seed: number): IGame {
       const player = TestPlayer.BLUE.newPlayer();
-      return Game.newInstance('game-id', [player], player.id, 'spectator-id', {automa: true, boardName: BoardName.UTOPIA_PLANITIA}, new SeededRandom(seed));
+      return Game.newInstance('game-id', [player], player.id, 'spectator-id', {automa: {...DEFAULT_GAME_OPTIONS.automa, enabled: true}, boardName: BoardName.UTOPIA_PLANITIA}, new SeededRandom(seed));
     }
 
     it('Terra Cimmeria swaps Planetologist without Venus Next', () => {
@@ -398,7 +399,7 @@ describe('MarsBot map milestones and awards', () => {
   // Our reading: random milestones and awards deal only those the automa rules support
   describe('random milestones and awards', () => {
     const RANDOM_OPTIONS: Partial<TestGameOptions> = {
-      automa: true, randomMA: RandomMAOptionType.UNLIMITED, includeFanMA: true, expansions: {venus: true},
+      automa: {enabled: true}, randomMA: RandomMAOptionType.UNLIMITED, includeFanMA: true, expansions: {venus: true},
     };
 
     it('keeps the ones the automa rules cover', () => {
@@ -471,7 +472,7 @@ describe('MarsBot map milestones and awards', () => {
     for (const modularMA of [false, true]) {
       it('still deals 5 of each, all supported: ' + JSON.stringify({modularMA}), () => {
         for (let i = 0; i < 10; i++) {
-          const [game] = testGame(1, {automa: true, randomMA: RandomMAOptionType.UNLIMITED, includeFanMA: true, modularMA});
+          const [game] = testGame(1, {automa: {enabled: true}, randomMA: RandomMAOptionType.UNLIMITED, includeFanMA: true, modularMA});
           expect(game.milestones, `modular ${modularMA}`).has.length(5);
           expect(game.awards, `modular ${modularMA}`).has.length(5);
           for (const milestone of game.milestones) {

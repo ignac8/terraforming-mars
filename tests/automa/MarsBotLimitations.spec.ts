@@ -14,10 +14,11 @@ import {NuclearZone} from '../../src/server/cards/base/NuclearZone';
 import {IProjectCard} from '../../src/server/cards/IProjectCard';
 import {MarsBotMilestoneAwardEval} from '../../src/server/automa/MarsBotMilestoneAwardEval';
 import {vpLine} from './vpLine';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
-function createAutomaGame(difficulty: 'easy' | 'normal' | 'hard' | 'brutal' = 'normal'): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
-  const [game, human] = testGame(1, {automa: true, automaDifficulty: difficulty, boardName: BoardName.THARSIS});
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+function createAutomaGame(difficulty: Difficulty = Difficulty.NORMAL): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
+  const [game, human] = testGame(1, {automa: {enabled: true, difficulty: difficulty}, boardName: BoardName.THARSIS});
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBot Limitations Fixed', () => {
@@ -83,7 +84,7 @@ describe('MarsBot Limitations Fixed', () => {
 
   describe('Hard mode card VP tracking', () => {
     it('hard mode scores 1 VP per card with a non-negative VP icon', () => {
-      const {game, marsBot} = createAutomaGame('hard');
+      const {game, marsBot} = createAutomaGame(Difficulty.HARD);
 
       // A conditional icon (Ants, per animal) and a fixed one (Search for Life) both count
       marsBot.playedProjectCards.push(new Ants() as IProjectCard);
@@ -95,7 +96,7 @@ describe('MarsBot Limitations Fixed', () => {
     });
 
     it('hard mode skips cards with no VP icon (BGG 3386410)', () => {
-      const {game, marsBot} = createAutomaGame('hard');
+      const {game, marsBot} = createAutomaGame(Difficulty.HARD);
       marsBot.playedProjectCards.push(new Algae() as IProjectCard);
       game.phase = Phase.END;
 
@@ -103,7 +104,7 @@ describe('MarsBot Limitations Fixed', () => {
     });
 
     it('hard mode skips cards with a negative VP icon', () => {
-      const {game, marsBot} = createAutomaGame('hard');
+      const {game, marsBot} = createAutomaGame(Difficulty.HARD);
       marsBot.playedProjectCards.push(new NuclearZone() as IProjectCard);
       game.phase = Phase.END;
 
@@ -111,7 +112,7 @@ describe('MarsBot Limitations Fixed', () => {
     });
 
     it('normal mode gives 0 card VP regardless of played cards', () => {
-      const {game, marsBot} = createAutomaGame('normal');
+      const {game, marsBot} = createAutomaGame(Difficulty.NORMAL);
       marsBot.playedProjectCards.push(new Algae() as IProjectCard);
       game.phase = Phase.END;
 
@@ -120,7 +121,7 @@ describe('MarsBot Limitations Fixed', () => {
     });
 
     it('brutal mode also gets card VP', () => {
-      const {game, marsBot} = createAutomaGame('brutal');
+      const {game, marsBot} = createAutomaGame(Difficulty.BRUTAL);
       marsBot.playedProjectCards.push(new SearchForLife() as IProjectCard);
       game.phase = Phase.END;
 
@@ -136,14 +137,12 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.marsBotBoard.tracks[2].advance();
       marsBot.megacredits = 15;
-      marsBot.goesFirst = true;
 
       const state = marsBot.serialize();
       expect(state.trackPositions).to.have.length(7);
       expect(state.trackPositions[0]).to.eq(2);
       expect(state.trackPositions[2]).to.eq(1);
       expect(state.megacredits).to.eq(15);
-      expect(state.goesFirst).to.be.true;
       expect(state.difficulty).to.eq('normal');
       expect(state.marsBotPlayerId).to.be.a('string');
     });
@@ -199,7 +198,6 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.marsBotBoard.tracks[0].advance();
       marsBot.megacredits = 20;
-      marsBot.goesFirst = true;
 
       const state = marsBot.serialize();
 
@@ -209,7 +207,6 @@ describe('MarsBot Limitations Fixed', () => {
       marsBot2.restoreState(state);
       expect(marsBot2.marsBotBoard.tracks[0].position).to.eq(3);
       expect(marsBot2.megacredits).to.eq(20);
-      expect(marsBot2.goesFirst).to.be.true;
     });
 
     it('restores regressed positions', () => {

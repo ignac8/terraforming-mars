@@ -54,20 +54,20 @@ describe('ExpeditedConstructionColonies', () => {
   }
 
   it('gains 2 resources if colony placed', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];
     const card = b17Card();
     marsBot.bonusDeck.drawPile.push(card);
     const storageBefore = marsBot.shippingBoard.get(ColonyName.LUNA);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(luna.colonies).deep.eq([marsBot.player.id]);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(storageBefore + 2);
   });
 
   it('no effect if MarsBot already has 2+ colonies', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     luna.colonies = [marsBot.player.id];
@@ -76,7 +76,7 @@ describe('ExpeditedConstructionColonies', () => {
     game.colonies = [luna, ceres];
     const card = b17Card();
     marsBot.bonusDeck.drawPile.push(card);
-    const destroyed = marsBot.actionDeck.playBonusCard(card);
+    const destroyed = marsBot.actionDeck.playCard(card);
     expect(destroyed).to.be.false;
     // No new colonies should be added
     const botColoniesOnLuna = luna.colonies.filter((id) => id === marsBot.player.id);

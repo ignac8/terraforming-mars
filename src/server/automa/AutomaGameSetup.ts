@@ -1,6 +1,6 @@
 import {MARSBOT_EXPANSIONS} from '@/common/automa/MarsBotLimits';
 import {GameId, PlayerId} from '@/common/Types';
-import {MARSBOT_STARTING_TR, TrackDefinition} from '@/common/automa/AutomaTypes';
+import {DIFFICULTY_NAMES, MARSBOT_STARTING_TR, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {MARSBOT_BOARD_NAMES, modularMABlocksMarsBot} from '@/common/automa/MarsBotBoards';
 import {marsBotMapRules} from '@/common/automa/MarsBotMapRules';
 import {marsBotMapSet} from '@/common/automa/marsBotMapSet';
@@ -12,10 +12,10 @@ import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {AwardName} from '@/common/ma/AwardName';
 import {MilestoneName} from '@/common/ma/MilestoneName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {definedOrThrow} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {Player} from '@/server/Player';
-import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorpTrackCubes} from '@/server/automa/MarsBotCorpTrackCubes';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
@@ -40,37 +40,37 @@ export class AutomaGameSetup {
   }
 
   /**
-   * Builds MarsBot and returns the hooks that let it into `game`.
+   * Builds the MarsBot of `game`.
    *
    * `restoring` is true when a save is loaded: then the saved state replaces what a new game deals
    * MarsBot, its delegates and its first action deck.
    */
-  public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): AutomaGameHooks {
+  public static setup(game: IGame, marsBotPlayer: IPlayer, restoring: boolean): MarsBot {
     const {gameOptions} = game;
-    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(gameOptions), game.rng, restoring);
+    const marsBot = new MarsBot(game, AutomaGameSetup.getBoardData(gameOptions), restoring);
     marsBotPlayer.tags = new MarsBotTags(marsBotPlayer, marsBot.marsBotBoard);
     marsBotPlayer.setTerraformRating(AutomaGameSetup.startingTR(gameOptions));
 
     if (!restoring) {
       if (game.turmoil !== undefined) {
         game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
-        game.log('MarsBot: 7 delegates placed in reserve (Turmoil)');
-        for (let i = 0; i < (gameOptions.automaTurmoilSetupDelegates ?? 0); i++) {
-          const party = game.pickByDiscardedCard(game.turmoil.parties);
+        game.log('${0}: 7 delegates placed in reserve (Turmoil)', (b) => b.player(marsBotPlayer));
+        for (let i = 0; i < (gameOptions.automa.turmoilSetupDelegates ?? 0); i++) {
+          const party = marsBot.breakTie(game.turmoil.parties);
           game.turmoil.sendDelegateToParty(marsBotPlayer, party.name, game);
           game.log('${0} added a delegate in ${1}', (b) => b.player(marsBotPlayer).partyName(party.name));
         }
       }
       // The initial draft builds the first action deck when it ends.
       if (!gameOptions.initialDraftVariant) {
-        marsBot.actionDeck.buildInitial();
+        marsBot.actionDeck.buildInitialDeck();
       }
       AutomaGameSetup.activateColonyTiles(game);
       AutomaGameSetup.placeColonyCubes(game, marsBot);
       AutomaGameSetup.place2ndTradeFleetCube(game, marsBot);
-      game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(gameOptions.automaDifficulty));
+      game.log('MarsBot is ready with ${0} difficulty', (b) => b.string(DIFFICULTY_NAMES[gameOptions.automa.difficulty]));
     }
-    return new AutomaGameHooks(marsBot);
+    return marsBot;
   }
 
   /** Changes every option in `gameOptions` that MarsBot can't play to one it can. */
@@ -102,8 +102,8 @@ export class AutomaGameSetup {
   }
 
   /** Removes the preludes that can't be played against MarsBot: Recession, from Prelude 2 (rulebook C, p.1). */
-  public static filterPreludeCards(cards: ReadonlyArray<IPreludeCard>, gameOptions: GameOptions): Array<IPreludeCard> {
-    return cards.filter((card) => card.name !== CardName.RECESSION || !gameOptions.expansions.prelude2);
+  public static filterPreludeCards(cards: ReadonlyArray<IPreludeCard>): Array<IPreludeCard> {
+    return cards.filter((card) => card.name !== CardName.RECESSION);
   }
 
   /**
@@ -130,7 +130,7 @@ export class AutomaGameSetup {
     if (!gameOptions.expansions.turmoil) {
       return MARSBOT_STARTING_TR;
     }
-    return MARSBOT_STARTING_TR - (gameOptions.automaTurmoilTRReduction ?? 10) - marsBotMapRules(gameOptions.boardName).turmoilTRExtra;
+    return MARSBOT_STARTING_TR - (gameOptions.automa.turmoilTRReduction ?? 10) - marsBotMapRules(gameOptions.boardName).turmoilTRExtra;
   }
 
   /**
@@ -158,12 +158,8 @@ export class AutomaGameSetup {
       return;
     }
 
-    const spaceTrack = marsBot.marsBotBoard.tagToTrack[Tag.SPACE];
-    const energyTrack = marsBot.marsBotBoard.tagToTrack[Tag.POWER];
-    if (spaceTrack === undefined || energyTrack === undefined) {
-      return;
-    }
-
+    const spaceTrack = definedOrThrow(marsBot.marsBotBoard.tagToTrack[Tag.SPACE]);
+    const energyTrack = definedOrThrow(marsBot.marsBotBoard.tagToTrack[Tag.POWER]);
     const cubePositions: Array<{trackIndex: number, position: number}> = [
       {trackIndex: spaceTrack, position: 7},
       {trackIndex: spaceTrack, position: 10},

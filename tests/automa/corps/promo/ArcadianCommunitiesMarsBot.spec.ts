@@ -42,15 +42,15 @@ describe('ArcadianCommunitiesMarsBot', () => {
   });
 
   it('resolves Settlers at setup and puts one Settlers in the first action deck', () => {
-    const [game, human] = testGame(1, {automa: true, automaCorpOption: true, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true, corporation: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     const corp = MarsBotCorps.get(CardName.ARCADIAN_COMMUNITIES)!;
     marsBot.revealCorp(corp);
     human.pickedCorporationCard = new EcoLine();
 
-    game.automaHooks!.handleBeforeActionPhase();
+    game.marsBot!.hooks.handleBeforeActionPhase();
     // The corp's before-action-phase box waits for the player's preludes
-    game.automaHooks!.handleActionPhaseStart();
+    game.marsBot!.hooks.handleActionPhaseStart();
 
     expect(marsBot.corp).to.eq(corp);
     expect(marsBot.markerSpaceIds).has.length(1);
@@ -60,8 +60,8 @@ describe('ArcadianCommunitiesMarsBot', () => {
   });
 
   it('holds the before-action-phase box until the player has played their preludes', () => {
-    const [game, human] = testGame(1, {automa: true, automaCorpOption: true, expansions: {prelude: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true, corporation: true}, expansions: {prelude: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     const corp = MarsBotCorps.get(CardName.ARCADIAN_COMMUNITIES)!;
     marsBot.revealCorp(corp);
     human.pickedCorporationCard = new EcoLine();
@@ -69,7 +69,7 @@ describe('ArcadianCommunitiesMarsBot', () => {
     human.preludeCardsInHand = [biofuels];
     const settlers = () => marsBot.actionDeck.cards.filter((c) => c.name === BonusCardName.SETTLERS);
 
-    game.automaHooks!.handleBeforeActionPhase();
+    game.marsBot!.hooks.handleBeforeActionPhase();
     expect(marsBot.beforeActionPhasePending).is.true;
     human.takeAction();
     runAllActions(game);
@@ -85,8 +85,8 @@ describe('ArcadianCommunitiesMarsBot', () => {
   });
 
   it('resolves the before-action-phase box before the actions Head Start grants', () => {
-    const [game, human] = testGame(1, {automa: true, automaCorpOption: true, expansions: {prelude: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true, corporation: true}, expansions: {prelude: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     const corp = MarsBotCorps.get(CardName.ARCADIAN_COMMUNITIES)!;
     marsBot.revealCorp(corp);
     human.pickedCorporationCard = new EcoLine();
@@ -97,7 +97,7 @@ describe('ArcadianCommunitiesMarsBot', () => {
     human.heat = 8;
     const settlers = () => marsBot.actionDeck.cards.filter((c) => c.name === BonusCardName.SETTLERS);
 
-    game.automaHooks!.handleBeforeActionPhase();
+    game.marsBot!.hooks.handleBeforeActionPhase();
     human.takeAction();
     runAllActions(game);
     expect(settlers()).has.length(0);

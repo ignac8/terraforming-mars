@@ -90,7 +90,7 @@ export class Turmoil {
     // One Neutral delegate is already Chairman
     turmoil.delegateReserve.add('NEUTRAL', DELEGATES_FOR_NEUTRAL_PLAYER - 1);
 
-    turmoil.politicalAgendasData = PoliticalAgendas.newInstance(agendaStyle, turmoil.parties);
+    turmoil.politicalAgendasData = PoliticalAgendas.newInstance(agendaStyle, turmoil.parties, game.rng);
     // Note: this call relies on an instance of Game that will not be fully formed.
     // TODO(kberg): split newInstance into create/set-up so this can be done once the whole thing is ready.
     turmoil.onAgendaSelected(game);
@@ -131,6 +131,48 @@ export class Turmoil {
     return policy;
   }
 
+  /**
+   * The dominant party's policy that `player` uses through Mars Coalition, or undefined.
+   *
+   * There is none when the dominant party is ruling. Reds' policy is excluded, because its effect is
+   * a penalty and Mars Coalition's use is optional.
+   */
+  public marsCoalitionPolicy(player: IPlayer): IPolicy | undefined {
+    if (!player.tableau.has(CardName.MARS_COALITION)) {
+      return undefined;
+    }
+    const dominantParty = this.dominantParty;
+    if (dominantParty.name === this.rulingParty.name || dominantParty.name === PartyName.REDS) {
+      return undefined;
+    }
+    const policyId = PoliticalAgendas.getAgenda(this, dominantParty.name).policyId;
+    return dominantParty.policies.find((policy) => policy.id === policyId);
+  }
+
+  /**
+   * Ends and starts the per-player effects of Mars Coalition's policy when that policy changes.
+   */
+  public updateMarsCoalitionPolicy(game: IGame): void {
+    for (const player of game.players) {
+      const card = player.tableau.get(CardName.MARS_COALITION);
+      if (card === undefined) {
+        continue;
+      }
+      const policy = this.marsCoalitionPolicy(player);
+      if (card.data === policy?.id) {
+        continue;
+      }
+      // When the previous policy is now the ruling policy, the ruling party owns its effect.
+      if (typeof card.data === 'string' && card.data !== this.rulingPolicy().id) {
+        const previousPolicyId = card.data;
+        const previous = this.parties.flatMap((party) => party.policies).find((p) => p.id === previousPolicyId);
+        previous?.onPolicyEndForPlayer?.(player);
+      }
+      policy?.onPolicyStartForPlayer?.(player);
+      card.data = policy?.id;
+    }
+  }
+
   public sendDelegateToParty(delegate: Delegate, partyName: PartyName, game: IGame, throwIfError = false): void {
     const party = this.getPartyByName(partyName);
     if (this.delegateReserve.has(delegate)) {
@@ -145,6 +187,7 @@ export class Turmoil {
     }
     party.sendDelegate(delegate, game);
     this.checkDominantParty();
+    this.updateMarsCoalitionPolicy(game);
   }
 
   /**
@@ -157,6 +200,7 @@ export class Turmoil {
     this.delegateReserve.add(delegate);
     party.removeDelegate(delegate, game);
     this.checkDominantParty();
+    this.updateMarsCoalitionPolicy(game);
   }
 
   /**
@@ -261,6 +305,7 @@ export class Turmoil {
 
     // 3.b - New dominant party
     this.setNextPartyAsDominant(this.rulingParty);
+    this.updateMarsCoalitionPolicy(game);
 
     // 3.c - Fill the lobby
     this.usedFreeDelegateAction.clear();

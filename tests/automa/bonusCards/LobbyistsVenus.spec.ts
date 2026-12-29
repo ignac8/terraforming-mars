@@ -64,7 +64,7 @@ describe('LobbyistsVenus', () => {
     setTemperature(game, 8); // maxed
     setOxygenLevel(game, 14); // maxed
     const card = MarsBotBonusCards.create(BonusCardName.LOBBYISTS_VENUS);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(game.getVenusScaleLevel()).to.eq(16);
   });
 
@@ -74,7 +74,7 @@ describe('LobbyistsVenus', () => {
     setTemperature(game, 8);
     setOxygenLevel(game, 14);
     const card = MarsBotBonusCards.create(BonusCardName.LOBBYISTS_VENUS);
-    const destroyed = marsBot.actionDeck.playBonusCard(card);
+    const destroyed = marsBot.actionDeck.playCard(card);
     expect(game.getVenusScaleLevel()).to.eq(30);
     expect(destroyed).to.be.false;
   });
@@ -84,7 +84,7 @@ describe('LobbyistsVenus', () => {
     // Temperature at -26 is 1 step from the heat bonus at -24.
     setTemperature(game, -26);
     const card = MarsBotBonusCards.create(BonusCardName.LOBBYISTS_VENUS);
-    const destroyed = marsBot.actionDeck.playBonusCard(card);
+    const destroyed = marsBot.actionDeck.playCard(card);
     expect(game.getTemperature()).to.eq(-22); // raised 2 steps
     expect(destroyed).to.be.true;
   });

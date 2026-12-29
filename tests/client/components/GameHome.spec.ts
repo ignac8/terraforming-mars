@@ -19,6 +19,7 @@ describe('GameHome', () => {
           players: [{color: 'blue', id: 'p-blue', name: 'Blue'}],
           spectatorId: 'spectator-id-123',
           gameOptions: fakeGameOptionsModel(),
+          mode: 'solo',
           lastSoloGeneration: 14,
           expectedPurgeTimeMs: 0,
         }),
@@ -40,6 +41,7 @@ describe('GameHome', () => {
           gameOptions: fakeGameOptionsModel(),
           lastSoloGeneration: 14,
           expectedPurgeTimeMs: 0,
+          mode: 'solo',
         }),
       },
     });

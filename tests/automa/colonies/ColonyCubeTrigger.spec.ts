@@ -1,6 +1,5 @@
 import {expect} from 'chai';
 import {testGame} from '../../TestGame';
-import {AutomaGameHooks} from '../../../src/server/automa/AutomaGameHooks';
 import {MarsBot} from '../../../src/server/automa/MarsBot';
 import {MarsBotCorpResolver} from '../../../src/server/automa/corps/MarsBotCorpResolver';
 import {Luna} from '../../../src/server/colonies/Luna';
@@ -9,7 +8,7 @@ import {CardName} from '../../../src/common/cards/CardName';
 import {MarsBotCorps} from '../../../src/server/automa/corps/MarsBotCorps';
 
 function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
-  return (game.automaHooks as AutomaGameHooks).marsBot;
+  return game.marsBot!;
 }
 
 /** Puts a colony cube at `position` of the track `trackIndex` on `marsBot`. */
@@ -21,7 +20,7 @@ function registerColonyCube(marsBot: MarsBot, trackIndex: number, position: numb
 
 describe('ColonyCubeTrigger', () => {
   it('places a colony when colony cube is triggered', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];
@@ -37,7 +36,7 @@ describe('ColonyCubeTrigger', () => {
   });
 
   it("is not one of the corp's cubes, so Point Luna's black cube effect stays off it", () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];
@@ -52,7 +51,7 @@ describe('ColonyCubeTrigger', () => {
   });
 
   it('failed action when no eligible colonies for colony cube', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     game.colonies = [];
 
@@ -66,7 +65,7 @@ describe('ColonyCubeTrigger', () => {
   });
 
   it('does not trigger colony placement when cube key does not match the triggered position', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];
@@ -81,7 +80,7 @@ describe('ColonyCubeTrigger', () => {
   });
 
   it('does nothing (no cube) when triggered at a position with no cube', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];

@@ -19,7 +19,7 @@ import {TRACK, RecordingMarsBot, recordingMarsBot} from '../RecordingMarsBot';
 
 /** Creates a recording bot whose player is MarsBot's player in an automa game. */
 function lakefrontBot(fields: Partial<IMarsBot> = {}): RecordingMarsBot {
-  const [game] = testGame(1, {automa: true});
+  const [game] = testGame(1, {automa: {enabled: true}});
   return recordingMarsBot({game, player: game.marsBotPlayer, megacredits: 0, ...fields});
 }
 
@@ -36,7 +36,7 @@ function interventionWithBuildingAt(position: number) {
 }
 
 function resolveIntervention(marsBot: MarsBot) {
-  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+  marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 }
 
 describe('LakefrontResortsMarsBot', () => {
@@ -108,7 +108,7 @@ describe('LakefrontResortsMarsBot', () => {
   it('keeps the M€ from its building-track advance during Government Intervention', () => {
     // Tharsis building #8 is a greenery; oxygen is maxed, so it pays M€ and no TR
     const {game, marsBot, mcBefore} = interventionWithBuildingAt(7);
-    const placer = marsBot.turnResolver.tilePlacer;
+    const placer = marsBot.tilePlacer;
     let greenery: Space | undefined;
     const find = placer.findGreenerySpace.bind(placer);
     placer.findGreenerySpace = (filter) => greenery = find(filter);

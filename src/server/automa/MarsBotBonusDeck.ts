@@ -1,14 +1,11 @@
-import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusCards, MarsBotDeckCard} from '@/server/automa/bonusCards/MarsBotBonusCards';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
-import {IProjectCard} from '@/server/cards/IProjectCard';
-import {newProjectCard} from '@/server/createCard';
 import {Deck} from '../cards/Deck';
 import {SerializedDeck} from '../cards/SerializedDeck';
 import {Random} from '../../common/utils/Random';
-import {inplaceRemove} from '../../common/utils/utils';
+import {inplaceRemoveIf} from '../../common/utils/utils';
 
 /** The bonus cards in the base game deck (B01-B08), before any expansion swaps some out. */
 export const BASE_BONUS_CARDS: ReadonlyArray<BonusCardName> = [
@@ -22,25 +19,6 @@ export const BASE_BONUS_CARDS: ReadonlyArray<BonusCardName> = [
   BonusCardName.CORPORATE_COMPETITION,
 ];
 
-/**
- * A card in MarsBot's bonus deck: a bonus card, or a project card a corporation put there.
- *
- * MarsBot plays a project card drawn from the bonus deck like one from its action deck.
- */
-export type MarsBotBonusDeckCard = MarsBotBonusCard | IProjectCard;
-
-/** Creates a bonus deck card from its saved name: a bonus card, or else a project card. */
-function deserializeCard(name: BonusCardName | CardName): MarsBotBonusDeckCard {
-  if (MarsBotBonusCards.isName(name)) {
-    return MarsBotBonusCards.create(name);
-  }
-  const card = newProjectCard(name);
-  if (card === undefined) {
-    throw new Error(`Cannot restore MarsBot bonus deck card ${name}`);
-  }
-  return card;
-}
-
 /** The Corporate Competition card that replaces B08 on each board other than Tharsis (rulebook C, p.8). */
 const CORPORATE_COMPETITION_FOR_BOARD: Partial<Record<BoardName, BonusCardName>> = {
   [BoardName.HELLAS]: BonusCardName.CORPORATE_COMPETITION_HELLAS,
@@ -51,9 +29,9 @@ const CORPORATE_COMPETITION_FOR_BOARD: Partial<Record<BoardName, BonusCardName>>
 };
 
 /** The MarsBot bonus card deck. */
-export class MarsBotBonusDeck extends Deck<MarsBotBonusDeckCard, BonusCardName | CardName> {
-  public constructor(deck: Array<MarsBotBonusDeckCard>, discarded: Array<MarsBotBonusDeckCard>, random: Random) {
-    super('marsbot', deck, discarded, random);
+export class MarsBotBonusDeck extends Deck<MarsBotDeckCard, BonusCardName | CardName> {
+  public constructor(deck: Array<MarsBotDeckCard>, discarded: Array<MarsBotDeckCard>, random: Random) {
+    super('MarsBot bonus', deck, discarded, random);
   }
 
   /**
@@ -91,9 +69,24 @@ export class MarsBotBonusDeck extends Deck<MarsBotBonusDeckCard, BonusCardName |
     return deck;
   }
 
+  /**
+   * Adds a card to the draw pile and shuffles the draw pile.
+   *
+   * The discard pile stays as it is.
+   */
+  public addAndShuffle(...cards: Array<MarsBotDeckCard>): void {
+    this.drawPile.push(...cards);
+    Deck.shuffle(this.drawPile, this.random);
+  }
+
+  /** Puts a card at the bottom of the draw pile, to be drawn last. */
+  public addToBottom(card: MarsBotDeckCard): void {
+    this.drawPile.unshift(card);
+  }
+
   public static deserialize(d: SerializedDeck<BonusCardName | CardName>, random: Random): MarsBotBonusDeck {
-    const deck = d.drawPile.map(deserializeCard);
-    const discarded = d.discardPile.map(deserializeCard);
+    const deck = d.drawPile.map(MarsBotBonusCards.deserialize);
+    const discarded = d.discardPile.map(MarsBotBonusCards.deserialize);
     return new MarsBotBonusDeck(deck, discarded, random);
   }
 
@@ -102,15 +95,8 @@ export class MarsBotBonusDeck extends Deck<MarsBotBonusDeckCard, BonusCardName |
    *
    * Returns the card, or undefined when neither pile holds it.
    */
-  public findAndRemove(bonusCardName: BonusCardName): MarsBotBonusCard | undefined {
-    for (const pile of [this.drawPile, this.discardPile]) {
-      const card = pile.find((bonusDeckCard): bonusDeckCard is MarsBotBonusCard => bonusDeckCard instanceof MarsBotBonusCard && bonusDeckCard.name === bonusCardName);
-      if (card !== undefined) {
-        inplaceRemove(pile, card);
-        return card;
-      }
-    }
-    return undefined;
+  public findAndRemove(bonusCardName: BonusCardName): MarsBotDeckCard | undefined {
+    return inplaceRemoveIf(this.drawPile, (card) => card.name === bonusCardName) ?? this.removeFromDiscardPile(bonusCardName);
   }
 
   /** Removes the bonus card `bonusCardName` from both piles. */

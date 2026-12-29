@@ -5,7 +5,6 @@ import GameBoardView from '@/client/components/GameBoardView.vue';
 import MarsBotPanel from '@/client/components/automa/MarsBotPanel.vue';
 import Milestones from '@/client/components/Milestones.vue';
 import Awards from '@/client/components/Awards.vue';
-import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {fakeGameModel, fakePublicPlayerModel} from './testHelpers';
 
 describe('GameBoardView', () => {
@@ -21,11 +20,11 @@ describe('GameBoardView', () => {
     expect(wrapper.exists()).to.be.true;
   });
 
-  it('does not flag isAutoma when game.marsBot is undefined', () => {
+  it('does not flag isAutoma without MarsBot', () => {
     const wrapper = shallowMount(GameBoardView, {
       ...globalConfig,
       props: {
-        game: fakeGameModel(),
+        game: fakeGameModel({mode: 'multiplayer'}),
         tileView: 'show',
         players: [fakePublicPlayerModel(), fakePublicPlayerModel()],
       },
@@ -34,13 +33,13 @@ describe('GameBoardView', () => {
     expect(wrapper.findComponent(Awards).props('isAutoma')).to.be.false;
   });
 
-  it('flags isAutoma but leaves MarsBot\'s tracks to the player rows when game.marsBot is set', () => {
+  it('flags isAutoma but leaves MarsBot\'s tracks to the player rows in a MarsBot game', () => {
     const wrapper = shallowMount(GameBoardView, {
       ...globalConfig,
       props: {
-        game: fakeGameModel({marsBot: {} as MarsBotModel}),
+        game: fakeGameModel({mode: 'automa'}),
         tileView: 'show',
-        players: [],
+        players: [fakePublicPlayerModel(), fakePublicPlayerModel({color: 'bronze', marsBot: {}})],
       },
     });
     expect(wrapper.findComponent(MarsBotPanel).exists()).to.be.false;

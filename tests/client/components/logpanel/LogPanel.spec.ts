@@ -3,7 +3,7 @@ import {expect} from 'chai';
 import {globalConfig} from '../getLocalVue';
 import LogPanel from '@/client/components/logpanel/LogPanel.vue';
 import LogMessageComponent from '@/client/components/logpanel/LogMessageComponent.vue';
-import {fakeViewModel} from '../testHelpers';
+import {fakeGameModel, fakeViewModel} from '../testHelpers';
 import {LogMessage} from '@/common/logs/LogMessage';
 import {LogMessageType} from '@/common/logs/LogMessageType';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
@@ -312,4 +312,23 @@ describe('LogPanel', () => {
     expect(wrapper.vm.selectedGeneration).eq(1);
     expect(fetchCalls).is.empty;
   });
+
+  for (const run of [
+    {mode: 'solo', expected: 14},
+    {mode: 'automa', expected: 14},
+    {mode: 'multiplayer', expected: undefined},
+  ] as const) {
+    it('shows the last generation ' + JSON.stringify(run), () => {
+      const viewModel = fakeViewModel({
+        id: 'p-last-generation',
+        game: fakeGameModel({mode: run.mode}),
+      });
+      const wrapper = shallowMount(LogPanel, {
+        ...globalConfig,
+        props: {viewModel},
+      });
+
+      expect(wrapper.vm.lastSoloGeneration).eq(run.expected);
+    });
+  }
 });

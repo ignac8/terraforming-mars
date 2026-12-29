@@ -7,8 +7,8 @@ import {testGame} from '../TestGame';
 import {maxOutOceans, setOxygenLevel, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 
 function amazonisGame(venus: boolean = false) {
-  const [game] = testGame(1, {automa: true, expansions: {venus}, boardName: BoardName.AMAZONIS_PLANITIA});
-  const marsBot = game.automaHooks!.marsBot;
+  const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus}, boardName: BoardName.AMAZONIS_PLANITIA});
+  const marsBot = game.marsBot!;
   return {game, marsBot, resolver: marsBot.turnResolver};
 }
 

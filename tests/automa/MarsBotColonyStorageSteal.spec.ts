@@ -18,6 +18,7 @@ import {Tardigrades} from '../../src/server/cards/base/Tardigrades';
 import {Units} from '../../src/common/Units';
 import {runAllActions} from '../TestingUtils';
 import {cast} from '../../src/common/utils/utils';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 // Rulebook C, p.5: resources on Ceres, Luna, Io, Enceladus, Ganymede, Callisto, Miranda
 // and Triton are resources of the indicated type for the player's cards. The player may steal or
@@ -25,9 +26,9 @@ import {cast} from '../../src/common/utils/utils';
 describe('MarsBot colony storage as stock resources', () => {
   function createAutomaGame(): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
     const [game, human] = testGame(1, {
-      automa: true, automaDifficulty: 'normal', boardName: BoardName.THARSIS, expansions: {colonies: true},
+      automa: {enabled: true, difficulty: Difficulty.NORMAL}, boardName: BoardName.THARSIS, expansions: {colonies: true},
     });
-    return {game, human, marsBot: game.automaHooks!.marsBot};
+    return {game, human, marsBot: game.marsBot!};
   }
 
   function titleOf(input: PlayerInput): string {

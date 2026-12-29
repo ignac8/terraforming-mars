@@ -143,16 +143,17 @@ export class DeltaProjectExpansion {
     player.stock.deduct(Resource.ENERGY, energyCost);
     progress.position = newPos;
 
-    DeltaProjectExpansion.resolveReward(player, newPos);
-
     if (energyCost === 0) {
       player.game.log('${0} advanced on the Delta Project track for free', (b) => b.player(player));
     } else {
       player.game.log('${0} spent ${1}:r:energy: to advance on the Delta Project track', (b) => b.player(player).number(energyCost));
     }
+
+    DeltaProjectExpansion.resolveReward(player, newPos);
+    player.game.triggerForAllCards((owner, card) => card.onDeltaProjectAdvance?.(owner, player, steps));
   }
 
-  private static resolveReward(player: IPlayer, position: number): void {
+  public static resolveReward(player: IPlayer, position: number): void {
     // Positions 10/11 (VP spots) have no additional reward beyond VP claiming.
     switch (DELTA_TRACK_TAGS[position]) {
     case Tag.BUILDING: // Choose 2 steel or 2 plants
@@ -200,7 +201,7 @@ export class DeltaProjectExpansion {
     }
 
     case Tag.MICROBE: { // Reuse a used blue card action
-      const actionCards = DeltaProjectExpansion.getUsedActionCards(player);
+      const actionCards = DeltaProjectExpansion.getUsableUsedActionCards(player);
       if (actionCards.length > 0) {
         player.defer(() => new SelectCard<IActionCard & ICard>(
           'Use a blue card action that has already been used this generation',
@@ -236,7 +237,7 @@ export class DeltaProjectExpansion {
     }
   }
 
-  private static getUsedActionCards(player: IPlayer): Array<IActionCard & ICard> {
+  public static getUsableUsedActionCards(player: IPlayer): Array<IActionCard & ICard> {
     const result: Array<IActionCard & ICard> = [];
     for (const playedCard of player.tableau) {
       if (!isIActionCard(playedCard)) {

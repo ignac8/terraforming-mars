@@ -27,8 +27,8 @@ import {setTrack} from './FakeMarsBot';
 // nothing, and nothing overflows on the Shipping Board.
 describe('MarsBot final greenery', () => {
   function setup(boardName: BoardName, options: Partial<TestGameOptions> = {}): {game: IGame, marsBot: MarsBot} {
-    const [game] = testGame(1, {automa: true, automaDifficulty: 'normal', boardName, ...options});
-    return {game, marsBot: game.automaHooks!.marsBot};
+    const [game] = testGame(1, {boardName, ...options, automa: {enabled: true, ...options.automa}});
+    return {game, marsBot: game.marsBot!};
   }
 
   /** The state placeFinalGreeneries runs in: the last generation's production phase. */
@@ -127,7 +127,7 @@ describe('MarsBot final greenery', () => {
     const {game, marsBot} = setup(BoardName.HELLAS);
     const southPole = game.board.spaces.find((sp) => sp.bonus.includes(SpaceBonus.OCEAN))!;
     marsBot.megacredits = 10;
-    const placer = marsBot.turnResolver.tilePlacer;
+    const placer = marsBot.tilePlacer;
     const icons = (): number => placer['iconCount'](southPole);
     game.phase = Phase.ACTION;
     expect(icons()).to.eq(2.5);
@@ -150,7 +150,7 @@ describe('MarsBot final greenery', () => {
       endGame(game);
       const mc = marsBot.megacredits;
       let placed: Space | undefined;
-      const placer = marsBot.turnResolver.tilePlacer;
+      const placer = marsBot.tilePlacer;
       const find = placer.findGreenerySpace.bind(placer);
       placer.findGreenerySpace = (filter) => placed = find(filter);
       return {game, marsBot, mc, placementMc: () => placer.getTotalPlacementMC(placed!)};
@@ -165,8 +165,8 @@ describe('MarsBot final greenery', () => {
       expect(marsBot.megacredits).to.eq(mc + placementMc() + 2);
     });
 
-    it('skips the corp cubes with automaFinalGreeneryNoCorpEffects', () => {
-      const {marsBot, mc, placementMc} = finalGreenery(CardName.TERACTOR, {automaFinalGreeneryNoCorpEffects: true});
+    it('skips the corp cubes with finalGreeneryNoCorpEffects', () => {
+      const {marsBot, mc, placementMc} = finalGreenery(CardName.TERACTOR, {automa: {finalGreeneryNoCorpEffects: true}});
 
       marsBot.placeFinalGreeneries();
 
@@ -193,7 +193,7 @@ describe('MarsBot final greenery', () => {
 
     it('with no legal space takes a Failed Action and leaves the tracker (BGG 3404826)', () => {
       const {game, marsBot, mc} = finalGreenery(CardName.TERACTOR);
-      marsBot.turnResolver.tilePlacer.findGreenerySpace = () => undefined;
+      marsBot.tilePlacer.findGreenerySpace = () => undefined;
 
       marsBot.placeFinalGreeneries();
 
@@ -276,15 +276,17 @@ describe('MarsBot final greenery', () => {
   });
 
   // Rulebook A, p.10: "both players may still place any final greenery tiles, in turn order".
+  // The human goes first in odd generations.
   for (const run of [
-    {goesFirst: false, expected: {whenAsked: 0, atTheEnd: 1}},
-    {goesFirst: true, expected: {whenAsked: 1, atTheEnd: 1}},
+    {generation: 21, expected: {whenAsked: 0, atTheEnd: 1}},
+    {generation: 20, expected: {whenAsked: 1, atTheEnd: 1}},
   ] as const) {
     it('is placed in turn order, once, ' + JSON.stringify(run), () => {
       const {game, marsBot} = setup(BoardName.THARSIS);
       const human = marsBot.humanPlayer;
       endGame(game);
-      marsBot.goesFirst = run.goesFirst;
+      game.generation = run.generation;
+      game.overrideFirstPlayer(run.generation % 2 === 0 ? marsBot.player : human);
       marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
       setTrack(marsBot, Tag.EARTH, 11);
       human.plants = human.plantsNeededForGreenery;
@@ -301,22 +303,23 @@ describe('MarsBot final greenery', () => {
   }
 
   for (const run of [
-    {goesFirst: false, noCorpEffects: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
-    {goesFirst: true, noCorpEffects: false, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
-    {goesFirst: true, noCorpEffects: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+    {generation: 21, noCorpEffects: false, expected: {phase: Phase.END, canPlaceGreenery: false}},
+    {generation: 20, noCorpEffects: false, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
+    {generation: 20, noCorpEffects: true, expected: {phase: Phase.PRODUCTION, canPlaceGreenery: true}},
   ] as const) {
     it('gives the human what it earns them before the game ends, ' + JSON.stringify(run), () => {
-      const {game, marsBot} = setup(BoardName.THARSIS, {automaFinalGreeneryNoCorpEffects: run.noCorpEffects});
+      const {game, marsBot} = setup(BoardName.THARSIS, {automa: {finalGreeneryNoCorpEffects: run.noCorpEffects}});
       const human = marsBot.humanPlayer;
       endGame(game);
-      marsBot.goesFirst = run.goesFirst;
+      game.generation = run.generation;
+      game.overrideFirstPlayer(run.generation % 2 === 0 ? marsBot.player : human);
       marsBot.marsBotBoard.tracks.forEach((track) => track.position = 0);
       setTrack(marsBot, Tag.EARTH, 11);
       human.playedCards.push(new Philares());
       const [space] = game.board.getAvailableSpacesOnLand(human);
       game.simpleAddTile(human, space, {tileType: TileType.CITY});
       const neighbor = game.board.getAvailableSpacesOnLand(human).find((s) => game.board.getAdjacentSpaces(s).includes(space));
-      marsBot.turnResolver.tilePlacer.findGreenerySpace = () => neighbor;
+      marsBot.tilePlacer.findGreenerySpace = () => neighbor;
       human.plants = human.plantsNeededForGreenery - 1;
 
       game.takeNextFinalGreeneryAction();

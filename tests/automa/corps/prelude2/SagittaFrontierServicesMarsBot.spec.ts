@@ -9,6 +9,7 @@ import {IceCapMelting} from '@/server/cards/base/IceCapMelting';
 import {MicroMills} from '@/server/cards/base/MicroMills';
 import {createAutomaGame, fakeCard, setupWithAndWithoutEffect} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('SagittaFrontierServicesMarsBot', () => {
   it('gains 8 M€ at setup', () => {
@@ -57,7 +58,7 @@ describe('SagittaFrontierServicesMarsBot', () => {
 
   // Our reading: the tagless card pays double whatever the Failed Action pays (3 M€ on Easy)
   it('pays double the Easy Failed Action for a tagless card', () => {
-    const {marsBot} = createAutomaGame({automaDifficulty: 'easy'});
+    const {marsBot} = createAutomaGame({automa: {difficulty: Difficulty.EASY}});
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.SAGITTA_FRONTIER_SERVICES)!);
     const mcBefore = marsBot.megacredits;
     marsBot.resolveProjectCard(new MicroMills());

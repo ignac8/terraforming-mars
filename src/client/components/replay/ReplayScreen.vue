@@ -135,6 +135,7 @@ import {SpectatorModel} from '@/common/models/SpectatorModel';
 import {ReplayMove, ReplayMovesModel, ReplayViewAs, ReplayViewModel, RewindCards} from '@/common/replay/ReplayModel';
 import {RequestBlock, VOTE_ALREADY_OPEN} from '@/common/rewind/RewindVoteModel';
 import {isPlayerId, ParticipantId, PlayerId} from '@/common/Types';
+import {humanPlayers} from '@/client/utils/modelUtils';
 
 type Status = 'loading' | 'available' | 'not-finished' | 'expired' | 'not-found' | 'error';
 
@@ -250,7 +251,7 @@ export default defineComponent({
     /** The page of a player at a table where a rewind is put to a vote. */
     votesOnRewind(): boolean {
       const view = this.liveView;
-      return view !== undefined && view.players.length > 1 && view.game.gameOptions.undoOption;
+      return view !== undefined && humanPlayers(view.players).length > 1 && view.game.gameOptions.undoOption;
     },
     /** The player on the replay URL of a table that votes on a rewind, once the page has what the banner needs. */
     replayVoter(): {id: PlayerId; color: Color; players: Array<PublicPlayerModel>} | undefined {

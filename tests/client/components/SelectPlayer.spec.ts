@@ -59,6 +59,24 @@ describe('SelectPlayer', () => {
     expect(spans[3].element.textContent).eq('alpha');
   });
 
+  for (const run of [
+    {initial: undefined, expected: [false, false]},
+    {initial: 'red', expected: [true, false]},
+  ] as const) {
+    it('selection at the start ' + JSON.stringify(run), () => {
+      const selectPlayer = mount(SelectPlayer, {
+        ...globalConfig,
+        props: {
+          playerView: {players: players} as PlayerViewModel,
+          playerinput: {type: 'player', title: '', buttonLabel: '', players: ['red', 'blue'], initial: run.initial},
+          onsave: () => {},
+        },
+      });
+
+      expect(selectPlayer.findAll('input').map((input) => input.element.checked)).deep.eq(run.expected);
+    });
+  }
+
   it('input selection', async () => {
     await wrapper.vm.$nextTick();
 
@@ -95,8 +113,7 @@ describe('SelectPlayer', () => {
         ...globalConfig,
         props: {
           playerView: {
-            players: [{name: 'alpha', color: 'blue'}],
-            game: {marsBot: {name: 'MarsBot', color: 'bronze'}},
+            players: [{name: 'alpha', color: 'blue'}, {name: 'MarsBot', color: 'bronze', marsBot: {}}],
           } as unknown as PlayerViewModel,
           playerinput: {type: 'player', title: '', buttonLabel: '', players: colors} as SelectPlayerModel,
           onsave: (r: InputResponse) => {

@@ -33,7 +33,7 @@
       <li v-if="gameOptions.requiresVenusTrackCompletion" v-i18n>Require terraforming Venus to end the game</li>
       <li v-if="gameOptions.requiresMoonTrackCompletion" v-i18n>Require terraforming The Moon to end the game</li>
 
-      <li v-if="playerNumber > 1">
+      <li v-if="gameMode !== 'solo'">
         <div class="setup-item" v-i18n>Milestones and Awards:</div>
 
         <div v-if="gameOptions.randomMA === RandomMAOptionType.NONE" class="game-config generic" v-i18n>Board-defined</div>
@@ -45,7 +45,7 @@
         </template>
       </li>
 
-      <li v-if="playerNumber > 1">
+      <li v-if="gameMode === 'multiplayer'">
         <div class="setup-item" v-i18n>Draft:</div>
         <div v-if="gameOptions.initialDraftVariant" class="game-config generic" v-i18n>Initial</div>
         <div v-if="gameOptions.draftVariant" class="game-config generic" v-i18n>Research phase</div>
@@ -63,13 +63,13 @@
         <div class="game-config generic" v-i18n>No negative Turmoil event</div>
       </li>
 
-      <li v-if="playerNumber === 1">
+      <li v-if="gameMode !== 'multiplayer'">
         <div class="setup-item" v-i18n>Solo:</div>
-        <div v-if="gameOptions.automa" class="game-config generic" v-i18n>MarsBot (Automa)</div>
-        <div v-if="gameOptions.automaNoGenerationLimit" class="game-config generic" v-i18n>No generation limit</div>
+        <div v-if="gameOptions.automa.enabled" class="game-config generic" v-i18n>MarsBot (Automa)</div>
+        <div v-if="gameOptions.automa.noGenerationLimit" class="game-config generic" v-i18n>No generation limit</div>
         <div v-else class="game-config generic" v-i18n>{{ lastSoloGeneration }} Gens</div>
-        <div v-if="gameOptions.automaColonyVP" class="game-config generic" v-i18n>Leftover resources 1/2 VP</div>
-        <div v-if="gameOptions.automaFinalGreeneryNoCorpEffects" class="game-config generic" v-i18n>Final greeneries skip corp</div>
+        <div v-if="gameOptions.automa.colonyVP" class="game-config generic" v-i18n>Leftover resources 1/2 VP</div>
+        <div v-if="gameOptions.automa.finalGreeneryNoCorpEffects" class="game-config generic" v-i18n>Final greeneries skip corp</div>
         <div v-if="gameOptions.soloTR" class="game-config generic" v-i18n>63 TR</div>
         <div v-else class="game-config generic" v-i18n>TR all</div>
       </li>
@@ -91,6 +91,7 @@
 
 import {defineComponent} from 'vue';
 import {GameOptionsModel} from '@/common/models/GameOptionsModel';
+import {GameMode} from '@/common/game/GameMode';
 import {boardNameToString} from '@/common/boards/BoardName';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {translateTextWithParams} from '@/client/directives/i18n';
@@ -100,8 +101,8 @@ import {gameSetupBoardClass} from '@/client/utils/boardColorClass';
 export default defineComponent({
   name: 'GameSetupDetail',
   props: {
-    playerNumber: {
-      type: Number,
+    gameMode: {
+      type: String as () => GameMode,
       required: true,
     },
     gameOptions: {

@@ -1,10 +1,10 @@
 import {expect} from 'chai';
 import {BonusCardName} from '@/common/automa/BonusCardName';
+import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
+import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {BoardName} from '@/common/boards/BoardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {MarsBotBonusCards} from '@/server/automa/bonusCards/MarsBotBonusCards';
-import {MarsBotBonusDeck} from '@/server/automa/MarsBotBonusDeck';
 import {OuterSystemFoothold} from '@/server/automa/bonusCards/OuterSystemFoothold';
 import {Luna} from '@/server/colonies/Luna';
 import {testGame} from '../../TestGame';
@@ -43,14 +43,14 @@ describe('OuterSystemFoothold', () => {
   });
 
   it('places colony and gains 2 resources', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     game.colonies = [luna];
     const card = b18Card();
     marsBot.bonusDeck.discardPile.push(card); // Will be restored; deck starts fresh
     marsBot.bonusDeck.drawPile.push(card);
-    const destroyed = marsBot.actionDeck.playBonusCard(card);
+    const destroyed = marsBot.actionDeck.playCard(card);
     // Luna should have marsBot as a colony or shipping board got resources
     const hasColony = luna.colonies.includes(marsBot.player.id);
     if (hasColony) {
@@ -60,7 +60,7 @@ describe('OuterSystemFoothold', () => {
   });
 
   it('draws and discards a bonus card (not resolves)', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     game.colonies = [new Luna()];
 
@@ -69,7 +69,7 @@ describe('OuterSystemFoothold', () => {
     marsBot.bonusDeck.drawPile = [fillerCard];
 
     const card = b18Card();
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
 
     expect(marsBot.bonusDeck.discardPile).to.include(fillerCard);
   });

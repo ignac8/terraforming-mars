@@ -8,6 +8,7 @@ import {BonusCardName} from '../../src/common/automa/BonusCardName';
 import {MarsBotBonusDeck} from '../../src/server/automa/MarsBotBonusDeck';
 import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
 import {LEGACY_BONUS_CARD_IDS} from '../../src/server/automa/legacyBonusCards';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('shuffleHiddenPiles in a MarsBot game', () => {
   let bonusDeck: MarsBotBonusDeck;
@@ -15,8 +16,8 @@ describe('shuffleHiddenPiles in a MarsBot game', () => {
   let before: SerializedGame;
 
   beforeEach(() => {
-    const [game] = testGame(1, {automa: true, automaDifficulty: 'easy', boardName: BoardName.THARSIS});
-    bonusDeck = game.automaHooks!.marsBot.bonusDeck;
+    const [game] = testGame(1, {automa: {enabled: true, difficulty: Difficulty.EASY}, boardName: BoardName.THARSIS});
+    bonusDeck = game.marsBot!.bonusDeck;
     d = game.serialize();
     before = structuredClone(d);
   });

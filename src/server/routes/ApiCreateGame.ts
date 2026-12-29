@@ -7,7 +7,7 @@ import {Game} from '../Game';
 import {GameOptions} from '../game/GameOptions';
 import {Player} from '../Player';
 import {Server} from '../models/ServerModel';
-import {NewGameConfig} from '../../common/game/NewGameConfig';
+import {AutomaOptions, NewGameConfig} from '../../common/game/NewGameConfig';
 import {safeCast, isGameId, isSpectatorId, isPlayerId} from '../../common/Types';
 import {generateRandomId} from '../utils/server-ids';
 import {IGame} from '../IGame';
@@ -22,6 +22,8 @@ import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '..
 import {CardName} from '@/common/cards/CardName';
 import {modularMABlocksMarsBot} from '@/common/automa/MarsBotBoards';
 import {MARSBOT_BOARD_CHOICES} from '@/common/automa/MarsBotLimits';
+import {Difficulty} from '@/common/automa/AutomaTypes';
+import {moveIntoAutomaBucket} from '@/common/automa/legacyAutomaOptions';
 import {AutomaGameSetup} from '../automa/AutomaGameSetup';
 import {intersection, isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
@@ -93,7 +95,7 @@ function validateCustomLists(config: NewGameConfig): void {
     }
     const required = playerCount * perPlayerCount;
     // Mons Insurance never reaches the deck of a MarsBot game.
-    const dealt = config.automa === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
+    const dealt = config.automa?.enabled === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
     if (list.length > 0 && dealt.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
@@ -101,6 +103,17 @@ function validateCustomLists(config: NewGameConfig): void {
   validateList(config.customCorporationsList, config.startingCorporations, 'corporations');
   validateList(config.customPreludes, config.startingPreludes, 'preludes');
   validateList(config.customCeos, Math.max(config.startingCeos ?? 0, CEO_CARDS_DEALT_PER_PLAYER), 'CEOs');
+}
+
+/** Parses a request. One from before the `automa` bucket may have the MarsBot options on their own. */
+function parseConfig(body: string): NewGameConfig {
+  const config = JSON.parse(body);
+  try {
+    moveIntoAutomaBucket(config);
+  } catch (e) {
+    throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
+  }
+  return config;
 }
 
 /** Validates `gameReq`, throwing a bad request `RouteError` describing the first problem found. */
@@ -112,22 +125,16 @@ function validate(config: NewGameConfig): void {
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
   }
-  if (config.automa === true && config.players.length > 1) {
+  if (config.automa?.enabled === true && config.players.length > 1) {
     throw RouteError.badRequest('MarsBot plays against one player only');
   }
-  if (![undefined, 7, 10].includes(config.automaTurmoilTRReduction)) {
+  if (![undefined, 7, 10].includes(config.automa?.turmoilTRReduction)) {
     throw RouteError.badRequest('Turmoil lowers MarsBot\'s TR by 7 or 10');
   }
-  if (![undefined, 0, 1, 2].includes(config.automaTurmoilSetupDelegates)) {
+  if (![undefined, 0, 1, 2].includes(config.automa?.turmoilSetupDelegates)) {
     throw RouteError.badRequest('MarsBot can start with at most 2 delegates in parties');
   }
-  if (![undefined, true, false].includes(config.automaColonyVP)) {
-    throw RouteError.badRequest('The MarsBot leftover resources option is on or off');
-  }
-  if (![undefined, true, false].includes(config.automaNoGenerationLimit)) {
-    throw RouteError.badRequest('The MarsBot generation limit option is on or off');
-  }
-  if (![undefined, 'easy', 'normal', 'hard', 'brutal'].includes(config.automaDifficulty)) {
+  if (![undefined, ...Object.values(Difficulty)].includes(config.automa?.difficulty)) {
     throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
   }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
@@ -153,20 +160,28 @@ function toPlayers(config: NewGameConfig): Array<Player> {
   });
 }
 
+/** Fills in the MarsBot options a request lacks. The house rules only apply against MarsBot. */
+function toAutomaOptions(automa: Partial<AutomaOptions> | undefined): AutomaOptions {
+  const enabled = automa?.enabled === true;
+  return {
+    enabled,
+    difficulty: automa?.difficulty ?? Difficulty.NORMAL,
+    corporation: automa?.corporation === true,
+    turmoilTRReduction: automa?.turmoilTRReduction ?? 10,
+    turmoilSetupDelegates: automa?.turmoilSetupDelegates ?? 0,
+    finalGreeneryNoCorpEffects: enabled && automa?.finalGreeneryNoCorpEffects === true,
+    colonyVP: enabled && automa?.colonyVP === true,
+    noGenerationLimit: enabled && automa?.noGenerationLimit === true,
+  };
+}
+
 /** Converts `gameReq` into the `GameOptions` for a game played on `boardName`. */
 function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions {
   return {
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: config.automa === true,
-    automaDifficulty: config.automaDifficulty ?? 'normal',
-    automaCorpOption: config.automaCorpOption === true,
-    automaTurmoilTRReduction: config.automaTurmoilTRReduction ?? 10,
-    automaTurmoilSetupDelegates: config.automaTurmoilSetupDelegates ?? 0,
-    automaFinalGreeneryNoCorpEffects: config.automa === true && config.automaFinalGreeneryNoCorpEffects === true,
-    automaColonyVP: config.automa === true && config.automaColonyVP === true,
-    automaNoGenerationLimit: config.automa === true && config.automaNoGenerationLimit === true,
+    automa: toAutomaOptions(config.automa),
     bannedCards: config.bannedCards,
     boardName: boardName,
     clonedGamedId: config.clonedGamedId,
@@ -209,7 +224,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
 
 /** Picks one of the config's boards at random. A MarsBot game draws from those MarsBot can play, or gets Tharsis. */
 function pickBoard(config: NewGameConfig): BoardName {
-  const boards = config.automa === true ?
+  const boards = config.automa?.enabled === true ?
     intersection(config.boards, MARSBOT_BOARD_CHOICES).filter((name) => !modularMABlocksMarsBot(name, config)) :
     config.boards;
   return boards[Math.floor(Math.random() * boards.length)] ?? BoardName.THARSIS;
@@ -242,7 +257,7 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const firstPlayerId = players[firstPlayerIdx].id;
   const boardName = pickBoard(config);
   const gameOptions = toGameOptions(config, boardName);
-  if (gameOptions.automa) {
+  if (gameOptions.automa.enabled) {
     AutomaGameSetup.sanitizeGameOptions(gameOptions);
     if (gameOptions.randomMA === RandomMAOptionType.MANUAL) {
       validateMarsBotGoals(gameOptions);
@@ -276,7 +291,7 @@ export class ApiCreateGame extends Handler {
 
     const body = await readBody(req);
     try {
-      const config = JSON.parse(body) as NewGameConfig;
+      const config = parseConfig(body);
       validate(config);
       if (config.experiment?.auth === true) {
         if (!ctx.requireLoginEnabled) {

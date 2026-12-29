@@ -62,7 +62,7 @@ describe('MarsBotAmazonisRules', () => {
       }
       const b04 = MarsBotBonusCards.create(BonusCardName.OVERACHIEVEMENT);
 
-      marsBot.actionDeck.playBonusCard(b04);
+      marsBot.actionDeck.playCard(b04);
 
       return {game, marsBot};
     }
@@ -144,20 +144,19 @@ describe('MarsBotAmazonisRules', () => {
     ] as const) {
       it(`starts MarsBot at ${run.expected} TR with reduction ${run.reduction} on ${run.boardName}`, () => {
         const [game] = testGame(1, {
-          automa: true,
+          automa: {enabled: true, turmoilTRReduction: run.reduction},
           expansions: {turmoil: true},
           boardName: run.boardName,
-          automaTurmoilTRReduction: run.reduction,
         });
 
-        expect(game.automaHooks!.marsBot.player.terraformRating).eq(run.expected);
+        expect(game.marsBot!.player.terraformRating).eq(run.expected);
       });
     }
 
     it('starts MarsBot at 20 TR on Amazonis Planitia without Turmoil', () => {
-      const [game] = testGame(1, {automa: true, boardName: BoardName.AMAZONIS_PLANITIA});
+      const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.AMAZONIS_PLANITIA});
 
-      expect(game.automaHooks!.marsBot.player.terraformRating).eq(MARSBOT_STARTING_TR);
+      expect(game.marsBot!.player.terraformRating).eq(MARSBOT_STARTING_TR);
     });
   });
 
@@ -220,7 +219,7 @@ describe('MarsBotAmazonisRules', () => {
     it('a funded Physicist makes Corporate Competition push the Space track, the upper of two tied tracks', () => {
       const {marsBot, b08} = competeFor('Physicist');
 
-      marsBot.actionDeck.playBonusCard(b08);
+      marsBot.actionDeck.playCard(b08);
 
       expect(marsBot.marsBotBoard.tracks[track(marsBot, Tag.SPACE)].position).greaterThan(0);
       expect(marsBot.marsBotBoard.tracks[track(marsBot, Tag.SCIENCE)].position).eq(0);
@@ -231,7 +230,7 @@ describe('MarsBotAmazonisRules', () => {
       const mine = new Mine();
       game.projectDeck.drawPile.push(mine);
 
-      marsBot.actionDeck.playBonusCard(b08);
+      marsBot.actionDeck.playCard(b08);
 
       expect(marsBot.playedProjectCards).to.include(mine);
     });

@@ -33,7 +33,7 @@
 
   <DeltaProjectBoard v-if="game.gameOptions.expansions.deltaProject" :players="players" />
 
-  <div v-if="players.length > 1 || game.marsBot !== undefined" class="player-home-block--milestones-and-awards">
+  <div v-if="game.mode !== 'solo'" class="player-home-block--milestones-and-awards">
     <a class="hotkey-target"></a>
     <Milestones :milestones="game.milestones" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
     <Awards :awards="game.awards" :isAutoma="isAutoma" :automaMapSet="automaMapSet" />
@@ -86,7 +86,7 @@ export default defineComponent({
   },
   computed: {
     isAutoma(): boolean {
-      return this.game.marsBot !== undefined;
+      return this.players.some((player) => player.marsBot !== undefined);
     },
     automaMapSet(): BoardName | undefined {
       return marsBotMapSet(this.game.gameOptions);

@@ -4,13 +4,11 @@ import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {cast} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
-import {AutomaGameHooks} from '@/server/automa/AutomaGameHooks';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotCorp} from '@/server/automa/MarsBotCorp';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {IProjectCard} from '@/server/cards/IProjectCard';
-import {DifficultyLevel, TrackDefinition} from '@/common/automa/AutomaTypes';
-import {SeededRandom} from '@/common/utils/Random';
+import {Difficulty, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {testGame, TestGameOptions} from '../../TestGame';
 import {TestPlayer} from '../../TestPlayer';
@@ -25,13 +23,12 @@ export type AutomaGame = {game: IGame, human: TestPlayer, marsBot: MarsBot};
  */
 export function createAutomaGame(options: Partial<TestGameOptions> = {}): AutomaGame {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: 'normal',
     boardName: BoardName.THARSIS,
     ...options,
+    automa: {enabled: true, ...options.automa},
   });
-  expect(game.automaHooks?.marsBot).to.not.be.undefined;
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  expect(game.marsBot).to.not.be.undefined;
+  return {game, human, marsBot: game.marsBot!};
 }
 
 /**
@@ -39,15 +36,15 @@ export function createAutomaGame(options: Partial<TestGameOptions> = {}): Automa
  *
  * It takes over the game's MarsBot player, whose stock and production then report to it.
  */
-export function standaloneMarsBot(game: IGame, tracks: ReadonlyArray<TrackDefinition>, difficulty: DifficultyLevel = 'normal'): MarsBot {
-  Object.assign(game.gameOptions, {automaDifficulty: difficulty});
-  return new MarsBot(game, tracks, new SeededRandom(0));
+export function standaloneMarsBot(game: IGame, tracks: ReadonlyArray<TrackDefinition>, difficulty: Difficulty = Difficulty.NORMAL): MarsBot {
+  Object.assign(game.gameOptions, {automa: {...game.gameOptions.automa, difficulty}});
+  return new MarsBot(game, tracks);
 }
 
 /** Creates a Venus game in which MarsBot has run the setup of `corpName`, for the corporation FAQ (rulebook B, p.4). */
 export function createCorpFaqGame(corpName: CardName): AutomaGame {
-  const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-  const marsBot = game.automaHooks!.marsBot;
+  const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+  const marsBot = game.marsBot!;
   marsBot.setCorpAndSetup(MarsBotCorps.get(corpName)!);
   return {game, human, marsBot};
 }
@@ -94,9 +91,9 @@ export function setupWithAndWithoutEffect(name: CardName) {
   return {withEffect: run(corp), without: run(withoutEffect(corp))};
 }
 
-/** Returns the MarsBot of a game made with `automa: true`. */
+/** Returns the MarsBot of a game played against MarsBot. */
 export function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
-  return (game.automaHooks as AutomaGameHooks).marsBot;
+  return game.marsBot!;
 }
 
 /** Answers the player's choice between the plants on MarsBot's corporation card (0) and its other sources (1). */

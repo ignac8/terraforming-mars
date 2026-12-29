@@ -10,21 +10,23 @@ import {SelectCard} from '../../src/server/inputs/SelectCard';
 import {IProjectCard} from '../../src/server/cards/IProjectCard';
 import {MarsBotCorps} from '../../src/server/automa/corps/MarsBotCorps';
 import {CardName} from '../../src/common/cards/CardName';
+import {ColonyName} from '../../src/common/colonies/ColonyName';
+import {range} from '../../src/common/utils/utils';
 import {formatMessage} from '../TestingUtils';
 import {EarthCatapult} from '../../src/server/cards/base/EarthCatapult';
 import {Algae} from '../../src/server/cards/base/Algae';
 import {GanymedeColony} from '../../src/server/cards/base/GanymedeColony';
 import {Mine} from '../../src/server/cards/base/Mine';
 import {MarsBotBonusCard} from '../../src/server/automa/bonusCards/MarsBotBonusCard';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function createAutomaGameWithDraft(): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: 'normal',
+    automa: {enabled: true, difficulty: Difficulty.NORMAL},
     boardName: BoardName.THARSIS,
     draftVariant: true,
   });
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  return {game, human, marsBot: game.marsBot!};
 }
 
 /** Drops what the human is asked and starts the research draft. */
@@ -35,19 +37,18 @@ function startDraft(game: IGame, human: TestPlayer) {
 
 function createAutomaGameNoDraft(): {game: IGame, human: TestPlayer, marsBot: MarsBot} {
   const [game, human] = testGame(1, {
-    automa: true,
-    automaDifficulty: 'normal',
+    automa: {enabled: true, difficulty: Difficulty.NORMAL},
     boardName: BoardName.THARSIS,
     draftVariant: false,
   });
-  return {game, human, marsBot: game.automaHooks!.marsBot};
+  return {game, human, marsBot: game.marsBot!};
 }
 
 describe('MarsBot Draft Variant', () => {
   describe('Non-drafting research (default)', () => {
     it('MarsBot gets 4 cards without draft', () => {
       const {marsBot} = createAutomaGameNoDraft();
-      marsBot.actionDeck.buildResearch();
+      marsBot.actionDeck.buildResearchDeck();
       expect(marsBot.actionDeck.cards.length).to.eq(4);
     });
   });
@@ -187,23 +188,6 @@ describe('MarsBot Draft Variant', () => {
     });
   });
 
-  describe('buildResearchFromDraft', () => {
-    it('builds deck from 4 drafted cards: discard 1, add bonus, total 4', () => {
-      const {game, marsBot} = createAutomaGameNoDraft();
-      const cards = game.projectDeck.drawN(game, 4);
-      marsBot.actionDeck.buildResearchFromDraft(cards);
-      expect(marsBot.actionDeck.cards.length).to.eq(4);
-    });
-
-    it('discards 1 card to project discard pile', () => {
-      const {game, marsBot} = createAutomaGameNoDraft();
-      const discardBefore = game.projectDeck.discardPile.length;
-      const cards = game.projectDeck.drawN(game, 4);
-      marsBot.actionDeck.buildResearchFromDraft(cards);
-      expect(game.projectDeck.discardPile.length).to.eq(discardBefore + 1);
-    });
-  });
-
   describe('A new generation', () => {
     it('starts with the draft', () => {
       const {game, human} = createAutomaGameWithDraft();
@@ -240,18 +224,99 @@ describe('MarsBot Draft Variant', () => {
     });
 
     for (const run of [
-      {difficulty: 'normal', expected: {projectCards: 3, discarded: 1}},
-      {difficulty: 'brutal', expected: {projectCards: 4, discarded: 0}},
+      {difficulty: Difficulty.NORMAL, expected: {projectCards: 3, discarded: 1}},
+      {difficulty: Difficulty.BRUTAL, expected: {projectCards: 4, discarded: 0}},
     ] as const) {
       it('builds the action deck from the drafted cards ' + JSON.stringify(run), () => {
-        const [game, human] = testGame(1, {automa: true, automaDifficulty: run.difficulty, draftVariant: true});
-        const marsBot = game.automaHooks!.marsBot;
+        const [game, human] = testGame(1, {automa: {enabled: true, difficulty: run.difficulty}, draftVariant: true});
+        const marsBot = game.marsBot!;
         startDraft(game, human);
 
         draft(game, human);
 
         const projectCards = marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard)).length;
         expect({projectCards, discarded: game.projectDeck.discardPile.length}).deep.eq(run.expected);
+      });
+    }
+
+    it('keeps all 4 cards when the draft priority protects them all', () => {
+      const {game, human, marsBot} = createAutomaGameWithDraft();
+      marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.CREDICOR)!);
+      // CrediCor keeps the most expensive cards, and these all cost the same.
+      game.projectDeck.drawPile.splice(0, 8, ...range(8).map(() => new Mine()));
+      startDraft(game, human);
+
+      draft(game, human);
+
+      expect(marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard))).has.length(4);
+    });
+
+    for (const run of [
+      {difficulty: Difficulty.NORMAL, floaters: 0, expected: {projectCards: 3, floaters: 0}},
+      {difficulty: Difficulty.NORMAL, floaters: 6, expected: {projectCards: 4, floaters: 1}},
+      {difficulty: Difficulty.BRUTAL, floaters: 0, expected: {projectCards: 4, floaters: 0}},
+      {difficulty: Difficulty.BRUTAL, floaters: 6, expected: {projectCards: 5, floaters: 1}},
+    ] as const) {
+      it('keeps and buys drafted cards by difficulty and floaters ' + JSON.stringify(run), () => {
+        const [game, human] = testGame(1, {automa: {enabled: true, difficulty: run.difficulty}, draftVariant: true, expansions: {venus: true}});
+        const marsBot = game.marsBot!;
+        // Without Hoverlord to claim, MarsBot spends its floaters on cards.
+        game.milestones = [];
+        marsBot.floaters = run.floaters;
+        human.popWaitingFor();
+        marsBot.player.draftedCards = game.projectDeck.drawN(game, 4);
+
+        game.marsBot!.hooks.handleResearchPhase();
+
+        const projectCards = marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard)).length;
+        expect({projectCards, floaters: marsBot.floaters}).deep.eq(run.expected);
+      });
+    }
+
+    it('discards nothing on Brutal when the corporation has a draft priority', () => {
+      const [game, human] = testGame(1, {automa: {enabled: true, difficulty: Difficulty.BRUTAL}, draftVariant: true});
+      const marsBot = game.marsBot!;
+      marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.CREDICOR)!);
+      human.popWaitingFor();
+      // CrediCor's priority would discard one of the cheaper cards.
+      marsBot.player.draftedCards = [new Mine(), new Algae(), new Algae(), new GanymedeColony()];
+      game.projectDeck.discardPile.length = 0;
+
+      game.marsBot!.hooks.handleResearchPhase();
+
+      expect(marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard))).has.length(4);
+      expect(game.projectDeck.discardPile).is.empty;
+    });
+
+    it('keeps the 4th card for 5 Titan floaters with Colonies and without Venus Next', () => {
+      const [game, human] = testGame(1, {automa: {enabled: true}, draftVariant: true, expansions: {colonies: true}});
+      const marsBot = game.marsBot!;
+      marsBot.shippingBoard.add(ColonyName.TITAN, 5);
+      human.popWaitingFor();
+      marsBot.player.draftedCards = game.projectDeck.drawN(game, 4);
+
+      game.marsBot!.hooks.handleResearchPhase();
+
+      expect(marsBot.actionDeck.cards.filter((card) => !(card instanceof MarsBotBonusCard))).has.length(4);
+      expect(marsBot.shippingBoard.get(ColonyName.TITAN)).eq(0);
+    });
+
+    for (const difficulty of [Difficulty.NORMAL, Difficulty.BRUTAL] as const) {
+      it('raises the temperature for Stormcraft when floaters are spent on a card, ' + difficulty, () => {
+        const [game, human] = testGame(1, {automa: {enabled: true, difficulty: difficulty}, draftVariant: true, expansions: {venus: true}});
+        const marsBot = game.marsBot!;
+        game.milestones = [];
+        marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.STORMCRAFT_INCORPORATED)!);
+        // Stormcraft's round start adds the 5th floater.
+        marsBot.floaters = 4;
+        human.popWaitingFor();
+        marsBot.player.draftedCards = game.projectDeck.drawN(game, 4);
+        const temperature = game.getTemperature();
+
+        game.marsBot!.hooks.handleResearchPhase();
+
+        expect(marsBot.floaters).eq(0);
+        expect(game.getTemperature()).eq(temperature + 2);
       });
     }
 
@@ -327,7 +392,7 @@ describe('MarsBot Draft Variant', () => {
           return {
             offered,
             bought: (player.getWaitingFor() as SelectCard<IProjectCard>).cards.map((card) => card.name),
-            actionDeck: g.automaHooks!.marsBot.actionDeck.cards.map((card) => card.name),
+            actionDeck: g.marsBot!.actionDeck.cards.map((card) => card.name),
           };
         }
 

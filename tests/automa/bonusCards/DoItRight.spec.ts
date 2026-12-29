@@ -29,14 +29,14 @@ describe('DoItRight', () => {
   it('raises the temperature 2 steps when it is 1 or 2 steps from a bonus', () => {
     const {game, marsBot} = createAutomaGame();
     setTemperature(game, -26);
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.DO_IT_RIGHT));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.DO_IT_RIGHT));
     expect(game.getTemperature()).to.eq(-22);
   });
 
   it('does nothing when no branch applies', () => {
     const {game, marsBot} = createAutomaGame();
     const tr = marsBot.player.terraformRating;
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.DO_IT_RIGHT));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.DO_IT_RIGHT));
     expect(game.getTemperature()).to.eq(-30);
     expect(game.getOxygenLevel()).to.eq(0);
     expect(marsBot.player.terraformRating).to.eq(tr);

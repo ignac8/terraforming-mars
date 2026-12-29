@@ -188,6 +188,7 @@ export interface IPlayer {
   // Stats
   actionsTakenThisGame: number;
   victoryPointsByGeneration: Array<number>;
+  // TODO(kberg): This is added individually when it should probably be part of sendDelegateToArea.
   totalDelegatesPlaced: number;
 
   underworldData: UnderworldPlayerData;
@@ -305,8 +306,10 @@ export interface IPlayer {
   /**
    * For the given global parameter, return a sum of all requirements bonuses this
    * player has thanks to played cards, Turmoil policies, etcetera.
+   *
+   * `card` is the card whose requirements are being tested.
    */
-  getGlobalParameterRequirementBonus(parameter: GlobalParameter): number;
+  getGlobalParameterRequirementBonus(parameter: GlobalParameter, card?: ICard): number;
   /**
    * When Ecology Experts evaluates whether it can be played, it needs
    * this temporary requirement bonus for global parameters.
@@ -388,7 +391,10 @@ export interface IPlayer {
    * any associated costs, and ways the player can pay.
    */
   affordOptionsForCard(card: IProjectCard): CanAffordOptions;
-  canAfford(options: number | CanAffordOptions): boolean;
+  /**
+   * Returns `true` if the player can afford `options`, plus `additionalTR`, if supplied.
+   */
+  canAfford(options: number | CanAffordOptions, additionalTR?: TRSource): boolean;
   getStandardProjectOption(): SelectStandardProjectToPlay;
   takeAction(): void;
   /** Return possible mid-game actions like play a card and fund an award, but not play prelude card. */

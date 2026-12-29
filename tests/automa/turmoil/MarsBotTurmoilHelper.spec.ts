@@ -7,6 +7,7 @@ import {MarsBotTurmoilHelper} from '@/server/automa/turmoil/MarsBotTurmoilHelper
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
 import {TestPlayer} from '../../TestPlayer';
+import {fakeMarsBot} from '../FakeMarsBot';
 import {IParty} from '@/server/turmoil/parties/IParty';
 import {Capital} from '@/server/cards/base/Capital';
 
@@ -26,10 +27,10 @@ describe('MarsBotTurmoilHelper', () => {
 
   beforeEach(() => {
     // Setup also puts a NEUTRAL delegate in Mars First, which is dominant, and in Scientists.
-    [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    [game, human] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     botPlayer = game.marsBotPlayer!;
     turmoil = Turmoil.getTurmoil(game);
-    helper = new MarsBotTurmoilHelper(game);
+    helper = new MarsBotTurmoilHelper(fakeMarsBot({game, player: botPlayer, humanPlayer: human}));
   });
 
   function sendDelegates(delegate: Delegate, parties: ReadonlyArray<PartyName>) {

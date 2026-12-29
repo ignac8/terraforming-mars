@@ -8,6 +8,7 @@ import {DELEGATES_PER_PLAYER} from '../../src/common/constants';
 import {GameId, PlayerId} from '../../src/common/Types';
 import {PartyName} from '../../src/common/turmoil/PartyName';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
+import {DEFAULT_GAME_OPTIONS} from '@/server/game/GameOptions';
 
 describe('Cloner', () => {
   it('solo game preserved', () => {
@@ -80,7 +81,7 @@ describe('Cloner', () => {
     const player = new Player('old-player1', 'yellow', false, 0, 'p-old-player1-id');
     const game = Game.newInstance(
       'g-old-game-id', [player], player.id, 'spectatorid', {
-        automa: true,
+        automa: {...DEFAULT_GAME_OPTIONS.automa, enabled: true},
         expansions: {...DEFAULT_EXPANSIONS, turmoil: true},
       });
 
@@ -99,7 +100,7 @@ describe('Cloner, automa games', () => {
   function soloAutomaGame(gameId: GameId, playerId: PlayerId) {
     const player = new Player('old-player1', 'yellow', false, 0, playerId);
     return Game.newInstance(gameId, [player], player.id, 'spectatorid', {
-      automa: true,
+      automa: {...DEFAULT_GAME_OPTIONS.automa, enabled: true},
       expansions: {...DEFAULT_EXPANSIONS, turmoil: true, colonies: true, prelude: true, venus: true},
     }, new SeededRandom(4654654));
   }
@@ -121,8 +122,8 @@ describe('Cloner, automa games', () => {
     const newPlayer = new Player('new-player1', 'red', false, 0, 'p-new-player1-id');
     const newGame = Cloner.clone('g-new-id', 's-new-id', [newPlayer], newPlayer.id, game.serialize());
 
-    expect(newGame.automaHooks, 'automaHooks').is.not.undefined;
-    expect(newGame.automaHooks!.marsBot.player.id).eq('p-g-new-id-marsbot');
+    expect(newGame.marsBot, 'marsBot').is.not.undefined;
+    expect(newGame.marsBot!.player.id).eq('p-g-new-id-marsbot');
     expect(newGame.getPlayerById('p-g-new-id-marsbot'), 'MarsBot is in the new game').is.not.undefined;
     expect(() => newGame.getPlayerById('p-g-old-game-id-marsbot')).to.throw();
   });

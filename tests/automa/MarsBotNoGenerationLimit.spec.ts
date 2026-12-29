@@ -8,9 +8,9 @@ import {MARSBOT_MAX_GENERATION} from '../../src/common/automa/AutomaTypes';
 import {MAX_OXYGEN_LEVEL, MAX_TEMPERATURE} from '../../src/common/constants';
 import {vpLine} from './vpLine';
 
-function createAutomaGame(automaNoGenerationLimit: boolean): {game: IGame, marsBot: MarsBot} {
-  const [game] = testGame(1, {automa: true, automaNoGenerationLimit, boardName: BoardName.THARSIS});
-  return {game, marsBot: game.automaHooks!.marsBot};
+function createAutomaGame(noGenerationLimit: boolean): {game: IGame, marsBot: MarsBot} {
+  const [game] = testGame(1, {automa: {enabled: true, noGenerationLimit}, boardName: BoardName.THARSIS});
+  return {game, marsBot: game.marsBot!};
 }
 
 describe('MarsBot without a generation limit', () => {

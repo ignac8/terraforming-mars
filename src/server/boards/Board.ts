@@ -173,9 +173,7 @@ export abstract class Board {
 
     const aresCosts = AresHandler.computePlacementCosts(player, this, space, subjectToHazardAdjacency);
     costs.megacredits += aresCosts.megacredits;
-    if (aresCosts.tr > 0) {
-      costs.tr.tr = (costs.tr.tr ?? 0) + aresCosts.tr;
-    }
+    costs.tr = TRSource.add(costs.tr, {tr: aresCosts.tr});
     costs.production = aresCosts.production;
     return costs;
   }
@@ -190,13 +188,19 @@ export abstract class Board {
     if (additionalCosts.megacredits > 0) {
       const plan: CanAffordOptions = canAffordOptions !== undefined ? {...canAffordOptions} : {cost: 0, tr: {}};
       plan.cost += additionalCosts.megacredits;
-      plan.tr = additionalCosts.tr;
+      plan.tr = TRSource.add(plan.tr, additionalCosts.tr);
 
       if (space.undergroundResources === 'place6mc') {
         plan.cost -= 6;
       }
 
-      const afford = player.canAfford(plan);
+      // Steel, titanium and the like can pay for a card, but not for the space of its tile.
+      const spacePlan: CanAffordOptions = {
+        cost: plan.cost - (canAffordOptions?.cost ?? 0),
+        tr: plan.tr,
+        reserveUnits: plan.reserveUnits,
+      };
+      const afford = player.canAfford(plan) && player.canAfford(spacePlan);
       if (afford === false) {
         return false;
       }

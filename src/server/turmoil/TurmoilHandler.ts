@@ -23,12 +23,26 @@ import {agendaInfoById} from '@/common/turmoil/Types';
 export class TurmoilHandler {
   private constructor() {}
 
-  public static partyAction(player: IPlayer): PlayerInput | undefined {
+  /**
+   * Returns the policy actions `player` may take: the ruling party's, and the dominant party's through Mars Coalition.
+   */
+  public static partyActions(player: IPlayer): Array<PlayerInput> {
     const turmoil = player.game.turmoil;
     if (turmoil === undefined) {
-      return undefined;
+      return [];
     }
-    const policy: IPolicy = turmoil.rulingPolicy();
+    const policies = [turmoil.rulingPolicy(), turmoil.marsCoalitionPolicy(player)];
+    const actions: Array<PlayerInput> = [];
+    for (const policy of policies) {
+      const action = policy === undefined ? undefined : this.partyAction(player, policy);
+      if (action !== undefined) {
+        actions.push(action);
+      }
+    }
+    return actions;
+  }
+
+  private static partyAction(player: IPlayer, policy: IPolicy): PlayerInput | undefined {
     // kp03 is rendered in the Convert Heat slot by Player.getActions(); skip
     // here to avoid double-rendering.
     if (policy.id === KELVINISTS_POLICY_3.id) {
@@ -108,9 +122,6 @@ export class TurmoilHandler {
       return 0;
     }
 
-    // Making a local copy since it's going to get mutated.
-    tr = {...tr};
-
     let total = 0;
     const game = player.game;
     const globalParameterTracks = game.globalParameterTracks;
@@ -122,7 +133,7 @@ export class TurmoilHandler {
       total = total + steps;
       for (const {value, bonus} of globalParameterTracks.oxygen) {
         if (bonus === 'temperature' && oxygenLevel < value && oxygenLevel + steps >= value) {
-          tr.temperature = (tr.temperature ?? 0) + 1;
+          tr = TRSource.add(tr, {temperature: 1});
         }
       }
     }
@@ -134,7 +145,7 @@ export class TurmoilHandler {
       total = total + steps;
       for (const {value, bonus} of globalParameterTracks.temperature) {
         if (bonus === 'ocean' && temperature < value && temperature + (steps * 2) >= value) {
-          tr.oceans = (tr.oceans ?? 0) + 1;
+          tr = TRSource.add(tr, {oceans: 1});
         }
       }
     }
@@ -153,7 +164,7 @@ export class TurmoilHandler {
       const newVenusLevel = venusLevelAfterSteps(venusLevel, steps);
       for (const {value, bonus} of globalParameterTracks.venus) {
         if (bonus === 'tr' && venusLevel < value && newVenusLevel >= value) {
-          tr.tr = (tr.tr ?? 0) + 1;
+          tr = TRSource.add(tr, {tr: 1});
         }
       }
     }

@@ -29,8 +29,8 @@ describe('Splice', () => {
     {cardName: CardName.INDUSTRIAL_MICROBES, expected: {human: 2, supply: 2}},
   ] as const) {
     it("pays MarsBot's supply for its microbe card " + JSON.stringify(run), () => {
-      const [game, player] = testGame(1, {automa: true});
-      const marsBot = game.automaHooks!.marsBot;
+      const [game, player] = testGame(1, {automa: {enabled: true}});
+      const marsBot = game.marsBot!;
       player.playedCards.push(card);
 
       marsBot.resolveProjectCard(newProjectCard(run.cardName)!);

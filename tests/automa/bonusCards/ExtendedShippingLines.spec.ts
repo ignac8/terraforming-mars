@@ -25,7 +25,7 @@ describe('ExtendedShippingLines', () => {
   });
 
   it('same trade logic as B19', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     luna.trackPosition = 3;
@@ -33,13 +33,13 @@ describe('ExtendedShippingLines', () => {
     marsBot.megacredits = 3;
     const card = b20Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.megacredits).to.eq(2);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(2);
   });
 
   it('no effect and no Failed Action if all colonies visited', () => {
-    const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
     const marsBot = getMarsBot(game);
     const luna = new Luna();
     luna.visitors = ['psome-player']; // Already traded
@@ -47,7 +47,7 @@ describe('ExtendedShippingLines', () => {
     marsBot.megacredits = 3;
     const card = b20Card();
     marsBot.bonusDeck.drawPile.push(card);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(marsBot.megacredits).to.eq(3);
     expect(marsBot.shippingBoard.get(ColonyName.LUNA)).to.eq(0);
   });

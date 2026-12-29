@@ -18,7 +18,7 @@ describe('PartyPolitics', () => {
     {reserve: 0, megacredits: 5, revealedCost: 6, expected: {placed: 0, calls: []}},
   ] as const) {
     it('places a delegate, and spends 5 M€ on a second when the revealed cost divides by 3: ' + JSON.stringify(run), () => {
-      const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+      const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
       const botPlayer = game.marsBotPlayer!;
       const {marsBot, calls} = recordingMarsBot({game, player: botPlayer, humanPlayer: human, megacredits: run.megacredits});
       const turmoil = Turmoil.getTurmoil(game);
@@ -40,7 +40,7 @@ describe('PartyPolitics', () => {
 
     const reserveBefore = turmoil.delegateReserve.get(marsBotPlayer);
     const card = MarsBotBonusCards.create(BonusCardName.PARTY_POLITICS);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
 
     const reserveAfter = turmoil.delegateReserve.get(marsBotPlayer);
     // At least 1 delegate is placed, 2 when the revealed card's cost divides by 3.
@@ -50,7 +50,7 @@ describe('PartyPolitics', () => {
   it('stays out of the bonus deck after it resolves', () => {
     const {marsBot} = createAutomaGame({expansions: {turmoil: true}});
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.PARTY_POLITICS));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.PARTY_POLITICS));
 
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.PARTY_POLITICS);
   });

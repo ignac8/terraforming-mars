@@ -14,11 +14,11 @@ import {formatMessage, maxOutOceans, setOxygenLevel, setTemperature, setVenusSca
 
 function amazonisGame(options: {colonies: boolean}) {
   const [game, human] = testGame(1, {
-    automa: true,
+    automa: {enabled: true},
     expansions: {venus: true, colonies: options.colonies},
     boardName: BoardName.AMAZONIS_PLANITIA,
   });
-  const marsBot = game.automaHooks!.marsBot;
+  const marsBot = game.marsBot!;
   const luna = new Luna();
   game.colonies = [luna];
   return {game, human, marsBot, luna};
@@ -152,7 +152,7 @@ describe('MarsBotAmazonisBonuses', () => {
       expect(game.getVenusScaleLevel()).eq(16);
       expect(oceans).has.length(1);
       // An ocean on a hex that pays nothing would prove nothing
-      expect(marsBot.turnResolver.tilePlacer.getTotalPlacementMC(oceans[0])).greaterThan(0);
+      expect(marsBot.tilePlacer.getTotalPlacementMC(oceans[0])).greaterThan(0);
       expect(marsBot.player.terraformRating).eq(tr);
       expect(marsBot.megacredits).eq(mc + 2);
     });
@@ -169,7 +169,7 @@ describe('MarsBotAmazonisBonuses', () => {
       const logs = game.gameLog.map(formatMessage);
       expect(game.getVenusScaleLevel()).eq(16);
       expect(marsBot.megacredits).eq(mc);
-      expect(logs).includes(`MarsBot takes a Failed Action, gains ${marsBot.failedActionMc} M€`);
+      expect(logs).includes(`bronze takes a Failed Action, gains ${marsBot.failedActionMc}:r:mc:`);
       const returnedLog = `MarsBot (Government Intervention): returns ${marsBot.failedActionMc}:r:mc:`;
       expect(logs).includes(returnedLog);
     });

@@ -66,12 +66,10 @@ export class MarsBotMilestoneAwardEval {
   /** Claims the best milestone MarsBot meets. False when it meets none. */
   public maybeClaimMilestone(): boolean {
     const best = this.selectMilestone(this.getClaimableMilestones());
-    if (best === undefined) {
-      return false;
+    if (best !== undefined) {
+      this.claim(best);
     }
-
-    this.claim(best);
-    return true;
+    return best !== undefined;
   }
 
   /** Claims `milestone` for MarsBot, which pays only Briber's own 12 M€. */
@@ -81,7 +79,7 @@ export class MarsBotMilestoneAwardEval {
 
     if (milestone.name === 'Briber') {
       marsBot.loseMc(12);
-      marsBot.game.log('MarsBot loses 12 M€ (Briber)');
+      marsBot.game.log('${0} loses 12:r:mc: (${1})', (b) => b.player(marsBot.player).milestone(milestone));
     }
   }
 

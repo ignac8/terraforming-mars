@@ -46,7 +46,7 @@ describe('ExpeditedConstruction', () => {
     const megacredits = marsBot.megacredits;
     const card = MarsBotBonusCards.create(BonusCardName.EXPEDITED_CONSTRUCTION);
 
-    const destroyed = marsBot.actionDeck.playBonusCard(card);
+    const destroyed = marsBot.actionDeck.playCard(card);
 
     const city = game.board.getSpaceOrThrow('12');
     expect(city.tile?.tileType).eq(TileType.CITY);
@@ -61,7 +61,7 @@ describe('ExpeditedConstruction', () => {
     const megacredits = marsBot.megacredits;
     const card = MarsBotBonusCards.create(BonusCardName.EXPEDITED_CONSTRUCTION);
 
-    const destroyed = marsBot.actionDeck.playBonusCard(card);
+    const destroyed = marsBot.actionDeck.playCard(card);
 
     const tiles = game.board.spaces.filter((space) => space.tile !== undefined);
     expect(tiles).is.empty;

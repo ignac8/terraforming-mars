@@ -13,7 +13,7 @@ import {createAutomaGame} from '../CorpGame';
 import {recordingMarsBot} from '../RecordingMarsBot';
 
 function rapidSprouting(marsBot: MarsBot): void {
-  marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.RAPID_SPROUTING));
+  marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.RAPID_SPROUTING));
 }
 
 describe('EcoLineMarsBot', () => {
@@ -101,7 +101,7 @@ describe('EcoLineMarsBot', () => {
     const serialized = JSON.parse(JSON.stringify(game.serialize()));
     serialized.automaState.corpSpecificState = {plantOnCard: 1};
 
-    const restored = Game.deserialize(serialized).automaHooks!.marsBot;
+    const restored = Game.deserialize(serialized).marsBot!;
 
     expect(restored.getCorpState('plantResources')).eq(1);
     expect(restored.corpSpecificState.has('plantOnCard')).is.false;

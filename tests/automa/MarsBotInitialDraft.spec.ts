@@ -3,7 +3,6 @@ import {CardName} from '@/common/cards/CardName';
 import {Phase} from '@/common/Phase';
 import {cast, toName} from '@/common/utils/utils';
 import {MarsBotBonusCard} from '@/server/automa/bonusCards/MarsBotBonusCard';
-import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {Game} from '@/server/Game';
@@ -13,9 +12,10 @@ import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {draftHandsOf} from '@/server/replay/picks';
 import {testGame, TestGameOptions} from '../TestGame';
 import {formatMessage} from '../TestingUtils';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function setup(options: Partial<TestGameOptions> = {}): IGame {
-  const [game] = testGame(1, {automa: true, initialDraftVariant: true, skipInitialCardSelection: false, ...options});
+  const [game] = testGame(1, {initialDraftVariant: true, skipInitialCardSelection: false, ...options, automa: {enabled: true, ...options.automa}});
   return game;
 }
 
@@ -32,23 +32,23 @@ function pick(game: IGame, count: number): Array<Array<CardName>> {
 
 /** The names of `cards` in the order MarsBot wants them. */
 function ranked(game: IGame, cards: ReadonlyArray<IProjectCard>): Array<CardName> {
-  const marsBot = game.automaHooks!.marsBot;
-  return new MarsBotDraftResolver(marsBot.marsBotBoard, () => {}).rankForInitialDraft(cards, marsBot.revealedCorp?.draftPriority).map(toName);
+  const marsBot = game.marsBot!;
+  return marsBot.draftResolver.rankForInitialDraft(cards, marsBot.revealedCorp?.draftPriority).map(toName);
 }
 
 function actionDeckProjectCards(game: IGame): Array<CardName> {
-  return game.automaHooks!.marsBot.actionDeck.cards.flatMap((card) => card instanceof MarsBotBonusCard ? [] : [card.name]);
+  return game.marsBot!.actionDeck.cards.flatMap((card) => card instanceof MarsBotBonusCard ? [] : [card.name]);
 }
 
 describe('MarsBot initial draft', () => {
   for (const run of [
-    {automaDifficulty: 'normal', prelude: false, expected: 3},
-    {automaDifficulty: 'normal', prelude: true, expected: 6},
-    {automaDifficulty: 'brutal', prelude: true, expected: 7},
+    {difficulty: Difficulty.NORMAL, prelude: false, expected: 3},
+    {difficulty: Difficulty.NORMAL, prelude: true, expected: 6},
+    {difficulty: Difficulty.BRUTAL, prelude: true, expected: 7},
   ] as const) {
     it("builds MarsBot's first action deck from its best drafted cards " + JSON.stringify(run), () => {
-      const game = setup({automaDifficulty: run.automaDifficulty, expansions: {prelude: run.prelude}});
-      const marsBot = game.automaHooks!.marsBot;
+      const game = setup({automa: {difficulty: run.difficulty}, expansions: {prelude: run.prelude}});
+      const marsBot = game.marsBot!;
       expect(marsBot.actionDeck.cards).is.empty;
 
       pick(game, 7);
@@ -97,7 +97,7 @@ describe('MarsBot initial draft', () => {
 
       const [expected, actual] = [game, loaded].map((g) => ({
         offers: pick(g, 11 - run.picks),
-        actionDeck: g.automaHooks!.marsBot.actionDeck.cards.map((card) => card.name),
+        actionDeck: g.marsBot!.actionDeck.cards.map((card) => card.name),
         projects: g.players[0].dealtProjectCards.map(toName),
         preludes: g.players[0].dealtPreludeCards.map(toName),
         phase: g.phase,
@@ -109,8 +109,8 @@ describe('MarsBot initial draft', () => {
   }
 
   it('reveals a corporation the player was not dealt, before the first pick', () => {
-    const game = setup({automaCorpOption: true});
-    const marsBot = game.automaHooks!.marsBot;
+    const game = setup({automa: {corporation: true}});
+    const marsBot = game.marsBot!;
     const revealed = marsBot.revealedCorp!;
 
     expect(game.players[0].dealtCorporationCards.map(toName)).does.not.include(revealed.name);
@@ -121,8 +121,8 @@ describe('MarsBot initial draft', () => {
   });
 
   it("drafts by the revealed corporation's priority", () => {
-    const game = setup({automaCorpOption: true});
-    const marsBot = game.automaHooks!.marsBot;
+    const game = setup({automa: {corporation: true}});
+    const marsBot = game.marsBot!;
     marsBot.revealCorp(MarsBotCorps.get(CardName.CREDICOR)!);
     // The player's hand less one card is MarsBot's next hand.
     const passed = cast(game.players[0].getWaitingFor(), SelectCard<IProjectCard>).cards.slice(1);
@@ -133,8 +133,8 @@ describe('MarsBot initial draft', () => {
   });
 
   it('plays the revealed corporation once the player has played theirs, also after a load', () => {
-    const game = Game.deserialize(structuredClone(setup({automaCorpOption: true}).serialize()));
-    const revealed = game.automaHooks!.marsBot.revealedCorp!;
+    const game = Game.deserialize(structuredClone(setup({automa: {corporation: true}}).serialize()));
+    const revealed = game.marsBot!.revealedCorp!;
     pick(game, 8);
     const human = game.players[0];
     human.process({type: 'initialCards', responses: [
@@ -142,10 +142,10 @@ describe('MarsBot initial draft', () => {
       {type: 'card', cards: []},
     ]});
 
-    expect(game.automaHooks!.marsBot.corp?.name).eq(revealed.name);
-    expect(game.automaHooks!.marsBot.revealedCorp).is.undefined;
-    const selected = game.gameLog.map(formatMessage).filter((message) => message.startsWith('MarsBot selects corporation'));
-    expect(selected).deep.eq(['MarsBot selects corporation: ' + revealed.name]);
+    expect(game.marsBot!.corp?.name).eq(revealed.name);
+    expect(game.marsBot!.revealedCorp).is.undefined;
+    const selected = game.gameLog.map(formatMessage).filter((message) => message.includes('selects corporation'));
+    expect(selected).deep.eq(['bronze selects corporation: ' + revealed.name]);
   });
 
   it('drafts preludes with MarsBot, which discards its own', () => {

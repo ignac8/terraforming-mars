@@ -1,4 +1,3 @@
-import {DifficultyLevel} from '@/common/automa/AutomaTypes';
 import * as constants from '../../common/constants';
 import {BoardName} from '../../common/boards/BoardName';
 import {CardName} from '../../common/cards/CardName';
@@ -7,9 +6,10 @@ import {GameId} from '../../common/Types';
 import {RandomMAOptionType} from '../../common/ma/RandomMAOptionType';
 import {AgendaStyle} from '../../common/turmoil/Types';
 import {DEFAULT_EXPANSIONS, Expansions} from '../../common/cards/GameModule';
-import {EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
+import {AutomaOptions, EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
 import {CustomMA} from '../../common/ma/CustomMA';
 import {ShowVP} from '../../common/game/ShowVP';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 export type GameOptions = {
   boardName: BoardName;
@@ -44,21 +44,7 @@ export type GameOptions = {
   /** Solo victory by getting TR 63 by game end */
   soloTR: boolean;
   /** A 1 player game played against MarsBot */
-  automa: boolean;
-  /** MarsBot's difficulty level in an automa game. */
-  automaDifficulty: DifficultyLevel;
-  /** MarsBot plays a corporation (rulebook B) */
-  automaCorpOption: boolean;
-  /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7). Older saves lack it. */
-  automaTurmoilTRReduction?: 7 | 10;
-  /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7). Older saves lack it. */
-  automaTurmoilSetupDelegates?: 0 | 1 | 2;
-  /** MarsBot's final greeneries skip its corporation's track cubes. A house rule, not in the rulebooks. Older saves lack it. */
-  automaFinalGreeneryNoCorpEffects?: boolean;
-  /** True when MarsBot's leftover Colonies resources and floaters score VP, a house rule. Older saves lack it. */
-  automaColonyVP?: boolean;
-  /** True when MarsBot doesn't win at the generation limit, a house rule. Older saves lack it. */
-  automaNoGenerationLimit?: boolean;
+  automa: AutomaOptions;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   includedCards: ReadonlyArray<CardName>;
@@ -122,14 +108,16 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingCeos: constants.CEO_CARDS_DEALT_PER_PLAYER,
   startingCorporations: constants.CORPORATION_CARDS_DEALT_PER_PLAYER,
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
-  automa: false,
-  automaDifficulty: 'normal',
-  automaCorpOption: false,
-  automaTurmoilTRReduction: 10,
-  automaTurmoilSetupDelegates: 0,
-  automaFinalGreeneryNoCorpEffects: false,
-  automaColonyVP: false,
-  automaNoGenerationLimit: false,
+  automa: {
+    enabled: false,
+    difficulty: Difficulty.NORMAL,
+    corporation: false,
+    turmoilTRReduction: 10,
+    turmoilSetupDelegates: 0,
+    finalGreeneryNoCorpEffects: false,
+    colonyVP: false,
+    noGenerationLimit: false,
+  },
   undoOption: false,
   twoCorpsVariant: false,
   keepReplacedCards: false,

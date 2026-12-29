@@ -3,13 +3,14 @@ import {expect} from 'chai';
 import {globalConfig} from './getLocalVue';
 import GameSetupDetail from '@/client/components/GameSetupDetail.vue';
 import {fakeGameOptionsModel} from './testHelpers';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('GameSetupDetail', () => {
   it('mounts without errors', () => {
     const wrapper = shallowMount(GameSetupDetail, {
       ...globalConfig,
       props: {
-        playerNumber: 2,
+        gameMode: 'multiplayer',
         gameOptions: fakeGameOptionsModel(),
         lastSoloGeneration: 14,
       },
@@ -21,8 +22,8 @@ describe('GameSetupDetail', () => {
     const wrapper = shallowMount(GameSetupDetail, {
       ...globalConfig,
       props: {
-        playerNumber: 1,
-        gameOptions: {...fakeGameOptionsModel(), automa: true},
+        gameMode: 'automa',
+        gameOptions: {...fakeGameOptionsModel(), automa: {enabled: true, difficulty: Difficulty.NORMAL, corporation: false}},
         lastSoloGeneration: 20,
       },
     });

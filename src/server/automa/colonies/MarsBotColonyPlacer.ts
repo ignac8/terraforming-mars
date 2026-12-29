@@ -17,7 +17,7 @@ export class MarsBotColonyPlacer {
     if (colonies.length === 0) {
       return undefined;
     }
-    return this.marsBot.game.pickByDiscardedCard(colonies);
+    return this.marsBot.breakTie(colonies);
   }
 
   /**
@@ -31,11 +31,11 @@ export class MarsBotColonyPlacer {
     if (game.discardedColonies.length === 0) {
       return undefined;
     }
-    const colony = game.pickByDiscardedCard(game.discardedColonies);
+    const colony = this.marsBot.breakTie(game.discardedColonies);
     ColoniesHandler.addTileToGame(game, colony);
     // Every colony tile in a MarsBot game starts active, Titan, Enceladus and Miranda included (rulebook C, p.4)
     colony.isActive = true;
-    game.log('MarsBot added a new Colony tile: ${0}', (b) => b.colony(colony));
+    game.log('${0} added a new Colony tile: ${1}', (b) => b.player(this.marsBot.player).colony(colony));
     return colony;
   }
 
@@ -63,15 +63,15 @@ export class MarsBotColonyPlacer {
 
     if (colonyName === ColonyName.TITAN) {
       if (game.gameOptions.expansions.venus) {
-        game.log('MarsBot gains 2 floaters for its colony on ${0}', (b) => b.colony(colony));
+        game.log('${0} gains 2:cr:floater: for its colony on ${1}', (b) => b.player(marsBot.player).colony(colony));
       } else {
-        game.log('MarsBot gains 2 floaters in Titan storage for its colony on ${0}', (b) => b.colony(colony));
+        game.log('${0} gains 2:cr:floater: in storage for its colony on ${1}', (b) => b.player(marsBot.player).colony(colony));
       }
       marsBot.addFloaters(2);
       return;
     }
 
-    game.log('MarsBot gains 2 resources in storage for its colony on ${0}', (b) => b.colony(colony));
+    game.log('${0} gains 2 resources in storage for its colony on ${1}', (b) => b.player(marsBot.player).colony(colony));
     marsBot.shippingBoard.add(colonyName, 2);
   }
 }

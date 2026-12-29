@@ -98,7 +98,7 @@ describe('Lobbyists', () => {
 
     const b06 = MarsBotBonusCards.create(BonusCardName.LOBBYISTS);
 
-    const destroyed = marsBot.actionDeck.playBonusCard(b06);
+    const destroyed = marsBot.actionDeck.playCard(b06);
     expect(game.getTemperature()).to.eq(8); // Raised 2 steps (4°C)
     expect(destroyed).to.be.true;
   });
@@ -110,7 +110,7 @@ describe('Lobbyists', () => {
     const b06 = MarsBotBonusCards.create(BonusCardName.LOBBYISTS);
 
     const tempBefore = game.getTemperature();
-    const destroyed = marsBot.actionDeck.playBonusCard(b06);
+    const destroyed = marsBot.actionDeck.playCard(b06);
     expect(game.getTemperature()).to.eq(tempBefore + 2);
     expect(destroyed).to.be.false; // Option d does NOT destroy
   });
@@ -125,7 +125,7 @@ describe('Lobbyists', () => {
     }
     const b06 = MarsBotBonusCards.create(BonusCardName.LOBBYISTS);
 
-    marsBot.actionDeck.playBonusCard(b06);
+    marsBot.actionDeck.playCard(b06);
 
     expect(game.board.getSpaceOrThrow('43' as SpaceId).tile?.tileType).to.eq(TileType.OCEAN);
     expect(game.board.getSpaceOrThrow('07' as SpaceId).tile).is.undefined;

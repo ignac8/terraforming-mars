@@ -21,8 +21,8 @@ describe('AphroditeMarsBot', () => {
   });
 
   it('gains 2 M€ for every step Venus is raised', () => {
-    const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.APHRODITE)!);
     const mc = marsBot.megacredits;
 
@@ -34,8 +34,8 @@ describe('AphroditeMarsBot', () => {
   });
 
   it('gains nothing once Venus is maxed', () => {
-    const [game, human] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     marsBot.setCorpAndSetup(MarsBotCorps.get(CardName.APHRODITE)!);
     setVenusScaleLevel(game, MAX_VENUS_SCALE);
     const mc = marsBot.megacredits;
@@ -51,7 +51,7 @@ describe('AphroditeMarsBot', () => {
     const tr = marsBot.player.terraformRating;
     const mc = marsBot.megacredits;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(game.getVenusScaleLevel()).eq(2);
     expect(marsBot.player.terraformRating).eq(tr);
@@ -64,7 +64,7 @@ describe('AphroditeMarsBot', () => {
     setVenusScaleLevel(game, 6);
     const mc = marsBot.megacredits;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(game.getVenusScaleLevel()).eq(8);
     expect(marsBot.megacredits).eq(mc + 2);

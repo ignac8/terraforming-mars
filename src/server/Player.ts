@@ -381,9 +381,11 @@ export class Player implements IPlayer {
   }
 
   public decreaseTerraformRating(steps: number = 1, opts: {log?: boolean} = {}) {
-    this.terraformRating -= steps;
+    // TR stops at 0. https://boardgamegeek.com/thread/1705209/article/44044598#44044598
+    const lost = Math.min(steps, this.terraformRating);
+    this.terraformRating -= lost;
     if (opts.log === true) {
-      this.game.log('${0} lost ${1}:i:tr:', (b) => b.player(this).number(steps));
+      this.game.log('${0} lost ${1}:i:tr:', (b) => b.player(this).number(lost));
     }
   }
 
@@ -516,10 +518,10 @@ export class Player implements IPlayer {
     return count;
   }
 
-  public getGlobalParameterRequirementBonus(parameter: GlobalParameter): number {
+  public getGlobalParameterRequirementBonus(parameter: GlobalParameter, card?: ICard): number {
     let requirementsBonus = this.temporaryGlobalParameterRequirementBonus;
-    for (const card of this.tableau) {
-      requirementsBonus += card.getGlobalParameterRequirementBonus(this, parameter);
+    for (const playedCard of this.tableau) {
+      requirementsBonus += playedCard.getGlobalParameterRequirementBonus(this, parameter, card);
     }
 
     // PoliticalAgendas Scientists P2 hook
@@ -649,7 +651,8 @@ export class Player implements IPlayer {
   }
 
   public finishProductionPhase() {
-    this.megaCredits += this.production.megacredits + this.terraformRating;
+    // A negative income takes only the M€ the player has. https://boardgamegeek.com/thread/1705209/article/44044598#44044598
+    this.megaCredits = Math.max(0, this.megaCredits + this.production.megacredits + this.terraformRating);
     this.steel += this.production.steel;
     this.titanium += this.production.titanium;
     this.plants += this.production.plants;
@@ -684,7 +687,7 @@ export class Player implements IPlayer {
   }
 
   public runResearchPhase(): void {
-    if (!this.game.gameOptions.draftVariant || this.game.isSoloMode()) {
+    if (!this.game.gameOptions.draftVariant || this.game.gameMode === 'solo') {
       this.draftedCards = newStandardDraft(this.game).draw(this);
     }
 
@@ -810,6 +813,19 @@ export class Player implements IPlayer {
 
     if (totalToPay < cardCost) {
       throw new Error('Did not spend enough to pay for card');
+    }
+
+    // The card can have more costs, such as the M€ for the space of its tile.
+    const spent: Units = {
+      ...reserved,
+      megacredits: reserved.megacredits + payment.megacredits,
+      steel: reserved.steel + payment.steel,
+      titanium: reserved.titanium + payment.titanium,
+      plants: reserved.plants + payment.plants,
+      heat: reserved.heat + payment.heat,
+    };
+    if (!selectedCard.canPlayPostRequirements(this, {cost: 0, tr: this.affordOptionsForCard(selectedCard).tr, reserveUnits: spent})) {
+      throw new Error('This payment leaves too few M€ for the other costs of this card');
     }
 
     const deductCardResources = (amt: number | undefined, cardName: CardName) => {
@@ -980,7 +996,7 @@ export class Player implements IPlayer {
     PathfindersExpansion.onCardPlayed(this, card);
 
     // Notify MarsBot corp of human card play (Saturn Systems, Pharmacy Union, Splice, etc.)
-    this.game.automaHooks?.handleHumanCardPlayed(card as IProjectCard);
+    this.game.marsBot?.hooks.handleHumanCardPlayed(card as IProjectCard);
   }
 
   private getPlayCeoOPGAction(): PlayerInput | undefined {
@@ -1269,7 +1285,7 @@ export class Player implements IPlayer {
 
     const pharmacyUnion = this.tableau.get(CardName.PHARMACY_UNION);
     if ((pharmacyUnion?.resourceCount ?? 0) > 0 && this.tags.cardHasTag(card, Tag.SCIENCE)) {
-      trSource.tr = (trSource.tr ?? 0) + 1;
+      trSource = TRSource.add(trSource, {tr: 1});
     }
 
     const cost = this.getCardCost(card);
@@ -1420,13 +1436,18 @@ export class Player implements IPlayer {
   /**
    * Returns `true` if the player can afford to pay `options.cost` mc (possibly replaceable with steel, titanium etc.)
    * and additionally pay the reserveUnits (no replaces here)
+   *
+   * `additionalTR` is counted on top of any TR already in `options`.
    */
-  public canAfford(o: number | CanAffordOptions): boolean {
-    // Short circuit when players have enough MC.
-    if (typeof(o) === 'number' && o <= this.stock.megacredits) {
+  public canAfford(o: number | CanAffordOptions, additionalTR?: TRSource): boolean {
+    // Short circuit when players have enough MC. Additional TR might also cost MC, so it can't.
+    if (typeof(o) === 'number' && additionalTR === undefined && o <= this.stock.megacredits) {
       return true;
     }
     const options: CanAffordOptions = typeof(o) === 'number' ? {cost: o} : {...o};
+    if (additionalTR !== undefined) {
+      options.tr = TRSource.add(options.tr, additionalTR);
+    }
     return this.canAffordInternal(options).canAfford;
   }
 
@@ -1459,7 +1480,7 @@ export class Player implements IPlayer {
       const headStartIsInEffect = this.headStartIsInEffect();
       this.game.inDoubleDown = false;
 
-      if (headStartIsInEffect && game.automaHooks?.handleActionPhaseStart()) {
+      if (headStartIsInEffect && game.marsBot?.hooks.handleActionPhaseStart()) {
         // Head Start's actions come before the preludes finish, but MarsBot's corporation still goes first
         this.takeAction();
         return;
@@ -1501,7 +1522,7 @@ export class Player implements IPlayer {
         } else {
           game.phase = Phase.ACTION;
           // MarsBot's corporation resolves its before-action-phase box once the preludes are done
-          if (game.automaHooks?.handleActionPhaseStart()) {
+          if (game.marsBot?.hooks.handleActionPhaseStart()) {
             this.takeAction();
             return;
           }
@@ -1642,10 +1663,7 @@ export class Player implements IPlayer {
     }
 
     // Turmoil
-    const turmoilInput = TurmoilHandler.partyAction(this);
-    if (turmoilInput !== undefined) {
-      action.options.push(turmoilInput);
-    }
+    action.options.push(...TurmoilHandler.partyActions(this));
 
     // Action cards
     const playableActionCards = this.getPlayableActionCards();
@@ -1725,7 +1743,7 @@ export class Player implements IPlayer {
 
   private allOtherPlayersHavePassed(): boolean {
     const game = this.game;
-    if (game.isSoloMode()) {
+    if (game.gameMode === 'solo') {
       return true;
     }
     const players = game.playersPlusMarsBot;

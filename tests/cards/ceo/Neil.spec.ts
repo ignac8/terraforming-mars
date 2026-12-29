@@ -1,13 +1,13 @@
 import {expect} from 'chai';
 import {IGame} from '../../../src/server/IGame';
 import {testGame} from '../../TestGame';
-import {forceGenerationEnd} from '../../TestingUtils';
+import {fakeCard, runAllActions} from '../../TestingUtils';
 import {TestPlayer} from '../../TestPlayer';
 import {Neil} from '../../../src/server/cards/ceos/Neil';
 import {MoonData} from '../../../src/server/moon/MoonData';
 import {MoonExpansion} from '../../../src/server/moon/MoonExpansion';
-import {LTFPrivileges} from '../../../src/server/cards/moon/LTFPrivileges';
-import {ThoriumRush} from '../../../src/server/cards/moon/ThoriumRush';
+import {Tag} from '../../../src/common/cards/Tag';
+import {assertCanOnlyActOncePerGame} from '@tests/ceos/ceoAssertions';
 
 describe('Neil', () => {
   let card: Neil;
@@ -29,10 +29,12 @@ describe('Neil', () => {
   it('Gains 1 M€ when any player plays a Moon tag', () => {
     player.playedCards.push(card);
 
-    player.playCard(new LTFPrivileges());
+    player.playCard(fakeCard({tags: [Tag.MOON]}));
+    runAllActions(game);
     expect(player.megaCredits).eq(1);
 
-    player2.playCard(new ThoriumRush());
+    player2.playCard(fakeCard({tags: [Tag.MOON]}));
+    runAllActions(game);
     expect(player.megaCredits).eq(2);
   });
 
@@ -55,9 +57,6 @@ describe('Neil', () => {
   });
 
   it('Can only act once per game', () => {
-    card.action(player);
-    forceGenerationEnd(game);
-    expect(card.isDisabled).is.true;
-    expect(card.canAct(player)).is.false;
+    assertCanOnlyActOncePerGame(card, player);
   });
 });

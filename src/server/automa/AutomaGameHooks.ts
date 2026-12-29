@@ -3,19 +3,15 @@ import {Phase} from '@/common/Phase';
 import {Resource} from '@/common/Resource';
 import {TileType} from '@/common/TileType';
 import {PlayerId} from '@/common/Types';
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
 import {ColonyName} from '@/common/colonies/ColonyName';
-import {MarsBotModel} from '@/common/models/MarsBotModel';
 import {copyAndClear, inplaceRemove, toName} from '@/common/utils/utils';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
-import {SerializedAutomaState} from '@/server/SerializedGame';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {MarsBotMilestoneAwardEval} from '@/server/automa/MarsBotMilestoneAwardEval';
 import {MarsBotCorps} from '@/server/automa/corps/MarsBotCorps';
-import {MarsBotDraftResolver} from '@/server/automa/corps/MarsBotDraftResolver';
 import {Space} from '@/server/boards/Space';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {IPreludeCard} from '@/server/cards/prelude/IPreludeCard';
@@ -23,14 +19,11 @@ import {IColony} from '@/server/colonies/IColony';
 import {Source} from '@/server/deferredActions/RemoveResourcesFromCard';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {message} from '@/server/logs/MessageBuilder';
-import {IMilestone} from '@/server/milestones/IMilestone';
-import {inplaceShuffle} from '@/server/utils/shuffle';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
  *
- * `Game` holds them as `automaHooks`, which is undefined in a game without MarsBot. A hook that can
- * decline returns whether it handled the call.
+ * A hook that can decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
   /**
@@ -40,7 +33,7 @@ export class AutomaGameHooks {
    */
   private venusColonyDue: boolean = false;
 
-  constructor(public readonly marsBot: MarsBot) {}
+  constructor(private readonly marsBot: MarsBot) {}
 
   private get game(): IGame {
     return this.marsBot.game;
@@ -66,37 +59,19 @@ export class AutomaGameHooks {
     return true;
   }
 
-  /** Gets the player who starts the action phase. */
-  public getFirstPlayerForActionPhase(): IPlayer {
-    return this.playersInGenerationOrder[0];
-  }
-
-  /** The human and MarsBot, in the turn order of this generation. */
-  public get playersInGenerationOrder(): ReadonlyArray<IPlayer> {
-    const {player, humanPlayer, goesFirst} = this.marsBot;
-    return goesFirst ? [player, humanPlayer] : [humanPlayer, player];
-  }
-
-  /** Gets who goes first once the next research phase has switched the turn order. */
-  public nextFirstPlayer(): IPlayer {
-    return this.marsBot.goesFirst ? this.marsBot.humanPlayer : this.marsBot.player;
-  }
-
   // ---- Phases ----
 
   /**
    * Runs MarsBot's research phase, from generation 2 on.
    *
-   * The human goes first in generation 1, and the first turn then alternates (rulebook A, p.4).
    * With the draft variant MarsBot builds its action deck from the cards it drafted.
    */
   public handleResearchPhase(): void {
-    this.marsBot.goesFirst = !this.marsBot.goesFirst;
     this.marsBot.corp?.roundStart?.(this.marsBot);
     if (this.game.gameOptions.draftVariant) {
-      this.buildResearchFromDraft();
+      this.buildResearchDeckFromDraft();
     } else {
-      this.marsBot.actionDeck.buildResearch();
+      this.marsBot.actionDeck.buildResearchDeck();
       this.handleFloaterExtraCard();
     }
   }
@@ -111,7 +86,7 @@ export class AutomaGameHooks {
     const priority = this.marsBot.corp?.draftPriority;
     const picked = priority === undefined ?
       draftHand[this.game.rng.nextInt(draftHand.length)] :
-      this.draftResolver().pickCard(draftHand, priority);
+      this.marsBot.draftResolver.pickCard(draftHand, priority);
     inplaceRemove(draftHand, picked);
     draftedCards.push(picked);
     this.logResearchDraftPicks([picked]);
@@ -130,39 +105,36 @@ export class AutomaGameHooks {
   /**
    * Builds MarsBot's action deck from the cards it drafted in the research phase.
    *
-   * It discards 1 of its 4 (rulebook A, p.4), which a corp's draft priority chooses. It keeps all 4 on
-   * Brutal, or when it can spend 5 floaters (rulebook C, p.2). On Brutal the floaters buy a 5th card instead.
+   * It discards 1 of its 4 at random (rulebook A, p.4), or the one its corp's draft priority chooses. It keeps
+   * all 4 on Brutal, or when it can spend 5 floaters (rulebook C, p.2). On Brutal the floaters buy a 5th card instead.
    */
-  private buildResearchFromDraft(): void {
-    let kept = copyAndClear(this.marsBot.player.draftedCards);
-    const priority = this.marsBot.corp?.draftPriority;
-    const isBrutal = this.marsBot.difficulty === 'brutal';
+  private buildResearchDeckFromDraft(): void {
+    const {actionDeck, corp, player} = this.marsBot;
+    const drafted = copyAndClear(player.draftedCards);
+    const isBrutal = this.marsBot.difficulty === Difficulty.BRUTAL;
     const canSpend = this.canSpendFloatersForExtraCard();
     if (canSpend && !isBrutal) {
-      this.marsBot.spendFloaters(5);
-      this.game.log('MarsBot spends 5 floaters to keep 4th drafted card');
-      this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
+      this.spendFloatersForCard('MarsBot spends 5 floaters to keep 4th drafted card');
     }
-    const keepsAll = isBrutal || canSpend;
-    if (priority !== undefined && !keepsAll) {
-      const result = this.draftResolver().discardAfterDraft(kept, priority);
-      kept = result.kept;
-      for (const card of result.discarded) {
-        this.game.projectDeck.discard(card);
-        this.game.log('MarsBot discards ${0} after the draft', (b) => b.card(card));
-      }
+    if (isBrutal || canSpend) {
+      actionDeck.buildResearchDeckFromDraft(drafted);
+    } else {
+      const {kept, discarded} = this.marsBot.draftResolver.discardAfterDraft(drafted, corp?.draftPriority);
+      this.maybeDiscardAfterDraft(discarded);
+      actionDeck.buildResearchDeckFromDraft(kept);
     }
-    this.marsBot.actionDeck.buildResearchFromDraft(kept, keepsAll || priority !== undefined);
     if (canSpend && isBrutal) {
-      this.marsBot.spendFloaters(5);
       this.marsBot.drawProjectCardsToActionDeck(1);
-      this.game.log('MarsBot (Brutal) spends 5 floaters for a 5th card');
-      this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
+      this.spendFloatersForCard('MarsBot (Brutal) spends 5 floaters for a 5th card');
     }
   }
 
-  private draftResolver(): MarsBotDraftResolver {
-    return new MarsBotDraftResolver(this.marsBot.marsBotBoard, (items) => inplaceShuffle(items, this.game.rng));
+  /** Discards the drafted cards MarsBot doesn't keep, if there are any. */
+  private maybeDiscardAfterDraft(cards: ReadonlyArray<IProjectCard>): void {
+    if (cards.length > 0) {
+      this.game.projectDeck.discard(...cards);
+      this.game.log('MarsBot discards ${0} after the draft', (b) => b.cards(cards));
+    }
   }
 
   /** True when the game is due a research draft that nobody has taken a card in. */
@@ -177,19 +149,12 @@ export class AutomaGameHooks {
    * Whether MarsBot can spend floaters for an extra card.
    *
    * It needs 5 floaters, and Hoverlord unavailable: not in the game, or no longer claimable (rulebook C, p.2).
-   * With Colonies and without Venus Next the floaters are in its Titan storage, and Hoverlord counts as unavailable
-   * (rulebook C, p.4).
+   * Without Venus Next Hoverlord is never in the game (rulebook C, p.4).
    */
   private canSpendFloatersForExtraCard(): boolean {
-    const {expansions} = this.game.gameOptions;
-    if (expansions.colonies && !expansions.venus) {
-      return this.marsBot.shippingBoard.get(ColonyName.TITAN) >= 5;
-    }
-    if (!expansions.venus || this.marsBot.floaters < 5) {
-      return false;
-    }
     const hoverlord = this.game.milestones.find((milestone) => milestone.name === 'Hoverlord');
-    return hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord);
+    return this.marsBot.storedFloaters >= 5 &&
+      (hoverlord === undefined || this.game.allMilestonesClaimed() || this.game.milestoneClaimed(hoverlord));
   }
 
   /** Spends 5 floaters for 1 extra card from the project deck, when MarsBot can. */
@@ -197,13 +162,16 @@ export class AutomaGameHooks {
     if (!this.canSpendFloatersForExtraCard()) {
       return;
     }
-    this.marsBot.spendFloaters(5);
     this.marsBot.drawProjectCardsToActionDeck(1);
-    if (this.game.gameOptions.expansions.venus) {
-      this.game.log('MarsBot spends 5 floaters for an extra card');
-    } else {
-      this.game.log('MarsBot spends 5 Titan floaters for an extra card');
-    }
+    this.spendFloatersForCard(this.game.gameOptions.expansions.venus ?
+      'MarsBot spends 5 floaters for an extra card' :
+      'MarsBot spends 5 Titan floaters for an extra card');
+  }
+
+  /** Spends the 5 floaters an extra card costs, logs `message` and tells MarsBot's corporation. */
+  private spendFloatersForCard(message: string): void {
+    this.marsBot.spendFloaters(5);
+    this.game.log(message);
     this.marsBot.corp?.onFloatersSpentForExtraCard?.(this.marsBot);
   }
 
@@ -214,7 +182,7 @@ export class AutomaGameHooks {
    * initial draft. It is never one the player was dealt, so it can't turn out to be the player's.
    */
   public revealCorporation(): void {
-    if (!this.game.gameOptions.automaCorpOption) {
+    if (!this.game.gameOptions.automa.corporation) {
       return;
     }
     const dealt = this.marsBot.humanPlayer.dealtCorporationCards.map(toName);
@@ -230,9 +198,12 @@ export class AutomaGameHooks {
     this.game.log('MarsBot drafts ${0}', (b) => b.card(picked));
   }
 
-  /** Builds MarsBot's first action deck from the project cards it drafted. */
+  /** Builds MarsBot's first action deck from the best project cards it drafted, and discards the rest. */
   public finishInitialDraft(): void {
-    this.marsBot.actionDeck.buildInitial(this.rankForInitialDraft(copyAndClear(this.marsBot.player.draftedCards)));
+    const {actionDeck, player} = this.marsBot;
+    const ranked = this.rankForInitialDraft(copyAndClear(player.draftedCards));
+    this.maybeDiscardAfterDraft(ranked.slice(actionDeck.numInitialProjectCards));
+    actionDeck.buildInitialDeckFromDraft(ranked.slice(0, actionDeck.numInitialProjectCards));
   }
 
   /** Discards the preludes MarsBot drafted: it plays none, and gets extra project cards instead. */
@@ -241,21 +212,17 @@ export class AutomaGameHooks {
   }
 
   private rankForInitialDraft(cards: ReadonlyArray<IProjectCard>): Array<IProjectCard> {
-    return this.draftResolver().rankForInitialDraft(cards, this.marsBot.revealedCorp?.draftPriority);
+    return this.marsBot.draftResolver.rankForInitialDraft(cards, this.marsBot.revealedCorp?.draftPriority);
   }
 
   /**
-   * Places MarsBot's final greeneries when `player` is MarsBot. Returns false when it is the human.
+   * Places MarsBot's final greeneries.
    *
    * What they give the human, as with Philares, is resolved before the next player is asked.
    */
-  public handleFinalGreenery(player: IPlayer): boolean {
-    if (!player.isMarsBot) {
-      return false;
-    }
+  public handleFinalGreenery(): void {
     this.marsBot.placeFinalGreeneries();
-    this.game.drainQueue(() => this.game.playerIsDoneWithGame(player));
-    return true;
+    this.game.drainQueue(() => this.game.playerIsDoneWithGame(this.marsBot.player));
   }
 
   /**
@@ -288,7 +255,7 @@ export class AutomaGameHooks {
   /** Chooses and sets up MarsBot's corporation, if the game has corporations for it. */
   private handlePostCorporationSetup(): void {
     const humanCorp = this.marsBot.humanPlayer.pickedCorporationCard;
-    if (!this.game.gameOptions.automaCorpOption || humanCorp === undefined) {
+    if (!this.game.gameOptions.automa.corporation || humanCorp === undefined) {
       return;
     }
     const corp = this.marsBot.revealedCorp ?? MarsBotCorps.choose(humanCorp.name, this.game.gameOptions.expansions, this.game.rng);
@@ -367,19 +334,15 @@ export class AutomaGameHooks {
    */
   public handleTilePlaced(player: IPlayer, tileType: TileType, space: Space): void {
     if (player.isMarsBot) {
-      this.marsBot.turnResolver.tilePlacer.resolveSpecialHex(space);
+      this.marsBot.tilePlacer.resolveSpecialHex(space);
     }
     this.marsBot.corp?.onTilePlaced?.(this.marsBot, player.isMarsBot, tileType, space);
   }
 
-  /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. Returns true if handled. */
-  public handleTemperatureHeatBonus(player: IPlayer): boolean {
-    if (!player.isMarsBot) {
-      return false;
-    }
+  /** Pays MarsBot 2 M€ instead of the heat production of the temperature bonus. */
+  public handleTemperatureHeatBonus(): void {
     this.marsBot.gainMc(2);
     this.game.log('MarsBot gains 2:r:mc: (temperature heat bonus)');
-    return true;
   }
 
   /**
@@ -395,44 +358,25 @@ export class AutomaGameHooks {
     return true;
   }
 
-  /**
-   * Places the ocean of the temperature bonus for MarsBot, which can't be asked for a space.
-   *
-   * With no ocean left it takes a Failed Action (rulebook A, p.6). Returns true if handled.
-   */
-  public handleTemperatureOceanBonus(player: IPlayer): boolean {
-    if (!player.isMarsBot) {
-      return false;
-    }
-    this.marsBot.placeOcean();
-    return true;
-  }
-
-  /** Takes a Failed Action when MarsBot earns a terraforming bonus that has nothing left to raise (rulebook A, p.6). */
-  public handleUnresolvableTerraformingBonus(player: IPlayer): void {
-    if (player.isMarsBot) {
-      this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
-      this.marsBot.turnResolver.failedAction();
-    }
+  /** Takes a Failed Action when MarsBot's oxygen bonus has no temperature left to raise (rulebook A, p.6). */
+  public handleUnresolvableTerraformingBonus(): void {
+    this.game.log('MarsBot cannot resolve the terraforming bonus, Failed Action');
+    this.marsBot.turnResolver.failedAction();
   }
 
   /**
    * Pays MarsBot 2 M€ instead of the card on the Venus track, and on Amazonis Planitia's oxygen track
    * (BGG 3358342, 3424237, 3733436).
    *
-   * Government Intervention pays no M€ from bonuses. Returns false when `player` is the human.
+   * Government Intervention pays no M€ from bonuses.
    */
-  public handleVenusCardBonus(player: IPlayer): boolean {
-    if (!player.isMarsBot) {
-      return false;
-    }
+  public handleVenusCardBonus(): void {
     if (this.marsBot.bonusMcBlocked) {
       this.game.log('MarsBot gains no M€ for the card bonus (Government Intervention)');
     } else {
       this.marsBot.gainMc(2);
       this.game.log('MarsBot gains 2 M€ (card bonus)');
     }
-    return true;
   }
 
   /**
@@ -521,8 +465,7 @@ export class AutomaGameHooks {
    * Amazonis Planitia adds two. A game without a generation limit goes on after it.
    */
   public lastSoloGeneration(): number {
-    const {expansions, boardName} = this.game.gameOptions;
-    return getAutomaMaxGeneration(expansions.prelude, boardName);
+    return this.marsBot.maxGeneration;
   }
 
   /** True once Mars is terraformed or the generation limit is reached. */
@@ -532,19 +475,7 @@ export class AutomaGameHooks {
 
   /** Records MarsBot's VP at the end of a generation, for the end-game chart. */
   public updateVPForGeneration(): void {
-    this.marsBot.vpByGeneration.push(this.marsBot.getVictoryPoints().total);
-  }
-
-  // ---- Milestones and awards ----
-
-  /** Gets MarsBot's score for `milestone`. */
-  public getMarsBotMilestoneScore(milestone: IMilestone): number {
-    return milestone.getScore(this.marsBot.player);
-  }
-
-  /** Checks whether MarsBot can claim `milestone`. */
-  public canMarsBotClaimMilestone(milestone: IMilestone): boolean {
-    return new MarsBotMilestoneAwardEval(this.marsBot).canClaimMilestone(milestone);
+    this.marsBot.player.victoryPointsByGeneration.push(this.marsBot.getVictoryPoints().total);
   }
 
   // ---- Cards ----
@@ -590,24 +521,6 @@ export class AutomaGameHooks {
   public adjustGalileanWaystation(player: IPlayer): void {
     const position = this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN);
     const excess = Math.ceil(position / 2);
-    if (excess > 0) {
-      player.production.add(Resource.MEGACREDITS, -excess, {log: true});
-    }
-  }
-
-  // ---- Client model ----
-
-  public toModel(): MarsBotModel {
-    return this.marsBot.toModel();
-  }
-
-  // ---- Save and restore ----
-
-  public serialize(): SerializedAutomaState {
-    return this.marsBot.serialize();
-  }
-
-  public restoreState(state: SerializedAutomaState): void {
-    this.marsBot.restoreState(state);
+    player.production.add(Resource.MEGACREDITS, -excess, {log: true});
   }
 }

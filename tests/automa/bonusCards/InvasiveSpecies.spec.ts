@@ -105,7 +105,7 @@ describe('InvasiveSpecies', () => {
 
     const b02 = MarsBotBonusCards.create(BonusCardName.INVASIVE_SPECIES);
 
-    marsBot.actionDeck.playBonusCard(b02);
+    marsBot.actionDeck.playCard(b02);
     expect(marsBot.megacredits).to.eq(5);
   });
 
@@ -117,7 +117,7 @@ describe('InvasiveSpecies', () => {
     birds.resourceCount = 1; // 1 VP
     human.playedCards.push(pets, birds);
 
-    marsBot.actionDeck.playBonusCard(invasiveSpecies());
+    marsBot.actionDeck.playCard(invasiveSpecies());
 
     expect(pets.resourceCount).to.eq(6);
     expect(birds.resourceCount).to.eq(0);
@@ -132,7 +132,7 @@ describe('InvasiveSpecies', () => {
     birds.resourceCount = 1; // 1 VP per animal
     human.playedCards.push(ants, birds);
 
-    marsBot.actionDeck.playBonusCard(invasiveSpecies());
+    marsBot.actionDeck.playCard(invasiveSpecies());
 
     expect(birds.resourceCount).to.eq(0);
     expect(ants.resourceCount).to.eq(4);
@@ -146,7 +146,7 @@ describe('InvasiveSpecies', () => {
     tardigrades.resourceCount = 3; // 0 VP now, 1/4 VP per microbe
     human.playedCards.push(bacteria, tardigrades);
 
-    marsBot.actionDeck.playBonusCard(invasiveSpecies());
+    marsBot.actionDeck.playCard(invasiveSpecies());
 
     expect(tardigrades.resourceCount).to.eq(2);
     expect(bacteria.resourceCount).to.eq(3);
@@ -161,17 +161,17 @@ describe('InvasiveSpecies', () => {
     human.playedCards.push(birds, fish);
     game.projectDeck.drawPile.push(new Mine()); // Cost 4 counts to the 2nd of 2
 
-    marsBot.actionDeck.playBonusCard(invasiveSpecies());
+    marsBot.actionDeck.playCard(invasiveSpecies());
 
     expect(birds.resourceCount).to.eq(1);
     expect(fish.resourceCount).to.eq(0);
   });
 
   it('with Venus Next gains 2 M€ and 1 floater instead of 5 M€', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
 
-    marsBot.actionDeck.playBonusCard(invasiveSpecies());
+    marsBot.actionDeck.playCard(invasiveSpecies());
 
     expect(marsBot.megacredits).to.eq(2);
     expect(marsBot.floaters).to.eq(1);
@@ -179,12 +179,12 @@ describe('InvasiveSpecies', () => {
 
   it('with Colonies and no Venus Next puts the floater in Titan storage', () => {
     const [game] = testGame(1, {
-      automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS,
+      automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS,
       customColoniesList: [ColonyName.TITAN, ColonyName.CERES, ColonyName.LUNA, ColonyName.IO, ColonyName.GANYMEDE],
     });
-    const marsBot = game.automaHooks!.marsBot;
+    const marsBot = game.marsBot!;
 
-    marsBot.actionDeck.playBonusCard(invasiveSpecies());
+    marsBot.actionDeck.playCard(invasiveSpecies());
 
     expect(marsBot.megacredits).to.eq(2);
     expect(marsBot.shippingBoard.storage.get(ColonyName.TITAN)).to.eq(1);
@@ -193,12 +193,12 @@ describe('InvasiveSpecies', () => {
   // Nick, BGG 3341542: without Venus Next and Titan the floater is ignored; the card's 2 M€ stays
   it('with Colonies, no Venus Next and no Titan gains 2 M€ and ignores the floater', () => {
     const [game] = testGame(1, {
-      automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS,
+      automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS,
       customColoniesList: [ColonyName.CALLISTO, ColonyName.CERES, ColonyName.LUNA, ColonyName.IO, ColonyName.GANYMEDE],
     });
-    const marsBot = game.automaHooks!.marsBot;
+    const marsBot = game.marsBot!;
 
-    marsBot.actionDeck.playBonusCard(invasiveSpecies());
+    marsBot.actionDeck.playCard(invasiveSpecies());
 
     expect(marsBot.megacredits).to.eq(2);
     const titanStorage = marsBot.shippingBoard.storage.get(ColonyName.TITAN) ?? 0;

@@ -11,8 +11,8 @@ import {testGame} from '../../TestGame';
 import {recordingMarsBot} from '../corps/RecordingMarsBot';
 
 function turmoilGame() {
-  const [game] = testGame(1, {automa: true, expansions: {turmoil: true}, boardName: BoardName.THARSIS});
-  const marsBot = game.automaHooks!.marsBot;
+  const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}, boardName: BoardName.THARSIS});
+  const marsBot = game.marsBot!;
   return {game, marsBot, turmoil: game.turmoil!};
 }
 const botDelegates = (turmoil: Turmoil, marsBot: MarsBot) =>
@@ -25,7 +25,7 @@ describe('GrayEminence', () => {
     {reserve: 0, expected: {placed: 0, calls: ['gainMc(2)', 'gainMc(2)']}},
   ] as const) {
     it('places 2 delegates, gaining 2 M€ for each it cannot place: ' + JSON.stringify(run), () => {
-      const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+      const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
       const botPlayer = game.marsBotPlayer!;
       const {marsBot, calls} = recordingMarsBot({game, player: botPlayer, humanPlayer: human});
       const turmoil = Turmoil.getTurmoil(game);
@@ -40,7 +40,7 @@ describe('GrayEminence', () => {
   }
 
   it('sends each delegate to a party with the fewest MarsBot delegates', () => {
-    const [game, human] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game, human] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     const {marsBot} = recordingMarsBot({game, player: botPlayer, humanPlayer: human});
     const turmoil = Turmoil.getTurmoil(game);
@@ -58,7 +58,7 @@ describe('GrayEminence', () => {
     const {marsBot, turmoil} = turmoilGame();
     const before = botDelegates(turmoil, marsBot);
     expect(Math.max(...before)).to.eq(0);
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GRAY_EMINENCE));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GRAY_EMINENCE));
     const after = botDelegates(turmoil, marsBot);
     const total = after.reduce((a, b) => a + b, 0);
     expect(total).to.eq(2);
@@ -70,7 +70,7 @@ describe('GrayEminence', () => {
     game.projectDeck.drawPile.push(new Mine(), new Capital()); // Capital (26) first, then Mine (4)
     const discarded = game.projectDeck.discardPile.length;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GRAY_EMINENCE));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GRAY_EMINENCE));
 
     // 26 counts to the 2nd of 6 tied parties; 4 counts to the 4th of the 5 left
     expect(botDelegates(turmoil, marsBot)).deep.eq([0, 1, 0, 0, 1, 0]);
@@ -80,7 +80,7 @@ describe('GrayEminence', () => {
   it('gains 2 M€ for each delegate it cannot place', () => {
     const {marsBot, turmoil} = turmoilGame();
     turmoil.delegateReserve.remove(marsBot.player, turmoil.delegateReserve.get(marsBot.player) - 1);
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GRAY_EMINENCE));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GRAY_EMINENCE));
     const total = botDelegates(turmoil, marsBot).reduce((a, b) => a + b, 0);
     expect(total).to.eq(1);
     expect(marsBot.megacredits).to.eq(2);

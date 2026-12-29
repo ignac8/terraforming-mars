@@ -21,7 +21,7 @@
       :turmoil="game.turmoil"
       :moonData="game.moon"
       :gameOptions="game.gameOptions"
-      :playerNumber="spectator.players.length"
+      :gameMode="game.mode"
       :lastSoloGeneration="game.lastSoloGeneration"
       :deckSize="game.deckSize"
       :discardPileSize="game.discardPileSize"
@@ -45,7 +45,7 @@
       <a name="colonies" class="player-home-anchor"></a>
       <DynamicTitle title="Colonies" :color="spectator.color" />
       <div class="colonies-fleets-cont">
-        <div class="colonies-player-fleets" v-for="player in spectator.players" :key="player.color">
+        <div class="colonies-player-fleets" v-for="player in humanPlayers" :key="player.color">
           <div :class="'colonies-fleet colonies-fleet-'+ player.color" v-for="idx in range(Math.max(0, player.fleetSize - player.tradesThisGeneration))" :key="idx"></div>
         </div>
       </div>
@@ -86,6 +86,7 @@ import KeyboardShortcuts from '@/client/components/KeyboardShortcuts.vue';
 import {range} from '@/common/utils/utils';
 import {HomeMixin} from '@/client/mixins/HomeMixin';
 import {setDocumentTitle} from '@/client/utils/documentTitle';
+import {humanPlayers} from '@/client/utils/modelUtils';
 
 export default defineComponent({
   name: 'SpectatorHome',
@@ -109,6 +110,9 @@ export default defineComponent({
   computed: {
     game(): GameModel {
       return this.spectator.game;
+    },
+    humanPlayers(): Array<PublicPlayerModel> {
+      return humanPlayers(this.spectator.players);
     },
     /** The top bar follows whoever is taking their turn. */
     activePlayer(): PublicPlayerModel | undefined {

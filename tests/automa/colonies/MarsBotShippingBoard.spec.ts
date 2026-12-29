@@ -5,7 +5,6 @@ import {ColonyName} from '@/common/colonies/ColonyName';
 import {MarsBotShippingBoard} from '@/server/automa/colonies/MarsBotShippingBoard';
 import {testGame} from '../../TestGame';
 import {fakeMarsBot} from '../FakeMarsBot';
-import {AutomaGameHooks} from '../../../src/server/automa/AutomaGameHooks';
 import {MarsBot} from '../../../src/server/automa/MarsBot';
 import {COLONY_STORAGE_TAG} from '../../../src/server/automa/colonies/MarsBotShippingBoard';
 import {BoardName} from '../../../src/common/boards/BoardName';
@@ -18,7 +17,7 @@ function shippingBoard() {
 }
 
 function getMarsBot(game: ReturnType<typeof testGame>[0]): MarsBot {
-  return (game.automaHooks as AutomaGameHooks).marsBot;
+  return game.marsBot!;
 }
 
 describe('MarsBotShippingBoard', () => {
@@ -91,7 +90,7 @@ describe('MarsBotShippingBoard', () => {
     let marsBot: MarsBot;
 
     beforeEach(() => {
-      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+      const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       marsBot = getMarsBot(game);
     });
 
@@ -124,7 +123,7 @@ describe('MarsBotShippingBoard', () => {
     let marsBot: MarsBot;
 
     beforeEach(() => {
-      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+      const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       marsBot = getMarsBot(game);
     });
 
@@ -177,7 +176,7 @@ describe('MarsBotShippingBoard', () => {
 
   describe('serialization', () => {
     it('round-trips shipping board storage', () => {
-      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+      const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       marsBot.shippingBoard.add(ColonyName.CERES, 3);
       marsBot.shippingBoard.add(ColonyName.LUNA, 2);
@@ -194,7 +193,7 @@ describe('MarsBotShippingBoard', () => {
     });
 
     it('does not serialize shippingBoard when empty', () => {
-      const [game] = testGame(1, {automa: true, expansions: {colonies: true}, boardName: BoardName.THARSIS});
+      const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}, boardName: BoardName.THARSIS});
       const marsBot = getMarsBot(game);
       const state = marsBot.serialize();
       expect(state.shippingBoard).to.be.undefined;

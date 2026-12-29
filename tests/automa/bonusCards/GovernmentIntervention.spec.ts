@@ -10,8 +10,8 @@ import {recordingMarsBot} from '../corps/RecordingMarsBot';
 import {bonusCardsInBonusDeck} from './BonusCardGame';
 
 function venusGame() {
-  const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-  const marsBot = game.automaHooks!.marsBot;
+  const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+  const marsBot = game.marsBot!;
   setVenusScaleLevel(game, 6);
   return {game, marsBot, hand: marsBot.player.cardsInHand.length, deck: game.projectDeck.drawPile.length};
 }
@@ -46,8 +46,8 @@ describe('GovernmentIntervention', () => {
   }
 
   it('gives MarsBot neither TR nor M€, even from a temperature bonus', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     game.generation = 2;
     setOxygenLevel(game, 14);
     maxOutOceans(game.players[0]);
@@ -55,7 +55,7 @@ describe('GovernmentIntervention', () => {
     const tr = marsBot.player.terraformRating;
     const mc = marsBot.megacredits;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(game.getTemperature()).to.eq(-24);
     expect(marsBot.player.terraformRating).to.eq(tr);
@@ -63,29 +63,29 @@ describe('GovernmentIntervention', () => {
   });
 
   it('raises Venus instead when every Martian parameter is complete on an even generation', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     game.generation = 2;
     setOxygenLevel(game, 14);
     maxOutOceans(game.players[0]);
     setTemperature(game, 8);
     const venus = game.getVenusScaleLevel();
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(game.getVenusScaleLevel()).to.eq(venus + 2);
   });
 
   it('advances the parameter with the most steps remaining, not the lowest fraction done', () => {
-    const [game] = testGame(1, {automa: true, expansions: {venus: true}, boardName: BoardName.THARSIS});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {venus: true}, boardName: BoardName.THARSIS});
+    const marsBot = game.marsBot!;
     game.generation = 2;
     // Oxygen 7 is 50% done with 7 steps left, temperature -10 is 52% done with 9 steps left
     setOxygenLevel(game, 7);
     maxOutOceans(game.players[0]);
     setTemperature(game, -10);
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(game.getTemperature()).to.eq(-8);
     expect(game.getOxygenLevel()).to.eq(7);
@@ -95,7 +95,7 @@ describe('GovernmentIntervention', () => {
     const {game, marsBot, hand} = venusGame();
     game.generation = 3;
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(game.getVenusScaleLevel()).to.eq(8);
     expect(marsBot.megacredits).to.eq(0);
@@ -107,7 +107,7 @@ describe('GovernmentIntervention', () => {
     game.generation = 4; // even
     const trBefore = marsBot.player.terraformRating;
     const card = MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     // TR should not have changed (reversed by withoutTRGain)
     expect(marsBot.player.terraformRating).to.eq(trBefore);
   });
@@ -118,7 +118,7 @@ describe('GovernmentIntervention', () => {
     const venusBefore = game.getVenusScaleLevel();
     const trBefore = marsBot.player.terraformRating;
     const card = MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     expect(game.getVenusScaleLevel()).to.eq(venusBefore + 2);
     expect(marsBot.player.terraformRating).to.eq(trBefore);
   });
@@ -129,7 +129,7 @@ describe('GovernmentIntervention', () => {
     setVenusScaleLevel(game, 30);
     const venusBefore = game.getVenusScaleLevel();
     const card = MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION);
-    marsBot.actionDeck.playBonusCard(card);
+    marsBot.actionDeck.playCard(card);
     // Venus should not change (already maxed, used Martian branch instead)
     expect(game.getVenusScaleLevel()).to.eq(venusBefore);
   });
@@ -137,7 +137,7 @@ describe('GovernmentIntervention', () => {
   it('stays out of the bonus deck after it resolves', () => {
     const {marsBot} = createAutomaGame({expansions: {venus: true}});
 
-    marsBot.actionDeck.playBonusCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
+    marsBot.actionDeck.playCard(MarsBotBonusCards.create(BonusCardName.GOVERNMENT_INTERVENTION));
 
     expect(bonusCardsInBonusDeck(marsBot)).does.not.include(BonusCardName.GOVERNMENT_INTERVENTION);
   });
