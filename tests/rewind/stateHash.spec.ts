@@ -2,6 +2,7 @@ import {expect} from 'chai';
 import {testGame} from '../TestingUtils';
 import {sameState, stateHash} from '../../src/server/rewind/stateHash';
 import {SerializedGame} from '../../src/server/SerializedGame';
+import {Difficulty} from '../../src/common/automa/AutomaTypes';
 
 describe('stateHash', () => {
   it('ignores clocks, save ids, log timestamps and seat passwords', () => {
@@ -33,6 +34,13 @@ describe('stateHash', () => {
 
     const recorded = {players: [{autoPass: false}], gameOptions: {}, gameLog: []} as unknown as SerializedGame;
     expect(stateHash(recorded)).eq('863ea5c54034582c21864d040313adb0c0f224560e24a0a2bf02af732e3d3c64');
+  });
+
+  it('counts a game without MarsBot like recordings from when the automa option was a boolean', () => {
+    const recorded = {players: [{autoPass: false}], gameOptions: {automa: false}, gameLog: []} as unknown as SerializedGame;
+    const now = {...recorded, gameOptions: {automa: {enabled: false, difficulty: Difficulty.NORMAL}}} as unknown as SerializedGame;
+    expect(sameState(now, recorded)).is.true;
+    expect(stateHash(now)).eq('9f7f004886f493890358181c351c7a429be3b4445171cc13654ce0e784a3227a');
   });
 
   it('ignores the table state', () => {
