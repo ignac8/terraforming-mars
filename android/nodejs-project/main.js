@@ -40,6 +40,11 @@ polyfill(Array.prototype, 'with', function(index, value) {
   return copy;
 });
 
+// Node 18 has Web Crypto only as a module's export, not as a global.
+if (globalThis.crypto === undefined) {
+  globalThis.crypto = require('crypto').webcrypto;
+}
+
 function argument(name, fallback) {
   const i = process.argv.indexOf(name);
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : fallback;
@@ -58,6 +63,8 @@ process.env.LOCAL_FS_DB = '1';
 // A fixed id so the app can open the admin panel (games overview, stats) at
 // /admin?serverId=offline. The server only listens on this phone's loopback.
 process.env.SERVER_ID = 'offline';
+// A game is hundreds of saves, which gzipped take a tenth of the room.
+process.env.GZIP_SAVES = '1';
 
 // Keep a copy of the server's output on disk, next to the database, so the
 // app can share it for troubleshooting without adb. Rotates at 2 MB; the app

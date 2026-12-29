@@ -13,7 +13,6 @@ import androidx.core.content.FileProvider;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -110,7 +109,7 @@ final class Diagnostics {
 
   private static void putFile(ZipOutputStream zip, String name, File file) throws IOException {
     zip.putNextEntry(new ZipEntry(name));
-    try (InputStream in = new FileInputStream(file)) {
+    try (InputStream in = SavedGames.open(file)) {
       byte[] buffer = new byte[64 * 1024];
       int read;
       while ((read = in.read(buffer)) != -1) {

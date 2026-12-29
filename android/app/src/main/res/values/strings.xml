@@ -2,9 +2,15 @@
 <resources>
     <string name="app_name">Terraforming Mars</string>
     <string name="server_starting">Starting the game server…</string>
-    <string name="menu_button">Menu: main menu, saved games, admin panel, diagnostics</string>
+    <string name="menu_button">Menu: main menu, saved games, delete a saved game, admin panel, diagnostics</string>
     <string name="menu_main">Main menu</string>
     <string name="menu_saved_games">Saved games</string>
+    <string name="menu_delete_game">Delete a saved game</string>
+    <string name="delete_game_title">Delete this game?</string>
+    <string name="delete">Delete</string>
+    <string name="no_saved_games">No saved games</string>
+    <string name="saved_game">%1$s, generation %2$d</string>
+    <string name="saved_game_finished">%1$s, finished in generation %2$d</string>
     <string name="menu_admin">Admin panel</string>
     <string name="share_diagnostics">Share diagnostics (logs and saved games)</string>
     <string name="diagnostics_failed">Could not build the diagnostics bundle: %1$s</string>
