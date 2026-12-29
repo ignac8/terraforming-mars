@@ -688,6 +688,17 @@ describe('ReplayScreen', () => {
       expect(window.location.href).to.equal(`player?id=${playerId}`);
     });
 
+    it('goes back to the game page with the password of the seat', async () => {
+      vi.stubGlobal('location', {href: 'http://localhost/replay', search: '?id=p-player-id&password=0123456789ab'});
+      const wrapper = mountRewindable();
+      await flushPromises();
+      wrapper.findComponent(ReplayPanel).vm.$emit('select', 1);
+      await flushPromises();
+      wrapper.findComponent(RewindControls).vm.$emit('rewind', 'same');
+      await flushPromises();
+      expect(window.location.href).to.equal(`player?id=${playerId}&password=0123456789ab`);
+    });
+
     it('shows the message of a refused rewind in the panel, under the rewind controls, and changes nothing', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       rewindAnswer = () => Promise.resolve({ok: false, status: 400, text: () => Promise.resolve('That moment cannot be rewound, nothing was changed')});
@@ -1186,6 +1197,7 @@ describe('ReplayScreen', () => {
           [{undoOption: false, judgeUndo: true}, 'multiplayer', false],
           [{undoOption: true}, 'solo', false],
           [{undoOption: true}, 'automa', false],
+          [{undoOption: true, bots: 1}, 'multiplayer', false],
         ] as const) {
           const wrapper = mountVote(false, voteView(gameOptions, mode));
           expect(wrapper.findComponent(RewindVoteBanner).exists(), JSON.stringify([gameOptions, mode])).equals(shown);

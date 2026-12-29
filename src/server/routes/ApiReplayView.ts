@@ -6,7 +6,7 @@ import {Response} from '../Response';
 import {RouteError} from './RouteError';
 import {isFinished, loadReplayState} from '../replay/ReplayService';
 import {buildReplayView, UNKNOWN_COLOR} from '../replay/replayView';
-import {canBrowseHistory, canVoteRewind, checkMayShowUndone, judgeCanRewind} from '../rewind/access';
+import {canBrowseHistory, checkMayShowUndone, judgeCanRewind} from '../rewind/access';
 import {InputError} from '../inputs/InputError';
 import {incognitoMask, maskModel, unmaskColor} from '../incognito/IncognitoMask';
 import {PLAYER_COLORS} from '../../common/Color';
@@ -67,9 +67,9 @@ export class ApiReplayView extends Handler {
         this.checkJudgePassword(game, ctx);
       }
     } else if (isPlayerId(id)) {
-      // A player's view carries their private cards, so a player needs the seat password. A vote
-      // player's claimed seat is checked without the solo and finished-game exemptions, and never claimed.
-      if (running && canVoteRewind(game, id)) {
+      // A player's view carries their private cards, so a player needs the seat password. At a table
+      // the claimed seat is checked without the solo and finished-game exemptions, and never claimed.
+      if (running && game.players.length > 1) {
         this.checkClaimedSeat(game.getPlayerById(id), ctx);
       } else {
         this.checkPlayerPassword(game.getPlayerById(id), ctx);

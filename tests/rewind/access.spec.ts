@@ -26,4 +26,19 @@ describe('who may rewind a tournament game with Player undo', () => {
 
     expect(canVoteRewind(game, player.id)).is.true;
   });
+
+  it('lets the only person among bots rewind without a vote, and no bot', () => {
+    const [game, person, bot, other] = testGame(3, {expansions: {tournament: true}, undoOption: true});
+    bot.isBot = true;
+
+    expect(canRewind(game, person.id)).is.false;
+    expect(canVoteRewind(game, person.id)).is.true;
+    expect(canVoteRewind(game, bot.id)).is.false;
+
+    other.isBot = true;
+
+    expect(canRewind(game, person.id)).is.true;
+    expect(canVoteRewind(game, person.id)).is.false;
+    expect(canRewind(game, bot.id)).is.false;
+  });
 });

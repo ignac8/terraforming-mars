@@ -115,6 +115,7 @@ describe('GameEnd', () => {
         ['Judge undo only', mountEnd({undoOption: false, judgeUndo: true}), false],
         ['solo', mountEnd({undoOption: true}, 'solo'), false],
         ['MarsBot', mountEnd({undoOption: true}, 'automa'), false],
+        ['only bots besides the player', mountEnd({undoOption: true, bots: 1}), false],
         ['spectator', shallowMount(GameEnd, {...globalConfig, props: {participant: spectator}}), false],
       ] as const) {
         expect(wrapper.findComponent(RewindVoteBanner).exists(), label).equals(shown);
