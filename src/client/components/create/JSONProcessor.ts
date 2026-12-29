@@ -111,6 +111,7 @@ export class JSONProcessor {
     this.model.playersCount = players.length;
     const automa = (json.automa ?? {}) as Partial<AutomaOptions>;
     this.model.automa = automa.enabled === true && players.length === 1;
+    this.model.automaDifficulty = automa.difficulty ?? this.model.automaDifficulty;
 
     const oldExpansionFields: Partial<Record<Expansion, string>> = {
       corpera: json_constants.CORPORATEERA,

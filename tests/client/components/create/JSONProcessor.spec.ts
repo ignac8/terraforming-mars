@@ -164,6 +164,7 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   preludeDraftVariant: false,
   ceosDraftVariant: false,
   automa: false,
+  automaDifficulty: Difficulty.NORMAL,
 };
 
 const cases: Array<Case> = [

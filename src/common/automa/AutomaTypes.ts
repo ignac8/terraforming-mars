@@ -40,6 +40,14 @@ export const Difficulty = {
 } as const;
 export type Difficulty = typeof Difficulty[keyof typeof Difficulty];
 
+/** The name of each difficulty, as players see it. */
+export const DIFFICULTY_NAMES: Readonly<Record<Difficulty, string>> = {
+  [Difficulty.EASY]: 'easy',
+  [Difficulty.NORMAL]: 'normal',
+  [Difficulty.HARD]: 'hard',
+  [Difficulty.BRUTAL]: 'brutal',
+};
+
 /** M€ MarsBot gains when it takes a Failed Action. */
 export const FAILED_ACTION_MC = 5;
 export const FAILED_ACTION_MC_EASY = 3;

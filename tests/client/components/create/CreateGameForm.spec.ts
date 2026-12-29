@@ -397,6 +397,18 @@ describe('CreateGameForm', () => {
     }
   });
 
+  it('sends the chosen MarsBot difficulty', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    const model = wrapper.vm as unknown as CreateGameModel;
+    model.playersCount = 1;
+    await wrapper.find('#automa-checkbox').setValue(true);
+    await wrapper.find('#automa-difficulty').setValue(Difficulty.HARD);
+    const config: NewGameConfig | undefined = await wrapper.vm.serializeSettings();
+    expect(config?.automa?.difficulty).eq(Difficulty.HARD);
+  });
+
   it('turns MarsBot off with more than one player', async () => {
     const wrapper = shallowMount(CreateGameForm, {
       ...globalConfig,

@@ -439,6 +439,16 @@
             <label for="automa-checkbox">
               <span v-i18n>MarsBot (Automa)</span>
             </label>
+
+            <label for="automa-difficulty" v-if="automa">
+              <span v-i18n>Difficulty:</span>&nbsp;
+              <select v-model="automaDifficulty" id="automa-difficulty">
+                <option :value="Difficulty.EASY" v-i18n>Easy</option>
+                <option :value="Difficulty.NORMAL" v-i18n>Normal</option>
+                <option :value="Difficulty.HARD" v-i18n>Hard</option>
+                <option :value="Difficulty.BRUTAL" v-i18n>Brutal</option>
+              </select>
+            </label>
           </div>
 
           <div class="create-game-players-cont">
@@ -847,7 +857,7 @@ export default defineComponent({
         startingPreludes: this.startingPreludes,
         automa: {
           enabled: this.automa,
-          difficulty: Difficulty.NORMAL,
+          difficulty: this.automaDifficulty,
         },
         experiment: {...this.experiment},
       };
@@ -876,6 +886,9 @@ export default defineComponent({
     },
     constants(): typeof constants {
       return constants;
+    },
+    Difficulty(): typeof Difficulty {
+      return Difficulty;
     },
     paths(): typeof paths {
       return paths;
