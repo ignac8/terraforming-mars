@@ -25,8 +25,8 @@ describe('Splice', () => {
   });
 
   it("pays MarsBot's supply for its microbe card", () => {
-    const [game, player] = testGame(1, {automa: true});
-    const marsBot = game.automaHooks!.marsBot;
+    const [game, player] = testGame(1, {automa: {enabled: true}});
+    const marsBot = game.marsBot!;
     player.playedCards.push(card);
 
     marsBot.resolveProjectCard(newProjectCard(CardName.TARDIGRADES)!);
