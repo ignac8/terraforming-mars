@@ -294,6 +294,9 @@ impl<'a> Told<'a> {
                 places.zip(offered).for_each(|(place, card)| g.offered[place] = card);
             }
             for (zone, name) in [(Zone::Hand, "hand"), (Zone::Drafted, "drafted"), (Zone::Pack, "pack"), (Zone::Preludes, "preludes")] {
+                if zone == Zone::Preludes && self.setup.preludes == 0 {
+                    continue;
+                }
                 match field(name)?.strip_prefix('#') {
                     Some(count) => hidden.push((zone, p, count.parse::<usize>().map_err(|_| "no number of cards")?)),
                     None => cards(field(name)?).into_iter().for_each(|card| g.put(zone, p, card)),
@@ -320,7 +323,7 @@ impl<'a> Told<'a> {
             true => field(name)?.parse::<u8>().map_err(|_| format!("no number of {name}")),
             false => Ok(0),
         };
-        let small = (deck(self.setup.preludes > 0, "preludes")?, deck(!self.setup.tournament, "corporations")?);
+        let small = (deck(self.setup.preludes > 0, "preludes")?, deck(self.setup.draws_corporations(), "corporations")?);
         self.hide(&mut g, waiting, step, &hidden, (number("deck")? as usize, number("discards")? as usize), small, asked)?;
         Ok(g)
     }
@@ -399,7 +402,7 @@ impl<'a> Told<'a> {
                 }
             }
         }
-        if !self.setup.tournament {
+        if self.setup.draws_corporations() {
             g.fill_corporations(others.collect(), corporation_deck);
         }
         Ok(())
@@ -448,8 +451,11 @@ impl Game {
         }
         let card = |text: &str| if text == "-" { Ok(Card::NONE) } else { text.parse().map(Card).map_err(|_| String::from("no card")) };
         let mut player = Player { stock: exact(numbers(field("stock")?))?, production: exact(numbers(field("production")?))?, ..Player::NEW };
-        let [rating, raised, in_action, loses_step] = exact(numbers(field("rating")?))?;
-        (player.raised_in_action, player.loses_step) = (in_action == 1, loses_step == 1);
+        let [rating, raised] = exact(numbers(field("rating")?))?;
+        if self.has_preludes() {
+            let [in_action, loses_step] = exact(numbers(field("raised")?))?;
+            (player.raised_in_action, player.loses_step) = (in_action == 1, loses_step == 1);
+        }
         (player.rating, player.raised_rating) = (rating, raised == 1);
         let [steel, titanium, greenery, heat] = exact(numbers(field("values")?))?;
         (player.steel_value, player.titanium_value, player.greenery_cost) = (steel as u8, titanium as u8, greenery as u8);

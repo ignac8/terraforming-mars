@@ -258,6 +258,11 @@ impl Setup {
         Card::printed_corporations().filter(move |&card| self.has(card))
     }
 
+    /// Whether corporations can still be drawn later in the game. Only Merger does that.
+    pub fn draws_corporations(&self) -> bool {
+        HAS_EXPANSIONS && self.modules & module::PROMO != 0 && self.preludes > 0 && !self.tournament
+    }
+
     /// Whether there are enough printed corporations for everybody.
     pub fn has_enough_corporations(&self) -> bool {
         self.tournament || self.corporations > 0 && self.players as usize * self.corporations as usize <= self.printed_corporations().count()

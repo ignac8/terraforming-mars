@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+pub use crate::data::module;
 use crate::data::{CORPORATIONS, PRELUDES, PROJECTS, TOURNAMENT_CORPORATIONS, USUAL_PROJECTS};
 use crate::sizes::{HAS_EXPANSIONS, NUMBERS};
 
@@ -68,15 +69,6 @@ pub const TITANIUM: usize = 2;
 pub const PLANTS: usize = 3;
 pub const ENERGY: usize = 4;
 pub const HEAT: usize = 5;
-
-/// What a game has besides the base game and Corporate Era, as bits.
-pub mod module {
-    pub const PRELUDE: u8 = 1;
-    pub const PRELUDE_2: u8 = 2;
-    pub const PROMO: u8 = 4;
-    /// The game's names for them, in the order of the bits.
-    pub const NAMES: [&str; 3] = ["prelude", "prelude2", "promo"];
-}
 
 /// What bills are paid with, as places in `Payment`. The words of an answer have them in this order without the zeros at the end, so a new one goes
 /// to the end, together with its card in `ON_CARDS`.

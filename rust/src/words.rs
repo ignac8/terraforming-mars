@@ -120,7 +120,10 @@ impl Game {
             let zone = |zone: Zone| if seat.is_none_or(|seat| seat == p) { ids(self.cards(zone, p)) } else { format!("#{}", self.len(zone, p)) };
             add("stock", join(player.stock, ","));
             add("production", join(player.production, ","));
-            add("rating", format!("{},{},{},{}", player.rating, player.raised_rating as u8, player.raised_in_action as u8, player.loses_step as u8));
+            add("rating", format!("{},{}", player.rating, player.raised_rating as u8));
+            if self.has_preludes() {
+                add("raised", format!("{},{}", player.raised_in_action as u8, player.loses_step as u8));
+            }
             add("values", format!("{},{},{},{}", player.steel_value, player.titanium_value, player.greenery_cost, player.heat_is_money as u8));
             add("used", ids(player.used.iter()));
             add("tags", join(&player.tags[..tag::EVENT], ","));
@@ -144,7 +147,9 @@ impl Game {
             }
             add("drafted", zone(Zone::Drafted));
             add("pack", zone(Zone::Pack));
-            add("preludes", zone(Zone::Preludes));
+            if self.setup.preludes > 0 {
+                add("preludes", zone(Zone::Preludes));
+            }
             add("points", self.points(p).to_string());
         }
         text
@@ -153,7 +158,7 @@ impl Game {
     /// The piles of the small decks that this game uses, by the names that the words of a state have for them.
     fn small_piles(&self) -> Vec<(&'static str, [Vec<Card>; 2])> {
         let preludes = (self.setup.preludes > 0).then(|| ("preludes", self.prelude_piles()));
-        let corporations = (!self.setup.tournament).then(|| ("corporations", self.corporation_piles()));
+        let corporations = self.setup.draws_corporations().then(|| ("corporations", self.corporation_piles()));
         preludes.into_iter().chain(corporations).collect()
     }
 
