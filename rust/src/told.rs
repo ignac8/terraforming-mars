@@ -534,8 +534,11 @@ impl Game {
             ("prelude", _) => Cont::PreludeDone(p as u8),
             ("first", _) => Cont::FirstActionDone(p as u8, head_start),
             ("menu", _) => Cont::ActionDone(p as u8, head_start),
-            // Somebody is in the middle of a turn
-            (_, Phase::Action) => Cont::ActionDone(active, head_start),
+            // Somebody is in the middle of a turn. Actions of Head Start come before the next prelude
+            (_, Phase::Action | Phase::Preludes) if self.phase == Phase::Action || head_start => {
+                let is_first = self.first_actions(active as P).next().is_some();
+                if is_first { Cont::FirstActionDone(active, head_start) } else { Cont::ActionDone(active, head_start) }
+            }
             (_, Phase::Preludes) => Cont::PreludeDone(active),
             (_, Phase::Production) if matches!(self.waiting[p], Waiting::Question(_)) => Cont::FinalGreenery(active),
             _ => Cont::Nothing,
