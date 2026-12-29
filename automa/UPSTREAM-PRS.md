@@ -145,6 +145,10 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | [#8917](https://github.com/terraforming-mars/terraforming-mars/pull/8917) | `marsbot-turns-upstream` | Let MarsBot take turns in a game. Was fork #102. Most others wait for it, #107, #110 and #111 directly | Automa's save code, see #8900 |
 | [#8918](https://github.com/terraforming-mars/terraforming-mars/pull/8918) | `marsbot-difficulty-upstream` | MarsBot's difficulty levels, and the options bucket `automa: {enabled, difficulty}` (kberg's wish). Once merged, automa and the fork PRs move their 8 `automa...` options into it. Was fork #105. Shares lines in `MarsBot.ts` with #8919 | Automa's save code, see #8900 |
 | [#8919](https://github.com/terraforming-mars/terraforming-mars/pull/8919) | `marsbot-corp-setup-upstream` | MarsBot's corporation setup. Was fork #109. Shares lines in `MarsBot.ts` with #8918 | Automa's save code, see #8900 |
+| [#8920](https://github.com/terraforming-mars/terraforming-mars/pull/8920) | `poseidon-full-luna` | Not MarsBot: Minority Refuge and Pioneer Settlement build no fourth colony on Luna with Poseidon, and Pioneer Settlement lowers the M€ production after the colony | None |
+| [#8921](https://github.com/terraforming-mars/terraforming-mars/pull/8921) | `soil-enrichment-last-microbe` | Not MarsBot: Soil Enrichment is only offered if it can be paid for without the last microbe on Psychrophiles | None |
+| [#8922](https://github.com/terraforming-mars/terraforming-mars/pull/8922) | `reds-costly-spaces` | Not MarsBot: the Reds tax counts for both the tile and the space it goes on (Hellas south pole) | None |
+| [#8923](https://github.com/terraforming-mars/terraforming-mars/pull/8923) | `seeded-political-agendas` | Not MarsBot: random political agendas come from the game's seed | None |
 
 ### Held on the fork
 
