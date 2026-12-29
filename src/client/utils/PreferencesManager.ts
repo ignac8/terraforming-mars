@@ -1,6 +1,7 @@
 import {reactive} from 'vue';
 import {safeLocalStorage} from '@/client/utils/SafeLocalStorage';
 import {Color, PLAYER_COLORS} from '@/common/Color';
+import {objectKeys} from '@/common/utils/utils';
 
 export type Preferences = {
   learner_mode: boolean,
@@ -74,7 +75,7 @@ export class PreferencesManager {
   private constructor() {
     // Reactive so components update when preferences change, without a page refresh.
     this._values = reactive({...defaults});
-    for (const key of Object.keys(defaults) as Array<Preference>) {
+    for (const key of objectKeys(defaults)) {
       const value = safeLocalStorage.getItem(key);
       if (value) {
         this._set(key, value);

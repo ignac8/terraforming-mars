@@ -29,6 +29,7 @@ import {BOT_LEVELS, HARDEST_BOT_LEVEL, isBotLevel} from '@/common/bot/BotLevel';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
 import {BotSetup, whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 import {Log} from '@/common/logs/Log';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -164,7 +165,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName, incognito: b
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: false, // No create-game UI yet.
+    automa: {enabled: false, difficulty: Difficulty.NORMAL}, // No create-game UI yet.
     bannedCards: config.bannedCards,
     boardName: boardName,
     cardRebalance: config.cardRebalance ?? 0,

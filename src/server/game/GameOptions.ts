@@ -6,10 +6,11 @@ import {GameId} from '../../common/Types';
 import {RandomMAOptionType} from '../../common/ma/RandomMAOptionType';
 import {AgendaStyle} from '../../common/turmoil/Types';
 import {DEFAULT_EXPANSIONS, Expansions} from '../../common/cards/GameModule';
-import {EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
+import {AutomaOptions, EscapeVelocityOptions, ExperimentOptions} from '../../common/game/NewGameConfig';
 import {CardRebalance} from '../../common/cards/CardRebalance';
 import {CustomMA} from '../../common/ma/CustomMA';
 import {ShowVP} from '../../common/game/ShowVP';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 export type GameOptions = {
   boardName: BoardName;
@@ -63,7 +64,7 @@ export type GameOptions = {
   /** Solo victory by getting TR 63 by game end */
   soloTR: boolean;
   /** A 1 player game played against MarsBot */
-  automa: boolean;
+  automa: AutomaOptions;
   customCorporationsList: ReadonlyArray<CardName>;
   bannedCards: ReadonlyArray<CardName>;
   /** Which project cards have their proposed new cost or text instead of the printed one. */
@@ -133,7 +134,7 @@ export function applyTournamentPreset(options: GameOptions): void {
   options.customMA = undefined;
   options.includeFanMA = false;
   options.modularMA = false;
-  options.automa = false;
+  options.automa = {enabled: false, difficulty: Difficulty.NORMAL};
   options.shuffleMapOption = false;
   // Escape velocity is left alone: tournament games may use the clock.
   options.altVenusBoard = false;
@@ -199,7 +200,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
   judgeLink: false,
   judgeUndo: false,
-  automa: false,
+  automa: {enabled: false, difficulty: Difficulty.NORMAL},
   undoOption: false,
   twoCorpsVariant: false,
 };
