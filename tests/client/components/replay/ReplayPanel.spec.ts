@@ -108,7 +108,7 @@ describe('ReplayPanel', () => {
 
   it('marks the analysed moves of people in the list of moves', async () => {
     const grades = {beats: 0, best: 0, good: 0, inaccuracy: 0, mistake: 1, blunder: 0};
-    const summary = {moves: 3, seen: 2, grades, marked: [{saveId: 1, grade: 'mistake'}, {saveId: 3, grade: 'blunder'}], average: {chance: 0, points: 0}, unread: 0, differences: []};
+    const summary = {moves: 3, seen: 2, grades, marked: [{saveId: 1, grade: 'mistake'}, {saveId: 3, grade: 'blunder'}], average: 0, unread: 0, differences: []};
     const replies = [
       {status: 'ready', movers: ['blue'], known: [{color: 'blue', reply: {status: 'partial', summary}}]},
       {status: 'done', analyses: [{verdict: 'same', played: 0, thought: {ended: 'alone', games: 0, tried: 1, moves: [{kind: 'pass'}]}}]},

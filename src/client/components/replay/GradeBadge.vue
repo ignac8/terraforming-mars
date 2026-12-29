@@ -1,5 +1,5 @@
 <template>
-  <span class="move-grade" :class="'move-grade--' + grade"><span aria-hidden="true">{{ SIGNS[grade] }}</span> <span v-i18n>{{ WORDS[grade] }}</span></span>
+  <span class="move-grade" :class="'move-grade--' + grade"><span aria-hidden="true">{{ SIGNS[grade] }}</span> <span v-i18n>{{ WORDS[grade] }}</span><span v-if="value !== undefined"> ({{ value }})</span></span>
 </template>
 
 <script setup lang="ts">
@@ -16,5 +16,9 @@ const WORDS: Record<MoveGrade, string> = {
 };
 
 // The mark of a move of a person, as a sign and a word.
-defineProps<{grade: MoveGrade}>();
+defineProps<{
+  grade: MoveGrade,
+  /** What the move gained or cost, in words. */
+  value?: string,
+}>();
 </script>

@@ -7,10 +7,11 @@
         <li v-for="grade in MOVE_GRADES" :key="grade"><GradeBadge :grade="grade" />: {{ summary.grades[grade] }}</li>
       </ul>
       <p>{{ words.average(summary) }}</p>
+      <p v-i18n>Points of lead are what a move gained or cost in lead over the best opponent, counted as in a close game.</p>
       <p v-if="summary.differences.length > 0" class="bot-thought-made" v-i18n>The largest differences:</p>
       <ol class="whole-game-differences">
         <li v-for="{saveId, analysis, more, number} in differences" :key="saveId">
-          <button type="button" @click="emit('select', saveId)"><GradeBadge :grade="gradeOf(analysis)" /> {{ words.instead(number, analysis, more) }}</button>
+          <button type="button" @click="emit('select', saveId)"><GradeBadge :grade="MoveGrader.grade(analysis)" :value="words.value(analysis)" /> {{ words.instead(number, analysis, more) }}</button>
         </li>
       </ol>
       <p v-i18n>After this move computer players play for everyone, so a plan of several moves can look worse than it was.</p>
@@ -33,8 +34,8 @@ import {translateRefusal} from '@/client/utils/fetchReplay';
 import {getPlayerName} from '@/client/utils/modelUtils';
 import {MoveAnalyses} from '@/client/utils/MoveAnalyses';
 import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
-import {MoveAnalysis, WholeGameReply} from '@/common/bot/MoveAnalysis';
-import {MOVE_GRADES, MoveGrade, MoveGrader} from '@/common/bot/MoveGrader';
+import {WholeGameReply} from '@/common/bot/MoveAnalysis';
+import {MOVE_GRADES, MoveGrader} from '@/common/bot/MoveGrader';
 import {Color} from '@/common/Color';
 import {ViewModel} from '@/common/models/PlayerModel';
 import {ReplayMove} from '@/common/replay/ReplayModel';
@@ -65,10 +66,6 @@ const name = computed(() => getPlayerName(props.viewModel, props.color) ?? props
 const summary = computed(() => reply.value !== undefined && 'summary' in reply.value ? reply.value.summary : undefined);
 const differences = computed(() => (summary.value?.differences ?? []).map(({saveId, analyses, clearest, more}) =>
   ({saveId, analysis: analyses[clearest], more, number: props.moves.findIndex((move) => move.saveId === saveId) + 1})));
-
-function gradeOf(analysis: MoveAnalysis): MoveGrade {
-  return MoveGrader.grade(analysis, props.viewModel.players.length);
-}
 
 async function ask() {
   isAsking.value = true;

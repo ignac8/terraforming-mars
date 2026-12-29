@@ -59,7 +59,7 @@ describe('MoveAnalysis', () => {
     await flushPromises();
     expect(bodies).deep.eq(Array(3).fill({saveId: 5, color: 'red'}));
     for (const words of [
-      'Player red', '−− Mistake', 'The computer player would have chosen this instead: Play Mohole Area for 20 M€.', 'points from greeneries: +2.4',
+      'Player red', '−− Mistake (-1.6 points of lead)', 'The computer player would have chosen this instead: Play Mohole Area for 20 M€.', 'points from greeneries: +2.4',
       'Pass for this generation (played)', 'corrected by how often computer players won', 'a plan of several moves can look worse than it was',
     ]) {
       expect(wrapper.text()).includes(words);
@@ -88,7 +88,7 @@ describe('MoveAnalysis', () => {
     {what: 'another one that is about equal', analysis: {verdict: 'equal', played: 1, thought}, mark: '= Good move', expected: 'cannot tell which move is better: Play Mohole Area for 20 M€.'},
     {what: 'one that is hardly behind the played one', analysis: {verdict: 'equal', played: 0, thought: close}, mark: '= Good move', expected: 'cannot tell which move is better: Pass for this generation.'},
     {
-      what: 'one that is clearly behind the played one', analysis: {verdict: 'equal', played: 0, thought}, mark: '++ Better than the computer player',
+      what: 'one that is clearly behind the played one', analysis: {verdict: 'equal', played: 0, thought}, mark: '++ Better than the computer player (+1.6 points of lead)',
       expected: 'clearly better than what the computer player would have chosen: Pass for this generation.',
     },
   ] as const) {
@@ -101,13 +101,16 @@ describe('MoveAnalysis', () => {
     });
   }
 
-  it('counts the points with more than 2 players', async () => {
-    replies = [{status: 'done', analyses: [better]}];
-    const wrapper = mountAnalysis(['red', 'blue', 'green']);
-    await press(wrapper);
-    // 2.3 points behind, but 5 points of chance
-    expect(wrapper.find('.move-grade').text()).eq('− Inaccuracy');
-  });
+  for (const colors of [['red', 'blue'], ['red', 'blue', 'green', 'yellow', 'black']] as const) {
+    it(`counts the lead in the same way with ${colors.length} players`, async () => {
+      replies = [{status: 'done', analyses: [better]}];
+      const wrapper = mountAnalysis(colors);
+      await press(wrapper);
+      // 5 points of percent behind
+      expect(wrapper.find('.move-grade').text()).eq('−− Mistake (-1.6 points of lead)');
+      expect(wrapper.text()).includes('counted as in a close game');
+    });
+  }
 
   it('tells no chance to win where nobody has measured how far it is off', async () => {
     replies = [{status: 'done', analyses: [better]}, {status: 'done', analyses: [better]}];

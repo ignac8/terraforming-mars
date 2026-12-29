@@ -227,7 +227,7 @@ describe('MoveAnalyzer', () => {
         throw new Error(reply.status);
       }
       const [{verdict, played, thought}] = reply.analyses;
-      expect([verdict, played, bot.thoughts.length, MoveGrader.grade(reply.analyses[0], game.players.length)]).deep.eq(run.expected);
+      expect([verdict, played, bot.thoughts.length, MoveGrader.grade(reply.analyses[0])]).deep.eq(run.expected);
       expect(thought.moves[1 - played].kind).eq('pass');
       expect(thought.moves[played].kind).not.eq('pass');
     });

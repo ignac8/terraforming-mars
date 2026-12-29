@@ -1,5 +1,5 @@
 import {BotThought} from '@/common/bot/BotThought';
-import {MoveGrade, MoveValue} from '@/common/bot/MoveGrader';
+import {MoveGrade} from '@/common/bot/MoveGrader';
 import {Color} from '@/common/Color';
 import {Message} from '@/common/logs/Message';
 
@@ -38,8 +38,8 @@ export type WholeGameSummary = {
   grades: Record<MoveGrade, number>,
   /** The marks of the moves that were judged, see `MoveGrader.overall`. */
   marked: ReadonlyArray<{saveId: number, grade: MoveGrade}>,
-  /** The mean value of those moves, each with all its answers. 0 without any. */
-  average: MoveValue,
+  /** The mean value of those moves in points of lead, see `MoveGrader.value`, each with all its answers. 0 without any. */
+  average: number,
   /** Moves that the computer player can't judge. */
   unread: number,
   /** The moves with the clearest leads of another one, the largest first. */

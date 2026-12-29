@@ -37,18 +37,17 @@ export class WholeGame {
     const all = Array.from(this.found, ([saveId, analyses]) => ({saveId, analyses}));
     const judged = all.filter(({analyses}) => analyses.length > 0);
     const marked = judged.map(({saveId, analyses}) => {
-      const own = analyses.map((analysis) => MoveGrader.grade(analysis, this.game.players.length));
+      const own = analyses.map((analysis) => MoveGrader.grade(analysis));
       own.forEach((grade) => grades[grade]++);
       return {saveId, grade: MoveGrader.overall(own) ?? 'best'};
     });
-    const values = judged.flatMap(({analyses}) => analyses.map((analysis) => MoveGrader.value(analysis)));
-    const mean = (total: number) => judged.length === 0 ? 0 : total / judged.length;
+    const total = sum(judged.flatMap(({analyses}) => analyses.map((analysis) => MoveGrader.value(analysis))));
     return {
       moves: this.generations.size,
       seen: all.length,
       grades,
       marked,
-      average: {chance: mean(sum(values.map(({chance}) => chance))), points: mean(sum(values.map(({points}) => points)))},
+      average: judged.length === 0 ? 0 : total / judged.length,
       unread: all.length - judged.length,
       differences: this.differences().slice(0, MOST_DIFFERENCES),
     };

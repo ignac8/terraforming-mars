@@ -394,9 +394,9 @@ export default defineComponent({
     /** Goes to the move of this save and shows what the computer player would have done, which stands above the list. */
     /** The marks of the people who made this move, as far as it was analysed. */
     grades(move: ReplayMove): Array<{color: Color, grade: MoveGrade}> {
-      const {analyses, viewModel} = this;
+      const {analyses} = this;
       return analyses === undefined || move.undone ? [] : (move.movers ?? []).flatMap((color) => {
-        const grade = analyses.grade(move.saveId, color, viewModel.players.length);
+        const grade = analyses.grade(move.saveId, color);
         return grade === undefined ? [] : [{color, grade}];
       });
     },

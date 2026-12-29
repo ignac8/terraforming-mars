@@ -156,7 +156,7 @@ export class BotThoughtWords {
       return say('The computer player would have done the same: ${0}.', [this.move(thought.moves[0])]);
     }
     const other = this.move(thought.moves[1 - played]);
-    if (MoveGrader.grade({verdict, played, thought}, this.view.players.length) === 'beats') {
+    if (MoveGrader.grade({verdict, played, thought}) === 'beats') {
       return say('This move is clearly better than what the computer player would have chosen: ${0}.', [other]);
     }
     return verdict === 'better' ?
@@ -170,9 +170,15 @@ export class BotThoughtWords {
     return say(text, [String(seen), String(moves)]);
   }
 
+  /** What a move gained or cost. Undefined where its mark has no plus or minus. */
+  public value(analysis: MoveAnalysis): string | undefined {
+    const grade = MoveGrader.grade(analysis);
+    return grade === 'best' || grade === 'good' ? undefined : say('${0} points of lead', [this.means.format(MoveGrader.value(analysis))]);
+  }
+
   /** The mean value of the moves of a game, and how many of them have none. */
   public average({average, unread}: WholeGameSummary): string {
-    const text = say('On average per move compared with the computer player: ${0} points.', [this.means.format(average.points)]);
+    const text = say('On average per move: ${0} points of lead.', [this.means.format(average)]);
     return unread === 0 ? text : text + ' ' + say('Moves that it cannot judge: ${0}.', [String(unread)]);
   }
 

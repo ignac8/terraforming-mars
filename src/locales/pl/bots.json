@@ -133,5 +133,7 @@
   "Mistake": "Błąd",
   "Blunder": "Gruby błąd",
   "This move is clearly better than what the computer player would have chosen: ${0}.": "Ten ruch jest wyraźnie lepszy niż ten, który wybrałby gracz komputerowy: ${0}.",
-  "On average per move compared with the computer player: ${0} points.": "Średnio na ruch w porównaniu z graczem komputerowym: ${0} pkt."
+  "On average per move: ${0} points of lead.": "Średnio na ruch: ${0} pkt przewagi.",
+  "${0} points of lead": "${0} pkt przewagi",
+  "Points of lead are what a move gained or cost in lead over the best opponent, counted as in a close game.": "Punkty przewagi to tyle, ile ruch zyskał lub stracił w przewadze nad najlepszym przeciwnikiem, liczone jak w wyrównanej grze."
 }

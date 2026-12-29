@@ -13,7 +13,7 @@ const better: MoveAnalysis = {verdict: 'better', played: 1, thought: {
 }};
 const summary: WholeGameSummary = {
   moves: 9, seen: 4, grades: {beats: 1, best: 2, good: 3, inaccuracy: 4, mistake: 5, blunder: 6}, marked: [{saveId: 7, grade: 'mistake'}],
-  average: {chance: -1.26, points: -0.44}, unread: 0, differences: [{saveId: 7, analyses: [{...better, verdict: 'equal'}, better], clearest: 1, more: 2}],
+  average: -0.44, unread: 0, differences: [{saveId: 7, analyses: [{...better, verdict: 'equal'}, better], clearest: 1, more: 2}],
 };
 
 describe('WholeGame', () => {
@@ -51,7 +51,7 @@ describe('WholeGame', () => {
     const analyses = new MoveAnalyses('p-viewer');
     const wrapper = mountWhole(undefined, analyses);
     await press(wrapper);
-    expect(wrapper.text()).includes('Looked at 4 of 9 moves.').and.includes('On average per move compared with the computer player: -0.44 points.');
+    expect(wrapper.text()).includes('Looked at 4 of 9 moves.').and.includes('On average per move: -0.44 points of lead.');
     expect(wrapper.findAll('.whole-game-grades li').map((li) => li.text())).deep.eq([
       '++ Better than the computer player: 1', '+ Best move: 2', '= Good move: 3', '− Inaccuracy: 4', '−− Mistake: 5', '−−− Blunder: 6',
     ]);
@@ -61,7 +61,7 @@ describe('WholeGame', () => {
     expect(wrapper.text()).does.not.include('Looked at');
     expect(wrapper.text()).includes('Moves that it cannot judge: 1.');
     const row = wrapper.find('li button');
-    expect(row.text()).matches(/^−− Mistake Move 2: Heat into temperature instead of Pass for this generation\. Lead: [\d.]+ ± [\d.]+ percentage points\. Also at other moves of this generation: 2\.$/);
+    expect(row.text()).matches(/^−− Mistake \(-1\.6 points of lead\) Move 2: Heat into temperature instead of Pass for this generation\. Lead: [\d.]+ ± [\d.]+ percentage points\. Also at other moves of this generation: 2\.$/);
     await row.trigger('click');
     expect(wrapper.emitted('select')).deep.eq([[7]]);
     // The move shows it without asking
@@ -99,7 +99,7 @@ describe('WholeGame', () => {
     replies = [{status: 'done', summary}];
     const wrapper = mountWhole(['red', 'blue', 'green']);
     await press(wrapper);
-    expect(wrapper.find('li button').text()).eq('− Inaccuracy Move 2: Heat into temperature instead of Pass for this generation. Also at other moves of this generation: 2.');
+    expect(wrapper.find('li button').text()).eq('−− Mistake (-1.6 points of lead) Move 2: Heat into temperature instead of Pass for this generation. Also at other moves of this generation: 2.');
   });
 
   it('goes on when the viewer comes back, and asks no more after they have left', async () => {

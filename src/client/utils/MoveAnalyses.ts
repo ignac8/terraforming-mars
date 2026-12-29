@@ -37,10 +37,10 @@ export class MoveAnalyses {
   }
 
   /** The mark of a move, as `MoveGrader.overall` gives it, or undefined if it isn't known. */
-  public grade(saveId: number, color: Color, players: number): MoveGrade | undefined {
+  public grade(saveId: number, color: Color): MoveGrade | undefined {
     const reply = this.get(saveId, color);
     if (reply?.status === 'done') {
-      return MoveGrader.overall(reply.analyses.map((analysis) => MoveGrader.grade(analysis, players)));
+      return MoveGrader.overall(reply.analyses.map((analysis) => MoveGrader.grade(analysis)));
     }
     const whole = this.wholeGames.get(color);
     return whole !== undefined && 'summary' in whole ? whole.summary.marked.find((one) => one.saveId === saveId)?.grade : undefined;
