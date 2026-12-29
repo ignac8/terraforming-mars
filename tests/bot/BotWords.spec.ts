@@ -7,7 +7,7 @@ import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {BotWords} from '@/server/bot/BotWords';
 import {testGame} from '../TestGame';
 
-type Run = {boardName: BoardName, expansions?: Partial<Record<Expansion, boolean>>, milestones?: Array<MilestoneName>, awards?: Array<AwardName>, expected: string};
+type Run = {boardName: BoardName, expansions?: Partial<Record<Expansion, boolean>>, solarPhaseOption?: boolean, milestones?: Array<MilestoneName>, awards?: Array<AwardName>, expected: string};
 
 const USUAL_MILESTONES: Array<MilestoneName> = ['Terraformer', 'Tactician', 'Generalist', 'Legend', 'Mayor'];
 const USUAL_AWARDS: Array<AwardName> = ['Landlord', 'Magnate', 'Celebrity', 'Benefactor', 'Miner'];
@@ -19,6 +19,8 @@ describe('BotWords', () => {
     {boardName: BoardName.ELYSIUM, expected: ''},
     {boardName: BoardName.THARSIS, expansions: {tournament: true}, expected: ''},
     {boardName: BoardName.THARSIS, expansions: {promo: true}, expected: 'big\n'},
+    {boardName: BoardName.THARSIS, expansions: {venus: true}, expected: 'big\n'},
+    {boardName: BoardName.THARSIS, solarPhaseOption: true, expected: 'big\n'},
     {boardName: BoardName.UTOPIA_PLANITIA, expected: 'big\n'},
     {boardName: BoardName.AMAZONIS_PLANITIA, expected: 'big\n'},
     {boardName: BoardName.THARSIS, milestones: USUAL_MILESTONES, awards: USUAL_AWARDS, expected: ''},
@@ -29,7 +31,7 @@ describe('BotWords', () => {
     it('only sends games that the smaller program knows to it ' + JSON.stringify(run), () => {
       const {milestones, awards} = run;
       const isDealt = milestones !== undefined && awards !== undefined;
-      const [game] = testGame(2, {boardName: run.boardName, expansions: run.expansions, ...(isDealt ? {randomMA: RandomMAOptionType.MANUAL, customMA: {milestones, awards}} : {})});
+      const [game] = testGame(2, {boardName: run.boardName, expansions: run.expansions, solarPhaseOption: run.solarPhaseOption, ...(isDealt ? {randomMA: RandomMAOptionType.MANUAL, customMA: {milestones, awards}} : {})});
 
       expect(BotWords.program(game)).eq(run.expected);
     });

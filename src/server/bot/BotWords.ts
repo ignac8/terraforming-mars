@@ -236,10 +236,10 @@ export class BotWords {
   public static readonly USUAL_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 
   /** The program for this game. The larger program is slower, so it only gets what the smaller one doesn't know. */
-  public static program({gameOptions: {boardName, expansions}, milestones, awards}: IGame): Program {
+  public static program({gameOptions: {boardName, expansions, solarPhaseOption}, milestones, awards}: IGame): Program {
     const isUsual = (goals: ReadonlyArray<Named>, {boards}: {boards: Readonly<Record<BoardName, ReadonlyArray<string>>>}) =>
       goals.length === 5 && goals.every(({name}) => BotWords.USUAL_BOARDS.some((board) => boards[board].includes(name)));
-    const isSmall = EXPANSIONS.every((expansion) => !expansions[expansion] || BotWords.USUAL_EXPANSIONS.includes(expansion)) &&
+    const isSmall = !solarPhaseOption && EXPANSIONS.every((expansion) => !expansions[expansion] || BotWords.USUAL_EXPANSIONS.includes(expansion)) &&
       BotWords.USUAL_BOARDS.includes(boardName) && isUsual(milestones, milestoneManifest) && isUsual(awards, awardManifest);
     return isSmall ? '' : BotWords.BIG;
   }
