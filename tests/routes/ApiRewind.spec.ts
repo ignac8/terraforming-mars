@@ -25,6 +25,7 @@ describe('ApiRewind', () => {
   let res: MockResponse;
   let game: IGame;
   let player: TestPlayer;
+  let player2: TestPlayer;
   // The save of the action prompt after two heat conversions.
   let convert: number;
 
@@ -36,7 +37,7 @@ describe('ApiRewind', () => {
   async function start(playerCount: 1 | 2, options: Parameters<typeof testGame>[1] = {}) {
     clearReplayCache();
     setTestDatabase(new SnapshotDatabase());
-    [game, player] = testGame(playerCount, {undoOption: true, ...options});
+    [game, player, player2] = testGame(playerCount, {undoOption: true, ...options});
     await GameLoader.getInstance().add(game);
     await scaffolding.ctx.gameLoader.add(game);
   }
@@ -181,7 +182,7 @@ describe('ApiRewind', () => {
     });
 
     it('needs the password of the only person among bots also after the game, when everyone knows the id', async () => {
-      game.players[1].isBot = true;
+      player2.isBot = true;
       for (const phase of [Phase.ACTION, Phase.END]) {
         game.phase = phase;
         for (const [query, expected] of [
