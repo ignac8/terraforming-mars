@@ -1,3 +1,4 @@
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import {BonusCardName} from '@/common/automa/BonusCardName';
 import {CardName} from '@/common/cards/CardName';
 import {Tag} from '@/common/cards/Tag';
@@ -56,7 +57,7 @@ export class MarsBotActionDeck {
   }
 
   private projectCardsPerGeneration(): number {
-    return this.marsBot.difficulty === 'brutal' ? 4 : 3;
+    return this.marsBot.difficulty === Difficulty.BRUTAL ? 4 : 3;
   }
 
   /**

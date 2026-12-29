@@ -1,4 +1,4 @@
-import {DifficultyLevel} from '@/common/automa/AutomaTypes';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 import {CardName} from '@/common/cards/CardName';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {GameId} from '@/common/Types';
@@ -65,5 +65,5 @@ export type CreateGameModel = {
   twoCorpsVariant: boolean;
   undoOption: boolean;
   automa: boolean;
-  automaDifficulty: DifficultyLevel;
+  automaDifficulty: Difficulty;
 }
