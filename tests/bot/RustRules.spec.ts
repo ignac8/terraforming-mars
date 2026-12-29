@@ -29,23 +29,18 @@ function run(script: string, setting: string): Promise<void> {
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
 /** The same for the promo cards. The build of the server doesn't play these: bots don't get such games yet. */
-const PROMO_GAMES = {
-  numbers: [40001, 40002, 40003, 40017, 40027, 40035, 40040, 40044, 40079, 40089, 40098, 40103, 40135, 40152, 40155],
-  bots: 0.5,
-  promo: 1,
-  only: 'promo',
-};
+const PROMO_GAMES: ReadonlyArray<object> = [
+  {numbers: [40001, 40002, 40003, 40017, 40027, 40035, 40040, 40044, 40079, 40089, 40098, 40103, 40135, 40152, 40155], bots: 0.5, promo: 1, only: 'promo'},
+  // The deck and the discard pile run out in the middle of a turn
+  {numbers: [73228], bots: 0.4, promo: 1, only: 'promo', boards: 'all', goals: true},
+];
 
-/** The same for the expansion Colonies. */
-const COLONIES_GAMES = {
-  numbers: [2000, 2019, 2027, 2047, 2052, 2053, 2066, 2110, 2114, 2117],
-  bots: 0.3,
-  colonies: true,
-  only: 'colonies',
-};
-
-/** With Venus too. The trade fleets come home before the World Government acts, and the tiles are free after it. */
-const COLONIES_AND_VENUS_GAMES = {numbers: [2000, 2006, 2010, 2020], colonies: true, venus: 1, government: 1};
+/** The same for the expansion Colonies: its cards, the way home of the fleets before the World Government acts, and Mars Nomads beside the space with a colony. */
+const COLONIES_GAMES: ReadonlyArray<object> = [
+  {numbers: [2000, 2019, 2027, 2047, 2052, 2053, 2066, 2110, 2114, 2117], bots: 0.3, colonies: true, only: 'colonies'},
+  {numbers: [2000, 2006, 2010, 2020], colonies: true, venus: 1, government: 1},
+  {numbers: [10214], bots: 0.3, colonies: true, preludes: 1, promo: 1, venus: 1, government: 0.5, boards: 'all', goals: true, only: 'colonies', short: true},
+];
 
 /** Where promo cards and those of Prelude meet: an action that needs cards in the hand, a bill paid with what is worth nothing for it, and questions to others in all parts of a turn. */
 const BOTH_GAMES: ReadonlyArray<object> = [
@@ -66,7 +61,7 @@ const VENUS_GAMES = {
 };
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: 'd30d13953e207f2cd847191d32e10e1400651844cbdc813af3a35a8d0bc46790'};
+const KNOWN = {bot: 2, hash: '3850f991d1135b70b24ba88de3da51f5b8a9967308ac64ce3a6719cf1518bc4d'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {
@@ -85,16 +80,16 @@ describe('RustRules', () => {
   }
 
   it('games with promo cards go on in Rust as they do here', async () => {
-    await run('record.ts', JSON.stringify(PROMO_GAMES));
+    for (const games of PROMO_GAMES) {
+      await run('record.ts', JSON.stringify(games));
+    }
   }).timeout(180_000);
 
-  it('games with colonies go on in Rust as they do here', async () => {
-    await run('record.ts', JSON.stringify(COLONIES_GAMES));
-  }).timeout(180_000);
-
-  it('games with colonies and Venus go on in Rust as they do here', async () => {
-    await run('record.ts', JSON.stringify(COLONIES_AND_VENUS_GAMES));
-  }).timeout(180_000);
+  for (const [i, settings] of COLONIES_GAMES.entries()) {
+    it(`games with colonies go on in Rust as they do here ${i}`, async () => {
+      await run('record.ts', JSON.stringify(settings));
+    }).timeout(180_000);
+  }
 
   for (const [i, settings] of BOTH_GAMES.entries()) {
     it(`games with promo cards and Prelude go on in Rust as they do here ${i}`, async () => {

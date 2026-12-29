@@ -2,6 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {extname, join} from 'node:path';
 import {Worker} from 'node:worker_threads';
 import {BotAnswers} from './BotAnswers';
+import {Program} from './BotWords';
 import {Reply, Shared, Task} from './botThread';
 
 /** Thinking stops by itself. A thread gets so much longer for everything else before it counts as stuck. */
@@ -12,6 +13,8 @@ const LATE_MS = 50;
 const MOST_SUMS = 2 + (3 + 10) * 20 + (3 + 2 * 10) * 20 * 20;
 
 export type Question = {
+  /** Which of the two programs answers, from `BotWords.program`. */
+  program: Program,
   /** How to think, and what `BotTurn` tells. */
   text: string,
   /** After so many milliseconds of thinking the best answer so far counts. */
@@ -134,7 +137,7 @@ export class RustBot {
   }
 
   private async begin(thread: Thread, thought: Thought, count: number): Promise<void> {
-    const {question: {text, seed}, shared} = thought;
+    const {question: {program, text, seed}, shared} = thought;
     const number = this.threads.indexOf(thread);
     thought.joined.add(number);
     thread.thought = thought;
@@ -142,7 +145,7 @@ export class RustBot {
     try {
       const compiled = await (this.compiled ??= readFile(this.file).then((bytes) => WebAssembly.compile(bytes)));
       if (thread.thought === thought) {
-        const task: Task = {text, seed, number, count, shared};
+        const task: Task = {text: program + text, seed, number, count, shared};
         (thread.worker ??= this.start(thread, compiled)).postMessage(task);
       }
     } catch (e) {

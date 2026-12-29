@@ -154,6 +154,26 @@
   "canClaim": "5f2a9b94",
   "getScore": "6ac70c77"
  },
+ "Landshaper": {
+  "threshold": "3",
+  "canClaim": "5f2a9b94",
+  "getScore": "be9504eb"
+ },
+ "Merchant3": {
+  "quantity": "3",
+  "canClaim": "b8d7fe65",
+  "getScore": "f32e218b"
+ },
+ "Sponsor": {
+  "threshold": "3",
+  "canClaim": "5f2a9b94",
+  "getScore": "0f5adf83"
+ },
+ "Lobbyist": {
+  "threshold": "7",
+  "canClaim": "5f2a9b94",
+  "getScore": "36fa414f"
+ },
  "Briber": {
   "canClaim": "dbbab1b5",
   "getScore": "7d9a42b8"
@@ -167,11 +187,6 @@
   "threshold": "4",
   "canClaim": "5f2a9b94",
   "getScore": "b2d7ac90"
- },
- "Landshaper": {
-  "threshold": "3",
-  "canClaim": "5f2a9b94",
-  "getScore": "be9504eb"
  },
  "Legend4": {
   "threshold": "4",
@@ -202,11 +217,6 @@
   "threshold": "4",
   "canClaim": "5f2a9b94",
   "getScore": "186dde70"
- },
- "Sponsor": {
-  "threshold": "3",
-  "canClaim": "5f2a9b94",
-  "getScore": "0f5adf83"
  },
  "Tactician4": {
   "threshold": "4",
@@ -325,23 +335,29 @@
  "Forecaster": {
   "getScore": "aef060f3"
  },
+ "Collector": {
+  "getScore": "4a89bdc8"
+ },
+ "Innovator": {
+  "getScore": "b3b3a40a"
+ },
+ "Constructor": {
+  "getScore": "2f4946ab"
+ },
+ "Manufacturer": {
+  "getScore": "b260a3a4"
+ },
+ "Physicist": {
+  "getScore": "0ead0f40"
+ },
  "Biologist": {
   "getScore": "2fda3914"
  },
  "Visionary": {
   "getScore": "05e2168a"
  },
- "Manufacturer": {
-  "getScore": "b260a3a4"
- },
  "Administrator": {
   "getScore": "8513b753"
- },
- "Collector": {
-  "getScore": "4a89bdc8"
- },
- "Constructor": {
-  "getScore": "2f4946ab"
  },
  "Venuphile": {
   "getScore": "e7c58cbc"

@@ -373,8 +373,8 @@ impl<'a> Named<'a> {
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
         let goals = &setup.goals;
-        if !ALL_MAPS && (board >= USUAL_MAPS || !goals.milestones.iter().all(|one| one.is_usual()) || !goals.awards.iter().all(|one| one.is_usual())) {
-            return Err(format!("this program does not know the board {name} or these goals"));
+        if !ALL_MAPS && !(goals.milestones.iter().all(|one| one.is_usual()) && goals.awards.iter().all(|one| one.is_usual())) {
+            return Err("only the larger program knows these goals".into());
         }
         if setup.preludes > 0 && setup.modules & (module::PRELUDE | module::PRELUDE_2) == 0 {
             return Err("preludes without their expansion".into());

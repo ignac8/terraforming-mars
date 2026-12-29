@@ -17,13 +17,17 @@ import {SelectInitialCards} from '@/server/inputs/SelectInitialCards';
 import {SelectOption} from '@/server/inputs/SelectOption';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
+import {awardManifest} from '@/server/awards/Awards';
+import {milestoneManifest} from '@/server/milestones/Milestones';
 import {incognitoMask, unmaskColor} from '@/server/incognito/IncognitoMask';
 import {SelectProjectCardToPlay} from '@/server/inputs/SelectProjectCardToPlay';
 import {SelectResource} from '@/server/inputs/SelectResource';
 import {SelectResources} from '@/server/inputs/SelectResources';
 import {SelectSpace} from '@/server/inputs/SelectSpace';
 import {SelectStandardProjectToPlay} from '@/server/inputs/SelectStandardProjectToPlay';
+import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
+import {Expansion, EXPANSIONS} from '@/common/cards/GameModule';
 import {TOURNAMENT_CORPORATION_POOL_SIZE} from '@/common/constants';
 import {GlobalParameter} from '@/common/GlobalParameter';
 import {printedCardName} from '@/common/cards/CardRebalance';
@@ -61,6 +65,8 @@ const FEES: ReadonlyArray<{title: string, name: string}> = [{title: 'Pay 1 float
 export const MODULES = ['prelude', 'prelude2', 'promo', 'venus', 'colonies'] as const;
 
 type Named = {name: string};
+/** What a text for one of the two programs of the Rust bot begins with: nothing for the smaller one. */
+export type Program = '' | 'big\n';
 /** An entry of the menu of a turn. */
 type Entry = 'claim' | 'greenery' | 'heat' | 'action' | 'play' | 'trade' | 'end' | 'award' | 'project' | 'pass' | 'sell';
 
@@ -220,6 +226,22 @@ export class BotWords {
       ...expansions.prelude ? [`preludes=${startingPreludes}`, `preludeDraft=${flag(preludeDraftVariant === true)}`] : [],
       ...solarPhaseOption ? ['worldGovernment=1'] : [],
     ].join(' ');
+  }
+
+  /** The larger one of the two programs, see `rust/big`. */
+  public static readonly BIG: Program = 'big\n';
+  /** The expansions that the smaller one knows. */
+  private static readonly USUAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
+  /** The maps that the smaller one knows, with their own milestones and awards. */
+  public static readonly USUAL_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+
+  /** The program for this game. The larger program is slower, so it only gets what the smaller one doesn't know. */
+  public static program({gameOptions: {boardName, expansions}, milestones, awards}: IGame): Program {
+    const isUsual = (goals: ReadonlyArray<Named>, {boards}: {boards: Readonly<Record<BoardName, ReadonlyArray<string>>>}) =>
+      goals.length === 5 && goals.every(({name}) => BotWords.USUAL_BOARDS.some((board) => boards[board].includes(name)));
+    const isSmall = EXPANSIONS.every((expansion) => !expansions[expansion] || BotWords.USUAL_EXPANSIONS.includes(expansion)) &&
+      BotWords.USUAL_BOARDS.includes(boardName) && isUsual(milestones, milestoneManifest) && isUsual(awards, awardManifest);
+    return isSmall ? '' : BotWords.BIG;
   }
 
   /** A name of a board, milestone or award without spaces and dots, as in `rust/src/def.rs`. */

@@ -625,10 +625,15 @@ fn expected() -> Vec<String> {
             all.extend((0..behavior.or.len()).map(|tag| format!("option: {}{version}, tag {tag}", name(card))));
         }
     }
-    // Nobody can claim these without Colonies or Venus
-    let can_be = |milestone: &Milestone| HAS_EXPANSIONS || !matches!(milestone, Milestone::Pioneer | Milestone::Planetologist);
+    // Nobody can claim Lobbyist without Turmoil
+    let can_be = |&milestone: &Milestone| (ALL_MAPS || milestone.is_usual()) && milestone != Milestone::Lobbyist;
     all.extend(Milestone::ALL.iter().filter(|(milestone, _)| can_be(milestone)).map(|(_, name)| format!("milestone: {name}")));
-    all.extend(Award::ALL.iter().flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]));
+    all.extend(
+        Award::ALL
+            .iter()
+            .filter(|(award, _)| ALL_MAPS || award.is_usual())
+            .flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]),
+    );
     for board in &crate::data::BOARDS {
         let reserved = board.noctis.map_or(0, |space| 1 << space);
         all.extend(bits(board.ocean).map(|space| format!("tile 1 on {} space {space}", board.name)));

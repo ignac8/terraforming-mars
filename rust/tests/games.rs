@@ -4,7 +4,7 @@ use tm::bot::{Bot, Mind};
 use tm::cards::code;
 use tm::data::BOARDS;
 use tm::data::card::*;
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MONEY, MOST_GOALS, Milestone, Parameter, USUAL_MAPS, module, source};
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MONEY, MOST_GOALS, Milestone, Parameter, module, source};
 use tm::jobs::{Act, Answer, Payment, Reaction, Step, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -20,11 +20,11 @@ fn start(number: u32) -> Game {
     let players = 2 + (number % 4) as u8;
     let mut dice = Rng::from_words([number, 1, 1, 1]);
     // The goals of the map or any others, each at most once, and not always as many
-    let board = number as usize / 4 % if ALL_MAPS { BOARDS.len() } else { USUAL_MAPS };
+    let board = number as usize / 4 % BOARDS.len();
     let mut goals = BOARDS[board].goals;
     if ALL_MAPS && number % 7 > 2 {
         let (mut milestones, mut awards) = (Milestone::ALL.to_vec(), Award::ALL.to_vec());
-        let count = if cfg!(feature = "big-map") { 1 + dice.below(MOST_GOALS) } else { MOST_GOALS };
+        let count = if cfg!(feature = "big") { 1 + dice.below(MOST_GOALS) } else { MOST_GOALS };
         goals.milestones = Few::from_slice(&Vec::from_iter((0..count).map(|_| milestones.swap_remove(dice.below(milestones.len())).0))).unwrap();
         goals.awards = Few::from_slice(&Vec::from_iter((0..count).map(|_| awards.swap_remove(dice.below(awards.len())).0))).unwrap();
     }
@@ -247,6 +247,23 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
     assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
     assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
     assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
+    // Only the larger program has these
+    assert_eq!(parse_game(&line.replace("Elysium", "UtopiaPlanitia")).is_ok(), ALL_MAPS);
+    let goals = "Terraformer,Mayor,Gardener,Builder,Planner|Landlord,Scientist,Banker,Thermalist,";
+    assert!(parse_game(&format!("{line} goals={goals}Miner")).is_ok());
+    assert_eq!(parse_game(&format!("{line} goals={goals}Collector")).is_ok(), ALL_MAPS);
+}
+
+#[test]
+fn pharmacy_union_among_the_events_counts_for_promoter_but_is_no_project_card() {
+    let goals = [Award::Innovator, Award::Promoter, Award::Landlord, Award::Banker, Award::Miner];
+    let mut game = start(1);
+    game.setup.modules = module::PROMO;
+    game.setup.goals.awards = Few::from_slice(&goals).unwrap();
+    let scores = |game: &Game| [Award::Innovator, Award::Promoter].map(|award| game.award_score(0, award));
+    let before = scores(&game);
+    game.players[0].is_disabled = true;
+    assert_eq!(scores(&game), if HAS_EXPANSIONS { [before[0], before[1] + 1] } else { before });
 }
 
 #[test]

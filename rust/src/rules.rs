@@ -95,6 +95,7 @@ impl Game {
         player.stock[MONEY] + if player.heat_is_money { self.available_heat(p) } else { 0 }
     }
 
+    // Inline, as `budget`, `can_play` and `has_effects`: thinking asks them all the time, and with more callers the compiler stops doing it by itself
     #[inline(always)]
     pub fn can_afford(&self, p: P, budget: &Budget) -> bool {
         let player = &self.players[p];
@@ -331,7 +332,12 @@ impl Game {
 
     /// Played events. Pharmacy Union counts as one once it lies face down.
     pub fn events(&self, p: P) -> i16 {
-        (self.players[p].events + (self.has_promo() && self.players[p].is_disabled) as u8) as i16
+        (self.players[p].events + self.has_corporation_in_events(p) as u8) as i16
+    }
+
+    /// Whether Pharmacy Union lies among the events of the player.
+    pub fn has_corporation_in_events(&self, p: P) -> bool {
+        self.has_promo() && self.players[p].is_disabled
     }
 
     /// The player with Mons Insurance.
@@ -570,9 +576,6 @@ impl Game {
         others + (next + player.easier) as i16
     }
 
-    /// Whether the player can play this card now.
-    ///
-    /// Thinking asks this all the time. It and what it calls for each card are inlined, because calls make it slower by a third.
     #[inline(always)]
     pub fn can_play(&self, p: P, card: Card, discounts: &Discounts) -> bool {
         // Cheapest test first: most cards in a hand are too expensive

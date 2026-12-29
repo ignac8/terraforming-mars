@@ -293,6 +293,8 @@ pub enum Act {
         unit: u8,
         count: i8,
     },
+    /// One resource, whichever the player wants.
+    AnyStock,
     Draw {
         count: u8,
         keep: u8,
@@ -498,6 +500,8 @@ pub enum Reaction {
     Greenery(bool, Then),
     Tile(u8, Card, Then),
     Tiles(u8, Step),
+    /// The tag of the choice is a resource.
+    AnyStock,
     AddTo(u8),
     /// The tag of the choice is a player.
     RemovePlants(u8),
@@ -792,6 +796,7 @@ impl Act {
         match self {
             Act::Ocean { .. } | Act::OceanFor { .. } => Priority::PlaceOcean,
             Act::AddTo { .. } | Act::Stock { .. } => Priority::Gain,
+            Act::AnyStock => Priority::Default,
             Act::Production { count, .. } => {
                 if *count < 0 {
                     Priority::Lose

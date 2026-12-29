@@ -2,7 +2,8 @@
 //   record.ts '{"first": 0, "last": 100, "bots": 0.5}'
 // `bots`: the part of the games where the bot plays some of the seats. The others answer at random.
 // `only`: card names: these come up in the hands as often as possible. `tweak`: false leaves out all changes from outside.
-// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€.
+// `edge`: with cards of `only` that place a tile, often leaves only the space on Hellas or Vastitas Borealis that costs M€. On Amazonis
+// Planitia it leaves those that give any resource, for a mine and the tiles after it.
 // `boards`: names of the maps to play on, or "all". Tharsis, Hellas and Elysium if it isn't there.
 // `goals`: true deals any of the milestones and awards that can come up at random, and names are goals that are always among them. With this or `boards` changes from outside help towards goals.
 // `each`: with `goals`, how many milestones and how many awards a game has, for the larger program. 5 if it isn't there.
@@ -13,10 +14,12 @@
 // `promo`: the part of the games with promo cards, all of them or none if it is left out. `only`: "promo" stands for all these cards.
 // `colonies`: true plays with the expansion Colonies. `only`: "colonies" stands for all its cards.
 // `short`: who gets a card of `only` from outside has about as many M€ as it costs, sometimes not enough. Otherwise it is always enough.
-// `program`: a file from build.sh to use instead of assets/bot/bot.wasm, as the one with `HAS_EXPANSIONS = false`, which plays without expansions.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `corporations`: at least five names of printed ones: all others are banned.
 // `keep`: a file for the recording of the last game that differs.
+// `big`: always with the larger program. Without it each game goes to the one that the server would choose.
+// `both`: with both programs, for games that the smaller one knows. The bots of both have to give the same answers.
+// `work`: how much the bots think ahead. Not at all if it isn't there.
 // `only`: "venus" stands for all cards that need Venus, "coded" for all cards with effects that are code.
 // `pairs`: each prelude of `only` comes up once in every game, together with any other one. `generations`: games end after so many.
 //
@@ -86,7 +89,7 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number, venus?: number, promo?: number, colonies?: boolean, corporations?: string, keep?: string, pairs?: boolean, generations?: number, program?: string, short?: boolean};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number, venus?: number, promo?: number, colonies?: boolean, corporations?: string, keep?: string, pairs?: boolean, generations?: number, big?: boolean, both?: boolean, work?: number, short?: boolean};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
@@ -99,11 +102,14 @@ const venusCards = [VENUS_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST, PROMO_CARD_MANI
 const coloniesCards = [...Object.keys(COLONIES_CARD_MANIFEST.projectCards), 'Ceres Tech Market', 'L1 Trade Terminal', 'Microgravity Nutrition', 'Soil Studies', 'Venus Allies', 'Venus Trade Hub'];
 const wanted = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : settings.only === 'venus' ? venusCards : settings.only === 'colonies' ? coloniesCards : list(settings.only);
 const TOURNAMENT = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
+/** The programs for this game, and all of them so far. */
+let programs: ReadonlyArray<string> = [];
+const used = new Set<string>();
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'] as const;
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild'] as const;
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
 const boards = settings.boards === undefined ? BOARDS.slice(0, 3) : settings.boards === 'all' ? BOARDS : list(settings.boards) as Array<BoardName>;
 const COLORS = ['blue', 'red', 'green', 'yellow', 'black'] as const;
 const MOST_ANSWERS = 4000;
@@ -920,6 +926,19 @@ class Tweaker {
         return;
       }
     }
+    // Not before a first action, which could need some of this land
+    if (settings.edge && game.gameOptions.boardName === BoardName.AMAZONIS_PLANITIA && game.players.every((one: any) => one.pendingInitialActions.length === 0) && dice.chance(0.5)) {
+      const free = (game.board.spaces as ReadonlyArray<any>).filter((space) => space.spaceType === 'land' && space.tile === undefined && space.player === undefined);
+      for (const space of free.filter((space) => !space.bonus.includes(SpaceBonus.STANDARD_RESOURCE))) {
+        const p = dice.below(game.players.length);
+        space.tile = {tileType: TileType.GREENERY};
+        space.player = game.players[p];
+        write(`t tile ${p} ${TileType.GREENERY} ${spaceAt(space)}`);
+      }
+      this.hand(turn, id(dice.one([CardName.MINING_RIGHTS, CardName.MINING_AREA])));
+      this.stock(turn, 0, 40 + dice.below(40));
+      return this.stock(turn, 3, 8 + dice.below(10));
+    }
     const preludes = game.gameOptions.expansions.prelude ? (game.preludeDeck.drawPile as ReadonlyArray<any>).map((card) => card.name as string) : [];
     if (preludes.length > 0 && dice.chance(0.5)) {
       const favourites = preludes.filter((name) => wanted.includes(name));
@@ -964,8 +983,8 @@ class Tweaker {
       }
       this.production(any(), 0, dice.below(8) - 5);
     } else if (what < 8) {
-      game.temperature = Math.max(game.temperature, -30 + 2 * dice.below(20));
-      game.oxygenLevel = Math.max(game.oxygenLevel, dice.below(15));
+      game.temperature = Math.max(game.temperature, -30 + 2 * dice.below((game.max.temperature + 30) / 2 + 1));
+      game.oxygenLevel = Math.max(game.oxygenLevel, dice.below(game.max.oxygen + 1));
       this.levels();
     } else if (what < 9) {
       for (let i = dice.below(8); i > 0; i--) {
@@ -1126,8 +1145,10 @@ function play(number: number) {
   Game.prototype.log = log;
   game.save = () => Promise.resolve();
   game.log = () => {};
+  programs = settings.both ? ['', BotWords.BIG] : [settings.big ? BotWords.BIG : BotWords.program(game)];
+  programs.forEach((program) => used.add(program));
   const {boardName, expansions, solarPhaseOption} = game.gameOptions as GameOptions;
-  if (boardName !== BOARDS[board] || solarPhaseOption !== options.solarPhaseOption || expansions.prelude !== withPreludes || expansions.venus !== options.expansions.venus || expansions.promo !== promo) {
+  if (boardName !== BOARDS[board] || solarPhaseOption !== options.solarPhaseOption || expansions.prelude !== withPreludes || expansions.venus !== options.expansions.venus || expansions.colonies !== options.expansions.colonies || expansions.promo !== promo) {
     throw new Error('wrong options');
   }
   const banned = options.bannedCards.filter((name) => ids.has(name)).map(id).join(',');
@@ -1204,7 +1225,12 @@ function play(number: number) {
     const input = player.getWaitingFor()!;
     let response: InputResponse | undefined;
     if (isBot[p] && !input.optional) {
-      const [answer, memory] = bot.answer('plan work=0\n' + turns[p].ask(input), 0).split('\n');
+      const question = `plan work=${settings.work ?? 0}\n${turns[p].ask(input)}`;
+      const [reply, other] = programs.map((program) => bot.answer(program + question, 0));
+      if (other !== undefined && other !== reply) {
+        write(`leak the smaller program answers ${reply}, the larger one ${other}`.replaceAll('\n', '\t'));
+      }
+      const [answer, memory] = reply.split('\n');
       turns[p].remember(memory);
       response = site.response(player, input, answer);
     }
@@ -1244,8 +1270,7 @@ function play(number: number) {
   write('end');
 }
 
-let bot = loadBot(settings.program);
-const expected = bot.follow('');
+let bot = loadBot();
 const seen = new Set<string>();
 const different: Array<string> = [];
 const numbers = settings.numbers ?? Array.from({length: settings.last - settings.first}, (_, i) => settings.first + i);
@@ -1260,7 +1285,7 @@ for (const number of numbers) {
   }
   try {
     questions += recording.filter((line) => line.startsWith('q ')).length;
-    const happened = bot.follow(recording.join('\n'));
+    const happened = programs.flatMap((program) => bot.follow(program + recording.join('\n')));
     if (error !== undefined) {
       throw error;
     }
@@ -1274,12 +1299,13 @@ for (const number of numbers) {
     if (settings.keep !== undefined) {
       writeFileSync(settings.keep, recording.join('\n'));
     }
-    bot = loadBot(settings.program); // One that has crashed is of no use
+    bot = loadBot(); // One that has crashed is of no use
     if (different.length === 10) {
       break;
     }
   }
 }
+const expected = Array.from(new Set(Array.from(used).flatMap((program) => bot.follow(program))));
 const never = expected.filter((what) => !seen.has(what));
 process.stdout.write([
   ...different,
