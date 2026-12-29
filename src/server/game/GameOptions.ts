@@ -106,7 +106,12 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   startingCeos: constants.CEO_CARDS_DEALT_PER_PLAYER,
   startingCorporations: constants.CORPORATION_CARDS_DEALT_PER_PLAYER,
   startingPreludes: constants.PRELUDE_CARDS_DEALT_PER_PLAYER,
-  automa: {enabled: false, difficulty: Difficulty.NORMAL},
+  automa: {
+    enabled: false,
+    difficulty: Difficulty.NORMAL,
+    turmoilTRReduction: 10,
+    turmoilSetupDelegates: 0,
+  },
   undoOption: false,
   twoCorpsVariant: false,
 };

@@ -44,6 +44,10 @@ export type AutomaOptions = {
   /** True when the game is played against MarsBot. */
   enabled: boolean;
   difficulty: Difficulty;
+  /** How much Turmoil takes off MarsBot's starting TR: 10, or 7 for a harder game (rulebook C, p.6-7). Older saves lack it. */
+  turmoilTRReduction?: 7 | 10;
+  /** How many MarsBot delegates start in random parties, for a harder game (rulebook C, p.7). Older saves lack it. */
+  turmoilSetupDelegates?: 0 | 1 | 2;
 };
 
 /**
@@ -99,5 +103,6 @@ export type NewGameConfig = {
   startingCeos: number;
   startingPreludes: number;
   customMA?: CustomMA;
+  automa?: AutomaOptions;
   experiment?: ExperimentOptions;
 }
