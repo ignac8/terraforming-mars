@@ -116,6 +116,7 @@ describe('MarsBot', () => {
       corpId: CardName.HELION,
       triggeredCubePositions: ['0:3'],
       vpByGeneration: [20, 24],
+      beforeActionPhasePending: true,
       colonyCubePositions: ['0:5'],
     };
     const [game] = testGame(1, {automa: {enabled: true}});
@@ -544,7 +545,6 @@ describe('MarsBot', () => {
       expect(actual).deep.eq(run.expected);
     });
   }
-
   // Energy is track 4 on Tharsis
   for (const run of [
     {from: 7, full: false, expected: {megacredits: 5, colonies: 1, fleetSize: 1}},

@@ -109,6 +109,7 @@ export const DEFAULT_GAME_OPTIONS: GameOptions = {
   automa: {
     enabled: false,
     difficulty: Difficulty.NORMAL,
+    corporation: false,
     colonyVP: false,
   },
   undoOption: false,

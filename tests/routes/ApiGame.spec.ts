@@ -89,6 +89,7 @@ describe('ApiGame', () => {
           'automa': {
             'enabled': false,
             'difficulty': Difficulty.NORMAL,
+            'corporation': false,
             'colonyVP': false,
           },
           'ceosDraftVariant': false,

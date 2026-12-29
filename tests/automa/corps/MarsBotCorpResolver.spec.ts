@@ -133,15 +133,25 @@ describe('MarsBotCorpResolver', () => {
     expect(marsBot.marsBotBoard.tracks.reduce((total, track) => total + track.position, 0)).eq(1);
   });
 
-  it('tells the corp about the M€ it gains', () => {
-    const marsBot = newMarsBot();
-    marsBot.setCorpAndSetup(new MiningGuildMarsBot());
-    const position = marsBot.marsBotBoard.tracks[TRACK.building].position;
+  // Mining Guild advances its building track for each 10 M€ it gains
+  for (const run of [
+    {governmentIntervention: false, expected: 1},
+    {governmentIntervention: true, expected: 0},
+  ] as const) {
+    it('tells the corp about the M€ it gains and keeps, ' + JSON.stringify(run), () => {
+      const marsBot = newMarsBot();
+      marsBot.setCorpAndSetup(new MiningGuildMarsBot());
+      const position = marsBot.marsBotBoard.tracks[TRACK.building].position;
 
-    marsBot.gainMc(10);
+      if (run.governmentIntervention) {
+        marsBot.withoutTRorMcGain(() => marsBot.gainMc(10));
+      } else {
+        marsBot.gainMc(10);
+      }
 
-    expect(marsBot.marsBotBoard.tracks[TRACK.building].position).eq(position + 1);
-  });
+      expect(marsBot.marsBotBoard.tracks[TRACK.building].position - position).eq(run.expected);
+    });
+  }
 
   it('lets the corp cancel a parameter raise', () => {
     const marsBot = newMarsBot();
@@ -227,6 +237,36 @@ describe('MarsBotCorpResolver', () => {
         cardsPlayed: marsBot.playedProjectCards.length,
         eventTrack: marsBot.marsBotBoard.tracks[TRACK.event].position - eventTrack,
       }).deep.eq(run.expected);
+    });
+  }
+
+  // On Tharsis the colony cubes sit on spaces 7 and 10 of the Space track and 8 of the Energy track, the trade fleet on Energy 9.
+  for (const run of [
+    {corp: CardName.HELION, expected: {corpCubes: ['Energy 9'], colonyCubes: 0, secondTradeFleet: true}},
+    {corp: CardName.THORGATE, expected: {corpCubes: ['Energy 8'], colonyCubes: 0, secondTradeFleet: true}},
+    {corp: CardName.ARIDOR, expected: {corpCubes: [], colonyCubes: 0, secondTradeFleet: true}},
+    {corp: CardName.PALLADIN_SHIPPING, expected: {corpCubes: ['Space 10'], colonyCubes: 0, secondTradeFleet: true}},
+  ] as const) {
+    it('keeps the colony and trade fleet cubes from the corp, ' + run.corp, () => {
+      const [game] = testGame(1, {automa: {enabled: true}, expansions: {colonies: true}});
+      const marsBot = game.marsBot!;
+      const corpCubes: Array<string> = [];
+      const corp = Object.create(newCorp(run.corp));
+      corp.onTrackCubeTrigger = (_: MarsBot, trackIndex: number, position: number) => {
+        corpCubes.push(`${trackIndex === TRACK.space ? 'Space' : 'Energy'} ${position}`);
+        return false;
+      };
+      marsBot.setCorpAndSetup(corp);
+      marsBot.colonyCubePositions = new Set([[TRACK.space, 7], [TRACK.space, 10], [TRACK.power, 8]].map(([track, position]) => `${track}:${position}`));
+      marsBot.triggeredCubePositions.clear();
+      corpCubes.length = 0;
+
+      for (const [tag, position] of [[Tag.SPACE, 7], [Tag.SPACE, 10], [Tag.POWER, 8], [Tag.POWER, 9]] as const) {
+        setTrack(marsBot, tag, position - 1);
+        marsBot.advanceTrack(tag === Tag.SPACE ? TRACK.space : TRACK.power);
+      }
+
+      expect({corpCubes, colonyCubes: marsBot.colonyCubePositions.size, secondTradeFleet: marsBot.player.colonies.getFleetSize() > 1}).deep.eq(run.expected);
     });
   }
 });
