@@ -1,6 +1,6 @@
 import {mount} from '@vue/test-utils';
 import {expect} from 'chai';
-import {afterEach} from 'vitest';
+import {afterEach, vi} from 'vitest';
 import {nextTick} from 'vue';
 import {globalConfig} from '../getLocalVue';
 import MoveAnalysis from '@/client/components/replay/MoveAnalysis.vue';
@@ -105,6 +105,31 @@ describe('ReplayPanel', () => {
       expect(wrapper.text().includes('Too many cards')).eq(run.offer.status === 'cannot');
     });
   }
+
+  it('marks the analysed moves of people in the list of moves', async () => {
+    const grades = {beats: 0, best: 0, good: 0, inaccuracy: 0, mistake: 1, blunder: 0};
+    const summary = {moves: 3, seen: 2, grades, marked: [{saveId: 1, grade: 'mistake'}, {saveId: 3, grade: 'blunder'}], average: 0, unread: 0, differences: []};
+    const replies = [
+      {status: 'ready', movers: ['blue'], known: [{color: 'blue', reply: {status: 'partial', summary}}]},
+      {status: 'done', analyses: [{verdict: 'same', played: 0, thought: {ended: 'alone', games: 0, tried: 1, moves: [{kind: 'pass'}]}}]},
+    ];
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(replies.shift())));
+    const analyses = new MoveAnalyses('p-viewer');
+    await analyses.offer();
+    const made: Array<ReplayMove> = [
+      {saveId: 1, messages: [], movers: ['blue']},
+      {saveId: 2, messages: [], movers: ['red', 'blue']},
+      {saveId: 3, messages: [], movers: ['blue'], undone: true},
+    ];
+    const wrapper = mountPanel({moves: made, analyses, offer: {status: 'ready', movers: ['blue']}});
+    const marks = () => wrapper.findAll('.replay-move').map((row) => row.findAll('.replay-move-grade').map((mark) => mark.text()));
+    expect(marks()).deep.eq([['−− Mistake'], [], []]);
+
+    await analyses.ask(2, 'blue');
+    await nextTick();
+    expect(marks()).deep.eq([['−− Mistake'], ['+ Best move'], []]);
+    vi.unstubAllGlobals();
+  });
 
   it('lists the view-as players in the same order whatever order the view lists them in', () => {
     const colors = (players: Array<typeof blue>) => mountPanel({players}).findAll('.replay-view-player').map((b) => b.text());

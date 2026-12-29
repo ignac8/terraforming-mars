@@ -532,6 +532,48 @@
   font-size: 12px;
 }
 
+// The mark of a move of a person. The sign and the word tell it, the color only helps.
+.move-grade {
+  font-weight: bold;
+}
+
+.move-grade--beats,
+.move-grade--best {
+  color: #7fd67f;
+}
+
+.move-grade--inaccuracy {
+  color: #f2d35c;
+}
+
+.move-grade--mistake {
+  color: #ffa54d;
+}
+
+.move-grade--blunder {
+  color: #ff6b5e;
+}
+
+.replay-move-current .move-grade {
+  color: inherit;
+}
+
+.replay-move-grade {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.whole-game-grades {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
 // Where a viewer says that a move of a bot was bad.
 .mark-move {
   margin: 4px 0;
