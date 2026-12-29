@@ -95,9 +95,8 @@ SKIP_GAME_BUILD=1 android/build-apk.sh   # reuse node_modules and the server bui
 ANDROID_ABIS=arm64-v8a,x86_64 android/build-apk.sh   # add an emulator ABI (about 65 MB more)
 ```
 
-The APK lands in `android/out/` as
-`terraforming-mars-tournament-<date>-<game sha>-<abis>.apk` (and a copy named
-`terraforming-mars-tournament.apk`). The first build downloads
+The APK lands in `android/out/` as `tm-tournament-<date>-<game sha>-<abis>.apk`
+(and a copy named `tm-tournament.apk`). The first build downloads
 Gradle, the Android Gradle plugin and the nodejs-mobile zip (57 MB, cached
 in `android/.cache/`).
 
