@@ -42,14 +42,17 @@ A difference names the game, the answer and the first part of the state that isn
 
 ## New cards and expansions
 
-A new project card or corporation of the base game, Corporate Era or the tournament rules changes the numbers of the cards and needs lines in
+Cards of games without expansions have the first numbers, those of each expansion come after them, in `NUMBERED` of `ts/cards.ts`. So a new expansion
+goes to the end and changes no other number. The order of the decks is another one: `data::PROJECTS` and `data::CORPORATIONS` have it.
+A new project card or corporation of the base game, Corporate Era or the tournament rules does move all numbers behind it. A new card needs lines in
 `src/bot/learned.rs`, where the compiler asks for them: M€ that the card is worth beyond what its effects say, and how much more to pick it in a
 draft, once for games of 2 and once for larger ones. Zeros are a fair start. Bots can't play with other expansions, and the form for a new game
 doesn't offer them there.
 
-The rules here know Prelude and Prelude 2 as well, with the preludes of the promo cards and without cards that need another expansion. Bots don't
-play it well yet, so the form doesn't offer it: nothing is learned about these cards, and `src/bot/preludes.rs` only has a first estimate for what
-they ask. `npm run bot:prove '{"first": 0, "last": 60, "preludes": 1}'` plays such games.
+The rules here know Prelude, Prelude 2 and the promo cards as well, without cards that need another expansion. Bots don't play them well yet, so the
+form doesn't offer them: nothing is learned about these cards, they have zeros in `learned.rs`, and `src/bot/preludes.rs` and `src/bot/promo.rs` only
+have a first estimate for what they ask. What only these cards need in a state is left out of the words for other games.
+`npm run bot:prove '{"first": 0, "last": 60, "preludes": 1}'` and `npm run bot:prove '{"first": 0, "last": 60, "promo": 1, "only": "promo"}'` prove them.
 
 A card with methods of its own needs an entry in one of the files of `src/cards`. `various.rs` has an example of each kind. What to look out for:
 
@@ -60,6 +63,14 @@ A card with methods of its own needs an entry in one of the files of `src/cards`
 - A card isn't on the table yet while it is played. For `on_card_played` it is, and a card reacts to itself.
 - Options come in the order of the game. A resource together with an amount of it or a card for it is one option for each resource.
 - If the game makes a mistake, make the same one here and say so in a comment.
+
+## Payments
+
+A payment is one list of amounts, by `source` in `src/def.rs` and `SOURCES` in `src/server/bot/BotWords.ts`: M€, steel, titanium, heat, plants, and
+then resources on cards. In words the zeros at the end are left out.
+
+- A new card that pays goes to the end of both lists, in `ON_CARDS` with how many M€ one of its resources pays.
+- `Game::budget` and `Game::project_budget` say what it can pay for, with a bit in `Budget::with`.
 
 ## Maps, milestones and awards
 
@@ -81,11 +92,12 @@ about them yet.
 
 | | |
 | --- | --- |
+| `src/sizes.rs` | how much room a game has, and whether the program has room for expansions |
 | `src/state.rs`, `src/def.rs`, `src/jobs.rs` | the state of a game, what cards declare, and what waits to be done |
 | `src/rules.rs`, `src/effects.rs`, `src/answer.rs`, `src/course.rs` | what is allowed, effects, answers, the order of play |
 | `src/preludes.rs` | how preludes are dealt, drafted and played, Head Start and Merger |
 | `src/aims.rs` | what milestones and awards count, for the rules and for the bot |
-| `src/cards` | effects of cards that are code |
+| `src/cards` | effects of cards that are code, those of the promo cards in `src/cards/promo` |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
 | `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |
 | `src/bot/touch.rs` | what a card changes and what milestones, awards and paying cards look at, so that a worth that can't change isn't worked out again. A new one of these needs its line there; `cargo test` stops where one is missing |

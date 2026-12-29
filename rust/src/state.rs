@@ -1,22 +1,11 @@
 //! The whole state of a game as one value without pointers, so a copy of it is a plain copy of memory.
 
-use crate::data::{BOARDS, CORPORATIONS, DEFS, MODULES, PRELUDES, PRINTED_CORPORATIONS, PROJECTS, ROWS};
+use crate::data::{BOARDS, DEFS, MODULES, ROWS};
 use crate::def::*;
 use crate::jobs::{Cont, Job, Question, Waiting};
 use crate::preludes::Pile;
 use crate::rng::Rng;
-
-pub const PLAYERS: usize = 5;
-/// Cards of the project deck.
-pub const CARDS: usize = PROJECTS;
-/// Cards that a player holds or has on the table besides the corporation: projects and preludes.
-pub const HELD: usize = CORPORATIONS + PRINTED_CORPORATIONS;
-pub const OFF_MARS_CITIES: usize = crate::data::CITIES_OFF_MARS.len();
-pub const JOBS: usize = 40;
-/// One for each player and two that wait among the jobs.
-pub const QUESTIONS: usize = PLAYERS + 2;
-/// `Zone` has five, each for every player.
-const ZONES: usize = 5 * PLAYERS;
+pub use crate::sizes::*;
 
 /// For each level of the card rebalance what each card declares: `DEFS` in the order of `ROWS`.
 static BY_LEVEL: [[&Def; ROWS[0].len()]; ROWS.len()] = {
@@ -59,11 +48,6 @@ pub enum Refused {
 
 pub type Done = Result<(), Refused>;
 
-/// Corporations that one player can have: Merger brings a second one, and Double Down a third.
-pub const FIRST_ACTIONS: usize = 3;
-/// Words of a `CardSet`: enough for every card that there is.
-const WORDS: usize = ROWS[0].len().div_ceil(64);
-
 /// A set of cards, a bit for each.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct CardSet(pub [u64; WORDS]);
@@ -79,9 +63,9 @@ impl CardSet {
         self.0[card.0 as usize >> 6] &= !(1 << (card.0 & 63));
     }
 
-    /// Whether the card is in it. `Card::NONE` never is.
+    /// Whether the card is in it. `Card::NONE` never is, nor a card that this program has no room for.
     pub fn has(&self, card: Card) -> bool {
-        self.0.get(card.0 as usize >> 6).is_some_and(|word| word >> (card.0 & 63) & 1 == 1)
+        (card.0 as usize) < NUMBERS && self.0[card.0 as usize >> 6] >> (card.0 & 63) & 1 == 1
     }
 
     pub fn len(&self) -> usize {
@@ -159,6 +143,10 @@ pub enum Zone {
     Drafted,
     /// To pick from in the draft.
     Pack,
+    /// On Self-Replicating Robots, each with its robots as resources.
+    Hosted,
+    /// Drawn to keep one of them.
+    Drawn,
     /// Dealt or drafted preludes, and once the corporation is chosen those that are still to be played.
     Preludes,
 }
@@ -215,6 +203,10 @@ pub struct Player {
     pub easier: u8,
     /// Whether the player has to pick a card in this round of the draft.
     pub to_draft: bool,
+    /// Those who took something from this player in this generation, as bits.
+    pub attackers: u8,
+    /// Pharmacy Union lies face down.
+    pub is_disabled: bool,
 }
 
 /// The rules that a game is played with.
@@ -261,10 +253,14 @@ impl Setup {
     /// Corporations that all players of a tournament game choose from.
     pub const TOURNAMENT_POOL: usize = 5;
 
+    /// The printed corporations of these games in the order of their deck.
+    pub fn printed_corporations(self) -> impl Iterator<Item = Card> {
+        Card::printed_corporations().filter(move |&card| self.has(card))
+    }
+
     /// Whether there are enough printed corporations for everybody.
     pub fn has_enough_corporations(&self) -> bool {
-        let there = (CORPORATIONS..CORPORATIONS + PRINTED_CORPORATIONS).filter(|&i| self.has(Card(i as u16))).count();
-        self.tournament || self.corporations > 0 && self.players as usize * self.corporations as usize <= there
+        self.tournament || self.corporations > 0 && self.players as usize * self.corporations as usize <= self.printed_corporations().count()
     }
 
     /// Whether games with these modules have the card. The corporations of a tournament need no module.
@@ -300,6 +296,8 @@ pub struct Game {
     pub milestones_count: u8,
     pub awards: [(u8, u8); 3],
     pub awards_count: u8,
+    /// Whether somebody has lost plants to another player in this generation.
+    pub plants_removed: bool,
 
     // Sets of spaces
     pub tiles: Spaces,
@@ -313,12 +311,16 @@ pub struct Game {
     pub tile_card: [Card; SPACES],
     /// Whose the cities off Mars are, as in `data::CITIES_OFF_MARS`.
     pub off_mars: [Option<u8>; OFF_MARS_CITIES],
+    /// The space of Mars Nomads.
+    pub nomads: Spaces,
+    /// Cities with a cathedral of St. Joseph: on Mars, and off Mars as bits by their place.
+    pub cathedrals: (Spaces, u8),
 
     /// The draw pile is `deck[deck_start..deck_end]` with its top at the end.
-    pub deck: [Card; CARDS],
+    pub deck: [Card; DECK],
     pub deck_start: u16,
     pub deck_end: u16,
-    pub discards: [Card; CARDS],
+    pub discards: [Card; DECK],
     pub discards_count: u16,
 
     /// The next card in the same zone.
@@ -332,11 +334,11 @@ pub struct Game {
     pub players: [Player; PLAYERS],
 
     /// The preludes that nobody has, and the corporations that nobody was offered or has chosen. Tournament games don't note the corporations.
-    pub preludes: Pile<PRELUDES>,
-    pub corporation_pile: Pile<PRINTED_CORPORATIONS>,
+    pub preludes: Pile<PRELUDE_DECK>,
+    pub corporation_pile: Pile<CORPORATION_DECK>,
 
     /// Corporations to choose from, see `offered_to`.
-    pub offered: [Card; PRINTED_CORPORATIONS],
+    pub offered: [Card; PRINTED],
 
     pub waiting: [Waiting; PLAYERS],
     /// How the game goes on after the answer of each player.
@@ -399,6 +401,8 @@ impl Player {
         first_actions: [Card::NONE; FIRST_ACTIONS],
         easier: 0,
         to_draft: false,
+        attackers: 0,
+        is_disabled: false,
     };
 }
 
@@ -425,6 +429,7 @@ impl Game {
             milestones_count: 0,
             awards: [(0, 0); 3],
             awards_count: 0,
+            plants_removed: false,
             tiles: 0,
             oceans: 0,
             cities: 0,
@@ -433,10 +438,12 @@ impl Game {
             tile: [tile::NONE; SPACES],
             tile_card: [Card::NONE; SPACES],
             off_mars: [None; OFF_MARS_CITIES],
-            deck: [Card::NONE; CARDS],
+            nomads: 0,
+            cathedrals: (0, 0),
+            deck: [Card::NONE; DECK],
             deck_start: 0,
             deck_end: 0,
-            discards: [Card::NONE; CARDS],
+            discards: [Card::NONE; DECK],
             discards_count: 0,
             next: [Card::NONE; HELD],
             zone_first: [Card::NONE; ZONES],
@@ -446,7 +453,7 @@ impl Game {
             players: [Player::NEW; PLAYERS],
             preludes: Pile::new(),
             corporation_pile: Pile::new(),
-            offered: [Card::NONE; PRINTED_CORPORATIONS],
+            offered: [Card::NONE; PRINTED],
             waiting: [Waiting::No; PLAYERS],
             cont: [Cont::Nothing; PLAYERS],
             jobs: [Job::NONE; JOBS],
@@ -459,6 +466,16 @@ impl Game {
 
     pub fn board(&self) -> &'static Board {
         &BOARDS[self.setup.board as usize]
+    }
+
+    /// Whether the game has promo cards.
+    pub fn has_promo(&self) -> bool {
+        HAS_EXPANSIONS && self.setup.modules & module::PROMO != 0
+    }
+
+    /// Whether the game has cards of Prelude or Prelude 2, and with them all that only these bring.
+    pub fn has_preludes(&self) -> bool {
+        HAS_EXPANSIONS && self.setup.modules & (module::PRELUDE | module::PRELUDE_2) != 0
     }
 
     pub fn goals(&self) -> &GoalSet {
@@ -522,8 +539,13 @@ impl Game {
         zone as usize * PLAYERS + p
     }
 
+    /// Whether this program has the zone. If not, there is never a card in it.
+    fn has_zone(zone: Zone) -> bool {
+        (zone as usize) < ZONES / PLAYERS
+    }
+
     pub fn cards(&self, zone: Zone, p: P) -> impl Iterator<Item = Card> + '_ {
-        let mut at = self.zone_first[Game::zone(zone, p)];
+        let mut at = if Game::has_zone(zone) { self.zone_first[Game::zone(zone, p)] } else { Card::NONE };
         std::iter::from_fn(move || {
             let card = at;
             if card == Card::NONE {
@@ -535,7 +557,7 @@ impl Game {
     }
 
     pub fn len(&self, zone: Zone, p: P) -> usize {
-        self.zone_len[Game::zone(zone, p)] as usize
+        if Game::has_zone(zone) { self.zone_len[Game::zone(zone, p)] as usize } else { 0 }
     }
 
     pub fn holds(&self, zone: Zone, p: P, card: Card) -> bool {
@@ -558,6 +580,9 @@ impl Game {
 
     /// Whether the card was there.
     pub fn take(&mut self, zone: Zone, p: P, card: Card) -> bool {
+        if !Game::has_zone(zone) {
+            return false;
+        }
         let z = Game::zone(zone, p);
         let (mut before, mut at) = (Card::NONE, self.zone_first[z]);
         while at != card {
@@ -643,6 +668,18 @@ impl Game {
             Some(place) => self.off_mars[place as usize].is_some(),
             None => has(self.cities, space),
         }
+    }
+
+    /// The city gets a cathedral, if there is one that has none.
+    pub fn add_cathedral(&mut self, city: u8) -> Option<()> {
+        if !self.is_city(city) {
+            return None;
+        }
+        match city.checked_sub(OFF_MARS) {
+            Some(place) => self.cathedrals.1 |= 1 << place,
+            None => self.cathedrals.0 |= 1 << city,
+        }
+        Some(())
     }
 
     /// How many cities off Mars this player has, or all players together.

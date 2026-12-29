@@ -1,12 +1,12 @@
 //! A player who answers at random with what is allowed: to measure speed and as an example of how to drive a game.
 
 use crate::data::STANDARD_PROJECTS;
-use crate::data::card::{PSYCHROPHILES, SPIRE};
+use crate::data::card::SOIL_ENRICHMENT;
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::rng::Rng;
-use crate::rules::{Budget, CARD_COST, ON_CARD_VALUE};
+use crate::rules::{Budget, CARD_COST};
 use crate::state::*;
 
 fn one_of(rng: &mut Rng, set: Spaces) -> u8 {
@@ -33,46 +33,50 @@ fn some_cards(rng: &mut Rng, mut cards: CardSet, count: usize) -> CardSet {
 pub fn simple_payment(g: &Game, p: P, budget: &Budget) -> Payment {
     let player = &g.players[p];
     let mut left = budget.cost;
-    let mut take = |there: i16, value: i16| {
-        let amount = (left / value).min(there).max(0);
+    let mut take = |unit: usize, value: i16| {
+        let amount = (left / value).min(player.stock[unit] - budget.reserved[unit]).max(0);
         left -= amount * value;
         amount as u16
     };
-    let on_card = |card: Card| g.stored_if_there(p, card) as i16;
     let mut payment = Payment::default();
-    if budget.steel {
-        payment.steel = take(player.stock[STEEL] - budget.reserved[STEEL], player.steel_value as i16);
+    let (steel, titanium) = (budget.takes(source::STEEL), budget.takes(source::TITANIUM));
+    if steel {
+        payment[source::STEEL] = take(STEEL, player.steel_value as i16);
     }
-    if budget.titanium {
-        payment.titanium = take(player.stock[TITANIUM] - budget.reserved[TITANIUM], player.titanium_value as i16);
+    if titanium {
+        payment[source::TITANIUM] = take(TITANIUM, player.titanium_value as i16);
     }
-    if budget.microbes {
-        payment.microbes = take(on_card(PSYCHROPHILES), ON_CARD_VALUE as i16);
-    }
-    if budget.science {
-        payment.science = take(on_card(SPIRE), ON_CARD_VALUE as i16);
-    }
-    payment.money = take(player.stock[MONEY] - budget.reserved[MONEY], 1);
+    payment[source::MONEY] = take(MONEY, 1);
     if player.heat_is_money {
-        payment.heat = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
-        left -= payment.heat as i16;
+        payment[source::HEAT] = (left.max(0)).min(player.stock[HEAT] - budget.reserved[HEAT]) as u16;
+        left -= payment[source::HEAT] as i16;
     }
     // Not enough money for the rest: one more metal than would fit
-    for (allowed, unit, value, amount) in
-        [(budget.steel, STEEL, player.steel_value, &mut payment.steel), (budget.titanium, TITANIUM, player.titanium_value, &mut payment.titanium)]
-    {
-        while allowed && left > 0 && (*amount as i16) < player.stock[unit] {
-            *amount += 1;
+    for (allowed, source, unit, value) in [(steel, source::STEEL, STEEL, player.steel_value), (titanium, source::TITANIUM, TITANIUM, player.titanium_value)] {
+        while allowed && left > 0 && (payment[source] as i16) < player.stock[unit] {
+            payment[source] += 1;
             left -= value as i16;
         }
     }
-    for (allowed, card, amount) in [(budget.microbes, PSYCHROPHILES, &mut payment.microbes), (budget.science, SPIRE, &mut payment.science)] {
-        if allowed && left > 0 && (*amount as i16) < on_card(card) {
-            *amount += 1;
-            left -= ON_CARD_VALUE as i16;
+    if budget.takes_more() {
+        let mut round_up = |there: i16, value: i16| {
+            let amount = ((left + value - 1) / value).clamp(0, there.max(0));
+            left -= amount * value;
+            amount as u16
+        };
+        for (source, card, value) in source::on_cards().filter(|&(source, ..)| budget.takes(source)) {
+            payment[source] = round_up(g.stored_to_pay(p, card, budget) as i16, value);
+        }
+        if budget.takes(source::PLANTS) {
+            payment[source::PLANTS] = round_up(player.stock[PLANTS], source::PLANT_VALUE);
         }
     }
     payment
+}
+
+fn one_place(rng: &mut Rng, q: &Question) -> u8 {
+    let place = rng.below(q.places().count());
+    q.places().nth(place).unwrap_or(0)
 }
 
 fn play_one(g: &Game, p: P, rng: &mut Rng, cards: &CardSet) -> Answer {
@@ -116,17 +120,23 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
                     let count = least + rng.below(most - least + 1);
                     Answer::Cards(some_cards(rng, q.cards, count))
                 }
-                Ask::Space => Answer::Space(one_of(rng, q.spaces)),
+                Ask::Space => Answer::Space(one_place(rng, q)),
                 Ask::Amount => Answer::Amount(amount(rng)),
                 Ask::Player => Answer::Player(one_of(rng, q.players as Spaces)),
                 Ask::Pay => Answer::Pay(simple_payment(g, p, &g.bill(q))),
+                Ask::Resources => {
+                    let mut units = [0; 6];
+                    (0..q.most).for_each(|_| units[rng.below(6)] += 1);
+                    Answer::Units(units)
+                }
                 Ask::Options => {
                     let option = rng.below(q.choices().len());
                     let detail = match q.choices()[option].pick {
+                        Pick::Pay => return Answer::PaidOption(option as u8, simple_payment(g, p, &g.bill(q))),
                         Pick::Nothing | Pick::OnlyCardOf(_) => 0,
-                        pick @ (Pick::Card | Pick::CardOf(_)) => one_card(rng, &q.cards_of(g, pick)).0,
+                        pick @ (Pick::Card | Pick::CardOf(_) | Pick::Hosted | Pick::NotHosted) => one_card(rng, &q.cards_of(g, pick)).0,
                         Pick::Player => one_of(rng, q.players as Spaces) as u16,
-                        Pick::Space => one_of(rng, q.spaces) as u16,
+                        Pick::Space => one_place(rng, q) as u16,
                         Pick::Amount => amount(rng),
                     };
                     Answer::Option(option as u8, detail)
@@ -139,7 +149,10 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
 }
 
 fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
-    let menu = g.menu(p);
+    let mut menu = g.menu(p);
+    if menu.cards.has(SOIL_ENRICHMENT) && !g.is_payable(p, SOIL_ENRICHMENT, &g.discounts(p)) {
+        menu.cards.remove(SOIL_ENRICHMENT);
+    }
     let claimable = bits(menu.milestones)
         .filter(|&i| g.reaches(p, g.goals().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p)))
         .fold(0, |sum: Spaces, i| sum | 1 << i);

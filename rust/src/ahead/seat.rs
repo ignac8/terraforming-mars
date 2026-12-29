@@ -1,7 +1,6 @@
 //! What a player remembers of the cards.
 
-use crate::data::card::BOARD_OF_DIRECTORS;
-use crate::data::{CORPORATIONS, PRINTED_CORPORATIONS};
+use crate::data::card::{BOARD_OF_DIRECTORS, LAW_SUIT};
 use crate::def::*;
 use crate::jobs::*;
 use crate::state::*;
@@ -92,6 +91,10 @@ pub(crate) fn drawn_cards(g: &Game) -> Vec<(P, Card)> {
         if let (Some(owner), Reaction::Go(step) | Reaction::Pay(Then::Go(step))) = (owners[place as usize], question.reaction) {
             found.extend(drawn_by_directors(&step).map(|card| (owner, card)));
         }
+        // Until the player has chosen whom to sue, the card is nowhere else
+        if let (Some(owner), Reaction::Go(Step { card: LAW_SUIT, .. })) = (owners[place as usize], question.reaction) {
+            found.push((owner, LAW_SUIT));
+        }
     }
     for job in &g.jobs[..g.jobs_count as usize] {
         if let Some(drawn) = drawn_for(&mut job.act.clone()) {
@@ -101,14 +104,14 @@ pub(crate) fn drawn_cards(g: &Game) -> Vec<(P, Card)> {
             found.extend(drawn_by_directors(&step).map(|card| (job.player as P, card)));
         }
     }
+    found.extend(g.seats().flat_map(|p| g.cards(Zone::Drawn, p).map(move |card| (p, card))));
     found
 }
 
 impl Seat {
     /// The seat at the start of a game. `banned` are the cards and corporations that these games don't have.
     pub fn new(g: &Game, p: P, banned: &CardSet) -> Seat {
-        let corporations =
-            (CORPORATIONS..CORPORATIONS + PRINTED_CORPORATIONS).map(|i| Card(i as u16)).filter(|&card| g.setup.has(card) && !banned.has(card)).collect();
+        let corporations = g.setup.printed_corporations().filter(|&card| !banned.has(card)).collect();
         let mut seat = Seat { p, corporations, discarded: CardSet::EMPTY, passed: CardSet::EMPTY, fresh: CardSet::EMPTY, packs: [CardSet::EMPTY; PLAYERS] };
         seat.packs[p] = cards_of(g, Zone::Pack, p);
         seat.fresh = seat.packs[p];

@@ -13,12 +13,12 @@ pub const CARDS: &[Entry] = &[
         Code {
             play: Some(|g, p, this| {
                 if follows_ecology_experts(g, p) {
-                    g.add_to_card(p, this, 2);
+                    g.add_to_card(p, this, 2)?;
                 }
                 Ok(None)
             }),
             on_card_played: Some(|g, p, this, card| {
-                g.add_to_card(p, this, living_tags(g, card));
+                g.add_to_card(p, this, living_tags(g, card))?;
                 Ok(None)
             }),
             ..Code::NONE
@@ -68,7 +68,7 @@ pub const CARDS: &[Entry] = &[
                 }
                 Ok(None)
             }),
-            go: Some(recyclon),
+            go: Some(remove_or_add_microbes),
             ..Code::NONE
         },
     ),
@@ -99,7 +99,7 @@ fn viral_choice(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
         return Ok(Some(Question::options(Reaction::Go(Step::with(step.card, 1, step.data))).option(0).option(1)));
     }
     match reply.tag {
-        0 => g.add_to_card(p, Card(step.data), 1),
+        0 => g.add_to_card(p, Card(step.data), 1)?,
         _ => g.add_stock(p, PLANTS, 1),
     }
     Ok(None)
@@ -163,7 +163,7 @@ fn sagitta(g: &mut Game, p: P, _: Card, card: Card) -> Asks {
 }
 
 /// Step 0: its turn comes. 1: removing 2 microbes (0) or adding one (1) is chosen.
-fn recyclon(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
+pub(super) fn remove_or_add_microbes(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     if step.step == 0 && g.stored(p, step.card) >= 2 {
         return Ok(Some(Question::options(Reaction::Go(Step::new(step.card, 1))).option(0).option(1)));
     }
@@ -171,7 +171,7 @@ fn recyclon(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
         g.remove_from_card(p, step.card, 2);
         g.add_production(p, PLANTS, 1)?;
     } else {
-        g.add_to_card(p, step.card, 1);
+        g.add_to_card(p, step.card, 1)?;
     }
     Ok(None)
 }
@@ -180,7 +180,7 @@ const ECOTEC_EFFECT: Code = Code {
     on_card_played: Some(ecotec),
     go: Some(|g, p, _, reply| {
         match reply.tag {
-            ECOTEC_MICROBE => g.add_to_card(p, reply.card, 1),
+            ECOTEC_MICROBE => g.add_to_card(p, reply.card, 1)?,
             _ => g.add_stock(p, PLANTS, 1),
         }
         Ok(None)

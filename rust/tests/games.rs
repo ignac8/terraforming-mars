@@ -2,12 +2,14 @@
 
 use tm::bot::{Bot, Mind};
 use tm::data::BOARDS;
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, USUAL_MAPS, module};
+use tm::data::card::{DECOMPOSERS, PSYCHROPHILES, SOIL_ENRICHMENT};
+use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MOST_GOALS, Milestone, Parameter, USUAL_MAPS, module, source};
 use tm::jobs::{Act, Answer, Payment, Reaction, Then};
 use tm::random::random_answer;
 use tm::replay::parse_game;
 use tm::rng::Rng;
 use tm::state::*;
+use tm::words::{describe_answer, parse_answer};
 
 fn start(number: u32) -> Game {
     let tournament = number.is_multiple_of(3);
@@ -44,7 +46,7 @@ fn nonsense(rng: &mut Rng) -> Answer {
     let mut byte = || rng.below(256) as u8;
     let (a, b, c) = (byte(), byte(), byte());
     let cards: CardSet = [Card(b as u16), Card(c as u16)].into_iter().collect();
-    let payment = Payment { money: a as u16, steel: b as u16 % 4, titanium: c as u16 % 4, ..Payment::default() };
+    let payment = Payment(std::array::from_fn(|source| [a as u16, b as u16 % 4, c as u16 % 4].get(source).copied().unwrap_or(0)));
     match a % 19 {
         0 => Answer::Start { corporation: Card(b as u16), cards },
         1 => Answer::Greenery(b),
@@ -108,7 +110,7 @@ fn every_card_lies_in_one_place() {
         while let Some(p) = game.next_player() {
             let answer = random_answer(&game, p, &mut rng);
             game.answer(p, &answer).unwrap();
-            let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack];
+            let zones = [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack, Zone::Hosted, Zone::Drawn];
             let with_players: usize =
                 game.seats().map(|p| zones.iter().map(|&zone| game.cards(zone, p).filter(|card| card.is_project()).count()).sum::<usize>()).sum();
             let offered: usize = game
@@ -127,6 +129,48 @@ fn every_card_lies_in_one_place() {
                 })
                 .sum();
             assert_eq!(with_players + offered + waiting + game.draw_pile().len() + game.discard_pile().len(), all, "game {number}");
+        }
+    }
+}
+
+#[test]
+fn soil_enrichment_needs_a_microbe_that_did_not_pay() {
+    for (money, microbes, others, expected) in [
+        (6, 1, 0, [true, false, false]),
+        (4, 1, 0, [false, false, false]),
+        (4, 2, 0, [false, true, false]),
+        (4, 1, 1, [false, true, false]),
+        (2, 2, 1, [false, false, true]),
+    ] {
+        let mut game = (0..).map(start).find(|game| game.setup.modules == module::PRELUDE | module::PROMO && game.setup.rebalance == 0).unwrap();
+        let mut rng = Rng::from_words([1, 2, 3, 4]);
+        while game.phase != Phase::Action {
+            let p = game.next_player().unwrap();
+            let answer = random_answer(&game, p, &mut rng);
+            game.answer(p, &answer).unwrap();
+        }
+        let p = game.next_player().unwrap();
+        for zone in [Zone::Hand, Zone::Table] {
+            let cards: Vec<Card> = game.cards(zone, p).collect();
+            assert!(cards.into_iter().all(|card| game.take(zone, p, card)));
+        }
+        for (card, count) in [(PSYCHROPHILES, microbes), (DECOMPOSERS, others)] {
+            game.put(Zone::Table, p, card);
+            game.on_card[card.0 as usize] = count;
+        }
+        game.players[p].played = [PSYCHROPHILES, DECOMPOSERS].into_iter().collect();
+        game.put(Zone::Hand, p, SOIL_ENRICHMENT);
+        game.players[p].stock = [money, 0, 0, 0, 0, 0];
+        game.players[p].heat_is_money = false;
+        let discounts = game.discounts(p);
+        let name = format!("{money} M€, microbes: {microbes} and {others}");
+        assert!(game.can_play(p, SOIL_ENRICHMENT, &discounts), "{name}");
+        assert_eq!(game.is_payable(p, SOIL_ENRICHMENT, &discounts), expected.contains(&true), "{name}");
+        for (paid, expected) in expected.into_iter().enumerate() {
+            let mut payment = Payment::default();
+            payment[source::MONEY] = 6 - 2 * paid as u16;
+            payment[source::MICROBES] = paid as u16;
+            assert_eq!(game.pays_for(p, SOIL_ENRICHMENT, &payment, &discounts), expected, "{name}: {paid} pay");
         }
     }
 }
@@ -176,6 +220,21 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
     assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
     assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
     assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
+}
+
+#[test]
+fn a_payment_is_read_with_and_without_the_zeros_at_the_end() {
+    for (words, expected) in [
+        ("play 3 7", "play 3 7"),
+        ("play 3 7 0 0 0 0", "play 3 7"),
+        ("project 1 0 2 0 0 0 0 0", "project 1 0 2"),
+        ("pay", "pay"),
+        ("payoption 1 5", "payoption 1 5"),
+        ("option 1 5", "option 1 5"),
+    ] {
+        assert_eq!(parse_answer(words).map(|answer| describe_answer(&answer)).as_deref(), Some(expected), "{words}");
+    }
+    assert_eq!(parse_answer(&format!("pay{} 1", " 0".repeat(tm::def::source::COUNT))), None);
 }
 
 #[test]
