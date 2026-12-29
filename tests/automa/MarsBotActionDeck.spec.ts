@@ -15,7 +15,6 @@ import {Asteroid} from '@/server/cards/base/Asteroid';
 import {Mine} from '@/server/cards/base/Mine';
 import {TestGameOptions, testGame} from '../TestGame';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
-import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /** A bonus card that runs `effect` when it resolves, and returns `destroyed`. */
 class TestBonusCard extends MarsBotBonusCard {

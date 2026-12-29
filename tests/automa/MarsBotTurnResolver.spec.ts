@@ -15,7 +15,6 @@ import {ColonyDeserializer} from '@/server/colonies/ColonyDeserializer';
 import {testGame} from '../TestGame';
 import {fakeCard, maxOutOceans, runAllActions, setTemperature, setVenusScaleLevel} from '../TestingUtils';
 import {recordingMarsBot} from './corps/RecordingMarsBot';
-import {Difficulty} from '@/common/automa/AutomaTypes';
 
 /** The Tharsis tracks without their icons, with `action` on space 1 of the Building track. */
 function tracksWith(action?: TrackAction): ReadonlyArray<TrackDefinition> {
