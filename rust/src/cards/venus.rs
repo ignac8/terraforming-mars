@@ -154,8 +154,8 @@ pub const CARDS: &[Entry] = &[
     (
         VIRON,
         Code {
-            can_act: Some(|g, p, this| !g.players[p].used.has(this) && !used_actions(g, p).is_empty()),
-            act: Some(|g, p, this| Ok(Some(Question::cards(used_actions(g, p), 1, 1, Reaction::Go(Step::new(this, 0)))))),
+            can_act: Some(|g, p, this| !g.players[p].used.has(this) && !used_actions(g, p, this).is_empty()),
+            act: Some(|g, p, this| Ok(Some(Question::cards(used_actions(g, p, this), 1, 1, Reaction::Go(Step::new(this, 0)))))),
             go: Some(|g, p, _, reply| g.use_action(p, reply.card).map(|()| None)),
             ..Code::NONE
         },

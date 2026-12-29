@@ -11,11 +11,12 @@
 // `government`: the part of the games with World Government Terraforming, 0 if it isn't there. Changes from outside then often bring Mars near its end. Tournament games have none.
 // `venus`: the part of the games with Venus, 0 if it isn't there. They have any 5 milestones and awards, as with `goals`. Tournament games have none.
 // `promo`: the part of the games with promo cards, all of them or none if it is left out. `only`: "promo" stands for all these cards.
+// `short`: who gets a card of `only` from outside has about as many M€ as it costs, sometimes not enough. Otherwise it is always enough.
 // `program`: a file from build.sh to use instead of assets/bot/bot.wasm, as the one with `HAS_EXPANSIONS = false`, which plays without expansions.
 // `numbers`: these games instead of `first` to `last`. `seen`: prints what has happened in each game.
 // `corporations`: at least five names of printed ones: all others are banned.
 // `keep`: a file for the recording of the last game that differs.
-// `only`: "coded" stands for all cards with effects that are code.
+// `only`: "venus" stands for all cards that need Venus, "coded" for all cards with effects that are code.
 // `pairs`: each prelude of `only` comes up once in every game, together with any other one. `generations`: games end after so many.
 //
 // The Rust side follows each game and says where it differs. One line each, read by src/replay.rs:
@@ -39,10 +40,13 @@ import {SpendableResource} from '@/common/inputs/Spendable';
 import {SeededRandom, StrongRandom} from '@/common/utils/Random';
 import {SpaceId} from '@/common/Types';
 import {TileType} from '@/common/TileType';
+import {newCard} from '@/server/createCard';
 import {REBALANCED_CARDS} from '@/server/cards/rebalance/RebalancedCards';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {GameCards} from '@/server/GameCards';
+import {PRELUDE2_CARD_MANIFEST} from '@/server/cards/prelude2/Prelude2CardManifest';
 import {PROMO_CARD_MANIFEST} from '@/server/cards/promo/PromoCardManifest';
+import {VENUS_CARD_MANIFEST} from '@/server/cards/venusNext/VenusCardManifest';
 import {TOURNAMENT_CARD_MANIFEST} from '@/server/cards/tournament/TournamentCardManifest';
 import {Game} from '@/server/Game';
 import {applyTournamentPreset, DEFAULT_GAME_OPTIONS, GameOptions} from '@/server/game/GameOptions';
@@ -76,12 +80,17 @@ import {isCompatible, MAManifest} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {markAsLiveServer} from '@/server/utils/server';
 
-type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number, venus?: number, promo?: number, corporations?: string, keep?: string, pairs?: boolean, generations?: number, program?: string};
+type Settings = {first: number, last: number, numbers?: Array<number>, bots?: number, only?: string, tweak?: boolean, level?: number, tournament?: boolean, edge?: boolean, seen?: boolean, boards?: string, goals?: boolean | string, each?: number, preludes?: number, without?: string, government?: number, venus?: number, promo?: number, corporations?: string, keep?: string, pairs?: boolean, generations?: number, program?: string, short?: boolean};
 const settings: Settings = JSON.parse(process.argv[2] ?? '{"first": 0, "last": 300, "bots": 0.5}');
 const names: Array<string> = cards;
 const list = (text: string | undefined) => (text ?? '').split(',').filter((name) => name !== '');
 const promoCards = Object.keys(PROMO_CARD_MANIFEST.projectCards).filter((name) => names.includes(name));
-const wanted = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : list(settings.only);
+/** All cards that need Venus. */
+const venusCards = [VENUS_CARD_MANIFEST, PRELUDE2_CARD_MANIFEST, PROMO_CARD_MANIFEST].flatMap((manifest) =>
+  Object.entries({...manifest.projectCards, ...manifest.corporationCards, ...manifest.preludeCards} as Record<string, {compatibility?: string | ReadonlyArray<string>}>)
+    .filter(([name, {compatibility}]) => names.includes(name) && (manifest === VENUS_CARD_MANIFEST || [compatibility].flat().includes('venus')))
+    .map(([name]) => name));
+const wanted = settings.only === 'coded' ? Object.keys(coded) : settings.only === 'promo' ? promoCards : settings.only === 'venus' ? venusCards : list(settings.only);
 const TOURNAMENT = Object.keys(TOURNAMENT_CARD_MANIFEST.corporationCards);
 const ids = new Map<string, number>(names.map((name, i) => [name, i]));
 REBALANCED_CARDS.forEach((card) => ids.set(card.name, ids.get(printedCardName(card.name))!));
@@ -639,6 +648,10 @@ class Tweaker {
     write(`t hand ${p} ${card}`);
     return true;
   }
+  /** About this price, more often too little than too much. */
+  private nearly(price: number): number {
+    return Math.max(0, price + 2 - this.dice.below(8));
+  }
   /** Another prelude to play before anything else. */
   private prelude(p: number, card: number) {
     const {drawPile} = this.game.preludeDeck;
@@ -784,13 +797,20 @@ class Tweaker {
     if (preludes.length > 0 && dice.chance(0.5)) {
       const favourites = preludes.filter((name) => wanted.includes(name));
       // Often two, so that one can be about the other
-      dice.some(favourites.length > 0 ? favourites : preludes, 1 + dice.below(2)).forEach((name) => this.prelude(turn, id(name)));
+      dice.some(favourites.length > 0 ? favourites : preludes, 1 + dice.below(2)).forEach((name) => {
+        this.prelude(turn, id(name));
+        // Some preludes have a price, which the game keeps as M€ below zero
+        const price = -(newCard(name as CardName) as any).startingMegaCredits;
+        if (settings.short && price > 0) {
+          this.stock(turn, 0, this.nearly(price));
+        }
+      });
     }
     const count = game.players.length;
     const any = () => dice.chance(0.7) ? turn : dice.below(count);
     for (const card of dice.some(wanted, 2)) {
       if (this.hand(turn, id(card))) {
-        this.stock(turn, 0, 60);
+        this.stock(turn, 0, settings.short ? this.nearly(newCard(card as CardName)?.cost ?? 0) : 60);
       }
     }
     if (dice.chance(0.04)) {

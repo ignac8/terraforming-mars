@@ -36,8 +36,26 @@ const PROMO_GAMES = {
   only: 'promo',
 };
 
+/** Where promo cards and those of Prelude meet: an action that needs cards in the hand, a bill paid with what is worth nothing for it, and questions to others in all parts of a turn. */
+const BOTH_GAMES: ReadonlyArray<object> = [
+  {numbers: [50402, 57011], bots: 0.4, preludes: 1, promo: 1, tournament: false},
+  {numbers: [9321, 9457], bots: 0.3, preludes: 1, promo: 1, tournament: false, only: 'Double Down,Merger', pairs: true, generations: 1},
+];
+
+/** Every card that needs Venus is played in one of these, and every action used. Half of them have World Government. */
+const VENUS_GAMES = {
+  numbers: [120035, 120047, 120072, 120078, 120085, 120089],
+  bots: 0.3,
+  venus: 1,
+  government: 0.5,
+  preludes: 0.6,
+  promo: 0.5,
+  boards: 'all',
+  only: 'venus',
+};
+
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '415a58782cc1e8410e37759d59ff9c4d1ef66e73a34cf2629b51190b30baa6cb'};
+const KNOWN = {bot: 2, hash: 'bcb236b80a1cfbdd542b93d944f9786d19e34274f48961d3add7dc9f9e1cc526'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {
@@ -57,6 +75,16 @@ describe('RustRules', () => {
 
   it('games with promo cards go on in Rust as they do here', async () => {
     await run('record.ts', JSON.stringify(PROMO_GAMES));
+  }).timeout(180_000);
+
+  for (const [i, settings] of BOTH_GAMES.entries()) {
+    it(`games with promo cards and Prelude go on in Rust as they do here ${i}`, async () => {
+      await run('record.ts', JSON.stringify(settings));
+    }).timeout(180_000);
+  }
+
+  it('games with Venus go on in Rust as they do here', async () => {
+    await run('record.ts', JSON.stringify(VENUS_GAMES));
   }).timeout(180_000);
 
   it('tells what to do about a difference', async () => {
