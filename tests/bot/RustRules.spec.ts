@@ -36,8 +36,14 @@ const PROMO_GAMES = {
   only: 'promo',
 };
 
+/** Where promo cards and those of Prelude meet: an action that needs cards in the hand, a bill paid with what is worth nothing for it, and questions to others in all parts of a turn. */
+const BOTH_GAMES: ReadonlyArray<object> = [
+  {numbers: [50402, 57011], bots: 0.4, preludes: 1, promo: 1, tournament: false},
+  {numbers: [9321, 9457], bots: 0.3, preludes: 1, promo: 1, tournament: false, only: 'Double Down,Merger', pairs: true, generations: 1},
+];
+
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '4f63495229a0957a787d2cfc0e6facef9ce57f20642052e539bcb7bc0442552e'};
+const KNOWN = {bot: 2, hash: 'a8cae6d0a38057e86af5c748e0eeca08b47f4ab252cba3f4cf5764b314dd2a85'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {
@@ -58,6 +64,12 @@ describe('RustRules', () => {
   it('games with promo cards go on in Rust as they do here', async () => {
     await run('record.ts', JSON.stringify(PROMO_GAMES));
   }).timeout(180_000);
+
+  for (const [i, settings] of BOTH_GAMES.entries()) {
+    it(`games with promo cards and Prelude go on in Rust as they do here ${i}`, async () => {
+      await run('record.ts', JSON.stringify(settings));
+    }).timeout(180_000);
+  }
 
   it('tells what to do about a difference', async () => {
     // A card that nobody has put into Rust
