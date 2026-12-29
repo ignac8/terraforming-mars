@@ -1,15 +1,13 @@
 import {IPlayer} from '@/server/IPlayer';
 import {MarsBot} from '@/server/automa/MarsBot';
-import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
 
 /**
  * The hooks that let MarsBot into the `Game` lifecycle.
  *
- * `Game` holds them as `automaHooks`, which is undefined in a game without MarsBot. A hook that can
- * decline returns whether it handled the call.
+ * A hook that can decline returns whether it handled the call.
  */
 export class AutomaGameHooks {
-  constructor(public readonly marsBot: MarsBot) {}
+  constructor(private readonly marsBot: MarsBot) {}
 
   // ---- Turn flow ----
 
@@ -81,11 +79,5 @@ export class AutomaGameHooks {
       this.marsBot.game.log('${0} gains no M€ for the card bonus (Government Intervention)', (b) => b.player(this.marsBot.player));
     }
     return true;
-  }
-
-  // ---- Save ----
-
-  public serialize(): SerializedMarsBot {
-    return this.marsBot.serialize();
   }
 }

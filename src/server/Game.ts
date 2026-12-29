@@ -40,10 +40,11 @@ import {SerializedGame} from './SerializedGame';
 import {SpaceBonus} from '../common/boards/SpaceBonus';
 import {TileType} from '../common/TileType';
 import {Turmoil} from './turmoil/Turmoil';
-import {AutomaGameHooks} from './automa/AutomaGameHooks';
 import {AutomaGameSetup} from './automa/AutomaGameSetup';
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {MarsBot} from './automa/MarsBot';
+import {Difficulty, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GameMode} from '@/common/game/GameMode';
+import {AutomaOptions} from '@/common/game/NewGameConfig';
 import {RandomMAOptionType} from '../common/ma/RandomMAOptionType';
 import {AresHandler} from './ares/AresHandler';
 import {AresData} from '../common/ares/AresData';
@@ -205,7 +206,7 @@ export class Game implements IGame, Logger {
   public readonly globalParameterTracks: GlobalParameterTracks;
   public readonly standardProjects: ReadonlyArray<IStandardProjectCard>;
 
-  public automaHooks: AutomaGameHooks | undefined;
+  public marsBot: MarsBot | undefined;
 
   private constructor(
     id: GameId,
@@ -227,7 +228,7 @@ export class Game implements IGame, Logger {
     this.name = name;
     this.gameOptions = {...gameOptions};
     this.players = players;
-    if (gameOptions.automa) {
+    if (gameOptions.automa.enabled) {
       this.gameMode = 'automa';
     } else {
       this.gameMode = players.length === 1 ? 'solo' : 'multiplayer';
@@ -330,7 +331,7 @@ export class Game implements IGame, Logger {
       }
     }
 
-    if (players.length === 1 && !gameOptions.automa) {
+    if (players.length === 1 && !gameOptions.automa.enabled) {
       gameOptions.draftVariant = false;
       gameOptions.initialDraftVariant = false;
       gameOptions.preludeDraftVariant = false;
@@ -342,7 +343,7 @@ export class Game implements IGame, Logger {
     }
 
     const name = generateGameName(UnseededRandom.INSTANCE);
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
+    const marsBotPlayer = gameOptions.automa.enabled ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
     const game = new Game(id, name, players, marsBotPlayer, firstPlayer, activePlayer, spectatorId, gameOptions, rng, board, projectDeck, corporationDeck, preludeDeck, ceoDeck, Array.from(tags));
     // This evaluation of created time doesn't match what's stored in the database, but that's fine.
     game.createdTime = new Date();
@@ -375,7 +376,7 @@ export class Game implements IGame, Logger {
 
     if (players.length === 1) {
       if (marsBotPlayer !== undefined) {
-        game.automaHooks = AutomaGameSetup.setup(game, marsBotPlayer);
+        game.marsBot = AutomaGameSetup.setup(game, marsBotPlayer);
       } else {
         //  Setup solo player's starting tiles
         GameSetup.setupNeutralPlayer(game);
@@ -545,8 +546,8 @@ export class Game implements IGame, Logger {
     if (this.turmoil !== undefined) {
       result.turmoil = this.turmoil.serialize();
     }
-    if (this.automaHooks !== undefined) {
-      result.automaState = this.automaHooks.serialize();
+    if (this.marsBot !== undefined) {
+      result.automaState = this.marsBot.serialize();
     }
     return result;
   }
@@ -624,7 +625,7 @@ export class Game implements IGame, Logger {
 
   public lastSoloGeneration(): number {
     const options = this.gameOptions;
-    if (options.automa) {
+    if (options.automa.enabled) {
       return getAutomaMaxGeneration(options.expansions.prelude);
     }
     let lastGeneration = 14;
@@ -792,7 +793,7 @@ export class Game implements IGame, Logger {
     this.phase = Phase.RESEARCH;
     this.researchedPlayers.clear();
     this.save();
-    this.automaHooks?.handleResearchPhase();
+    this.marsBot?.hooks.handleResearchPhase();
     this.players.forEach((player) => {
       player.runResearchPhase();
     });
@@ -1086,7 +1087,7 @@ export class Game implements IGame, Logger {
         this.passedPlayers.clear();
         this.potentiallyChangeFirstPlayer();
 
-        this.startActionsForPlayer(this.automaHooks?.getFirstPlayerForActionPhase() ?? this.first);
+        this.startActionsForPlayer(this.marsBot?.hooks.getFirstPlayerForActionPhase() ?? this.first);
       }
     });
   }
@@ -1210,7 +1211,7 @@ export class Game implements IGame, Logger {
     player.actionsTakenThisGame++;
     player.actionsTakenThisRound = 0;
 
-    if (this.automaHooks?.handleStartActions(player)) {
+    if (this.marsBot?.hooks.handleStartActions(player)) {
       return;
     }
     player.takeAction();
@@ -1516,13 +1517,12 @@ export class Game implements IGame, Logger {
       break;
     case SpaceBonus.OCEAN:
       // Hellas special requirements ocean tile
-      if (this.canAddOcean()) {
-        this.defer(new SelectPaymentDeferred(player, constants.HELLAS_BONUS_OCEAN_COST, {title: 'Select how to pay for placement bonus ocean'}))
-          .andThen(() => {
-            this.defer(new PlaceOceanTile(player, {title: 'Select space for ocean from placement bonus'}));
-            return undefined;
-          });
-      }
+      // Paid even when all oceans are placed. https://boardgamegeek.com/thread/1705209/article/30001005#30001005
+      this.defer(new SelectPaymentDeferred(player, constants.HELLAS_BONUS_OCEAN_COST, {title: 'Select how to pay for placement bonus ocean'}))
+        .andThen(() => {
+          this.defer(new PlaceOceanTile(player, {title: 'Select space for ocean from placement bonus'}));
+          return undefined;
+        });
       break;
     case SpaceBonus.MICROBE:
       this.defer(new AddResourcesToCard(player, CardResource.MICROBE, {count: count}));
@@ -1540,13 +1540,12 @@ export class Game implements IGame, Logger {
       this.defer(new AddResourcesToCard(player, CardResource.SCIENCE, {count: count}));
       break;
     case SpaceBonus.TEMPERATURE:
-      if (this.getTemperature() < this.max.temperature) {
-        this.defer(new SelectPaymentDeferred(
-          player,
-          constants.VASTITAS_BOREALIS_NOVA_BONUS_TEMPERATURE_COST,
-          {title: 'Select how to pay for placement bonus temperature'}))
-          .andThen(() => this.increaseTemperature(player, 1));
-      }
+      // Paid even when the temperature is maxed out, like the ocean above.
+      this.defer(new SelectPaymentDeferred(
+        player,
+        constants.VASTITAS_BOREALIS_NOVA_BONUS_TEMPERATURE_COST,
+        {title: 'Select how to pay for placement bonus temperature'}))
+        .andThen(() => this.increaseTemperature(player, 1));
       break;
     case SpaceBonus.ENERGY:
       player.stock.add(Resource.ENERGY, count, {log: true});
@@ -1761,9 +1760,15 @@ export class Game implements IGame, Logger {
       gameOptions.showVP = showVPFromLegacy(legacyOptions.showOtherPlayersVP);
     }
     delete legacyOptions.showOtherPlayersVP;
+    // TODO(kberg): Remove after 2027-02-01
+    // Older games store automa as a boolean, or lack it.
+    const automa: AutomaOptions | boolean | undefined = gameOptions.automa;
+    if (automa === undefined || typeof automa === 'boolean') {
+      gameOptions.automa = {enabled: automa === true, difficulty: Difficulty.NORMAL};
+    }
     const players = d.players.map((element) => Player.deserialize(element));
     // MarsBot isn't serialized with the players, so it is recreated from the game id.
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
+    const marsBotPlayer = gameOptions.automa.enabled ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
     const board = GameSetup.deserializeBoard(marsBotPlayer === undefined ? players : [...players, marsBotPlayer], gameOptions, d);
 
     let rng: GameRandom;
@@ -1854,7 +1859,7 @@ export class Game implements IGame, Logger {
     game.temperature = d.temperature;
     game.venusScaleLevel = d.venusScaleLevel;
     if (d.automaState !== undefined) {
-      game.automaHooks = AutomaGameSetup.deserialize(d.automaState, game);
+      game.marsBot = AutomaGameSetup.deserialize(d.automaState, game);
     }
     game.activePlayer = game.getPlayerById(d.activePlayer);
     game.draftRound = d.draftRound;
