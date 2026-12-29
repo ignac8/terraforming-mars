@@ -22,7 +22,7 @@ die() { echo "smoke-test.sh: $*" >&2; [ -f "$LOG" ] && tail -30 "$LOG" >&2; exit
 cp -R "$PROJECT" "$WORK/nodejs-project"
 echo "node $(node --version), project $PROJECT"
 start_server() {
-    node "$WORK/nodejs-project/main.js" --port "$PORT" >> "$LOG" 2>&1 &
+    node -r "$ANDROID_DIR/no-network.js" "$WORK/nodejs-project/main.js" --port "$PORT" >> "$LOG" 2>&1 &
     SERVER_PID=$!
     for _ in $(seq 1 120); do
         if curl -fsS -o /dev/null "$BASE/" 2>/dev/null; then
@@ -60,6 +60,11 @@ for asset in $ASSETS; do
 done
 curl -fsS -o /dev/null "$BASE/favicon.ico" || die "GET /favicon.ico failed"
 
+grep -q 'function leadsOut' <<< "$PAGE" || die "the page lacks offline-links.js"
+# The same for what the client loads by itself (pictures, fonts, styles).
+LOADED=$(grep -rhoE '(src:|url\()["'"'"']?https?://[^"'"'"')]+' "$PROJECT/build" --include='*.js' --include='*.css' || true)
+[ -z "$LOADED" ] || die "the client loads from off the phone: $LOADED"
+
 # The app has no network: OfflineRequests serves the Google Fonts stylesheet
 # for Ubuntu from its assets and answers anything else off the phone with a
 # 404, so a new off-device link in the page would go missing in the app.
@@ -80,6 +85,9 @@ node "$ANDROID_DIR/smoke-play.js" "$BASE" resume "$STATE" || die "the game did n
 # The app's admin button relies on the fixed server id main.js sets.
 curl -fsS -o /dev/null "$BASE/admin?serverId=offline" || die "GET /admin?serverId=offline failed"
 
+if grep -q '^network: ' "$LOG"; then
+    die "the server needs the network: $(grep '^network: ' "$LOG" | sort -u | head -3)"
+fi
 grep -q "nobody knows whether the bots have the rules" "$LOG" && die "build/bot-rules.json is missing, see build-apk.sh"
 
 # A bot that fails still moves by simple rules, so only the log tells that its program did not play.

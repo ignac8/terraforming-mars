@@ -19,6 +19,7 @@ ANDROID_ABIS="${ANDROID_ABIS:-arm64-v8a}"
 PROJECT="$ANDROID_DIR/build/nodejs-project"
 PROJECT_ZIP="$ANDROID_DIR/app/src/main/assets/nodejs-project.zip"
 ESBUILD_VERSION=0.28.1
+NODE_VERSION=18.20.4
 NDK_VERSION=27.2.12479018
 CMAKE_VERSION=3.22.1
 
@@ -104,13 +105,14 @@ find "$PROJECT/build" -name '*.map' -o -name '*.map.gz' -o -name '*.map.br' | xa
 
 cp -R "$MAIN_CHECKOUT/assets" "$PROJECT/assets"
 
-# Old WebViews lack a few methods the client uses, see webview-polyfills.js.
+# Scripts that only the app's page has: old WebViews lack a few methods the client
+# uses (webview-polyfills.js), and links that need a network go (offline-links.js).
 node -e '
   const fs = require("fs");
-  const [script, page] = process.argv.slice(1);
-  const polyfills = "<head>\n<script>\n" + fs.readFileSync(script, "utf8") + "</script>";
-  fs.writeFileSync(page, fs.readFileSync(page, "utf8").replace("<head>", () => polyfills));
-' "$ANDROID_DIR/webview-polyfills.js" "$PROJECT/build/index.html"
+  const [page, ...scripts] = process.argv.slice(1);
+  const tags = scripts.map((script) => "\n<script>\n" + fs.readFileSync(script, "utf8") + "</script>").join("");
+  fs.writeFileSync(page, fs.readFileSync(page, "utf8").replace("<head>", () => "<head>" + tags));
+' "$PROJECT/build/index.html" "$ANDROID_DIR/webview-polyfills.js" "$ANDROID_DIR/offline-links.js"
 
 # One zip asset, unpacked by ProjectInstaller on the phone. Loose asset files
 # would not do: the Android asset merger strips ".gz" from asset names, so
@@ -119,6 +121,12 @@ mkdir -p "$(dirname "$PROJECT_ZIP")"
 rm -f "$PROJECT_ZIP"
 (cd "$PROJECT" && zip -qr -X "$PROJECT_ZIP" .)
 du -sh "$PROJECT" "$PROJECT_ZIP"
+
+# Before the APK: the packaged game plays with the network refused, on the Node
+# version the app embeds. So a change that needs the network, or a newer Node,
+# fails the build.
+log "Smoke test without a network"
+npx --yes -p "node@$NODE_VERSION" -c "\"$ANDROID_DIR/smoke-test.sh\" \"$PROJECT\""
 
 # --- 3. Node runtime --------------------------------------------------------
 "$ANDROID_DIR/fetch-libnode.sh"

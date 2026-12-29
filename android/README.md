@@ -7,7 +7,7 @@ on this phone against 1 to 4 computer players.
 
 It is the sister of the app on the `automa-android` branch (one person against
 MarsBot) and installs beside it: its id is
-`it.zerko.terraformingmars.tournament`, its name "TM Tournament", its icon
+`it.zerko.terraformingmars.tournament`, its name "TM Tourney", its icon
 blue, and it has its own saved games.
 
 ## How it works
@@ -34,6 +34,8 @@ APK
   the system browser. A game page has no links out of it, so the round
   button in the bottom-right corner opens a menu: the main menu (`/`), the
   saved games (`/games-overview?serverId=offline`, one join link per seat),
+  "Delete a saved game" (`SavedGames.java` removes that game's files and marks
+  it, so that the server cannot write it again),
   the admin panel (`/admin?serverId=offline`, with the stats and metrics
   pages for debugging) and the diagnostics bundle.
 - The WebView never goes to the network. A page draws nothing until its
@@ -43,15 +45,23 @@ APK
   that is not for the local server: the Google Fonts stylesheet and font
   files come from `assets/fonts/` (what Google Fonts serves a current
   Chrome, under the Ubuntu Font Licence in `UFL.txt`), anything else gets an
-  empty 404 at once and a line in the app log. `smoke-test.sh` fails when
-  the page links anything else off the phone.
+  empty 404 at once and a line in the app log.
+- Nothing shown in the app leads off the phone. `offline-links.js`, put into the
+  packaged page, hides links of words to other sites (and to the pages only the
+  public server has), leaves their pictures, and hides the help page's
+  rulebooks tab. The client built with `TM_BOTS_ONLY` has no "Report a bug".
+- `build-apk.sh` runs `smoke-test.sh` on the packaged game before it makes the
+  APK, with `node@18` and `no-network.js` preloaded: the build fails when the
+  server or a computer player reaches for anything off the device, when the
+  page or the client loads something from off the phone, or when the game no
+  longer runs on the Node version of the app.
 - The server runs the code of the game checkout, configured through the
   environment the launcher sets: `HOST=127.0.0.1`, `LOCAL_FS_DB` (the
   JSON-files database), `NODE_ENV=production`, `SERVER_ID=offline` (fixed,
   so the admin button works; the server only listens on the phone's own
   loopback), `ONLY_THIS_DEVICE=1` (seats need no passwords, so that the list
-  of saved games can open them) and `LOG_BOT_TIMES=1` (one log line for each
-  thought of a computer player).
+  of saved games can open them), `GZIP_SAVES=1` and `LOG_BOT_TIMES=1` (one log
+  line for each thought of a computer player).
 - `vite.config.mts` defines `process.env.TM_BOTS_ONLY`, off by default. When
   it is `1`, the create-game page is `BotsCreateGameForm.vue` (one person,
   computer players with their levels, and only the boards, expansions and
@@ -101,10 +111,10 @@ Gradle, the Android Gradle plugin and the nodejs-mobile zip (57 MB, cached
 in `android/.cache/`).
 
 `android/smoke-test.sh` boots the assembled project (`android/build/nodejs-project`)
-with the `node` on PATH, fetches the client bundle, plays a generation against a
-computer player, restarts the server while the computer player thinks and checks
-that the game goes on. It fails when the computer player's program did not play.
-Run it under Node 18 (`nvm use 18`) to exercise the runtime major the app embeds.
+with the `node` on PATH and the network refused, fetches the client bundle, plays
+a generation against a computer player, restarts the server while the computer
+player thinks and checks that the game goes on. It fails when the computer
+player's program did not play. `build-apk.sh` runs it under Node 18.
 
 ### Signing
 
@@ -174,9 +184,6 @@ TMTournament` shows the same output live.
   last page. Every action is saved to disk before it is acknowledged, so
   nothing is lost.
 - **Desktop-sized UI.** The app does not restyle the client for phones.
-- **Storage only grows.** Every move is kept as a whole save, so that replays
-  and rewinds work: about 45 KB each in the first generations, and more later.
-  Nothing on the phone removes finished games.
-- **Move analysis is not kept.** The file database holds its results in memory,
-  so they are worked out again after the app was stopped. Saves, the computer
-  players' thoughts and marked moves are kept.
+- **Storage grows with every game.** Every move is kept as a whole save, so
+  that replays and rewinds work. Gzipped, a finished game takes a few MB; the
+  menu's "Delete a saved game" gives them back.
