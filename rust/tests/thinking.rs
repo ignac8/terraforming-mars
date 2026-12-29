@@ -5,6 +5,7 @@ use std::cell::Cell;
 use tm::ahead::{Ended, Plan, Seat, Sight, Thought, Together, think, think_together, why};
 use tm::bot::Bot;
 use tm::bot::Mind;
+use tm::bot::view::{Places, Powers, TileKind, View};
 use tm::bot::worth::PARTS;
 use tm::def::{MONEY, PLANTS, Place};
 use tm::jobs::{Answer, Waiting};
@@ -251,6 +252,27 @@ fn the_last_greenery_goes_to_the_best_place() {
         better += (chosen > ends(&thought.tried[0].answer)) as usize;
     });
     assert!(count > 20 && better > 0, "{count} {better}");
+}
+
+/// The south pole of Hellas is a good place while it gives an ocean, and the worst when its M€ are paid for nothing.
+#[test]
+fn nobody_wants_to_pay_for_an_ocean_that_does_not_come() {
+    let hellas = 1;
+    let setup = Setup { players: 2, board: hellas, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
+    let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+    let (mind, board) = (Mind::of(&game.setup), game.board());
+    let rank = |game: &Game| {
+        let powers = Powers::new(&mind);
+        let view = View::new(game, 0, &mind, &powers);
+        let places = Places::new(&view);
+        let worth = |space: u8| places.worth(space, TileKind::Greenery);
+        let pole = worth(board.costly.trailing_zeros() as u8);
+        bits(board.land & !board.costly).filter(|&space| worth(space) > pole).count() as u32
+    };
+    assert!(rank(&game) < 5);
+    game.oceans = bits(board.ocean).take(9).fold(0, |sum, space| sum | 1 << space);
+    game.tiles |= game.oceans;
+    assert_eq!(rank(&game), board.land.count_ones() - 1);
 }
 
 /// A player who misjudges cards buys more of them and loses, and the same person always has the same opinions.

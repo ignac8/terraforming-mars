@@ -157,7 +157,8 @@ impl Game {
         if bonus[bonus::CARD] > 0 {
             self.draw_cards(p, bonus[bonus::CARD] as usize);
         }
-        if bonus[bonus::OCEAN] > 0 && self.can_add_ocean() {
+        // Paid even if all oceans are placed, and then for nothing
+        if bonus[bonus::OCEAN] > 0 {
             self.defer(p, Act::Pay { amount: self.board().cost, steel: false, titanium: false, then: Then::BonusOcean })?;
         }
         Ok(())
