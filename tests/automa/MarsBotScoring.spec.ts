@@ -142,6 +142,19 @@ describe('MarsBotScoring', () => {
     });
   }
 
+  it('adds its own VP to what every player scores', () => {
+    const {game, human, botPlayer, marsBot} = setup({megacredits: 16, corpVictoryPoints: () => 4});
+    game.claimedMilestones.push({player: botPlayer, milestone: new Terraformer()});
+    Turmoil.getTurmoil(game).chairman = botPlayer;
+    game.phase = Phase.END;
+    game.fundedAwards.push({player: human, award: new Banker()});
+
+    const vp = calculateVictoryPoints(marsBot.player, marsBot);
+
+    expect(vp.victoryPoints).eq(2 + 1 + 4);
+    expect(vp.total).eq(20 + 5 + 5 + 2 + 1 + 4);
+  });
+
   for (const run of [
     {difficulty: Difficulty.EASY, expected: undefined},
     {difficulty: Difficulty.NORMAL, expected: undefined},
@@ -156,17 +169,4 @@ describe('MarsBotScoring', () => {
       expect(lineVP(marsBot, 'Card VP (hard mode)')).eq(run.expected);
     });
   }
-
-  it('adds its own VP to what every player scores', () => {
-    const {game, human, botPlayer, marsBot} = setup({megacredits: 16, corpVictoryPoints: () => 4});
-    game.claimedMilestones.push({player: botPlayer, milestone: new Terraformer()});
-    Turmoil.getTurmoil(game).chairman = botPlayer;
-    game.phase = Phase.END;
-    game.fundedAwards.push({player: human, award: new Banker()});
-
-    const vp = calculateVictoryPoints(marsBot.player, marsBot);
-
-    expect(vp.victoryPoints).eq(2 + 1 + 4);
-    expect(vp.total).eq(20 + 5 + 5 + 2 + 1 + 4);
-  });
 });
