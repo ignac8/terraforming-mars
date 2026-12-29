@@ -72,9 +72,7 @@ pub(crate) trait Counts {
             Milestone::Gardener => count(self.greeneries()),
             Milestone::Builder | Milestone::Builder7 => with_wild(tag::BUILDING),
             Milestone::Planner => g.len(Zone::Hand, p) as i16,
-            Milestone::Diversifier => {
-                ((0..tag::WILD).filter(|&tag| self.tag(tag) > 0).count() as i16 + self.tag(tag::WILD)).min(TAGS_IN_GAME[g.setup.expansions as usize])
-            }
+            Milestone::Diversifier => ((0..tag::WILD).filter(|&tag| self.tag(tag) > 0).count() as i16 + self.tag(tag::WILD)).min(TAGS_IN_GAME),
             Milestone::Tactician | Milestone::Tactician4 => self.cards(Sort::Demanding),
             Milestone::PolarExplorer => count(self.tiles() & g.board().bottom),
             Milestone::Energizer => self.production(ENERGY),

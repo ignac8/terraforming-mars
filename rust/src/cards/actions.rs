@@ -119,20 +119,20 @@ pub const CARDS: &[Entry] = &[
     ),
     // Energy production without energy, or a building card for money
     (FACTORUM_TOURNAMENT, FACTORUM_EFFECT),
-    // Titanium for space events. The action is declared, and so is the wild tag.
-    (
-        PALLADIN_SHIPPING_TOURNAMENT,
-        Code {
-            on_card_played: Some(|g, p, _, card| {
-                if is_space_event(g, card) {
-                    g.add_stock(p, TITANIUM, 1);
-                }
-                Ok(None)
-            }),
-            ..Code::NONE
-        },
-    ),
+    (PALLADIN_SHIPPING, PALLADIN_EFFECT),
+    (PALLADIN_SHIPPING_TOURNAMENT, PALLADIN_EFFECT),
 ];
+
+/// Titanium for space events. The action is declared, and so is the wild tag of the tournament corporation.
+const PALLADIN_EFFECT: Code = Code {
+    on_card_played: Some(|g, p, _, card| {
+        if is_space_event(g, card) {
+            g.add_stock(p, TITANIUM, 1);
+        }
+        Ok(None)
+    }),
+    ..Code::NONE
+};
 
 /// Tags of the options that give something to the player or to a card.
 const FOR_THE_PLAYER: u8 = 0;

@@ -133,8 +133,8 @@ pub struct Goals {
     facts: Facts,
 }
 
-/// Places in `Notes::known`: cards, then steps of production and of the rating from -8 to 8, then tiles of three kinds.
-const OF_PRODUCTION: usize = CARDS;
+/// Places in `Notes::known`: project cards and preludes, then steps of production and of the rating from -8 to 8, then tiles of three kinds.
+const OF_PRODUCTION: usize = HELD;
 const STEPS: usize = 17;
 const OF_RATING: usize = OF_PRODUCTION + 6 * STEPS;
 const OF_TILES: usize = OF_RATING + STEPS;

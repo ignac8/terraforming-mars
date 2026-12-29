@@ -25,7 +25,7 @@ function run(script: string, setting: string): Promise<void> {
   });
 }
 
-/** Picked from 1,200 games: nearly everything that the cards of the base game can do happens in them. */
+/** Picked from 1,200 games, and the last ones from 150 with Prelude: nearly everything that the cards can do happens in them. */
 const GAMES: ReadonlyArray<object> = JSON.parse(readFileSync(join(ROOT, 'rust', 'ts', 'games.json'), 'utf8'));
 
 /** The same for the promo cards. The build of the server doesn't play these: bots don't get such games yet. */
@@ -35,8 +35,14 @@ const PROMO_GAMES: ReadonlyArray<object> = [
   {numbers: [73228], bots: 0.4, promo: 1, only: 'promo', boards: 'all', goals: true},
 ];
 
+/** Where promo cards and those of Prelude meet: an action that needs cards in the hand, a bill paid with what is worth nothing for it, questions to others in all parts of a turn, and one to another player while World Government Advisor acts. */
+const BOTH_GAMES: ReadonlyArray<object> = [
+  {numbers: [50402, 57011, 50431], bots: 0.4, preludes: 1, promo: 1, tournament: false},
+  {numbers: [9321, 9457], bots: 0.3, preludes: 1, promo: 1, tournament: false, only: 'Double Down,Merger', pairs: true, generations: 1},
+];
+
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 2, hash: '28b67f2149dbbd09313f6fbd8bcfe0fe452e1fa57a3911d4ae5a0164ff785b0f'};
+const KNOWN = {bot: 2, hash: 'fb2a69501ffd345d1ad1763253ec0dfc9cf309ad2dfaef1fccccbca6e71672fb'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {
@@ -59,6 +65,12 @@ describe('RustRules', () => {
       await run('record.ts', JSON.stringify(games));
     }
   }).timeout(180_000);
+
+  for (const [i, settings] of BOTH_GAMES.entries()) {
+    it(`games with promo cards and Prelude go on in Rust as they do here ${i}`, async () => {
+      await run('record.ts', JSON.stringify(settings));
+    }).timeout(180_000);
+  }
 
   it('tells what to do about a difference', async () => {
     // A card that nobody has put into Rust

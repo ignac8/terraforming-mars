@@ -113,9 +113,9 @@ function payForCard(player: IPlayer, card: IProjectCard | IStandardProjectCard):
  */
 export function fallbackAnswer(input: PlayerInput, player: IPlayer): InputResponse {
   if (input instanceof SelectInitialCards) {
-    // A corporation and no cards, which it can always pay for
+    // A corporation, as many preludes as it has to take and no cards, which it can always pay for
     const corporation = pickOne(freeCorporations(player)).name;
-    return {type: 'initialCards', responses: input.options.map((option) => ({type: 'card', cards: option === input.inputs.corp ? [corporation] : []}))};
+    return {type: 'initialCards', responses: input.options.map((option) => option === input.inputs.corp ? {type: 'card', cards: [corporation]} : fallbackAnswer(option, player))};
   }
   if (input instanceof OrOptions) {
     const possible = input.options.filter(hasChoice);

@@ -170,7 +170,7 @@ fn pharmacy_union(g: &mut Game, owner: P, this: Card, card: Card, by: P) -> Asks
     let [science, microbes] = [tag::SCIENCE, tag::MICROBE].map(|tag| g.def(card).tags[tag]);
     if owner == by && science > 0 {
         if microbes > 0 && g.stored(owner, this) == 0 {
-            if g.can_pay(owner, 0) {
+            if !g.is_short(owner) {
                 g.later(owner, Priority::PharmacyUnion, Act::Go(Step::new(this, UNION_ORDER)))?;
                 return Ok(None);
             }
@@ -195,7 +195,8 @@ fn pharmacy_union_later(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
             g.add_to_card(p, step.card, step.data as u8)?;
             g.add_stock(p, MONEY, -lost);
         }
-        UNION_SCIENCE if g.players[p].is_disabled => {}
+        // Nor when the game takes the player for too poor to raise the rating
+        UNION_SCIENCE if g.players[p].is_disabled || g.is_short(p) => {}
         UNION_SCIENCE if g.stored(p, step.card) > 0 => {
             g.remove_from_card(p, step.card, 1);
             g.raise_rating(p, 1);

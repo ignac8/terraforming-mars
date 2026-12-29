@@ -3,7 +3,7 @@
 //! A `Sight` has no place for hidden cards: only how many there are. It is all that thinking gets, so how the cards really lie can't
 //! have an influence. `Sight::imagine` draws them anew.
 
-use super::seat::{Seat, both, drawn_for, drawn_in, is_draft, minus, owners};
+use super::seat::{Seat, both, drawn_cards, drawn_for, drawn_in, is_draft, minus, owners};
 use crate::cards::is_written;
 use crate::data::card::{MARS_UNIVERSITY, PUBLIC_PLANS};
 use crate::data::{BOARDS, ROWS};
@@ -32,6 +32,12 @@ pub struct Sight {
     /// All project cards of this game that the player can't see now, wherever they are. Those that aren't with others or in the deck
     /// were discarded face down.
     pub hidden: CardSet,
+    /// The same of the preludes: how many the others were dealt, have picked or still have to play, and how many are in the deck.
+    pub preludes: [u8; PLAYERS],
+    pub prelude_deck: u8,
+    pub hidden_preludes: CardSet,
+    /// How many corporations are in their deck.
+    pub corporation_deck: u8,
 }
 
 /// Where a hidden card lies.
@@ -64,7 +70,7 @@ impl Sight {
                 g.offered[real.offered_to(other)].fill(Card::NONE);
             }
         }
-        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn] {
+        for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn, Zone::Preludes] {
             real.cards(zone, p).for_each(|card| g.put(zone, p, card));
         }
         for owner in real.seats() {
@@ -82,14 +88,20 @@ impl Sight {
         real.draw_pile().iter().for_each(|&card| hidden.add(card));
         for other in real.others(p) {
             for zone in [Zone::Hand, Zone::Drafted, Zone::Pack, Zone::Drawn] {
-                real.cards(zone, other).for_each(|card| hidden.add(card));
+                real.cards(zone, other).filter(|card| card.is_project()).for_each(|card| hidden.add(card));
             }
         }
+        let others_preludes = real.others(p).flat_map(|other| real.cards(Zone::Preludes, other).chain(real.cards(Zone::Pack, other)));
+        let hidden_preludes = if real.setup.preludes == 0 {
+            CardSet::EMPTY
+        } else {
+            others_preludes.filter(|card| card.is_prelude()).chain(real.prelude_piles().concat()).collect()
+        };
         // The cards that others choose from turn into numbers too
         let mut hide = |drawn: &mut Drawn| {
-            for card in drawn.cards.iter_mut().take(drawn.count as usize) {
-                hidden.add(*card);
-                *card = Card::NONE;
+            for (at, card) in drawn.iter().enumerate() {
+                hidden.add(card);
+                drawn.set(at, Card::NONE);
             }
         };
         g.jobs_count = real.jobs_count;
@@ -129,6 +141,11 @@ impl Sight {
             packs: count(Zone::Pack),
             deck: real.draw_pile().len() as u16,
             hidden,
+            preludes: count(Zone::Preludes),
+            // With promo cards the game has some even if nobody gets any
+            prelude_deck: if real.setup.preludes > 0 { real.preludes.draw_pile().len() as u8 } else { 0 },
+            hidden_preludes,
+            corporation_deck: real.corporation_pile.draw_pile().len() as u8,
         };
         sight.take_back();
         sight
@@ -138,8 +155,9 @@ impl Sight {
     pub fn take_back(&mut self) {
         let (g, p) = (&mut self.open, self.seat.p);
         for other in (0..g.count().min(PLAYERS)).filter(|&other| other != p) {
-            if is_draft(g.phase) && g.waiting[other] == Waiting::DraftAgain && self.drafted[other] > 0 {
-                self.drafted[other] -= 1;
+            let picks = if g.drafts_preludes() { &mut self.preludes } else { &mut self.drafted };
+            if is_draft(g.phase) && g.waiting[other] == Waiting::DraftAgain && picks[other] > 0 {
+                picks[other] -= 1;
                 self.packs[other] += 1;
                 g.players[other].to_draft = true;
                 g.waiting[other] = Waiting::Draft;
@@ -147,6 +165,7 @@ impl Sight {
             if p < PLAYERS && g.waiting[p] == Waiting::Start {
                 self.drafted[other] = g.len(Zone::Drafted, p) as u8;
                 self.hands[other] = 0;
+                self.preludes[other] = g.len(Zone::Preludes, p) as u8;
                 g.players[other].picked = Card::NONE;
                 g.waiting[other] = Waiting::Start;
                 g.cont[other] = Cont::Nothing;
@@ -161,8 +180,10 @@ impl Sight {
         g.rng = Rng::Mulberry(rng.word());
 
         let mut places: Vec<Place> = Vec::with_capacity(DECK);
+        let no_packs = [0; PLAYERS];
+        let packs = if g.drafts_preludes() { &no_packs } else { &self.packs };
         for other in g.others(p) {
-            for (zone, counts) in [(Zone::Hand, &self.hands), (Zone::Drafted, &self.drafted), (Zone::Pack, &self.packs)] {
+            for (zone, counts) in [(Zone::Hand, &self.hands), (Zone::Drafted, &self.drafted), (Zone::Pack, packs)] {
                 places.extend((0..counts[other]).map(|_| Place::Held(zone, other)));
             }
         }
@@ -225,7 +246,7 @@ impl Sight {
                     }
                     let drawn = if which < QUESTIONS { drawn_in(&mut g.questions[which].reaction) } else { drawn_for(&mut g.jobs[which - QUESTIONS].act) };
                     if let Some(drawn) = drawn {
-                        drawn.cards[i] = card;
+                        drawn.set(i, card);
                     }
                 }
             }
@@ -239,6 +260,9 @@ impl Sight {
             }
         }
 
+        if g.setup.preludes > 0 {
+            self.imagine_preludes(&mut g, rng);
+        }
         // Corporations: in tournament games all see the same five
         if !g.setup.tournament && g.players[p].corporation == Card::NONE {
             let own = g.corporations(p).to_vec();
@@ -249,8 +273,29 @@ impl Sight {
                     g.offered[place] = others.pop().unwrap_or(instead);
                 }
             }
+            if g.setup.draws_corporations() {
+                g.fill_corporations(others, self.corporation_deck);
+            }
+        } else if g.setup.draws_corporations() {
+            let drawn: CardSet = drawn_cards(&g).into_iter().map(|(_, card)| card).filter(|&card| card != Card::NONE).collect();
+            let mut others: Vec<Card> = seen.corporations.iter().filter(|&card| !drawn.has(card) && g.seats().all(|seat| !g.has(seat, card))).collect();
+            rng.shuffle(&mut others);
+            g.fill_corporations(others, self.corporation_deck);
         }
         g
+    }
+
+    /// Gives the others preludes that the player can't see. What is left was discarded.
+    fn imagine_preludes(&self, g: &mut Game, rng: &mut Rng) {
+        let mut left: Vec<Card> = self.hidden_preludes.iter().collect();
+        rng.shuffle(&mut left);
+        let packs = if g.drafts_preludes() { self.packs } else { [0; PLAYERS] };
+        for other in g.others(self.seat.p) {
+            for (zone, count) in [(Zone::Pack, packs[other]), (Zone::Preludes, self.preludes[other])] {
+                left.drain(..(count as usize).min(left.len())).for_each(|card| g.put(zone, other, card));
+            }
+        }
+        g.fill_preludes(left, self.prelude_deck);
     }
 
     /// How many hidden cards a question holds, or a job after all questions.
@@ -274,7 +319,7 @@ impl Sight {
         sure((2..=PLAYERS).contains(&players), "the number of players")?;
         sure(p < players, "the seat")?;
         sure((g.setup.board as usize) < BOARDS.len() && (g.setup.rebalance as usize) < ROWS.len(), "the board or the changed cards")?;
-        sure((g.setup.expansions as usize) < SETS, "the expansions")?;
+        sure(g.setup.modules == 0 || HAS_EXPANSIONS && (g.setup.modules as usize) < 1 << module::NAMES.len(), "the expansions")?;
         sure(g.setup.has_enough_corporations(), "the number of corporations")?;
         let seats = [g.setup.first, g.first, g.active, g.placer.unwrap_or(0)];
         sure(seats.iter().chain(&g.waiting_placers).all(|&seat| (seat as usize) < players), "a seat")?;
@@ -286,7 +331,7 @@ impl Sight {
             (start..=g.board().max[what]).contains(&g.levels[what]) && (g.levels[what] - start) % step == 0
         };
         sure((0..Parameter::COUNT).all(is_on_track), "the temperature or the oxygen")?;
-        sure(g.steps_left(Parameter::Oceans) >= 0 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=3).contains(&g.initial_draft), "oceans or drafts")?;
+        sure(g.steps_left(Parameter::Oceans) >= 0 && g.draft_round >= 1 && g.draft_round <= 10 && (1..=4).contains(&g.initial_draft), "oceans or drafts")?;
 
         // The board
         let all: Spaces = (1 << SPACES) - 1;
@@ -314,19 +359,25 @@ impl Sight {
         let is_corporation = |card: Card| (card.0 as usize) < NUMBERS && card.is_corporation() && is_written(card);
         let mut seen = CardSet::EMPTY;
         let mut once = |card: Card| {
-            let right = card.is_project() && !seen.has(card);
+            let right = (card.0 as usize) < NUMBERS && !seen.has(card);
             if right {
                 seen.add(card);
             }
             right
         };
         for seat in 0..PLAYERS {
-            for zone in [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack, Zone::Hosted, Zone::Drawn] {
+            for zone in [Zone::Hand, Zone::Table, Zone::Drafted, Zone::Pack, Zone::Hosted, Zone::Drawn, Zone::Preludes] {
                 sure(matches!(zone, Zone::Table | Zone::Hosted) || seat == p || g.len(zone, seat) == 0, "a hidden card is there")?;
                 sure(seat < players || g.len(zone, seat) == 0, "cards of nobody")?;
                 let mut count = 0;
                 for card in g.cards(zone, seat) {
-                    sure(once(card), "a card twice")?;
+                    let fits = match zone {
+                        Zone::Table => true,
+                        Zone::Preludes => card.is_prelude(),
+                        Zone::Pack => card.is_prelude() == g.drafts_preludes(),
+                        Zone::Hand | Zone::Drafted | Zone::Hosted | Zone::Drawn => card.is_project(),
+                    };
+                    sure(fits && once(card), "a card twice or in a wrong place")?;
                     count += 1;
                 }
                 sure(count == g.len(zone, seat), "the number of cards")?;
@@ -345,9 +396,14 @@ impl Sight {
             sure((job.player as usize) < players, "the player of a job")?;
         }
         sure(own.iter().all(&mut once), "a card to choose from")?;
-        sure(self.hidden.iter().all(&mut once), "a hidden card that is somewhere else")?;
+        sure(self.hidden.iter().all(|card| card.is_project() && once(card)), "a hidden card that is somewhere else")?;
+        sure(self.hidden_preludes.iter().all(|card| card.is_prelude() && once(card)), "a hidden prelude that is somewhere else")?;
         let others = (0..players).filter(|&other| other != p);
-        let held: usize = others.map(|other| self.hands[other] as usize + self.drafted[other] as usize + self.packs[other] as usize).sum();
+        let packs = if g.drafts_preludes() { [0; PLAYERS] } else { self.packs };
+        let held: usize = others.clone().map(|other| self.hands[other] as usize + self.drafted[other] as usize + packs[other] as usize).sum();
+        let preludes: usize = others.map(|other| self.preludes[other] as usize + (self.packs[other] - packs[other]) as usize).sum();
+        sure(preludes + self.prelude_deck as usize <= self.hidden_preludes.len(), "fewer hidden preludes than places for them")?;
+        sure(self.corporation_deck as usize <= self.seat.corporations.len(), "the deck of corporations")?;
         let drawn: usize = (0..QUESTIONS + JOBS).map(|which| self.drawn(which)).sum();
         sure(held + drawn + self.deck as usize <= self.hidden.len(), "fewer hidden cards than places for them")?;
 
@@ -375,16 +431,19 @@ impl Sight {
 
         // Drafts: all packs have the same size
         let own = |zone: Zone| g.len(zone, p) as u8;
-        let (pack, drafted) = (own(Zone::Pack), own(Zone::Drafted));
+        let (pack, drafted, preludes) = (own(Zone::Pack), own(Zone::Drafted), own(Zone::Preludes));
+        let picks = if g.drafts_preludes() { preludes } else { drafted };
         let most = match g.waiting[p] {
             Waiting::Draft if g.phase == Phase::InitialDrafting => 10,
             Waiting::Draft => 4,
             Waiting::Start => 10,
             _ => 0,
         };
-        sure(pack as usize + drafted as usize <= most, "drafted cards")?;
+        sure(pack as usize + picks as usize <= most, "drafted cards")?;
         for other in (0..players).filter(|&other| other != p) {
             sure(self.packs[other] == pack && self.drafted[other] == drafted, "packs of different sizes")?;
+            let same = most == 0 || g.phase == Phase::Drafting || self.preludes[other] == preludes;
+            sure(same, "different numbers of preludes")?;
         }
 
         // What is asked
@@ -395,7 +454,11 @@ impl Sight {
                 Waiting::Question(place) => sure((place as usize) < QUESTIONS && g.questions_taken >> place & 1 == 1, "a question")?,
                 Waiting::Draft | Waiting::DraftAgain => sure(is_draft(g.phase), "a draft")?,
                 Waiting::Start => sure(g.phase == Phase::Research && g.generation == 1, "a start")?,
-                Waiting::Menu | Waiting::FirstAction => sure(g.phase == Phase::Action && g.active as usize == seat, "a turn")?,
+                Waiting::Prelude => sure(g.phase == Phase::Preludes && g.active as usize == seat && g.len(Zone::Preludes, seat) > 0, "a prelude")?,
+                Waiting::Menu | Waiting::FirstAction => {
+                    let phase = g.phase == Phase::Action || g.phase == Phase::Preludes && g.has_head_start(seat);
+                    sure(phase && g.active as usize == seat, "a turn")?
+                }
                 Waiting::FinalGreenery => {}
             }
         }
@@ -418,10 +481,10 @@ impl Sight {
 
 /// Whether a question offers all cards of the player's hand.
 fn is_about_the_hand(reaction: &Reaction) -> bool {
-    matches!(reaction, Reaction::DiscardCards | Reaction::Go(Step { card: MARS_UNIVERSITY | PUBLIC_PLANS, .. }))
+    matches!(reaction, Reaction::DiscardCards(_) | Reaction::Go(Step { card: MARS_UNIVERSITY | PUBLIC_PLANS, .. }))
 }
 
 /// The cards of a question that are only a number here.
 fn hidden_in(drawn: &Drawn) -> usize {
-    if drawn.count as usize <= drawn.cards.len() && drawn.iter().all(|card| card == Card::NONE) { drawn.count as usize } else { 0 }
+    if drawn.iter().all(|card| card == Card::NONE) { drawn.len() } else { 0 }
 }

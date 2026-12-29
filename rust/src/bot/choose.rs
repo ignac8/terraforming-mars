@@ -10,6 +10,7 @@ use super::handover::Handover;
 use super::learned::Mind;
 use super::math::exp;
 use super::notes::Notes;
+use super::preludes::{best_merger, best_preludes, option_of_prelude, prelude_worth_buying};
 use super::promo;
 use super::view::{Powers, Prices, TileKind, View};
 use super::worth::{IN_DRAFT, Only, PARTS, is_tournament};
@@ -17,6 +18,7 @@ use crate::data::STANDARD_PROJECTS;
 use crate::data::card::*;
 use crate::def::*;
 use crate::jobs::*;
+use crate::preludes::PRELUDES_EACH;
 use crate::random::simple_payment;
 use crate::rules::{Budget, CARD_COST};
 use crate::state::*;
@@ -96,11 +98,12 @@ fn rate(view: &View, now: f64, later: f64, bill: f64) -> f64 {
 }
 
 /// What a payment costs the player, in M€.
-fn price_of(payment: &Payment, p: &Prices) -> f64 {
+pub(super) fn price_of(payment: &Payment, p: &Prices) -> f64 {
     payment[source::MONEY] as f64 * p.stock[MONEY]
         + payment[source::STEEL] as f64 * p.stock[STEEL]
         + payment[source::TITANIUM] as f64 * p.stock[TITANIUM]
         + payment[source::HEAT] as f64 * p.stock[HEAT]
+        + if HAS_EXPANSIONS { (payment[source::MICROBES] + payment[source::SCIENCE]) as f64 * p.stock[MONEY] } else { 0.0 }
 }
 
 /// How much it helps to hurt this opponent: the one in front more.
@@ -137,7 +140,7 @@ fn metal_for_awards(view: &View) -> [i16; 2] {
 
 /// Pays with titanium and steel where that is allowed, then with M€ and heat, and only then with metal that an award needs. If
 /// that leaves a rest, one more unit of metal covers it.
-fn pay_for(view: &View, budget: &Budget) -> Payment {
+pub(super) fn pay_for(view: &View, budget: &Budget) -> Payment {
     let me = view.me();
     let (steel, titanium) = (budget.takes(source::STEEL), budget.takes(source::TITANIUM));
     let metals = [(TITANIUM, titanium, me.titanium_value as i16), (STEEL, steel, me.steel_value as i16)];
@@ -178,7 +181,7 @@ fn from_cards(view: &View, budget: &Budget, rest: &mut i16) -> Payment {
     let mut payment = Payment::default();
     if budget.takes_more() {
         for (source, card, value) in source::on_cards().filter(|&(source, ..)| budget.takes(source)) {
-            let count = (view.g.stored_if_played(view.p, card) as i16).min(*rest / value).max(0);
+            let count = (view.g.stored_to_pay(view.p, card, budget) as i16).min(*rest / value).max(0);
             *rest -= count * value;
             payment[source] = count as u16;
         }
@@ -193,7 +196,7 @@ fn with_the_last(view: &View, budget: &Budget, mut payment: Payment, mut rest: i
     }
     for (source, card, value) in source::on_cards().filter(|&(source, ..)| budget.takes(source)) {
         if rest > 0 {
-            let more = (rest as u16).div_ceil(value as u16).min(view.g.stored_if_played(view.p, card) as u16 - payment[source]);
+            let more = (rest as u16).div_ceil(value as u16).min(view.g.stored_to_pay(view.p, card, budget) as u16 - payment[source]);
             payment[source] += more;
             rest -= value * more as i16;
         }
@@ -205,7 +208,7 @@ fn with_the_last(view: &View, budget: &Budget, mut payment: Payment, mut rest: i
 }
 
 /// The same for a card. If that leaves too few M€ for the space of its tile, metal pays as much as it can.
-fn pay_for_card(view: &View, card: Card) -> Payment {
+pub(super) fn pay_for_card(view: &View, card: Card) -> Payment {
     let (g, p, me) = (view.g, view.p, view.me());
     let budget = g.budget(card, view.discounts());
     let paid = pay_for(view, &budget);
@@ -228,14 +231,14 @@ fn pay_for_card(view: &View, card: Card) -> Payment {
 }
 
 /// The highest `most` of these, in their order where they are equal.
-fn best_of(mut cards: Vec<(Card, f64)>, most: usize) -> Vec<(Card, f64)> {
+pub(super) fn best_of(mut cards: Vec<(Card, f64)>, most: usize) -> Vec<(Card, f64)> {
     // Not `total_cmp`: 0 and -0 are equal here
     cards.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(Ordering::Equal));
     cards.truncate(most);
     cards
 }
 
-fn set(cards: &[(Card, f64)]) -> CardSet {
+pub(super) fn set(cards: &[(Card, f64)]) -> CardSet {
     cards.iter().map(|&(card, _)| card).collect()
 }
 
@@ -301,9 +304,13 @@ impl<'a> Bot<'a> {
                 let found = self.best(&pack, 1, |card| or_closest(view, card, view.potential(card)) + more(card));
                 Ok(Answer::Cards(set(&found)))
             }
+            Waiting::Prelude => {
+                let preludes: Vec<Card> = g.cards(Zone::Preludes, p).collect();
+                Ok(Answer::Cards(best_preludes(view, preludes, 1)))
+            }
             Waiting::FirstAction => {
                 // The other option is to pass without it
-                Ok(Answer::FirstAction)
+                Ok(Answer::FirstAction(0))
             }
             Waiting::Menu => Ok(self.action(view)),
             Waiting::FinalGreenery => {
@@ -379,11 +386,18 @@ impl<'a> Bot<'a> {
 
     fn first_cards(&mut self, view: &View) -> Answered {
         let before = self.before(view.g);
-        self.best_corporation(view, &before).map(|(corporation, cards)| Answer::Start { corporation, cards }).ok_or(NoAnswer::Nothing)
+        let (corporation, mut cards) = self.best_corporation(view, &before).ok_or(NoAnswer::Nothing)?;
+        if view.g.setup.preludes > 0 {
+            best_preludes(view, view.g.cards(Zone::Preludes, view.p).collect(), PRELUDES_EACH).iter().for_each(|card| cards.add(card));
+        }
+        Ok(Answer::Start { corporation, cards })
     }
 
     /// A card of a pack before the game: for the corporation that suits the cards so far best, as those are dealt before.
     fn first_draft(&mut self, view: &View, cards: Vec<Card>) -> Answered {
+        if view.g.drafts_preludes() {
+            return Ok(Answer::Cards(best_preludes(view, cards, 1)));
+        }
         let before = self.before(view.g);
         let (corporation, _) = self.best_corporation(view, &before).ok_or(NoAnswer::Nothing)?;
         let found = with(view, &before, corporation, |worth_of| self.best(&cards, 1, |card| or_closest(view, card, worth_of(card))));
@@ -454,7 +468,7 @@ impl<'a> Bot<'a> {
                 self.idea(Answer::Action(card), card, worth, false);
             }
         }
-        for &card in view.hand().iter().filter(|&&card| menu.cards.has(card)) {
+        for &card in view.hand().iter().filter(|&&card| menu.cards.has(card) && g.is_payable(p, card, view.discounts())) {
             let payment = pay_for_card(view, card);
             let bill = price_of(&payment, now) + 0.0;
             let worth = view.gain(card, 0.0);
@@ -501,7 +515,13 @@ impl<'a> Bot<'a> {
             }
             None => {
                 let sold = if menu.sell { sellable(view) } else { CardSet::EMPTY };
-                if sold.is_empty() { Answer::Pass } else { Answer::Sell(sold) }
+                if !sold.is_empty() {
+                    Answer::Sell(sold)
+                } else if menu.pass {
+                    Answer::Pass
+                } else {
+                    self.least_harm(view, &menu)
+                }
             }
         }
     }
@@ -579,7 +599,8 @@ impl<'a> Bot<'a> {
             }
             Ask::Options => {
                 let mut best: Option<(f64, Answer)> = None;
-                for (i, choice) in q.choices().iter().enumerate() {
+                let can_pay = !view.g.is_short(view.p);
+                for (i, choice) in q.choices().iter().enumerate().filter(|(_, choice)| can_pay || choice.pick != Pick::Pay) {
                     let (score, detail) = self.option(view, q, choice)?;
                     if best.is_none_or(|(most, _)| score > most) {
                         let answer = if choice.pick == Pick::Pay {
@@ -592,6 +613,16 @@ impl<'a> Bot<'a> {
                 }
                 best.ok_or(NoAnswer::Nothing)?.1
             }
+            Ask::Play => {
+                let payable = q.cards.iter().filter(|&card| view.g.is_payable(view.p, card, view.discounts()));
+                let bills = payable.map(|card| (Answer::Play(card, pay_for_card(view, card)), card));
+                let score = |&(answer, card): &(Answer, Card)| match answer {
+                    Answer::Play(_, payment) => view.gain(card, 0.0) - price_of(&payment, view.now()),
+                    _ => f64::NEG_INFINITY,
+                };
+                bills.max_by(|a, b| score(a).total_cmp(&score(b))).ok_or(NoAnswer::Nothing)?.0
+            }
+            Ask::Project => self.best_project(view, q.projects).ok_or(NoAnswer::Nothing)?.1,
         })
     }
 
@@ -695,8 +726,8 @@ impl<'a> Bot<'a> {
                 (LOCAL_HEAT_TRAPPING, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 2)?,
                 (LARGE_CONVOY, Pick::Nothing) => (5.0 * p.stock[PLANTS], 0),
                 (LARGE_CONVOY, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 4)?,
-                (ECOTEC_TOURNAMENT, Pick::Nothing) => (p.stock[PLANTS], 0),
-                (ECOTEC_TOURNAMENT, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 1)?,
+                (ECOTEC | ECOTEC_TOURNAMENT, Pick::Nothing) => (p.stock[PLANTS], 0),
+                (ECOTEC | ECOTEC_TOURNAMENT, Pick::CardOf(store) | Pick::OnlyCardOf(store)) => add(store, 1)?,
                 (VIRAL_ENHANCERS, _) => (if tag == 0 { view.resource_worth(Card(step.data), p) } else { p.stock[PLANTS] }, 0),
                 // Without the new microbe, which goes to this card
                 (RECYCLON_TOURNAMENT, _) => (if tag == 0 { p.production[PLANTS] } else { 0.1 }, 0),
@@ -724,8 +755,9 @@ impl<'a> Bot<'a> {
                     (worth + front, 0)
                 }
                 (MARS_UNIVERSITY | FLOODING | HIRED_RAIDERS | SABOTAGE, _) => (0.0, 0),
-                (card, _) => promo::option(view, q, step, choice).ok_or(NoAnswer::NoRule(card))?,
+                (card, _) => option_of_prelude(view, q, choice).or_else(|| promo::option(view, q, step, choice)).ok_or(NoAnswer::NoRule(card))?,
             },
+            Reaction::Gain(count) => (count as f64 * p.stock[tag as usize], 0),
             _ => return Err(NoAnswer::Nothing),
         })
     }
@@ -801,7 +833,7 @@ impl<'a> Bot<'a> {
             return answer(self.buy(view, &listed, q.most));
         }
         match q.reaction {
-            Reaction::DiscardCards => {
+            Reaction::DiscardCards(_) => {
                 let found = self.best(&listed, most, |card| -view.potential(card));
                 answer(found)
             }
@@ -819,6 +851,9 @@ impl<'a> Bot<'a> {
                 let found = self.best(&listed, 1, copied);
                 answer(found)
             }
+            Reaction::Prelude(..) => Ok((Answer::Cards(best_preludes(view, q.cards.iter().collect(), 1)), 0.0)),
+            Reaction::Merge(_) => Ok((Answer::Cards(best_merger(view, &q.cards)), 0.0)),
+            Reaction::Go(Step { card: BOARD_OF_DIRECTORS, .. }) => Ok((Answer::Cards(prelude_worth_buying(view, &q.cards)), 0.0)),
             Reaction::ChooseOne => self.pick(view, g.cards(Zone::Drawn, view.p).collect(), 1),
             Reaction::Go(step) => {
                 let worths: Option<Vec<_>> = listed.iter().map(|&card| Some((card, promo::card(view, step.card, card)?))).collect();
@@ -870,7 +905,7 @@ struct Before {
 }
 
 impl Before {
-    const ROW: usize = CARDS + 1;
+    const ROW: usize = DECK + 1;
     const SEAT: usize = Before::ROW * (PRINTED + TOURNAMENT + 1);
 
     fn new(g: &Game) -> Before {
@@ -884,7 +919,7 @@ impl Before {
     /// The worth of a card or, without one, of the corporation: from here if it is known.
     fn get(&self, p: P, corporation: Option<Card>, card: Option<Card>, work_out: impl FnOnce() -> f64) -> f64 {
         let row = corporation.map_or(0, |corporation| corporation.place() + 1);
-        let place = &self.worths[p * Before::SEAT + row * Before::ROW + card.map_or(CARDS, |card| card.0 as usize)];
+        let place = &self.worths[p * Before::SEAT + row * Before::ROW + card.map_or(DECK, |card| card.place())];
         if place.get().is_nan() {
             place.set(work_out());
         }
@@ -915,7 +950,7 @@ fn with<T>(view: &View, before: &Before, corporation: Card, then: impl FnOnce(&d
 /// Stands for a standard project as the last card used, which has no options.
 const PROJECT_CARD: Card = Card(u16::MAX - 1);
 
-fn project_worth(view: &View, project: Project, p: &Prices, delay: f64) -> f64 {
+pub(super) fn project_worth(view: &View, project: Project, p: &Prices, delay: f64) -> f64 {
     match project {
         Project::PowerPlant => p.production[ENERGY] + view.gained_too(p, ENERGY, 1.0) + view.missing_energy(1.0) + view.hungry_worth(p, 1.0),
         Project::Asteroid => view.raise(p, Parameter::Temperature, 1.0),
