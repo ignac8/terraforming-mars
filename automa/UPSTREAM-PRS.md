@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-29, 16:50 CET. The fork PRs sit on main a8c192ad37: options in the `automa` bucket, `game.marsBot` and `marsBot.hooks`.
+agreed after #8001 was deemed too big to review. Last updated: 2026-12-29, 18:40 CET. The fork PRs sit on main a8c192ad37: options in the `automa` bucket, `game.marsBot` and `marsBot.hooks`.
 
 ## Merged
 
@@ -109,6 +109,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-29, 16:50
 | [#8906](https://github.com/terraforming-mars/terraforming-mars/pull/8906) | `space-cost-without-steel`: not MarsBot, steel doesn't count towards the cost of a space (merged 2026-12-28). No divergence |
 | [#8926](https://github.com/terraforming-mars/terraforming-mars/pull/8926) | `colony-card-reds-tax`: not MarsBot, colony cards and Terra Cimmeria's colony spaces need M€ for their cost and the Reds tax of Europa or Venus (merged 2026-12-29). No divergence |
 | [#8931](https://github.com/terraforming-mars/terraforming-mars/pull/8931) | `marsbot-turmoil-game-upstream`: MarsBot starts on 10 TR with Turmoil, Election and Revolution by the solo rules. Was fork #107 (merged 2026-12-29). No divergence in the rules |
+| [#8930](https://github.com/terraforming-mars/terraforming-mars/pull/8930) | `marsbot-wiring-end-upstream`: the end of a game against MarsBot, and `Game` keeping MarsBot's place in the turn order (`first`, `playersPlusMarsBotInGenerationOrder`). Was fork #111 (merged 2026-12-29). Automa divergence: its own save fields instead of `SerializedMarsBot.player`, older saves get MarsBot as first player in even generations, and `stateHash` keeps the human as `first` |
 | [#8932](https://github.com/terraforming-mars/terraforming-mars/pull/8932) | `marsbot-venus-upstream`: MarsBot's side of Venus Next. Was fork #110 (merged 2026-12-29). Automa divergence: the draft and the corporation share in the floater card |
 | [#8929](https://github.com/terraforming-mars/terraforming-mars/pull/8929) | `tr-not-below-zero`: not MarsBot, a terraform rating stops at 0 (merged 2026-12-29). No divergence |
 | [#8925](https://github.com/terraforming-mars/terraforming-mars/pull/8925) | `pharmacy-union-same-tax`: not MarsBot, checking a science card doesn't raise the card's own TR for Pharmacy Union (Wetlands with Habitat Marte) (merged 2026-12-29). No divergence |
@@ -154,7 +155,6 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 
 | PR | Branch | Contents | Divergence from automa branch |
 |----|--------|----------|-------------------------------|
-| [#8930](https://github.com/terraforming-mars/terraforming-mars/pull/8930) | `marsbot-wiring-end-upstream` | The end of a game against MarsBot: generation limit, final greeneries, awards, VP for each generation. Was fork #111. MarsBot's player is saved with `Player.serialize` (kberg, 2026-12-29) | Automa keeps its own save fields, and has to read both |
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
 
 ### Held on the fork
@@ -180,7 +180,7 @@ above.
 
 ### The MarsBot chain on the fork (2026-12-23)
 
-These 38 fork PRs, with #8930, hold everything MarsBot still needs upstream. Base branch: `automa-open-prs` (main plus the open upstream PRs).
+These 38 fork PRs hold everything MarsBot still needs upstream. Base branch: `automa-open-prs` (main plus the open upstream PRs).
 With all of them merged on 2026-12-23, upstream's MarsBot played the same as automa's in 5150 of 5150 seeded games, and its screens matched.
 Since 2026-12-27 they follow #8910: MarsBot is an entry of `players`. That round was compared line by line, without the seeded games.
 The round of 2026-12-29 (options bucket, `game.marsBot`) was compared the same way.
@@ -192,7 +192,7 @@ Amazonis Planitia (#157, #158) stays on the fork until the user decides otherwis
 | Fork PR | Branch | Waits for | Contents |
 |---------|--------|-----------|----------|
 | [#108](https://github.com/ignac8/terraforming-mars/pull/108) | `marsbot-draft` | fork #132 | Draft the research phase against MarsBot |
-| [#112](https://github.com/ignac8/terraforming-mars/pull/112) | `marsbot-wiring-bonuses` | #8930 | Resolve MarsBot's placement and temperature bonuses |
+| [#112](https://github.com/ignac8/terraforming-mars/pull/112) | `marsbot-wiring-bonuses` | Nothing | Resolve MarsBot's placement and temperature bonuses |
 | [#114](https://github.com/ignac8/terraforming-mars/pull/114) | `marsbot-colonies-game` | fork #115 | Set up and play Colonies against MarsBot |
 | [#115](https://github.com/ignac8/terraforming-mars/pull/115) | `marsbot-create-game` | fork #112 | Create games against MarsBot |
 | [#116](https://github.com/ignac8/terraforming-mars/pull/116) | `marsbot-stock-targets` | fork #115 | Let attack cards hit MarsBot's stock |
