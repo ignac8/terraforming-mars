@@ -14,10 +14,12 @@ import {SelectCard} from '@/server/inputs/SelectCard';
 import {OrOptions} from '@/server/inputs/OrOptions';
 import {SelectPayment} from '@/server/inputs/SelectPayment';
 import {SelectPlayer} from '@/server/inputs/SelectPlayer';
+import {SelectResources} from '@/server/inputs/SelectResources';
 import {CardName} from '@/common/cards/CardName';
 import {Payment} from '@/common/inputs/Payment';
 import {Phase} from '@/common/Phase';
 import {Timer} from '@/common/Timer';
+import {Units} from '@/common/Units';
 import {testGame} from '../TestGame';
 import {runAllActions} from '../TestingUtils';
 import {TestPlayer} from '../TestPlayer';
@@ -165,6 +167,13 @@ describe('BotTurn', () => {
       expect(words.response(player, options, 'payoption 0' + expected)).to.deep.eq(chosen);
     });
   }
+
+  it('puts chosen resources into words and back', () => {
+    const input = new SelectResources('Gain', 6);
+    const response = {type: 'resources', units: Units.of({megacredits: 1, titanium: 2, heat: 3})} as const;
+    expect(words.answer(player, input, response)).to.eq('units 1 0 2 0 0 3');
+    expect(words.response(player, input, 'units 1 0 2 0 0 3')).to.deep.eq(response);
+  });
 
   it('keeps what the bot remembers with the game', () => {
     ask();
