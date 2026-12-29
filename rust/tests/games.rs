@@ -5,7 +5,7 @@ use tm::cards::code;
 use tm::data::BOARDS;
 use tm::data::card::*;
 use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MONEY, MOST_GOALS, Milestone, PLANTS, Parameter, Party, module, source};
-use tm::jobs::{Act, Answer, Payment, Reaction, Step, Then};
+use tm::jobs::{Act, Answer, Cont, Payment, Reaction, Step, Then, Waiting};
 use tm::random::random_answer;
 use tm::replay::parse_game;
 use tm::rng::Rng;
@@ -410,6 +410,25 @@ fn io_sulphur_research_counts_wild_tags() {
         let (mut game, p) = turn_with(EVERYTHING, table, &[], 0);
         code(IO_SULPHUR_RESEARCH).play.unwrap()(&mut game, p, IO_SULPHUR_RESEARCH).unwrap();
         assert_eq!(game.len(Zone::Hand, p), expected, "{table:?}");
+    }
+}
+
+/// The game refuses the first action of Arcadian Communities then.
+#[test]
+fn a_first_action_without_a_free_area_is_passed() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    for (areas, expected) in [(0, Answer::Pass), (1, Answer::FirstAction(0))] {
+        let (mut game, p) = turn_with(module::PROMO, &[], &[], 40);
+        while game.free_land().count_ones() > areas {
+            game.tiles |= 1 << game.free_land().trailing_zeros();
+        }
+        game.players[p].first_actions[0] = ARCADIAN_COMMUNITIES;
+        (game.waiting[p], game.cont[p]) = (Waiting::FirstAction, Cont::FirstActionDone(p as u8, false));
+        assert_eq!(random_answer(&game, p, &mut Rng::from_words([1, 2, 3, 4])), expected, "{areas} free areas");
+        assert_eq!(Bot::new(Mind::of(&game.setup), u8::MAX).answer(&game, p).unwrap(), expected, "the bot with {areas} free areas");
+        game.answer(p, &expected).unwrap();
     }
 }
 
