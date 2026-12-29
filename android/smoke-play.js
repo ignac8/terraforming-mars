@@ -19,7 +19,11 @@ async function request(path, body) {
   return JSON.parse(text);
 }
 
-/** Everything a MarsBot game can be played with, so that a part that needs the network shows. */
+/**
+ * A game with every expansion of MarsBot, so that a part that needs the network shows.
+ *
+ * The corporations and preludes ask nothing: the deal is random, and the build must not fail for one that is hard to answer.
+ */
 function createGame() {
   const on = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
   const off = ['community', 'ares', 'moon', 'pathfinders', 'ceo', 'starwars', 'underworld', 'deltaProject', 'extras'];
@@ -30,8 +34,8 @@ function createGame() {
     boards: ['Tharsis'], seed: 0.5, randomFirstPlayer: false, undoOption: true, showTimers: true, fastModeOption: false, showVP: 'yours',
     aresExtremeVariant: false, politicalAgendasExtension: 'Standard', solarPhaseOption: false, removeNegativeGlobalEventsOption: false,
     modularMA: false, draftVariant: true, initialDraft: false, preludeDraftVariant: false, ceosDraftVariant: false, startingCorporations: 2,
-    shuffleMapOption: false, randomMA: 'No randomization', includeFanMA: false, soloTR: false, customCorporationsList: [], bannedCards: [],
-    includedCards: [], customColoniesList: [], customPreludes: [], requiresMoonTrackCompletion: false, requiresVenusTrackCompletion: false,
+    shuffleMapOption: false, randomMA: 'No randomization', includeFanMA: false, soloTR: false, customCorporationsList: ['CrediCor', 'Ecoline'], bannedCards: [],
+    includedCards: [], customColoniesList: [], customPreludes: ['Donation', 'Biofuels', 'Mohole', 'Supplier'], requiresMoonTrackCompletion: false, requiresVenusTrackCompletion: false,
     moonStandardProjectVariant: false, moonStandardProjectVariant1: false, altVenusBoard: false, twoCorpsVariant: false, customCeos: [],
     startingCeos: 0, startingPreludes: 4,
   });
@@ -52,8 +56,19 @@ function answer(input) {
     const index = pass === -1 ? 0 : pass;
     return {type: input.type, index, response: answer(input.options[index])};
   }
+  case 'and':
+    return {type: input.type, responses: input.options.map(answer)};
   case 'space':
     return {type: input.type, spaceId: input.spaces[0]};
+  case 'colony':
+    return {type: input.type, colonyName: input.coloniesModel[0].name};
+  case 'party':
+    return {type: input.type, partyName: input.parties[0]};
+  case 'player':
+  case 'delegate':
+    return {type: input.type, player: input.players[0]};
+  case 'amount':
+    return {type: input.type, amount: input.min};
   case 'option':
     return {type: input.type};
   default:
