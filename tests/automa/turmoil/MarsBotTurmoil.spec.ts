@@ -8,13 +8,13 @@ import {Revolution} from '@/server/turmoil/globalEvents/Revolution';
 
 describe('MarsBotTurmoil', () => {
   it('starts MarsBot on 10 TR', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
 
     expect(game.marsBotPlayer!.terraformRating).eq(10);
   });
 
   it('gives MarsBot the chair and 1 TR in the Turmoil phase', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     const turmoil = Turmoil.getTurmoil(game);
     // Enough to outnumber the neutral delegates, so Scientists becomes dominant.
@@ -36,7 +36,7 @@ describe('MarsBotTurmoil', () => {
     {Event: Revolution, tags: {earth: 4}, expected: -2},
   ] as const) {
     it('resolves ' + run.Event.name + ' by the solo rules', () => {
-      const [game, player] = testGame(1, {automa: true, expansions: {turmoil: true}});
+      const [game, player] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
       player.tagsForTest = run.tags;
 
       const before = player.terraformRating;

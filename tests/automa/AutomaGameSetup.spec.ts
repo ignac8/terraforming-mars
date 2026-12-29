@@ -11,7 +11,7 @@ import {DELEGATES_PER_PLAYER} from '@/common/constants';
 
 describe('AutomaGameSetup', () => {
   it('plays a one player automa game against MarsBot instead of the solo rules', () => {
-    const [game, human] = testGame(1, {automa: true});
+    const [game, human] = testGame(1, {automa: {enabled: true}});
 
     const botPlayer = game.marsBotPlayer!;
     expect(game.players).deep.eq([human]);
@@ -22,19 +22,8 @@ describe('AutomaGameSetup', () => {
     expect(tiledSpaces).is.empty;
   });
 
-  for (const run of [
-    {modularMA: false, expected: HELLAS_MARSBOT_BOARD},
-    {modularMA: true, expected: THARSIS_MARSBOT_BOARD},
-  ] as const) {
-    it('gives MarsBot the board of the map, or Tharsis with the Milestones & Awards expansion, modularMA: ' + run.modularMA, () => {
-      const [game] = testGame(1, {automa: true, boardName: BoardName.HELLAS, modularMA: run.modularMA});
-
-      expect(game.automaHooks!.marsBot.marsBotBoard.definitions).eq(run.expected);
-    });
-  }
-
   it('keeps what MarsBot owns when the game is loaded', () => {
-    const [game] = testGame(1, {automa: true, expansions: {turmoil: true}});
+    const [game] = testGame(1, {automa: {enabled: true}, expansions: {turmoil: true}});
     const botPlayer = game.marsBotPlayer!;
     const city = addCity(botPlayer);
     // Enough to outnumber the neutral delegates, so MarsBot leads Greens.
@@ -60,4 +49,15 @@ describe('AutomaGameSetup', () => {
     expect(loaded.claimedMilestones[0].player).eq(loadedBot);
     expect(loaded.fundedAwards[0].player).eq(loadedBot);
   });
+
+  for (const run of [
+    {modularMA: false, expected: HELLAS_MARSBOT_BOARD},
+    {modularMA: true, expected: THARSIS_MARSBOT_BOARD},
+  ] as const) {
+    it('gives MarsBot the board of the map, or Tharsis with the Milestones & Awards expansion, modularMA: ' + run.modularMA, () => {
+      const [game] = testGame(1, {automa: {enabled: true}, boardName: BoardName.HELLAS, modularMA: run.modularMA});
+
+      expect(game.marsBot!.marsBotBoard.definitions).eq(run.expected);
+    });
+  }
 });
