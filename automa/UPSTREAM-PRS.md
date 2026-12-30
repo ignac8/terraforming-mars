@@ -111,7 +111,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-29, 21:55
 | [#8931](https://github.com/terraforming-mars/terraforming-mars/pull/8931) | `marsbot-turmoil-game-upstream`: MarsBot starts on 10 TR with Turmoil, Election and Revolution by the solo rules. Was fork #107 (merged 2026-12-29). No divergence in the rules |
 | [#8934](https://github.com/terraforming-mars/terraforming-mars/pull/8934) | `marsbot-wiring-bonuses-upstream`: MarsBot's placement and temperature bonuses, hooks called for the bot only. Was fork #112 (merged 2026-12-29). Automa divergence: `handleTilePlaced` takes both players for the corporations, the Amazonis bonuses |
 | [#8935](https://github.com/terraforming-mars/terraforming-mars/pull/8935) | `marsbot-create-game-upstream`: a create-game request with `automa: {enabled: true}` starts a MarsBot game, and the client gets MarsBot. Was fork #115 (merged 2026-12-30). Automa divergence: corrects the options MarsBot can't play in `sanitizeGameOptions`, upstream gives errors instead since #8936 |
-| [#8936](https://github.com/terraforming-mars/terraforming-mars/pull/8936) | `marsbot-reject-settings-upstream`: settings MarsBot can't play are an error, on the server and in the client's validation. kberg asked for it in #8935 (merged 2026-12-30). Automa divergence: has none of it (`settingsMarsBotCannotPlay`, `notPlayableByMarsBot`), it still corrects them in `sanitizeGameOptions` |
+| [#8936](https://github.com/terraforming-mars/terraforming-mars/pull/8936) | `marsbot-reject-settings-upstream`: settings MarsBot can't play are an error, on the server and in the client's validation. kberg asked for it in #8935 (merged 2026-12-30). Automa divergence: `settingsMarsBotCannotPlay` allows what automa can play; `sanitizeGameOptions` stays in `Game.newInstance` |
 | [#8930](https://github.com/terraforming-mars/terraforming-mars/pull/8930) | `marsbot-wiring-end-upstream`: the end of a game against MarsBot, and `Game` keeping MarsBot's place in the turn order (`first`, `playersPlusMarsBotInGenerationOrder`). Was fork #111 (merged 2026-12-29). Automa divergence: its own save fields instead of `SerializedMarsBot.player`, older saves get MarsBot as first player in even generations, and `stateHash` keeps the human as `first` |
 | [#8932](https://github.com/terraforming-mars/terraforming-mars/pull/8932) | `marsbot-venus-upstream`: MarsBot's side of Venus Next. Was fork #110 (merged 2026-12-29). Automa divergence: the draft and the corporation share in the floater card |
 | [#8929](https://github.com/terraforming-mars/terraforming-mars/pull/8929) | `tr-not-below-zero`: not MarsBot, a terraform rating stops at 0 (merged 2026-12-29). No divergence |
@@ -159,7 +159,6 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | PR | Branch | Contents | Divergence from automa branch |
 |----|--------|----------|-------------------------------|
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
-| [#8944](https://github.com/terraforming-mars/terraforming-mars/pull/8944) | `polish-global-parameter-log` | Not MarsBot: Polish text for the global parameter log lines of 2026-12-30 | Automa gets it with the merge |
 
 ### Held on the fork
 

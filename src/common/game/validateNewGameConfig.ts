@@ -4,15 +4,16 @@ import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
 import {hasNegativeEscapeVelocityOption} from './escapeVelocity';
 import {NewGameConfig} from './NewGameConfig';
-import {Expansion} from '../cards/GameModule';
+import {Expansion, EXPANSIONS, MODULE_NAMES} from '../cards/GameModule';
 import {Message} from '../logs/Message';
 import {LogMessageDataType} from '../logs/LogMessageDataType';
-import {BoardName} from '../boards/BoardName';
+import {BoardName, boardNameToString} from '../boards/BoardName';
 import {validateCustomMA} from '../ma/CustomMA';
 import {MilestoneName} from '../ma/MilestoneName';
 import {AwardName} from '../ma/AwardName';
 import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 import {modularMABlocksMarsBot} from '../automa/MarsBotBoards';
+import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '../automa/MarsBotLimits';
 
 const REVISED_COUNT_ALGORITHM = false;
 
@@ -38,6 +39,8 @@ export type ValidationErrors = {
   invalidCustomMA: string;
   milestonesMissingExpansions: boolean;
   awardsMissingExpansions: boolean;
+  /** The names of the settings MarsBot can't play with. */
+  notPlayableByMarsBot: Array<string>;
 };
 
 function mustSelectAtLeast(message: string, required: number): Message {
@@ -129,6 +132,10 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
     blocking: true,
     message: 'Some of the awards you selected need expansions you have not enabled.',
   },
+  notPlayableByMarsBot: {
+    blocking: true,
+    message: 'MarsBot cannot play with some of the settings you selected.',
+  },
 };
 
 export type Helpers = {
@@ -160,6 +167,7 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     invalidCustomMA: '',
     milestonesMissingExpansions: false,
     awardsMissingExpansions: false,
+    notPlayableByMarsBot: settingsMarsBotCannotPlay(config),
   };
 
   if (config.escapeVelocity && hasNegativeEscapeVelocityOption(config.escapeVelocity)) {
@@ -330,4 +338,31 @@ function isInfiniteEnergyBug(config: NewGameConfig) {
   }
 
   return true;
+}
+
+/** Returns the names of the settings in `config` that MarsBot can't play with, none in a game without MarsBot. */
+export function settingsMarsBotCannotPlay(config: NewGameConfig): Array<string> {
+  if (config.automa?.enabled !== true) {
+    return [];
+  }
+  const boards = config.boards.filter((board) => !MARSBOT_BOARD_CHOICES.includes(board));
+  const expansions = EXPANSIONS.filter((expansion) => config.expansions[expansion] && !MARSBOT_EXPANSIONS.includes(expansion));
+  const settings = [...boards.map(boardNameToString), ...expansions.map((expansion) => MODULE_NAMES[expansion])];
+  if (config.solarPhaseOption) { // The Government Intervention card replaces it.
+    settings.push('World Government Terraforming');
+  }
+  // The alternate Venus board's bonuses and the agendas would ask MarsBot to choose.
+  if (config.altVenusBoard) {
+    settings.push('Alt. Venus Board');
+  }
+  if (config.requiresVenusTrackCompletion) {
+    settings.push('Mandatory Venus Terraforming');
+  }
+  if (config.politicalAgendasExtension !== 'Standard') {
+    settings.push('Agendas');
+  }
+  if (config.soloTR) {
+    settings.push('63 TR solo mode');
+  }
+  return settings;
 }

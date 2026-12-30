@@ -152,16 +152,8 @@ describe('ApiCreateGame', () => {
     });
   }
 
-  it('picks a MarsBot game board only from the selected boards MarsBot supports', async () => {
-    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.HELLAS, BoardName.ARABIA_TERRA]});
-    expect(res.statusCode).eq(statusCode.ok);
-    const model = JSON.parse(res.content) as SimpleGameModel;
-    const game = await scaffolding.ctx.gameLoader.getGame(model.id);
-    expect(game!.gameOptions.boardName).eq(BoardName.HELLAS);
-  });
-
-  it('plays Amazonis Planitia against MarsBot when it is the only supported board selected', async () => {
-    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, boards: [BoardName.AMAZONIS_PLANITIA, BoardName.ARABIA_TERRA]});
+  it('plays Amazonis Planitia against MarsBot', async () => {
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, boards: [BoardName.AMAZONIS_PLANITIA]});
     expect(res.statusCode).eq(statusCode.ok);
     const model = JSON.parse(res.content) as SimpleGameModel;
     const game = await scaffolding.ctx.gameLoader.getGame(model.id);
@@ -199,14 +191,6 @@ describe('ApiCreateGame', () => {
       const config = {...modularMAConfig, randomMA: RandomMAOptionType.NONE, boards: [BoardName.AMAZONIS_PLANITIA]};
       expect(await postedBoard(config)).eq(BoardName.AMAZONIS_PLANITIA);
     });
-  });
-
-  it('falls back to Tharsis when no selected board supports MarsBot', async () => {
-    await postConfig({...newGameConfigForTest(), automa: {enabled: true}, boards: [BoardName.VASTITAS_BOREALIS_FAN, BoardName.ARABIA_TERRA]});
-    expect(res.statusCode).eq(statusCode.ok);
-    const model = JSON.parse(res.content) as SimpleGameModel;
-    const game = await scaffolding.ctx.gameLoader.getGame(model.id);
-    expect(game!.gameOptions.boardName).eq(BoardName.THARSIS);
   });
 
   it('red rover solo game', async () => {
@@ -607,5 +591,12 @@ describe('ApiCreateGame', () => {
     expect(res.statusCode).eq(statusCode.ok);
     const game = await scaffolding.ctx.gameLoader.getGame(JSON.parse(res.content).id);
     expect(game!.gameOptions.automa).deep.eq({...DEFAULT_GAME_OPTIONS.automa, enabled: true, difficulty: Difficulty.HARD, corporation: true});
+  });
+
+  it('rejects what MarsBot cannot play', async () => {
+    await postConfig({...newGameConfigForTest(), boards: [BoardName.HELLAS, BoardName.ARABIA_TERRA], solarPhaseOption: true, automa: {enabled: true}});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot cannot play with: Arabia Terra, World Government Terraforming');
   });
 });
