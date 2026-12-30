@@ -129,8 +129,8 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
 /** The parts of a game's setup that decide whether bots can play it. */
 export type BotSetup =
   Pick<NewGameConfig, 'expansions' | 'boards' | 'shuffleMapOption' | 'solarPhaseOption' | 'twoCorpsVariant' | 'startingCorporations' | 'randomMA' |
-    'customCorporationsList' | 'includedCards' | 'bannedCards' | 'initialDraft' | 'fastModeOption'> &
-  {players: ReadonlyArray<Pick<NewPlayerModel, 'bot' | 'beginner'>>};
+    'includedCards' | 'bannedCards' | 'initialDraft' | 'fastModeOption'> &
+  {customCorporationsList: ReadonlyArray<CardName>, players: ReadonlyArray<Pick<NewPlayerModel, 'bot' | 'beginner'>>};
 
 const MOST_PLAYERS_WITH_BOTS = 5;
 const BOT_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];

@@ -15,7 +15,9 @@ import {setTemperature} from '../TestingUtils';
 function playToTheEnd(boardName: BoardName, reloadAt?: number): IGame {
   let [game] = testGame(1, {automa: {enabled: true}, boardName, skipInitialCardSelection: false});
   let saved = '';
-  game.save = () => saved = JSON.stringify(game.serialize());
+  game.save = async () => {
+    saved = JSON.stringify(game.serialize());
+  };
   // Warm enough for MarsBot to reach the ocean bonus at 0 °C on its own, with oceans left to place.
   setTemperature(game, -10);
 
