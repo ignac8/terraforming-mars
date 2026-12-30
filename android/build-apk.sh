@@ -106,14 +106,15 @@ find "$PROJECT/build" -name '*.map' -o -name '*.map.gz' -o -name '*.map.br' | xa
 cp -R "$MAIN_CHECKOUT/assets" "$PROJECT/assets"
 
 # Scripts that only the app's page has: old WebViews lack a few methods the client
-# uses (webview-polyfills.js), links that need a network go (offline-links.js), and
-# downloads, which a WebView drops, go to the app (save-files.js).
+# uses (webview-polyfills.js), links that need a network go (offline-links.js),
+# downloads, which a WebView drops, go to the app (save-files.js), and the history
+# panel stays above the app's menu button (corner-button.js).
 node -e '
   const fs = require("fs");
   const [page, ...scripts] = process.argv.slice(1);
   const tags = scripts.map((script) => "\n<script>\n" + fs.readFileSync(script, "utf8") + "</script>").join("");
   fs.writeFileSync(page, fs.readFileSync(page, "utf8").replace("<head>", () => "<head>" + tags));
-' "$PROJECT/build/index.html" "$ANDROID_DIR/webview-polyfills.js" "$ANDROID_DIR/offline-links.js" "$ANDROID_DIR/save-files.js"
+' "$PROJECT/build/index.html" "$ANDROID_DIR/webview-polyfills.js" "$ANDROID_DIR/offline-links.js" "$ANDROID_DIR/save-files.js" "$ANDROID_DIR/corner-button.js"
 
 # One zip asset, unpacked by ProjectInstaller on the phone. Loose asset files
 # would not do: the Android asset merger strips ".gz" from asset names, so
