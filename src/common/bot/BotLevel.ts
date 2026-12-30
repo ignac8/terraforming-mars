@@ -29,8 +29,8 @@ export const BOT_LEVELS: ReadonlyArray<Level> = [
   {name: 'This One Too', description: 'Overrates many cards, buys too many and never thinks ahead.', play: {work: 0, misjudge: 43}},
   {name: 'I Like This One', description: 'Overrates some cards and never thinks ahead.', play: {work: 0, misjudge: 23}},
   {name: 'Looks Good to Me', description: 'Judges cards well, but takes what looks best at first sight and never thinks ahead.', play: {work: 0}},
-  {name: 'Let Me Think', description: 'Thinks ahead a little: tries a few moves in a few imagined games.', play: {work: 3000, ideas: 4, deals: 6}},
-  {name: 'I Have a Plan', description: 'Thinks ahead more: tries more moves in more imagined games.', play: {work: 40_000, ideas: 6}},
+  {name: 'Let Me Think', description: 'Thinks ahead a little: tries a few moves in a few imagined games.', play: {work: 16_000, ideas: 4, deals: 6}},
+  {name: 'I Have a Plan', description: 'Thinks ahead more: tries more moves in more imagined games.', play: {work: 80_000, ideas: 6}},
   {name: 'All Worked Out', description: 'Thinks ahead as hard as it can, sometimes for several seconds.', play: {}},
 ];
 
