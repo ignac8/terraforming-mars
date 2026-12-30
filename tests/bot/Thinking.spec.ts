@@ -43,7 +43,7 @@ describe('Thinking', () => {
     {changes: 'work=60000', level: HARDEST_BOT_LEVEL, expected: {plan: 'plan work=60000 ideas=12 deals=12 drop=3.5 little=0.003 trust=1 pairs=1 order=1 wish=1 finish=1', ms: 8000}},
     // More than there are, such as in a game from a version with more levels
     {changes: '', level: 100, expected: {plan: 'plan work=1000000 ideas=12 deals=12 drop=3.5 little=0.003 trust=1 pairs=1 order=1 wish=1 finish=1', ms: 8000}},
-    {changes: '', level: 5, expected: {plan: 'plan work=3000 ideas=4 deals=6 drop=3.5 little=0.003 trust=1 pairs=1 order=1 wish=1 finish=1', ms: 8000}},
+    {changes: '', level: 5, expected: {plan: 'plan work=16000 ideas=4 deals=6 drop=3.5 little=0.003 trust=1 pairs=1 order=1 wish=1 finish=1', ms: 8000}},
     {changes: 'work=500', level: 5, expected: {plan: 'plan work=500 ideas=4 deals=6 drop=3.5 little=0.003 trust=1 pairs=1 order=1 wish=1 finish=1', ms: 8000}},
     {changes: '', level: 1, expected: {plan: 'plan work=0 ideas=12 deals=12 drop=3.5 little=0.003 trust=1 pairs=1 order=1 wish=1 finish=1 misjudge=78 person=7', ms: 0}},
   ]) {
