@@ -40,6 +40,7 @@ export class ApiSavedGames extends Handler {
         board: start.gameOptions.boardName,
         generation: latest.generation,
         players: start.players.length,
+        seat: start.players.findIndex((player) => player.isBot !== true),
         createdTimeMs: start.createdTimeMs,
       };
     } catch (err) {

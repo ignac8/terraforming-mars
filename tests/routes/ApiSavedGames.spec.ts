@@ -4,7 +4,8 @@ import {BoardName} from '@/common/boards/BoardName';
 import {statusCode} from '@/common/http/statusCode';
 import {InMemoryDatabase} from '../testing/InMemoryDatabase';
 import {restoreTestDatabase, setTestDatabase} from '../testing/setup';
-import {testGame} from '../TestGame';
+import {Game} from '@/server/Game';
+import {TestPlayer} from '../TestPlayer';
 import {MockResponse} from './HttpMocks';
 import {RouteTestScaffolding} from './RouteTestScaffolding';
 
@@ -33,13 +34,16 @@ describe('ApiSavedGames', () => {
 
   it('lists the saved games', async () => {
     process.env.ONLY_THIS_DEVICE = '1';
-    const [game] = testGame(2);
+    const bot = TestPlayer.RED.newPlayer();
+    bot.isBot = true;
+    const player = TestPlayer.BLUE.newPlayer();
+    const game = Game.newInstance('game-id', [bot, player], player.id, 'spectator-id');
     await database.saveGame(game);
 
     await scaffolding.get(ApiSavedGames.INSTANCE, res);
 
     expect(JSON.parse(res.content)).deep.eq([
-      {id: game.id, board: BoardName.THARSIS, generation: 1, players: 2, createdTimeMs: game.createdTime.getTime()},
+      {id: game.id, board: BoardName.THARSIS, generation: 1, players: 2, seat: 1, createdTimeMs: game.createdTime.getTime()},
     ]);
   });
 });

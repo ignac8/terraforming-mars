@@ -142,7 +142,7 @@ describe('BotsCreateGameForm', () => {
   });
 
   it('deals a saved game again, to as many seats as it had', async () => {
-    savedGames = [{id: 'g123', board: BoardName.HELLAS, generation: 5, players: 3, createdTimeMs: 0}];
+    savedGames = [{id: 'g123', board: BoardName.HELLAS, generation: 5, players: 3, seat: 1, createdTimeMs: 0}];
     const wrapper = mount(BotsCreateGameForm, {...globalConfig});
     await flushPromises();
 
@@ -153,6 +153,21 @@ describe('BotsCreateGameForm', () => {
     expect(config.clonedGamedId).eq('g123');
     expect(config.players.map((player) => player.bot)).to.have.members([false, true, true]);
   });
+
+  for (const seat of [0, 1, 2]) {
+    it('gives the person their own hand when a saved game is dealt again, seat ' + seat, async () => {
+      savedGames = [{id: 'g123', board: BoardName.HELLAS, generation: 5, players: 3, seat, createdTimeMs: 0}];
+      const wrapper = mount(BotsCreateGameForm, {...globalConfig});
+      await flushPromises();
+      await wrapper.find('#seeded-checkbox').setValue(true);
+      await wrapper.find('#randomFirstPlayer-checkbox').setValue(false);
+      await wrapper.findAll('input[name=firstIndex]')[2].setValue(true);
+      const config = await create(wrapper);
+
+      expect(config.players.findIndex((player) => !player.bot)).eq(seat);
+      expect(config.players.filter((player) => player.first).map((player) => player.bot)).deep.eq([true]);
+    });
+  }
 
   it('shows only what computer players can play and nothing for other people', async () => {
     const wrapper = mount(BotsCreateGameForm, {...globalConfig});

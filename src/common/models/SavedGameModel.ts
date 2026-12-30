@@ -8,5 +8,7 @@ export type SavedGameModel = {
   generation: number;
   /** The number of seats. */
   players: number;
+  /** The seat of the person among them, from 0. */
+  seat: number;
   createdTimeMs: number;
 };

@@ -181,6 +181,8 @@ import {CORPORATION_CARDS_DEALT_PER_PLAYER} from '@/common/constants';
 import {BotSetup, whyBotsCannotPlay, whyBotsCannotSit} from '@/common/game/validateNewGameConfig';
 import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {SimpleGameModel} from '@/common/models/SimpleGameModel';
+import {NewPlayerModel} from '@/common/game/NewGameConfig';
+import {partition} from '@/common/utils/utils';
 
 /** A game that bots can play, to try single boards and expansions in. */
 const PLAIN_SETUP: BotSetup = {
@@ -314,6 +316,15 @@ export default defineComponent({
         new Date(game.createdTimeMs).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'}),
       ].join(', ');
     },
+    /** The seats of the new game. A saved game is dealt again with the same hands, so there the person gets their own seat back. */
+    seatAsBefore(players: ReadonlyArray<NewPlayerModel>): ReadonlyArray<NewPlayerModel> {
+      const source = this.seededGame ? this.savedGames.find((game) => game.id === this.clonedGameId) : undefined;
+      if (source === undefined) {
+        return players;
+      }
+      const [people, bots] = partition(players, (player) => player.bot !== true);
+      return [...bots.slice(0, source.seat), ...people, ...bots.slice(source.seat)];
+    },
     /** Creates the game and goes to the person's page in it, as there is nobody to give the other links to. */
     async createGame() {
       // Before the form puts a color's name where there is none, which must not be kept for the next game.
@@ -329,7 +340,7 @@ export default defineComponent({
         createGameSettingsStorage.save(this.toSettings({...config, players}));
       }
       try {
-        const response = await fetch(paths.API_CREATEGAME, {method: 'POST', body: JSON.stringify(config), headers: {'Content-Type': 'application/json'}});
+        const response = await fetch(paths.API_CREATEGAME, {method: 'POST', body: JSON.stringify({...config, players: this.seatAsBefore(config.players)}), headers: {'Content-Type': 'application/json'}});
         const text = await response.text();
         if (!response.ok) {
           throw new Error(text);
