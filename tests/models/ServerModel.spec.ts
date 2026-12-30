@@ -216,7 +216,12 @@ describe('ServerModel', () => {
       expect(model.players.map((p) => p.color)).deep.eq([player.color, 'bronze']);
       const marsBotPlayer = model.players[1];
       expect(marsBotPlayer.megacredits).eq(17);
-      expect(marsBotPlayer.marsBot!.tracks).deep.includes({tags: spaceTrack.definition.tags, position: 3, layout: spaceTrack.definition.layout});
+      expect(marsBotPlayer.marsBot!.tracks).deep.includes({
+        tags: spaceTrack.definition.tags,
+        productions: spaceTrack.definition.productions,
+        position: 3,
+        layout: spaceTrack.definition.layout,
+      });
       expect(marsBotPlayer.marsBot!.actionDeckSize).eq(4);
       expect(marsBotPlayer.marsBot!.bonusDeckSize).eq(marsBot.bonusDeck.drawPile.length);
       // In generation 1 of 20, 8 M€ are worth 1 VP.
