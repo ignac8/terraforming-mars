@@ -1,6 +1,5 @@
 //! A player who answers at random with what is allowed: to measure speed and as an example of how to drive a game.
 
-use crate::data::card::SOIL_ENRICHMENT;
 use crate::def::*;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
@@ -158,10 +157,7 @@ pub fn random_answer(g: &Game, p: P, rng: &mut Rng) -> Answer {
 }
 
 fn action(g: &Game, p: P, rng: &mut Rng) -> Answer {
-    let mut menu = g.menu(p);
-    if menu.cards.has(SOIL_ENRICHMENT) && !g.is_payable(p, SOIL_ENRICHMENT, &g.discounts(p)) {
-        menu.cards.remove(SOIL_ENRICHMENT);
-    }
+    let menu = g.menu(p);
     let claimable = bits(menu.milestones)
         .filter(|&i| g.reaches(p, g.goals().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p)))
         .fold(0, |sum: Spaces, i| sum | 1 << i);

@@ -25,6 +25,7 @@ describe('ApiRewind', () => {
   let res: MockResponse;
   let game: IGame;
   let player: TestPlayer;
+  let player2: TestPlayer;
   // The save of the action prompt after two heat conversions.
   let convert: number;
 
@@ -36,7 +37,7 @@ describe('ApiRewind', () => {
   async function start(playerCount: 1 | 2, options: Parameters<typeof testGame>[1] = {}) {
     clearReplayCache();
     setTestDatabase(new SnapshotDatabase());
-    [game, player] = testGame(playerCount, {undoOption: true, ...options});
+    [game, player, player2] = testGame(playerCount, {undoOption: true, ...options});
     await GameLoader.getInstance().add(game);
     await scaffolding.ctx.gameLoader.add(game);
   }
@@ -177,6 +178,21 @@ describe('ApiRewind', () => {
       ] as const) {
         await post(JSON.stringify({saveId: 1, cards: 'same'}), query);
         expect(res.statusCode, query).eq(expected);
+      }
+    });
+
+    it('needs the password of the only person among bots also after the game, when everyone knows the id', async () => {
+      player2.isBot = true;
+      for (const phase of [Phase.ACTION, Phase.END]) {
+        game.phase = phase;
+        for (const [query, expected] of [
+          ['', statusCode.unauthorized],
+          // Let through to the service, which doesn't know the save.
+          ['&password=0123456789ab', statusCode.notFound],
+        ] as const) {
+          await post(JSON.stringify({saveId: 9999, cards: 'same'}), query);
+          expect(res.statusCode, `${phase} ${query}`).eq(expected);
+        }
       }
     });
   });

@@ -219,7 +219,7 @@ impl Game {
     pub fn tiles_to_build(&self, p: P, again: bool, budget: &Budget) -> Tiles {
         let is_open = |tile: &&Tile| tile.awake && tile.has_room() && (again || tile.colonies_of(p) == 0);
         let can_have = |tile: &&Tile| {
-            let ocean = || Budget { reds: self.reds_cost(p, &Raises::one(Parameter::Oceans)), ..*budget };
+            let ocean = || self.raising(p, budget, &Raises::one(Parameter::Oceans));
             tile.printed().build[0].0 != Benefit::Ocean || self.can_afford(p, &ocean())
         };
         self.colony_tiles().iter().filter(is_open).filter(can_have).fold(0, |sum, tile| sum | 1 << tile.number)

@@ -389,7 +389,56 @@ impl View<'_> {
                 best = best.max(self.resource_worth(card, p));
             }
         }
+        // Later it can go to a card that is still in the hand
+        if self.w.grow_fed > 0.0 && !p.now && least == 0 {
+            for &card in self.hand() {
+                let own = self.g.def(card).store;
+                if card != this && own.is_some() && (store.is_none() || own == store) {
+                    best = best.max(self.w.grow_fed * self.resource_worth(card, p));
+                }
+            }
+        }
         best
+    }
+
+    /// What the resources that this card adds to others are worth, with what they are worth on a card for animals and on one for microbes.
+    fn feeds(&self, card: Card, p: &Prices, animal: f64, microbe: f64) -> f64 {
+        match printed(card) {
+            IMPORTED_HYDROGEN => (3.0 * p.stock[PLANTS]).max(3.0 * microbe).max(2.0 * animal),
+            LARGE_CONVOY => (5.0 * p.stock[PLANTS]).max(4.0 * animal),
+            LOCAL_HEAT_TRAPPING => (4.0 * p.stock[PLANTS]).max(2.0 * animal),
+            _ => self.g.def(card).behavior.map_or(0.0, |b| {
+                let each = |add: &AddTo| match (add.store, &add.count) {
+                    (Some(Store::Animal), Count::N(count)) => *count as f64 * animal,
+                    (Some(Store::Microbe), Count::N(count)) => *count as f64 * microbe,
+                    _ => 0.0,
+                };
+                b.add_to_any.iter().map(each).sum()
+            }),
+        }
+    }
+
+    /// What the cards in the hand would bring more by adding their animals or microbes to this card.
+    fn fed_by_hand(&self, card: Card, p: &Prices) -> f64 {
+        let Some(store @ (Store::Animal | Store::Microbe)) = self.g.def(card).store else { return 0.0 };
+        let best = |store: Store| {
+            let holders = self.table().iter().filter(|&&own| own != card && self.g.def(own).store == Some(store));
+            holders.map(|&own| self.resource_worth(own, p)).fold(0.0, f64::max)
+        };
+        let (animal, microbe, own) = (best(Store::Animal), best(Store::Microbe), self.resource_worth(card, p));
+        let (with_animal, with_microbe) = if store == Store::Animal { (animal.max(own), microbe) } else { (animal, microbe.max(own)) };
+        let more = |&other: &Card| if other == card { 0.0 } else { self.feeds(other, p, with_animal, with_microbe) - self.feeds(other, p, animal, microbe) };
+        self.hand().iter().map(more).sum()
+    }
+
+    /// What the weights for points that grow add to a card that isn't on the table yet.
+    fn growing(&self, card: Card, p: &Prices) -> f64 {
+        let w = self.w;
+        let mut value = if w.grow_fed > 0.0 { w.grow_fed * self.fed_by_hand(card, p) } else { 0.0 };
+        if let Some(points) = counted(self.g.def(card)).filter(|points| points.here && w.grow_whole > 0.0) {
+            value -= w.grow_whole * points.each as f64 * (points.per as f64 - 1.0) / (2.0 * points.per as f64) * p.vp;
+        }
+        value
     }
 
     /// The resources that Manutech gets with steps of production.
@@ -943,7 +992,7 @@ impl View<'_> {
         if let Some(b) = def.behavior {
             value += self.effects(card, b, p, Only::All);
         }
-        value += self.special(card, p);
+        value += self.special(card, p) + self.growing(card, p);
         if !corporation {
             value += self.goals().card(self, card);
         }
@@ -973,7 +1022,7 @@ impl View<'_> {
             }),
             effects(Behavior { city: b.city, city_at: b.city_at, greenery: b.greenery, tile: b.tile, ..Behavior::NONE }),
             effects(Behavior { stock: b.stock, draw: b.draw, add_here: b.add_here, add_to_any: b.add_to_any, ..Behavior::NONE }),
-            self.action_worth(card, p),
+            self.action_worth(card, p) + self.growing(card, p),
             self.triggers(card, p) + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.map_or(CARD, play_of), p) * 0.95),
             self.tag_worth(card, p),
             self.goals().card(self, card),

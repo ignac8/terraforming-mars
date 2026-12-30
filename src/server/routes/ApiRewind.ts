@@ -30,7 +30,7 @@ function parse(body: string): RewindRequest {
   return {saveId, cards};
 }
 
-/** Rewinds the solo game of the player in the `id` parameter, and answers the player's view of the rewound game. */
+/** Rewinds the game of the player in the `id` parameter, who is the only person in it, and answers the player's view of the rewound game. */
 export class ApiRewind extends Handler {
   public static readonly INSTANCE = new ApiRewind();
   private constructor() {
@@ -50,7 +50,12 @@ export class ApiRewind extends Handler {
       console.warn(`unable to find player ${playerId}`, err);
       throw RouteError.notFound();
     }
-    this.checkPlayerPassword(player, ctx);
+    // The results page of a finished game against bots shows the seats' ids, so the id alone is not enough there.
+    if (game.players.length > 1) {
+      this.checkClaimedSeat(player, ctx);
+    } else {
+      this.checkPlayerPassword(player, ctx);
+    }
     const {saveId, cards} = parse(await readBody(req));
     const restored = await rewindGame(game, player, saveId, cards);
     responses.writeJson(res, maskModel(Server.getPlayerModel(restored.getPlayerById(playerId)), incognitoMask(restored, playerId)));

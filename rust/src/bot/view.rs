@@ -385,7 +385,7 @@ impl<'a> View<'a> {
         let kept = &self.notes.spots[kind as usize];
         kept.get().unwrap_or_else(|| {
             let spaces = match kind {
-                TileKind::Greenery => self.g.spaces_for(self.p, Place::Greenery, None),
+                TileKind::Greenery => self.g.spaces_for_greenery(self.p, Place::Greenery),
                 TileKind::City | TileKind::OceanNeighbour => self.g.spaces_for(self.p, Place::City, None),
                 TileKind::Ocean => self.g.board().ocean & self.g.unclaimed(self.p),
                 TileKind::CityNeighbour | TileKind::Other => self.g.spaces_for(self.p, Place::Land, None),

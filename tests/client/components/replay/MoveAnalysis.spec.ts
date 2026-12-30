@@ -59,7 +59,7 @@ describe('MoveAnalysis', () => {
     await flushPromises();
     expect(bodies).deep.eq(Array(3).fill({saveId: 5, color: 'red'}));
     for (const words of [
-      'Player red', 'The computer player would have chosen this instead: Play Mohole Area for 20 M€.', 'points from greeneries: +2.4',
+      'Player red', '−− Mistake (-1.6 points of lead)', 'The computer player would have chosen this instead: Play Mohole Area for 20 M€.', 'points from greeneries: +2.4',
       'Pass for this generation (played)', 'corrected by how often computer players won', 'a plan of several moves can look worse than it was',
     ]) {
       expect(wrapper.text()).includes(words);
@@ -80,18 +80,53 @@ describe('MoveAnalysis', () => {
     expect(again.find('table').exists()).is.true;
   });
 
+  /** As close as two moves can be. */
+  const close: BotThought = {...thought, moves: [thought.moves[0], {kind: 'pass', odds: [49.5, 71, 1.6, 400, 0.5, 1]}]};
+
   for (const run of [
-    {analysis: {verdict: 'same', played: 0, thought}, expected: 'would have done the same: Play Mohole Area for 20 M€.'},
-    {analysis: {verdict: 'equal', played: 1, thought}, expected: 'cannot tell which move is better: Play Mohole Area for 20 M€.'},
-    {analysis: {verdict: 'equal', played: 0, thought}, expected: 'cannot tell which move is better: Pass for this generation.'},
+    {what: 'the same move', analysis: {verdict: 'same', played: 0, thought}, mark: '+ Best move', expected: 'would have done the same: Play Mohole Area for 20 M€.'},
+    {what: 'another one that is about equal', analysis: {verdict: 'equal', played: 1, thought}, mark: '= Good move', expected: 'cannot tell which move is better: Play Mohole Area for 20 M€.'},
+    {what: 'one that is hardly behind the played one', analysis: {verdict: 'equal', played: 0, thought: close}, mark: '= Good move', expected: 'cannot tell which move is better: Pass for this generation.'},
+    {
+      what: 'one that is clearly behind the played one', analysis: {verdict: 'equal', played: 0, thought}, mark: '++ Better than the computer player (+1.6 points of lead)',
+      expected: 'clearly better than what the computer player would have chosen: Pass for this generation.',
+    },
   ] as const) {
-    it('names the move that the computer player thought of ' + JSON.stringify({verdict: run.analysis.verdict, played: run.analysis.played}), async () => {
+    it('marks and names ' + run.what, async () => {
       replies = [{status: 'done', analyses: [run.analysis]}];
       const wrapper = mountAnalysis();
       await press(wrapper);
+      expect(wrapper.find('.move-grade').text()).eq(run.mark);
       expect(wrapper.find('p.bot-thought-made').text()).includes(run.expected);
     });
   }
+
+  for (const colors of [['red', 'blue'], ['red', 'blue', 'green', 'yellow', 'black']] as const) {
+    it(`counts the lead in the same way with ${colors.length} players`, async () => {
+      replies = [{status: 'done', analyses: [better]}];
+      const wrapper = mountAnalysis(colors);
+      await press(wrapper);
+      // 5 points of percent behind
+      expect(wrapper.find('.move-grade').text()).eq('−− Mistake (-1.6 points of lead)');
+      expect(wrapper.text()).includes('counted as in a close game');
+    });
+  }
+
+  it('says that only the order differs where the other move was made later', async () => {
+    replies = [{status: 'done', analyses: [{...better, later: true}]}];
+    const wrapper = mountAnalysis();
+    await press(wrapper);
+    expect(wrapper.find('.move-grade').text()).eq('− Inaccuracy');
+    expect(wrapper.text()).includes('so only the order differs');
+  });
+
+  it('tells no lead from few games', async () => {
+    const few: BotThought = {...thought, moves: [thought.moves[0], {kind: 'pass', odds: [45, 69, 1.71, 8, 5, 1]}]};
+    replies = [{status: 'done', analyses: [{verdict: 'equal', played: 1, thought: few}]}];
+    const wrapper = mountAnalysis();
+    await press(wrapper);
+    expect(wrapper.text()).includes('Chance to win').and.does.not.include('percentage points');
+  });
 
   it('tells no chance to win where nobody has measured how far it is off', async () => {
     replies = [{status: 'done', analyses: [better]}, {status: 'done', analyses: [better]}];

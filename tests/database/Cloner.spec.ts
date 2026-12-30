@@ -7,6 +7,7 @@ import {isJudgeId} from '../../src/common/Types';
 import {Turmoil} from '../../src/server/turmoil/Turmoil';
 import {DELEGATES_PER_PLAYER} from '../../src/common/constants';
 import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('Cloner', () => {
   it('solo game preserved', () => {
@@ -109,7 +110,7 @@ describe('Cloner', () => {
     const player = new Player('old-player1', 'yellow', false, 0, 'p-old-player1-id');
     const game = Game.newInstance(
       'g-old-game-id', [player], player.id, 'spectatorid', {
-        automa: true,
+        automa: {enabled: true, difficulty: Difficulty.NORMAL},
         expansions: {...DEFAULT_EXPANSIONS, turmoil: true},
       });
 

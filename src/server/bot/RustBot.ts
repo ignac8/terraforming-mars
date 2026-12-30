@@ -9,8 +9,14 @@ import {Reply, Shared, Task} from './botThread';
 const GRACE_MS = 2000;
 /** A question with less time than this is late already. The others don't hurry for it. */
 const LATE_MS = 50;
-/** What a thread can tell the others: enough for 20 answers to try, the most in `Thinking`, and the 10 `Facts` of Rust. */
-const MOST_SUMS = 2 + (3 + 10) * 20 + (3 + 2 * 10) * 20 * 20;
+/** The length of `Sums` in Rust for so many answers, with its 10 `Facts`. */
+const sumsOf = (answers: number) => 2 + (3 + 10) * answers + (3 + 2 * 10) * answers * answers;
+/**
+ * What a thread can tell the others: enough for 26 single answers, and for these and 24 pairs of actions together.
+ *
+ * 26 are the most `ideas` in `Thinking`, 2 answers that are given and those that `sells.rs` adds. 24 is `MOST_PAIRS` in Rust.
+ */
+const MOST_SUMS = sumsOf(26) + sumsOf(26 + 24);
 
 export type Question = {
   /** Which of the two programs answers, from `BotWords.program`. */

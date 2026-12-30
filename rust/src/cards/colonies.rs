@@ -50,7 +50,7 @@ pub const CARDS: &[Entry] = &[
         },
     ),
     // The rest is declared, and that asks for a tile too
-    (ICE_MOON_COLONY, Code { can_play: Some(|g, p, _, _| g.tiles_to_build(p, false, &Budget::default()) != 0), ..Code::NONE }),
+    (ICE_MOON_COLONY, Code { can_play: Some(|g, p, _, budget| g.tiles_to_build(p, false, budget) != 0), ..Code::NONE }),
     // A floater for a Jovian card, or M€ for those here
     (
         JUPITER_FLOATING_STATION,
@@ -104,31 +104,13 @@ pub const CARDS: &[Entry] = &[
         },
     ),
     // A colony and less M€ production
-    (
-        MINORITY_REFUGE,
-        Code {
-            can_play: Some(|g, p, _, _| can_settle(g, p)),
-            play: Some(|g, p, this| {
-                g.defer(p, Act::BuildColony { again: false, only: where_to_settle(g, p), then: Then::Go(Step::new(this, 0)) })?;
-                Ok(None)
-            }),
-            go: Some(|g, p, _, _| {
-                g.add_production(p, MONEY, -2)?;
-                Ok(None)
-            }),
-            ..Code::NONE
-        },
-    ),
-    // The same, but the production goes down first
+    (MINORITY_REFUGE, Code { can_play: Some(|g, p, _, budget| can_settle(g, p, budget)), play: Some(settle), go: Some(pay_for_settling), ..Code::NONE }),
     (
         PIONEER_SETTLEMENT,
         Code {
-            can_play: Some(|g, p, _, _| can_settle(g, p) && g.count_colonies(Some(p)) <= 1),
-            play: Some(|g, p, _| {
-                g.defer(p, Act::BuildColony { again: false, only: where_to_settle(g, p), then: Then::Nothing })?;
-                g.add_production(p, MONEY, -2)?;
-                Ok(None)
-            }),
+            can_play: Some(|g, p, _, budget| can_settle(g, p, budget) && g.count_colonies(Some(p)) <= 1),
+            play: Some(settle),
+            go: Some(pay_for_settling),
             ..Code::NONE
         },
     ),
@@ -366,20 +348,30 @@ fn can_manipulate(g: &Game) -> bool {
     up != 0 && down != 0 && !(up.is_power_of_two() && up == down)
 }
 
-/// Whether Minority Refuge and Pioneer Settlement can be played. Without enough M€ production only a colony on Luna makes up for the loss.
-fn can_settle(g: &Game, p: P) -> bool {
+/// Whether Minority Refuge and Pioneer Settlement can be played.
+fn can_settle(g: &Game, p: P, budget: &Budget) -> bool {
+    g.tiles_to_build(p, false, budget) != 0 && (!needs_luna(g, p) || luna(g).is_some_and(|tile| tile.has_room() && tile.colonies_of(p) == 0))
+}
+
+/// Whether only a colony on Luna makes up for the M€ production that they take.
+fn needs_luna(g: &Game, p: P) -> bool {
     let production = g.players[p].production[MONEY];
-    g.tiles_to_build(p, false, &Budget::default()) != 0
-        && (production > -4 || production == -4 && g.has(p, POSEIDON) || luna(g).is_some_and(|tile| tile.has_room() && tile.colonies_of(p) == 0))
+    production < -4 || production == -4 && !g.has(p, POSEIDON)
+}
+
+fn settle(g: &mut Game, p: P, this: Card) -> Asks {
+    let only = needs_luna(g, p).then_some(LUNA);
+    g.defer(p, Act::BuildColony { again: false, only, then: Then::Go(Step::new(this, 0)) })?;
+    Ok(None)
+}
+
+fn pay_for_settling(g: &mut Game, p: P, _: Step, _: &Reply) -> Asks {
+    g.add_production(p, MONEY, -2)?;
+    Ok(None)
 }
 
 fn luna(g: &Game) -> Option<&Tile> {
     g.colony_tiles().iter().find(|tile| tile.number == LUNA)
-}
-
-/// The game sends also those with Poseidon to Luna.
-fn where_to_settle(g: &Game, p: P) -> Option<u8> {
-    (g.players[p].production[MONEY] <= -4).then_some(LUNA)
 }
 
 const UP: u8 = 0;

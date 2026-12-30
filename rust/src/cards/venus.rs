@@ -260,7 +260,7 @@ const SPEND: u8 = 1;
 
 /// Whether the player can pay the Reds for two steps of one of these parameters.
 fn can_raise_one(g: &Game, p: P, budget: &Budget, parameters: &[Parameter]) -> bool {
-    parameters.iter().any(|&what| g.can_afford(p, &Budget { reds: g.reds_cost(p, &Raises::of(what, 2)), ..*budget }))
+    parameters.iter().any(|&what| g.can_afford(p, &g.raising(p, budget, &Raises::of(what, 2))))
 }
 
 /// Resources for a card of the player with a Venus tag that collects one of these. A single such card gets them at once.

@@ -4,7 +4,6 @@
 
 use super::view::{Prices, View};
 use crate::colonies::{Fee, HUB_MONEY, Tile, Tiles};
-use crate::data::LUNA;
 use crate::data::card::*;
 use crate::def::*;
 use crate::jobs::*;
@@ -114,11 +113,4 @@ pub(super) fn option(view: &View, q: &Question, step: Step, choice: &Choice) -> 
         (TITAN_SHUTTLES, _) => (2.0 * here, 0),
         _ => return None,
     })
-}
-
-/// Whether the card asks for a colony on Luna although it is full, which the game allows with Poseidon at -4 M€ production and can't handle then.
-pub fn builds_fourth(view: &View, card: Card) -> bool {
-    matches!(card, MINORITY_REFUGE | PIONEER_SETTLEMENT)
-        && view.g.players[view.p].production[MONEY] <= -4
-        && view.g.colony_tiles().iter().any(|tile| tile.number == LUNA && !tile.has_room())
 }

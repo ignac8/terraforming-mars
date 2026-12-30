@@ -274,6 +274,11 @@ impl Game {
         if milestone == Milestone::Terraformer && self.turmoil().is_some() { TERRAFORMER_WITH_TURMOIL } else { milestone.needs() }
     }
 
+    /// What the player has of what this milestone counts, see `Counts::milestone`.
+    pub(crate) fn milestone_score(&self, p: P, milestone: Milestone) -> i16 {
+        Now { g: self, p }.milestone(milestone)
+    }
+
     /// Whether the player has what the milestone asks for.
     pub fn reaches(&self, p: P, milestone: Milestone) -> bool {
         match milestone {
@@ -281,7 +286,7 @@ impl Game {
             Milestone::Merchant | Milestone::Merchant3 if ALL_MAPS => {
                 self.can_afford(p, &Budget { cost: self.milestone_cost(p), reserved: [kept(milestone); 6], ..Budget::default() })
             }
-            _ => Now { g: self, p }.milestone(milestone) >= self.needed(milestone),
+            _ => self.milestone_score(p, milestone) >= self.needed(milestone),
         }
     }
 

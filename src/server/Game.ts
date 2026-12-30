@@ -11,7 +11,7 @@ import {inplaceShuffle} from './utils/shuffle';
 import {ClaimedMilestone, serializeClaimedMilestones, deserializeClaimedMilestones} from './milestones/ClaimedMilestone';
 import {ColonyDealer} from './colonies/ColonyDealer';
 import {IColony} from './colonies/IColony';
-import {BotLevel} from '@/common/bot/BotLevel';
+import {BOT_LEVELS, BotLevel} from '@/common/bot/BotLevel';
 import {Color} from '../common/Color';
 import {ICorporationCard, isICorporationCard} from './cards/corporation/ICorporationCard';
 import {Database} from './database/Database';
@@ -53,8 +53,10 @@ import {SpaceBonus} from '../common/boards/SpaceBonus';
 import {TileType} from '../common/TileType';
 import {Turmoil} from './turmoil/Turmoil';
 import {AutomaGameSetup} from './automa/AutomaGameSetup';
-import {getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
+import {MarsBot} from './automa/MarsBot';
+import {Difficulty, getAutomaMaxGeneration} from '@/common/automa/AutomaTypes';
 import {GameMode} from '@/common/game/GameMode';
+import {AutomaOptions} from '@/common/game/NewGameConfig';
 import {RandomMAOptionType} from '../common/ma/RandomMAOptionType';
 import {AresHandler} from './ares/AresHandler';
 import {AresData} from '../common/ares/AresData';
@@ -142,6 +144,8 @@ export class Game implements IGame, Logger {
   public readonly playersPlusMarsBot: ReadonlyArray<IPlayer>;
   // The API makes this readonly.
   public playersInGenerationOrder: ReadonlyArray<IPlayer> = [];
+  /** `playersInGenerationOrder`, with MarsBot in its place when the game has one. */
+  public playersPlusMarsBotInGenerationOrder: ReadonlyArray<IPlayer> = [];
 
   // Game-level data
   public lastSaveId: number = 0;
@@ -274,6 +278,8 @@ export class Game implements IGame, Logger {
   public readonly globalParameterTracks: GlobalParameterTracks;
   public readonly standardProjects: ReadonlyArray<IStandardProjectCard>;
 
+  public marsBot: MarsBot | undefined;
+
   private constructor(
     id: GameId,
     name: string,
@@ -294,17 +300,21 @@ export class Game implements IGame, Logger {
     this.name = name;
     this.gameOptions = {...gameOptions};
     this.players = players;
-    if (gameOptions.automa) {
+    if (gameOptions.automa.enabled) {
       this.gameMode = 'automa';
     } else {
       this.gameMode = players.length === 1 ? 'solo' : 'multiplayer';
     }
+    // Set before the active player is looked up, since MarsBot can be the active player.
+    this.marsBotPlayer = marsBotPlayer;
+    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     const playerIds = players.map(toID);
-    if (playerIds.includes(first) === false) {
-      throw new Error('Cannot find first player ' + first + ' in [' + playerIds + ']');
+    const playersPlusMarsBotIds = this.playersPlusMarsBot.map(toID);
+    if (playersPlusMarsBotIds.includes(first) === false) {
+      throw new Error('Cannot find first player ' + first + ' in [' + playersPlusMarsBotIds + ']');
     }
-    if (playerIds.includes(activePlayer) === false) {
-      throw new Error('Cannot find active player ' + activePlayer + ' in [' + playerIds + ']');
+    if (playersPlusMarsBotIds.includes(activePlayer) === false) {
+      throw new Error('Cannot find active player ' + activePlayer + ' in [' + playersPlusMarsBotIds + ']');
     }
     if (new Set(playerIds).size !== players.length) {
       throw new Error('Duplicate player found: [' + playerIds + ']');
@@ -332,8 +342,6 @@ export class Game implements IGame, Logger {
         this.monsInsuranceOwner = player;
       }
     });
-    this.marsBotPlayer = marsBotPlayer;
-    this.playersPlusMarsBot = marsBotPlayer === undefined ? players : [...players, marsBotPlayer];
     this.marsBotPlayer?.setup(this);
 
     this.tags = tags;
@@ -346,9 +354,10 @@ export class Game implements IGame, Logger {
       this.log('First player this generation is ${0}', (b) => b.player(first));
     }
     this.first = first;
-    const e = [...this.players, ...this.players];
+    const e = [...this.playersPlusMarsBot, ...this.playersPlusMarsBot];
     const idx = e.findIndex((p) => p.id === this.first.id);
-    this.playersInGenerationOrder = e.slice(idx, idx + this.players.length);
+    this.playersPlusMarsBotInGenerationOrder = e.slice(idx, idx + this.playersPlusMarsBot.length);
+    this.playersInGenerationOrder = this.playersPlusMarsBotInGenerationOrder.filter((p) => p !== this.marsBotPlayer);
   }
 
   public static newInstance(id: GameId,
@@ -395,7 +404,7 @@ export class Game implements IGame, Logger {
       }
     }
 
-    if (players.length === 1) {
+    if (players.length === 1 && !gameOptions.automa.enabled) {
       gameOptions.draftVariant = false;
       gameOptions.initialDraftVariant = false;
       gameOptions.preludeDraftVariant = false;
@@ -407,7 +416,7 @@ export class Game implements IGame, Logger {
     }
 
     const name = generateGameName(UnseededRandom.INSTANCE);
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
+    const marsBotPlayer = gameOptions.automa.enabled ? AutomaGameSetup.createMarsBotPlayer(id) : undefined;
     const game = new Game(id, name, players, marsBotPlayer, firstPlayer, activePlayer, spectatorId, gameOptions, rng, board, projectDeck, corporationDeck, preludeDeck, ceoDeck, Array.from(tags));
     // Set before anything can save: PostgreSQL writes the participants only on the first save.
     game.judgeId = gameOptions.judgeLink ? safeCast(generateRandomId('j'), isJudgeId) : undefined;
@@ -442,7 +451,7 @@ export class Game implements IGame, Logger {
 
     if (players.length === 1) {
       if (marsBotPlayer !== undefined) {
-        AutomaGameSetup.setup(game, marsBotPlayer);
+        game.marsBot = AutomaGameSetup.setup(game, marsBotPlayer);
       } else {
         //  Setup solo player's starting tiles
         GameSetup.setupNeutralPlayer(game);
@@ -557,6 +566,20 @@ export class Game implements IGame, Logger {
     game.gotoInitialPhase();
 
     return game;
+  }
+
+  /**
+   * Logs how hard each bot plays.
+   *
+   * A new game gets these lines after its first save, so that a clone doesn't have those of its source. Who replays from that save adds them.
+   */
+  public logBotLevels(): void {
+    for (const player of this.players) {
+      const {botLevel} = player;
+      if (botLevel !== undefined) {
+        this.log('Level of ${0}: ${1}. ${2}', (b) => b.player(player).number(botLevel).string(BOT_LEVELS[botLevel - 1].name));
+      }
+    }
   }
 
   /** Properly starts the game with the project draft, or initial research phase. */
@@ -732,12 +755,15 @@ export class Game implements IGame, Logger {
     if (this.turmoil !== undefined) {
       result.turmoil = this.turmoil.serialize();
     }
+    if (this.marsBot !== undefined) {
+      result.automaState = this.marsBot.serialize();
+    }
     return result;
   }
 
   // Function to retrieve a player by it's id
   public getPlayerById(id: PlayerId): IPlayer {
-    const player = this.players.find((p) => p.id === id);
+    const player = this.playersPlusMarsBot.find((p) => p.id === id);
     if (player === undefined) {
       throw new Error(`player ${id} does not exist on game ${this.id}`);
     }
@@ -796,7 +822,7 @@ export class Game implements IGame, Logger {
 
     const venusMaxed = this.getVenusScaleLevel() === this.max.venus;
     // Solo games with Venus needs Venus maxed to end the game.
-    if (this.players.length === 1 && this.gameOptions.expansions.venus) {
+    if (this.gameMode === 'solo' && this.gameOptions.expansions.venus) {
       return globalParametersMaxed && venusMaxed;
     }
     // Option "requiresVenusTrackCompletion" also makes maximizing Venus a game-end requirement
@@ -808,7 +834,7 @@ export class Game implements IGame, Logger {
 
   public lastSoloGeneration(): number {
     const options = this.gameOptions;
-    if (options.automa) {
+    if (options.automa.enabled) {
       return getAutomaMaxGeneration(options.expansions.prelude);
     }
     let lastGeneration = 14;
@@ -940,12 +966,12 @@ export class Game implements IGame, Logger {
 
   // Public for testing.
   public incrementFirstPlayer(): void {
-    let firstIndex = this.players.map(toID).indexOf(this.first.id);
+    let firstIndex = this.playersPlusMarsBot.map(toID).indexOf(this.first.id);
     if (firstIndex === -1) {
       throw new Error('Didn\'t find player');
     }
-    firstIndex = (firstIndex + 1) % this.players.length;
-    const first = this.players[firstIndex];
+    firstIndex = (firstIndex + 1) % this.playersPlusMarsBot.length;
+    const first = this.playersPlusMarsBot[firstIndex];
     this.setFirstPlayer(first);
   }
 
@@ -979,6 +1005,7 @@ export class Game implements IGame, Logger {
     this.hideResearchPurchases();
     this.researchedPlayers.clear();
     this.save();
+    this.marsBot?.hooks.handleResearchPhase();
     this.players.forEach((player) => {
       player.runResearchPhase();
     });
@@ -995,7 +1022,7 @@ export class Game implements IGame, Logger {
       // Solo games continue until the designated generation end even if Mars is already terraformed
       return this.generation === this.lastSoloGeneration();
     }
-    return this.marsIsTerraformed();
+    return this.marsBot?.hooks.isGameOver() ?? this.marsIsTerraformed();
   }
 
   public isDoneWithFinalProduction(): boolean {
@@ -1080,6 +1107,7 @@ export class Game implements IGame, Logger {
     this.players.forEach((player) => {
       player.victoryPointsByGeneration.push(player.getVictoryPoints().total);
     });
+    this.marsBot?.hooks.updateVPForGeneration();
   }
 
   private updateGlobalsForTheGeneration(): void {
@@ -1108,6 +1136,14 @@ export class Game implements IGame, Logger {
 
     this.generation++;
     this.log('Generation ${0}', (b) => b.forNewGeneration().number(this.generation));
+
+    const marsBot = this.marsBot;
+    if (marsBot?.isInstantWin()) {
+      this.log('${0} wins! (Generation limit reached)', (b) => b.player(marsBot.player));
+      this.gotoEndGame();
+      return;
+    }
+
     this.setNextFirstPlayer();
 
     this.players.forEach((player) => {
@@ -1226,7 +1262,8 @@ export class Game implements IGame, Logger {
   }
 
   public worldGovernmentTerraforming(): void {
-    const player = this.first;
+    // Not `first`, since that can be MarsBot.
+    const player = this.playersInGenerationOrder[0];
     const input = this.worldGovernmentTerraformingInput(player);
     player.setWaitingFor(input, () => {
       this.finishSolarPhase();
@@ -1247,7 +1284,7 @@ export class Game implements IGame, Logger {
   }
 
   private allPlayersHavePassed(): boolean {
-    for (const player of this.players) {
+    for (const player of this.playersPlusMarsBot) {
       if (!this.hasPassedThisActionPhase(player)) {
         return false;
       }
@@ -1319,24 +1356,24 @@ export class Game implements IGame, Logger {
   }
 
   public getPlayerBefore(player: IPlayer): IPlayer {
-    const playerIndex = this.players.indexOf(player);
+    const playerIndex = this.playersPlusMarsBot.indexOf(player);
     if (playerIndex === -1) {
       throw new Error(`Player ${player.id} not in game ${this.id}`);
     }
 
     // Go to the end of the array if stand at the start
-    return this.players[(playerIndex === 0) ? this.players.length - 1 : playerIndex - 1];
+    return this.playersPlusMarsBot[(playerIndex === 0) ? this.playersPlusMarsBot.length - 1 : playerIndex - 1];
   }
 
   public getPlayerAfter(player: IPlayer): IPlayer {
-    const playerIndex = this.players.indexOf(player);
+    const playerIndex = this.playersPlusMarsBot.indexOf(player);
 
     if (playerIndex === -1) {
       throw new Error(`Player ${player.id} not in game ${this.id}`);
     }
 
     // Go to the beginning of the array if we reached the end
-    return this.players[(playerIndex + 1 >= this.players.length) ? 0 : playerIndex + 1];
+    return this.playersPlusMarsBot[(playerIndex + 1 >= this.playersPlusMarsBot.length) ? 0 : playerIndex + 1];
   }
 
   public playerIsFinishedTakingActions(): void {
@@ -1420,9 +1457,14 @@ export class Game implements IGame, Logger {
    * If nobody can add a greenery, end the game.
    */
   public /* for testing */ takeNextFinalGreeneryAction(): void {
-    for (const player of this.playersInGenerationOrder) {
+    for (const player of this.playersPlusMarsBotInGenerationOrder) {
       if (this.donePlayers.has(player.id)) {
         continue;
+      }
+
+      if (this.marsBot?.player === player) {
+        this.marsBot.hooks.handleFinalGreenery();
+        return;
       }
 
       // You many not place greeneries in solo mode unless you have already won the game
@@ -1453,6 +1495,9 @@ export class Game implements IGame, Logger {
     player.actionsTakenThisGame++;
     player.actionsTakenThisRound = 0;
 
+    if (this.marsBot?.hooks.handleStartActions(player)) {
+      return;
+    }
     player.takeAction();
   }
 
@@ -2020,14 +2065,19 @@ export class Game implements IGame, Logger {
       gameOptions.showVP = showVPFromLegacy(legacyOptions.showOtherPlayersVP);
     }
     delete legacyOptions.showOtherPlayersVP;
+    // TODO(kberg): Remove after 2027-02-01
+    // Older games store automa as a boolean, or lack it.
+    const automa: AutomaOptions | boolean | undefined = gameOptions.automa;
+    if (automa === undefined || typeof automa === 'boolean') {
+      gameOptions.automa = {enabled: automa === true, difficulty: Difficulty.NORMAL};
+    }
     const players = d.players.map((element) => Player.deserialize(element));
     // Older games have one level for all bots.
     for (const player of players.filter(({isBot}) => isBot)) {
       player.botLevel ??= legacyOptions.botLevel;
     }
     delete legacyOptions.botLevel;
-    // MarsBot isn't serialized with the players, so it is recreated from the game id.
-    const marsBotPlayer = gameOptions.automa ? AutomaGameSetup.createMarsBotPlayer(d.id) : undefined;
+    const marsBotPlayer = d.automaState === undefined ? undefined : Player.deserialize(d.automaState.player);
     const board = GameSetup.deserializeBoard(marsBotPlayer === undefined ? players : [...players, marsBotPlayer], gameOptions, d);
 
     let rng: GameRandom;
@@ -2131,6 +2181,9 @@ export class Game implements IGame, Logger {
     game.inputsSinceSave = d.inputs;
     game.temperature = d.temperature;
     game.venusScaleLevel = d.venusScaleLevel;
+    if (d.automaState !== undefined) {
+      game.marsBot = AutomaGameSetup.deserialize(d.automaState, game);
+    }
     game.activePlayer = game.getPlayerById(d.activePlayer);
     game.draftRound = d.draftRound;
     game.initialDraftIteration = d.initialDraftIteration;

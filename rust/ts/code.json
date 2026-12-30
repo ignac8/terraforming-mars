@@ -387,7 +387,7 @@
  },
  "Soil Enrichment": {
   "eligibleCards": "dd2c85c3",
-  "bespokeCanPlay": "adc55fcf",
+  "bespokeCanPlay": "d42d4645",
   "play": "e53d87a8"
  },
  "Hospitals": {
@@ -610,7 +610,7 @@
   "bespokePlay": "81882f89"
  },
  "Atmoscoop": {
-  "bespokeCanPlay": "0126ed68",
+  "bespokeCanPlay": "775da558",
   "bespokePlay": "437f9f49",
   "temperatureIsMaxed": "b67d44b1",
   "venusIsMaxed": "964cf1ed"
@@ -661,7 +661,7 @@
   "action": "ecdfd53e"
  },
  "Atmospheric Enhancers": {
-  "bespokeCanPlay": "de392cd2",
+  "bespokeCanPlay": "cf958429",
   "bespokePlay": "9e1326d6"
  },
  "Planetary Alliance": {
@@ -695,7 +695,7 @@
   "bespokePlay": "7f349b27"
  },
  "Ice Moon Colony": {
-  "bespokeCanPlay": "e82c7123"
+  "bespokeCanPlay": "f72b7b1e"
  },
  "Jupiter Floating Station": {
   "canAct": "357f5e71",
@@ -713,12 +713,14 @@
   "bespokePlay": "30146a7d"
  },
  "Minority Refuge": {
-  "bespokeCanPlay": "e3cc64b2",
-  "bespokePlay": "9f9d1276"
+  "needsLuna": "942cd845",
+  "bespokeCanPlay": "f15deec8",
+  "bespokePlay": "411cf7d5"
  },
  "Pioneer Settlement": {
-  "bespokeCanPlay": "1da68f5b",
-  "bespokePlay": "f14c272e"
+  "needsLuna": "942cd845",
+  "bespokeCanPlay": "a2a160e6",
+  "bespokePlay": "4a10167e"
  },
  "Productive Outpost": {
   "bespokePlay": "e55a3f32"

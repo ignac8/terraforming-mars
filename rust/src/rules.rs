@@ -5,7 +5,6 @@ use crate::data::TAGS_IN_GAME;
 use crate::data::card::*;
 use crate::def::*;
 use crate::jobs::{Part, Payment, Which};
-use crate::random::simple_payment;
 use crate::state::*;
 
 /// What a card or project costs and what it can be paid with. The game's `CanAffordOptions`.
@@ -16,6 +15,8 @@ pub struct Budget {
     pub with: u16,
     /// M€ for the Reds, see `Game::reds_cost`. Neither metal nor what is on cards can pay for them.
     pub reds: i16,
+    /// What they are for, so that more can come to it: see `Game::raising`.
+    pub raises: Raises,
     /// What is no longer there to pay with: heat that the card itself takes, or what was paid already.
     pub reserved: [i16; 6],
 }
@@ -125,6 +126,12 @@ impl Game {
             }
         }
         left.iter().all(|&amount| amount >= 0) && budget.cost as i32 + budget.reds as i32 <= usable
+    }
+
+    /// The same budget if this is raised too. The Reds take their M€ for all of it together.
+    pub(crate) fn raising(&self, p: P, budget: &Budget, more: &Raises) -> Budget {
+        let raises = budget.raises.and(more);
+        Budget { reds: self.reds_cost(p, &raises), raises, ..*budget }
     }
 
     /// Whether anything in the stock is below zero, which Moss can do to the plants. Then nothing is affordable but a
@@ -263,8 +270,8 @@ impl Game {
                 | source::only_if(discounts.one_with_floaters && card == STRATOSPHERIC_BIRDS, source::KEPT_FLOATER)
                 | source::only_if(discounts.graphene && (is_space || def.has(tag::CITY)), source::GRAPHENE);
         }
-        let reds = if self.is_policy(Party::Reds) { self.reds_cost(p, &self.raised_by_card(p, card)) } else { 0 };
-        Budget { cost: self.price(card, discounts), with, reds, reserved }
+        let budget = Budget { cost: self.price(card, discounts), with, reserved, ..Budget::default() };
+        if self.is_policy(Party::Reds) { self.raising(p, &budget, &self.raised_by_card(p, card)) } else { budget }
     }
 
     pub fn project_cost(&self, p: P, project: Project, printed: u8) -> i16 {
@@ -287,7 +294,7 @@ impl Game {
             Project::AirScrapping => Raises::one(Parameter::Venus),
             Project::PowerPlant | Project::City | Project::Colony => Raises::NONE,
         };
-        Budget { cost: self.project_cost(p, project, printed), with, reds: self.reds_cost(p, &raises), ..Budget::default() }
+        self.raising(p, &Budget { cost: self.project_cost(p, project, printed), with, ..Budget::default() }, &raises)
     }
 
     /// The standard projects that the player can use, as bits by their places in `Setup::projects`.
@@ -476,13 +483,11 @@ impl Game {
         let mut budget = budget.copied().unwrap_or_default();
         let cost = cost * times as i16;
         budget.cost += cost;
-        // The game looks at what the space raises instead of what the card does, not at both. A colony raises nothing
-        budget.reds = if self.colony_space().is_some() {
-            0
-        } else {
+        // A colony raises nothing
+        if self.colony_space().is_none() {
             let gives_ocean = bits(board.costly).any(|space| board.bonus[space as usize][bonus::OCEAN] > 0);
-            self.reds_cost(p, &Raises::of(if gives_ocean { Parameter::Oceans } else { Parameter::Temperature }, times))
-        };
+            budget = self.raising(p, &budget, &Raises::of(if gives_ocean { Parameter::Oceans } else { Parameter::Temperature }, times));
+        }
         // Metal can pay for a card, but not for the space of its tile
         let space_alone = Budget { cost, reds: budget.reds, reserved: budget.reserved, ..Budget::default() };
         if self.can_afford(p, &budget) && self.can_afford(p, &space_alone) { spaces } else { spaces & !costly }
@@ -495,10 +500,12 @@ impl Game {
 
     pub fn land_for(&self, p: P, budget: Option<&Budget>) -> Spaces {
         let mut reserved = self.board().noctis.map_or(0, |space| 1 << space);
-        if let Some(space) = self.colony_space()
-            && self.tiles_to_build(p, false, &Budget::default()) == 0
-        {
-            reserved |= 1 << space;
+        if let Some(space) = self.colony_space() {
+            let mut budget = budget.copied().unwrap_or_default();
+            budget.cost += Board::COLONY_COST as i16;
+            if self.tiles_to_build(p, false, &budget) == 0 {
+                reserved |= 1 << space;
+            }
         }
         self.payable(p, self.board().land & !reserved & !self.nomads & self.unclaimed(p) & !self.too_many_delegates(p, 1), budget, 1)
     }
@@ -533,6 +540,11 @@ impl Game {
                 if beside == 0 { land } else { beside }
             }
         }
+    }
+
+    /// Where the player can place a greenery on `place`, which raises oxygen.
+    pub fn spaces_for_greenery(&self, p: P, place: Place) -> Spaces {
+        self.spaces_for(p, place, Some(&self.raising(p, &Budget::default(), &Raises::one(Parameter::Oxygen))))
     }
 
     pub fn can_add_ocean(&self) -> bool {
@@ -644,21 +656,14 @@ impl Game {
             && code(card).can_play.is_none_or(|can_play| can_play(self, p, card, budget))
     }
 
-    /// Whether there is a payment for this playable card.
-    ///
-    /// Soil Enrichment takes a microbe. The game offers it even if the price needs the last one too, and then refuses every payment.
-    pub fn is_payable(&self, p: P, card: Card, discounts: &Discounts) -> bool {
-        !HAS_EXPANSIONS || card != SOIL_ENRICHMENT || self.pays_for(p, card, &simple_payment(self, p, &self.budget(p, card, discounts)), discounts)
-    }
-
-    /// Whether this payment for the card is enough and leaves the M€ for the space of its tile.
+    /// Whether this payment for the card is enough and leaves the M€ for the space of its tile and for the Reds.
     pub fn pays_for(&self, p: P, card: Card, payment: &Payment, discounts: &Discounts) -> bool {
         let budget = self.budget(p, card, discounts);
         let mut reserved = budget.reserved;
         for (unit, amount) in payment.from_stock() {
             reserved[unit] = reserved[unit].saturating_add(amount.min(i16::MAX as u16) as i16);
         }
-        self.is_enough(p, payment, &budget) && self.has_effects(p, card, &Budget { reserved, ..Budget::default() })
+        self.is_enough(p, payment, &budget) && self.has_effects(p, card, &Budget { reserved, reds: budget.reds, raises: budget.raises, ..Budget::default() })
     }
 
     pub fn can_act(&self, p: P, card: Card) -> bool {
@@ -824,7 +829,7 @@ impl Game {
             return false;
         }
         if let Some(again) = b.colony
-            && self.tiles_to_build(p, again, &Budget::default()) == 0
+            && self.tiles_to_build(p, again, &budget.copied().unwrap_or_default()) == 0
         {
             return false;
         }

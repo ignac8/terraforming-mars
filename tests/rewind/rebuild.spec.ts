@@ -1,5 +1,9 @@
 import {expect} from 'chai';
 import {Game} from '../../src/server/Game';
+import {SeatWalk} from '@/server/analysis/SeatWalk';
+import {BotWords} from '@/server/bot/BotWords';
+import cards from '@/server/bot/cards.json';
+import {clearReplayCache} from '@/server/replay/ReplayService';
 import {IGame} from '../../src/server/IGame';
 import {SerializedGame} from '../../src/server/SerializedGame';
 import {OrOptions} from '../../src/server/inputs/OrOptions';
@@ -47,6 +51,33 @@ describe('rebuild', () => {
   afterEach(() => {
     restoreTestDatabase();
   });
+
+  // A game with a bot logs its level after the first save, which only a game that stayed loaded still has at the first answer
+  for (const run of [{what: 'just created', isLogged: true}, {what: 'loaded again', isLogged: false}]) {
+    it(`replays the first answer of a game with a bot, ${run.what}`, async () => {
+      const seats = [TestPlayer.BLUE.newPlayer(), TestPlayer.RED.newPlayer()];
+      const [person, bot] = seats;
+      bot.isBot = true;
+      bot.botLevel = 3;
+      const fresh = Game.newInstance('game-first', seats, person.id, 'spectator-first');
+      if (run.isLogged) {
+        fresh.logBotLevels();
+      }
+      const corporation = person.dealtCorporationCards[0].name;
+      person.process({type: 'initialCards', responses: [{type: 'card', cards: [corporation]}, {type: 'card', cards: []}]});
+      bot.process({type: 'initialCards', responses: [{type: 'card', cards: [bot.dealtCorporationCards[0].name]}, {type: 'card', cards: []}]});
+      const saves = [await db.getGameVersion(fresh.id, 0), await db.getGameVersion(fresh.id, 1)];
+
+      expect(replayToSave(saves).outcome).eq('replayed');
+      const walk = new SeatWalk(fresh, person.color, new BotWords(cards), () => Promise.resolve('\n'));
+      const answers: Array<string> = [];
+      fresh.phase = Phase.END;
+      await fresh.save();
+      clearReplayCache();
+      expect(await walk.visit(0, async ({player}) => void answers.push(player.color))).is.true;
+      expect(answers).deep.eq([person.color]);
+    });
+  }
 
   it('replays the recorded inputs from the generation start to the chosen save', async () => {
     const saves = await readRebuildSaves(game, target);

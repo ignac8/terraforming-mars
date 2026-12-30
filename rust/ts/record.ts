@@ -39,7 +39,6 @@
 import './setup';
 import {BoardName} from '@/common/boards/BoardName';
 import {writeFileSync} from 'fs';
-import {ColonyName} from '@/common/colonies/ColonyName';
 import {CardName} from '@/common/cards/CardName';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {Payment} from '@/common/inputs/Payment';
@@ -602,16 +601,6 @@ class Dice {
   }
 }
 
-/**
- * Whether the card asks for a colony on Luna although there are 3 of them.
- *
- * That happens with Poseidon at -4 M€ production. The game has no bonus for a fourth colony, and the player's production is no number any more.
- */
-function buildsFourth(player: any, card: any): boolean {
-  return ['Minority Refuge', 'Pioneer Settlement'].includes(card.name) && player.production.megacredits <= -4 &&
-    player.game.colonies.some((tile: any) => tile.name === ColonyName.LUNA && tile.isFull());
-}
-
 /** Answers at random, and now and then with something that isn't allowed. */
 class RandomPlayer {
   private readonly weights: Record<Kind, number>;
@@ -710,7 +699,7 @@ class RandomPlayer {
       return {type: 'colony', colonyName: dice.chance(wrong) ? dice.one(COLONIES) : tile.name};
     }
     if (input instanceof SelectStandardProjectToPlay || input instanceof SelectProjectCardToPlay) {
-      const enabled = (input.cards as ReadonlyArray<any>).filter((card, i) => input.config?.enabled?.[i] !== false && !buildsFourth(player, card));
+      const enabled = (input.cards as ReadonlyArray<any>).filter((_, i) => input.config?.enabled?.[i] !== false);
       const card = dice.one(enabled.length === 0 || dice.chance(wrong) ? input.cards as ReadonlyArray<any> : enabled);
       const project = input instanceof SelectStandardProjectToPlay;
       const cost = project ? card.getAdjustedCost(player) : player.getCardCost(card);
@@ -1264,13 +1253,9 @@ function play(number: number) {
   const rng = strong ? StrongRandom.newInstance(words) : new SeededRandom(words[0] / 4294967296);
   const saved = Game.prototype.save;
   Game.prototype.save = () => Promise.resolve();
-  const log = Game.prototype.log;
-  Game.prototype.log = () => {};
   const game = Game.newInstance(`g-${number}` as any, players, players[first].id, `s-${number}` as any, options, rng) as any;
   Game.prototype.save = saved;
-  Game.prototype.log = log;
   game.save = () => Promise.resolve();
-  game.log = () => {};
   programs = settings.both ? ['', BotWords.BIG] : [settings.big ? BotWords.BIG : BotWords.program(game)];
   programs.forEach((program) => used.add(program));
   const {boardName, expansions, solarPhaseOption} = game.gameOptions as GameOptions;
@@ -1304,12 +1289,7 @@ function play(number: number) {
   if (dice.chance(0.3)) {
     reload(game, site);
   }
-  // With less than 0 M€, which a rating below 0 brings after many generations, the game takes no answer to the question what cards to buy
-  const isStuck = () => players.some((player) => player.megaCredits < 0);
   const ask = () => {
-    if (isStuck()) {
-      return;
-    }
     write('s ' + state);
     players.forEach((player, p) => {
       const input = player.getWaitingFor();
@@ -1336,7 +1316,7 @@ function play(number: number) {
     }
   };
   ask();
-  for (let answers = 0; answers < MOST_ANSWERS && game.generation <= MOST_GENERATIONS && game.phase !== 'end' && !isStuck(); answers++) {
+  for (let answers = 0; answers < MOST_ANSWERS && game.generation <= MOST_GENERATIONS && game.phase !== 'end'; answers++) {
     const again = players.filter((player) => player.getWaitingFor()?.optional);
     const asked = players.filter((player) => player.getWaitingFor() !== undefined && !player.getWaitingFor()!.optional);
     const player = again.length > 0 && dice.chance(0.1) ? dice.one(again) : dice.one(asked);

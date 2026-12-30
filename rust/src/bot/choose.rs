@@ -22,7 +22,7 @@ use crate::events::RAIN_MONEY;
 use crate::jobs::*;
 use crate::preludes::PRELUDES_EACH;
 use crate::random::simple_payment;
-use crate::rules::Budget;
+use crate::rules::{Budget, GOALS};
 use crate::state::*;
 use crate::turmoil::{DELEGATE_COST, POLICY_COST, SIDES};
 
@@ -73,18 +73,48 @@ pub struct Bot<'a> {
 }
 
 /// The best option so far.
-struct Best {
+struct Best<'a> {
+    /// Milestones in danger, see `Weights::finish`: the deed that reaches one goes first.
+    in_danger: u8,
+    g: &'a Game,
+    p: P,
+    /// Only what is better than this counts at all.
+    least: f64,
     score: f64,
     answer: Option<Answer>,
     card: Card,
 }
 
-impl Best {
+impl Best<'_> {
+    /// `score`, and what the deed that reaches a milestone in danger has more.
+    fn with_danger(&self, score: f64, answer: &Answer) -> f64 {
+        let is_first =
+            self.in_danger != 0 && score > self.least && !matches!(answer, Answer::Milestone(_)) && reaches_one(self.g, self.p, self.in_danger, answer);
+        score + if is_first { 500.0 } else { 0.0 }
+    }
+
     fn offer(&mut self, score: f64, answer: Answer, card: Card) {
+        let score = self.with_danger(score, &answer);
         if score > self.score {
-            *self = Best { score, answer: Some(answer), card };
+            (self.score, self.answer, self.card) = (score, Some(answer), card);
         }
     }
+}
+
+/// Whether the player reaches one of these milestones with this answer and can pay for the claim then. A tile goes to the first allowed space.
+fn reaches_one(g: &Game, p: P, milestones: u8, answer: &Answer) -> bool {
+    let mut copy = *g;
+    let mut done = copy.answer_or_break(p, answer).is_ok();
+    for _ in 0..4 {
+        match copy.question(p) {
+            Some(question) if done && question.ask == Ask::Space && question.spaces != 0 => {
+                done = copy.answer_or_break(p, &Answer::Space(question.spaces.trailing_zeros() as u8)).is_ok();
+            }
+            _ => break,
+        }
+    }
+    let is_claimable = |milestone: Milestone| copy.can_pay(p, copy.claim_cost(p, milestone)) && copy.reaches(p, milestone);
+    done && bits(milestones).any(|i| is_claimable(copy.goals().milestones[i as usize]))
 }
 
 /// How good it is to do something now: what it brings after its price, and what waiting for a generation would lose, both
@@ -456,7 +486,12 @@ impl<'a> Bot<'a> {
         let menu = g.menu(p);
         let (now, next) = (view.now(), view.prices(1.0));
         let money = now.stock[MONEY];
-        let mut best = Best { score: w.pass_at, answer: None, card: Card::NONE };
+        let in_danger = match w.finish {
+            finish if finish <= 0.0 || g.milestones_count >= GOALS => 0,
+            finish if finish < 2.0 => view.goals().in_danger(g, p),
+            _ => view.goals().in_open_danger(g, p),
+        };
+        let mut best = Best { in_danger, g, p, least: w.pass_at, score: w.pass_at, answer: None, card: Card::NONE };
 
         let can_claim = |i: u8| g.reaches(p, g.goals().milestones[i as usize]) && g.can_pay(p, g.milestone_cost(p));
         let is_worth_it = |i: u8| 5.0 * now.vp > g.claim_cost(p, g.goals().milestones[i as usize]) as f64 * money;
@@ -522,7 +557,7 @@ impl<'a> Bot<'a> {
                 self.idea(Answer::Action(card), card, worth, false);
             }
         }
-        let can_play = |card| menu.cards.has(card) && g.is_payable(p, card, view.discounts()) && !colonies::builds_fourth(view, card);
+        let can_play = |card| menu.cards.has(card);
         for &card in view.hand().iter().filter(|&&card| can_play(card)) {
             let payment = pay_for_card(view, card);
             let bill = full_price(view, &payment) + 0.0;
@@ -595,6 +630,11 @@ impl<'a> Bot<'a> {
         }
         if self.ideas.is_some() && menu.sell && !sellable(view).is_empty() {
             self.idea(Answer::Sell(sellable(view)), Card::NONE, 0.0, best.answer.is_none());
+        }
+        if best.in_danger != 0
+            && let Some(ideas) = &mut self.ideas
+        {
+            ideas.iter_mut().filter(|idea| idea.wanted).for_each(|idea| idea.score = best.with_danger(idea.score, &idea.answer));
         }
         match best.answer {
             Some(answer) => {
@@ -714,8 +754,7 @@ impl<'a> Bot<'a> {
                 best.ok_or(NoAnswer::Nothing)?.1
             }
             Ask::Play => {
-                let payable = q.cards.iter().filter(|&card| view.g.is_payable(view.p, card, view.discounts()));
-                let bills = payable.map(|card| (Answer::Play(card, pay_for_card(view, card)), card));
+                let bills = q.cards.iter().map(|card| (Answer::Play(card, pay_for_card(view, card)), card));
                 let score = |&(answer, card): &(Answer, Card)| match answer {
                     Answer::Play(_, payment) => view.gain(card, 0.0) - price_of(&payment, view.now()),
                     _ => f64::NEG_INFINITY,

@@ -539,7 +539,8 @@ impl Game {
         for unit in 0..6 {
             player.stock[unit] = player.stock[unit].saturating_add(player.production[unit]);
         }
-        player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating);
+        // A negative income takes only the M€ that are there
+        player.stock[MONEY] = player.stock[MONEY].saturating_add(player.rating).max(0);
         if self.turmoil().is_some() && !self.players[p].raised_rating && self.has(p, PRISTAR) {
             self.add_stock(p, MONEY, 6);
             self.add_to_card(p, PRISTAR, 1)?;

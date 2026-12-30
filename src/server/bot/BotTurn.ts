@@ -3,8 +3,29 @@ import {PlayerInput} from '@/server/PlayerInput';
 import {ICard} from '@/server/cards/ICard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
+import {CardName} from '@/common/cards/CardName';
+import {ColonyName} from '@/common/colonies/ColonyName';
+import {LogMessage} from '@/common/logs/LogMessage';
+import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {Phase} from '@/common/Phase';
+import {GlobalEventName} from '@/common/turmoil/globalEvents/GlobalEventName';
 import {BotWords} from './BotWords';
+
+/** What the log tells everybody when the project deck has run out, see `Deck`. */
+const SHUFFLED = 'The project discard pile has been shuffled to form a new deck.';
+
+/** Cards that make their player discard others from the hand, and how many at most. No line of the log tells more about that. */
+const THROWN_WHEN_PLAYED: ReadonlyMap<CardName, number> = new Map([
+  [CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT, 3],
+  [CardName.SPONSORED_ACADEMIES, 1],
+  [CardName.UNEXPECTED_APPLICATION, 1],
+  [CardName.OLD_MINING_COLONY, 1],
+  [CardName.PROJECT_EDEN, 3],
+  // It repeats one of the preludes
+  [CardName.DOUBLE_DOWN, 3],
+  // It gives the bonus of the own colony on Pluto
+  [CardName.PRODUCTIVE_OUTPOST, 1],
+]);
 
 /** The piles and the own cards when a question was asked. */
 type Cards = {
@@ -56,12 +77,15 @@ export class BotTurn {
     // The same question again, maybe after an answer of somebody else
     this.steps = BotWords.isWhole(question) || BotWords.isAside(this.player, input) ? [] : this.steps.filter((step) => step.answer !== undefined);
     const before = this.steps[this.steps.length - 1];
+    const shuffles = this.player.game.gameLog.filter((entry) => entry?.message === SHUFFLED).length;
     const drawn = before === undefined ? [] : ['drawn ' + this.words.ids([...this.drawn(before, cards), ...this.drawnFromOthers(before, cards)])];
     this.steps.push({cards, isOwnTurn: this.isOwnTurn(), question, lines: [...drawn, 'state ' + this.words.state(this.player), 'ask ' + question]});
     return [
       'setup ' + this.words.setup(this.player),
       ...this.player.botMemory === undefined ? [] : ['memory ' + this.player.botMemory],
+      ...this.heard(),
       ...this.opened.length === 0 ? [] : ['opened ' + this.words.ids(this.opened)],
+      ...shuffles === 0 ? [] : ['shuffled ' + shuffles],
       ...this.steps.flatMap(({lines, answer}) => answer === undefined ? lines : [...lines, 'answer ' + answer]),
     ].join('\n');
   }
@@ -88,6 +112,65 @@ export class BotTurn {
   public remember(memory: string): void {
     this.player.botMemory = memory;
     this.opened = [];
+  }
+
+  /**
+   * How many cards each player has bought after the last draft, `-` before that, and has discarded from the hand in the whole game.
+   *
+   * Everybody at the table hears that, so it comes from the log. In a tournament purchases aren't there before all have bought.
+   */
+  private heard(): ReadonlyArray<string> {
+    const {players, gameLog} = this.player.game;
+    const bought: Array<number | undefined> = players.map(() => undefined);
+    const thrown = players.map(() => 0);
+    for (const line of gameLog) {
+      if (line.message === 'Generation ${0}') {
+        bought.fill(undefined);
+      }
+      players.forEach((player, seat) => thrown[seat] += BotTurn.thrownByAll(line, player));
+      const seat = players.findIndex(({color}) => line.data[0]?.type === LogMessageDataType.PLAYER && line.data[0].value === color);
+      if (seat === -1 || line.playerId !== undefined) {
+        continue;
+      }
+      // Later purchases of a generation come from cards
+      bought[seat] ??= BotTurn.bought(line);
+      thrown[seat] += BotTurn.thrown(line);
+    }
+    return ['bought ' + bought.map((count) => count ?? '-').join(','), 'thrown ' + thrown.join(',')];
+  }
+
+  private static bought({message, data}: LogMessage): number | undefined {
+    switch (message) {
+    case '${0} kept ${1} project cards': return Number(data[1].value);
+    case '${0} ${1} ${2} card(s)': return data[1].value === 'bought' ? Number(data[2].value) : undefined;
+    case '${0} bought ${1}': return data[1].type === LogMessageDataType.CARDS ? data[1].value.length : undefined;
+    case '${0} bought no cards': return 0;
+    default: return undefined;
+    }
+  }
+
+  /** Cards that went from the hand to the discard pile, or that may have gone there. */
+  private static thrown({message, data}: LogMessage): number {
+    switch (message) {
+    case '${0} sold ${1} patents': return Number(data[1].value);
+    case '${0} gained ${1}:r:mc: by discarding ${2} cards': return Number(data[2].value);
+    case '${0} is using their ${1} effect to draw a card by discarding a card.': return 1;
+    case '${0} played ${1}':
+    case '${0} played ${1} [ ${2} ]': return THROWN_WHEN_PLAYED.get(data[1].value as CardName) ?? 0;
+    case '${0} used ${1} action':
+    case '${0} used ${1} action with ${2}': return data[1].value === CardName.FOCUSED_ORGANIZATION ? 1 : 0;
+    case '${0} took the first action of ${1} corporation': return data[1].value === CardName.SPIRE ? 3 : 0;
+    default: return 0;
+    }
+  }
+
+  /** The same for what makes more than one player discard cards. */
+  private static thrownByAll({message, data}: LogMessage, player: IPlayer): number {
+    if (message === 'Resolving global event ${0}') {
+      return data[0].value === GlobalEventName.PARADIGM_BREAKDOWN ? 2 : 0;
+    }
+    const isTrade = message.includes('to trade with') && data.some(({value}) => value === ColonyName.PLUTO);
+    return isTrade && player.game.colonies.some(({name, colonies}) => name === ColonyName.PLUTO && colonies.includes(player.id)) ? 1 : 0;
   }
 
   private look(input: PlayerInput): Cards {

@@ -4,7 +4,6 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {BotRules} from '@/server/bot/BotRules';
 import {botRunner} from '@/server/bot/BotRunner';
-import {BotThoughts} from '@/server/bot/BotThoughts';
 import {RustBot} from '@/server/bot/RustBot';
 import {Thinking} from '@/server/bot/Thinking';
 import {fallbackAnswer, passAnswer} from '@/server/bot/fallbackAnswer';
@@ -417,7 +416,7 @@ describe('BotRunner', () => {
       const found: ReplayMovesModel = JSON.parse((await request(ApiReplayMoves.INSTANCE, url + password(id))).content);
       const thoughts = found.status === 'available' ? found.moves.flatMap((move) => move.thoughts ?? []) : [];
       expect(thoughts.filter(({color}) => color === bot.color)).has.length.greaterThan(30);
-      expect(thoughts.every(({color, thought}) => color !== person.color && thought.bot === BotThoughts.BOT)).is.true;
+      expect(thoughts.every(({color, thought}) => color !== person.color && thought.bot === Thinking.bot(game.players.length))).is.true;
     }
     expect((await request(ApiReplayMoves.INSTANCE, '/api/replay/moves?id=' + game.judgeId)).statusCode).eq(statusCode.unauthorized);
   }).timeout(30000);

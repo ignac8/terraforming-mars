@@ -1,6 +1,6 @@
 //! One answer for the site: from what it tells about a seat to the words of the answer.
 
-use crate::ahead::{Odd, Plan, Together, Why, think_together, why};
+use crate::ahead::{Odd, Plan, Thought, Together, Why, think_together, why};
 use crate::bot::{Bot, Mind};
 use crate::def::Card;
 use crate::jobs::Waiting;
@@ -20,13 +20,12 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, tog
     let (game, mut differences) = told.game_apart_from()?;
     let memory = told.look(&game);
     let p = told.seat;
-    let misjudging;
-    let mut mind = Mind::of(&game.setup);
+    let mut mind = Mind::of(&game.setup).clone();
     if plan.misjudge > 0.0 {
-        misjudging = mind.misjudging(plan.misjudge, plan.person);
-        mind = &misjudging;
+        mind = mind.misjudging(plan.misjudge, plan.person);
     }
-    let mut bot = Bot::new(mind, told.bots);
+    (mind.weights.finish, mind.weights.grow_fed, mind.weights.grow_whole) = (plan.finish, plan.grow_fed, plan.grow_whole);
+    let mut bot = Bot::new(&mind, told.bots);
     if let Some(card) = told.used() {
         bot.used(p, card);
     }
@@ -42,8 +41,8 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, tog
         }
     }
     let answer = match &thought {
-        Some(thought) => thought.tried[thought.chosen].answer,
-        None => bot.answer(&game, p).map_err(|why| format!("no answer: {why:?}"))?,
+        Some(Thought { answer: Some(answer), .. }) => *answer,
+        _ => bot.answer(&game, p).map_err(|why| format!("no answer: {why:?}"))?,
     };
     let mut after = game;
     if game.waiting[p] == Waiting::Start {
@@ -73,7 +72,13 @@ fn read_plan(text: &str) -> Result<Plan, String> {
             "deals" => plan.deals = number as usize,
             "drop" => plan.drop = number,
             "trust" => plan.trust = number,
+            "pairs" => plan.pairs = number > 0.0,
+            "order" => plan.order = number > 0.0,
+            "wish" => plan.wish = number > 0.0,
             "why" => plan.why = number > 0.0,
+            "finish" => plan.finish = number,
+            "growFed" => plan.grow_fed = number,
+            "growWhole" => plan.grow_whole = number,
             "misjudge" => plan.misjudge = number,
             "person" => plan.person = number as u32,
             "little" => plan.little = number,

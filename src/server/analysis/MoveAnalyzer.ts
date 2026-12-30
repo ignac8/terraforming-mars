@@ -1,6 +1,6 @@
-import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {BotThought} from '@/common/bot/BotThought';
 import {KnownMoves, MoveAnalysis, MoveAnalysisOffer, MoveAnalysisReply, MoveAnalysisRequest, OpenedAnalysis, WholeGameReply} from '@/common/bot/MoveAnalysis';
+import {MoveGrader} from '@/common/bot/MoveGrader';
 import {whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 import {Message} from '@/common/logs/Message';
 import {Phase} from '@/common/Phase';
@@ -25,11 +25,10 @@ const THREADS = 2;
 const MORE_TIME = 2;
 /** What the two moves get that are measured again: less than a whole thought, which has more moves to try. */
 const WORK_FOR_TWO = 400_000;
-/** So many standard errors, and so many points of percent, until a move counts as better. */
-const CLEAR_ERRORS = 3;
-const CLEAR_POINTS = 1;
-/** The measuring of two moves ends early at so many. More than `CLEAR_ERRORS`, as it is checked again and again. */
+/** The measuring of two moves ends early at so many. More than `MoveGrader` needs, as it is checked again and again. */
 const SURE_ERRORS = 5;
+/** So many, and it never ends early. */
+const NEVER_SURE = 100;
 const MOST_WAITING = 10;
 const MOST_FOR_A_GAME = 60;
 const MOST_WHOLE_GAMES = 3;
@@ -99,7 +98,7 @@ export class MoveAnalyzer {
     }
     const known: Array<KnownMoves> = [];
     for (const color of offer.movers) {
-      const wholeGame = this.running(game, color) ?? await MoveAnalyzer.stored(game, color);
+      const wholeGame = this.running(game, color) ?? await this.stored(game, color);
       const summary = wholeGame.summary();
       if (summary.seen > 0 || wholeGame.asker !== undefined) {
         known.push({color, reply: {status: wholeGame.next === undefined ? 'done' : wholeGame.asker === undefined ? 'partial' : 'thinking', summary}});
@@ -125,7 +124,8 @@ export class MoveAnalyzer {
     const stored = await Database.getInstance().getMoveAnalyses(game.id).catch(() => []);
     const known = stored.find(({saveId, color}) => saveId === request.saveId && color === request.color);
     if (known !== undefined) {
-      return known.analyses.length === 0 ? {status: 'cannot', reason: CANNOT_TELL} : {status: 'done', analyses: known.analyses};
+      return known.analyses.length === 0 ? {status: 'cannot', reason: CANNOT_TELL} :
+        {status: 'done', analyses: await this.asRead(game, request.color, request.saveId, known.analyses)};
     }
     const reply = this.replies.get(key);
     if (reply !== undefined) {
@@ -171,7 +171,7 @@ export class MoveAnalyzer {
       }
       return ended.reply;
     }
-    const wholeGame = await MoveAnalyzer.stored(game, color, asker);
+    const wholeGame = await this.stored(game, color, asker);
     const running = this.running(game, color);
     if (running !== undefined) {
       return {status: 'thinking', summary: running.summary()};
@@ -191,11 +191,27 @@ export class MoveAnalyzer {
     return this.wholeGames.find((one) => one.game === game && one.color === color);
   }
 
-  private static async stored(game: IGame, color: Color, asker?: ParticipantId): Promise<WholeGame> {
+  private async stored(game: IGame, color: Color, asker?: ParticipantId): Promise<WholeGame> {
     const wholeGame = new WholeGame(game, color, await SeatWalk.generations(game, color), asker);
     const stored = await Database.getInstance().getMoveAnalyses(game.id).catch(() => []);
-    stored.filter((one) => one.color === color).forEach(({saveId, analyses}) => wholeGame.add(saveId, analyses));
+    for (const {saveId, analyses} of stored.filter((one) => one.color === color)) {
+      wholeGame.add(saveId, await this.asRead(game, color, saveId, analyses));
+    }
     return wholeGame;
+  }
+
+  /** The analyses of one save as they count, whenever they were made. */
+  private async asRead(game: IGame, color: Color, saveId: number, analyses: ReadonlyArray<MoveAnalysis>): Promise<ReadonlyArray<MoveAnalysis>> {
+    const read: Array<MoveAnalysis> = [];
+    for (const analysis of analyses.map((one) => MoveGrader.asRead(one))) {
+      const other = analysis.thought.moves[1 - analysis.played];
+      const after = analysis.verdict !== 'better' || !MoveGrader.canWait(other) ? [] : await this.walk(game, {saveId, color}).turnsAfter(saveId).catch((e) => {
+        console.warn(`analysis: unable to read what came after save ${saveId} of ${game.id}`, e);
+        return [];
+      });
+      read.push(after.some((turn) => MoveGrader.isSameTurn(turn, other)) ? {...analysis, later: true} : analysis);
+    }
+    return read;
   }
 
   /** Resolves when nothing is left to do. */
@@ -271,15 +287,16 @@ export class MoveAnalyzer {
         await this.goOn(this.wholeGames[0]);
         continue;
       }
-      const reply = await this.analyse(job.game, job.request);
+      let reply = await this.analyse(job.game, job.request);
+      if (reply.status === 'done') {
+        await MoveAnalyzer.store(job.game, {gameId: job.game.id, ...job.request, analyses: reply.analyses});
+        reply = {status: 'done', analyses: await this.asRead(job.game, job.request.color, job.request.saveId, reply.analyses)};
+        this.running(job.game, job.request.color)?.add(job.request.saveId, reply.analyses);
+      }
       if (this.replies.size >= MOST_REPLIES) {
         this.replies.clear();
       }
       this.replies.set(job.key, reply);
-      if (reply.status === 'done') {
-        await MoveAnalyzer.store(job.game, {gameId: job.game.id, ...job.request, analyses: reply.analyses});
-        this.running(job.game, job.request.color)?.add(job.request.saveId, reply.analyses);
-      }
       this.jobs.shift();
     }
     this.isWorking = false;
@@ -313,7 +330,7 @@ export class MoveAnalyzer {
       };
     }
     const analyses = reply.status === 'done' ? reply.analyses : [];
-    wholeGame.add(saveId, analyses);
+    wholeGame.add(saveId, await this.asRead(game, color, saveId, analyses));
     await MoveAnalyzer.store(game, {gameId: game.id, saveId, color, analyses, whole: true});
     return undefined;
   }
@@ -359,9 +376,9 @@ export class MoveAnalyzer {
 
   /** Lets the bot think, and when it prefers another move, measures the two again: the best of many looks better than it is. */
   private async compare(question: AnsweredQuestion): Promise<MoveAnalysis> {
-    const {player, text, played} = question;
-    const program = BotWords.program(player.game);
-    const {plan, ms} = this.thinking.at(HARDEST_BOT_LEVEL);
+    const {player: {game}, text, played} = question;
+    const program = BotWords.program(game);
+    const {plan, ms} = this.thinking.at(game.players.length);
     const think = (more: string, seed: number) => this.think({program, text: `${plan} why=1 ${more}\n${text}`, ms: ms * MORE_TIME, seed});
     const given = (answer: string) => 'given=' + answer.replaceAll(' ', ':');
 
@@ -372,8 +389,16 @@ export class MoveAnalyzer {
       return {verdict: 'same', played: 0, thought};
     }
     const work = Math.min(WORK_FOR_TWO, Number(/ work=(\d+)/.exec(plan)?.[1]));
-    const second = await think(`work=${work} ideas=0 drop=${SURE_ERRORS} ${given(chosen)} ${given(played)}`, 2);
-    const again = this.read(question, second);
+    const measure = async (drop: number) => {
+      const reply = await think(`work=${work} ideas=0 drop=${drop} ${given(chosen)} ${given(played)}`, 2);
+      return {reply, thought: this.read(question, reply)};
+    };
+    let {reply: second, thought: again} = await measure(SURE_ERRORS);
+    // Clear after a few games can be luck: then it is measured on all that there is time for
+    const [, early] = again.moves;
+    if (early?.odds !== undefined && MoveGrader.hasFewGames(again) && MoveGrader.isClear(early.odds[4], early.odds[5])) {
+      ({reply: second, thought: again} = await measure(NEVER_SURE));
+    }
     const [, other] = again.moves;
     if (other?.odds === undefined) {
       throw new Error('the two moves could not be compared');
@@ -381,7 +406,7 @@ export class MoveAnalyzer {
     const [, , , , ahead, error] = other.odds;
     const isPlayedFirst = second.split('\n')[0] === played;
     return {
-      verdict: !isPlayedFirst && ahead >= CLEAR_POINTS && ahead >= CLEAR_ERRORS * error ? 'better' : 'equal',
+      verdict: !isPlayedFirst && !MoveGrader.hasFewGames(again) && MoveGrader.isClear(ahead, error) ? 'better' : 'equal',
       played: isPlayedFirst ? 0 : 1,
       thought: {...again, tried: thought.tried, games: thought.games + again.games},
     };

@@ -176,7 +176,7 @@ export class BotRunner {
     }
     const start = performance.now();
     const least = start + (game.phase === Phase.ACTION && game.activePlayer === player ? TURN_MS : OTHER_MS);
-    const {plan, ms: most} = this.thinking.at(botLevel, personOf(player));
+    const {plan, ms: most} = this.thinking.at(game.players.length, botLevel, personOf(player));
     const end = start + timeToThink(game, most);
     let reported = this.failures.has(game);
     let reason: string | undefined;
@@ -200,7 +200,7 @@ export class BotRunner {
         continue;
       }
       try {
-        const how = way === 'without thinking' ? WITHOUT_THINKING.at(botLevel, personOf(player)).plan : plan;
+        const how = way === 'without thinking' ? WITHOUT_THINKING.at(game.players.length, botLevel, personOf(player)).plan : plan;
         const ms = way === 'without thinking' ? 0 : Math.max(0, end - performance.now());
         // Only the first attempt has to say why, so that nothing that goes wrong with it can cost the answer
         const why = way === 'rust' ? ' why=1' : '';

@@ -51,12 +51,17 @@ if (process.platform === 'linux') {
 let task: Task;
 /** The last sums of each other thread. */
 let others: Array<Float64Array> = [];
+let hasWarned = false;
 
 /** Shows the sums at this place to the other threads and adds theirs. */
 function addUp(place: number, length: number) {
   const {number, shared: {versions, sums}} = task;
   const room = sums.length / versions.length;
   if (length > room) {
+    if (!hasWarned) {
+      hasWarned = true;
+      console.warn(`bot: its threads think alone, ${length} sums don't fit into the ${room} of RustBot.MOST_SUMS`);
+    }
     return;
   }
   const own = new Float64Array(bot.memory.buffer, place, length);

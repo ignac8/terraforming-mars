@@ -59,7 +59,7 @@
   "behavior": "da39a3ee"
  },
  "Election": {
-  "bespokeResolve": "f10fe426",
+  "bespokeResolve": "cb5cfd4d",
   "getScore": "4f848b84",
   "behavior": "da39a3ee"
  },
@@ -89,7 +89,7 @@
   "behavior": "da39a3ee"
  },
  "Revolution": {
-  "bespokeResolve": "5c7f682b",
+  "bespokeResolve": "03ced806",
   "getScore": "d98f38f3",
   "behavior": "da39a3ee"
  },

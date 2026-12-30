@@ -1,5 +1,7 @@
+import {shallowReactive} from 'vue';
 import {fetchAnalysisOffer, postAnalysisRequest, postWholeGameRequest} from '@/client/utils/fetchReplay';
 import {MoveAnalysisOffer, MoveAnalysisReply, WholeGameReply} from '@/common/bot/MoveAnalysis';
+import {MoveGrade, MoveGrader} from '@/common/bot/MoveGrader';
 import {Color} from '@/common/Color';
 import {ParticipantId} from '@/common/Types';
 
@@ -9,8 +11,8 @@ import {ParticipantId} from '@/common/Types';
  * The replies are kept, so that a viewer who comes back to a move sees them again.
  */
 export class MoveAnalyses {
-  private readonly replies = new Map<string, MoveAnalysisReply>();
-  private readonly wholeGames = new Map<Color, WholeGameReply>();
+  private readonly replies = shallowReactive(new Map<string, MoveAnalysisReply>());
+  private readonly wholeGames = shallowReactive(new Map<Color, WholeGameReply>());
 
   /** `passwordFragment` is the seat's, as `passwordParam` makes it on the live game page. */
   constructor(private readonly id: ParticipantId, private readonly passwordFragment?: string) {}
@@ -32,6 +34,16 @@ export class MoveAnalyses {
     const reply = await postAnalysisRequest(this.id, {saveId, color}, this.passwordFragment);
     this.replies.set(MoveAnalyses.place(saveId, color), reply);
     return reply;
+  }
+
+  /** The mark of a move, as `MoveGrader.overall` gives it, or undefined if it isn't known. */
+  public grade(saveId: number, color: Color): MoveGrade | undefined {
+    const reply = this.get(saveId, color);
+    if (reply?.status === 'done') {
+      return MoveGrader.overall(reply.analyses.map((analysis) => MoveGrader.grade(analysis)));
+    }
+    const whole = this.wholeGames.get(color);
+    return whole !== undefined && 'summary' in whole ? whole.summary.marked.find((one) => one.saveId === saveId)?.grade : undefined;
   }
 
   /** The last reply about all moves of this player, or undefined if nothing is known. */

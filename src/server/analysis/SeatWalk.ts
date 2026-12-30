@@ -1,8 +1,10 @@
 import {isDeepStrictEqual} from 'node:util';
+import {BotMove} from '@/common/bot/BotThought';
 import {Color} from '@/common/Color';
 import {InputResponse} from '@/common/inputs/InputResponse';
 import {LogMessageType} from '@/common/logs/LogMessageType';
 import {Timer} from '@/common/Timer';
+import {BotThoughts} from '@/server/bot/BotThoughts';
 import {BotTurn} from '@/server/bot/BotTurn';
 import {BotWords} from '@/server/bot/BotWords';
 import {IProjectCard} from '@/server/cards/IProjectCard';
@@ -41,6 +43,8 @@ export type AnsweredQuestion = {
 export class SeatWalk {
   /** The memory before the answers from the state of each save. */
   private readonly memories = new Map<number, Memory>();
+  /** What the person answered first from the state of each save that was looked at. */
+  private readonly turns = new Map<number, BotMove | undefined>();
 
   /** `quick` gives the answer of the bot without thinking ahead. */
   constructor(
@@ -72,6 +76,18 @@ export class SeatWalk {
     return true;
   }
 
+  /** The turns that the person took after the one of save `saveId`, until that generation ended. */
+  public async turnsAfter(saveId: number): Promise<ReadonlyArray<BotMove>> {
+    const generations = await SeatWalk.generations(this.game, this.color);
+    const later = Array.from(generations).filter(([id, generation]) => id > saveId && generation === generations.get(saveId));
+    for (const [id] of later) {
+      if (!this.turns.has(id)) {
+        this.turns.set(id, await this.turn(id));
+      }
+    }
+    return later.flatMap(([id]) => this.turns.get(id) ?? []);
+  }
+
   /** The saves from which the player of this color made a move, in order, each with its generation. */
   public static async generations(game: IGame, color: Color): Promise<ReadonlyMap<number, number>> {
     const generations = new Map<number, number>();
@@ -91,8 +107,8 @@ export class SeatWalk {
     return new Promise((resolve) => setImmediate(resolve));
   }
 
-  /** Gives the answers from the state of a save again, and returns what the seat remembers then. */
-  private async step(saveId: number, memory: Memory, each?: (question: AnsweredQuestion) => Promise<void>): Promise<Memory> {
+  /** A copy of the game as save `saveId` has it, the seat in it, and the answers that were given from there. */
+  private async load(saveId: number) {
     const database = Database.getInstance();
     const next = Math.min(...(await database.getSaveIds(this.game.id)).filter((id) => id > saveId));
     const save = await database.getGameVersion(this.game.id, saveId);
@@ -104,8 +120,30 @@ export class SeatWalk {
     if (player === undefined) {
       throw new Error('there is no such player');
     }
+    return {save, inputs, sandbox, player};
+  }
+
+  /** The first thing that the person did from the state of a save, if it can be told. */
+  private async turn(saveId: number): Promise<BotMove | undefined> {
+    const {inputs, player} = await this.load(saveId);
+    const input = player.getWaitingFor();
+    const first = inputs.find(({playerId}) => playerId === player.id);
+    try {
+      return input === undefined || first === undefined ? undefined : BotThoughts.move(player, input, first.response);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Gives the answers from the state of a save again, and returns what the seat remembers then. */
+  private async step(saveId: number, memory: Memory, each?: (question: AnsweredQuestion) => Promise<void>): Promise<Memory> {
+    const {save, inputs, sandbox, player} = await this.load(saveId);
     player.botMemory = memory.words;
     const isRecorded = SeatWalk.stateCheck(save, sandbox);
+    // A new game logs these after its first save, unless it was loaded again before the first answer
+    if (saveId === 0 && inputs[0] !== undefined && !isRecorded(inputs[0])) {
+      sandbox.logBotLevels();
+    }
     const turn = new BotTurn(this.words, player, memory.opened);
     await SeatWalk.breathe();
     for (const recorded of inputs) {

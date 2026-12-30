@@ -212,8 +212,7 @@ fn soil_enrichment_needs_a_microbe_that_did_not_pay() {
         }
         let discounts = game.discounts(p);
         let name = format!("{money} M€, microbes: {microbes} and {others}");
-        assert!(game.can_play(p, SOIL_ENRICHMENT, &discounts), "{name}");
-        assert_eq!(game.is_payable(p, SOIL_ENRICHMENT, &discounts), expected.contains(&true), "{name}");
+        assert_eq!(game.can_play(p, SOIL_ENRICHMENT, &discounts), expected.contains(&true), "{name}");
         for (paid, expected) in expected.into_iter().enumerate() {
             let mut payment = Payment::default();
             payment[source::MONEY] = 6 - 2 * paid as u16;

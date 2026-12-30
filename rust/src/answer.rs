@@ -59,7 +59,7 @@ impl Game {
         let must_act = self.has_head_start(p);
         let mut menu = Menu {
             milestones: if can_claim { set(self.goals().milestones.len(), &|i| self.may_claim(p, i)) } else { 0 },
-            greenery: if self.can_convert_plants(p) { self.spaces_for(p, Place::Greenery, None) } else { 0 },
+            greenery: if self.can_convert_plants(p) { self.spaces_for_greenery(p, Place::Greenery) } else { 0 },
             heat: self.can_convert_heat(p),
             actions: self.usable_actions(p),
             cards: self.playable_cards(p),
@@ -201,7 +201,7 @@ impl Game {
         match *answer {
             Answer::Greenery(space) => {
                 let cost = self.players[p].greenery_cost as i16;
-                allow(self.can_convert_plants(p) && has(self.spaces_for(p, Place::Greenery, None), space))?;
+                allow(self.can_convert_plants(p) && has(self.spaces_for_greenery(p, Place::Greenery), space))?;
                 self.add_greenery(p, space, true, true)?;
                 self.add_stock(p, PLANTS, -cost);
             }

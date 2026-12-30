@@ -87,7 +87,7 @@ impl Bot<'_> {
         if let Some((space, _)) = view.choose(menu.greenery, TileKind::Greenery) {
             return Answer::Greenery(space);
         }
-        if let Some(card) = menu.cards.iter().find(|&card| view.g.is_payable(view.p, card, view.discounts())) {
+        if let Some(card) = menu.cards.first() {
             return Answer::Play(card, pay_for_card(view, card));
         }
         if let Some((_, answer)) = self.best_project(view, menu.projects) {

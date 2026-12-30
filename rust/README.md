@@ -158,6 +158,8 @@ npm run bot:prove '{"first": 0, "last": 60, "colonies": true, "only": "colonies"
 
 How long and how hard bots think is set on the server with `BOT_THINKING`, see `.env.sample`. New values need no new build. The levels that people choose from are in `src/common/bot/BotLevel.ts`. They think less than the server allows, or don't think ahead and misjudge cards: `Mind::misjudging`.
 
+What a newer bot does beside its numbers, such as trying two actions together, is a setting too: `BOTS` in `src/server/bot/Thinking.ts` has these for each bot, and `PLAYS` says which bot plays games of 2, 3, 4 and 5 players. To go back to an earlier one, change its number there. It needs no new build of the wasm file.
+
 ## Going back to a version without bots
 
 Finish or remove all games with bots first. Such a version takes the seat of a bot for that of a person whose link anybody may open.

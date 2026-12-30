@@ -188,7 +188,12 @@ pub const CARDS: &[Entry] = &[
     (
         SOIL_ENRICHMENT,
         Code {
-            can_play: Some(|g, p, _, _| !g.cards_to_add(p, Some(Store::Microbe), 1).is_empty()),
+            // A microbe that it takes can't pay for it too
+            can_play: Some(|g, p, _, budget| {
+                let cards = g.cards_to_add(p, Some(Store::Microbe), 1);
+                let is_kept = budget.takes(source::MICROBES) && cards.len() == 1 && cards.has(PSYCHROPHILES);
+                !cards.is_empty() && (!is_kept || g.can_afford(p, &Budget { cost: budget.cost + source::MICROBE_VALUE, ..*budget }))
+            }),
             play: Some(|g, p, this| {
                 let cards = g.cards_to_add(p, Some(Store::Microbe), 1);
                 match (cards.len(), cards.first()) {

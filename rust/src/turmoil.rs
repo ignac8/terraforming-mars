@@ -326,7 +326,7 @@ impl Game {
         self.phase = Phase::Solar;
         self.turmoil_mut()?.is_phase = true;
         for p in self.seats() {
-            self.players[p].rating -= 1;
+            self.lower_rating(p, 1);
         }
         self.resolve_event(current)
     }

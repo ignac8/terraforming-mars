@@ -74,6 +74,12 @@ impl Game {
         Ok(())
     }
 
+    /// Not below 0.
+    pub(crate) fn lower_rating(&mut self, p: P, steps: i16) {
+        let rating = &mut self.players[p].rating;
+        *rating -= steps.min(*rating);
+    }
+
     fn gain_rating(&mut self, p: P, steps: i16) {
         let player = &mut self.players[p];
         player.rating += steps;
@@ -606,7 +612,7 @@ impl Game {
         if let Some(tr) = &b.tr {
             let steps = self.count_for(p, card, tr, false);
             if steps < 0 {
-                self.players[p].rating += steps;
+                self.lower_rating(p, -steps);
             } else {
                 self.raise_rating(p, steps)?;
             }
@@ -762,7 +768,7 @@ impl Game {
                 0 => self.then(p, then, &Reply::NONE)?,
                 spaces => return Question::space(spaces, Reaction::City(bonuses, then)).map(Some),
             },
-            Act::Greenery { on, bonuses, then } => match self.spaces_for(p, on, None) {
+            Act::Greenery { on, bonuses, then } => match self.spaces_for_greenery(p, on) {
                 0 => self.then(p, then, &Reply::NONE)?,
                 spaces => return Question::space(spaces, Reaction::Greenery(bonuses, then)).map(Some),
             },

@@ -4,7 +4,8 @@
 //! question: each has its own deals, and what they have found is added up again and again, see `Together`.
 
 use super::ideas::ideas;
-use super::sells::{sales, sold_for};
+use super::pairs::{better_order, pairs};
+use super::sells::{sales, sold_for, wish};
 use super::sight::{Odd, Sight};
 use crate::bot::{Bot, NoAnswer};
 use crate::def::MONEY;
@@ -82,8 +83,17 @@ pub struct Plan {
     pub little: f64,
     /// Another answer than the bot's has to be ahead of it by so many standard errors.
     pub trust: f64,
+    /// Whether to try two actions of a turn together, and to turn them round if that is better in something and worse in nothing.
+    pub pairs: bool,
+    pub order: bool,
+    /// Whether to try to sell cards for what the bot would like best, not only for milestones and awards.
+    pub wish: bool,
     /// Whether to note what the answers differ in. The thought is the same without it.
     pub why: bool,
+    /// The weights of these names, see `Weights`. So the site can choose them for each number of players.
+    pub finish: f64,
+    pub grow_fed: f64,
+    pub grow_whole: f64,
     /// How much the player misjudges cards, and who it is: see `Mind::misjudging`. 0: not at all.
     pub misjudge: f64,
     pub person: u32,
@@ -92,12 +102,35 @@ pub struct Plan {
 }
 
 impl Plan {
-    pub const USUAL: Plan =
-        Plan { work: 1_000_000, ideas: 12, deals: 12, drop: 3.5, little: 0.003, trust: 1.0, why: false, misjudge: 0.0, person: 0, given: [None; 2] };
+    pub const USUAL: Plan = Plan {
+        work: 1_000_000,
+        ideas: 12,
+        deals: 12,
+        drop: 3.5,
+        little: 0.003,
+        trust: 1.0,
+        pairs: false,
+        order: false,
+        wish: false,
+        why: false,
+        finish: 0.0,
+        grow_fed: 0.0,
+        grow_whole: 0.0,
+        misjudge: 0.0,
+        person: 0,
+        given: [None; 2],
+    };
 }
 
 /// Deals that every answer gets before one can be out, or better than the bot's own.
 const FIRST_DEALS: usize = 8;
+
+/// Where there are pairs of actions to try, they get one part in so many of the work, against the best single answer.
+const PAIRS_WORK: usize = 4;
+/// A pair has to be ahead of that by so many standard errors.
+const PAIRS_TRUST: f64 = 2.0;
+/// `MOST_SUMS` in `RustBot.ts` has room for so many.
+const MOST_PAIRS: usize = 24;
 
 /// The threads that think about the same question, as one of them sees it.
 pub struct Together<'a> {
@@ -127,8 +160,13 @@ impl Sums {
     const DEALS: usize = 1;
 
     fn new(answers: usize, why: bool) -> Sums {
+        Sums { answers, facts: if why { fact::COUNT } else { 0 }, all: vec![0.0; Sums::room(answers, why)] }
+    }
+
+    /// The length of the list for so many answers.
+    fn room(answers: usize, why: bool) -> usize {
         let facts = if why { fact::COUNT } else { 0 };
-        Sums { answers, facts, all: vec![0.0; 2 + (3 + facts) * answers + (3 + 2 * facts) * answers * answers] }
+        2 + (3 + facts) * answers + (3 + 2 * facts) * answers * answers
     }
 
     fn of(&self, answer: usize) -> usize {
@@ -216,6 +254,8 @@ impl Sums {
 #[derive(Clone, Copy, Debug)]
 pub struct Tried {
     pub answer: Answer,
+    /// The second action of the turn that it was tried with, if that isn't left to the bot.
+    pub then: Option<Answer>,
     /// The mean over its play-outs.
     pub worth: f64,
     pub deals: usize,
@@ -225,7 +265,7 @@ pub struct Tried {
 }
 
 /// Why thinking has ended.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
 pub enum Ended {
     /// There was only one answer to try.
     #[default]
@@ -239,34 +279,61 @@ pub enum Ended {
 /// What thinking about one question has come to.
 #[derive(Clone, Debug, Default)]
 pub struct Thought {
-    /// The first is the bot's own answer.
+    /// The first is the bot's own answer. Pairs of actions come last.
     pub tried: Vec<Tried>,
+    /// Whose play-outs `answer` had.
     pub chosen: usize,
+    /// The answer to give: that of `chosen`, or its second action if that is better first.
+    pub answer: Option<Answer>,
     pub work: usize,
     pub ended: Ended,
-    sums: Sums,
+    singles: Sums,
+    /// The play-outs of the pairs and of the single answer that they had to beat, with the place of that one.
+    pairs: Option<(Sums, usize)>,
 }
 
 impl Thought {
-    /// How far the first answer is ahead of the second over the deals that both have played, the standard error of that, and how many deals.
+    /// The sums where this answer was tried against `against`. `None`: they have no games in common.
+    fn sums(&self, answer: usize, against: usize) -> Option<&Sums> {
+        let is_single = |one: usize| one < self.singles.answers;
+        match &self.pairs {
+            _ if is_single(answer) && is_single(against) => Some(&self.singles),
+            Some((sums, best)) if [answer, against].iter().all(|one| !is_single(*one) || one == best) => Some(sums),
+            _ => None,
+        }
+    }
+
+    /// `ahead`: a mean, its standard error and the number of deals. Through the best single answer where the two have no deals in common.
+    fn compare(&self, one: usize, other: usize, ahead: impl Fn(&Sums, usize, usize) -> (f64, f64, f64)) -> (f64, f64, f64) {
+        if let Some(sums) = self.sums(one, other) {
+            return ahead(sums, one, other);
+        }
+        let Some(&(_, best)) = self.pairs.as_ref() else { return (0.0, 0.0, 0.0) };
+        let parts = [(one, best), (best, other)].map(|(one, other)| self.sums(one, other).map_or((0.0, 0.0, 0.0), |sums| ahead(sums, one, other)));
+        let [(a, a_error, a_deals), (b, b_error, b_deals)] = parts;
+        (a + b, a_error.hypot(b_error), a_deals.min(b_deals))
+    }
+
+    /// How far the first answer is ahead of the second, the standard error of that, and over how many deals.
     pub fn ahead(&self, one: usize, other: usize) -> (f64, f64, f64) {
-        self.sums.ahead_so_far(one, other)
+        self.compare(one, other, |sums, one, other| sums.ahead_so_far(one, other))
     }
 
     /// The same for a fact, see `fact`. Only if the plan has asked why.
     pub fn more(&self, one: usize, other: usize, fact: usize) -> (f64, f64, f64) {
-        self.sums.more_so_far(one, other, fact)
+        self.compare(one, other, |sums, one, other| sums.more_so_far(one, other, fact))
     }
 
     /// The means of the facts of an answer. Only if the plan has asked why.
     pub fn facts(&self, answer: usize) -> Facts {
-        let at = self.sums.of(answer);
-        std::array::from_fn(|i| self.sums.all[at + 3 + i] / self.sums.all[at].max(1.0))
+        let Some(sums) = self.sums(answer, answer) else { return [0.0; fact::COUNT] };
+        let at = sums.of(answer);
+        std::array::from_fn(|i| sums.all[at + 3 + i] / sums.all[at].max(1.0))
     }
 
     /// Whether the rules allowed the answer in all play-outs.
     pub fn is_allowed(&self, answer: usize) -> bool {
-        self.sums.is_allowed(answer)
+        self.sums(answer, answer).is_none_or(|sums| sums.is_allowed(answer))
     }
 }
 
@@ -332,83 +399,165 @@ pub fn think_together(
             answers.insert(answers.len().min(1), answer);
         }
     }
-    // Each with the answer that has to follow in the same turn, if it isn't left to the bot
-    let mut answers: Vec<(Answer, Option<Answer>)> = answers.into_iter().map(|answer| (answer, None)).collect();
+    let mut lines: Vec<Line> = answers.iter().map(|&answer| (answer, None)).collect();
     if sells {
         for (sale, claim) in sales(bot, &copy, p) {
-            answers.insert(1, (sale, Some(claim)));
+            lines.insert(1, (sale, Some(claim)));
+        }
+        if plan.wish
+            && let Some((sale, wish)) = wish(bot, &copy, p)
+        {
+            lines.insert(1, (sale, Some(wish)));
         }
     }
-    let tried = answers.iter().map(|&(answer, _)| Tried { answer, worth: 0.0, deals: 0, ahead: 0.0, error: 0.0 }).collect();
-    let mut thought = Thought { tried, ..Thought::default() };
-    if answers.len() < 2 {
-        return Ok(thought);
+    let singles = lines.len();
+    if plan.pairs && !only_given {
+        // Apart from the rest: with more ideas at once the luckiest wins more often
+        lines.extend(pairs(bot, &copy, p, &answers).into_iter().take(MOST_PAIRS));
     }
+    let has_pairs = lines.len() > singles;
 
-    if together.number > 0 {
-        // The answers are the same in all threads, the deals are not
-        rng = Rng::Mulberry(seed ^ together.number.wrapping_mul(0x9e37_79b9));
+    // Both races in one list, so that the threads understand each other whichever of them they are at
+    let mut shared = vec![0.0; Sums::room(singles, plan.why) + if has_pairs { Sums::room(lines.len(), plan.why) } else { 0 }];
+    let later = if has_pairs { plan.work / PAIRS_WORK } else { 0 };
+    let kept = if has_pairs { Some(time_left(0) / PAIRS_WORK as f64).filter(|part| part.is_finite()).unwrap_or(0.0) } else { 0.0 };
+    let among: Vec<usize> = (0..singles).collect();
+    let first = Plan { work: plan.work - later, ..*plan };
+    let race = Race { bot, sight, plan: &first, seed, lines: &lines[..singles], start: 0 };
+    let found = race.run(&among, &mut shared, rng, &mut |work| time_left(work) - kept, together);
+    let mut thought = Thought { chosen: found.chosen, work: found.work(), ended: found.ended, singles: found.sums, ..Thought::default() };
+    thought.tried = found.tried;
+    if has_pairs {
+        // The work of this thread so far
+        let work = shared[Sums::WORK] as usize;
+        let among: Vec<usize> = std::iter::once(thought.chosen).chain(singles..lines.len()).collect();
+        let second = Plan { work: later, trust: PAIRS_TRUST, ..*plan };
+        let race = Race { bot, sight, plan: &second, seed: seed ^ 0x2545_f491, lines: &lines, start: Sums::room(singles, plan.why) };
+        let found = race.run(&among, &mut shared, Rng::Mulberry(race.seed), &mut |more| time_left(work + more), together);
+        let best = std::mem::replace(&mut thought.chosen, found.chosen);
+        thought.work += found.work();
+        thought.ended = thought.ended.max(found.ended);
+        thought.tried.extend(&found.tried[singles..]);
+        thought.pairs = Some((found.sums, best));
     }
-    let threads = together.count.max(1);
-    let mut own = Sums::new(answers.len(), plan.why);
-    let mut all = own.clone();
-    (together.add_up)(&mut all.all);
-    let mut still: Vec<usize> = (0..answers.len()).collect();
-    let (mut work, mut play_outs, mut next_look) = (0, 0, FIRST_DEALS);
-    let (start, since) = (time_left(0), together.clock.map(|clock| clock()));
-    thought.ended = Ended::Work;
-    while still.len() > 1 && (all.all[Sums::WORK] < plan.work as f64 || all.all[Sums::DEALS] < 2.0) {
-        let left = time_left(work);
-        if left <= 0.0 {
-            thought.ended = Ended::Time;
-            break;
+    let Tried { answer, then, .. } = thought.tried[thought.chosen];
+    thought.answer = Some(answer);
+    if plan.order && !only_given && copy.waiting[p] == Waiting::Menu {
+        let mut dice = Rng::Mulberry(seed);
+        let tables = [copy, sight.imagine(&mut dice), sight.imagine(&mut dice)];
+        thought.answer = better_order(bot, p, &tables, &(answer, then)).or(thought.answer);
+    }
+    Ok(thought)
+}
+
+/// An answer, and the second action of the same turn if it isn't left to the bot.
+pub type Line = (Answer, Option<Answer>);
+
+/// Play-outs of some lines against each other.
+struct Race<'a> {
+    bot: &'a Bot<'a>,
+    sight: &'a Sight,
+    plan: &'a Plan,
+    seed: u32,
+    lines: &'a [Line],
+    /// Where its sums are in the list that the threads share.
+    start: usize,
+}
+
+/// What came of a race.
+struct Found {
+    tried: Vec<Tried>,
+    chosen: usize,
+    ended: Ended,
+    sums: Sums,
+}
+
+impl Found {
+    fn work(&self) -> usize {
+        self.sums.all[Sums::WORK] as usize
+    }
+}
+
+impl Race<'_> {
+    /// Goes on until the best is clear or the work is done. `among`: the places of the lines that take part. The first of them is chosen if none is
+    /// better by enough, and how far the others are ahead is meant against it. `shared`: the sums of this thread in all races.
+    fn run(&self, among: &[usize], shared: &mut [f64], mut rng: Rng, time_left: &mut dyn FnMut(usize) -> f64, together: &mut Together) -> Found {
+        let &Race { bot, sight, plan, seed, lines, start } = self;
+        let p = sight.seat.p;
+        let mut own = Sums::new(lines.len(), plan.why);
+        let tried = lines.iter().map(|&(answer, then)| Tried { answer, then, worth: 0.0, deals: 0, ahead: 0.0, error: 0.0 }).collect();
+        if among.len() < 2 {
+            return Found { tried, chosen: among[0], ended: Ended::Alone, sums: own };
         }
-        let missing = FIRST_DEALS as f64 - all.all[Sums::DEALS];
-        if left.is_finite() && play_outs > 0 && missing > 0.0 {
-            let spent = together.clock.zip(since).map_or(start - left, |(clock, since)| clock() - since);
-            let each = spent / play_outs as f64;
-            let enough_for = left * threads as f64 / (each * missing);
-            if enough_for < 2.0 {
-                thought.ended = Ended::Time;
+        if together.number > 0 {
+            // The answers are the same in all threads, the deals are not
+            rng = Rng::Mulberry(seed ^ together.number.wrapping_mul(0x9e37_79b9));
+        }
+        let (threads, clock) = (together.count.max(1), together.clock);
+        let mut all = own.clone();
+        let mut share = |own: &Sums, all: &mut Sums| {
+            let here = start..start + own.all.len();
+            shared[here.clone()].copy_from_slice(&own.all);
+            let mut of_all = shared.to_vec();
+            (together.add_up)(&mut of_all);
+            all.all.copy_from_slice(&of_all[here]);
+        };
+        share(&own, &mut all);
+        let mut still = among.to_vec();
+        let (mut work, mut play_outs, mut next_look) = (0, 0, FIRST_DEALS);
+        let (begin, since) = (time_left(0), clock.map(|clock| clock()));
+        let mut ended = Ended::Work;
+        while still.len() > 1 && (all.all[Sums::WORK] < plan.work as f64 || all.all[Sums::DEALS] < 2.0) {
+            let left = time_left(work);
+            if left <= 0.0 {
+                ended = Ended::Time;
                 break;
             }
-            still.truncate(enough_for as usize);
+            let missing = FIRST_DEALS as f64 - all.all[Sums::DEALS];
+            if left.is_finite() && play_outs > 0 && missing > 0.0 {
+                let spent = clock.zip(since).map_or(begin - left, |(clock, since)| clock() - since);
+                let each = spent / play_outs as f64;
+                let enough_for = left * threads as f64 / (each * missing);
+                if enough_for < 2.0 {
+                    ended = Ended::Time;
+                    break;
+                }
+                still.truncate(enough_for as usize);
+            }
+            let is_first = play_outs == 0;
+            play_outs += still.len();
+            // The same deal for all answers
+            let table = sight.imagine(&mut rng);
+            let outcomes: Vec<_> = still.iter().map(|&i| (i, play_out(bot, p, table, lines[i], &mut work, plan.why))).collect();
+            own.add(&outcomes);
+            own.all[Sums::WORK] = work as f64;
+            share(&own, &mut all);
+            still.retain(|&i| all.is_allowed(i));
+            if is_first && plan.deals > 0 {
+                let each = (work / still.len().max(1)).max(1);
+                still.truncate((plan.work / (each * plan.deals)).max(2));
+            }
+            let deals = all.all[Sums::DEALS] as usize;
+            if deals >= next_look {
+                next_look = deals + 4 * threads;
+                let Some(best) = all.best_of(&still) else { break };
+                still.retain(|&i| i == best || !all.ahead(i, best).is_some_and(|(ahead, error)| ahead + plan.drop * error < plan.little));
+            }
         }
-        let is_first = play_outs == 0;
-        play_outs += still.len();
-        // The same deal for all answers
-        let table = sight.imagine(&mut rng);
-        let outcomes: Vec<_> = still.iter().map(|&i| (i, play_out(bot, p, table, answers[i], &mut work, plan.why))).collect();
-        own.add(&outcomes);
-        own.all[Sums::WORK] = work as f64;
-        all.clone_from(&own);
-        (together.add_up)(&mut all.all);
-        still.retain(|&i| all.is_allowed(i));
-        if is_first && plan.deals > 0 {
-            let each = (work / still.len().max(1)).max(1);
-            still.truncate((plan.work / (each * plan.deals)).max(2));
+        if still.len() < 2 {
+            ended = Ended::Sure;
         }
-        let deals = all.all[Sums::DEALS] as usize;
-        if deals >= next_look {
-            next_look = deals + 4 * threads;
-            let Some(best) = all.best_of(&still) else { break };
-            still.retain(|&i| i == best || !all.ahead(i, best).is_some_and(|(ahead, error)| ahead + plan.drop * error < plan.little));
+        let best = all.best_of(&still).unwrap_or(among[0]);
+        // The first one, unless another one is ahead by enough, and not by luck in a few deals
+        let is_better = all.ahead(best, among[0]).is_some_and(|(ahead, error)| ahead > plan.trust * error);
+        let chosen = if !all.is_allowed(among[0]) || is_better { best } else { among[0] };
+        let mut found = Found { tried, chosen, ended, sums: all };
+        for (i, tried) in found.tried.iter_mut().enumerate().filter(|&(i, _)| found.sums.is_allowed(i)) {
+            (tried.worth, tried.deals) = (found.sums.mean(i), found.sums.play_outs(i));
+            (tried.ahead, tried.error, _) = found.sums.ahead_so_far(i, among[0]);
         }
+        found
     }
-    if still.len() < 2 {
-        thought.ended = Ended::Sure;
-    }
-    let best = all.best_of(&still).unwrap_or(0);
-    // The bot's own answer, unless another one is ahead by enough, and not by luck in a few deals
-    let is_better = all.ahead(best, 0).is_some_and(|(ahead, error)| ahead > plan.trust * error);
-    thought.chosen = if !all.is_allowed(0) || is_better { best } else { 0 };
-    thought.work = all.all[Sums::WORK] as usize;
-    for (i, tried) in thought.tried.iter_mut().enumerate().filter(|&(i, _)| all.is_allowed(i)) {
-        (tried.worth, tried.deals) = (all.mean(i), all.play_outs(i));
-        (tried.ahead, tried.error, _) = all.ahead_so_far(i, 0);
-    }
-    thought.sums = all;
-    Ok(thought)
 }
 
 /// More answers than any game of bots needs: a play-out that goes on longer is broken.
@@ -417,7 +566,7 @@ const MOST_ANSWERS: usize = 5000;
 /// What comes of the game after this answer, with bots in all seats. `None`: the answer isn't allowed, or a bot has none.
 ///
 /// `then`: the second action of the turn. If it isn't allowed, the bot chooses one.
-fn play_out(bot: &Bot, me: P, mut g: Game, (answer, mut then): (Answer, Option<Answer>), work: &mut usize, why: bool) -> Option<Outcome> {
+fn play_out(bot: &Bot, me: P, mut g: Game, (answer, mut then): Line, work: &mut usize, why: bool) -> Option<Outcome> {
     let mut bot = bot.for_a_copy();
     used(&mut bot, me, &answer);
     g.answer(me, &answer).ok()?;
@@ -427,7 +576,9 @@ fn play_out(bot: &Bot, me: P, mut g: Game, (answer, mut then): (Answer, Option<A
             return g.is_over().then(|| Outcome { worth: worth(&g, me), facts: if why { facts(&g, me) } else { [0.0; fact::COUNT] } });
         };
         let next = then.take_if(|_| g.waiting[p] == Waiting::Menu).filter(|next| p == me && g.players[me].actions > 0 && g.answer(me, next).is_ok());
-        if next.is_none() {
+        if let Some(next) = next {
+            used(&mut bot, me, &next);
+        } else {
             let answer = bot.answer(&g, p).ok()?;
             g.answer(p, &answer).ok()?;
         }
@@ -437,7 +588,7 @@ fn play_out(bot: &Bot, me: P, mut g: Game, (answer, mut then): (Answer, Option<A
 }
 
 /// Tells the bot which card a player has used.
-fn used(bot: &mut Bot, p: P, answer: &Answer) {
+pub(super) fn used(bot: &mut Bot, p: P, answer: &Answer) {
     match *answer {
         Answer::Action(card) | Answer::Play(card, _) => bot.used(p, card),
         Answer::Project(..) => bot.used(p, crate::def::Card::NONE),

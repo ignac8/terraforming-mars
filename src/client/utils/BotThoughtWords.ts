@@ -8,6 +8,7 @@ import {spacesById} from '@/client/utils/spacesById';
 import {BotLevel} from '@/common/bot/BotLevel';
 import {BOT_FACTS, BotFact, BotMove, BotPart, BotThought} from '@/common/bot/BotThought';
 import {MoveAnalysis, WholeGameSummary} from '@/common/bot/MoveAnalysis';
+import {MoveGrader} from '@/common/bot/MoveGrader';
 import {CardName} from '@/common/cards/CardName';
 import {printedCardName} from '@/common/cards/CardRebalance';
 import {Payment} from '@/common/inputs/Payment';
@@ -74,6 +75,8 @@ export type ThoughtRow = {move: string, win?: string, points?: string, place?: s
 export class BotThoughtWords {
   private readonly numbers: Intl.NumberFormat;
   private readonly changes: Intl.NumberFormat;
+  /** For means over many moves, which are small. */
+  private readonly means: Intl.NumberFormat;
 
   /**
    * `view`: the replayed game, for the names of players and spaces.
@@ -83,6 +86,7 @@ export class BotThoughtWords {
     const locale = gameLocaleToIntlLocale(getPreferences().lang || 'en');
     this.numbers = new Intl.NumberFormat(locale, {maximumFractionDigits: 1});
     this.changes = new Intl.NumberFormat(locale, {maximumFractionDigits: 1, signDisplay: 'exceptZero'});
+    this.means = new Intl.NumberFormat(locale, {maximumFractionDigits: 2, signDisplay: 'exceptZero'});
   }
 
   /** How much the bot has tried and why it stopped. */
@@ -152,6 +156,9 @@ export class BotThoughtWords {
       return say('The computer player would have done the same: ${0}.', [this.move(thought.moves[0])]);
     }
     const other = this.move(thought.moves[1 - played]);
+    if (MoveGrader.grade({verdict, played, thought}) === 'beats') {
+      return say('This move is clearly better than what the computer player would have chosen: ${0}.', [other]);
+    }
     return verdict === 'better' ?
       say('The computer player would have chosen this instead: ${0}.', [other]) :
       say('About equal. The computer player leaned towards this, but cannot tell which move is better: ${0}.', [other]);
@@ -163,9 +170,17 @@ export class BotThoughtWords {
     return say(text, [String(seen), String(moves)]);
   }
 
-  public verdicts({verdicts, unread}: WholeGameSummary): string {
-    const counts = say('The same: ${0}. About equal: ${1}. Clearly something else: ${2}.', [verdicts.same, verdicts.equal, verdicts.better].map(String));
-    return unread === 0 ? counts : counts + ' ' + say('Moves that it cannot judge: ${0}.', [String(unread)]);
+  /** What a move gained or cost. Undefined where its mark has no plus or minus. */
+  public value(analysis: MoveAnalysis): string | undefined {
+    const grade = MoveGrader.grade(analysis);
+    // A move that only came in another order has no number of its own
+    return grade === 'best' || grade === 'good' || analysis.later === true ? undefined : say('${0} points of lead', [this.means.format(MoveGrader.value(analysis))]);
+  }
+
+  /** The mean value of the moves of a game, and how many of them have none. */
+  public average({average, unread}: WholeGameSummary): string {
+    const text = say('On average per move: ${0} points of lead.', [this.means.format(average)]);
+    return unread === 0 ? text : text + ' ' + say('Moves that it cannot judge: ${0}.', [String(unread)]);
   }
 
   /** What the computer player would have done instead of a move, which has this number in the replay, and at `more` moves of the generation. */
@@ -181,8 +196,9 @@ export class BotThoughtWords {
   }
 
   /** The lead of the first move over the second and its standard error, where it is known what a chance means. */
-  private lead({moves, bot}: BotThought): [string, string] | undefined {
-    const honest = this.honest(bot);
+  private lead(thought: BotThought): [string, string] | undefined {
+    const {moves, bot} = thought;
+    const honest = MoveGrader.hasFewGames(thought) ? undefined : this.honest(bot);
     const [win, , , , ahead, error] = moves[1]?.odds ?? [];
     if (honest === undefined || win === undefined || ahead === undefined || error === undefined) {
       return undefined;

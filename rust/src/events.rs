@@ -94,7 +94,7 @@ fn effect(event: Event) -> Result<Effect, Refused> {
             Ok(())
         }),
         WAR_ON_EARTH => Each(|g, p, influence| {
-            g.players[p].rating -= (4 - influence).max(0);
+            g.lower_rating(p, (4 - influence).max(0));
             Ok(())
         }),
         PARADIGM_BREAKDOWN => Each(|g, p, influence| {
@@ -185,7 +185,7 @@ impl Game {
             if best > 0 && change > 0 {
                 self.raise_rating(p, change)?;
             } else if scores[p] > 0 {
-                self.players[p].rating += change;
+                self.lower_rating(p, -change);
             }
         }
         Ok(())

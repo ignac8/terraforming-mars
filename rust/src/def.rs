@@ -136,9 +136,11 @@ pub mod source {
     pub const UNITS: [usize; FIRST_ON_CARD] = [super::MONEY, super::STEEL, super::TITANIUM, super::HEAT, super::PLANTS];
     /// How many M€ a plant pays.
     pub const PLANT_VALUE: i16 = 3;
+    /// The same for a microbe.
+    pub const MICROBE_VALUE: i16 = 2;
     pub const FIRST_ON_CARD: usize = GRAPHENE;
     /// The cards that the others lie on, and how many M€ one of them pays.
-    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (PSYCHROPHILES, 2), (SPIRE, 2), (DIRIGIBLES, 3)];
+    const ON_CARDS: [(Card, i16); 5] = [(CARBON_NANOSYSTEMS, 4), (KUIPER_COOPERATIVE, 1), (PSYCHROPHILES, MICROBE_VALUE), (SPIRE, 2), (DIRIGIBLES, 3)];
 
     /// Those that lie on cards, each with its card and how many M€ one of them pays.
     pub fn on_cards() -> impl Iterator<Item = (usize, Card, i16)> {
@@ -814,7 +816,7 @@ impl Parameter {
 }
 
 /// What effects raise for a player, in steps of the rating and of each parameter. The game's `TRSource`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Raises {
     pub rating: i16,
     pub steps: [i8; Parameter::COUNT],
@@ -836,6 +838,11 @@ impl Raises {
 
     pub const fn rating(rating: i16) -> Raises {
         Raises { rating, ..Raises::NONE }
+    }
+
+    /// Both together.
+    pub fn and(&self, more: &Raises) -> Raises {
+        Raises { rating: self.rating + more.rating, steps: std::array::from_fn(|what| self.steps[what].saturating_add(more.steps[what])) }
     }
 }
 

@@ -156,6 +156,58 @@ fn place_of(first: usize, steps: i16) -> Option<usize> {
     (-8..=8).contains(&steps).then(|| (first as i16 + steps + 8) as usize)
 }
 
+/// The milestones that nobody has claimed, with their places.
+fn free_milestones(g: &Game) -> impl Iterator<Item = (usize, Milestone)> + '_ {
+    g.goals().milestones.iter().copied().enumerate().filter(|&(i, _)| !g.is_claimed(i as u8))
+}
+
+/// The others who still play in this generation.
+fn who_may_claim(g: &Game, p: P) -> impl Iterator<Item = P> + '_ {
+    g.others(p).filter(|&other| g.passed >> other & 1 == 0)
+}
+
+/// The free milestones, as bits, that another who still plays has reached.
+fn reached_by_others(g: &Game, p: P) -> u8 {
+    free_milestones(g).filter(|&(_, milestone)| who_may_claim(g, p).any(|other| g.reaches(other, milestone))).fold(0, |sum, (i, _)| sum | 1 << i)
+}
+
+/// Whether the player is one step away from a free milestone and can take that step and pay for the claim without a card from the hand.
+fn can_finish(g: &Game, p: P) -> bool {
+    let me = &g.players[p];
+    let money = me.stock[MONEY] + if me.heat_is_money { me.stock[HEAT] } else { 0 } - g.milestone_cost(p);
+    if money < 0 {
+        return false;
+    }
+    let pays = |wanted: Project| {
+        g.setup.projects().iter().any(|&(project, printed)| {
+            let budget = g.project_budget(p, project, printed);
+            project == wanted && budget.cost + budget.reds <= money
+        })
+    };
+    let is_left = |what: Parameter| g.steps_left(what) > 0;
+    let greenery = || me.stock[PLANTS] >= me.greenery_cost as i16 || pays(Project::Greenery);
+    let warmer = || is_left(Parameter::Temperature) && (me.stock[HEAT] >= 8 || pays(Project::Asteroid));
+    let ocean = || g.can_add_ocean() && pays(Project::Aquifer);
+    free_milestones(g).any(|(_, milestone)| {
+        g.milestone_score(p, milestone) == g.needed(milestone) - 1
+            && match milestone {
+                Milestone::Mayor => pays(Project::City),
+                Milestone::Gardener => greenery(),
+                Milestone::PolarExplorer => greenery() || pays(Project::City),
+                Milestone::Terraformer | Milestone::Terraformer29 => {
+                    warmer() || is_left(Parameter::Oxygen) && greenery() || ocean() || is_left(Parameter::Venus) && pays(Project::AirScrapping)
+                }
+                Milestone::Energizer | Milestone::Engineer | Milestone::Producer => pays(Project::PowerPlant),
+                Milestone::Generalist => me.production[ENERGY] <= 0 && pays(Project::PowerPlant),
+                Milestone::Specialist => me.production[ENERGY] == g.needed(milestone) - 1 && pays(Project::PowerPlant),
+                Milestone::Pioneer => pays(Project::Colony),
+                Milestone::Hydrologist => ocean(),
+                Milestone::Thawer => warmer(),
+                _ => false,
+            }
+    })
+}
+
 impl Goals {
     pub fn new(view: &View) -> Goals {
         let (g, p, w, vp) = (view.g, view.p, view.w, view.now().vp);
@@ -204,6 +256,33 @@ impl Goals {
 
     fn there(&self) -> impl Iterator<Item = &Goal> {
         self.list[..self.count].iter().flatten()
+    }
+
+    /// The free milestones, as bits, that the player is one step away from and that another who still plays has reached. With one place left any free milestone of another counts.
+    pub fn in_danger(&self, g: &Game, p: P) -> u8 {
+        let is_near = |goal: &Goal, milestone| matches!(goal.what, What::Milestone(one) if one == milestone) && goal.before == g.needed(milestone) - 1;
+        // Briber and Merchant don't go by their score
+        let short = free_milestones(g).filter(|&(_, milestone)| self.there().any(|goal| is_near(goal, milestone)) && !g.reaches(p, milestone));
+        let short = short.fold(0u8, |sum, (i, _)| sum | 1 << i);
+        if short == 0 {
+            return 0;
+        }
+        let reached = reached_by_others(g, p);
+        if g.milestones_count + 1 == GOALS && reached != 0 { short } else { short & reached }
+    }
+
+    /// The free milestones, as bits, that the player hasn't reached and that another who still plays may claim in the next turn. That one has reached it, or with one place left any
+    /// free one, or could reach one then and claim it with what lies open on the table.
+    pub fn in_open_danger(&self, g: &Game, p: P) -> u8 {
+        let missing = free_milestones(g).filter(|&(_, milestone)| !g.reaches(p, milestone)).fold(0u8, |sum, (i, _)| sum | 1 << i);
+        if missing == 0 {
+            return 0;
+        }
+        let reached = reached_by_others(g, p);
+        if g.milestones_count + 1 < GOALS {
+            return missing & reached;
+        }
+        if reached != 0 || who_may_claim(g, p).any(|other| can_finish(g, other)) { missing } else { 0 }
     }
 
     fn score(&self, view: &View, what: What, facts: &Facts) -> i16 {
