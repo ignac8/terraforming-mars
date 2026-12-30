@@ -70,6 +70,8 @@ APK
 - A WebView older than Chrome 110 lacks a few methods the client uses, and a
   page would stay blank there: `build-apk.sh` puts `webview-polyfills.js` into
   the app's `index.html`.
+- The app's round menu button lies in the bottom right corner, over the history
+  and replay panel. `corner-button.js` in the app's page moves the panel above it.
 - nodejs-mobile only ships Node 18, so `main.js` polyfills the ES2023
   array methods (`toSorted` and friends) the server uses, and `build-apk.sh`
   bundles the server with esbuild because Node 18 cannot `require()` the
