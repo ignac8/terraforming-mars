@@ -81,6 +81,9 @@ APK
   page would stay blank there: `build-apk.sh` puts `webview-polyfills.js` into
   the app's `index.html`. The same file stands in for notifications, which no
   WebView has and whose absence would log an error on every turn.
+- A WebView drops downloads without a word, so `save-files.js` in the app's
+  page hands a text file (the computer players' thoughts, in a replay) to the
+  app, which asks where to save it.
 - nodejs-mobile only ships Node 18, so `main.js` polyfills the ES2023
   array methods (`toSorted` and friends) the server uses, and `build-apk.sh`
   bundles the server with esbuild because Node 18 cannot `require()` the

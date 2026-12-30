@@ -9,6 +9,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -21,10 +22,12 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /**
  * A full-screen WebView on the game server that NodeRuntime runs inside this
@@ -45,6 +48,9 @@ public class MainActivity extends Activity {
   private static final long SERVER_TIMEOUT_MS = 90_000;
   /** The page's origin includes the port, so the browser keeps what pages store only while the port stays. */
   private static final int PREFERRED_PORT = 8386;
+  private static final int SAVE_TEXT_REQUEST = 1;
+  /** The content of the file that the person is choosing a place for. */
+  private static String textToSave;
 
   /** The port the server listens on, chosen once per process. */
   private static int port = 0;
@@ -117,6 +123,13 @@ public class MainActivity extends Activity {
         }
       }
     });
+    // For save-files.js. Only pages of the local server load here.
+    view.addJavascriptInterface(new Object() {
+      @JavascriptInterface
+      public void saveText(String name, String text) {
+        runOnUiThread(() -> askWhereToSave(name, text));
+      }
+    }, "TMFiles");
     // The client's console (JavaScript errors included) goes to the app log.
     view.setWebChromeClient(new WebChromeClient() {
       @Override
@@ -131,6 +144,38 @@ public class MainActivity extends Activity {
         return true;
       }
     });
+  }
+
+  private void askWhereToSave(String name, String text) {
+    textToSave = text;
+    Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TITLE, name);
+    try {
+      startActivityForResult(create, SAVE_TEXT_REQUEST);
+    } catch (RuntimeException e) {
+      saveFailed(e);
+    }
+  }
+
+  @Override
+  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode != SAVE_TEXT_REQUEST || resultCode != RESULT_OK || data == null || textToSave == null) {
+      return;
+    }
+    try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+      out.write(textToSave.getBytes(StandardCharsets.UTF_8));
+    } catch (IOException | RuntimeException e) {
+      saveFailed(e);
+    }
+    textToSave = null;
+  }
+
+  private void saveFailed(Exception e) {
+    AppLog.e("Cannot save the file", e);
+    Toast.makeText(this, getString(R.string.save_failed, e.getMessage()), Toast.LENGTH_LONG).show();
   }
 
   private void showMenu(View anchor) {

@@ -13,5 +13,6 @@
     <string name="menu_admin">Panel administratora</string>
     <string name="share_diagnostics">Wyślij diagnostykę (logi i zapisane gry)</string>
     <string name="diagnostics_failed">Nie udało się przygotować diagnostyki: %1$s</string>
+    <string name="save_failed">Nie udało się zapisać pliku: %1$s</string>
     <string name="server_failed">Serwer gry się nie uruchomił (%1$s).\n\nWyślij poniższą diagnostykę albo uruchom adb logcat -s TMTournament.</string>
 </resources>
