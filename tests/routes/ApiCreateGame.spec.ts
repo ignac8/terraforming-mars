@@ -16,6 +16,7 @@ import {restoreTestDatabase, setTestDatabase} from '../testing/setup';
 import {testGame} from '../TestGame';
 import {Phase} from '../../src/common/Phase';
 import {BOT_LEVELS, HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
+import {definedOrThrow} from '@/common/utils/utils';
 
 const TWO_PLAYERS = [
   {name: 'a', color: 'red', beginner: false, handicap: 0, first: true},
@@ -151,6 +152,13 @@ describe('ApiCreateGame', () => {
       scaffolding.req.emitter.emit('end');
     });
     await Promise.all(([emit, post]));
+  }
+
+  /** Returns the game the last request created. */
+  async function createdGame(): Promise<IGame> {
+    expect(res.statusCode).eq(statusCode.ok);
+    const model = JSON.parse(res.content) as SimpleGameModel;
+    return definedOrThrow(await scaffolding.ctx.gameLoader.getGame(model.id));
   }
 
   // A complete create-game request for a two-player game.
@@ -905,6 +913,44 @@ describe('ApiCreateGame', () => {
     const res3 = new MockResponse();
     await postGame(apiCreateGame, req3, res3);
     expect(res3.statusCode).not.eq(statusCode.tooManyRequests);
+  });
+
+  it('creates a MarsBot game', async () => {
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}});
+
+    const game = await createdGame();
+    expect(game.marsBot).is.not.undefined;
+  });
+
+  for (const run of [
+    {automa: false, expected: statusCode.ok},
+    {automa: true, expected: statusCode.badRequest},
+  ] as const) {
+    it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
+      await postConfig({
+        ...newGameConfigForTest(),
+        automa: {enabled: run.automa},
+        customCorporationsList: [CardName.MONS_INSURANCE],
+        startingCorporations: 1,
+      });
+
+      expect(res.statusCode).eq(run.expected);
+    });
+  }
+
+  it('rejects MarsBot with more than one player', async () => {
+    await postConfig({...twoPlayerConfig, automa: {enabled: true}});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot plays against one player only');
+  });
+
+  it('ignores an automa that is not a boolean', async () => {
+    await postConfig({...twoPlayerConfig, automa: {enabled: 'yes'}});
+
+    const game = await createdGame();
+    expect(game.gameOptions.automa.enabled).is.false;
+    expect(game.marsBotPlayer).is.undefined;
   });
 
   it('rejects an empty board list', async () => {

@@ -3,7 +3,7 @@ import {RandomMAOptionType} from '../ma/RandomMAOptionType';
 import {AgendaStyle} from '../turmoil/Types';
 import {CardName} from '../cards/CardName';
 import {CardRebalance} from '../cards/CardRebalance';
-import {EscapeVelocityOptions, ExperimentOptions} from '../game/NewGameConfig';
+import {AutomaOptions, EscapeVelocityOptions, ExperimentOptions} from '../game/NewGameConfig';
 import {ColonyName} from '../colonies/ColonyName';
 import {GameId} from '../Types';
 import {ShowVP} from '../game/ShowVP';
@@ -45,6 +45,7 @@ export type GameOptionsModel = {
   twoCorpsVariant: boolean,
   undoOption: boolean,
   judgeUndo: boolean,
+  automa: AutomaOptions,
 
   // These are only supplied for the JSON, and
   // some of them can be a bit large.
