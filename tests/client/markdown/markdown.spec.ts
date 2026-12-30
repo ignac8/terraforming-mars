@@ -96,4 +96,10 @@ describe('markdown', () => {
     expect(renderMarkdown('gained 1:icon:tr:', {inline: true})).eq(
       'gained 1<span class="markdown-icon markdown-icon-tr"></span>');
   });
+
+  it('renders global parameters', () => {
+    expect(renderMarkdown(':g:temp: :g:venus:', {inline: true})).eq(
+      '<span class="markdown-global markdown-global-temp"></span> ' +
+      '<span class="markdown-global markdown-global-venus"></span>');
+  });
 });
