@@ -8,6 +8,7 @@ use tm::bot::Mind;
 use tm::bot::view::{Places, Powers, TileKind, View};
 use tm::bot::worth::PARTS;
 use tm::data::BOARDS;
+use tm::data::card::LAW_SUIT;
 use tm::def::{Card, MONEY, PLANTS, Parameter, Place, bonus, module};
 use tm::jobs::{Answer, Waiting};
 use tm::recall::{Heard, Recall};
@@ -288,6 +289,32 @@ fn a_card_that_may_have_been_bought_is_in_some_imagined_hands() {
     let (tables, card) = after_a_draft(2);
     let count = tables.iter().filter(|table| table.holds(Zone::Hand, 1, card)).count();
     assert!((1..200).contains(&count), "{count}");
+}
+
+/// The other player bought one of two known cards and put it on the robots, or it is Law Suit, which now lies with the first player.
+#[test]
+fn a_card_that_left_the_hand_for_the_table_was_the_bought_one() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    let mut start = Game::start(Setup { modules: module::PROMO, ..Setup::USUAL }, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+    start.phase = Phase::Action;
+    let mut pile = start.draw_pile().iter().copied().filter(|&card| card != LAW_SUIT);
+    let (linked, thrown_away) = (pile.next().unwrap(), pile.next().unwrap());
+    let heard = Heard { bought: [Some(0), Some(1), None, None, None], ..Heard::default() };
+    for bought in [linked, LAW_SUIT] {
+        let mut now = start;
+        let mut memory = Recall::parse(&format!("0,0,0,{},0,0||||||||||||0,0,0,0,0|1,0,1,1;{},{}", now.draw_pile().len(), bought.0, thrown_away.0));
+        if bought == linked {
+            now.put(Zone::Hosted, 1, bought);
+        } else {
+            now.put(Zone::Table, 0, bought);
+            now.players[0].played.add(bought);
+        }
+        memory.look(&now, 0, CardSet::EMPTY, CardSet::EMPTY, 0, &heard);
+        let taken = memory.seat(&now, 0, &CardSet::EMPTY).taken;
+        assert!(taken.iter().all(|taken| taken.sure().is_empty()) && taken.iter().any(|taken| taken.never().has(thrown_away)), "{bought:?}: {taken:?}");
+    }
 }
 
 /// The other player bought one of two known cards. After a shuffle they can draw the one that they threw away, also if they play the bought one only then.

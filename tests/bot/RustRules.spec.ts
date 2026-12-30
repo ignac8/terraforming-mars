@@ -64,7 +64,7 @@ const VENUS_GAMES = {
 };
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 5, hash: ''};
+const KNOWN = {bot: 5, hash: '91c1b79993ae25c862ce1acb5d357d6f4701874d35d054fbcdfe2f6ec3c1b69b'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {

@@ -179,14 +179,7 @@ fn own_greeneries(g: &Game, p: P, budget: Option<&Budget>) -> Spaces {
 const NOMADS_COME: u8 = 0;
 const NOMADS_MOVE: u8 = 1;
 
-/// Free land beside the nomads. A space that costs M€ is free for them once its ocean or its step of temperature can't come any more, but not
-/// for tiles. The one that comes with a colony always costs them.
+/// Free land beside the nomads. They pay for a space as a tile does.
 fn ways_of_nomads(g: &Game, p: P) -> Spaces {
-    let (board, spaces) = (g.board(), g.free_land() & around(g.board(), g.nomads));
-    let has_to_pay = bits(spaces & board.costly).any(|space| {
-        let bonus = &board.bonus[space as usize];
-        bonus[bonus::OCEAN] > 0 && g.can_add_ocean() || bonus[bonus::TEMPERATURE] > 0 && g.steps_left(Parameter::Temperature) > 0
-    });
-    let has_colony = g.colony_space().is_some_and(|space| has(spaces, space));
-    if has_to_pay || has_colony { g.payable(p, spaces, None, 1) } else { spaces }
+    g.payable(p, g.free_land() & around(g.board(), g.nomads), None, 1)
 }

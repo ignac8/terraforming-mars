@@ -16,5 +16,8 @@
  {"numbers": [32119], "bots": 0.3, "turmoil": 1, "tournament": false, "venus": 1, "colonies": true, "preludes": 0.6, "boards": "all", "promo": 0.4, "government": 0.3, "only": "Venus Magnetizer,Orbital Reflectors,Giant Solar Shade,Water to Venus,Venus Soils,GHG Import From Venus,Venus Contract,Preservation Program", "corporations": "Aphrodite,Viron,Morning Star Inc.,Celestic,Pristar"},
  {"numbers": [5, 16, 40], "bots": 0.2, "only": "coded", "edge": "full"},
  {"numbers": [13, 16, 24], "bots": 0.2, "only": "coded", "edge": "full", "boards": "Vastitas Borealis"},
- {"numbers": [8028, 8067], "bots": 0.5, "boards": "all", "goals": true, "preludes": 1, "promo": 1, "tournament": false}
+ {"numbers": [8028, 8067], "bots": 0.5, "boards": "all", "goals": true, "preludes": 1, "promo": 1, "tournament": false},
+ {"numbers": [40046, 40051], "bots": 0, "promo": 1, "preludes": 1, "tournament": false, "only": "Soil Enrichment,Psychrophiles,Decomposers"},
+ {"numbers": [40228], "bots": 0.3, "colonies": true, "preludes": 0.5, "tournament": false, "only": "Minority Refuge,Pioneer Settlement,Ice Moon Colony", "corporations": "Poseidon,Helion,Teractor,Credicor,Inventrix,Ecoline"},
+ {"numbers": [40428, 40446, 40476], "bots": 0, "turmoil": 1, "colonies": true, "tournament": false, "edge": true, "only": "Minority Refuge,Pioneer Settlement,Ice Moon Colony,Atmoscoop"}
 ]
