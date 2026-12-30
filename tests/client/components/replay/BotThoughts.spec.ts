@@ -4,6 +4,7 @@ import {globalConfig} from '../getLocalVue';
 import {fakeGameModel, fakePublicPlayerModel, fakeViewModel} from '../testHelpers';
 import BotThoughts from '@/client/components/replay/BotThoughts.vue';
 import {BotThoughtWords} from '@/client/utils/BotThoughtWords';
+import {BoardName} from '@/common/boards/BoardName';
 import {Color} from '@/common/Color';
 import {BotThought} from '@/common/bot/BotThought';
 import {CardName} from '@/common/cards/CardName';
@@ -95,6 +96,19 @@ describe('BotThoughts', () => {
     ]);
     expect(text).includes('2. Generation 1, Robot\n> Play Mohole Area for 18 M€, Steel: 1 | chance to win 41.2%, points 71.3, place 1.6, games 50\n  Pass for this');
     expect(text).includes('3. Generation 1, Robot (undone)\nSelect an option\n> Remove 3 plants from Pets\nIt answered at once');
+  });
+
+  it('tells no chance on a map without test games', () => {
+    const two = fakeViewModel({players: ['red', 'blue'].map((color) => fakePublicPlayerModel({color: color as Color})), game: fakeGameModel()});
+    Object.assign(two.game.gameOptions, {boardName: BoardName.UTOPIA_PLANITIA, botLevels: [{name: 'one', level: 5}]});
+    const thought = {...mohole, bot: 5};
+    const words = new BotThoughtWords(two);
+    const text = mount(BotThoughts, {...globalConfig, props: {viewModel: two, saveId: 1, thoughts: [{color: 'red', thought}]}}).text();
+    for (const shown of [text, words.wholeGame([{saveId: 1, messages: [], thoughts: [{color: 'red', thought}]}])]) {
+      expect(shown).includes('71.3').and.includes('points from terraforming: +3.1');
+      expect(shown).does.not.match(/%|percent|chance/i);
+    }
+    expect(words.knowsChance(thought)).is.false;
   });
 
   it('does not explain imagined games when there were none', () => {
