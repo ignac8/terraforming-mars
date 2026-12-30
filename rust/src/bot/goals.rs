@@ -8,30 +8,32 @@ use super::math::exp;
 use super::touch::{self, Touch};
 use super::view::{TileKind, View};
 use super::worth::SPECIAL;
-use crate::data::{PROJECTS, STANDARD_PROJECTS, TAGS_IN_GAME};
+use crate::aims::Counts;
+use crate::cards::Sort;
 use crate::def::*;
-use crate::rules::{GOALS, MAX_OXYGEN, MAX_TEMPERATURE, around};
+use crate::rules::GOALS;
 use crate::state::*;
 
-/// All that goals count of one player.
+/// All that goals count of one player and that a play can change.
 #[derive(Clone, Copy)]
 struct Facts {
     tags: [i16; tag::COUNT],
     events: i16,
-    automated: i16,
-    active: i16,
-    /// Cards with requirements, and dear ones. Without events.
-    demanding: i16,
-    dear: i16,
-    hand: i16,
+    /// A card that comes to those in play.
+    new_card: Option<&'static Def>,
     rating: i16,
     production: [i16; 6],
     stock: [i16; 6],
-    stored: i16,
+    /// Resources that come to those on own cards.
+    more_stored: i16,
     /// Own tiles, and which of them are cities and greeneries.
-    tiles: u64,
-    cities: u64,
-    greeneries: u64,
+    tiles: Spaces,
+    cities: Spaces,
+    greeneries: Spaces,
+    /// A new special tile.
+    more_special: Spaces,
+    /// Own cities off Mars, which aren't in these sets.
+    off_mars: i16,
 }
 
 impl Facts {
@@ -40,40 +42,79 @@ impl Facts {
         let own = g.owned[p] & g.tiles;
         Facts {
             tags: me.tags.map(|count| count as i16),
-            events: me.events as i16,
-            automated: g.count_played(p, &g.sorts().automated),
-            active: g.count_played(p, &g.sorts().active),
-            demanding: g.count_played(p, &g.sorts().demanding),
-            dear: g.count_played(p, &g.sorts().dear),
-            hand: g.len(Zone::Hand, p) as i16,
+            events: g.events(p),
+            new_card: None,
             rating: me.rating,
             production: me.production,
             stock: me.stock,
-            stored: g.award_score(p, Award::Excentric),
+            more_stored: 0,
             tiles: own,
             cities: own & g.cities,
             greeneries: own & g.greeneries,
+            more_special: 0,
+            off_mars: g.cities_off_mars(Some(p)),
         }
     }
 
-    /// Without tags and events, which the state counts itself.
-    fn play(&mut self, def: &Def) {
-        match def.kind {
-            Kind::Event | Kind::Corporation => return,
-            Kind::Active => self.active += 1,
-            Kind::Automated => self.automated += 1,
-        }
-        self.demanding += !def.requirements.is_empty() as i16;
-        self.dear += (def.cost >= 20) as i16;
-    }
-
-    fn play_new(&mut self, def: &Def) {
-        self.play(def);
+    fn play_new(&mut self, def: &'static Def) {
+        self.new_card = Some(def);
         if def.kind == Kind::Event {
             self.events += 1;
         } else {
             (0..tag::COUNT).for_each(|tag| self.tags[tag] += def.tags[tag] as i16);
         }
+    }
+}
+
+/// A player with these facts in place of what the game has.
+struct After<'a> {
+    g: &'a Game,
+    p: P,
+    facts: &'a Facts,
+}
+
+impl Counts for After<'_> {
+    fn game(&self) -> &Game {
+        self.g
+    }
+    fn seat(&self) -> P {
+        self.p
+    }
+    fn tag(&self, tag: usize) -> i16 {
+        self.facts.tags[tag]
+    }
+    fn events(&self) -> i16 {
+        self.facts.events
+    }
+    fn cards(&self, sort: Sort) -> i16 {
+        self.g.count_played(self.p, &self.g.sorts()[sort]) + self.facts.new_card.is_some_and(|def| sort.has(def)) as i16
+    }
+    fn rating(&self) -> i16 {
+        self.facts.rating
+    }
+    fn production(&self, unit: usize) -> i16 {
+        self.facts.production[unit]
+    }
+    fn stock(&self, unit: usize) -> i16 {
+        self.facts.stock[unit]
+    }
+    fn stored(&self) -> i16 {
+        self.g.all_stored(self.p) + self.facts.more_stored
+    }
+    fn tiles(&self) -> Spaces {
+        self.facts.tiles
+    }
+    fn cities(&self) -> Spaces {
+        self.facts.cities
+    }
+    fn greeneries(&self) -> Spaces {
+        self.facts.greeneries
+    }
+    fn off_mars(&self) -> i16 {
+        self.facts.off_mars
+    }
+    fn special(&self) -> Spaces {
+        self.g.special_tiles() | self.facts.more_special
     }
 }
 
@@ -97,65 +138,108 @@ struct Goal {
 }
 
 pub struct Goals {
-    list: [Option<Goal>; 10],
+    /// Only the first `count` are there.
+    list: [Option<Goal>; 2 * MOST_GOALS],
+    count: usize,
     facts: Facts,
-    /// The game is over but for the last greeneries.
-    last: bool,
 }
 
-/// Places in `Notes::known`: cards, then steps of production and of the rating from -8 to 8, then tiles of three kinds.
-const OF_PRODUCTION: usize = PROJECTS;
+/// Places in `Notes::known`: project cards and preludes, then steps of production and of the rating from -8 to 8, then tiles of three kinds.
+const OF_PRODUCTION: usize = HELD;
 const STEPS: usize = 17;
 const OF_RATING: usize = OF_PRODUCTION + 6 * STEPS;
 const OF_TILES: usize = OF_RATING + STEPS;
-pub const KNOWN: usize = OF_TILES + 3 * 64;
+pub const KNOWN: usize = OF_TILES + 3 * SPACES;
 
 /// The place for this many steps, if it has one.
 fn place_of(first: usize, steps: i16) -> Option<usize> {
     (-8..=8).contains(&steps).then(|| (first as i16 + steps + 8) as usize)
 }
 
-fn needed(milestone: Milestone) -> i16 {
-    match milestone {
-        Milestone::Terraformer => 35,
-        Milestone::Mayor | Milestone::Gardener | Milestone::PolarExplorer | Milestone::RimSettler => 3,
-        Milestone::Builder | Milestone::Diversifier => 8,
-        Milestone::Planner => 16,
-        Milestone::Tactician | Milestone::Legend => 5,
-        Milestone::Energizer | Milestone::Generalist => 6,
-        Milestone::Specialist => 10,
-        Milestone::Ecologist => 4,
-        Milestone::Tycoon => 15,
+/// The milestones that nobody has claimed, with their places.
+fn free_milestones(g: &Game) -> impl Iterator<Item = (usize, Milestone)> + '_ {
+    g.goals().milestones.iter().copied().enumerate().filter(|&(i, _)| !g.is_claimed(i as u8))
+}
+
+/// The others who still play in this generation.
+fn who_may_claim(g: &Game, p: P) -> impl Iterator<Item = P> + '_ {
+    g.others(p).filter(|&other| g.passed >> other & 1 == 0)
+}
+
+/// The free milestones, as bits, that another who still plays has reached.
+fn reached_by_others(g: &Game, p: P) -> u8 {
+    free_milestones(g).filter(|&(_, milestone)| who_may_claim(g, p).any(|other| g.reaches(other, milestone))).fold(0, |sum, (i, _)| sum | 1 << i)
+}
+
+/// Whether the player is one step away from a free milestone and can take that step and pay for the claim without a card from the hand.
+fn can_finish(g: &Game, p: P) -> bool {
+    let me = &g.players[p];
+    let money = me.stock[MONEY] + if me.heat_is_money { me.stock[HEAT] } else { 0 } - g.milestone_cost(p);
+    if money < 0 {
+        return false;
     }
+    let pays = |wanted: Project| {
+        g.setup.projects().iter().any(|&(project, printed)| {
+            let budget = g.project_budget(p, project, printed);
+            project == wanted && budget.cost + budget.reds <= money
+        })
+    };
+    let is_left = |what: Parameter| g.steps_left(what) > 0;
+    let greenery = || me.stock[PLANTS] >= me.greenery_cost as i16 || pays(Project::Greenery);
+    let warmer = || is_left(Parameter::Temperature) && (me.stock[HEAT] >= 8 || pays(Project::Asteroid));
+    let ocean = || g.can_add_ocean() && pays(Project::Aquifer);
+    free_milestones(g).any(|(_, milestone)| {
+        g.milestone_score(p, milestone) == g.needed(milestone) - 1
+            && match milestone {
+                Milestone::Mayor => pays(Project::City),
+                Milestone::Gardener => greenery(),
+                Milestone::PolarExplorer => greenery() || pays(Project::City),
+                Milestone::Terraformer | Milestone::Terraformer29 => {
+                    warmer() || is_left(Parameter::Oxygen) && greenery() || ocean() || is_left(Parameter::Venus) && pays(Project::AirScrapping)
+                }
+                Milestone::Energizer | Milestone::Engineer | Milestone::Producer => pays(Project::PowerPlant),
+                Milestone::Generalist => me.production[ENERGY] <= 0 && pays(Project::PowerPlant),
+                Milestone::Specialist => me.production[ENERGY] == g.needed(milestone) - 1 && pays(Project::PowerPlant),
+                Milestone::Pioneer => pays(Project::Colony),
+                Milestone::Hydrologist => ocean(),
+                Milestone::Thawer => warmer(),
+                _ => false,
+            }
+    })
 }
 
 impl Goals {
     pub fn new(view: &View) -> Goals {
         let (g, p, w, vp) = (view.g, view.p, view.w, view.now().vp);
-        let mut goals =
-            Goals { list: [const { None }; 10], facts: Facts::new(g, p), last: g.phase == Phase::End || g.phase == Phase::Production && g.is_terraformed() };
+        let mut goals = Goals { list: [const { None }; 2 * MOST_GOALS], count: 0, facts: Facts::new(g, p) };
         if g.milestones_count < GOALS {
-            let worth = w.milestone * (5.0 * vp - g.milestone_cost(p) as f64);
-            for (i, &milestone) in g.board().milestones.iter().enumerate() {
+            for (i, &milestone) in g.goals().milestones.iter().enumerate() {
                 let what = What::Milestone(milestone);
-                let before = goals.score(g, what, &goals.facts);
-                if before < needed(milestone) && !g.is_claimed(i as u8) {
-                    goals.list[i] =
-                        Some(Goal { what, looks_at: touch::of_milestone(milestone), before, near: Default::default(), worth, other: needed(milestone) as f64 });
+                let worth = w.milestone * (5.0 * vp - g.claim_cost(p, milestone) as f64);
+                let before = goals.score(view, what, &goals.facts);
+                if before < g.needed(milestone) && !g.is_claimed(i as u8) {
+                    goals.add(Goal {
+                        what,
+                        looks_at: touch::of_milestone(milestone),
+                        before,
+                        near: Default::default(),
+                        worth,
+                        other: g.needed(milestone) as f64,
+                    });
                 }
             }
         }
         let worth = w.award_push * 5.0 * vp;
         let funded = g.awards_count as f64;
-        for (i, &award) in g.board().awards.iter().enumerate() {
-            let chance = if g.is_funded(i as u8) { 1.0 } else { w.award_hope * (GOALS as f64 - funded) / (5.0 - funded).max(1.0) };
+        for (i, &award) in g.goals().awards.iter().enumerate() {
+            let chance = if g.is_funded(i as u8) { 1.0 } else { w.award_hope * (GOALS as f64 - funded) / (g.goals().awards.len() as f64 - funded).max(1.0) };
             if chance > 0.0 {
                 let best = g.others(p).map(|other| g.award_score(other, award)).max().unwrap_or(0);
                 let what = What::Award(award);
-                goals.list[5 + i] = Some(Goal {
+                goals.add(Goal {
                     what,
                     looks_at: touch::of_award(award),
-                    before: goals.score(g, what, &goals.facts),
+                    before: goals.score(view, what, &goals.facts),
                     near: Default::default(),
                     worth: chance * worth,
                     other: best as f64,
@@ -165,103 +249,47 @@ impl Goals {
         goals
     }
 
+    fn add(&mut self, goal: Goal) {
+        self.list[self.count] = Some(goal);
+        self.count += 1;
+    }
+
+    fn there(&self) -> impl Iterator<Item = &Goal> {
+        self.list[..self.count].iter().flatten()
+    }
+
     /// The free milestones, as bits, that the player is one step away from and that another who still plays has reached. With one place left any free milestone of another counts.
     pub fn in_danger(&self, g: &Game, p: P) -> u8 {
-        let is_short = |i: usize| self.list[i].as_ref().is_some_and(|goal| goal.before == needed(g.board().milestones[i]) - 1);
-        let short = (0..5).filter(|&i| is_short(i)).fold(0u8, |sum, i| sum | 1 << i);
+        let is_near = |goal: &Goal, milestone| matches!(goal.what, What::Milestone(one) if one == milestone) && goal.before == g.needed(milestone) - 1;
+        // Briber and Merchant don't go by their score
+        let short = free_milestones(g).filter(|&(_, milestone)| self.there().any(|goal| is_near(goal, milestone)) && !g.reaches(p, milestone));
+        let short = short.fold(0u8, |sum, (i, _)| sum | 1 << i);
         if short == 0 {
             return 0;
         }
-        let others = || g.others(p).filter(|&other| g.passed >> other & 1 == 0);
-        let is_reached = |i: usize| !g.is_claimed(i as u8) && others().any(|other| g.reaches(other, g.board().milestones[i]));
-        let reached = (0..5).filter(|&i| is_reached(i)).fold(0u8, |sum, i| sum | 1 << i);
+        let reached = reached_by_others(g, p);
         if g.milestones_count + 1 == GOALS && reached != 0 { short } else { short & reached }
     }
 
     /// The free milestones, as bits, that the player hasn't reached and that another who still plays may claim in the next turn. That one has reached it, or with one place left any
     /// free one, or could reach one then and claim it with what lies open on the table.
     pub fn in_open_danger(&self, g: &Game, p: P) -> u8 {
-        let milestones = g.board().milestones;
-        let free = |i: &usize| !g.is_claimed(*i as u8);
-        let missing = (0..5).filter(free).filter(|&i| !g.reaches(p, milestones[i])).fold(0u8, |sum, i| sum | 1 << i);
+        let missing = free_milestones(g).filter(|&(_, milestone)| !g.reaches(p, milestone)).fold(0u8, |sum, (i, _)| sum | 1 << i);
         if missing == 0 {
             return 0;
         }
-        let others = || g.others(p).filter(|&other| g.passed >> other & 1 == 0);
-        let reached = (0..5).filter(free).filter(|&i| others().any(|other| g.reaches(other, milestones[i]))).fold(0u8, |sum, i| sum | 1 << i);
+        let reached = reached_by_others(g, p);
         if g.milestones_count + 1 < GOALS {
             return missing & reached;
         }
-        if reached != 0 || others().any(|other| self.can_finish(g, other)) { missing } else { 0 }
+        if reached != 0 || who_may_claim(g, p).any(|other| can_finish(g, other)) { missing } else { 0 }
     }
 
-    /// Whether the player is one step away from a free milestone and can take that step and pay for the claim without a card from the hand.
-    fn can_finish(&self, g: &Game, p: P) -> bool {
-        let (me, facts) = (&g.players[p], Facts::new(g, p));
-        let money = me.stock[MONEY] + if me.heat_is_money { me.stock[HEAT] } else { 0 } - g.milestone_cost(p);
-        if money < 0 {
-            return false;
-        }
-        let pays = |wanted: Project| STANDARD_PROJECTS.iter().any(|&(project, printed)| project == wanted && g.project_cost(p, project, printed) <= money);
-        let greenery = || me.stock[PLANTS] >= me.greenery_cost as i16 || pays(Project::Greenery);
-        (0..5).filter(|&i| !g.is_claimed(i)).map(|i| g.board().milestones[i as usize]).any(|milestone| {
-            self.score(g, What::Milestone(milestone), &facts) == needed(milestone) - 1
-                && match milestone {
-                    Milestone::Mayor => pays(Project::City),
-                    Milestone::Gardener => greenery(),
-                    Milestone::PolarExplorer => greenery() || pays(Project::City),
-                    Milestone::Terraformer => {
-                        g.temperature < MAX_TEMPERATURE && (me.stock[HEAT] >= 8 || pays(Project::Asteroid))
-                            || g.oxygen < MAX_OXYGEN && greenery()
-                            || g.can_add_ocean() && pays(Project::Aquifer)
-                    }
-                    Milestone::Energizer => pays(Project::PowerPlant),
-                    Milestone::Generalist => me.production[ENERGY] <= 0 && pays(Project::PowerPlant),
-                    Milestone::Specialist => me.production[ENERGY] == needed(milestone) - 1 && pays(Project::PowerPlant),
-                    _ => false,
-                }
-        })
-    }
-
-    fn score(&self, g: &Game, what: What, facts: &Facts) -> i16 {
-        let count = |spaces: u64| spaces.count_ones() as i16;
-        let coming = |unit: usize| if self.last { 0 } else { facts.production[unit] };
-        let tags = &facts.tags;
+    fn score(&self, view: &View, what: What, facts: &Facts) -> i16 {
+        let after = After { g: view.g, p: view.p, facts };
         match what {
-            What::Milestone(milestone) => match milestone {
-                Milestone::Terraformer => facts.rating,
-                Milestone::Mayor => count(facts.cities),
-                Milestone::Gardener => count(facts.greeneries),
-                Milestone::Builder => tags[tag::BUILDING] + tags[tag::WILD],
-                Milestone::Planner => facts.hand,
-                Milestone::Diversifier => (tags[..tag::WILD].iter().filter(|&&count| count > 0).count() as i16 + tags[tag::WILD]).min(TAGS_IN_GAME),
-                Milestone::Tactician => facts.demanding,
-                Milestone::PolarExplorer => count(facts.tiles & g.board().bottom),
-                Milestone::Energizer => facts.production[ENERGY],
-                Milestone::RimSettler => tags[tag::JOVIAN] + tags[tag::WILD],
-                Milestone::Generalist => facts.production.iter().filter(|&&production| production > 0).count() as i16,
-                Milestone::Specialist => facts.production.iter().copied().max().unwrap_or(0),
-                Milestone::Ecologist => tags[tag::PLANT] + tags[tag::ANIMAL] + tags[tag::MICROBE] + tags[tag::WILD],
-                Milestone::Tycoon => facts.active + facts.automated,
-                Milestone::Legend => facts.events,
-            },
-            What::Award(award) => match award {
-                Award::Landlord => count(facts.tiles),
-                Award::Scientist => tags[tag::SCIENCE],
-                Award::Banker => facts.production[MONEY],
-                Award::Thermalist => facts.stock[HEAT] + coming(HEAT) + if self.last { 0 } else { facts.stock[ENERGY] },
-                Award::Miner => facts.stock[STEEL] + coming(STEEL) + facts.stock[TITANIUM] + coming(TITANIUM),
-                Award::Cultivator => count(facts.greeneries),
-                Award::Magnate => facts.automated,
-                Award::SpaceBaron => tags[tag::SPACE],
-                Award::Excentric => facts.stored,
-                Award::Contractor => tags[tag::BUILDING],
-                Award::Celebrity => facts.dear,
-                Award::Industrialist => facts.stock[STEEL] + coming(STEEL) + if self.last { facts.stock[ENERGY] } else { facts.production[ENERGY] },
-                Award::DesertSettler => count(facts.tiles & g.board().south),
-                Award::EstateDealer => count(facts.tiles & around(g.board(), g.oceans)),
-                Award::Benefactor => facts.rating,
-            },
+            What::Milestone(milestone) => after.milestone(milestone),
+            What::Award(award) => after.award(award),
         }
     }
 
@@ -298,15 +326,15 @@ impl Goals {
                 return view.notes.known[place].get();
             }
         }
-        let mut goals = self.list.iter().flatten().filter(|goal| goal.looks_at & touched != 0).peekable();
+        let mut goals = self.there().filter(|goal| goal.looks_at & touched != 0).peekable();
         let mut facts = self.facts;
         if goals.peek().is_some() {
             change(&mut facts);
         }
-        debug_assert!(self.list.iter().flatten().all(|goal| goal.looks_at & touched != 0 || self.score(view.g, goal.what, &facts) == goal.before));
+        debug_assert!(self.there().all(|goal| goal.looks_at & touched != 0 || self.score(view, goal.what, &facts) == goal.before));
         let mut value = 0.0;
         for goal in goals {
-            let after = self.score(view.g, goal.what, &facts);
+            let after = self.score(view, goal.what, &facts);
             if after != goal.before {
                 value += goal.worth * Goals::nearer(view, goal, after);
             }
@@ -348,20 +376,20 @@ impl Goals {
             TileKind::City | TileKind::OceanNeighbour => (1, TileKind::City),
             _ => (2, TileKind::Other), // a nuclear zone is neither
         };
-        self.worth_of(view, Some(OF_TILES + slot * 64 + space as usize), touch::TILES, |facts| {
+        self.worth_of(view, Some(OF_TILES + slot * SPACES + space as usize), touch::TILES, |facts| {
             let bit = 1 << space;
             facts.tiles |= bit;
             match kind {
                 TileKind::Greenery => facts.greeneries |= bit,
                 TileKind::City => facts.cities |= bit,
-                _ => {}
+                _ => facts.more_special |= bit,
             }
         })
     }
 
     /// Resources on own cards, more or fewer.
     pub fn stored(&self, view: &View, count: f64) -> f64 {
-        self.worth_of(view, None, touch::STORED, |facts| facts.stored += count as i16)
+        self.worth_of(view, None, touch::STORED, |facts| facts.more_stored += count as i16)
     }
 
     /// Steel, titanium, energy and heat that come or go.

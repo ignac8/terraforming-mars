@@ -365,7 +365,7 @@ export class MoveAnalyzer {
     const known = this.walks.get(key);
     // Another object of the same game may come from a rewind
     const walk = known?.game === game ? known :
-      new SeatWalk(game, color, this.words, (text) => this.think({text: 'plan work=0\n' + text, ms: 0, seed: 0}));
+      new SeatWalk(game, color, this.words, (text) => this.think({program: BotWords.program(game), text: 'plan work=0\n' + text, ms: 0, seed: 0}));
     this.walks.delete(key);
     this.walks.set(key, walk);
     if (this.walks.size > MOST_WALKS) {
@@ -376,9 +376,10 @@ export class MoveAnalyzer {
 
   /** Lets the bot think, and when it prefers another move, measures the two again: the best of many looks better than it is. */
   private async compare(question: AnsweredQuestion): Promise<MoveAnalysis> {
-    const {text, played} = question;
-    const {plan, ms} = this.thinking.at(question.player.game.players.length);
-    const think = (more: string, seed: number) => this.think({text: `${plan} why=1 ${more}\n${text}`, ms: ms * MORE_TIME, seed});
+    const {player: {game}, text, played} = question;
+    const program = BotWords.program(game);
+    const {plan, ms} = this.thinking.at(game.players.length);
+    const think = (more: string, seed: number) => this.think({program, text: `${plan} why=1 ${more}\n${text}`, ms: ms * MORE_TIME, seed});
     const given = (answer: string) => 'given=' + answer.replaceAll(' ', ':');
 
     const first = await think(given(played), 1);

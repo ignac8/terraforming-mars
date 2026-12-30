@@ -5,14 +5,21 @@ use std::sync::Mutex;
 use tm::ahead::pairs::better_order;
 use tm::ahead::{Plan, Seat, Sight, Thought, Together, think, think_together, why};
 use tm::bot::{Bot, Mind};
+use tm::data::BOARDS;
 use tm::data::card::*;
-use tm::def::{Card, ENERGY, MONEY, Milestone};
+use tm::def::{Card, ENERGY, MONEY, Milestone, Parameter, source};
 use tm::jobs::{Answer, Payment, Waiting};
 use tm::rng::Rng;
 use tm::state::*;
 use tm::words::describe_answer;
 
-const HELLAS: Setup = Setup { corporations: 2, players: 2, board: 1, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false };
+const HELLAS: Setup = Setup { board: 1, goals: BOARDS[1].goals, draft: true, ..Setup::USUAL };
+
+fn play(card: Card, money: u16) -> Answer {
+    let mut payment = Payment::default();
+    payment[source::MONEY] = money;
+    Answer::Play(card, payment)
+}
 
 fn mind(finish: f64) -> Mind {
     let mut mind = Mind::of(&HELLAS).clone();
@@ -68,7 +75,7 @@ fn a_claim_is_tried_with_the_card_that_takes_it_away() {
     let is_pair = |thought: &Thought| {
         thought.tried.iter().any(|one| {
             matches!((one.answer, one.then), (Answer::Milestone(goal), Some(Answer::Play(MAGNETIC_FIELD_GENERATORS, _)))
-                if g.board().milestones[goal as usize] == Milestone::Energizer)
+                if g.goals().milestones[goal as usize] == Milestone::Energizer)
         })
     };
     let dear = thought(&mind, &g, p, &Plan { pairs: true, ..PLAN });
@@ -107,7 +114,6 @@ fn what_lowers_prices_goes_first() {
     let bot = Bot::new(&mind, u8::MAX);
     let (mut g, p) = first_turn(&mind, &[POWER_PLANT, EARTH_CATAPULT, INVENTORS_GUILD]);
     g.players[p].stock[MONEY] = 40;
-    let play = |card: Card, money: u16| Answer::Play(card, Payment { money, ..Payment::default() });
     let turned = |answer: Answer, then: Answer| better_order(&bot, p, &[g], &(answer, Some(then)));
     assert_eq!(turned(play(POWER_PLANT, 4), play(EARTH_CATAPULT, 23)), Some(play(EARTH_CATAPULT, 23)));
     assert_eq!(turned(play(EARTH_CATAPULT, 23), play(POWER_PLANT, 2)), None);
@@ -126,7 +132,6 @@ fn a_drawn_card_is_seen_before_the_second_action() {
     let bot = Bot::new(&mind, u8::MAX);
     let (mut g, p) = first_turn(&mind, &[LAGRANGE_OBSERVATORY, POWER_PLANT, EARTH_CATAPULT]);
     g.players[p].stock[MONEY] = 40;
-    let play = |card: Card, money: u16| Answer::Play(card, Payment { money, ..Payment::default() });
     let turned = |card: Card| {
         let first = play(card, g.card_cost(p, card) as u16);
         better_order(&bot, p, &[g], &(first, Some(play(EARTH_CATAPULT, 23)))).is_some()
@@ -179,7 +184,7 @@ fn threads_share_the_work_on_pairs() {
 
 /// The first turn of the sixth generation on Tharsis.
 fn sixth_generation(mind: &Mind) -> Game {
-    let mut game = Game::start(Setup { board: 0, ..HELLAS }, Rng::from_words([0, 1, 2, 3]), &CardSet::EMPTY).unwrap();
+    let mut game = Game::start(Setup { draft: true, ..Setup::USUAL }, Rng::from_words([0, 1, 2, 3]), &CardSet::EMPTY).unwrap();
     let mut bot = Bot::new(mind, u8::MAX);
     while let Some(p) = game.next_player().filter(|&p| game.generation < 6 || game.waiting[p] != Waiting::Menu) {
         let answer = bot.answer(&game, p).unwrap();
@@ -196,8 +201,8 @@ fn the_last_step_for_a_milestone_comes_first() {
     let p = game.next_player().unwrap();
     let other = game.after(p);
     game.milestones_count = 0;
-    game.oxygen = 14; // a greenery brings no rating
-    game.temperature = -20;
+    game.levels[Parameter::Oxygen as usize] = 14; // a greenery brings no rating
+    game.levels[Parameter::Temperature as usize] = -20;
     game.players[p].rating = 34;
     game.players[p].stock = [0, 0, 0, 8, 0, 0];
     game.clear(Zone::Hand, p);
@@ -228,8 +233,8 @@ fn a_last_place_that_another_can_take_openly_is_taken_first() {
     let other = game.after(p);
     game.milestones = [(1, 0), (2, 0), (0, 0)];
     game.milestones_count = 2;
-    game.oxygen = 14; // a greenery brings no rating
-    game.temperature = -20;
+    game.levels[Parameter::Oxygen as usize] = 14; // a greenery brings no rating
+    game.levels[Parameter::Temperature as usize] = -20;
     game.players[p].rating = 33; // the card brings two steps
     game.players[p].stock = [60, 0, 0, 8, 0, 0];
     game.players[other].rating = 34;

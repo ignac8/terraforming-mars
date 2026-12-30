@@ -3,7 +3,7 @@
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
-use tm::data::PROJECTS;
+use tm::data::BOARDS;
 use tm::data::card::MARS_UNIVERSITY;
 use tm::def::*;
 use tm::jobs::{Answer, Ask, Pick, Waiting};
@@ -58,7 +58,7 @@ fn position(rng: &mut Rng, start: &Game, p: P) -> Game {
     g.put(Zone::Table, p, MARS_UNIVERSITY);
     g.players[p].played.add(MARS_UNIVERSITY);
     g.players[p].stock = [200, 20, 20, 20, 20, 20];
-    let mut cards: Vec<Card> = (0..PROJECTS as u8).map(Card).filter(|&card| card != MARS_UNIVERSITY && !g.seats().any(|q| g.has(q, card))).collect();
+    let mut cards: Vec<Card> = Card::projects().filter(|&card| g.setup.has(card) && card != MARS_UNIVERSITY && !g.seats().any(|q| g.has(q, card))).collect();
     rng.shuffle(&mut cards);
     // Science tags let the university ask
     cards.sort_by_cached_key(|&card| g.def(card).tags[tag::SCIENCE] == 0 && rng.below(4) > 0);
@@ -68,7 +68,7 @@ fn position(rng: &mut Rng, start: &Game, p: P) -> Game {
         (0..1 + rng.below(8)).for_each(|_| g.put(Zone::Hand, q, next.next().unwrap()));
     }
     let (deck, discards) = ([0, 0, 0, 1, 2][rng.below(5)], rng.below(3));
-    (g.deck_start, g.deck_end, g.discards_count) = (0, deck as u8, 0);
+    (g.deck_start, g.deck_end, g.discards_count) = (0, deck as u16, 0);
     (0..deck).for_each(|at| g.deck[at] = next.next().unwrap());
     (0..discards).for_each(|_| g.discard(next.next().unwrap()));
     g
@@ -84,16 +84,8 @@ fn turns_with_mars_university_and_an_empty_deck_are_told_again() {
         let mut rng = Rng::from_words([5, 6, 7, 8]);
         let (mut told_again, mut came_back) = (0, 0);
         for number in 0..60 {
-            let setup = Setup {
-                corporations: 2,
-                players: 2 + number % 3,
-                board: number % 3,
-                first: 0,
-                rebalance: 0,
-                tournament: false,
-                draft: false,
-                initial_draft: false,
-            };
+            let board = &BOARDS[number % 3];
+            let setup = Setup { players: 2 + (number % 3) as u8, board: (number % 3) as u8, goals: board.goals, ..Setup::USUAL };
             let mut start = Game::start(setup, Rng::from_words([number as u32, 1, 2, 3]), &CardSet::EMPTY).unwrap();
             while start.phase != Phase::Action || start.generation < 3 || !start.seats().any(|p| start.waiting[p] == Waiting::Menu) {
                 let p = start.next_player().unwrap();
@@ -112,8 +104,8 @@ fn turns_with_mars_university_and_an_empty_deck_are_told_again() {
                         break answer;
                     }
                 };
-                let rules = format!("{} {} 0 0 0 0 2", g.count(), g.setup.board);
-                let mut text = format!("setup {rules} seat {p} bots 1111 banned ");
+                let rules = format!("players={} board={} rebalance=0 tournament=0 draft=0 initialDraft=0 corporations=2", g.count(), board.name);
+                let mut text = format!("setup {rules} seat={p} bots=1111 banned=");
                 let tell = |g: &Game| format!("\nstate {}\nask {} offer {}", g.describe(Some(p)), g.describe_question(p).unwrap(), words(offered(g, p)));
                 text += &tell(&g);
                 loop {

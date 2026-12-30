@@ -7,10 +7,13 @@ use tm::bot::Bot;
 use tm::bot::Mind;
 use tm::bot::view::{Places, Powers, TileKind, View};
 use tm::bot::worth::PARTS;
-use tm::def::{Card, MONEY, PLANTS, Place};
+use tm::data::BOARDS;
+use tm::data::card::LAW_SUIT;
+use tm::def::{Card, MONEY, PLANTS, Parameter, Place, bonus, module};
 use tm::jobs::{Answer, Waiting};
 use tm::recall::{Heard, Recall};
 use tm::rng::Rng;
+use tm::sizes::HAS_EXPANSIONS;
 use tm::state::*;
 use tm::told::waiting_cards;
 use tm::words::describe_answer;
@@ -18,15 +21,14 @@ use tm::words::describe_answer;
 /// Plays games of bots and calls `each` before every answer.
 fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
     for number in 0..count {
+        let modules = if HAS_EXPANSIONS && number % 2 == 1 { module::COLONIES } else { 0 };
         let setup = Setup {
             players: 2 + (number % 4) as u8,
             board: (number % 3) as u8,
-            first: 0,
-            rebalance: 0,
-            tournament: false,
             draft: true,
-            initial_draft: false,
-            corporations: 2,
+            modules,
+            goals: BOARDS[number as usize % 3].goals,
+            ..Setup::USUAL
         };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
@@ -192,12 +194,7 @@ fn thinking_ends_earlier_where_little_depends_on_it() {
 
 #[test]
 fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
-    let mut now = Game::start(
-        Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2 },
-        Rng::from_words([1, 2, 3, 4]),
-        &CardSet::EMPTY,
-    )
-    .unwrap();
+    let mut now = Game::start(Setup::USUAL, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
     let cards: Vec<_> = now.cards(Zone::Drafted, 0).collect();
     for &card in &cards {
         now.take(Zone::Drafted, 0, card);
@@ -219,7 +216,7 @@ fn a_discarded_card_that_comes_back_shows_that_the_deck_was_shuffled() {
 
 #[test]
 fn nobody_remembers_cards_over_a_shuffle_that_left_piles_of_the_same_size() {
-    let setup = Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2 };
+    let setup = Setup::USUAL;
     let now = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
     let hidden: Vec<_> = now.draw_pile().iter().copied().take(3).collect();
     let look = |shuffles| {
@@ -243,7 +240,7 @@ fn a_memory_from_before_purchases_were_remembered_is_still_read() {
 /// In the second generation the first player passes a card on, such as Deimos Down, the second one takes it and then buys the first `count` of the four cards.
 /// Tables as the first player imagines them after that, and the card.
 fn after_a_draft(count: usize) -> (Vec<Game>, Card) {
-    let setup = Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
+    let setup = Setup { draft: true, ..Setup::USUAL };
     let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
     let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
     let (mut memory, mut heard) = (Recall::default(), Heard::default());
@@ -294,10 +291,36 @@ fn a_card_that_may_have_been_bought_is_in_some_imagined_hands() {
     assert!((1..200).contains(&count), "{count}");
 }
 
+/// The other player bought one of two known cards and put it on the robots, or it is Law Suit, which now lies with the first player.
+#[test]
+fn a_card_that_left_the_hand_for_the_table_was_the_bought_one() {
+    if !HAS_EXPANSIONS {
+        return;
+    }
+    let mut start = Game::start(Setup { modules: module::PROMO, ..Setup::USUAL }, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+    start.phase = Phase::Action;
+    let mut pile = start.draw_pile().iter().copied().filter(|&card| card != LAW_SUIT);
+    let (linked, thrown_away) = (pile.next().unwrap(), pile.next().unwrap());
+    let heard = Heard { bought: [Some(0), Some(1), None, None, None], ..Heard::default() };
+    for bought in [linked, LAW_SUIT] {
+        let mut now = start;
+        let mut memory = Recall::parse(&format!("0,0,0,{},0,0||||||||||||0,0,0,0,0|1,0,1,1;{},{}", now.draw_pile().len(), bought.0, thrown_away.0));
+        if bought == linked {
+            now.put(Zone::Hosted, 1, bought);
+        } else {
+            now.put(Zone::Table, 0, bought);
+            now.players[0].played.add(bought);
+        }
+        memory.look(&now, 0, CardSet::EMPTY, CardSet::EMPTY, 0, &heard);
+        let taken = memory.seat(&now, 0, &CardSet::EMPTY).taken;
+        assert!(taken.iter().all(|taken| taken.sure().is_empty()) && taken.iter().any(|taken| taken.never().has(thrown_away)), "{bought:?}: {taken:?}");
+    }
+}
+
 /// The other player bought one of two known cards. After a shuffle they can draw the one that they threw away, also if they play the bought one only then.
 #[test]
 fn a_card_that_was_not_bought_can_come_back_after_a_shuffle() {
-    let setup = Setup { players: 2, board: 0, first: 0, rebalance: 0, tournament: false, draft: false, initial_draft: false, corporations: 2 };
+    let setup = Setup::USUAL;
     let mut now = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
     now.phase = Phase::Action;
     let (bought, thrown_away) = (now.draw_pile()[0], now.draw_pile()[1]);
@@ -383,25 +406,31 @@ fn the_last_greenery_goes_to_the_best_place() {
     assert!(count > 20 && better > 0, "{count} {better}");
 }
 
-/// The south pole of Hellas is a good place while it gives an ocean, and the worst when its M€ are paid for nothing.
+/// The poles of Hellas and Vastitas Borealis are good places while they give a step, and the worst when their M€ are paid for nothing.
 #[test]
-fn nobody_wants_to_pay_for_an_ocean_that_does_not_come() {
-    let hellas = 1;
-    let setup = Setup { players: 2, board: hellas, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
-    let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
-    let (mind, board) = (Mind::of(&game.setup), game.board());
-    let rank = |game: &Game| {
-        let powers = Powers::new(&mind);
-        let view = View::new(game, 0, &mind, &powers);
-        let places = Places::new(&view);
-        let worth = |space: u8| places.worth(space, TileKind::Greenery);
-        let pole = worth(board.costly.trailing_zeros() as u8);
-        bits(board.land & !board.costly).filter(|&space| worth(space) > pole).count() as u32
-    };
-    assert!(rank(&game) < 5);
-    game.oceans = bits(board.ocean).take(9).fold(0, |sum, space| sum | 1 << space);
-    game.tiles |= game.oceans;
-    assert_eq!(rank(&game), board.land.count_ones() - 1);
+fn nobody_wants_to_pay_for_a_step_that_does_not_come() {
+    for number in (0..BOARDS.len()).filter(|&number| BOARDS[number].costly != 0) {
+        let board = &BOARDS[number];
+        let setup = Setup { board: number as u8, draft: true, goals: board.goals, ..Setup::USUAL };
+        let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
+        let mind = Mind::of(&game.setup);
+        let better = |game: &Game| {
+            let powers = Powers::new(&mind);
+            let view = View::new(game, 0, &mind, &powers);
+            let places = Places::new(&view);
+            let worth = |space: u8| places.worth(space, TileKind::Greenery);
+            let pole = worth(board.costly.trailing_zeros() as u8);
+            bits(board.land & !board.costly).filter(|&space| worth(space) > pole).count() as u32
+        };
+        assert!(better(&game) < 5, "{}", board.name);
+        if board.bonus[board.costly.trailing_zeros() as usize][bonus::OCEAN] > 0 {
+            game.oceans = bits(board.ocean).take(9).fold(0, |sum, space| sum | 1 << space);
+            game.tiles |= game.oceans;
+        } else {
+            game.levels[Parameter::Temperature as usize] = board.max[Parameter::Temperature as usize];
+        }
+        assert_eq!(better(&game), board.land.count_ones() - 1, "{}", board.name);
+    }
 }
 
 /// A player who misjudges cards buys more of them and loses, and the same person always has the same opinions.
@@ -410,8 +439,7 @@ fn who_misjudges_cards_buys_more_and_loses() {
     let mut lead = 0;
     let mut played = [0, 0];
     for number in 0..200 {
-        let setup =
-            Setup { players: 2, board: (number % 3) as u8, first: 0, rebalance: 0, tournament: false, draft: true, initial_draft: false, corporations: 2 };
+        let setup = Setup { board: (number % 3) as u8, draft: true, goals: BOARDS[number as usize % 3].goals, ..Setup::USUAL };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
         let mind = Mind::of(&setup);
         let misjudging = mind.misjudging(40.0, number);
@@ -438,7 +466,7 @@ fn a_pick_tells_what_was_learned_about_drafts() {
         let learned = parts[PARTS.iter().position(|&part| part == "draft").unwrap()];
         if game.phase == Phase::Drafting {
             let mind = Mind::of(&game.setup);
-            let numbers = mind.draft[card.0 as usize].map(|number| mind.weights.draft * number);
+            let numbers = mind.draft[card.place()].map(|number| mind.weights.draft * number);
             let [least, most] = [f64::min, f64::max].map(|of| numbers.into_iter().reduce(of).unwrap());
             assert!(learned > least - 1e-9 && learned < most + 1e-9, "{card:?} {learned}");
             picks += (learned != 0.0) as usize;
@@ -547,7 +575,7 @@ fn imagined_tables_have_no_more_discarded_cards_than_the_game() {
         let known = sight.open.discard_pile().len();
         assert_eq!(sight.imagine(&mut Rng::Mulberry(1)).discard_pile().len(), g.discard_pile().len());
         // As the site tells it: some of the hidden cards lie nowhere, because they were played
-        sight.discards = known as u8;
+        sight.discards = known as u16;
         assert_eq!(sight.imagine(&mut Rng::Mulberry(1)).discard_pile().len(), known);
         looked += (g.discard_pile().len() > known) as usize;
     };

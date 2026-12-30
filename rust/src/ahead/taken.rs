@@ -4,7 +4,6 @@
 //! were bought is seen too, and which of them are played. So it is known how many of each draft are left in the hand, and between which cards.
 
 use super::seat::minus;
-use crate::data::PROJECTS;
 use crate::def::*;
 use crate::state::*;
 use crate::words::{ids, join, numbers};
@@ -36,7 +35,7 @@ impl Taken {
     pub fn parse(text: &str) -> Option<Taken> {
         let (counts, known) = text.split_once(';')?;
         let &[by, unknown, held, is_whole] = &numbers::<u8>(counts)[..] else { return None };
-        let cards: CardSet = numbers::<u8>(known).into_iter().filter(|&id| (id as usize) < PROJECTS).map(Card).collect();
+        let cards: CardSet = numbers::<u16>(known).into_iter().map(Card).filter(|card| card.is_project()).collect();
         let fits = (by as usize) < PLAYERS && cards.len() + unknown as usize <= MOST;
         fits.then(|| Taken { by: by as P, cards, unknown, held: (held as usize <= MOST).then_some(held), is_whole: is_whole == 1 })
     }

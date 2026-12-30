@@ -16,9 +16,8 @@ use crate::state::*;
 
 /// Half generations that prices are kept for. A game never has this many left: `Mind` checks the number for its length.
 pub const TIMES: usize = 40;
-/// All cards of one player: every project card and a corporation.
-const MOST_CARDS: usize = crate::data::PROJECTS + 1;
-const CARD_NUMBERS: usize = crate::data::ROWS[0].len();
+/// All cards of one player: every project card and prelude, and a corporation.
+const MOST_CARDS: usize = HELD + 1;
 
 /// Cards in order.
 #[derive(Clone)]
@@ -49,17 +48,17 @@ impl List {
 /// Worths of cards at some time, found by the card.
 pub struct Kept {
     /// The place of the last entry of each card, from 1, or 0.
-    last: [Cell<u16>; CARD_NUMBERS],
+    last: [Cell<u16>; NUMBERS],
     entries: RefCell<Vec<(u8, u16, f64)>>,
 }
 
 impl Kept {
     fn new() -> Kept {
-        Kept { last: [const { Cell::new(0) }; CARD_NUMBERS], entries: RefCell::default() }
+        Kept { last: [const { Cell::new(0) }; NUMBERS], entries: RefCell::default() }
     }
 
     fn clear(&mut self) {
-        self.last = [const { Cell::new(0) }; CARD_NUMBERS];
+        self.last = [const { Cell::new(0) }; NUMBERS];
         self.entries.get_mut().clear();
     }
 
@@ -92,13 +91,14 @@ struct Table {
     seat: P,
     over: bool,
     generation: u8,
-    steps: (i8, u8),
+    levels: [i8; Parameter::COUNT],
     goals: ([(u8, u8); 3], u8, [(u8, u8); 3], u8),
-    spaces: [u64; 4],
-    owned: [u64; PLAYERS],
+    spaces: [Spaces; 4],
+    owned: [Spaces; PLAYERS],
     tile: [u8; SPACES],
     tile_card: [Card; SPACES],
-    on_card: [u8; CARDS],
+    off_mars: [Option<u8>; OFF_MARS_CITIES],
+    on_card: [u8; HELD],
     players: [Player; PLAYERS],
     /// The order in which cards were played, made one number.
     order: u64,
@@ -109,10 +109,11 @@ struct Table {
 impl Table {
     fn new(g: &Game, p: P) -> Table {
         let mut players = g.players;
+        let counts_money = ALL_MAPS && g.goals().awards.contains(&Award::Collector);
         for (seat, player) in players.iter_mut().enumerate() {
             player.to_draft = false;
             if seat != p {
-                player.stock[MONEY] = 0;
+                player.stock[MONEY] = (counts_money && player.stock[MONEY] > 0) as i16;
             }
         }
         let mut order = 0u64;
@@ -126,12 +127,13 @@ impl Table {
             seat: p,
             over: g.phase == Phase::End || g.phase == Phase::Production,
             generation: g.generation,
-            steps: (g.temperature, g.oxygen),
+            levels: g.levels,
             goals: (g.milestones, g.milestones_count, g.awards, g.awards_count),
             spaces: [g.tiles, g.oceans, g.cities, g.greeneries],
             owned: g.owned,
             tile: g.tile,
             tile_card: g.tile_card,
+            off_mars: g.off_mars,
             on_card: g.on_card,
             players,
             order,

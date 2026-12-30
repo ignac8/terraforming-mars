@@ -17,7 +17,7 @@ fn claims(bot: &Bot, g: &Game, p: P, is_near: impl Fn(i16) -> bool) -> Vec<(Answ
     let mut found = Vec::new();
     let (milestone, award) = (g.milestone_cost(p), g.award_cost(p));
     if is_near(milestone) {
-        found.extend((0..5).map(|i| (Answer::Milestone(i), milestone)));
+        found.extend((0..g.goals().milestones.len() as u8).map(|i| (Answer::Milestone(i), milestone)));
     }
     if is_near(award) {
         let mut rich = *g;

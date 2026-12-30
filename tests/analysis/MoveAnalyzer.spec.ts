@@ -4,7 +4,7 @@ import {Busy, SeatWalk} from '@/server/analysis/SeatWalk';
 import {WholeGame} from '@/server/analysis/WholeGame';
 import {botRunner} from '@/server/bot/BotRunner';
 import {BotTurn} from '@/server/bot/BotTurn';
-import {BotWords} from '@/server/bot/BotWords';
+import {BotWords, Program} from '@/server/bot/BotWords';
 import cards from '@/server/bot/cards.json';
 import {Question, RustBot} from '@/server/bot/RustBot';
 import {Thinking} from '@/server/bot/Thinking';
@@ -23,10 +23,11 @@ import {MoveGrader} from '@/common/bot/MoveGrader';
 import {MoveAnalysis, MoveAnalysisReply} from '@/common/bot/MoveAnalysis';
 import {BoardName} from '@/common/boards/BoardName';
 import {CardName} from '@/common/cards/CardName';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {Phase} from '@/common/Phase';
 import {GameId, ParticipantId, SpaceId} from '@/common/Types';
 import {FakeClock} from '../common/FakeClock';
-import {testGame} from '../TestGame';
+import {testGame, TestGameOptions} from '../TestGame';
 import {restoreTestDatabase, restoreTestGameLoader, setTestDatabase, setTestGameLoader} from '../testing/setup';
 import {SnapshotDatabase} from '../testing/SnapshotDatabase';
 
@@ -36,6 +37,8 @@ type Asked = {player: IPlayer, saveId: number, title: string, text: string, answ
 /** Tells what the test wants about the move that was played and about passing. Quick answers come from the Rust bot. */
 class FakeBot {
   public readonly thoughts: Array<Question> = [];
+  /** Those that were asked anything. */
+  public readonly programs = new Set<Program>();
   /** Takes the place of the next thought. */
   public next: (() => Promise<string>) | undefined;
   public onStop = () => {};
@@ -48,6 +51,7 @@ class FakeBot {
     private readonly again: {first: 'played' | 'pass', ahead: number, error: number, games?: number, inFull?: number}) {}
 
   public answer(question: Question): Promise<string> {
+    this.programs.add(question.program);
     if (question.text.startsWith('plan work=0')) {
       return this.quick.answer(question);
     }
@@ -74,7 +78,7 @@ class FakeBot {
 describe('MoveAnalyzer', () => {
   const quick = new RustBot(1);
   const words = new BotWords(cards, {picksOfBots: false});
-  const asked: Array<Asked> = [];
+  let asked: ReadonlyArray<Asked>;
   let played: ReadonlyArray<SerializedGame | undefined>;
   let db: SnapshotDatabase;
   let game: IGame;
@@ -90,20 +94,21 @@ describe('MoveAnalyzer', () => {
     clearReplayCache();
   }
 
-  // Plays the first generations of a game with quick answers for the people at the table
-  before(async () => {
-    console.log = () => {};
+  /** Plays the first generations of a game with quick answers for the people at the table. Its saves are in `db` then. */
+  async function play(generations: number, options: Partial<TestGameOptions> = {}): Promise<{asked: Array<Asked>, played: ReadonlyArray<SerializedGame | undefined>}> {
     useDatabase();
+    const asked: Array<Asked> = [];
     const [live, ...people] = testGame(2, {
-      skipInitialCardSelection: false, draftVariant: true, initialDraftVariant: true, boardName: BoardName.HELLAS, expansions: {tournament: true},
+      skipInitialCardSelection: false, draftVariant: true, initialDraftVariant: true, boardName: BoardName.HELLAS, expansions: {tournament: true}, ...options,
     });
+    const program = BotWords.program(live);
     // Its action shows a card that is discarded
     const {drawPile} = live.projectDeck;
     people[0].playedCards.push(...drawPile.splice(drawPile.findIndex((card) => card.name === CardName.SEARCH_FOR_LIFE), 1));
     await live.save();
     await GameLoader.getInstance().add(live);
     const turns = new Map(people.map((person) => [person.id, new BotTurn(words, person)]));
-    while (live.generation < 5) {
+    while (live.generation <= generations) {
       // Who picks a card in a draft can still change it while others are asked
       const player = people.find((person) => person.getWaitingFor() !== undefined);
       people.push(...people.splice(0, player === undefined ? 0 : people.indexOf(player) + 1));
@@ -113,7 +118,7 @@ describe('MoveAnalyzer', () => {
         throw new Error('nobody is asked');
       }
       const text = turn.ask(input);
-      const [quickAnswer, memory] = (await quick.answer({text: 'plan work=0\n' + text, ms: 0, seed: 0})).split('\n');
+      const [quickAnswer, memory] = (await quick.answer({program, text: 'plan work=0\n' + text, ms: 0, seed: 0})).split('\n');
       const canSearch = input instanceof OrOptions && input.options.some((option) =>
         option instanceof SelectCard && option.title === 'Perform an action from a played card' && option.cards.some(({name}) => name === CardName.SEARCH_FOR_LIFE));
       const answer = canSearch ? `action ${cards.indexOf(CardName.SEARCH_FOR_LIFE)}` : quickAnswer;
@@ -124,15 +129,20 @@ describe('MoveAnalyzer', () => {
     }
     live.phase = Phase.END;
     await live.save();
-    played = db.games.get(live.id) ?? [];
+    const played = db.games.get(live.id) ?? [];
     // Nobody keeps what people remember
     played.forEach((save) => save?.players.forEach((player) => delete player.botMemory));
+    return {asked, played};
+  }
+
+  before(async () => {
+    console.log = () => {};
+    ({asked, played} = await play(4));
     action = asked.filter(({title, answer, saveId}) =>
       title === 'Take your first action' && answer !== 'pass' && asked.filter((one) => one.saveId === saveId).length === 1)[5];
   }).timeout(20_000);
 
-  beforeEach(() => {
-    console.log = () => {};
+  function useGame(played: ReadonlyArray<SerializedGame | undefined>) {
     useDatabase();
     const saves = [...played];
     const newest = saves[saves.length - 1];
@@ -141,6 +151,11 @@ describe('MoveAnalyzer', () => {
     }
     db.games.set(newest.id, saves);
     game = Game.deserialize(structuredClone(newest));
+  }
+
+  beforeEach(() => {
+    console.log = () => {};
+    useGame(played);
   });
 
   afterEach(() => {
@@ -180,7 +195,7 @@ describe('MoveAnalyzer', () => {
   it('asks the bot the same as a bot in that seat would have been asked, with all that it remembers', async () => {
     expect(asked.some(({text}) => text.includes('\nmemory ') && text.includes('\nopened '))).is.true;
     for (const {color, id} of game.players) {
-      const walk = new SeatWalk(game, color, words, (text) => quick.answer({text: 'plan work=0\n' + text, ms: 0, seed: 0}));
+      const walk = new SeatWalk(game, color, words, (text) => quick.answer({program: '', text: 'plan work=0\n' + text, ms: 0, seed: 0}));
       const found: Array<[string, string]> = [];
       const own = asked.filter(({player}) => player.id === id);
       for (const saveId of new Set(own.map((one) => one.saveId))) {
@@ -238,6 +253,19 @@ describe('MoveAnalyzer', () => {
       expect(thought.moves[played].kind).not.eq('pass');
     });
   }
+
+  it('asks the larger program about a game that the smaller one does not know', async () => {
+    const other = await play(1, {
+      randomMA: RandomMAOptionType.MANUAL,
+      customMA: {milestones: ['Briber', 'Mayor', 'Gardener', 'Builder', 'Planner'], awards: ['Landlord', 'Scientist', 'Banker', 'Thermalist', 'Miner']},
+    });
+    useGame(other.played);
+    const bot = new FakeBot(quick, ...PASS_IS_BETTER);
+    const last = other.asked.findLast(({title, answer}) => title === 'Take your first action' && answer !== 'pass');
+    expect((await analyse(newAnalyzer(bot), last)).status).eq('done');
+    expect(bot.thoughts).has.length(2);
+    expect(Array.from(bot.programs)).deep.eq(['big\n']);
+  }).timeout(20_000);
 
   for (const run of [
     {what: 'stays', inFull: 0.05, expected: ['better', 'mistake', 3]},

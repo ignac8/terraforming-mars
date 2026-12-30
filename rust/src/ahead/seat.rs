@@ -1,7 +1,7 @@
 //! What a player remembers of the cards.
 
 use super::Taken;
-use crate::data::{PRINTED_CORPORATIONS, PROJECTS};
+use crate::data::card::{BOARD_OF_DIRECTORS, LAW_SUIT};
 use crate::def::*;
 use crate::jobs::*;
 use crate::state::*;
@@ -63,7 +63,7 @@ pub(super) fn owners(g: &Game) -> [Option<P>; QUESTIONS] {
 
 pub(crate) fn drawn_in(reaction: &mut Reaction) -> Option<&mut Drawn> {
     match reaction {
-        Reaction::Choose(drawn, _) | Reaction::Research(drawn) => Some(drawn),
+        Reaction::Choose(drawn, _) | Reaction::Research(drawn) | Reaction::Prelude(drawn, false) | Reaction::Merge(drawn) => Some(drawn),
         Reaction::Pay(Then::Keep(drawn, _)) => Some(drawn),
         _ => None,
     }
@@ -77,28 +77,44 @@ pub(super) fn drawn_for(act: &mut Act) -> Option<&mut Drawn> {
     }
 }
 
-/// All cards that somebody has to choose from, with that player.
+/// The prelude that Board of Directors has drawn and that isn't bought yet.
+fn drawn_by_directors(step: &Step) -> Option<Card> {
+    (step.card == BOARD_OF_DIRECTORS).then_some(Card(step.data))
+}
+
+/// All cards that somebody has to choose from or to pay for, with that player.
 pub(crate) fn drawn_cards(g: &Game) -> Vec<(P, Card)> {
     let mut found = Vec::new();
     let owners = owners(g);
-    for place in bits(g.questions_taken as u64) {
+    for place in bits(g.questions_taken) {
         let mut question = g.questions[place as usize];
         if let (Some(owner), Some(drawn)) = (owners[place as usize], drawn_in(&mut question.reaction)) {
             found.extend(drawn.iter().map(|card| (owner, card)));
+        }
+        if let (Some(owner), Reaction::Go(step) | Reaction::Pay(Then::Go(step))) = (owners[place as usize], question.reaction) {
+            found.extend(drawn_by_directors(&step).map(|card| (owner, card)));
+        }
+        // Until the player has chosen whom to sue, the card is nowhere else
+        if let (Some(owner), Reaction::Go(Step { card: LAW_SUIT, .. })) = (owners[place as usize], question.reaction) {
+            found.push((owner, LAW_SUIT));
         }
     }
     for job in &g.jobs[..g.jobs_count as usize] {
         if let Some(drawn) = drawn_for(&mut job.act.clone()) {
             found.extend(drawn.iter().map(|card| (job.player as P, card)));
         }
+        if let Act::Pay { then: Then::Go(step), .. } = job.act {
+            found.extend(drawn_by_directors(&step).map(|card| (job.player as P, card)));
+        }
     }
+    found.extend(g.seats().flat_map(|p| g.cards(Zone::Drawn, p).map(move |card| (p, card))));
     found
 }
 
 impl Seat {
     /// The seat at the start of a game. `banned` are the cards and corporations that these games don't have.
     pub fn new(g: &Game, p: P, banned: &CardSet) -> Seat {
-        let corporations = (PROJECTS..PROJECTS + PRINTED_CORPORATIONS).map(|i| Card(i as u8)).filter(|&card| !banned.has(card)).collect();
+        let corporations = g.setup.printed_corporations().filter(|&card| !banned.has(card)).collect();
         let mut seat = Seat {
             p,
             corporations,

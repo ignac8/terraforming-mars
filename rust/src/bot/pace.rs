@@ -3,6 +3,7 @@
 use super::learned::{COLLECTED, IN_DECK, KEEPS_COMING, USUAL};
 use super::view::View;
 use crate::def::*;
+use crate::sizes::HAS_EXPANSIONS;
 
 /// What is counted: tags by their number, events and cities by their tag, and these other things.
 pub type Play = usize;
@@ -13,7 +14,13 @@ pub const SPACE_EVENT: Play = 13;
 pub const DEAR: Play = 14;
 pub const PROJECT: Play = 15;
 pub const GREENERY: Play = 16;
-pub const PLAYS: usize = 17;
+pub const VENUS: Play = 17;
+pub const PLAYS: usize = 18;
+
+/// The plays of cards with this tag.
+pub fn play_of(tag: usize) -> Play {
+    if tag == tag::VENUS { VENUS } else { tag }
+}
 
 /// Usual plays in a generation with `left` more to come.
 fn usual(what: Play, left: f64) -> f64 {
@@ -29,19 +36,20 @@ impl View<'_> {
     fn leaning(&self, what: Play) -> f64 {
         self.notes.leaning[what].get().unwrap_or_else(|| {
             let mut lean = 1.0;
-            if what < tag::EVENT {
+            let tag = if what == VENUS { tag::VENUS } else { what };
+            if what < tag::EVENT || HAS_EXPANSIONS && what == VENUS {
                 let mut had = 0.5;
                 let mut past = 11.0;
                 while past > self.remaining {
                     had += usual(what, past);
                     past -= 1.0;
                 }
-                let times = (self.me().tags[what] as f64 / had).min(4.0);
+                let times = (self.me().tags[tag] as f64 / had).min(4.0);
                 lean = 0.7 + 0.3 * times.max(1.0);
                 if self.w.lean_tag > 0.0 {
-                    let low = self.me().tags[what] as f64 / had;
+                    let low = self.me().tags[tag] as f64 / had;
                     let more = times.max(1.0) - 1.0 - self.w.lean_low * (1.0 - low).max(0.0);
-                    lean += self.w.lean_tag * (1.0 + KEEPS_COMING[what] * more - lean);
+                    lean += self.w.lean_tag * (1.0 + KEEPS_COMING[tag] * more - lean);
                 }
             }
             self.notes.leaning[what].set(Some(lean));
@@ -60,6 +68,7 @@ impl View<'_> {
                 EVENT => def.kind == Kind::Event,
                 SPACE_EVENT => def.kind == Kind::Event && def.has(tag::SPACE),
                 DEAR => def.cost >= 20,
+                VENUS => HAS_EXPANSIONS && def.kind != Kind::Event && def.has(tag::VENUS),
                 _ => def.kind != Kind::Event && def.has(what),
             };
             let found = self.hand().iter().filter(|&&card| is_of_kind(self.g.def(card))).count() as f64;

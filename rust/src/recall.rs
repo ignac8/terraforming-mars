@@ -5,7 +5,7 @@
 
 use crate::ahead::seat::{is_draft, minus, plus};
 use crate::ahead::{Seat, Taken};
-use crate::data::PROJECTS;
+use crate::data::card::LAW_SUIT;
 use crate::def::*;
 use crate::state::*;
 use crate::words::{ids, join, numbers};
@@ -17,10 +17,10 @@ pub struct Recall {
     /// Of the draft then, both 0 outside of one.
     iteration: u8,
     round: u8,
-    deck: u8,
-    discards: u8,
+    deck: u16,
+    discards: u16,
     /// How often the discard pile had become the deck.
-    shuffles: u8,
+    shuffles: u16,
     /// Cards that the player held or could keep then, without the pack.
     own: CardSet,
     // As in `Seat`
@@ -45,19 +45,29 @@ pub struct Heard {
     pub thrown: [u8; PLAYERS],
 }
 
+/// Cards that left the hand of a player for the table. Robots host some, and Law Suit lies with the one who was sued.
+fn laid_down(g: &Game, p: P) -> CardSet {
+    let cards = g.players[p].played;
+    if !g.has_promo() {
+        return cards;
+    }
+    let law_suit = g.seats().any(|seat| g.has(seat, LAW_SUIT)).then_some(LAW_SUIT);
+    plus(cards, g.cards(Zone::Hosted, p).chain(law_suit).collect())
+}
+
 impl Recall {
     /// Reads the words of `describe`. Anything else is an empty memory: that only makes a player a little weaker.
     pub fn parse(text: &str) -> Recall {
-        let cards = |text: &str| numbers::<u8>(text).into_iter().filter(|&id| (id as usize) < PROJECTS).map(Card).collect::<CardSet>();
+        let cards = |text: &str| numbers::<u16>(text).into_iter().map(Card).filter(|card| card.is_project()).collect::<CardSet>();
         let parts: Vec<&str> = text.split('|').collect();
         let &[times, own, discarded, passed, fresh, ref others @ ..] = &parts[..] else { return Recall::default() };
         // Those of older saves don't count the shuffles
-        let &[generation, iteration, round, deck, discards, ref shuffles @ ..] = &numbers::<u8>(times)[..] else { return Recall::default() };
+        let &[generation, iteration, round, deck, discards, ref shuffles @ ..] = &numbers::<u16>(times)[..] else { return Recall::default() };
         let thrown: Vec<u8> = others.get(PLAYERS + 1).map_or(Vec::new(), |thrown| numbers(thrown));
         Recall {
-            generation,
-            iteration,
-            round,
+            generation: generation as u8,
+            iteration: iteration as u8,
+            round: round as u8,
             deck,
             discards,
             shuffles: shuffles.first().copied().unwrap_or(0),
@@ -73,7 +83,7 @@ impl Recall {
     }
 
     pub fn describe(&self) -> String {
-        let times = join([self.generation, self.iteration, self.round, self.deck, self.discards, self.shuffles], ",");
+        let times = join([self.generation as u16, self.iteration as u16, self.round as u16, self.deck, self.discards, self.shuffles], ",");
         let sets = [self.own, self.discarded, self.passed, self.fresh].into_iter().chain(self.packs).chain([self.picks]);
         let thrown = join(self.thrown, ",");
         std::iter::once(times)
@@ -86,12 +96,13 @@ impl Recall {
 
     /// Looks at the table when `p` is asked something. `waiting`: cards to choose or to pay for. `opened`: cards that the player has drawn
     /// since the last question and that went to the discard pile. `shuffles`: how often the discard pile has become the deck in this game.
-    pub fn look(&mut self, g: &Game, p: P, waiting: CardSet, opened: CardSet, shuffles: u8, heard: &Heard) {
-        let cards = |zone: Zone| g.cards(zone, p).collect::<CardSet>();
+    pub fn look(&mut self, g: &Game, p: P, waiting: CardSet, opened: CardSet, shuffles: u16, heard: &Heard) {
+        // Nobody remembers preludes: they are played before anything else
+        let cards = |zone: Zone| g.cards(zone, p).filter(|card| card.is_project()).collect::<CardSet>();
         let (drafted, pack) = (cards(Zone::Drafted), cards(Zone::Pack));
-        let own = plus(plus(cards(Zone::Hand), drafted), waiting);
-        let played = g.seats().fold(CardSet::EMPTY, |all, seat| plus(all, g.players[seat].played));
-        let (deck, discards) = (g.draw_pile().len() as u8, g.discard_pile().len() as u8);
+        let own = plus(plus(cards(Zone::Hand), drafted), waiting.iter().filter(|card| card.is_project()).collect());
+        let played = g.seats().fold(g.hosted(), |all, seat| plus(all, g.players[seat].played));
+        let (deck, discards) = (g.draw_pile().len() as u16, g.discard_pile().len() as u16);
 
         let table = plus(plus(own, pack), played);
         let gone = minus(plus(self.own, opened), table);
@@ -145,7 +156,7 @@ impl Recall {
             if heard.thrown[taken.by] > self.thrown[taken.by] {
                 taken.lost();
             }
-            taken.saw(open, g.players[taken.by].played);
+            taken.saw(open, laid_down(g, taken.by));
         }
         // After a shuffle everybody can draw the cards that were thrown away, also who threw them away. Without word of a purchase nothing is known
         let is_choosing = g.phase == Phase::Research;

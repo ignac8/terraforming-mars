@@ -1,5 +1,5 @@
 [workspace]
-members = ["wasm"]
+members = ["wasm", "big"]
 
 [package]
 name = "tm"
@@ -7,6 +7,10 @@ version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0"
 publish = false
+
+[features]
+# A program of its own for games that need more room, up to 93 spaces and not only 63, since all others would take more time with it. See `big`
+big = []
 
 [lints.rust]
 unsafe_code = "forbid"

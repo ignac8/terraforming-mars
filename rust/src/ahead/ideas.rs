@@ -95,9 +95,9 @@ pub fn ideas(bot: &Bot, g: &Game, p: P, most: usize) -> Result<Vec<Answer>, NoAn
                     let mut rest = *g;
                     let mut last = space;
                     for _ in 1..most {
-                        let spaces = &mut rest.questions[place as usize].spaces;
-                        *spaces &= !(1 << last);
-                        if *spaces == 0 {
+                        let left = &mut rest.questions[place as usize];
+                        left.leave_out(last);
+                        if left.places().next().is_none() {
                             break;
                         }
                         let Answer::Space(space) = bot.for_a_copy().answer(&rest, p)? else { break };
@@ -125,7 +125,7 @@ pub fn ideas(bot: &Bot, g: &Game, p: P, most: usize) -> Result<Vec<Answer>, NoAn
                         neighbours(&cards, &question.cards, least, most).into_iter().for_each(|cards| add(Answer::Cards(cards)));
                     }
                 }
-                (Ask::Player, _) => bits(question.players as u64).for_each(|player| add(Answer::Player(player))),
+                (Ask::Player, _) => bits(question.players).for_each(|player| add(Answer::Player(player))),
                 (Ask::Amount, _) => {
                     let (least, most) = (question.least as u16, question.most);
                     [most, least, least.midpoint(most)].into_iter().for_each(|amount| add(Answer::Amount(amount)));

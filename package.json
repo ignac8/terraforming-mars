@@ -83,7 +83,7 @@
     "make:cards": "npx tsx src/server/tools/export_card_rendering.ts",
     "watch:cards": "npx tsx scripts/watchcards.ts src/server/cards",
     "bot:build": "bash rust/build.sh",
-    "bot:cards": "npx tsx rust/ts/cards.ts",
+    "bot:cards": "npx tsx rust/ts/cards.ts && npx tsx rust/ts/cards.ts --played",
     "bot:check": "node rust/ts/check.mjs",
     "bot:prove": "npx tsx rust/ts/record.ts",
     "dev": "bash scripts/dev.sh",

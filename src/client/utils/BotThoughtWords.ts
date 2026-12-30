@@ -250,9 +250,13 @@ export class BotThoughtWords {
     case 'award': return say('Fund the award ${0}', [named]);
     case 'greenery': return say('Plants into a greenery on space ${0}', [where]);
     case 'heat': return translateText('Heat into temperature');
+    case 'policy': return translateText('Use the policy of the ruling party');
     case 'action': return say('Use the action of ${0}', [cards]);
     case 'play': return say('Play ${0} for ${1}', [cards, paid]);
+    case 'delegate': return say('Send a delegate to ${0}', [named]);
     case 'project': return say('Standard project ${0} for ${1}', [cards, paid]);
+    case 'trade': return say('Trade with ${0}', [named]);
+    case 'colony': return say('Colony tile: ${0}', [named]);
     case 'sell': return say('Sell patents: ${0}', [cards]);
     case 'pass': return translateText('Pass for this generation');
     case 'end': return translateText('End Turn');

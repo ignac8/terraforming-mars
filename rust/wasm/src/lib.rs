@@ -1,11 +1,9 @@
 //! The bot as WebAssembly: `site::answer` with texts in memory. The only code here that needs `unsafe`, because the other side is JavaScript.
 //!
 //! The other side writes a text to the place that `room` gives and calls `answer`. The answer or the error is then at `text`, with `length` bytes.
-//! After a panic the reason is there too, and this instance can't be used any more.
+//! There are two programs in it, see `BIG`. After a panic the reason is there too, and this instance can't be used any more.
 
 use std::cell::RefCell;
-
-use tm::ahead::Together;
 
 thread_local! {
     static TEXT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -24,6 +22,9 @@ unsafe extern "C" {
 fn put(text: String) {
     TEXT.with(|place| *place.borrow_mut() = text.into_bytes());
 }
+
+/// The first line of a text for the program with room for larger games. The answers of both are the same where a game fits into both.
+const BIG: &str = "big\n";
 
 /// Where to write a text of `len` bytes.
 #[unsafe(no_mangle)]
@@ -61,12 +62,25 @@ fn reply(f: impl FnOnce(&str) -> Result<String, String>) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn answer(seed: u32, number: u32, count: usize) -> i32 {
     // The other side only touches these sums
-    let mut together = Together { number, count, add_up: &mut |sums| unsafe { add_up(sums.as_mut_ptr(), sums.len()) }, clock: Some(&|| clock()) };
-    reply(|question| tm::site::answer(question, seed, &mut || time_left(), &mut together))
+    let mut add_up = |sums: &mut [f64]| unsafe { add_up(sums.as_mut_ptr(), sums.len()) };
+    let time_left = &mut || time_left();
+    reply(|question| match question.strip_prefix(BIG) {
+        Some(question) => {
+            let mut together = tm_big::ahead::Together { number, count, add_up: &mut add_up, clock: Some(&|| clock()) };
+            tm_big::site::answer(question, seed, time_left, &mut together)
+        }
+        None => {
+            let mut together = tm::ahead::Together { number, count, add_up: &mut add_up, clock: Some(&|| clock()) };
+            tm::site::answer(question, seed, time_left, &mut together)
+        }
+    })
 }
 
 /// Follows a recording of games, for the test that the rules here are still those of the game.
 #[unsafe(no_mangle)]
 pub extern "C" fn follow() -> i32 {
-    reply(tm::replay::follow)
+    reply(|recording| match recording.strip_prefix(BIG) {
+        Some(recording) => tm_big::replay::follow(recording),
+        None => tm::replay::follow(recording),
+    })
 }
