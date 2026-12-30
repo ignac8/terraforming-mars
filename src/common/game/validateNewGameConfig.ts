@@ -133,7 +133,9 @@ export type BotSetup =
   {customCorporationsList: ReadonlyArray<CardName>, players: ReadonlyArray<Pick<NewPlayerModel, 'bot' | 'beginner'>>};
 
 const MOST_PLAYERS_WITH_BOTS = 5;
-const BOT_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+const BOT_BOARDS: ReadonlyArray<BoardName> = [
+  BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA,
+];
 const BOT_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
 /** Those that are dealt in the games of bots without tournament rules. */
 const BOT_CORPORATIONS: ReadonlyArray<CardName> = [
@@ -163,7 +165,7 @@ export function whyBotsCannotPlay(setup: BotSetup): string | Message {
     return seats;
   }
   if (setup.boards.some((board) => !BOT_BOARDS.includes(board))) {
-    return 'Computer players can only play on Tharsis, Hellas and Elysium.';
+    return 'Computer players can only play on Tharsis, Hellas, Elysium, Utopia Planitia, Vastitas Borealis and Terra Cimmeria.';
   }
   if (setup.expansions?.tournament) {
     return '';

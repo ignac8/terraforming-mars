@@ -3,6 +3,8 @@
  {"numbers": [81, 90, 134, 163, 166, 266, 390, 395, 442, 455, 472, 519, 552, 555], "build": [81, 390, 552], "bots": 0.2, "only": "coded", "edge": true},
  {"numbers": [139, 324, 658], "bots": 0.5, "both": true},
  {"numbers": [1000, 1002, 1007, 1011, 1033, 1093], "bots": 0.4, "boards": "all", "goals": true},
+ {"numbers": [7221, 7263, 7285, 7288], "bots": 0.6, "boards": "Utopia Planitia,Vastitas Borealis,Terra Cimmeria"},
+ {"numbers": [7330, 7346, 7355, 7368, 7386, 7387, 7388, 7397], "build": [7346, 7387, 7388], "bots": 0.4, "only": "coded", "boards": "Utopia Planitia,Vastitas Borealis,Terra Cimmeria"},
  {"numbers": [5028, 5002, 5046, 5047], "bots": 0.4, "boards": "Amazonis Planitia", "only": "Mining Rights,Mining Area,Water Splitting Plant,Asteroid"},
  {"numbers": [6022, 6025, 6029, 6046], "bots": 0.2, "boards": "Amazonis Planitia", "only": "Mining Rights,Mining Area", "edge": true},
  {"numbers": [20015, 20017, 20021, 20025, 20031, 20034, 20050, 20075, 20076, 20119, 20120, 20121, 20137], "bots": 0.3, "only": "coded", "preludes": 0.5},

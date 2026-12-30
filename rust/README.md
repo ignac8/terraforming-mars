@@ -120,8 +120,9 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 - A new milestone or award needs a name in `src/def.rs` and lines in `src/aims.rs` and `src/bot/touch.rs`, where the compiler asks for them.
 - `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals.
 
-What the bot thinks a goal is worth was learned with the maps Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned
-about them yet.
+Bots play on all of these maps but Amazonis Planitia, with the goals of the map. What the bot thinks a goal is worth was learned with the maps
+Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned about them yet. How often a bot really wins where it
+tells a chance was measured on these three maps only, so replays of the others show no chance: `src/client/utils/HonestChance.ts`.
 
 ## Colonies
 

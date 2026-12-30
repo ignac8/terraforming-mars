@@ -87,7 +87,7 @@ const VENUS_GAMES = {
 };
 
 /** The bot with the number `BotThoughts.BOT`. */
-const KNOWN = {bot: 5, hash: '2e1082e1144825f686d70b784a400995643fa26d0fb59a1709766faaefb0b0be'};
+const KNOWN = {bot: 5, hash: '163b85630ea877e3e0e35403cc78806ea90190a0e2efa92b63559a78eb51cb85'};
 
 describe('RustRules', () => {
   it('has the number of the bot that is there', () => {
@@ -108,7 +108,8 @@ describe('RustRules', () => {
     {title: 'a card of Venus', now: '"Venus Governor", cost: 4', then: '"Venus Governor", cost: 5', expected: {differences: [], unplayed: ['"Venus Governor": now Def']}},
     {title: 'a name of a Venus card that the bot does not have', file: 'src/server/bot/cards.json', now: ' "Venus Governor",\n', then: '', expected: {differences: [], unplayed: ['src/server/bot/cards.json: now "Venus Governor"']}},
     {title: 'a milestone of the first maps', file: 'rust/ts/goals.json', now: '"threshold": "8"', then: '"threshold": "9"', expected: {differences: ['Builder: now needs 8'], unplayed: []}},
-    {title: 'a map that bots do not play', now: 'name: "Utopia Planitia",\n        land: 0x5', then: 'name: "Utopia Planitia",\n        land: 0x4', expected: {differences: [], unplayed: ['src/data.rs: now land']}},
+    {title: 'a map of the larger program', now: 'name: "Utopia Planitia",\n        land: 0x5', then: 'name: "Utopia Planitia",\n        land: 0x4', expected: {differences: ['src/data.rs: now land'], unplayed: []}},
+    {title: 'a map that bots do not play', now: 'name: "Amazonis Planitia",\n        land: 0x1f', then: 'name: "Amazonis Planitia",\n        land: 0x1e', expected: {differences: [], unplayed: ['src/data.rs: now land']}},
     {title: 'a game that bots play', games: [{numbers: [3], build: [3], only: 'No Such Card'}], expected: {differences: ['game 3: '], unplayed: []}},
     {title: 'a game with promo cards', games: [{numbers: [3], build: [3], only: 'No Such Card', tournament: true, promo: 1}], expected: {differences: [], unplayed: ['game 3: ']}},
   ]) {

@@ -429,7 +429,7 @@ describe('MoveAnalyzer', () => {
   it('says why it cannot judge a game', async () => {
     Object.assign(game.gameOptions, {boardName: BoardName.HOLLANDIA});
     expect(await newAnalyzer(new FakeBot(quick, ...PASS_IS_BETTER)).offer(game))
-      .deep.eq({status: 'cannot', reason: 'Computer players can only play on Tharsis, Hellas and Elysium.'});
+      .deep.eq({status: 'cannot', reason: 'Computer players can only play on Tharsis, Hellas, Elysium, Utopia Planitia, Vastitas Borealis and Terra Cimmeria.'});
   });
 
   describe('a whole game', () => {

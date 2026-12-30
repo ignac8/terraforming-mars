@@ -321,6 +321,7 @@ describe('ApiCreateGame', () => {
   for (const run of [
     {change: {}, expected: undefined},
     {change: {boards: [BoardName.HELLAS, BoardName.ELYSIUM]}, expected: undefined},
+    {change: {boards: [BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA]}, expected: undefined},
     {change: {cardRebalance: 3, bannedCards: [CardName.ANTS]}, expected: undefined},
     // Tournament rules replace the settings that bots can't play with
     {change: {expansions: {...EXPANSIONS, tournament: true, venus: true}, solarPhaseOption: true}, expected: undefined},
@@ -330,7 +331,7 @@ describe('ApiCreateGame', () => {
     {change: {players: PERSON_AND_BOT.map((player) => ({...player, bot: true}))}, expected: 'At least one player must be a person.'},
     {change: {players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: undefined},
     {change: {players: [...FOUR_PLAYERS, FIFTH_BOT, {...FIFTH_BOT, color: 'purple'}]}, expected: 'Computer players can only join games of 2 to 5 players.'},
-    {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Computer players can only play on Tharsis, Hellas and Elysium.'},
+    {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Computer players can only play on Tharsis, Hellas, Elysium, Utopia Planitia, Vastitas Borealis and Terra Cimmeria.'},
     {change: {expansions: {...EXPANSIONS, prelude: true}}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
     {change: {expansions: {...EXPANSIONS, corpera: false}}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
     {change: {expansions: undefined}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
