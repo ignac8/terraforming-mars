@@ -159,6 +159,7 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | PR | Branch | Contents | Divergence from automa branch |
 |----|--------|----------|-------------------------------|
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
+| [#8944](https://github.com/terraforming-mars/terraforming-mars/pull/8944) | `polish-global-parameter-log` | Not MarsBot: Polish text for the global parameter log lines of 2026-12-30 | Automa gets it with the merge |
 
 ### Held on the fork
 
