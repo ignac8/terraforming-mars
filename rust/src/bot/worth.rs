@@ -263,7 +263,7 @@ impl View<'_> {
     /// What a resource on an own card is worth: `plain_resource_worth`, and what it does for awards.
     pub fn resource_worth(&self, card: Card, p: &Prices) -> f64 {
         let value = self.plain_resource_worth(card, p);
-        if self.w.stored_goal > 0.0 { value + self.w.stored_goal * self.goals().stored(self, 1.0) } else { value }
+        if self.w.stored_goal > 0.0 { value + self.w.stored_goal * self.goals().stored(self, self.g.def(card).store, 1.0) } else { value }
     }
 
     /// Points per resource on the card and what else a resource there buys.

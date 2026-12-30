@@ -24,8 +24,9 @@ struct Facts {
     rating: i16,
     production: [i16; 6],
     stock: [i16; 6],
-    /// Resources that come to those on own cards.
+    /// Resources that come to those on own cards, all of one kind.
     more_stored: i16,
+    kind_stored: Option<Store>,
     /// Own tiles, and which of them are cities and greeneries.
     tiles: Spaces,
     cities: Spaces,
@@ -48,6 +49,7 @@ impl Facts {
             production: me.production,
             stock: me.stock,
             more_stored: 0,
+            kind_stored: None,
             tiles: own,
             cities: own & g.cities,
             greeneries: own & g.greeneries,
@@ -101,6 +103,16 @@ impl Counts for After<'_> {
     fn stored(&self) -> i16 {
         self.g.all_stored(self.p) + self.facts.more_stored
     }
+    fn life(&self) -> i16 {
+        self.g.life_stored(self.p) + if self.facts.kind_stored.is_some_and(is_life) { self.facts.more_stored } else { 0 }
+    }
+    fn kinds(&self) -> i16 {
+        let more = self.facts.kind_stored.map_or(0, |kind| {
+            let before = self.g.stored_of(self.p, kind);
+            (before + self.facts.more_stored > 0) as i16 - (before > 0) as i16
+        });
+        self.g.kinds_stored(self.p) + more
+    }
     fn tiles(&self) -> Spaces {
         self.facts.tiles
     }
@@ -116,6 +128,11 @@ impl Counts for After<'_> {
     fn special(&self) -> Spaces {
         self.g.special_tiles() | self.facts.more_special
     }
+}
+
+/// Whether Farmer and A. Zoologist count it.
+fn is_life(kind: Store) -> bool {
+    matches!(kind, Store::Animal | Store::Microbe)
 }
 
 #[derive(Clone, Copy)]
@@ -387,9 +404,10 @@ impl Goals {
         })
     }
 
-    /// Resources on own cards, more or fewer.
-    pub fn stored(&self, view: &View, count: f64) -> f64 {
-        self.worth_of(view, None, touch::STORED, |facts| facts.more_stored += count as i16)
+    /// Resources on an own card, more or fewer. `kind`: what that card collects.
+    pub fn stored(&self, view: &View, kind: Option<Store>, count: f64) -> f64 {
+        let touched = if !ALL_MAPS { touch::STORED } else { touch::STORED | touch::KINDS | if kind.is_some_and(is_life) { touch::LIFE_STORED } else { 0 } };
+        self.worth_of(view, None, touched, |facts| (facts.more_stored, facts.kind_stored) = (facts.more_stored + count as i16, kind))
     }
 
     /// Steel, titanium, energy and heat that come or go.

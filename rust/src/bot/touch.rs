@@ -7,7 +7,7 @@ use crate::data::card::*;
 use crate::def::*;
 
 /// Tags have the bits of their numbers.
-pub type Touch = u32;
+pub type Touch = u64;
 pub const EVENT: Touch = 1 << 13;
 pub const ACTIVE: Touch = 1 << 14;
 pub const AUTOMATED: Touch = 1 << 15;
@@ -26,6 +26,9 @@ pub const POINTED: Touch = 1 << 29;
 /// Resources on cards, and what lies in stock.
 pub const STORED: Touch = 1 << 30;
 pub const STOCK: Touch = 1 << 31;
+/// Animals and microbes on cards, and the first or the last resource of a kind there.
+pub const LIFE_STORED: Touch = 1 << 32;
+pub const KINDS: Touch = 1 << 33;
 
 pub const LIFE: Touch = tags(&[tag::PLANT, tag::MICROBE, tag::ANIMAL]);
 
@@ -109,15 +112,11 @@ pub fn of_milestone(milestone: Milestone) -> Touch {
         Milestone::Generalist | Milestone::Specialist | Milestone::Producer => ALL_PRODUCTION,
         // Cards in the hand: no play here changes them
         Milestone::Planner => 0,
-        // Resources of the player and on cards, and who raised a parameter
-        Milestone::Briber
-        | Milestone::Merchant
-        | Milestone::Merchant3
-        | Milestone::Trader
-        | Milestone::Farmer
-        | Milestone::Hydrologist
-        | Milestone::Thawer
-        | Milestone::Hoverlord => 0,
+        Milestone::Farmer => LIFE_STORED,
+        Milestone::Trader => KINDS,
+        // Resources of the player, and who raised a parameter
+        Milestone::Briber | Milestone::Merchant | Milestone::Merchant3 | Milestone::Hydrologist | Milestone::Thawer | Milestone::Hoverlord => 0,
+        // Nobody gets nearer by a play, and without their expansions not at all
         Milestone::Pioneer | Milestone::Lobbyist => 0,
     }
 }
@@ -153,7 +152,10 @@ pub fn of_award(award: Award) -> Touch {
         Award::Forecaster => DEMANDING,
         Award::Promoter => EVENT,
         Award::Excentric => STORED,
-        // Kinds of resources, cards in the hand and delegates
-        Award::AZoologist | Award::Collector | Award::Visionary | Award::Politician => 0,
+        Award::AZoologist => LIFE_STORED,
+        // Its kinds in stock aren't seen yet
+        Award::Collector => KINDS,
+        // Cards in the hand and delegates
+        Award::Visionary | Award::Politician => 0,
     }
 }

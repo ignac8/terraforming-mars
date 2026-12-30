@@ -52,8 +52,10 @@ pub(crate) trait Counts {
     fn rating(&self) -> i16;
     fn production(&self, unit: usize) -> i16;
     fn stock(&self, unit: usize) -> i16;
-    /// Resources on own cards.
+    /// Resources on own cards, animals and microbes among them, and kinds of resources there.
     fn stored(&self) -> i16;
+    fn life(&self) -> i16;
+    fn kinds(&self) -> i16;
     /// Own tiles, and which of them are cities and greeneries.
     fn tiles(&self) -> Spaces;
     fn cities(&self) -> Spaces;
@@ -90,14 +92,14 @@ pub(crate) trait Counts {
             Milestone::LandSpecialist => count(self.tiles() & self.special()),
             // Nobody has any without that expansion. The game has the milestone on Utopia Planitia all the same.
             Milestone::Pioneer => g.count_colonies(Some(p)),
-            Milestone::Trader => g.kinds_stored(p),
+            Milestone::Trader => self.kinds(),
             Milestone::Smith | Milestone::Metallurgist => self.production(STEEL) + self.production(TITANIUM),
             Milestone::Researcher => with_wild(tag::SCIENCE),
             Milestone::Agronomist => with_wild(tag::PLANT),
             Milestone::VSpacefarer | Milestone::Spacefarer => with_wild(tag::SPACE),
             Milestone::Geologist => count(self.tiles() & (g.board().volcanic | around(g.board(), g.board().volcanic))),
             Milestone::Engineer => self.production(ENERGY) + self.production(HEAT),
-            Milestone::Farmer => g.life_stored(p),
+            Milestone::Farmer => self.life(),
             Milestone::Planetologist => {
                 // Earth, Venus and Jovian. There are no Venus tags without that expansion, so it takes two wild tags.
                 let venus = if g.has_venus() { self.tag(tag::VENUS) } else { 0 };
@@ -167,11 +169,11 @@ pub(crate) trait Counts {
             Award::Electrician => self.tag(tag::POWER),
             Award::Founder => count(self.tiles() & around(g.board(), self.special())),
             Award::Mogul => (STEEL..=HEAT).map(|unit| self.production(unit)).sum(),
-            Award::AZoologist => g.life_stored(p),
+            Award::AZoologist => self.life(),
             Award::Forecaster => self.cards(Sort::Demanding),
             Award::Administrator => self.cards(Sort::Untagged),
             Award::Biologist => self.tag(tag::MICROBE) + self.tag(tag::PLANT) + self.tag(tag::ANIMAL),
-            Award::Collector => me.stock.iter().filter(|&&amount| amount > 0).count() as i16 + g.kinds_stored(p),
+            Award::Collector => me.stock.iter().filter(|&&amount| amount > 0).count() as i16 + self.kinds(),
             // Only project cards
             Award::Innovator => self.cards(Sort::Automated) + self.cards(Sort::Active) + self.events() - g.has_corporation_in_events(p) as i16,
             Award::Physicist => self.tag(tag::SCIENCE) + self.tag(tag::SPACE),
@@ -223,6 +225,12 @@ impl Counts for Now<'_> {
     }
     fn stored(&self) -> i16 {
         self.g.all_stored(self.p)
+    }
+    fn life(&self) -> i16 {
+        self.g.life_stored(self.p)
+    }
+    fn kinds(&self) -> i16 {
+        self.g.kinds_stored(self.p)
     }
     fn tiles(&self) -> Spaces {
         self.g.owned[self.p] & self.g.tiles
@@ -324,12 +332,12 @@ impl Game {
     }
 
     /// Animals and microbes on cards.
-    fn life_stored(&self, p: P) -> i16 {
+    pub(crate) fn life_stored(&self, p: P) -> i16 {
         self.with_resources(p).filter(|(store, _)| matches!(store, Store::Animal | Store::Microbe)).map(|(_, stored)| stored).sum()
     }
 
     /// How many kinds of resources the player has on cards.
-    fn kinds_stored(&self, p: P) -> i16 {
+    pub(crate) fn kinds_stored(&self, p: P) -> i16 {
         self.with_resources(p).filter(|&(_, stored)| stored > 0).fold(0u32, |sum, (store, _)| sum | 1 << store as u32).count_ones() as i16
     }
 }

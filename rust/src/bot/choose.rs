@@ -809,8 +809,10 @@ impl<'a> Bot<'a> {
                 let spends_here = branch.spend.is_some_and(|spend| spend.here > 0);
                 // A resource on the card that isn't spent now is worth a little less than its share, as the end may come before it is
                 let worth = view.effects(last, branch, p, if spends_here { Only::Gains } else { Only::All });
-                let lost =
-                    branch.spend.filter(|_| view.w.stored_goal > 0.0).map_or(0.0, |spend| view.w.stored_goal * view.goals().stored(view, -(spend.here as f64)));
+                let lost = branch
+                    .spend
+                    .filter(|_| view.w.stored_goal > 0.0)
+                    .map_or(0.0, |spend| view.w.stored_goal * view.goals().stored(view, def.store, -(spend.here as f64)));
                 return Some(lost + if spends_here && worth > 0.0 { worth + 1.0 } else { worth });
             }
         }
