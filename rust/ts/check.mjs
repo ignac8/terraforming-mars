@@ -33,6 +33,11 @@ function run(script, ...settings) {
 /** What the server reads, see `Comparison` in `src/server/bot/BotRules.ts`. */
 let result = {};
 
+const lasting = JSON.parse(readFileSync(join(here, 'games.json'), 'utf8'));
+/** The short list: `build` names the games that the build has time for. `tests/bot/RustRules.spec.ts` plays all of them. */
+const games = lasting.filter(({build}) => build !== undefined).map(({build, ...settings}) => ({...settings, numbers: build}));
+let played = 0;
+
 /** Adds to what is known. It is written at once: nobody knows whether there is time for the rest. */
 function note(more) {
   result = {...result, ...more};
@@ -52,13 +57,14 @@ function compare() {
   if (differences.length > 0) {
     note({differences, cards});
   }
-  for (const settings of JSON.parse(readFileSync(join(here, 'games.json'), 'utf8'))) {
+  for (const settings of games) {
     const {lines, isDifferent} = run('record.ts', JSON.stringify(settings));
     if (isDifferent) {
       differences = [...differences, ...lines.map((line) => line.slice(0, 500))];
       // Nobody knows which card it is, so the bots do without all that may be the reason
       note({differences, cards: Array.from(new Set([...cards, ...rewrittenCards]))});
     }
+    played += settings.numbers.length;
   }
   note({differences, notCompared: undefined});
 }
@@ -80,6 +86,8 @@ try {
     console.error(e);
   }
 }
+const count = (games) => games.reduce((sum, {numbers}) => sum + numbers.length, 0);
+console.log(`Short list: ${played} of its ${count(games)} games played. The tests play all ${count(lasting)}.`);
 console.log(result.differences === undefined ? `The rules of the bot were not compared: ${result.notCompared}` :
   result.differences.length === 0 ? ['The bot has the cards and rules of the game.', ...result.rewritten].join('\n') :
     `THE BOT DOESN'T HAVE THE CARDS AND RULES OF THE GAME ANY MORE, see rust/README.md:\n${result.differences.join('\n')}`);

@@ -12,7 +12,8 @@ The code here has the same licence as the rest of the repository, see `LICENSE`.
 ## A test or the log says that the bot doesn't know a card or rule any more
 
 `tests/bot/RustRules.spec.ts` compares the two sides, and it fails after a change of a card or rule that these games use. The build of the Docker
-image does the same with `npm run bot:check`, for 5 minutes at most (`BOT_CHECK_MINUTES`), and writes what differs to `build/bot-rules.json`. The
+image does the same with `npm run bot:check`, but only plays a short list: the numbers that `ts/games.json` has under `build`. They should take about
+a minute, and it ends after 5 at most (`BOT_CHECK_MINUTES`). The last lines say how many games it has played. It writes what differs to `build/bot-rules.json`. The
 server reads that when it starts. Bots can still play, but the form for a new game warns that they may play badly in places, the log says what
 differs, and `bot_rules_differences` in the metrics is more than 0 (-1: not compared). A bot that meets something unknown in a running game does the
 same. Bots do without what differs: cards that the build has named or that are new are left out of all that a bot is told, as if nobody could
