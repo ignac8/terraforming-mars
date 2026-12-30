@@ -21,6 +21,10 @@ see them, bots don't claim or fund the milestones and awards that it has named, 
 another way than the game. A card of which only the code has changed, not what it declares, is just a line in the log and counted in
 `bot_cards_rewritten`. If games differ too, bots do without all these cards: nobody knows then which of them is the reason.
 
+All that is only about what bots play. A difference in an expansion, a map or goals that they don't play yet is just a line in the log and counted in
+`bot_rules_unplayed`. The same goes for a game of the short list that bots wouldn't get. `src/common/game/validateNewGameConfig.ts` decides what bots
+play, and `ts/played.ts` asks it. After a change there run `npm run bot:cards` once. The tests fail in either case.
+
 What to do:
 
 1. Install [rustup](https://rustup.rs). `rust-toolchain.toml` names the compiler, it comes by itself.
