@@ -80,6 +80,7 @@ import {BotTurn} from '@/server/bot/BotTurn';
 import {BotWords, PARAMETERS} from '@/server/bot/BotWords';
 import cards from '@/server/bot/cards.json';
 import {loadBot} from './bot';
+import {botsPlay} from './played';
 import coded from './code.json';
 import goals from './goals.json';
 import {PlayerInput} from '@/server/PlayerInput';
@@ -1176,7 +1177,12 @@ function withOtherSecrets(dice: Dice, game: any, viewer: any, f: () => string): 
   return text;
 }
 
+/** Whether bots play games like this one, and what is said of a difference in others. `ts/check.mjs` looks for it. */
+let isPlayed = true;
+const NOT_PLAYED = ' (bots do not play such games yet)';
+
 function play(number: number) {
+  isPlayed = true;
   const dice = new Dice(((number * 2654435761 + 12345) % 4294967296) / 4294967296);
   const count = 2 + number % 4;
   const board = BOARDS.indexOf(boards[Math.floor(number / 4) % boards.length]);
@@ -1247,6 +1253,7 @@ function play(number: number) {
     };
     options.customMA = {milestones: deal(known(milestoneNames, milestoneManifest)), awards: deal(known(awardNames, awardManifest))};
   }
+  isPlayed = botsPlay({boards: [options.boardName], expansions: options.expansions, solarPhaseOption: options.solarPhaseOption, randomMA: options.randomMA});
   const first = dice.below(count);
   const strong = dice.chance(0.3);
   const words = [0, 1, 2, 3].map(() => dice.below(4294967296));
@@ -1406,7 +1413,7 @@ for (const number of numbers) {
     }
   } catch (e) {
     const text = String(e).includes('the recording breaks off') ? error ?? e : e;
-    different.push(`game ${number}: ${text}`);
+    different.push(`game ${number}: ${text}${isPlayed ? '' : NOT_PLAYED}`);
     if (settings.keep !== undefined) {
       writeFileSync(settings.keep, recording.join('\n'));
     }

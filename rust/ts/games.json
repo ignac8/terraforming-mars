@@ -1,6 +1,6 @@
 [
  {"numbers": [139, 324, 658, 776, 987, 1037], "build": [324, 658, 776, 1037], "bots": 0.5},
- {"numbers": [81, 90, 134, 163, 166, 266, 390, 395, 442, 455, 472, 519, 552, 555], "build": [81, 390, 442, 552], "bots": 0.2, "only": "coded", "edge": true},
+ {"numbers": [81, 90, 134, 163, 166, 266, 390, 395, 442, 455, 472, 519, 552, 555], "build": [81, 390, 552], "bots": 0.2, "only": "coded", "edge": true},
  {"numbers": [139, 324, 658], "bots": 0.5, "both": true},
  {"numbers": [1000, 1002, 1007, 1011, 1033, 1093], "bots": 0.4, "boards": "all", "goals": true},
  {"numbers": [5028, 5002, 5046, 5047], "bots": 0.4, "boards": "Amazonis Planitia", "only": "Mining Rights,Mining Area,Water Splitting Plant,Asteroid"},

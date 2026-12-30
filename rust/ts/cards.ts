@@ -7,6 +7,8 @@
 //   ts/goals.json                the same for milestones and awards, and how much a milestone needs: src/aims.rs has it in Rust
 //   ts/turmoil.json              the same for the government, parties and global events: src/turmoil.rs and src/events.rs have them in Rust
 //   ../src/server/bot/cards.json the names of the cards by their number
+//   ts/played.json               the lines of the first two that are different when only what bots play is in them
+// With --played it knows nothing but what bots play, see ts/played.ts. A comparison finds then what matters for the games of today.
 // It stops at the first thing in the code that src/def.rs has no word for, so nothing is ever left out silently.
 import './setup';
 import {createHash} from 'crypto';
@@ -49,7 +51,7 @@ import {newCard} from '@/server/createCard';
 import {ICard} from '@/server/cards/ICard';
 import {Space} from '@/server/boards/Space';
 import {getCandidates} from '@/server/ma/MilestoneAwardSelector';
-import {BotWords, MODULES, OFF_MARS, PARAMETERS} from '@/server/bot/BotWords';
+import {BotWords, MODULES as ALL_MODULES, OFF_MARS, PARAMETERS} from '@/server/bot/BotWords';
 import {CARD_COST, TERRA_CIMMERIA_COLONY_COST} from '@/common/constants';
 import {ColonyName} from '@/common/colonies/ColonyName';
 import {ColonyBenefit} from '@/common/colonies/ColonyBenefit';
@@ -57,6 +59,12 @@ import {Resource} from '@/common/Resource';
 import {CardResource} from '@/common/CardResource';
 import {BASE_COLONIES_TILES} from '@/server/colonies/ColonyManifest';
 import {getGlobalParameterTracks, GlobalParameterThreshold, GlobalParameterTrackBonus} from '@/server/boards/GlobalParameterTracks';
+import {DEFAULT_EXPANSIONS} from '@/common/cards/GameModule';
+import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
+import {botsPlay} from './played';
+
+const onlyPlayed = process.argv.includes('--played');
+const MODULES = ALL_MODULES.filter((module) => !onlyPlayed || botsPlay({expansions: {...DEFAULT_EXPANSIONS, corpera: true, [module]: true}}));
 
 const TAGS = ['building', 'space', 'science', 'power', 'earth', 'jovian', 'plant', 'microbe', 'animal', 'city', 'wild', 'event', 'venus'];
 const RESOURCES = ['megacredits', 'steel', 'titanium', 'plants', 'energy', 'heat'];
@@ -66,7 +74,8 @@ const CARD_RESOURCES: Record<string, string> = {
   'Camp': 'Camp', 'Director': 'Director', 'Preservation': 'Preservation',
 };
 const PLACES: Record<string, string> = {land: 'Land', ocean: 'Ocean', greenery: 'Greenery', city: 'City', isolated: 'Isolated', volcanic: 'Volcanic', 'away-from-cities': 'AwayFromCities'};
-const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA];
+const BOARDS = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA, BoardName.AMAZONIS_PLANITIA]
+  .filter((board) => !onlyPlayed || botsPlay({boards: [board]}));
 /** Those of them that only the larger program has. They come last. */
 const LARGE = BOARDS.filter((name) => !BotWords.USUAL_BOARDS.includes(name));
 /** Places in `Board::bonus`. */
@@ -351,10 +360,9 @@ function definition(name: string): string {
 }
 
 const EVERY_MODULE = (1 << MODULES.length) - 1;
-/** The bits of games with only one of these. */
-const COLONIES = 1 << MODULES.indexOf('colonies');
-const VENUS = 1 << MODULES.indexOf('venus');
-const TURMOIL = 1 << MODULES.indexOf('turmoil');
+/** The bits of games with only one of these, or 0 without it. */
+const bit = (module: typeof ALL_MODULES[number]) => MODULES.includes(module) ? 1 << MODULES.indexOf(module) : 0;
+const [COLONIES, VENUS, TURMOIL] = [bit('colonies'), bit('venus'), bit('turmoil')];
 const options = (tournament: boolean, boardName = BoardName.THARSIS, modules = 0): GameOptions => ({
   ...DEFAULT_GAME_OPTIONS, boardName, expansions: {
     ...DEFAULT_GAME_OPTIONS.expansions, corpera: true, tournament,
@@ -528,16 +536,17 @@ function colonyTile(tile: typeof BASE_COLONIES_TILES[number]): string {
 }
 
 /** Global events in the order of the deck before it is shuffled. */
-const events = Object.values(TURMOIL_CARD_MANIFEST.globalEvents).map(({Factory, compatibility}) => ({event: new Factory(), needs: compatibility === undefined ? [] : [compatibility].flat()}));
+const events = (TURMOIL === 0 ? [] : Object.values(TURMOIL_CARD_MANIFEST.globalEvents)).map(({Factory, compatibility}) => ({event: new Factory(), needs: compatibility === undefined ? [] : [compatibility].flat()}));
 const parties = Object.values(ALL_PARTIES).map((Party) => new Party());
 const eventRows = events.map(({event, needs}) => {
   const bits = needs.map((module) => (MODULES as ReadonlyArray<string>).includes(module) ? `module::${module.toUpperCase()}` : 'module::UNKNOWN');
   return `EventDef { name: ${JSON.stringify(event.name)}, revealed: ${party(event.revealedDelegate)}, current: ${party(event.currentDelegate)}, needs: ${[...new Set(bits)].join(' | ') || 0} },`;
 });
 
-const rows = [...names, ...REBALANCED_CARDS.map((card) => card.name)];
+const copies = REBALANCED_CARDS.filter((card) => names.includes(printedCardName(card.name)));
+const rows = [...names, ...copies.map((card) => card.name)];
 const levels = [0, 1, 2, 3].map((level) => names.map((name, i) => {
-  const at = REBALANCED_CARDS.findIndex((card) => printedCardName(card.name) === name && card.level <= level);
+  const at = copies.findIndex((card) => printedCardName(card.name) === name && card.level <= level);
   return at === -1 ? i : names.length + at;
 }));
 /** A number that has to be the same with all modules. */
@@ -552,6 +561,8 @@ const ceos = always('CEOs', (cards) => cards.getCeoCards().length);
 if (preludes.includes('By-Election') && preludes.includes('The New Space Race')) {
   fail('preludes', 'an order of its own'); // The game moves one of them behind the other
 }
+const cities = OFF_MARS.flatMap((space) => names.filter((name) => (newCard(name as any) as any).properties.behavior?.city?.space === space).slice(0, 1));
+const colonies = COLONIES === 0 ? [] : BASE_COLONIES_TILES;
 const constant = (name: string) => name.normalize('NFD').replace(/['.]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^\d+_|_$/g, '').toUpperCase();
 
 const data = `// Made by ts/cards.ts from the code of the game. Don't edit it.
@@ -578,11 +589,11 @@ pub const TAGS_IN_GAME: i16 = ${tagsInGame};
 pub static STANDARD_PROJECTS: [&[(Project, u8)]; 4] = [${[0, VENUS, COLONIES, VENUS | COLONIES].map(standardProjects).join(', ')}];
 
 /// The colony tiles in the order in which the game deals them.
-pub static COLONIES: [Printed; ${BASE_COLONIES_TILES.length}] = [
-${BASE_COLONIES_TILES.map(colonyTile).join('\n')}
+pub static COLONIES: [Printed; ${colonies.length}] = [
+${colonies.map(colonyTile).join('\n')}
 ];
 /// The number of the tile that some cards name.
-pub const LUNA: u8 = ${BASE_COLONIES_TILES.findIndex((tile) => tile.colonyName === ColonyName.LUNA)};
+pub const LUNA: u8 = ${colonies.findIndex((tile) => tile.colonyName === ColonyName.LUNA)};
 
 /// The number of each card, the same for a printed card and its changed copies.
 pub mod card {
@@ -591,7 +602,7 @@ ${names.map((name, i) => `    pub const ${constant(name)}: Card = Card(${i});`).
 }
 
 /// The cards that place a city off Mars, in the order of \`OFF_MARS\` in src/server/bot/BotWords.ts.
-pub const CITIES_OFF_MARS: [Card; ${OFF_MARS.length}] = [${OFF_MARS.map((space) => `card::${constant(names.find((name) => (newCard(name as any) as any).properties.behavior?.city?.space === space)!)}`).join(', ')}];
+pub const CITIES_OFF_MARS: [Card; ${cities.length}] = [${cities.map((name) => `card::${constant(name)}`).join(', ')}];
 
 /// Every printed card and corporation by its number, then the changed copies.
 pub static DEFS: [Def; ${rows.length}] = [
@@ -682,14 +693,15 @@ ${bonuses.join('\n')}
 
 /** What a player has to do for the milestones and awards of the boards and of Venus, and for those that can come up at random without goals of fans. */
 const goals: typeof coded = {};
-const [milestones, awards] = getCandidates({...options(false, undefined, EVERY_MODULE), modularMA: true});
-for (const name of new Set([...BOARDS.flatMap((board) => milestoneManifest.boards[board]), ...milestones, ...milestoneManifest.expansions.venus])) {
+const [milestones, awards] = onlyPlayed && !botsPlay({randomMA: RandomMAOptionType.LIMITED}) ? [[], []] :
+  getCandidates({...options(false, undefined, EVERY_MODULE), modularMA: true});
+for (const name of new Set([...BOARDS.flatMap((board) => milestoneManifest.boards[board]), ...milestones, ...VENUS === 0 ? [] : milestoneManifest.expansions.venus])) {
   const one = milestoneManifest.createOrThrow(name);
   const {canClaim, ...others} = methodsOf(one);
   const needs = [['threshold', (one as any).threshold], ['quantity', (one as any).quantity]].filter(([, value]) => value !== undefined);
   goals[name] = {...Object.fromEntries(needs.map(([key, value]) => [key, String(value)])), ...canClaim === undefined ? {} : {canClaim}, ...others};
 }
-for (const name of new Set([...BOARDS.flatMap((board) => awardManifest.boards[board]), ...awards, ...awardManifest.expansions.venus])) {
+for (const name of new Set([...BOARDS.flatMap((board) => awardManifest.boards[board]), ...awards, ...VENUS === 0 ? [] : awardManifest.expansions.venus])) {
   goals[name] = methodsOf(awardManifest.createOrThrow(name));
 }
 /** The methods of a milestone or award that count something for players. */
@@ -698,7 +710,7 @@ function methodsOf(one: object): Record<string, string> {
 }
 
 /** The same as in `coded` for the global events, the first bonus and policy of each party, and the government. */
-const turmoil: typeof coded = {
+const turmoil: typeof coded = TURMOIL === 0 ? {} : {
   ...Object.fromEntries(events.map(({event}) => [event.name, {...code(event), behavior: numberOf(JSON.stringify((event as GlobalEvent).behavior ?? {}))}])),
   ...Object.fromEntries(parties.map(({name, bonuses, policies}) => [name, {...code(bonuses[0]), ...code(policies[0])}])),
   'Turmoil': {...code(Object.create(Turmoil.prototype)), ...code(parties[0]), ...code(Object.create({...statics(PartyHooks), resolve: GlobalEvent.prototype.resolve}))},
@@ -716,7 +728,18 @@ const files: Record<string, string> = {
   'turmoil.json': JSON.stringify(turmoil, null, 1) + '\n',
   '../../src/server/bot/cards.json': JSON.stringify(names, null, 1) + '\n',
 };
-if (!process.argv.includes('--check')) {
+/** The folder that stands for this one: tests compare with changed copies of the files. */
+const folder = process.env.BOT_CHECK_FOLDER ?? __dirname;
+const linesOf = (file: string) => readFileSync(join(folder, file), 'utf8').split(/\r?\n/);
+/** Those of `files` that are compared line by line. */
+const byLine = Object.entries(files).filter(([file]) => !['code.json', 'goals.json', 'turmoil.json'].includes(file));
+if (onlyPlayed && !process.argv.includes('--check')) {
+  const others = byLine.map(([file, text]) => {
+    const known = new Set(linesOf(file));
+    return [file, text.split('\n').filter((line) => !known.has(line))];
+  });
+  writeFileSync(join(__dirname, 'played.json'), JSON.stringify(Object.fromEntries(others), null, 1) + '\n');
+} else if (!process.argv.includes('--check')) {
   const words = readFileSync(join(__dirname, '../src/def.rs'), 'utf8').split(/\W+/);
   Object.keys(goals).filter((name) => !words.includes(BotWords.oneWord(name))).forEach((name) => fail('goals', name));
   Object.entries(files).forEach(([file, text]) => writeFileSync(join(__dirname, file), text));
@@ -726,8 +749,9 @@ if (!process.argv.includes('--check')) {
   const apart = new Set(unknown.keys());
   const rewritten: Record<string, Array<string>> = {};
   for (const [file, after] of [['code.json', coded], ['goals.json', goals], ['turmoil.json', turmoil]] as const) {
-    const before = JSON.parse(readFileSync(join(__dirname, file), 'utf8')) as typeof coded;
-    for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const before = JSON.parse(readFileSync(join(folder, file), 'utf8')) as typeof coded;
+    // A card that is gone changes how many there are, so what bots play needs no look at names that aren't in it
+    for (const name of new Set([...onlyPlayed ? [] : Object.keys(before), ...Object.keys(after)])) {
       const [then, now] = [before[name] ?? {}, after[name] ?? {}];
       const methods = Object.keys({...then, ...now}).filter((method) => then[method] !== now[method]);
       if (file === 'code.json' && methods.length > 0 && name in before && name in after) {
@@ -739,14 +763,16 @@ if (!process.argv.includes('--check')) {
     }
   }
   // A board can have a milestone or award of another board, or the same ones at other places
-  const lists = (text: string) => Array.from(text.matchAll(/^ +(?:milestones|awards): Few::of\(\[(.*)\]\)/gm), ([, list]) => list.split(', '));
-  const listsBefore = lists(readFileSync(join(__dirname, '../src/data.rs'), 'utf8'));
-  lists(data).forEach((list, i) => list.filter((one, place) => one !== listsBefore[i][place]).forEach((one) => {
+  const listsOf = (text: string) => new Map(text.split('Board {\n').slice(1).map((board) =>
+    [/name: "(.*)"/.exec(board)?.[1], Array.from(board.matchAll(/^ +(?:milestones|awards): Few::of\(\[(.*)\]\)/gm), ([, list]) => list.split(', '))]));
+  const listsBefore = listsOf(linesOf('../src/data.rs').join('\n'));
+  listsOf(data).forEach((lists, board) => lists.forEach((list, i) => list.filter((one, place) => one !== listsBefore.get(board)?.[i][place]).forEach((one) => {
     const word = one.replace(/^\w+::/, '');
     Object.keys(goals).filter((name) => BotWords.oneWord(name) === word).forEach((name) => apart.add(name));
-  }));
-  for (const [file, text] of Object.entries(files).filter(([file]) => !['code.json', 'goals.json', 'turmoil.json'].includes(file))) {
-    const then = new Set(readFileSync(join(__dirname, file), 'utf8').split(/\r?\n/));
+  })));
+  const played: Record<string, ReadonlyArray<string>> = onlyPlayed ? JSON.parse(linesOf('played.json').join('\n')) : {};
+  for (const [file, text] of byLine) {
+    const then = new Set([...linesOf(file), ...played[file] ?? []]);
     for (const line of text.split('\n').filter((line) => line !== '' && !then.has(line))) {
       const name = /^ +Def { name: "([^"]+)"/.exec(line)?.[1];
       if (name !== undefined) {

@@ -14,6 +14,12 @@ const rewritten = new prometheus.Gauge({
   registers: [prometheus.register],
 });
 
+const unplayed = new prometheus.Gauge({
+  name: 'bot_rules_unplayed',
+  help: 'What differs from the Rust bot only in expansions, maps and goals that bots don\'t play yet. They don\'t count as different.',
+  registers: [prometheus.register],
+});
+
 /** More aren't kept. */
 const MOST = 30;
 
@@ -25,6 +31,8 @@ type Comparison = {
   cards?: ReadonlyArray<string>,
   /** Cards of which only the code has changed, in words. */
   rewritten?: ReadonlyArray<string>,
+  /** What differs only in expansions, maps and goals that bots don't play yet, in words. */
+  unplayed?: ReadonlyArray<string>,
   /** Why the comparison didn't get to its end. */
   notCompared?: string,
 };
@@ -55,6 +63,8 @@ export class BotRules {
       const comparison: Comparison = JSON.parse(readFileSync(file, 'utf8'));
       rewritten.set(comparison.rewritten?.length ?? 0);
       comparison.rewritten?.forEach((one) => console.log('bot:', one));
+      unplayed.set(comparison.unplayed?.length ?? 0);
+      comparison.unplayed?.slice(0, MOST).forEach((one) => console.log('bot: not played by bots yet:', one));
       if (comparison.differences !== undefined) {
         differences.set(0);
         this.changed(...comparison.differences);
@@ -84,5 +94,6 @@ export class BotRules {
     this.cards = new Set();
     differences.set(-1);
     rewritten.set(0);
+    unplayed.set(0);
   }
 }

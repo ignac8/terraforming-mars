@@ -1,8 +1,9 @@
 import {expect} from 'chai';
 import {execFile} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
 import {BotThoughts} from '@/server/bot/BotThoughts';
 
 const ROOT = join(__dirname, '../..');
@@ -12,9 +13,9 @@ Until they are, bots only pass or answer at random where this comes up. See rust
 `;
 
 /** Runs a script of `rust/ts` in a process of its own, because it changes the game that it plays. Fails with what it prints. */
-function run(script: string, setting: string): Promise<void> {
+function run(script: string, ...settings: ReadonlyArray<string>): Promise<void> {
   return new Promise((resolve, reject) => {
-    const args = [require.resolve('tsx/cli'), join('rust', 'ts', script), setting];
+    const args = [require.resolve('tsx/cli'), join('rust', 'ts', script), ...settings];
     execFile(process.execPath, args, {cwd: ROOT, maxBuffer: 1e8}, (error, stdout, stderr) => {
       if (error === null) {
         resolve();
@@ -23,6 +24,28 @@ function run(script: string, setting: string): Promise<void> {
       }
     });
   });
+}
+
+/** What the server reads after a build in which these games are played and `then` stands in `file` instead of `now`. */
+async function check(games: ReadonlyArray<object>, file = 'rust/src/data.rs', now = '', then = ''): Promise<{differences: ReadonlyArray<string>, unplayed: ReadonlyArray<string>, cards?: ReadonlyArray<string>}> {
+  const root = mkdtempSync(join(tmpdir(), 'check-'));
+  try {
+    for (const one of ['rust/src/data.rs', 'rust/src/bot/data.rs', 'rust/ts/code.json', 'rust/ts/goals.json', 'rust/ts/turmoil.json', 'rust/ts/played.json', 'src/server/bot/cards.json']) {
+      mkdirSync(dirname(join(root, one)), {recursive: true});
+      cpSync(join(ROOT, one), join(root, one));
+    }
+    const text = readFileSync(join(root, file), 'utf8');
+    expect(text).to.contain(now);
+    writeFileSync(join(root, file), text.replace(now, then));
+    writeFileSync(join(root, 'rust', 'ts', 'games.json'), JSON.stringify(games));
+    await new Promise<void>((resolve, reject) => {
+      const env = {...process.env, BOT_CHECK_FOLDER: join(root, 'rust', 'ts')};
+      execFile(process.execPath, [join('rust', 'ts', 'check.mjs')], {cwd: ROOT, env}, (error) => error === null ? resolve() : reject(error));
+    });
+    return JSON.parse(readFileSync(join(root, 'build', 'bot-rules.json'), 'utf8'));
+  } finally {
+    rmSync(root, {recursive: true});
+  }
 }
 
 /** Picked from 1,200 games, then from 150 with Prelude and from 70 with Turmoil: nearly everything that the cards can do happens in them. */
@@ -75,6 +98,28 @@ describe('RustRules', () => {
   it('Rust knows what the cards and boards declare, and the code of the cards has not changed', async () => {
     await run('cards.ts', '--check');
   }).timeout(60_000);
+
+  it('knows which of them bots play', async () => {
+    await run('cards.ts', '--check', '--played');
+  }).timeout(60_000);
+
+  for (const run of [
+    {title: 'a card of the base game', now: '"Algae", cost: 10', then: '"Algae", cost: 9', expected: {differences: ['"Algae": now Def'], unplayed: []}},
+    {title: 'a card of Venus', now: '"Venus Governor", cost: 4', then: '"Venus Governor", cost: 5', expected: {differences: [], unplayed: ['"Venus Governor": now Def']}},
+    {title: 'a name of a Venus card that the bot does not have', file: 'src/server/bot/cards.json', now: ' "Venus Governor",\n', then: '', expected: {differences: [], unplayed: ['src/server/bot/cards.json: now "Venus Governor"']}},
+    {title: 'a milestone of the first maps', file: 'rust/ts/goals.json', now: '"threshold": "8"', then: '"threshold": "9"', expected: {differences: ['Builder: now needs 8'], unplayed: []}},
+    {title: 'a map that bots do not play', now: 'name: "Utopia Planitia",\n        land: 0x5', then: 'name: "Utopia Planitia",\n        land: 0x4', expected: {differences: [], unplayed: ['src/data.rs: now land']}},
+    {title: 'a game that bots play', games: [{numbers: [3], build: [3], only: 'No Such Card'}], expected: {differences: ['game 3: '], unplayed: []}},
+    {title: 'a game with promo cards', games: [{numbers: [3], build: [3], only: 'No Such Card', tournament: true, promo: 1}], expected: {differences: [], unplayed: ['game 3: ']}},
+  ]) {
+    it('only a change of what bots play counts as a difference: ' + run.title, async () => {
+      const {differences, unplayed} = await check(run.games ?? [], run.file, run.now, run.then);
+      const begins = (found: ReadonlyArray<string>, expected: ReadonlyArray<string>) =>
+        expect(found.map((line, i) => line.slice(0, expected[i]?.length)), found.join('\n')).deep.eq(expected);
+      begins(differences, run.expected.differences);
+      begins(unplayed, run.expected.unplayed);
+    }).timeout(120_000);
+  }
 
   for (const [i, settings] of GAMES.entries()) {
     it(`games go on in Rust as they do here ${i}`, async () => {
