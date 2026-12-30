@@ -25,7 +25,7 @@ import {MARSBOT_BOARD_CHOICES} from '@/common/automa/MarsBotLimits';
 import {Difficulty} from '@/common/automa/AutomaTypes';
 import {moveIntoAutomaBucket} from '@/common/automa/legacyAutomaOptions';
 import {AutomaGameSetup} from '../automa/AutomaGameSetup';
-import {intersection, isObject} from '@/common/utils/utils';
+import {inplaceRemove, intersection, isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {validateCustomMA} from '@/common/ma/CustomMA';
@@ -89,14 +89,15 @@ function getQuotaConfigs(): Array<QuotaConfig> {
 function validateCustomLists(config: NewGameConfig): void {
   const playerCount = config.players.length;
 
-  function validateList(list: ReadonlyArray<unknown> | undefined, perPlayerCount: number, type: string): void {
-    if (list === undefined) {
+  function validateList(list: Array<CardName> | undefined, perPlayerCount: number, type: string): void {
+    if (list === undefined || list.length === 0) {
       return;
     }
     const required = playerCount * perPlayerCount;
-    // Mons Insurance never reaches the deck of a MarsBot game.
-    const dealt = config.automa?.enabled === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
-    if (list.length > 0 && dealt.length < required) {
+    if (config.automa?.enabled === true) {
+      inplaceRemove(list, CardName.MONS_INSURANCE);
+    }
+    if (list.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
   }

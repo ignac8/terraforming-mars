@@ -12,6 +12,8 @@ import {Phase} from '../../src/common/Phase';
 import {Timer} from '../../src/common/Timer';
 import {FakeClock} from '../common/FakeClock';
 import {ShowVP} from '../../src/common/game/ShowVP';
+import {setTrack} from '../automa/FakeMarsBot';
+import {Tag} from '@/common/cards/Tag';
 
 describe('ServerModel', () => {
   let player: TestPlayer;
@@ -205,9 +207,20 @@ describe('ServerModel', () => {
 
   it('sends MarsBot after the other players', () => {
     [game, player] = testGame(1, {automa: {enabled: true}, showVP: 'all'});
+    const marsBot = game.marsBot!;
+    marsBot.megacredits = 17;
+    setTrack(marsBot, Tag.SPACE, 3);
+    const spaceTrack = marsBot.marsBotBoard.tracks[marsBot.marsBotBoard.tagToTrack[Tag.SPACE]!];
 
     for (const model of [Server.getPlayerModel(player), Server.getSpectatorModel(game)]) {
       expect(model.players.map((p) => p.color)).deep.eq([player.color, 'bronze']);
+      const marsBotPlayer = model.players[1];
+      expect(marsBotPlayer.megacredits).eq(17);
+      expect(marsBotPlayer.marsBot!.tracks).deep.includes({tags: spaceTrack.definition.tags, position: 3, layout: spaceTrack.definition.layout});
+      expect(marsBotPlayer.marsBot!.actionDeckSize).eq(4);
+      expect(marsBotPlayer.marsBot!.bonusDeckSize).eq(marsBot.bonusDeck.drawPile.length);
+      // In generation 1 of 20, 8 M€ are worth 1 VP.
+      expect(marsBotPlayer.marsBot!.mcPerVP).eq(8);
     }
   });
 
