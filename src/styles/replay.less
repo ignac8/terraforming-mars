@@ -210,6 +210,13 @@
   }
 }
 
+// The panel is zoomed there too, as its buttons are too small to tap on a page scaled down to fit a phone.
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) and (min-width: 768px) {
+  .replay-panel {
+    zoom: 1.8;
+  }
+}
+
 .rewind-vote-banner {
   box-sizing: border-box;
   width: 420px;
