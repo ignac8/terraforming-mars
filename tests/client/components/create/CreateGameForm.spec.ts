@@ -886,5 +886,36 @@ describe('CreateGameForm', () => {
     expect(wrapper.find('.create-game-player-name').exists()).is.false;
     expect(wrapper.find('.player-handicap').exists()).is.false;
   });
+
+  for (const run of [
+    {expansion: 'prelude', option: 'twoCorpsVariant'},
+    {expansion: 'venus', option: 'altVenusBoard'},
+  ] as const) {
+    it('turns an option off with its expansion ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      wrapper.vm.expansions[run.expansion] = true;
+      wrapper.vm[run.option] = true;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.newGameConfig[run.option]).is.true;
+
+      wrapper.vm.expansions[run.expansion] = false;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.newGameConfig[run.option]).is.false;
+    });
+  }
+
+  it('creates no MarsBot game for two players', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    await wrapper.find('#automa-checkbox').setValue(true);
+    wrapper.vm.playersCount = 2;
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('#automa-checkbox').exists()).is.false;
+    expect(wrapper.vm.newGameConfig.automa?.enabled).is.false;
+  });
 });
 

@@ -161,7 +161,7 @@ const TEMPLATE_EXPECTED: CreateGameModel = {
   startingPreludes: 4,
   preludeDraftVariant: false,
   ceosDraftVariant: false,
-  automa: true,
+  automa: false,
   automaDifficulty: Difficulty.NORMAL,
   automaCorpOption: true,
   automaTurmoilTRReduction: 10,
@@ -280,6 +280,7 @@ const cases: Array<Case> = [
     },
     expected: {
       ...TEMPLATE_EXPECTED,
+      automa: true,
       automaDifficulty: Difficulty.BRUTAL,
     },
   },
@@ -401,4 +402,19 @@ describe('JSONProcessor', () => {
         .to.throw('customMA must have milestones and awards arrays of names');
     }
   });
+
+  for (const run of [
+    {automa: {enabled: true}, expected: true},
+    {automa: {enabled: false}, expected: false},
+    {automa: undefined, expected: false},
+  ] as const) {
+    it('loads whether MarsBot plays ' + JSON.stringify(run), () => {
+      const model = {...defaultCreateGameModel(), automa: true};
+      const processor = new JSONProcessor(model);
+      processor.applyJSON({...TEMPLATE_INPUT, ...(run.automa && {automa: run.automa})});
+
+      expect(processor.warnings).is.empty;
+      expect(model.automa).eq(run.expected);
+    });
+  }
 });

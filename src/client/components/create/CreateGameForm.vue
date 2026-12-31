@@ -793,6 +793,9 @@ export default defineComponent({
     },
     'expansions.venus': function(value: boolean) {
       this.solarPhaseOption = value && !this.automa;
+      if (value === false) {
+        this.altVenusBoard = false;
+      }
     },
     'expansions.turmoil': function(value: boolean) {
       if (value === false) {
@@ -810,6 +813,9 @@ export default defineComponent({
     'expansions.prelude': function(value: boolean) {
       if (value === true && this.preludeDraftVariant === undefined) {
         this.preludeDraftVariant = true;
+      }
+      if (value === false) {
+        this.twoCorpsVariant = false;
       }
     },
     'expansions.prelude2': function(value: boolean) {
@@ -963,7 +969,7 @@ export default defineComponent({
         startingCeos: this.startingCeos,
         startingPreludes: this.startingPreludes,
         automa: {
-          enabled: this.automa,
+          enabled: this.automa && this.playersCount === 1,
           difficulty: this.automaDifficulty,
           corporation: this.automaCorpOption,
           turmoilTRReduction: this.automaTurmoilTRReduction,

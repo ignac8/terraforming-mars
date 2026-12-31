@@ -3,7 +3,6 @@ import {expect} from 'chai';
 import {globalConfig} from './getLocalVue';
 import GameSetupDetail from '@/client/components/GameSetupDetail.vue';
 import {fakeGameOptionsModel} from './testHelpers';
-import {Difficulty} from '@/common/automa/AutomaTypes';
 
 describe('GameSetupDetail', () => {
   it('mounts without errors', () => {
@@ -18,12 +17,12 @@ describe('GameSetupDetail', () => {
     expect(wrapper.exists()).to.be.true;
   });
 
-  it('says that MarsBot plays', () => {
+  it('shows a MarsBot game', () => {
     const wrapper = shallowMount(GameSetupDetail, {
       ...globalConfig,
       props: {
         gameMode: 'automa',
-        gameOptions: {...fakeGameOptionsModel(), automa: {enabled: true, difficulty: Difficulty.NORMAL, corporation: false}},
+        gameOptions: fakeGameOptionsModel({automa: {enabled: true}}),
         lastSoloGeneration: 20,
       },
     });
