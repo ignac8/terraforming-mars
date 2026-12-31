@@ -421,10 +421,6 @@ impl<'a> Named<'a> {
             world_government: self.maybe("worldGovernment").is_some_and(|flag| flag == "1"),
             goals: self.maybe("goals").map_or(Ok(BOARDS[board].goals), parse_goals)?,
         };
-        let goals = &setup.goals;
-        if !ALL_MAPS && !(goals.milestones.iter().all(|one| one.is_usual()) && goals.awards.iter().all(|one| one.is_usual())) {
-            return Err("only the larger program knows these goals".into());
-        }
         if setup.preludes > 0 && setup.modules & (module::PRELUDE | module::PRELUDE_2) == 0 {
             return Err("preludes without their expansion".into());
         }

@@ -31,7 +31,7 @@ fn games(count: u32, mut each: impl FnMut(&Game, P, &mut Bot)) {
             ..Setup::USUAL
         };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
-        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+        let mut bot = Bot::new(Mind::for_all_maps(&game.setup), u8::MAX);
         while let Some(p) = game.next_player() {
             each(&game, p, &mut bot);
             let answer = bot.answer(&game, p).unwrap();
@@ -242,7 +242,7 @@ fn a_memory_from_before_purchases_were_remembered_is_still_read() {
 fn after_a_draft(count: usize) -> (Vec<Game>, Card) {
     let setup = Setup { draft: true, ..Setup::USUAL };
     let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
-    let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+    let mut bot = Bot::new(Mind::for_all_maps(&game.setup), u8::MAX);
     let (mut memory, mut heard) = (Recall::default(), Heard::default());
     let mut passed_on = Card::NONE;
     while let Some(p) = game.next_player().filter(|_| game.generation < 2 || game.phase != Phase::Action) {
@@ -379,7 +379,7 @@ fn a_memory_is_never_wrong_about_cards_that_others_took() {
 fn the_last_greenery_goes_to_the_best_place() {
     // Points ahead, and the M€ where the points are the same
     let end = |mut game: Game, me: P, answer: &Answer| {
-        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+        let mut bot = Bot::new(Mind::for_all_maps(&game.setup), u8::MAX);
         game.answer(me, answer).ok()?;
         while let Some(p) = game.next_player() {
             let answer = bot.answer(&game, p).unwrap();
@@ -413,7 +413,7 @@ fn nobody_wants_to_pay_for_a_step_that_does_not_come() {
         let board = &BOARDS[number];
         let setup = Setup { board: number as u8, draft: true, goals: board.goals, ..Setup::USUAL };
         let mut game = Game::start(setup, Rng::from_words([1, 2, 3, 4]), &CardSet::EMPTY).unwrap();
-        let mind = Mind::of(&game.setup);
+        let mind = Mind::for_all_maps(&game.setup);
         let better = |game: &Game| {
             let powers = Powers::new(&mind);
             let view = View::new(game, 0, &mind, &powers);
@@ -441,7 +441,7 @@ fn who_misjudges_cards_buys_more_and_loses() {
     for number in 0..200 {
         let setup = Setup { board: (number % 3) as u8, draft: true, goals: BOARDS[number as usize % 3].goals, ..Setup::USUAL };
         let mut game = Game::start(setup, Rng::from_words([number, 2, 3, 4]), &CardSet::EMPTY).unwrap();
-        let mind = Mind::of(&setup);
+        let mind = Mind::for_all_maps(&setup);
         let misjudging = mind.misjudging(40.0, number);
         assert_eq!(misjudging.taste, mind.misjudging(40.0, number).taste);
         assert_ne!(misjudging.taste, mind.misjudging(40.0, number + 1).taste);
@@ -465,7 +465,7 @@ fn a_pick_tells_what_was_learned_about_drafts() {
         let Some((card, _, parts)) = bot.worth_of_card(game, p, &answer) else { return };
         let learned = parts[PARTS.iter().position(|&part| part == "draft").unwrap()];
         if game.phase == Phase::Drafting {
-            let mind = Mind::of(&game.setup);
+            let mind = Mind::for_all_maps(&game.setup);
             let numbers = mind.draft[card.place()].map(|number| mind.weights.draft * number);
             let [least, most] = [f64::min, f64::max].map(|of| numbers.into_iter().reduce(of).unwrap());
             assert!(learned > least - 1e-9 && learned < most + 1e-9, "{card:?} {learned}");
@@ -487,7 +487,7 @@ fn only_who_misjudges_cards_tells_of_it() {
         let answer = bot.answer(game, p).unwrap();
         let Some((_, _, parts)) = bot.worth_of_card(game, p, &answer) else { return };
         assert_eq!(parts[part], 0.0);
-        let misjudging = Mind::of(&game.setup).misjudging(40.0, 1);
+        let misjudging = Mind::for_all_maps(&game.setup).misjudging(40.0, 1);
         told += Bot::new(&misjudging, u8::MAX).worth_of_card(game, p, &answer).is_some_and(|(_, _, parts)| parts[part] > 0.0) as usize;
     });
     assert!(told > 50, "{told}");

@@ -218,7 +218,7 @@ impl Reader {
             if !setup.tournament {
                 self.seen.insert(corporations_each(setup.corporations));
             }
-            self.two = Some([(); 2].map(|_| Bot::new(Mind::of(&setup), 0)));
+            self.two = Some([(); 2].map(|_| Bot::new(Mind::for_all_maps(&setup), 0)));
             self.game = Some(Game::start(setup, rng, &banned).map_err(|e| format!("can't start: {e:?}"))?);
             return Ok(());
         }
@@ -646,14 +646,9 @@ fn expected() -> Vec<String> {
         }
     }
     // Nobody can claim Lobbyist without Turmoil
-    let can_be = |&milestone: &Milestone| (ALL_MAPS || milestone.is_usual()) && milestone != Milestone::Lobbyist;
+    let can_be = |&milestone: &Milestone| milestone != Milestone::Lobbyist;
     all.extend(Milestone::ALL.iter().filter(|(milestone, _)| can_be(milestone)).map(|(_, name)| format!("milestone: {name}")));
-    all.extend(
-        Award::ALL
-            .iter()
-            .filter(|(award, _)| ALL_MAPS || award.is_usual())
-            .flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]),
-    );
+    all.extend(Award::ALL.iter().flat_map(|(_, name)| [format!("award: {name}"), format!("award counted at the end: {name}")]));
     for board in &crate::data::BOARDS {
         let reserved = board.noctis.map_or(0, |space| 1 << space);
         all.extend(bits(board.ocean).map(|space| format!("tile 1 on {} space {space}", board.name)));

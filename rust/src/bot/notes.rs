@@ -109,7 +109,7 @@ struct Table {
 impl Table {
     fn new(g: &Game, p: P) -> Table {
         let mut players = g.players;
-        let counts_money = ALL_MAPS && g.goals().awards.contains(&Award::Collector);
+        let counts_money = g.goals().awards.contains(&Award::Collector);
         for (seat, player) in players.iter_mut().enumerate() {
             player.to_draft = false;
             if seat != p {

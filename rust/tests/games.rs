@@ -4,7 +4,7 @@ use tm::bot::{Bot, Mind};
 use tm::cards::code;
 use tm::data::BOARDS;
 use tm::data::card::*;
-use tm::def::{ALL_MAPS, Award, Card, Cause, Few, HEAT, MONEY, MOST_GOALS, Milestone, PLANTS, Parameter, Party, module, source};
+use tm::def::{Award, Card, Cause, Few, HEAT, MONEY, MOST_GOALS, Milestone, PLANTS, Parameter, Party, module, source};
 use tm::jobs::{Act, Answer, Cont, Payment, Reaction, Step, Then, Waiting};
 use tm::random::random_answer;
 use tm::replay::parse_game;
@@ -23,7 +23,7 @@ fn start(number: u32) -> Game {
     // The goals of the map or any others, each at most once, and not always as many
     let board = number as usize / 4 % BOARDS.len();
     let mut goals = BOARDS[board].goals;
-    if ALL_MAPS && number % 7 > 2 {
+    if number % 7 > 2 {
         let (mut milestones, mut awards) = (Milestone::ALL.to_vec(), Award::ALL.to_vec());
         let count = if cfg!(feature = "big") { 1 + dice.below(MOST_GOALS) } else { MOST_GOALS };
         goals.milestones = Few::from_slice(&Vec::from_iter((0..count).map(|_| milestones.swap_remove(dice.below(milestones.len())).0))).unwrap();
@@ -112,7 +112,7 @@ fn games_end_and_refused_answers_change_nothing() {
 fn bots_play_with_every_module() {
     for number in 0..40 {
         let mut game = start(number);
-        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+        let mut bot = Bot::new(Mind::for_all_maps(&game.setup), u8::MAX);
         while let Some(p) = game.next_player() {
             let answer = bot.answer(&game, p).unwrap_or_else(|why| panic!("game {number}: no answer: {why:?}"));
             game.answer(p, &answer).unwrap_or_else(|why| panic!("game {number}: {answer:?} is refused: {why:?}"));
@@ -236,11 +236,11 @@ fn random_numbers_are_those_of_the_game() {
 fn what_a_bot_remembers_does_not_change_its_answers() {
     for game in (0..300).map(start) {
         let mut game = game;
-        let mut bot = Bot::new(Mind::of(&game.setup), u8::MAX);
+        let mut bot = Bot::new(Mind::for_all_maps(&game.setup), u8::MAX);
         let mut used = [Card::NONE; PLAYERS];
         while let Some(p) = game.next_player() {
             let answer = bot.answer(&game, p).unwrap();
-            let mut fresh = Bot::new(Mind::of(&game.setup), u8::MAX);
+            let mut fresh = Bot::new(Mind::for_all_maps(&game.setup), u8::MAX);
             fresh.used(p, used[p]);
             assert_eq!(answer, fresh.answer(&game, p).unwrap(), "{:?}", game.goals());
             match answer {
@@ -267,11 +267,12 @@ fn the_line_that_starts_a_game_is_read_in_words_and_in_its_older_forms() {
     assert_eq!(refused(&line.replace("draft=1", "draft=1 venus=1")), "the bot does not know the option venus=1");
     assert_eq!(refused(&line.replace("Elysium", "Hollandia")), "the bot does not know the board Hollandia");
     assert_eq!(refused(&line.replace("rebalance=2 ", "")), "nothing says rebalance");
-    // Only the larger program has these
-    assert_eq!(parse_game(&line.replace("Elysium", "UtopiaPlanitia")).is_ok(), ALL_MAPS);
+    // Only the larger program has this one
+    assert_eq!(parse_game(&line.replace("Elysium", "AmazonisPlanitia")).is_ok(), HAS_EXPANSIONS);
+    assert!(parse_game(&line.replace("Elysium", "UtopiaPlanitia")).is_ok());
     let goals = "Terraformer,Mayor,Gardener,Builder,Planner|Landlord,Scientist,Banker,Thermalist,";
     assert!(parse_game(&format!("{line} goals={goals}Miner")).is_ok());
-    assert_eq!(parse_game(&format!("{line} goals={goals}Collector")).is_ok(), ALL_MAPS);
+    assert!(parse_game(&format!("{line} goals={goals}Collector")).is_ok());
 }
 
 #[test]
@@ -426,7 +427,7 @@ fn a_first_action_without_a_free_area_is_passed() {
         game.players[p].first_actions[0] = ARCADIAN_COMMUNITIES;
         (game.waiting[p], game.cont[p]) = (Waiting::FirstAction, Cont::FirstActionDone(p as u8, false));
         assert_eq!(random_answer(&game, p, &mut Rng::from_words([1, 2, 3, 4])), expected, "{areas} free areas");
-        assert_eq!(Bot::new(Mind::of(&game.setup), u8::MAX).answer(&game, p).unwrap(), expected, "the bot with {areas} free areas");
+        assert_eq!(Bot::new(Mind::for_all_maps(&game.setup), u8::MAX).answer(&game, p).unwrap(), expected, "the bot with {areas} free areas");
         game.answer(p, &expected).unwrap();
     }
 }

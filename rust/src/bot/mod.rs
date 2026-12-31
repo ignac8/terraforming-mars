@@ -2,6 +2,7 @@
 //!
 //! `Bot::answer` weighs each option from the table as it is and changes nothing.
 
+mod by_map;
 pub mod choose;
 mod colonies;
 mod data;

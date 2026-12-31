@@ -67,9 +67,6 @@ pub(crate) trait Counts {
 
     /// What the milestone counts: with `Milestone::needs` it is reached, but for Briber and Merchant.
     fn milestone(&self, milestone: Milestone) -> i16 {
-        if !ALL_MAPS && !milestone.is_usual() {
-            return 0;
-        }
         let (g, p) = (self.game(), self.seat());
         let me = &g.players[p];
         let with_wild = |tag: usize| self.tag(tag) + self.tag(tag::WILD);
@@ -132,9 +129,6 @@ pub(crate) trait Counts {
     }
 
     fn award(&self, award: Award) -> i16 {
-        if !ALL_MAPS && !award.is_usual() {
-            return 0;
-        }
         let (g, p) = (self.game(), self.seat());
         let me = &g.players[p];
         let last = || g.phase == Phase::End || g.phase == Phase::Production && g.is_terraformed();
@@ -290,8 +284,8 @@ impl Game {
     /// Whether the player has what the milestone asks for.
     pub fn reaches(&self, p: P, milestone: Milestone) -> bool {
         match milestone {
-            Milestone::Briber if ALL_MAPS => self.can_pay(p, self.claim_cost(p, milestone)),
-            Milestone::Merchant | Milestone::Merchant3 if ALL_MAPS => {
+            Milestone::Briber => self.can_pay(p, self.claim_cost(p, milestone)),
+            Milestone::Merchant | Milestone::Merchant3 => {
                 self.can_afford(p, &Budget { cost: self.milestone_cost(p), reserved: [kept(milestone); 6], ..Budget::default() })
             }
             _ => self.milestone_score(p, milestone) >= self.needed(milestone),
@@ -304,13 +298,13 @@ impl Game {
 
     /// What the player pays for this milestone.
     pub fn claim_cost(&self, p: P, milestone: Milestone) -> i16 {
-        self.milestone_cost(p) + if ALL_MAPS && milestone == Milestone::Briber { BRIBE } else { 0 }
+        self.milestone_cost(p) + if milestone == Milestone::Briber { BRIBE } else { 0 }
     }
 
     /// What a question about a payment asks for.
     pub fn bill(&self, q: &Question) -> Budget {
         let keeps = match q.reaction {
-            Reaction::Pay(Then::Milestone(place)) if ALL_MAPS => kept(self.goals().milestones[place as usize]),
+            Reaction::Pay(Then::Milestone(place)) => kept(self.goals().milestones[place as usize]),
             _ => 0,
         };
         Budget { cost: q.most as i16, with: source::metals(q.steel, q.titanium), reserved: [keeps; 6], ..Budget::default() }

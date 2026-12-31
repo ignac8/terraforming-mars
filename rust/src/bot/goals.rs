@@ -406,7 +406,7 @@ impl Goals {
 
     /// Resources on an own card, more or fewer. `kind`: what that card collects.
     pub fn stored(&self, view: &View, kind: Option<Store>, count: f64) -> f64 {
-        let touched = if !ALL_MAPS { touch::STORED } else { touch::STORED | touch::KINDS | if kind.is_some_and(is_life) { touch::LIFE_STORED } else { 0 } };
+        let touched = touch::STORED | touch::KINDS | if kind.is_some_and(is_life) { touch::LIFE_STORED } else { 0 };
         self.worth_of(view, None, touched, |facts| (facts.more_stored, facts.kind_stored) = (facts.more_stored + count as i16, kind))
     }
 
