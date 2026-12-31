@@ -282,14 +282,6 @@ export class Player implements IPlayer {
     (this.opponents as Array<IPlayer>).push(...game.playersPlusMarsBot.filter((p) => p !== this));
   }
 
-  public setStock(stock: Stock): void {
-    this.stock = stock;
-  }
-
-  public setProduction(production: Production): void {
-    this.production = production;
-  }
-
   /**
    * @deprecated use |playedCards|.
    */
@@ -2045,5 +2037,13 @@ export class Player implements IPlayer {
     const cb = typeof(input) === 'function' ? input : () => input;
     const action = new SimpleDeferredAction(this, cb, priority);
     this.game.defer(action);
+  }
+
+  public setStock(stock: Stock): void {
+    this.stock = stock;
+  }
+
+  public setProduction(production: Production): void {
+    this.production = production;
   }
 }

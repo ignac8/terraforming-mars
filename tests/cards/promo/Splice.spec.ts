@@ -113,4 +113,16 @@ describe('Splice', () => {
     runAllActions(game);
     expect(player2.megaCredits).to.eq(40);
   });
+
+  it("pays MarsBot's supply for its microbe card", () => {
+    const [game, player] = testGame(1, {automa: {enabled: true}});
+    const marsBot = game.marsBot!;
+    player.playedCards.push(card);
+
+    marsBot.resolveProjectCard(newProjectCard(CardName.TARDIGRADES)!);
+    runAllActions(game);
+
+    expect(player.megaCredits).eq(2);
+    expect(marsBot.megacredits).eq(2);
+  });
 });

@@ -6,6 +6,7 @@ import {GameId, ParticipantId} from '../../src/common/Types';
 import {Session, SessionId} from '../../src/server/auth/Session';
 import {Clock} from '../../src/common/Timer';
 import {TableStatePatch, withTableState} from '../../src/server/rewind/tableState';
+import {IAccountStore} from '@/server/database/IAccountStore';
 
 export class InMemoryDatabase implements IDatabase {
   public games: Map<GameId, Array<SerializedGame | undefined>> = new Map();
@@ -13,6 +14,8 @@ export class InMemoryDatabase implements IDatabase {
   protected finishedGames: Set<GameId> = new Set();
   protected gameResults: Set<GameId> = new Set();
   protected sessions: Map<SessionId, Session> = new Map();
+  /** Unset unless a test wants this database to store accounts. */
+  public accounts?: IAccountStore;
   private clock: Clock;
 
   constructor(clock: Clock = new Clock()) {

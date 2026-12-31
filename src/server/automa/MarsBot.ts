@@ -193,7 +193,7 @@ export class MarsBot implements IMarsBot {
       const name = track.definition.tags[0];
       const space = this.tilePlacer.findGreenerySpace();
       if (space === undefined) {
-        this.game.log('${0}: no space for a final greenery (${1} track)', (b) => b.player(this.player).string(name));
+        this.game.log('${0} has no space for a final greenery (${1} track)', (b) => b.player(this.player).string(name));
         this.turnResolver.failedAction();
         continue;
       }
@@ -308,7 +308,7 @@ export class MarsBot implements IMarsBot {
 
   public maybeAdvanceTrack(trackIndex: number): void {
     if (!this.marsBotBoard.tracks[trackIndex].canAdvance()) {
-      this.game.log('${0}: track ${1} at max, no effect', (b) => b.player(this.player).number(trackIndex + 1));
+      this.game.log('${0} is at the end of track ${1}, no effect', (b) => b.player(this.player).number(trackIndex + 1));
       return;
     }
     this.advanceTrack(trackIndex);
@@ -437,7 +437,7 @@ export class MarsBot implements IMarsBot {
         this.game.log('${0} (${1}): ${2} added to action deck', (b) => b.player(this.player).cardName(corp.name).bonusCardName(bonusCardName));
         return;
       }
-      this.game.log('${0}: ${1} added to action deck', (b) => b.player(this.player).bonusCardName(bonusCardName));
+      this.game.log('${0} adds ${1} to its action deck', (b) => b.player(this.player).bonusCardName(bonusCardName));
     }
   }
 
