@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::data::card::*;
-use crate::jobs::{Act, Pick, Priority, Reaction, Then};
+use crate::jobs::{Act, On, Pick, Priority, Reaction, Then};
 use crate::rules::Tags;
 
 pub const CARDS: &[Entry] = &[
@@ -30,7 +30,7 @@ pub const CARDS: &[Entry] = &[
         FLOODING,
         Code {
             play: Some(|g, p, this| {
-                g.defer(p, Act::Ocean { on: Place::Ocean, bonuses: true, then: Then::Go(Step::new(this, 0)) })?;
+                g.defer(p, Act::Ocean { on: On::OCEAN, bonuses: true, then: Then::Go(Step::new(this, 0)) })?;
                 Ok(None)
             }),
             go: Some(flooding),
@@ -51,9 +51,10 @@ pub const CARDS: &[Entry] = &[
     (
         TERRAFORMING_GANYMEDE,
         Code {
+            // The card isn't on the table yet, so its own tag is the 1
+            raises: Some(|g, p| Raises::rating(1 + g.tag_count(p, tag::JOVIAN, Tags::WithWild))),
             play: Some(|g, p, _| {
-                // The card isn't on the table yet, so its own tag is the 1
-                g.raise_rating(p, 1 + g.tag_count(p, tag::JOVIAN, Tags::WithWild));
+                g.raise_rating(p, 1 + g.tag_count(p, tag::JOVIAN, Tags::WithWild))?;
                 Ok(None)
             }),
             ..Code::NONE
@@ -129,7 +130,7 @@ fn lose(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     if reply.tag != NO_LOSS {
         let (victim, unit) = ((reply.tag / UNITS) as P, (reply.tag % UNITS) as usize);
         let &(_, count) = losses(step.card).iter().find(|loss| loss.0 == unit).ok_or(Refused::Broken("no such loss"))?;
-        g.attack(victim, unit, count, (step.card == HIRED_RAIDERS).then_some(p));
+        g.attack(p, victim, unit, count, step.card == HIRED_RAIDERS);
     }
     Ok(None)
 }
@@ -141,7 +142,7 @@ const KEEP_MONEY: u8 = 1;
 fn flooding(g: &mut Game, p: P, step: Step, reply: &Reply) -> Asks {
     if step.step == 1 {
         if reply.tag == REMOVE_MONEY {
-            g.attack(reply.player as P, MONEY, 4, None);
+            g.attack(p, reply.player as P, MONEY, 4, false);
         }
     } else if reply.space != Reply::NONE.space {
         let beside = g.tiles & g.board().next[reply.space as usize];

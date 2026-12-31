@@ -7,8 +7,13 @@ name = "tm"
 version = "0.1.0"
 
 [[package]]
+name = "tm-big"
+version = "0.1.0"
+
+[[package]]
 name = "tm-wasm"
 version = "0.1.0"
 dependencies = [
  "tm",
+ "tm-big",
 ]

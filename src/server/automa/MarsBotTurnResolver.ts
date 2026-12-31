@@ -1,4 +1,3 @@
-import {LogHelper} from '@/server/LogHelper';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {ICard} from '@/server/cards/ICard';
 import {CardName} from '@/common/cards/CardName';
@@ -116,7 +115,7 @@ export class MarsBotTurnResolver {
 
     // A cube's effect can move this track on again, so this keeps the space reached here
     const position = track.position;
-    this.marsBot.game.log('${0}: ${1} track to ${2}', (b) => b.player(this.marsBot.player).string(this.trackName(trackIndex)).number(position));
+    this.marsBot.game.log('${0} advances the ${1} track to ${2}', (b) => b.player(this.marsBot.player).string(this.trackName(trackIndex)).number(position));
 
     // A cube fires before the icon on its space resolves (corp, colony and trade fleet cubes)
     if (!this.marsBot.triggerTrackCube(trackIndex, position) && result.type === 'action') {
@@ -298,7 +297,6 @@ export class MarsBotTurnResolver {
       return;
     }
     this.marsBot.game.increaseVenusScaleLevel(this.marsBot.player, 1);
-    LogHelper.logVenusIncrease(this.marsBot.player, 1);
   }
 
   /** Gains `count` floaters with Venus Next. Without it the icon is ignored (BGG 3509922). */

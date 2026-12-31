@@ -16,6 +16,7 @@ import {restoreTestDatabase, setTestDatabase} from '../testing/setup';
 import {testGame} from '../TestGame';
 import {Phase} from '../../src/common/Phase';
 import {BOT_LEVELS, HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
+import {definedOrThrow} from '@/common/utils/utils';
 
 const TWO_PLAYERS = [
   {name: 'a', color: 'red', beginner: false, handicap: 0, first: true},
@@ -151,6 +152,13 @@ describe('ApiCreateGame', () => {
       scaffolding.req.emitter.emit('end');
     });
     await Promise.all(([emit, post]));
+  }
+
+  /** Returns the game the last request created. */
+  async function createdGame(): Promise<IGame> {
+    expect(res.statusCode).eq(statusCode.ok);
+    const model = JSON.parse(res.content) as SimpleGameModel;
+    return definedOrThrow(await scaffolding.ctx.gameLoader.getGame(model.id));
   }
 
   // A complete create-game request for a two-player game.
@@ -330,6 +338,7 @@ describe('ApiCreateGame', () => {
   for (const run of [
     {change: {}, expected: undefined},
     {change: {boards: [BoardName.HELLAS, BoardName.ELYSIUM]}, expected: undefined},
+    {change: {boards: [BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA]}, expected: undefined},
     {change: {cardRebalance: 3, bannedCards: [CardName.ANTS]}, expected: undefined},
     // Tournament rules replace the settings that bots can't play with
     {change: {expansions: {...EXPANSIONS, tournament: true, venus: true}, solarPhaseOption: true}, expected: undefined},
@@ -339,7 +348,7 @@ describe('ApiCreateGame', () => {
     {change: {players: PERSON_AND_BOT.map((player) => ({...player, bot: true}))}, expected: 'At least one player must be a person.'},
     {change: {players: [...FOUR_PLAYERS, FIFTH_BOT]}, expected: undefined},
     {change: {players: [...FOUR_PLAYERS, FIFTH_BOT, {...FIFTH_BOT, color: 'purple'}]}, expected: 'Computer players can only join games of 2 to 5 players.'},
-    {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Computer players can only play on Tharsis, Hellas and Elysium.'},
+    {change: {boards: [BoardName.THARSIS, BoardName.AMAZONIS_PLANITIA]}, expected: 'Computer players can only play on Tharsis, Hellas, Elysium, Utopia Planitia, Vastitas Borealis and Terra Cimmeria.'},
     {change: {expansions: {...EXPANSIONS, prelude: true}}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
     {change: {expansions: {...EXPANSIONS, corpera: false}}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
     {change: {expansions: undefined}, expected: 'Computer players can only play the base game with Corporate Era, without other expansions.'},
@@ -922,6 +931,51 @@ describe('ApiCreateGame', () => {
     const res3 = new MockResponse();
     await postGame(apiCreateGame, req3, res3);
     expect(res3.statusCode).not.eq(statusCode.tooManyRequests);
+  });
+
+  it('creates a MarsBot game', async () => {
+    await postConfig({...newGameConfigForTest(), automa: {enabled: true}});
+
+    const game = await createdGame();
+    expect(game.marsBot).is.not.undefined;
+  });
+
+  for (const run of [
+    {automa: false, expected: statusCode.ok},
+    {automa: true, expected: statusCode.badRequest},
+  ] as const) {
+    it('leaves Mons Insurance out of the custom corporations it counts in a MarsBot game, ' + JSON.stringify(run), async () => {
+      await postConfig({
+        ...newGameConfigForTest(),
+        automa: {enabled: run.automa},
+        customCorporationsList: [CardName.MONS_INSURANCE],
+        startingCorporations: 1,
+      });
+
+      expect(res.statusCode).eq(run.expected);
+    });
+  }
+
+  it('rejects MarsBot with more than one player', async () => {
+    await postConfig({...twoPlayerConfig, automa: {enabled: true}});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot plays against one player only');
+  });
+
+  it('ignores an automa that is not a boolean', async () => {
+    await postConfig({...twoPlayerConfig, automa: {enabled: 'yes'}});
+
+    const game = await createdGame();
+    expect(game.gameOptions.automa.enabled).is.false;
+    expect(game.marsBotPlayer).is.undefined;
+  });
+
+  it('rejects what MarsBot cannot play', async () => {
+    await postConfig({...newGameConfigForTest(), boards: [BoardName.HELLAS], draftVariant: true, automa: {enabled: true}});
+
+    expect(res.statusCode).eq(statusCode.badRequest);
+    expect(res.content).contains('MarsBot cannot play with: Hellas, Draft variant');
   });
 
   it('rejects an empty board list', async () => {

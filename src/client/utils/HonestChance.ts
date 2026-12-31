@@ -1,3 +1,4 @@
+import {BoardName} from '@/common/boards/BoardName';
 import {BotLevel} from '@/common/bot/BotLevel';
 
 /**
@@ -11,11 +12,24 @@ const CURVES: Partial<Record<number, Partial<Record<BotLevel, Partial<Record<num
     5: {2: [0.53, 1.34]},
     7: {2: [0.79, 1.45]},
   },
+  5: {
+    5: {2: [0.65, 1.36], 3: [0.96, 1.80], 4: [1.00, 1.80], 5: [1.04, 2.04]},
+    6: {2: [0.84, 1.61], 3: [1.06, 1.91], 4: [1.07, 1.84], 5: [1.12, 1.97]},
+    7: {2: [0.86, 1.61], 3: [1.07, 1.91], 4: [1.08, 1.84]},
+  },
 };
+
+/** The maps of the test games. */
+const BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
 
 /** The part of games that a bot really wins where it tells a chance. */
 export class HonestChance {
   private constructor(private readonly step: number, private readonly slope: number) {}
+
+  /** Whether test games were played on this map. On the others nobody knows what the chance means that a bot tells. */
+  public static knows(board: BoardName): boolean {
+    return BOARDS.includes(board);
+  }
 
   /** `undefined` if nobody has measured it for these games. `levels` are those of all bots at the table: with different ones nothing is known. */
   public static for(bot: number | undefined, players: number, levels: ReadonlyArray<BotLevel>): HonestChance | undefined {

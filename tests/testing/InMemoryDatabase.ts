@@ -9,6 +9,7 @@ import {TableStatePatch, withTableState} from '../../src/server/rewind/tableStat
 import {MarkedPosition} from '@/server/replay/MarkedPosition';
 import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '@/server/replay/MoveMark';
+import {IAccountStore} from '@/server/database/IAccountStore';
 
 export class InMemoryDatabase implements IDatabase {
   public games: Map<GameId, Array<SerializedGame | undefined>> = new Map();
@@ -19,6 +20,8 @@ export class InMemoryDatabase implements IDatabase {
   protected moveMarks: Map<string, MoveMark> = new Map();
   protected moveAnalyses: Map<GameId, Array<StoredAnalysis>> = new Map();
   protected markedPositions: Map<string, MarkedPosition> = new Map();
+  /** Unset unless a test wants this database to store accounts. */
+  public accounts?: IAccountStore;
   private clock: Clock;
 
   constructor(clock: Clock = new Clock()) {

@@ -371,7 +371,7 @@
 
           </div>
 
-          <div class="create-game-page-column" v-if="playersCount > 1">
+          <div class="create-game-page-column" v-if="playersCount > 1 || automa">
             <h4 v-i18n>Multiplayer Options</h4>
 
             <div class="create-game-page-column-row">
@@ -465,6 +465,15 @@
                 <span v-i18n>Judge link</span>
               </label>
             </template>
+          </div>
+
+          <div class="create-game-page-column" v-if="playersCount === 1">
+            <h4 v-i18n>MarsBot Options</h4>
+
+            <input type="checkbox" v-model="automa" id="automa-checkbox">
+            <label for="automa-checkbox">
+              <span v-i18n>MarsBot (Automa)</span>
+            </label>
           </div>
 
           <div class="create-game-players-cont">
@@ -667,6 +676,7 @@ import {validateNewGameConfig, validationDetails, ValidationErrors} from '@/comm
 import ValidationErrorsPopup from './ValidationErrorsPopup.vue';
 import {getPreferences, PreferencesManager} from '@/client/utils/PreferencesManager';
 import {ProfileResponse, ProfileUser} from '@/common/app/ProfileResponse';
+import {Difficulty} from '@/common/automa/AutomaTypes';
 
 type Refs = {
   file: HTMLInputElement;
@@ -762,6 +772,9 @@ export default defineComponent({
     },
     'expansions.venus': function(value: boolean) {
       this.solarPhaseOption = value;
+      if (value === false) {
+        this.altVenusBoard = false;
+      }
     },
     'expansions.turmoil': function(value: boolean) {
       if (value === false) {
@@ -779,6 +792,9 @@ export default defineComponent({
     'expansions.prelude': function(value: boolean) {
       if (value === true && this.preludeDraftVariant === undefined) {
         this.preludeDraftVariant = true;
+      }
+      if (value === false) {
+        this.twoCorpsVariant = false;
       }
     },
     'expansions.prelude2': function(value: boolean) {
@@ -918,6 +934,10 @@ export default defineComponent({
         twoCorpsVariant: this.twoCorpsVariant,
         startingCeos: this.startingCeos,
         startingPreludes: this.startingPreludes,
+        automa: {
+          enabled: this.automa && this.playersCount === 1,
+          difficulty: Difficulty.NORMAL,
+        },
         experiment: {...this.experiment},
       };
     },

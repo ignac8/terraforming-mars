@@ -74,7 +74,7 @@ pub(super) fn pairs(bot: &Bot, g: &Game, me: P, singles: &[Answer]) -> Vec<Line>
     let had_plants = g.menu(me).greenery != 0;
     for &first in all.iter().filter(|one| !singles.contains(one) && !is_left_out(one)) {
         let is_wanted = match after(bot, me, *g, &first) {
-            Some((_, Answer::Milestone(goal))) => !g.reaches(me, g.board().milestones[goal as usize]),
+            Some((_, Answer::Milestone(goal))) => !g.reaches(me, g.goals().milestones[goal as usize]),
             Some((_, Answer::Greenery(_))) => !had_plants,
             _ => false,
         };
@@ -98,7 +98,7 @@ pub(super) fn pairs(bot: &Bot, g: &Game, me: P, singles: &[Answer]) -> Vec<Line>
         for then in others.into_iter().filter(|one| !is_free(one) && !is_left_out(one)) {
             let other_way = before(&then);
             let takes_away = match (first, &other_way) {
-                (Answer::Milestone(goal), Some((table, _))) => !table.reaches(me, g.board().milestones[*goal as usize]),
+                (Answer::Milestone(goal), Some((table, _))) => !table.reaches(me, g.goals().milestones[*goal as usize]),
                 _ => false,
             };
             // If the bot goes on with the first one after the second by itself, that single action has the same play-outs
@@ -130,7 +130,10 @@ fn is_better(one: &Game, other: &Game, me: P) -> bool {
     };
     // Two cards help only the next one. Turned round that help would be used up
     let last = other.players[me].last_played;
-    if last != one.players[me].last_played && last != Card::NONE && (last == INDENTURED_WORKERS || other.def(last).easier_next_only) {
+    if last != one.players[me].last_played
+        && last != Card::NONE
+        && (last == INDENTURED_WORKERS || other.def(last).easier.is_some_and(|easier| easier.next_only))
+    {
         return false;
     }
     let has = |g: &Game| g.players[me].stock.into_iter().chain(g.players[me].production).collect::<Vec<_>>();

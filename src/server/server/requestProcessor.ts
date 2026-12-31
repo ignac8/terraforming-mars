@@ -51,9 +51,11 @@ import {serverId, statsId} from '../utils/server-ids';
 import {newIpBlocklist} from './IPBlocklist';
 import {newIpTracker} from './IPTracker';
 import {SessionManager} from './auth/SessionManager';
+import {Database} from '@/server/database/Database';
 import {AuthCookies} from '@/server/server/auth/authcookies';
 import {CookieName} from '@/server/server/auth/CookieName';
 import {AuthUser, configuredLoginProviders} from '@/server/server/auth/AuthUser';
+import {Account} from '@/server/server/auth/Account';
 import {getHerokuIpAddress} from './heroku';
 import * as responses from './responses';
 import {EndGameLog} from '../routes/EndGameLog';
@@ -117,16 +119,27 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_GAMES, ApiGames.INSTANCE],
     [paths.API_HEAP_SNAPSHOT, ApiHeapSnapshot.INSTANCE],
     [paths.API_IPS, ApiIPs.INSTANCE],
-    [paths.API_METRICS, ApiMetrics.INSTANCE],
-    [paths.API_MOVE_MARKS, ApiMoveMarks.INSTANCE],
-    [paths.API_MOVE_ANALYSIS, ApiMoveAnalysis.INSTANCE],
-    [paths.API_PLAYER, ApiPlayer.INSTANCE],
-    [paths.API_STATS, ApiStats.INSTANCE],
     [paths.API_JUDGE, ApiJudge.INSTANCE],
     [paths.API_JUDGE_FREEZE, ApiJudgeFreeze.INSTANCE],
     [paths.API_JUDGE_REWIND, ApiJudgeRewind.INSTANCE],
+    [paths.API_LOGOUT, ApiLogout.INSTANCE],
+    [paths.API_METRICS, ApiMetrics.INSTANCE],
+    [paths.API_MOVE_ANALYSIS, ApiMoveAnalysis.INSTANCE],
+    [paths.API_MOVE_MARKS, ApiMoveMarks.INSTANCE],
+    [paths.API_PLAYER, ApiPlayer.INSTANCE],
+    [paths.API_PROFILE, ApiProfile.INSTANCE],
+    [paths.API_REPLAY_MARK, ApiMarkMove.INSTANCE],
+    [paths.API_REPLAY_MOVES, ApiReplayMoves.INSTANCE],
+    [paths.API_REPLAY_VIEW, ApiReplayView.INSTANCE],
+    [paths.API_REWIND, ApiRewind.INSTANCE],
+    [paths.API_REWIND_VOTE, ApiRewindVote.INSTANCE],
     [paths.API_SPECTATOR, ApiSpectator.INSTANCE],
+    [paths.API_STATS, ApiStats.INSTANCE],
     [paths.API_WAITING_FOR, ApiWaitingFor.INSTANCE],
+    [paths.AUTH_DISCORD_CALLBACK, AuthDiscordCallback.INSTANCE],
+    [paths.AUTH_DISCORD_START, AuthDiscordStart.INSTANCE],
+    [paths.AUTH_GOOGLE_CALLBACK, AuthGoogleCallback.INSTANCE],
+    [paths.AUTH_GOOGLE_START, AuthGoogleStart.INSTANCE],
     [paths.AUTOPASS, Autopass.INSTANCE],
     [paths.CARDS, ServeApp.INSTANCE],
     [paths.END_GAME_LOG, EndGameLog.INSTANCE],
@@ -134,28 +147,17 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.GAME, GameHandler.INSTANCE],
     [paths.GAMES_OVERVIEW, GamesOverview.INSTANCE],
     [paths.HELP, ServeApp.INSTANCE],
+    [paths.JUDGE, ServeApp.INSTANCE],
     [paths.LOAD, Load.INSTANCE],
     [paths.LOAD_GAME, LoadGame.INSTANCE],
     [paths.LOGIN, Login.INSTANCE],
-    [paths.API_LOGOUT, ApiLogout.INSTANCE],
-    [paths.AUTH_DISCORD_CALLBACK, AuthDiscordCallback.INSTANCE],
-    [paths.AUTH_DISCORD_START, AuthDiscordStart.INSTANCE],
-    [paths.AUTH_GOOGLE_CALLBACK, AuthGoogleCallback.INSTANCE],
-    [paths.AUTH_GOOGLE_START, AuthGoogleStart.INSTANCE],
     [paths.NEW_GAME, ServeApp.INSTANCE],
     [paths.PLAYER, ServeApp.INSTANCE],
     [paths.PLAYER_INPUT, PlayerInput.INSTANCE],
-    [paths.API_PROFILE, ApiProfile.INSTANCE],
-    [paths.API_REPLAY_MARK, ApiMarkMove.INSTANCE],
-    [paths.API_REPLAY_MOVES, ApiReplayMoves.INSTANCE],
-    [paths.API_REPLAY_VIEW, ApiReplayView.INSTANCE],
-    [paths.API_REWIND, ApiRewind.INSTANCE],
-    [paths.API_REWIND_VOTE, ApiRewindVote.INSTANCE],
     [paths.PROPOSAL, ServePage.PROPOSAL],
     [paths.PROPOSAL + '/', ServePage.PROPOSAL], // People share the link with a slash at the end.
     [paths.REPLAY, ServeApp.INSTANCE],
     [paths.RESET, Reset.INSTANCE],
-    [paths.JUDGE, ServeApp.INSTANCE],
     [paths.SPECTATOR, ServeApp.INSTANCE],
     ['sw.js', ServeAsset.INSTANCE],
     [paths.THE_END, ServeApp.INSTANCE],
@@ -211,19 +213,24 @@ export function metricsPathOf(pathname: string): string {
 const AUTH_ENABLED = stringToBoolean(process.env.AUTH_ENABLED, false);
 const LOGIN_PROVIDERS = configuredLoginProviders();
 
-function getAuthenticatedUser(req: Request): { user: AuthUser | undefined; sessionid: SessionId | undefined } {
+async function getAuthenticatedUser(req: Request): Promise<{user: AuthUser | undefined, account: Account | undefined, sessionid: SessionId | undefined}> {
   const sessionManager = SessionManager.getInstance();
   let user: AuthUser | undefined = undefined;
+  let account: Account | undefined = undefined;
   let sessionid: SessionId | undefined = undefined;
   try {
     sessionid = AuthCookies.extract(req, CookieName.sessionId);
     if (sessionid !== undefined) {
-      user = sessionManager.get(sessionid);
+      const session = sessionManager.get(sessionid);
+      user = session?.authUser;
+      if (session?.accountId !== undefined) {
+        account = await Database.getInstance().accounts?.getAccount(session.accountId);
+      }
     }
   } catch (e) {
     console.error('While extracting cookies', e);
   }
-  return {user, sessionid};
+  return {user, account, sessionid};
 }
 
 export async function processRequest(req: Request, res: Response): Promise<void> {
@@ -253,7 +260,7 @@ export async function processRequest(req: Request, res: Response): Promise<void>
     const handler = getHandler(pathname);
     if (handler !== undefined) {
       metricsPathname = metricsPathOf(pathname);
-      const {user, sessionid} = getAuthenticatedUser(req);
+      const {user, account, sessionid} = await getAuthenticatedUser(req);
       loggedIn = user !== undefined;
       const ctx: Context = {
         url: url,
@@ -268,6 +275,7 @@ export async function processRequest(req: Request, res: Response): Promise<void>
         },
         sessionid: sessionid,
         user: user,
+        account: account,
         requireLoginEnabled: AUTH_ENABLED,
         loginProviders: LOGIN_PROVIDERS,
         urlParams: new UrlParams(url.searchParams),

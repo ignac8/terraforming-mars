@@ -384,7 +384,11 @@ export class Game implements IGame, Logger {
     const projectDeck = new ProjectDeck(gameCards.getProjectCards(), [], rng);
     projectDeck.shuffle();
 
-    const corporationDeck = new CorporationDeck(gameCards.getCorporationCards(), [], rng);
+    let corporationCards = gameCards.getCorporationCards();
+    if (gameOptions.automa.enabled) {
+      corporationCards = AutomaGameSetup.filterCorporationCards(corporationCards);
+    }
+    const corporationDeck = new CorporationDeck(corporationCards, [], rng);
     corporationDeck.shuffle();
 
     const preludeDeck = new PreludeDeck(gameCards.getPreludeCards(), [], rng);
@@ -1175,7 +1179,6 @@ export class Game implements IGame, Logger {
           .annotate(GlobalParameter.TEMPERATURE)
           .andThen(() => {
             this.increaseTemperature(player, 1);
-            this.log('${0} acted as World Government and increased temperature', (b) => b.player(player));
             return undefined;
           }),
       );
@@ -1186,7 +1189,6 @@ export class Game implements IGame, Logger {
           .annotate(GlobalParameter.OXYGEN)
           .andThen(() => {
             this.increaseOxygenLevel(player, 1);
-            this.log('${0} acted as World Government and increased oxygen level', (b) => b.player(player));
             return undefined;
           }),
       );
@@ -1197,7 +1199,6 @@ export class Game implements IGame, Logger {
           .annotate(GlobalParameter.OCEANS)
           .andThen((space) => {
             this.addOcean(player, space);
-            this.log('${0} acted as World Government and placed an ocean', (b) => b.player(player));
             return undefined;
           }),
       );
@@ -1206,7 +1207,6 @@ export class Game implements IGame, Logger {
       orOptions.options.push(
         new SelectOption('Increase Venus scale', 'Increase').andThen(() => {
           this.increaseVenusScaleLevel(player, 1);
-          this.log('${0} acted as World Government and increased Venus scale', (b) => b.player(player));
           return undefined;
         }),
       );
@@ -1221,7 +1221,7 @@ export class Game implements IGame, Logger {
             'Remove an unprotected hazard',
             unprotectedHazardSpaces).andThen((space) => {
             space.tile = undefined;
-            this.log('${0} acted as World Government and removed a hazard tile', (b) => b.player(player));
+            this.log('${0} (as World Government) removed a hazard tile', (b) => b.player(player));
             return undefined;
           }),
         );
@@ -1501,6 +1501,15 @@ export class Game implements IGame, Logger {
     player.takeAction();
   }
 
+  /* Logs a global parameter increase, attributed to World Government during the solar phase. */
+  private logGlobalParameterIncrease(player: IPlayer, steps: number, icon: string): void {
+    if (this.phase === Phase.SOLAR) {
+      this.log('${0} (as World Government) +${1} ' + icon, (b) => b.player(player).number(steps));
+    } else {
+      this.log('${0} +${1} ' + icon, (b) => b.player(player).number(steps));
+    }
+  }
+
   public increaseOxygenLevel(player: IPlayer, increments: -2 | -1 | 1 | 2): void {
     if (this.oxygenLevel >= this.max.oxygen) {
       return undefined;
@@ -1515,6 +1524,7 @@ export class Game implements IGame, Logger {
     // Literal typing makes |increments| a const
     const steps = Math.min(increments, this.max.oxygen - this.oxygenLevel);
     const newOxygenLevel = this.oxygenLevel + steps;
+    this.logGlobalParameterIncrease(player, steps, ':g:oxygen:');
 
     if (this.phase !== Phase.SOLAR) {
       TurmoilHandler.onGlobalParameterIncrease(player, GlobalParameter.OXYGEN, steps);
@@ -1549,6 +1559,7 @@ export class Game implements IGame, Logger {
     // Literal typing makes |increments| a const
     const steps = Math.min(increments, venusStepsBetween(this.venusScaleLevel, this.max.venus));
     const newValue = venusLevelAfterSteps(this.venusScaleLevel, steps);
+    this.logGlobalParameterIncrease(player, steps, ':g:venus:');
 
     grantGlobalParameterTrackBonuses(player, 'venus', this.venusScaleLevel, newValue);
 
@@ -1603,6 +1614,7 @@ export class Game implements IGame, Logger {
     // Literal typing makes |increments| a const
     const steps = Math.min(increments, (this.max.temperature - this.temperature) / 2);
     const newTemperature = this.temperature + steps * 2;
+    this.logGlobalParameterIncrease(player, steps, ':g:temp:');
 
     if (this.phase !== Phase.SOLAR) {
       for (const card of player.playedCards) {
@@ -1678,7 +1690,7 @@ export class Game implements IGame, Logger {
     this.simpleAddTile(player, space, tile);
 
     // Part 5. Collect the bonuses
-    if (this.phase !== Phase.SOLAR) {
+    if (this.phase !== Phase.SOLAR && !player.isMarsBot) {
       if (options?.placementBonuses !== false) {
         // grantSpaceBonuses: false skips the printed space bonuses the same way
         // covering an existing tile does. Adjacency rewards (like the ocean
@@ -1696,7 +1708,7 @@ export class Game implements IGame, Logger {
         const [inside, outside] = partition(spaces, ((space) => space.spaceType === SpaceType.DEFLECTION_ZONE));
         player.withinDeflectionZone = inside.length > 0 && outside.length === 0;
       }
-    } else {
+    } else if (this.phase === Phase.SOLAR) {
       // This still applies during the solar phase, but only rewards the
       // bonus for tile owners.
       AresHandler.ifAres(this, () => {
@@ -1709,6 +1721,9 @@ export class Game implements IGame, Logger {
     UnderworldExpansion.onTilePlaced(this, space);
 
     this.triggerForAllCards((p, c) => c.onTilePlaced?.(p, player, space, BoardType.MARS));
+    if (this.marsBot?.player === player) {
+      this.marsBot.hooks.handleTilePlaced(space);
+    }
 
     if (initialTileType !== undefined) {
       AresHandler.ifAres(this, () => {
@@ -1734,7 +1749,7 @@ export class Game implements IGame, Logger {
     const oceanAdjacencyBonus = adjacentOceanCount * player.oceanBonus;
     if (oceanAdjacencyBonus > 0) {
       player.stock.add(Resource.MEGACREDITS, oceanAdjacencyBonus);
-      this.log('${0} gained ${1}:r:mc: from ${2} ocean(s)', (b) => b.player(player).number(oceanAdjacencyBonus).number(adjacentOceanCount));
+      this.log('${0} gained ${1}:r:mc: from ${2}:g:ocean:', (b) => b.player(player).number(oceanAdjacencyBonus).number(adjacentOceanCount));
     }
   }
 

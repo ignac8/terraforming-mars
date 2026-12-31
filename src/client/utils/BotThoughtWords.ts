@@ -103,7 +103,8 @@ export class BotThoughtWords {
         return {move: this.move(move)};
       }
       const [win, points, place, games] = move.odds;
-      return {move: this.move(move), win: this.numbers.format(honest?.of(win) ?? win) + '%', points: this.numbers.format(points), place: this.numbers.format(place), games: String(games)};
+      const chance = this.showsChance ? {win: this.numbers.format(honest?.of(win) ?? win) + '%'} : {};
+      return {move: this.move(move), ...chance, points: this.numbers.format(points), place: this.numbers.format(place), games: String(games)};
     });
   }
 
@@ -117,13 +118,17 @@ export class BotThoughtWords {
       if (ahead === 0 && error === 0) {
         reasons.push(translateText('The closest other move came out the same, so the numbers give no reason for one of them.'));
       } else {
-        reasons.push(say('Lead over the closest other move: ${0} ± ${1} percentage points.', [this.numbers.format(ahead * stretch), this.numbers.format(error * stretch)]) + ' ' +
-          translateText(ahead > CLEAR * error ? 'That is more than luck.' : ahead >= 0 ? 'That could be luck.' :
-            'So the other one looked better, but too uncertain to count.'));
+        if (this.showsChance) {
+          reasons.push(say('Lead over the closest other move: ${0} ± ${1} percentage points.', [this.numbers.format(ahead * stretch), this.numbers.format(error * stretch)]) + ' ' +
+            translateText(ahead > CLEAR * error ? 'That is more than luck.' : ahead >= 0 ? 'That could be luck.' :
+              'So the other one looked better, but too uncertain to count.'));
+        }
         const facts = BOT_FACTS.filter((fact) => apart?.[fact] !== undefined);
-        reasons.push(facts.length === 0 ?
-          translateText('Nothing else in the imagined games differs enough to name a reason.') :
-          say('What this move changes, compared with the closest other one: ${0}.', [this.changed(facts, FACTS, apart ?? {})]));
+        if (facts.length > 0) {
+          reasons.push(say('What this move changes, compared with the closest other one: ${0}.', [this.changed(facts, FACTS, apart ?? {})]));
+        } else if (this.showsChance) {
+          reasons.push(translateText('Nothing else in the imagined games differs enough to name a reason.'));
+        }
       }
     }
     if (card !== undefined && first.cards?.length === 1) {
@@ -139,10 +144,15 @@ export class BotThoughtWords {
     return names.map((name) => say(words[name], [this.changes.format(values[name] ?? 0)])).join('; ');
   }
 
+  /** False on a map without test games, where people read no chance to win at all. */
+  public get showsChance(): boolean {
+    return HonestChance.knows(this.view.game.gameOptions.boardName);
+  }
+
   /** The stored thought keeps the chance as the bot told it. Only what people read is corrected. */
   private honest(bot: number | undefined): HonestChance | undefined {
     const {players, game} = this.view;
-    return HonestChance.for(bot, players.length, this.levels ?? game.gameOptions.botLevels?.map(({level}) => level) ?? []);
+    return !this.showsChance ? undefined : HonestChance.for(bot, players.length, this.levels ?? game.gameOptions.botLevels?.map(({level}) => level) ?? []);
   }
 
   /** Whether it was measured how often a bot really wins where it tells a chance. */
@@ -250,9 +260,13 @@ export class BotThoughtWords {
     case 'award': return say('Fund the award ${0}', [named]);
     case 'greenery': return say('Plants into a greenery on space ${0}', [where]);
     case 'heat': return translateText('Heat into temperature');
+    case 'policy': return translateText('Use the policy of the ruling party');
     case 'action': return say('Use the action of ${0}', [cards]);
     case 'play': return say('Play ${0} for ${1}', [cards, paid]);
+    case 'delegate': return say('Send a delegate to ${0}', [named]);
     case 'project': return say('Standard project ${0} for ${1}', [cards, paid]);
+    case 'trade': return say('Trade with ${0}', [named]);
+    case 'colony': return say('Colony tile: ${0}', [named]);
     case 'sell': return say('Sell patents: ${0}', [cards]);
     case 'pass': return translateText('Pass for this generation');
     case 'end': return translateText('End Turn');
@@ -309,15 +323,19 @@ export class BotThoughtWords {
   }
 
   private static line({move, win, points, place, games}: ThoughtRow): string {
-    return win === undefined ? move :
-      `${move} | ` + say('chance to win ${0}, points ${1}, place ${2}, games ${3}', [win, points ?? '', place ?? '', games ?? '']);
+    if (games === undefined) {
+      return move;
+    }
+    const numbers = [points ?? '', place ?? '', games];
+    return `${move} | ` + (win === undefined ? say('points ${0}, place ${1}, games ${2}', numbers) :
+      say('chance to win ${0}, points ${1}, place ${2}, games ${3}', [win, ...numbers]));
   }
 
   /** What the numbers mean. */
   private notes(thought: BotThought): ReadonlyArray<string> {
     return [
       translateText('Before a move the computer player plays the rest of the game many times in its head. It does not know the hidden cards, so it deals them anew each time.'),
-      this.chance(thought),
+      ...(this.showsChance ? [this.chance(thought)] : []),
       translateText('The first move is the one that it made. The others are measured on the imagined games that they have in common with it.'),
     ];
   }

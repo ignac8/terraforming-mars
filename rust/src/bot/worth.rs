@@ -9,9 +9,9 @@ use super::data::EXTRAS;
 use super::math::{exp, round};
 use super::pace::*;
 use super::touch::{self, Touch};
-use super::view::{Level, Prices, TileKind, View};
+use super::view::{Prices, TileKind, View};
 use crate::data::card::*;
-use crate::data::{DEFS, PRINTED_CORPORATIONS, PROJECTS, ROWS};
+use crate::data::{DEFS, ROWS, TOURNAMENT_CORPORATIONS};
 use crate::def::*;
 use crate::state::*;
 
@@ -42,12 +42,15 @@ pub const PARTS: [&str; 13] =
 pub const IN_DRAFT: usize = 11;
 
 pub fn is_tournament(card: Card) -> bool {
-    card.0 as usize >= PROJECTS + PRINTED_CORPORATIONS
+    TOURNAMENT_CORPORATIONS.iter().any(|numbers| numbers.contains(&card.0))
 }
 
-/// The printed corporation that a tournament corporation is a copy of, if these games have it. Otherwise the card itself.
+/// The card with the same effect that the estimates here name: of a corporation and its copy for tournaments they know one.
 fn printed(card: Card) -> Card {
     match card {
+        ECOTEC => ECOTEC_TOURNAMENT,
+        PALLADIN_SHIPPING => PALLADIN_SHIPPING_TOURNAMENT,
+        SAGITTA_FRONTIER_SERVICES => SAGITTA_FRONTIER_SERVICES_TOURNAMENT,
         CREDICOR_TOURNAMENT => CREDICOR,
         INTERPLANETARY_CINEMATICS_TOURNAMENT => INTERPLANETARY_CINEMATICS,
         INVENTRIX_TOURNAMENT => INVENTRIX,
@@ -56,6 +59,18 @@ fn printed(card: Card) -> Card {
         TERACTOR_TOURNAMENT => TERACTOR,
         UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT => UNITED_NATIONS_MARS_INITIATIVE,
         _ => card,
+    }
+}
+
+fn worth_on_track(p: &Prices, bonus: TrackBonus) -> f64 {
+    match bonus {
+        TrackBonus::HeatProduction => p.production[HEAT],
+        TrackBonus::PlantProduction => p.production[PLANTS],
+        TrackBonus::Card => p.card,
+        TrackBonus::Rating => p.tr,
+        TrackBonus::Colony => 0.0,
+        TrackBonus::Ocean => p.ocean,
+        TrackBonus::Temperature => p.temperature,
     }
 }
 
@@ -131,22 +146,22 @@ pub struct Special {
     /// Those whose action takes energy.
     pub hungry: CardSet,
     /// By the card: what it waits for, see `waits_for`.
-    pub waits_for: [u32; ROWS[0].len()],
+    pub waits_for: [u32; NUMBERS],
     /// By the card: what playing it touches, and what it looks at if it is one of `paying`.
-    pub touches: [Touch; ROWS[0].len()],
-    pub looks_at: [Touch; ROWS[0].len()],
+    pub touches: [Touch; NUMBERS],
+    pub looks_at: [Touch; NUMBERS],
 }
 
 pub static SPECIAL: LazyLock<[Special; ROWS.len()]> = LazyLock::new(|| {
     std::array::from_fn(|level| {
         let def = |i: usize| &DEFS[ROWS[level][i] as usize];
-        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..ROWS[0].len()).filter(|&i| test(Card(i as u8), def(i))).map(|i| Card(i as u8)).collect();
+        let all = |test: &dyn Fn(Card, &Def) -> bool| (0..NUMBERS).filter(|&i| test(Card(i as u16), def(i))).map(|i| Card(i as u16)).collect();
         Special {
             paying: all(&pays),
             hungry: all(&|_, def| energy_for_action(def) > 0),
-            waits_for: std::array::from_fn(|i| waits_for(Card(i as u8), def(i))),
+            waits_for: std::array::from_fn(|i| waits_for(Card(i as u16), def(i))),
             touches: std::array::from_fn(|i| touch::of_card(def(i))),
-            looks_at: std::array::from_fn(|i| touch::of_payer(printed(Card(i as u8)), counted(def(i)).map_or(0, |points| points.tags as Touch))),
+            looks_at: std::array::from_fn(|i| touch::of_payer(printed(Card(i as u16)), counted(def(i)).map_or(0, |points| points.tags as Touch))),
         }
     })
 });
@@ -248,7 +263,7 @@ impl View<'_> {
     /// What a resource on an own card is worth: `plain_resource_worth`, and what it does for awards.
     pub fn resource_worth(&self, card: Card, p: &Prices) -> f64 {
         let value = self.plain_resource_worth(card, p);
-        if self.w.stored_goal > 0.0 { value + self.w.stored_goal * self.goals().stored(self, 1.0) } else { value }
+        if self.w.stored_goal > 0.0 { value + self.w.stored_goal * self.goals().stored(self, self.g.def(card).store, 1.0) } else { value }
     }
 
     /// Points per resource on the card and what else a resource there buys.
@@ -428,7 +443,7 @@ impl View<'_> {
 
     /// The resources that Manutech gets with steps of production.
     pub fn gained_too(&self, p: &Prices, unit: usize, count: f64) -> f64 {
-        if count > 0.0 && self.g.has(self.p, MANUTECH_TOURNAMENT) { count * p.stock[unit] } else { 0.0 }
+        if count > 0.0 && self.g.has_manutech(self.p) { count * p.stock[unit] } else { 0.0 }
     }
 
     /// What it does for awards if so much of this comes or goes now.
@@ -460,6 +475,9 @@ impl View<'_> {
                     }
                 }
             }
+        }
+        if only != Only::Production && b.any_resource > 0 {
+            value += b.any_resource as f64 * p.stock.iter().copied().fold(0.0, f64::max);
         }
         if let Some(production) = &b.production {
             for (unit, count) in production.some() {
@@ -511,10 +529,13 @@ impl View<'_> {
             value += steps * p.tr + self.goals().rating(self, round(steps));
         }
         if b.temperature > 0 {
-            value += self.raise(p, Level::Temperature, b.temperature as f64);
+            value += self.raise(p, Parameter::Temperature, b.temperature as f64);
         }
         if b.oxygen > 0 {
-            value += self.raise(p, Level::Oxygen, b.oxygen as f64);
+            value += self.raise(p, Parameter::Oxygen, b.oxygen as f64);
+        }
+        if b.venus > 0 {
+            value += self.raise(p, Parameter::Venus, b.venus as f64);
         }
         if b.oceans > 0 {
             value += self.oceans(p, b.oceans as f64);
@@ -553,35 +574,37 @@ impl View<'_> {
             let each = if draw.pay { (0.55 * (p.card + 1.0) - 0.4).max(0.0) } else { p.card };
             value += kept * each + (seen - kept) * w.keep_bonus * p.card / w.card;
         }
+        if b.colony.is_some() || b.fleets + b.trade_offset + b.trade_discount > 0 {
+            value += self.worth_for_colonies(b);
+        }
         if b.greenery_discount > 0 {
             value += (me.production[PLANTS] as f64 + 1.0) * p.t * p.stock[PLANTS] / 7.0;
         }
         value
     }
 
-    /// Steps of temperature or oxygen, with what the track gives on the way.
-    pub fn raise(&self, p: &Prices, what: Level, wanted: f64) -> f64 {
+    /// Steps of temperature, oxygen or Venus, with what the track gives on the way.
+    pub fn raise(&self, p: &Prices, what: Parameter, wanted: f64) -> f64 {
         let left = self.left[what as usize];
         let steps = if p.now { wanted.min(left) } else { still_open(wanted, self.left_later(what, self.remaining - p.n)) };
         let mut value = steps * p.tr + self.goals().rating(self, round(steps));
         if p.now {
-            if what == Level::Temperature {
-                let from = self.g.temperature as f64;
-                let passes = |level: f64| from < level && from + 2.0 * steps >= level;
-                value += (if passes(-24.0) { p.production[HEAT] } else { 0.0 })
-                    + (if passes(-20.0) { p.production[HEAT] } else { 0.0 })
-                    + (if passes(0.0) { p.ocean } else { 0.0 });
-            } else {
-                let from = self.g.oxygen as f64;
-                value += if from < 8.0 && from + steps >= 8.0 { p.temperature } else { 0.0 };
+            let from = what.steps_to(self.g.level(what)) as f64;
+            let given = self.g.board().track[what as usize].iter().filter(|&&(level, _)| {
+                let there = what.steps_to(level) as f64;
+                from < there && from + steps >= there
+            });
+            value += given.fold(0.0, |sum, (_, bonus)| sum + worth_on_track(p, *bonus));
+            // Those of Venus bring no end closer
+            if what != Parameter::Venus {
+                value += self.sooner(p, steps);
             }
-            value += self.sooner(p, steps);
         }
         value
     }
 
     pub fn oceans(&self, p: &Prices, wanted: f64) -> f64 {
-        let count = if p.now { wanted.min(self.left[2]) } else { still_open(wanted, self.left_later(Level::Oceans, self.remaining - p.n)) };
+        let count = if p.now { wanted.min(self.left[2]) } else { still_open(wanted, self.left_later(Parameter::Oceans, self.remaining - p.n)) };
         let algae = if self.g.has(self.p, ARCTIC_ALGAE) { 2.0 * p.stock[PLANTS] } else { 0.0 };
         let sooner = if p.now { self.sooner(p, count) } else { 0.0 };
         count * (p.tr + self.w.ocean_spot + algae) + self.goals().rating(self, round(count)) + sooner
@@ -748,7 +771,7 @@ impl View<'_> {
         match card {
             ADAPTATION_TECHNOLOGY => 0.5 * p.t,
             SPECIAL_DESIGN => 1.0,
-            ARCTIC_ALGAE => 2.0 * stock[PLANTS] * if p.n > 0.0 { self.left_later(Level::Oceans, self.remaining - p.n) } else { 0.0 },
+            ARCTIC_ALGAE => 2.0 * stock[PLANTS] * if p.n > 0.0 { self.left_later(Parameter::Oceans, self.remaining - p.n) } else { 0.0 },
             DECOMPOSERS => (1.0 + self.plays(p, &life)) * self.resource_worth(card, p),
             ECOLOGICAL_ZONE => (2.0 + self.plays(p, &[tag::PLANT, tag::ANIMAL])) * self.resource_worth(card, p),
             HERBIVORES => self.coming(GREENERY, p.n, 0.0) * self.resource_worth(card, p),
@@ -824,7 +847,7 @@ impl View<'_> {
             SAGITTA_FRONTIER_SERVICES_TOURNAMENT => p.card + (0.08 * 4.0 + 0.5) * self.flow(CARD, p),
             NIRGAL_ENTERPRISES_TOURNAMENT => 2.0 * 8.0 * stock[MONEY],
             RECYCLON_TOURNAMENT => (1.0 + 0.5 * self.plays(p, &[tag::BUILDING])) / 3.0 * production[PLANTS],
-            MANUTECH_TOURNAMENT => stock[STEEL] + stock[PLANTS] + 2.0 * p.t,
+            MANUTECH | MANUTECH_TOURNAMENT => stock[STEEL] + stock[PLANTS] + 2.0 * p.t,
             PALLADIN_SHIPPING_TOURNAMENT => self.paying(SPACE_EVENT, p.n, 0.0) * stock[TITANIUM],
             ECOTEC_TOURNAMENT => (2.0 + self.plays(p, &life)) * stock[PLANTS],
             UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT => self.oceans(p, 1.0) + self.city() + self.greenery(0.0),
@@ -935,7 +958,7 @@ impl View<'_> {
             let now = self.g.count_for(self.p, card, &Count::Of(points), true) as f64;
             value += (self.points(card, p) - now * p.vp).max(0.0);
         }
-        value + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.unwrap_or(CARD), p) * 0.95)
+        value + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.map_or(CARD, play_of), p) * 0.95)
     }
 
     /// What the card brings if it is played `delay` generations from now, in M€ of that time, before its price.
@@ -974,7 +997,7 @@ impl View<'_> {
             value += self.goals().card(self, card);
         }
         for discount in def.discounts {
-            value += discount.amount as f64 * self.flow(discount.tag.unwrap_or(CARD), p) * 0.95;
+            value += discount.amount as f64 * self.flow(discount.tag.map_or(CARD, play_of), p) * 0.95;
         }
         value
     }
@@ -988,11 +1011,19 @@ impl View<'_> {
         let mut parts = [
             self.points(card, p),
             effects(Behavior { production: b.production, ..Behavior::NONE }),
-            effects(Behavior { tr: b.tr, temperature: b.temperature, oxygen: b.oxygen, oceans: b.oceans, ocean_on: b.ocean_on, ..Behavior::NONE }),
+            effects(Behavior {
+                tr: b.tr,
+                temperature: b.temperature,
+                oxygen: b.oxygen,
+                venus: b.venus,
+                oceans: b.oceans,
+                ocean_on: b.ocean_on,
+                ..Behavior::NONE
+            }),
             effects(Behavior { city: b.city, city_at: b.city_at, greenery: b.greenery, tile: b.tile, ..Behavior::NONE }),
             effects(Behavior { stock: b.stock, draw: b.draw, add_here: b.add_here, add_to_any: b.add_to_any, ..Behavior::NONE }),
             self.action_worth(card, p) + self.growing(card, p),
-            self.triggers(card, p) + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.unwrap_or(CARD), p) * 0.95),
+            self.triggers(card, p) + def.discounts.iter().fold(0.0, |sum, one| sum + one.amount as f64 * self.flow(one.tag.map_or(CARD, play_of), p) * 0.95),
             self.tag_worth(card, p),
             self.goals().card(self, card),
             self.taste_of(card, p.n) - misjudged,
@@ -1012,7 +1043,7 @@ impl View<'_> {
 
     /// The learned part: M€ that the card is better than its effects say, for an early and for a late play.
     fn taste_of(&self, card: Card, n: f64) -> f64 {
-        if card.0 as usize >= PROJECTS {
+        if !card.is_project() {
             return 0.0;
         }
         let learned = self.learned(&self.mind.taste, card, n);
@@ -1020,8 +1051,11 @@ impl View<'_> {
     }
 
     /// The part of that which is a number for the card itself, from a table such as `Mind::taste`.
-    fn learned(&self, table: &[[f64; 2]; PROJECTS], card: Card, n: f64) -> f64 {
-        let Some(taste) = table.get(card.0 as usize) else { return 0.0 };
+    fn learned(&self, table: &[[f64; 2]], card: Card, n: f64) -> f64 {
+        if !card.is_project() {
+            return 0.0;
+        }
+        let taste = table[card.place()];
         let early = (n / 10.0).min(1.0);
         self.w.taste * (early * taste[0] + (1.0 - early) * taste[1])
     }
@@ -1067,12 +1101,14 @@ impl View<'_> {
         let wanted = need.count as f64;
         // Steps to the level, and steps left of this parameter
         let steps = match need.kind {
-            Needs::Oxygen => Some((wanted - g.oxygen as f64, self.left[1])),
-            Needs::Temperature => Some(((wanted - g.temperature as f64) / 2.0, self.left[0])),
-            Needs::Oceans => Some((wanted - 9.0 + self.left[2], self.left[2])),
+            Needs::Level(Parameter::Oceans) => Some((wanted - g.board().max[Parameter::Oceans as usize] as f64 + self.left[2], self.left[2])),
+            Needs::Level(what) => Some(((wanted - g.level(what) as f64) / Parameter::STEP[what as usize] as f64, self.left[what as usize])),
             _ => None,
         };
-        let easier = if w.see_easier > 0.0 { g.always_easier(self.p) as f64 } else { 0.0 };
+        let easier = match need.kind {
+            Needs::Level(what) if w.see_easier > 0.0 => g.always_easier(self.p, what) as f64,
+            _ => 0.0,
+        };
         if need.max {
             // Close to the limit others may end it before there is money for the card
             let steps = steps.map_or(9.0, |(steps, _)| steps + easier);

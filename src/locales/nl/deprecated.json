@@ -76,5 +76,17 @@
     "When you place a tile, gain 2:r:heat:": "Wanneer je een tegel plaatst, ontvang je 2 warmte",
     "gain 1:p:megacredits:": "verhoog je M€-productie met 1",
   "Allow undo": "Ongedaan maken toestaan",
-  "undo": "ongedaan gemaken"
+  "undo": "ongedaan gemaken",
+  "${0} acted as World Government and increased Venus scale": "${0} trad op als wereldregering en verhoogde de Venus-waarde",
+  "${0} acted as World Government and placed an ocean": "${0} trad op als wereldregering en plaatste een oceaan",
+  "${0} acted as World Government and increased oxygen level": "${0} trad op als wereldregering en verhoogde het zuurstofgehalte",
+  "${0} acted as World Government and increased temperature": "${0} trad op als wereldregering en verhoogde de temperatuur",
+  "${0} acted as World Government and raised the mining rate ${1} step(s)": "${0} trad op als wereldregering en verhoogde de mijn-waarde met ${1} stap(pen)",
+  "${0} raised the mining rate ${1} step(s)": "${0} verhoogde het mijn-waarde met ${1} stap(pen)",
+  "${0} acted as World Government and raised the habitat rate ${1} step(s)": "${0} trad op als wereldregering en verhoogde de habitat-waarde met ${1} stap(pen)",
+  "${0} raised the habitat rate ${1} step(s)": "${0} verhoogde de habitat-waarde ${1} stap(pen)",
+  "${0} acted as World Government and raised the logistic rate ${1} step(s)": "${0} trad op als wereldregering en verhoogde de logistieke-waarde met ${1} stap(pen)",
+  "${0} raised the logistic rate ${1} step(s)": "${0} verhoogde de logistieke-waarde ${1} stap(pen)",
+  "${0} increased Venus scale ${1} step(s)": "${0} verhoogde de Venus-waarde met ${1}",
+  "${0} raised the Venus scale ${1} step(s)": "${0} verhoogde de Venus-waarde met ${1}"
 }

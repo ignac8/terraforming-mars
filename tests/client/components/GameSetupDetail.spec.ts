@@ -46,4 +46,16 @@ describe('GameSetupDetail', () => {
       'Red (computer): 1. ' + BOT_LEVELS[0].name,
     ]);
   });
+
+  it('shows a MarsBot game', () => {
+    const wrapper = shallowMount(GameSetupDetail, {
+      ...globalConfig,
+      props: {
+        gameMode: 'automa',
+        gameOptions: fakeGameOptionsModel({automa: {enabled: true}}),
+        lastSoloGeneration: 20,
+      },
+    });
+    expect(wrapper.text()).to.include('MarsBot (Automa)');
+  });
 });

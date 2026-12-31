@@ -77,7 +77,7 @@ import {TRSource} from '../common/cards/TRSource';
 import {IParty} from './turmoil/parties/IParty';
 import {newStandardDraft} from './Draft';
 import {Message} from '../common/logs/Message';
-import {AuthUserId, toAuthUserId} from '@/server/server/auth/AuthUser';
+import {SeatOwner, toSeatOwner} from '@/server/server/auth/Account';
 import {AlliedParty} from '../common/turmoil/Types';
 import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
@@ -103,8 +103,8 @@ export class Player implements IPlayer {
   public game: IGame;
   public tags: Tags;
   public colonies: Colonies;
-  public readonly production: Production;
-  public readonly stock: Stock;
+  public production: Production;
+  public stock: Stock;
   public readonly opponents: ReadonlyArray<IPlayer> = [];
   private _alliedParty: AlliedParty | undefined;
 
@@ -188,7 +188,7 @@ export class Player implements IPlayer {
   public totalDelegatesPlaced: number = 0;
   public globalParameterSteps: Record<GlobalParameter, number> = {...DEFAULT_GLOBAL_PARAMETER_STEPS};
 
-  public user?: AuthUserId;
+  public user?: SeatOwner;
   public inputRequestedAt?: number;
   public requestId?: string;
   public clock: Clock = new Clock();
@@ -288,7 +288,7 @@ export class Player implements IPlayer {
 
   public setup(game: IGame) {
     this.game = game;
-    (this.opponents as Array<IPlayer>).push(...game.players.filter((p) => p !== this));
+    (this.opponents as Array<IPlayer>).push(...game.playersPlusMarsBot.filter((p) => p !== this));
   }
 
   /**
@@ -2022,7 +2022,7 @@ export class Player implements IPlayer {
     player.colonies.usedTradeFleets = d.tradesThisGeneration;
     player.turmoilPolicyActionUsed = d.turmoilPolicyActionUsed;
     player.politicalAgendasActionUsedCount = d.politicalAgendasActionUsedCount;
-    player.user = d.user === undefined ? undefined : toAuthUserId(d.user);
+    player.user = d.user === undefined ? undefined : toSeatOwner(d.user);
     player.password = d.password;
     player.isBot = d.isBot ?? false;
     player.botLevel = d.botLevel;
@@ -2082,5 +2082,13 @@ export class Player implements IPlayer {
     const cb = typeof(input) === 'function' ? input : () => input;
     const action = new SimpleDeferredAction(this, cb, priority);
     this.game.defer(action);
+  }
+
+  public setStock(stock: Stock): void {
+    this.stock = stock;
+  }
+
+  public setProduction(production: Production): void {
+    this.production = production;
   }
 }

@@ -1,71 +1,109 @@
 import {mount, shallowMount} from '@vue/test-utils';
 import {expect} from 'chai';
+import {vi} from 'vitest';
 import {globalConfig} from '../getLocalVue';
 import LogPanel from '@/client/components/logpanel/LogPanel.vue';
+import LogGenerationList from '@/client/components/logpanel/LogGenerationList.vue';
 import LogMessageComponent from '@/client/components/logpanel/LogMessageComponent.vue';
 import {fakeGameModel, fakePlayerViewModel, fakeViewModel} from '../testHelpers';
 import {LogMessage} from '@/common/logs/LogMessage';
 import {LogMessageType} from '@/common/logs/LogMessageType';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {Color} from '@/common/Color';
-import {SpaceId} from '@/common/Types';
-import {playerColorClass} from '@/common/utils/utils';
+import {LogUpdate} from '@/common/models/LogUpdate';
+import {playerColorClass, range} from '@/common/utils/utils';
+
+const LINE_HEIGHT = 20;
+const PANEL_HEIGHT = 200;
+const GENERATION_2 = 30;
+const GENERATION_3 = 60;
 
 describe('LogPanel', () => {
-  let originalFetch: typeof global.fetch;
-  let originalGetElementById: typeof document.getElementById;
   let fetchCalls: Array<string>;
+  let response: LogUpdate;
+  let idCount = 0;
 
-  function installScrollablePanel() {
-    let scrollTop = 0;
-    let scrollHeight = 520;
-    const panel = {
-      get scrollTop() {
-        return scrollTop;
-      },
-      set scrollTop(value: number) {
-        scrollTop = value;
-      },
-      get scrollHeight() {
-        return scrollHeight;
-      },
-      clientHeight: 200,
-    } as HTMLElement;
-    document.getElementById = ((id: string) => id === 'logpanel-scrollable' ? panel : null) as typeof document.getElementById;
-    return {
-      getScrollTop: () => scrollTop,
-      setScrollTop: (value: number) => {
-        scrollTop = value;
-      },
-      setScrollHeight: (value: number) => {
-        scrollHeight = value;
-      },
-    };
+  /* Creates `count` messages. Generations 2 and 3 start at lines 30 and 60, and are 30 and `count` - 60 lines long. */
+  function messages(count: number): Array<LogMessage> {
+    return range(count).map((idx) => {
+      const generation = {0: 1, [GENERATION_2]: 2, [GENERATION_3]: 3}[idx];
+      return generation === undefined ?
+        new LogMessage(LogMessageType.DEFAULT, `line ${idx}`, []) :
+        new LogMessage(LogMessageType.NEW_GENERATION, 'Generation ${0}', [{type: LogMessageDataType.STRING, value: String(generation)}]);
+    });
+  }
+
+  function isPanel(element: Element) {
+    return element.id === 'logpanel-scrollable';
+  }
+
+  // jsdom has no layout. Every line is LINE_HEIGHT tall, in a panel at the top of the page.
+  function installLayout() {
+    const scrollTops = new WeakMap<Element, number>();
+    const scrollHeight = (element: Element) => element.children.length * LINE_HEIGHT;
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(PANEL_HEIGHT);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function(this: Element) {
+      return scrollHeight(this);
+    });
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function(this: Element) {
+      return scrollTops.get(this) ?? 0;
+    });
+    vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function(this: Element, value: number) {
+      scrollTops.set(this, Math.max(0, Math.min(value, scrollHeight(this) - PANEL_HEIGHT)));
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function(this: Element) {
+      if (isPanel(this)) {
+        return new DOMRect(0, 0, 0, PANEL_HEIGHT);
+      }
+      const panel = this.parentElement as Element;
+      const idx = Array.from(panel.children).indexOf(this);
+      return new DOMRect(0, idx * LINE_HEIGHT - panel.scrollTop, 0, LINE_HEIGHT);
+    });
   }
 
   async function flushLogs(wrapper: ReturnType<typeof shallowMount>) {
-    await Promise.resolve();
-    await Promise.resolve();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await wrapper.vm.$nextTick();
   }
 
+  /* Mounts a panel showing `log`. */
+  async function mountPanel(log: ReadonlyArray<LogMessage>) {
+    response = {from: 0, messages: log, cursor: {lines: log.length, timestamp: 1000, view: ''}};
+    const viewModel = fakeViewModel({
+      id: `p-log-panel-${idCount++}`,
+      game: fakeGameModel({generation: 3}),
+    });
+    const wrapper = shallowMount(LogPanel, {
+      ...globalConfig,
+      props: {viewModel},
+      attachTo: document.body,
+    });
+    await flushLogs(wrapper);
+    return {wrapper, viewModel, panel: wrapper.find('#logpanel-scrollable')};
+  }
+
+  async function refresh({wrapper, viewModel}: Awaited<ReturnType<typeof mountPanel>>, update: LogUpdate) {
+    response = update;
+    await wrapper.setProps({viewModel: {...viewModel}});
+    await flushLogs(wrapper);
+  }
+
+  async function scrollTo({panel}: Awaited<ReturnType<typeof mountPanel>>, line: number) {
+    panel.element.scrollTop = line * LINE_HEIGHT;
+    await panel.trigger('scroll');
+  }
+
   beforeEach(() => {
-    originalFetch = global.fetch;
-    originalGetElementById = document.getElementById.bind(document);
     fetchCalls = [];
-    global.fetch = (url: string | URL | Request) => {
-      fetchCalls.push(url as unknown as string);
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve([]),
-      } as Response);
-    };
+    installLayout();
+    vi.spyOn(global, 'fetch').mockImplementation((url) => {
+      fetchCalls.push(String(url));
+      return Promise.resolve({ok: true, json: () => Promise.resolve(response)} as Response);
+    });
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
-    document.getElementById = originalGetElementById;
+    vi.restoreAllMocks();
   });
 
   it('mounts without errors', () => {
@@ -94,10 +132,7 @@ describe('LogPanel', () => {
       message.undone = undone;
       return message;
     };
-    global.fetch = (url: string | URL | Request) => {
-      fetchCalls.push(url as unknown as string);
-      return Promise.resolve({ok: true, json: () => Promise.resolve([line('kept'), line('hidden', true)])} as Response);
-    };
+    response = {from: 0, messages: [line('kept'), line('hidden', true)], cursor: {lines: 2, timestamp: 1000, view: ''}};
     const wrapper = mount(LogPanel, {
       ...globalConfig,
       props: {viewModel: fakeViewModel()},
@@ -114,17 +149,7 @@ describe('LogPanel', () => {
   });
 
   it('emits spaceClicked when a log message emits spaceClicked', async () => {
-    const wrapper = shallowMount(LogPanel, {
-      ...globalConfig,
-      props: {viewModel: fakeViewModel()},
-    });
-    await flushLogs(wrapper);
-
-    const message = new LogMessage(LogMessageType.DEFAULT, '${0}', [
-      {type: LogMessageDataType.SPACE, value: '05' as SpaceId},
-    ]);
-    wrapper.vm.messages.push(message);
-    await wrapper.vm.$nextTick();
+    const {wrapper} = await mountPanel(messages(1));
 
     await wrapper.findComponent(LogMessageComponent).vm.$emit('spaceClicked', '05');
 
@@ -132,19 +157,17 @@ describe('LogPanel', () => {
   });
 
   it('marks only the owned lines, each in its owner color', async () => {
-    const wrapper = mount(LogPanel, {
-      ...globalConfig,
-      props: {viewModel: fakeViewModel()},
-    });
-    await flushLogs(wrapper);
-
     const line = (text: string, owner?: Color) => {
       const message = new LogMessage(LogMessageType.DEFAULT, text, []);
       message.owner = owner;
       return message;
     };
-    wrapper.vm.messages.push(line('first', 'red'), line('second'), line('third', 'blue'));
-    await wrapper.vm.$nextTick();
+    response = {from: 0, messages: [line('first', 'red'), line('second'), line('third', 'blue')], cursor: {lines: 3, timestamp: 1000, view: ''}};
+    const wrapper = mount(LogPanel, {
+      ...globalConfig,
+      props: {viewModel: fakeViewModel({id: `p-log-panel-${idCount++}`})},
+    });
+    await flushLogs(wrapper);
 
     const lines = wrapper.findAll('li');
     expect(lines).has.length(3);
@@ -155,197 +178,199 @@ describe('LogPanel', () => {
   });
 
   describe('given the log of a replay', () => {
-    const line = (text: string, undone?: boolean) => {
-      const message = new LogMessage(LogMessageType.DEFAULT, text, []);
-      message.undone = undone;
-      return message;
-    };
-    const generation = (n: number) => new LogMessage(LogMessageType.NEW_GENERATION, 'Generation ${0}', [{type: LogMessageDataType.RAW_STRING, value: String(n)}]);
-    const log = [generation(1), line('one'), generation(2), line('two'), line('twice'), generation(3), line('three')];
-    const viewIn = (generationNumber: number) => {
-      const base = fakeViewModel();
-      return {...base, game: {...base.game, generation: generationNumber}};
-    };
-    // Lines that are not part of the generation announcement carry a clock mark in front.
-    const texts = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('li').map((li) => li.text().replace('\u{1F551}', ''));
-
-    function mountReplay(replayLog: Array<LogMessage>, generationNumber: number) {
-      return mount(LogPanel, {...globalConfig, props: {viewModel: viewIn(generationNumber), replayLog}});
+    function mountReplay(replayLog: Array<LogMessage>, generation: number) {
+      const wrapper = shallowMount(LogPanel, {
+        ...globalConfig,
+        props: {viewModel: fakeViewModel({id: `p-log-panel-${idCount++}`, game: fakeGameModel({generation})}), replayLog},
+        attachTo: document.body,
+      });
+      return {wrapper, panel: wrapper.find('#logpanel-scrollable')};
     }
+    const shown = (wrapper: ReturnType<typeof shallowMount>) => wrapper.findAllComponents(LogMessageComponent).length;
 
-    it('shows the newest generation of the board from those lines, and asks the server for none', async () => {
-      const wrapper = mountReplay(log, 2);
+    it('shows those lines, asks the server for none, and follows the replay both ways', async () => {
+      const {wrapper, panel} = mountReplay(messages(70), 3);
       await flushLogs(wrapper);
+      expect([shown(wrapper), panel.element.scrollTop, wrapper.vm.selectedGeneration]).deep.eq([70, 1200, 3]);
 
+      await wrapper.setProps({replayLog: messages(80)});
+      await flushLogs(wrapper);
+      expect([shown(wrapper), panel.element.scrollTop]).deep.eq([80, 1400]);
+
+      await wrapper.setProps({replayLog: messages(50)});
+      await flushLogs(wrapper);
+      expect([shown(wrapper), panel.element.scrollTop, wrapper.vm.selectedGeneration]).deep.eq([50, 800, 2]);
       expect(fetchCalls).is.empty;
-      expect(texts(wrapper)).deep.eq(['Generation 2', 'two', 'twice']);
     });
 
-    it('shows another generation on request', async () => {
-      const wrapper = mountReplay(log, 3);
+    it('stays where the viewer reads as the replay goes on', async () => {
+      const {wrapper, panel} = mountReplay(messages(70), 3);
+      await flushLogs(wrapper);
+      wrapper.findComponent(LogGenerationList).vm.$emit('selected', 2);
+      await wrapper.setProps({replayLog: messages(80)});
       await flushLogs(wrapper);
 
-      wrapper.vm.selectGeneration(1);
-      await flushLogs(wrapper);
-
-      expect(fetchCalls).is.empty;
-      expect(texts(wrapper)).deep.eq(['Generation 1', 'one']);
-    });
-
-    it('keeps the lines of the generation chosen as the replay goes on, and follows the board when it is on the newest', async () => {
-      const wrapper = mountReplay(log.slice(0, 5), 2);
-      await flushLogs(wrapper);
-
-      await wrapper.setProps({viewModel: viewIn(3), replayLog: log});
-      await flushLogs(wrapper);
-      expect(texts(wrapper)).deep.eq(['Generation 3', 'three']);
-
-      wrapper.vm.selectGeneration(2);
-      await wrapper.setProps({viewModel: viewIn(3), replayLog: [...log, line('four')]});
-      await flushLogs(wrapper);
-      expect(texts(wrapper)).deep.eq(['Generation 2', 'two', 'twice']);
-    });
-
-    it('goes to the newest generation when the replay goes back past the one chosen', async () => {
-      const wrapper = mountReplay(log, 3);
-      await flushLogs(wrapper);
-      wrapper.vm.selectGeneration(2);
-      await flushLogs(wrapper);
-
-      await wrapper.setProps({viewModel: viewIn(1), replayLog: log.slice(0, 2)});
-      await flushLogs(wrapper);
-
-      expect(wrapper.vm.selectedGeneration).eq(1);
-      expect(texts(wrapper)).deep.eq(['Generation 1', 'one']);
+      expect([panel.element.scrollTop, wrapper.vm.selectedGeneration]).deep.eq([600, 2]);
     });
 
     // The save at the end of a generation shows the next one, because loading it runs production, but the log
     // announces that generation only after production.
     it('stops at the generation the lines have got to when the board is ahead of them', async () => {
-      const wrapper = mountReplay(log.slice(0, 5), 3);
+      const {wrapper} = mountReplay(messages(50), 3);
       await flushLogs(wrapper);
 
-      expect(wrapper.findAll('.log-gen-indicator').map((n) => n.text())).deep.eq(['1', '2']);
-      expect(texts(wrapper)).deep.eq(['Generation 2', 'two', 'twice']);
+      expect(wrapper.findComponent(LogGenerationList).props('max')).eq(2);
+      expect(wrapper.vm.selectedGeneration).eq(2);
     });
 
-    it('shows no lines before the first is logged', async () => {
-      const wrapper = mountReplay([], 1);
+    it('returns to the log of the game when the replay is closed', async () => {
+      const {wrapper} = mountReplay(messages(50), 3);
+      response = {from: 0, messages: messages(90), cursor: {lines: 90, timestamp: 1000, view: ''}};
+      await wrapper.setProps({replayLog: undefined});
       await flushLogs(wrapper);
 
-      expect(texts(wrapper)).deep.eq([]);
-      expect(wrapper.findAll('.log-gen-indicator').map((n) => n.text())).deep.eq(['1']);
+      expect(fetchCalls).has.length(1);
+      expect(shown(wrapper)).eq(90);
     });
+  });
 
-    it('dims the lines that rewinds hid and keeps the owners of private lines', async () => {
-      const owned = line('private');
-      owned.owner = 'red';
-      const wrapper = mountReplay([generation(1), line('kept'), line('hidden', true), owned], 1);
-      await flushLogs(wrapper);
+  it('does not take a line that a rewind hid for the start of a generation', async () => {
+    const lines = messages(70);
+    lines[60].undone = true;
+    const {wrapper} = await mountPanel(lines);
 
-      expect(wrapper.findAll('li').map((l) => l.classes('log-undone'))).deep.eq([false, false, true, false]);
-      expect(wrapper.findAll('li')[3].find('.' + playerColorClass('red', 'bg')).exists()).is.true;
-    });
+    expect(wrapper.vm.selectedGeneration).eq(2);
+  });
+
+  it('opens at the end of the whole log', async () => {
+    const {wrapper, panel} = await mountPanel(messages(100));
+
+    expect(fetchCalls[0]).includes('&from=0');
+    expect(fetchCalls[0]).does.not.include('last');
+    expect(wrapper.findAllComponents(LogMessageComponent)).has.length(100);
+    expect(panel.element.scrollTop).eq(1800);
+    expect(wrapper.vm.selectedGeneration).eq(3);
   });
 
   it('shows the scroll button only when away from the bottom', async () => {
-    const panel = installScrollablePanel();
-    const wrapper = shallowMount(LogPanel, {
-      ...globalConfig,
-      props: {viewModel: fakeViewModel()},
-    });
-    await flushLogs(wrapper);
+    const mounted = await mountPanel(messages(100));
+    expect(mounted.wrapper.vm.showScrollToBottomButton).is.false;
 
-    expect(wrapper.vm.showScrollToBottomButton).is.false;
+    await scrollTo(mounted, 50);
+    expect(mounted.wrapper.vm.showScrollToBottomButton).is.true;
 
-    panel.setScrollTop(100);
-    await wrapper.find('#logpanel-scrollable').trigger('scroll');
-    expect(wrapper.vm.showScrollToBottomButton).is.true;
-
-    panel.setScrollTop(320);
-    await wrapper.find('#logpanel-scrollable').trigger('scroll');
-    expect(wrapper.vm.showScrollToBottomButton).is.false;
+    await mounted.wrapper.find('[data-test="log-latest"]').trigger('click');
+    expect(mounted.panel.element.scrollTop).eq(1800);
+    expect(mounted.wrapper.vm.showScrollToBottomButton).is.false;
   });
 
-  it('returns to the current generation and the end of the log', async () => {
-    const panel = installScrollablePanel();
-    const baseViewModel = fakeViewModel({id: 'p-latest-reader'});
-    const viewModel = {...baseViewModel, game: {...baseViewModel.game, generation: 3}};
-    const wrapper = shallowMount(LogPanel, {
-      ...globalConfig,
-      props: {viewModel},
+  it('adds new messages and stays at the bottom', async () => {
+    const mounted = await mountPanel(messages(100));
+    await refresh(mounted, {from: 100, messages: messages(5), cursor: {lines: 105, timestamp: 2000, view: ''}});
+
+    expect(fetchCalls[1]).includes('&from=100&last=1000&view=');
+    expect(mounted.wrapper.findAllComponents(LogMessageComponent)).has.length(105);
+    expect(mounted.panel.element.scrollTop).eq(1900);
+  });
+
+  it('does not move when new messages arrive while scrolled up', async () => {
+    const mounted = await mountPanel(messages(100));
+    await scrollTo(mounted, 10);
+    await refresh(mounted, {from: 100, messages: messages(5), cursor: {lines: 105, timestamp: 2000, view: ''}});
+
+    expect(mounted.wrapper.findAllComponents(LogMessageComponent)).has.length(105);
+    expect(mounted.panel.element.scrollTop).eq(200);
+  });
+
+  it('replaces the log after an undo', async () => {
+    const mounted = await mountPanel(messages(100));
+    await refresh(mounted, {from: 0, messages: messages(90), cursor: {lines: 90, timestamp: 900, view: ''}});
+
+    expect(mounted.wrapper.findAllComponents(LogMessageComponent)).has.length(90);
+  });
+
+  it('ignores an update that does not start where the log ends', async () => {
+    const mounted = await mountPanel(messages(100));
+    await refresh(mounted, {from: 95, messages: messages(10), cursor: {lines: 105, timestamp: 2000, view: ''}});
+
+    expect(mounted.wrapper.findAllComponents(LogMessageComponent)).has.length(100);
+  });
+
+  it('keeps the log when mounted again', async () => {
+    const {wrapper, viewModel} = await mountPanel(messages(100));
+    wrapper.unmount();
+    response = {from: 100, messages: [], cursor: {lines: 100, timestamp: 1000, view: ''}};
+    const wrapper2 = shallowMount(LogPanel, {...globalConfig, props: {viewModel}, attachTo: document.body});
+    await flushLogs(wrapper2);
+
+    expect(fetchCalls[1]).includes('&from=100&last=1000&view=');
+    expect(wrapper2.findAllComponents(LogMessageComponent)).has.length(100);
+  });
+
+  it('does not show one participant the log of another', async () => {
+    const {wrapper, viewModel} = await mountPanel(messages(100));
+    response = {from: 0, messages: messages(3), cursor: {lines: 3, timestamp: 1000, view: ''}};
+    await wrapper.setProps({viewModel: {...viewModel, id: 'p-someone-else'}});
+    await flushLogs(wrapper);
+
+    expect(fetchCalls[1]).includes('id=p-someone-else&from=0');
+    expect(wrapper.findAllComponents(LogMessageComponent)).has.length(3);
+  });
+
+  // The panel shows 10 lines.
+  for (const run of [
+    {topLine: 0, expected: 1},
+    {topLine: 20, expected: 1},
+    {topLine: 21, expected: 2},
+    {topLine: 50, expected: 2},
+    {topLine: 51, expected: 3},
+  ] as const) {
+    it('selects the lowest generation on the screen ' + JSON.stringify(run), async () => {
+      const mounted = await mountPanel(messages(100));
+      await scrollTo(mounted, run.topLine);
+
+      expect(mounted.wrapper.vm.selectedGeneration).eq(run.expected);
     });
-    await flushLogs(wrapper);
+  }
 
-    wrapper.vm.selectedGeneration = 1;
-    panel.setScrollTop(80);
-    await wrapper.find('[data-test="log-latest"]').trigger('click');
-    await flushLogs(wrapper);
+  for (const run of [
+    {generation: 1, expected: 0},
+    {generation: 2, expected: 600},
+    {generation: 3, expected: 1200},
+  ] as const) {
+    it('scrolls to a clicked generation ' + JSON.stringify(run), async () => {
+      const {wrapper, panel} = await mountPanel(messages(100));
+      wrapper.findComponent(LogGenerationList).vm.$emit('selected', run.generation);
+      await panel.trigger('scroll');
 
+      expect(panel.element.scrollTop).eq(run.expected);
+      expect(wrapper.vm.selectedGeneration).eq(run.generation);
+    });
+  }
+
+  it('keeps a clicked generation selected until the next scroll', async () => {
+    // Generation 2 has 1 line and generation 3 has 2, so both are in view when 2 is clicked.
+    const mounted = await mountPanel([...messages(31), ...messages(62).slice(60)]);
+    const {wrapper, panel} = mounted;
     expect(wrapper.vm.selectedGeneration).eq(3);
-    expect(fetchCalls[fetchCalls.length - 1]).includes('generation=3');
-    expect(panel.getScrollTop()).eq(520);
-  });
 
-  it('follows the newest generation when the view model updates while following', async () => {
-    const panel = installScrollablePanel();
-    const baseViewModel = fakeViewModel({id: 'p-in-place-follower'});
-    const viewModel = {...baseViewModel, game: {...baseViewModel.game, generation: 2}};
-    const wrapper = shallowMount(LogPanel, {
-      ...globalConfig,
-      props: {viewModel},
-    });
-    await flushLogs(wrapper);
-    wrapper.vm.showLatestLogs();
-    await flushLogs(wrapper);
-    fetchCalls.length = 0;
-    panel.setScrollHeight(640);
+    wrapper.findComponent(LogGenerationList).vm.$emit('selected', 2);
+    await panel.trigger('scroll');
+    expect(wrapper.vm.selectedGeneration).eq(2);
 
-    await wrapper.setProps({viewModel: {...viewModel, game: {...viewModel.game, generation: 3}}});
-    await flushLogs(wrapper);
-
+    await scrollTo(mounted, 22);
     expect(wrapper.vm.selectedGeneration).eq(3);
-    expect(fetchCalls).has.length(1);
-    expect(fetchCalls[0]).includes('generation=3');
-    expect(panel.getScrollTop()).eq(640);
   });
 
-  it('refetches the current generation when the view model updates within a generation', async () => {
-    const baseViewModel = fakeViewModel({id: 'p-in-place-same-gen'});
-    const viewModel = {...baseViewModel, game: {...baseViewModel.game, generation: 2}};
-    const wrapper = shallowMount(LogPanel, {
-      ...globalConfig,
-      props: {viewModel},
-    });
-    await flushLogs(wrapper);
-    wrapper.vm.showLatestLogs();
-    await flushLogs(wrapper);
-    fetchCalls.length = 0;
+  it('keeps a clicked generation selected until the next message', async () => {
+    const mounted = await mountPanel(messages(62));
+    mounted.wrapper.findComponent(LogGenerationList).vm.$emit('selected', 2);
+    await refresh(mounted, {from: 62, messages: [], cursor: {lines: 63, timestamp: 1100, view: ''}});
+    expect(mounted.wrapper.vm.selectedGeneration).eq(2);
 
-    await wrapper.setProps({viewModel: {...viewModel}});
-    await flushLogs(wrapper);
-
-    expect(fetchCalls).has.length(1);
-    expect(fetchCalls[0]).includes('generation=2');
-  });
-
-  it('stays on an earlier generation when the view model updates after the player navigates away', async () => {
-    const baseViewModel = fakeViewModel({id: 'p-in-place-history'});
-    const viewModel = {...baseViewModel, game: {...baseViewModel.game, generation: 3}};
-    const wrapper = shallowMount(LogPanel, {
-      ...globalConfig,
-      props: {viewModel},
-    });
-    await flushLogs(wrapper);
-    wrapper.vm.selectGeneration(1);
-    await flushLogs(wrapper);
-    fetchCalls.length = 0;
-
-    await wrapper.setProps({viewModel: {...viewModel, game: {...viewModel.game, generation: 4}}});
-    await flushLogs(wrapper);
-
-    expect(wrapper.vm.selectedGeneration).eq(1);
-    expect(fetchCalls).is.empty;
+    mounted.wrapper.findComponent(LogGenerationList).vm.$emit('selected', 1);
+    await refresh(mounted, {from: 0, messages: messages(62).slice(25), cursor: {lines: 37, timestamp: 1200, view: ''}});
+    expect(mounted.wrapper.vm.selectedGeneration).eq(2);
   });
 
   for (const run of [

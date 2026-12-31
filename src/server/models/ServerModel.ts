@@ -31,7 +31,6 @@ import {toName} from '../../common/utils/utils';
 import {MAX_AWARDS, MAX_MILESTONES} from '../../common/constants';
 import {HARDEST_BOT_LEVEL} from '@/common/bot/BotLevel';
 import {escapeVelocityPenalty} from '../game/calculateVictoryPoints';
-import {providerId} from '@/server/server/auth/AuthUser';
 
 /**
  * Whose view a game model is being built for. A player sees their own live research values; the
@@ -376,8 +375,6 @@ export class Server {
       citiesCount: game.board.getCities(player).length,
       coloniesCount: player.getColoniesCount(),
       color: player.color,
-      // A Discord id would tell everyone who sits where in a running incognito game.
-      discordId: viewer === 'spectator' || (game.gameOptions.incognito && game.phase !== Phase.END) || player.user === undefined ? undefined : providerId(player.user, 'discord'),
       energy: player.energy,
       energyProduction: player.production.energy,
       fleetSize: player.colonies.getFleetSize(),
@@ -435,7 +432,9 @@ export class Server {
       globalParameterSteps: {},
     };
 
-    if (Server.isVictoryPointsVisible(game, viewer)) {
+    const marsBot = player.isMarsBot ? game.marsBot : undefined;
+    // Every viewer gets MarsBot's VP when players get their own.
+    if (Server.isVictoryPointsVisible(game, marsBot === undefined ? viewer : 'self')) {
       this.addVictoryPoints(model, player);
     } else {
       // The clock and the action count are public, so the time penalty shows even while the rest of the VP is hidden.
@@ -446,6 +445,11 @@ export class Server {
     }
 
     model.deltaProject = player.deltaProjectData;
+
+    if (marsBot !== undefined) {
+      model.megacredits = marsBot.megacredits;
+      model.marsBot = marsBot.toModel();
+    }
 
     return model;
   }
@@ -467,7 +471,8 @@ export class Server {
 
   /** Fills in the VP of `player`, which a model for anyone else leaves at zero while the game runs. */
   public static addVictoryPoints(model: PublicPlayerModel, player: IPlayer): void {
-    model.victoryPointsBreakdown = player.getVictoryPoints();
+    const marsBot = player.isMarsBot ? player.game.marsBot : undefined;
+    model.victoryPointsBreakdown = (marsBot ?? player).getVictoryPoints();
     model.victoryPointsByGeneration = player.victoryPointsByGeneration;
     model.globalParameterSteps = player.globalParameterSteps;
   }
@@ -634,6 +639,7 @@ export class Server {
       twoCorpsVariant: options.twoCorpsVariant,
       undoOption: options.undoOption,
       judgeUndo: options.judgeUndo,
+      automa: options.automa,
 
       // These are only supplied for the JSON, and
       // some of them can be a bit large.

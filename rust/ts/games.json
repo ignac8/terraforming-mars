@@ -1,5 +1,25 @@
 [
- {"numbers": [139, 324, 658, 776, 987, 1037], "bots": 0.5},
- {"numbers": [81, 90, 134, 163, 166, 266, 390, 395, 442, 455, 472, 519, 552, 555], "bots": 0.2, "only": "coded", "edge": true},
- {"numbers": [5, 16, 40], "bots": 0.2, "only": "coded", "edge": "full"}
+ {"numbers": [139, 324, 658, 776, 987, 1037], "build": [324, 658, 776, 1037], "bots": 0.5},
+ {"numbers": [81, 90, 134, 163, 166, 266, 390, 395, 442, 455, 472, 519, 552, 555], "build": [81, 390, 552], "bots": 0.2, "only": "coded", "edge": true},
+ {"numbers": [139, 324, 658], "bots": 0.5, "both": true},
+ {"numbers": [1000, 1002, 1007, 1011, 1033, 1093], "bots": 0.4, "boards": "all", "goals": true},
+ {"numbers": [7221, 7263, 7285, 7288], "bots": 0.6, "boards": "Utopia Planitia,Vastitas Borealis,Terra Cimmeria"},
+ {"numbers": [7330, 7346, 7355, 7368, 7386, 7387, 7388, 7397], "build": [7346, 7387, 7388], "bots": 0.4, "only": "coded", "boards": "Utopia Planitia,Vastitas Borealis,Terra Cimmeria"},
+ {"numbers": [5028, 5002, 5046, 5047], "bots": 0.4, "boards": "Amazonis Planitia", "only": "Mining Rights,Mining Area,Water Splitting Plant,Asteroid"},
+ {"numbers": [6022, 6025, 6029, 6046], "bots": 0.2, "boards": "Amazonis Planitia", "only": "Mining Rights,Mining Area", "edge": true},
+ {"numbers": [20015, 20017, 20021, 20025, 20031, 20034, 20050, 20075, 20076, 20119, 20120, 20121, 20137], "bots": 0.3, "only": "coded", "preludes": 0.5},
+ {"numbers": [30002, 30046], "bots": 0.4, "government": 1, "preludes": 0.6, "boards": "all"},
+ {"numbers": [40000, 40004, 40059], "build": [40000], "bots": 0.4, "government": 0.5, "venus": 1, "preludes": 0.4, "boards": "all"},
+ {"numbers": [6002, 6016, 6017, 6024, 6050, 6066, 6067], "bots": 0, "turmoil": 1, "tournament": false, "promo": 0, "boards": "all", "goals": "Politician,Lobbyist", "only": "Aerial Lenses,Banned Delegate,Cultural Metropolis,Diaspora Movement,Event Analysts,GMO Contract,Martian Media Center,Parliament Hall,PR Office,Political Alliance,Public Celebrations,Recruitment,Red Tourism Wave,Sponsored Mohole,Supported Research,Wildlife Dome,Vote Of No Confidence,Lakefront Resorts,Pristar,TerraLabs Research,Utopia Invest,Septem Tribus"},
+ {"numbers": [6102, 6113, 6119, 6125, 6148], "bots": 0.2, "turmoil": 1, "tournament": false, "preludes": 0.6, "promo": 0.2, "only": "Summit Logistics,Red Appeasement,GHG Shipment,Sponsoring Nation,Special Permit,Frontier Town,Jovian Envoys,WG Project,Corridors of Power,High Circles,Rise To Power"},
+ {"numbers": [30301, 30313, 30339], "bots": 0.3, "turmoil": 1, "tournament": false, "venus": 0.8, "colonies": true, "government": 0.5, "preludes": 0.6, "promo": 0.5, "boards": "all", "only": "Colonial Representation,Envoys From Venus,Colonial Envoys,Atmoscoop,Atmospheric Enhancers,Venus Shuttles,Frontier Town,Unexpected Application,Venusian Plants,Rotator Impacts"},
+ {"numbers": [31564], "bots": 0.3, "turmoil": 1, "tournament": false, "venus": 0.8, "colonies": true, "government": 0.5, "preludes": 0.6, "promo": 0.5, "boards": "all", "corporations": "Stormcraft Incorporated,Helion,Pharmacy Union,Lakefront Resorts,Septem Tribus,Poseidon,Viron,Celestic,Aphrodite,Manutech"},
+ {"numbers": [31191], "bots": 0.3, "turmoil": 1, "tournament": false, "preludes": 0.5, "promo": 0.5, "boards": "all", "goals": true},
+ {"numbers": [32119], "bots": 0.3, "turmoil": 1, "tournament": false, "venus": 1, "colonies": true, "preludes": 0.6, "boards": "all", "promo": 0.4, "government": 0.3, "only": "Venus Magnetizer,Orbital Reflectors,Giant Solar Shade,Water to Venus,Venus Soils,GHG Import From Venus,Venus Contract,Preservation Program", "corporations": "Aphrodite,Viron,Morning Star Inc.,Celestic,Pristar"},
+ {"numbers": [5, 16, 40], "bots": 0.2, "only": "coded", "edge": "full"},
+ {"numbers": [13, 16, 24], "build": [16], "bots": 0.2, "only": "coded", "edge": "full", "boards": "Vastitas Borealis"},
+ {"numbers": [8028, 8067], "build": [8028], "bots": 0.5, "boards": "all", "goals": true, "preludes": 1, "promo": 1, "tournament": false},
+ {"numbers": [40046, 40051], "build": [40051], "bots": 0, "promo": 1, "preludes": 1, "tournament": false, "only": "Soil Enrichment,Psychrophiles,Decomposers"},
+ {"numbers": [40228], "build": [40228], "bots": 0.3, "colonies": true, "preludes": 0.5, "tournament": false, "only": "Minority Refuge,Pioneer Settlement,Ice Moon Colony", "corporations": "Poseidon,Helion,Teractor,Credicor,Inventrix,Ecoline"},
+ {"numbers": [40428, 40446, 40476], "build": [40428, 40446], "bots": 0, "turmoil": 1, "colonies": true, "tournament": false, "edge": true, "only": "Minority Refuge,Pioneer Settlement,Ice Moon Colony,Atmoscoop"}
 ]

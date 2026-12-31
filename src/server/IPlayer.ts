@@ -32,7 +32,7 @@ import {AlliedParty} from '../common/turmoil/Types';
 import {IParty} from './turmoil/parties/IParty';
 import {Message} from '../common/logs/Message';
 import {SelectOption} from '@/server/inputs/SelectOption';
-import {AuthUserId} from '@/server/server/auth/AuthUser';
+import {SeatOwner} from '@/server/server/auth/Account';
 import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
 import {Tag} from '../common/cards/Tag';
@@ -206,7 +206,7 @@ export interface IPlayer {
    * If this is not set, anybody may act as this player, except in a game that requires login, where a logged-in user
    * must claim the seat first.
    */
-  user?: AuthUserId;
+  user?: SeatOwner;
 
   // When set, this seat has been claimed, and only requests carrying this
   // password may read or act on it. Only ever sent to the seat's own player.
@@ -432,6 +432,10 @@ export interface IPlayer {
   /** Shorthand for deferring evaluating a PlayerInput */
   defer(input: PlayerInput | undefined | void | (() => PlayerInput | undefined | void), priority?: Priority): void;
   setAlliedParty(party: IParty): void;
+  /** Replaces this player's `Stock`, which must be built for this player. */
+  setStock(stock: Stock): void;
+  /** Replaces this player's `Production`, which must be built for this player. */
+  setProduction(production: Production): void;
 }
 
 export function isIPlayer(object: unknown): object is IPlayer {

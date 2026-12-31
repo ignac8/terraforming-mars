@@ -1,15 +1,31 @@
 import {IPlayer} from '@/server/IPlayer';
 import {PlayerInput} from '@/server/PlayerInput';
+import {ICard} from '@/server/cards/ICard';
 import {IProjectCard} from '@/server/cards/IProjectCard';
 import {SelectCard} from '@/server/inputs/SelectCard';
 import {CardName} from '@/common/cards/CardName';
+import {ColonyName} from '@/common/colonies/ColonyName';
 import {LogMessage} from '@/common/logs/LogMessage';
 import {LogMessageDataType} from '@/common/logs/LogMessageDataType';
 import {Phase} from '@/common/Phase';
+import {GlobalEventName} from '@/common/turmoil/globalEvents/GlobalEventName';
 import {BotWords} from './BotWords';
 
 /** What the log tells everybody when the project deck has run out, see `Deck`. */
 const SHUFFLED = 'The project discard pile has been shuffled to form a new deck.';
+
+/** Cards that make their player discard others from the hand, and how many at most. No line of the log tells more about that. */
+const THROWN_WHEN_PLAYED: ReadonlyMap<CardName, number> = new Map([
+  [CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT, 3],
+  [CardName.SPONSORED_ACADEMIES, 1],
+  [CardName.UNEXPECTED_APPLICATION, 1],
+  [CardName.OLD_MINING_COLONY, 1],
+  [CardName.PROJECT_EDEN, 3],
+  // It repeats one of the preludes
+  [CardName.DOUBLE_DOWN, 3],
+  // It gives the bonus of the own colony on Pluto
+  [CardName.PRODUCTIVE_OUTPOST, 1],
+]);
 
 /** The piles and the own cards when a question was asked. */
 type Cards = {
@@ -17,7 +33,9 @@ type Cards = {
   discardPile: ReadonlyArray<IProjectCard>,
   hand: ReadonlyArray<IProjectCard>,
   /** Those in the hand and those to choose from. */
-  own: ReadonlySet<IProjectCard>,
+  own: ReadonlySet<ICard>,
+  /** The decks of preludes and corporations, from which cards draw some to choose from. */
+  others: ReadonlyArray<{drawPile: ReadonlyArray<ICard>, discardPile: ReadonlyArray<ICard>}>,
 };
 
 /** A question with what the seat saw when it was asked. */
@@ -57,10 +75,10 @@ export class BotTurn {
     const question = this.words.question(this.player, input);
     const cards = this.look(input);
     // The same question again, maybe after an answer of somebody else
-    this.steps = BotWords.isWhole(question) ? [] : this.steps.filter((step) => step.answer !== undefined);
+    this.steps = BotWords.isWhole(question) || BotWords.isAside(this.player, input) ? [] : this.steps.filter((step) => step.answer !== undefined);
     const before = this.steps[this.steps.length - 1];
     const shuffles = this.player.game.gameLog.filter((entry) => entry?.message === SHUFFLED).length;
-    const drawn = before === undefined ? [] : ['drawn ' + this.words.ids(this.drawn(before, cards))];
+    const drawn = before === undefined ? [] : ['drawn ' + this.words.ids([...this.drawn(before, cards), ...this.drawnFromOthers(before, cards)])];
     this.steps.push({cards, isOwnTurn: this.isOwnTurn(), question, lines: [...drawn, 'state ' + this.words.state(this.player), 'ask ' + question]});
     return [
       'setup ' + this.words.setup(this.player),
@@ -109,6 +127,7 @@ export class BotTurn {
       if (line.message === 'Generation ${0}') {
         bought.fill(undefined);
       }
+      players.forEach((player, seat) => thrown[seat] += BotTurn.thrownByAll(line, player));
       const seat = players.findIndex(({color}) => line.data[0]?.type === LogMessageDataType.PLAYER && line.data[0].value === color);
       if (seat === -1 || line.playerId !== undefined) {
         continue;
@@ -130,27 +149,45 @@ export class BotTurn {
     }
   }
 
-  /** Cards that went from the hand to the discard pile. */
+  /** Cards that went from the hand to the discard pile, or that may have gone there. */
   private static thrown({message, data}: LogMessage): number {
     switch (message) {
     case '${0} sold ${1} patents': return Number(data[1].value);
+    case '${0} gained ${1}:r:mc: by discarding ${2} cards': return Number(data[2].value);
     case '${0} is using their ${1} effect to draw a card by discarding a card.': return 1;
-    // Its three cards have no line of their own
-    case '${0} played ${1}': return data[1].value === CardName.UNITED_NATIONS_MARS_INITIATIVE_TOURNAMENT ? 3 : 0;
+    case '${0} played ${1}':
+    case '${0} played ${1} [ ${2} ]': return THROWN_WHEN_PLAYED.get(data[1].value as CardName) ?? 0;
+    case '${0} used ${1} action':
+    case '${0} used ${1} action with ${2}': return data[1].value === CardName.FOCUSED_ORGANIZATION ? 1 : 0;
+    case '${0} took the first action of ${1} corporation': return data[1].value === CardName.SPIRE ? 3 : 0;
     default: return 0;
     }
+  }
+
+  /** The same for what makes more than one player discard cards. */
+  private static thrownByAll({message, data}: LogMessage, player: IPlayer): number {
+    if (message === 'Resolving global event ${0}') {
+      return data[0].value === GlobalEventName.PARADIGM_BREAKDOWN ? 2 : 0;
+    }
+    const isTrade = message.includes('to trade with') && data.some(({value}) => value === ColonyName.PLUTO);
+    return isTrade && player.game.colonies.some(({name, colonies}) => name === ColonyName.PLUTO && colonies.includes(player.id)) ? 1 : 0;
   }
 
   private look(input: PlayerInput): Cards {
     const {drawPile, discardPile} = this.player.game.projectDeck;
     const offered = input instanceof SelectCard ? input.cards : [];
     const hand = [...this.player.cardsInHand];
-    return {drawPile: [...drawPile], discardPile: [...discardPile], hand, own: new Set([...hand, ...offered])};
+    const {preludeDeck, corporationDeck} = this.player.game;
+    const others = [preludeDeck, corporationDeck].map((deck) => ({drawPile: [...deck.drawPile], discardPile: [...deck.discardPile]}));
+    return {drawPile: [...drawPile], discardPile: [...discardPile], hand, own: new Set<ICard>([...hand, ...offered]), others};
   }
 
   private isOwnTurn(): boolean {
     const {game} = this.player;
-    return game.phase === Phase.ACTION && game.activePlayer === this.player;
+    if (game.inTurmoil) {
+      return false; // The last active player is still noted, but what others discard now is none of theirs
+    }
+    return (game.phase === Phase.ACTION || game.phase === Phase.PRELUDES || game.phase === Phase.SOLAR) && game.activePlayer === this.player;
   }
 
   /** Whether the deck has run out since `before`, so that the discard pile was shuffled. */
@@ -167,15 +204,30 @@ export class BotTurn {
   }
 
   /** Cards that this player has drawn since `before`, in that order. What others drew stays their secret. */
-  private drawn({cards: before, question, answer}: Step, now: Cards): Array<IProjectCard> {
+  private drawn({cards: before, question, answer}: Step, now: Cards): Array<ICard> {
     // In its own turn a player sees the cards that are drawn only to be discarded
     const open = this.isOwnTurn() ? now.discardPile : [];
     const seen = [...open, ...now.own].filter((card) => !before.own.has(card));
+    const discardedBefore = new Set<ICard>(before.discardPile);
     const fromTop = [...before.drawPile].reverse().filter((card) => seen.includes(card));
     // A card that the player has just discarded comes back if the deck ran out
     const discarded = BotTurn.named(question, answer ?? '');
     const again = before.hand.filter((card) => now.hand.includes(card) && discarded.includes(this.words.ids([card])));
     // Then nobody knows the order any more
-    return this.isShuffled(before) ? [...fromTop, ...seen.filter((card) => before.discardPile.includes(card)), ...again] : [...fromTop, ...again];
+    return this.isShuffled(before) ? [...fromTop, ...seen.filter((card) => discardedBefore.has(card)), ...again] : [...fromTop, ...again];
+  }
+
+  /** The same of preludes and corporations: they are offered, played or discarded at once. */
+  private drawnFromOthers({cards: before}: Step, now: Cards): Array<ICard> {
+    if (!this.isOwnTurn()) {
+      return [];
+    }
+    return now.others.flatMap(({discardPile}, i) => {
+      const {drawPile: drawPileBefore, discardPile: discardPileBefore} = before.others[i];
+      // Each kind in the order in which the cards came
+      const seen = new Set([...now.own, ...this.player.playedCards.asArray(), ...discardPile]);
+      // Also those that were discarded before, if the deck ran out
+      return Array.from(seen).filter((card) => drawPileBefore.includes(card) || discardPileBefore.includes(card) && !discardPile.includes(card));
+    });
   }
 }

@@ -22,14 +22,16 @@ import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '..
 import {UnseededRandom} from '../../common/utils/Random';
 import {shuffleSeats} from '../incognito/shuffleSeats';
 import {Phase} from '../../common/Phase';
-import {isObject} from '@/common/utils/utils';
+import {inplaceRemove, isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
 import {BOT_LEVELS, HARDEST_BOT_LEVEL, isBotLevel} from '@/common/bot/BotLevel';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
 import {BotSetup, whyBotsCannotPlay} from '@/common/game/validateNewGameConfig';
 import {Log} from '@/common/logs/Log';
 import {Difficulty} from '@/common/automa/AutomaTypes';
+import {settingsMarsBotCannotPlay} from '@/common/game/validateNewGameConfig';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -86,12 +88,15 @@ function getQuotaConfigs(): Array<QuotaConfig> {
 function validateCustomLists(config: NewGameConfig): void {
   const playerCount = config.players.length;
 
-  function validateList(list: ReadonlyArray<unknown> | undefined, perPlayerCount: number, type: string): void {
-    if (list === undefined) {
+  function validateList(list: Array<CardName> | undefined, perPlayerCount: number, type: string): void {
+    if (list === undefined || list.length === 0) {
       return;
     }
     const required = playerCount * perPlayerCount;
-    if (list.length > 0 && list.length < required) {
+    if (config.automa?.enabled === true) {
+      inplaceRemove(list, CardName.MONS_INSURANCE);
+    }
+    if (list.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
   }
@@ -124,6 +129,13 @@ function validate(config: NewGameConfig): void {
   }
   if (config.boards.length === 0) {
     throw RouteError.badRequest('Must select at least one board');
+  }
+  if (config.automa?.enabled === true && config.players.length > 1) {
+    throw RouteError.badRequest('MarsBot plays against one player only');
+  }
+  const notPlayable = settingsMarsBotCannotPlay(config);
+  if (notPlayable.length > 0) {
+    throw RouteError.badRequest('MarsBot cannot play with: ' + notPlayable.join(', '));
   }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
@@ -165,7 +177,10 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName, incognito: b
     altVenusBoard: config.altVenusBoard,
     aresHazards: true, // Not a runtime option.
     aresExtremeVariant: config.aresExtremeVariant,
-    automa: {enabled: false, difficulty: Difficulty.NORMAL}, // No create-game UI yet.
+    automa: {
+      enabled: config.automa?.enabled === true,
+      difficulty: Difficulty.NORMAL,
+    },
     bannedCards: config.bannedCards,
     boardName: boardName,
     cardRebalance: config.cardRebalance ?? 0,

@@ -4,14 +4,15 @@ import {CardName} from '../cards/CardName';
 import {ColonyName} from '../colonies/ColonyName';
 import {hasNegativeEscapeVelocityOption} from './escapeVelocity';
 import {NewGameConfig, NewPlayerModel} from './NewGameConfig';
-import {EXPANSIONS, Expansion} from '../cards/GameModule';
+import {Expansion, EXPANSIONS, MODULE_NAMES} from '../cards/GameModule';
 import {Message} from '../logs/Message';
 import {LogMessageDataType} from '../logs/LogMessageDataType';
-import {BoardName} from '../boards/BoardName';
+import {BoardName, boardNameToString} from '../boards/BoardName';
 import {validateCustomMA} from '../ma/CustomMA';
 import {MilestoneName} from '../ma/MilestoneName';
 import {AwardName} from '../ma/AwardName';
 import {RandomMAOptionType} from '../ma/RandomMAOptionType';
+import {MARSBOT_BOARD_CHOICES, MARSBOT_EXPANSIONS} from '../automa/MarsBotLimits';
 
 const REVISED_COUNT_ALGORITHM = false;
 
@@ -37,6 +38,8 @@ export type ValidationErrors = {
   awardsMissingExpansions: boolean;
   /** Why the bots can't play this game, or empty when they can. */
   botsCannotPlay: string | Message;
+  /** The names of the settings MarsBot can't play with. */
+  notPlayableByMarsBot: Array<string>;
 };
 
 function mustSelectAtLeast(message: string, required: number): Message {
@@ -124,16 +127,22 @@ export const validationDetails: Record<keyof ValidationErrors, {blocking: boolea
     blocking: true,
     message: ({botsCannotPlay}) => typeof botsCannotPlay === 'string' ? {message: botsCannotPlay, data: []} : {...botsCannotPlay},
   },
+  notPlayableByMarsBot: {
+    blocking: true,
+    message: 'MarsBot cannot play with some of the settings you selected.',
+  },
 };
 
 /** The parts of a game's setup that decide whether bots can play it. */
 export type BotSetup =
   Pick<NewGameConfig, 'expansions' | 'boards' | 'shuffleMapOption' | 'solarPhaseOption' | 'twoCorpsVariant' | 'startingCorporations' | 'randomMA' |
-    'customCorporationsList' | 'includedCards' | 'bannedCards' | 'initialDraft' | 'fastModeOption'> &
-  {players: ReadonlyArray<Pick<NewPlayerModel, 'bot' | 'beginner'>>};
+    'includedCards' | 'bannedCards' | 'initialDraft' | 'fastModeOption'> &
+  {customCorporationsList: ReadonlyArray<CardName>, players: ReadonlyArray<Pick<NewPlayerModel, 'bot' | 'beginner'>>};
 
 const MOST_PLAYERS_WITH_BOTS = 5;
-const BOT_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+const BOT_BOARDS: ReadonlyArray<BoardName> = [
+  BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA,
+];
 const BOT_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
 /** Those that are dealt in the games of bots without tournament rules. */
 const BOT_CORPORATIONS: ReadonlyArray<CardName> = [
@@ -163,7 +172,7 @@ export function whyBotsCannotPlay(setup: BotSetup): string | Message {
     return seats;
   }
   if (setup.boards.some((board) => !BOT_BOARDS.includes(board))) {
-    return 'Computer players can only play on Tharsis, Hellas and Elysium.';
+    return 'Computer players can only play on Tharsis, Hellas, Elysium, Utopia Planitia, Vastitas Borealis and Terra Cimmeria.';
   }
   if (setup.expansions?.tournament) {
     return '';
@@ -238,6 +247,7 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     awardsMissingExpansions: false,
     // A cloned game has the options of its source, which only the server knows.
     botsCannotPlay: config.clonedGamedId === undefined ? whyBotsCannotPlay(config) : whyBotsCannotSit(config.players),
+    notPlayableByMarsBot: settingsMarsBotCannotPlay(config),
   };
 
   if (config.escapeVelocity && hasNegativeEscapeVelocityOption(config.escapeVelocity)) {
@@ -262,7 +272,7 @@ export function validateNewGameConfig(config: NewGameConfig, helpers: Helpers): 
     });
   }
 
-  if (playerCount === 1 && config.expansions.corpera === false) {
+  if (playerCount === 1 && config.expansions.corpera === false && config.automa?.enabled !== true) {
     errors.soloWithoutCorporateEra = true;
   }
 
@@ -400,4 +410,40 @@ function isInfiniteEnergyBug(config: NewGameConfig) {
   }
 
   return true;
+}
+
+/** Returns the names of the settings in `config` that MarsBot can't play with, none in a game without MarsBot. */
+export function settingsMarsBotCannotPlay(config: NewGameConfig): Array<string> {
+  if (config.automa?.enabled !== true) {
+    return [];
+  }
+  const boards = config.boards.filter((board) => !MARSBOT_BOARD_CHOICES.includes(board));
+  const expansions = EXPANSIONS.filter((expansion) => config.expansions[expansion] && !MARSBOT_EXPANSIONS.includes(expansion));
+  const settings = [...boards.map(boardNameToString), ...expansions.map((expansion) => MODULE_NAMES[expansion])];
+  if (config.solarPhaseOption) { // The Government Intervention card replaces it.
+    settings.push('World Government Terraforming');
+  }
+  // The alternate Venus board's bonuses and the agendas would ask MarsBot to choose.
+  if (config.altVenusBoard) {
+    settings.push('Alt. Venus Board');
+  }
+  if (config.politicalAgendasExtension !== 'Standard') {
+    settings.push('Agendas');
+  }
+  if (config.draftVariant) {
+    settings.push('Draft variant');
+  }
+  if (config.initialDraft) {
+    settings.push('Initial Draft variant');
+  }
+  if (config.randomMA !== RandomMAOptionType.NONE || config.modularMA || config.customMA !== undefined) {
+    settings.push('Milestones and Awards');
+  }
+  if (config.twoCorpsVariant) {
+    settings.push('Merger');
+  }
+  if (config.soloTR) {
+    settings.push('63 TR solo mode');
+  }
+  return settings;
 }

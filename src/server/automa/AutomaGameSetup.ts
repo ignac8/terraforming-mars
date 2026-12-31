@@ -1,6 +1,7 @@
 import {GameId, PlayerId} from '@/common/Types';
 import {MARSBOT_STARTING_TR, TrackDefinition} from '@/common/automa/AutomaTypes';
 import {BoardName} from '@/common/boards/BoardName';
+import {CardName} from '@/common/cards/CardName';
 import {DELEGATES_PER_PLAYER} from '@/common/constants';
 import {IGame} from '@/server/IGame';
 import {IPlayer} from '@/server/IPlayer';
@@ -8,6 +9,7 @@ import {Player} from '@/server/Player';
 import {MarsBot} from '@/server/automa/MarsBot';
 import {MarsBotTags} from '@/server/automa/MarsBotTags';
 import {SerializedMarsBot} from '@/server/automa/SerializedMarsBot';
+import {ICorporationCard} from '@/server/cards/corporation/ICorporationCard';
 import {MARSBOT_BOARDS} from '@/server/automa/boards/MarsBotBoards';
 import {VENUS_MARSBOT_TRACK} from '@/server/automa/boards/VenusMarsBot';
 import {GameOptions} from '@/server/game/GameOptions';
@@ -26,7 +28,7 @@ export class AutomaGameSetup {
       // Turmoil takes 10 off MarsBot's starting TR (rulebook C, p.6).
       marsBotPlayer.setTerraformRating(MARSBOT_STARTING_TR - 10);
       game.turmoil.delegateReserve.add(marsBotPlayer, DELEGATES_PER_PLAYER);
-      game.log('${0}: 7 delegates placed in reserve (Turmoil)', (b) => b.player(marsBotPlayer));
+      game.log('${0} places 7 delegates in reserve (Turmoil)', (b) => b.player(marsBotPlayer));
     }
     marsBot.actionDeck.buildInitialDeck();
     return marsBot;
@@ -41,6 +43,11 @@ export class AutomaGameSetup {
   private static trackTags(marsBot: MarsBot): MarsBot {
     marsBot.player.tags = new MarsBotTags(marsBot.player, marsBot.marsBotBoard);
     return marsBot;
+  }
+
+  /** Removes the corporation MarsBot can't be played against (rulebook A, p.11). */
+  public static filterCorporationCards(cards: ReadonlyArray<ICorporationCard>): Array<ICorporationCard> {
+    return cards.filter((card) => card.name !== CardName.MONS_INSURANCE);
   }
 
   /**

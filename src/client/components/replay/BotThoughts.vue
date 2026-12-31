@@ -13,7 +13,7 @@
         <thead>
           <tr>
             <th v-i18n>Move</th>
-            <th v-i18n :title="words.chance(thought)">Chance to win</th>
+            <th v-if="words.showsChance" v-i18n :title="words.chance(thought)">Chance to win</th>
             <th v-i18n>Points</th>
             <th v-i18n>Place</th>
             <th v-i18n>Games</th>
@@ -22,7 +22,7 @@
         <tbody>
           <tr v-for="(row, j) in words.rows(thought)" :key="j" :class="{'bot-thought-made': j === 0}">
             <td>{{ row.move }}</td>
-            <td>{{ row.win }}</td>
+            <td v-if="words.showsChance">{{ row.win }}</td>
             <td>{{ row.points }}</td>
             <td>{{ row.place }}</td>
             <td>{{ row.games }}</td>
