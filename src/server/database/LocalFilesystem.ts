@@ -10,6 +10,7 @@ import {TableStatePatch, withTableState} from '../rewind/tableState';
 import {MarkedPosition, MarkedPositions} from '../replay/MarkedPosition';
 import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
+import {LocalFilesystemAccountStore} from '@/server/database/LocalFilesystemAccountStore';
 
 const path = require('path');
 const defaultDbFolder = path.resolve(process.cwd(), './db/files');
@@ -22,6 +23,7 @@ export class LocalFilesystem implements IDatabase {
   private readonly marksFolder: string;
   /** Not worth a file: they can always be worked out again. */
   private readonly moveAnalyses = new Map<GameId, Array<StoredAnalysis>>();
+  public readonly accounts: LocalFilesystemAccountStore;
   public static quiet: boolean = false;
 
   constructor(dbFolder: string = defaultDbFolder) {
@@ -30,6 +32,7 @@ export class LocalFilesystem implements IDatabase {
     this.completedFolder = path.resolve(dbFolder, 'completed');
     this.sessionsFolder = path.resolve(dbFolder, 'sessions');
     this.marksFolder = path.resolve(dbFolder, 'marks');
+    this.accounts = new LocalFilesystemAccountStore(dbFolder);
   }
 
   public initialize(): Promise<void> {
@@ -40,6 +43,7 @@ export class LocalFilesystem implements IDatabase {
         mkdirSync(folder);
       }
     }
+    this.accounts.initialize();
     return Promise.resolve();
   }
 

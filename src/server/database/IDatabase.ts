@@ -7,6 +7,7 @@ import {TableStatePatch} from '../rewind/tableState';
 import {MarkedPosition} from '../replay/MarkedPosition';
 import {StoredAnalysis} from '@/server/analysis/StoredAnalysis';
 import {MoveMark, MoveMarkKey} from '../replay/MoveMark';
+import {IAccountStore} from '@/server/database/IAccountStore';
 
 export type GameIdLedger = {gameId: GameId, participantIds: Array<ParticipantId>}
 
@@ -184,4 +185,7 @@ export interface IDatabase {
      * Remove every expired session, returning how many were removed.
      */
     deleteExpiredSessions(): Promise<number>;
+
+    /** The account store, or undefined when this database doesn't store accounts. */
+    readonly accounts?: IAccountStore;
 }

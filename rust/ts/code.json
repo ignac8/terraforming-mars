@@ -96,11 +96,11 @@
   "bespokeCanAct": "8f5db65f"
  },
  "Asteroid Mining Consortium": {
-  "bespokeCanPlay": "5bf98287",
+  "bespokeCanPlay": "812bb64d",
   "bespokePlay": "b9b3bc3c"
  },
  "Energy Tapping": {
-  "bespokePlay": "a5e5d8c7"
+  "bespokePlay": "0a188e57"
  },
  "Great Escarpment Consortium": {
   "bespokePlay": "6a0fea6f"
@@ -109,7 +109,7 @@
   "bespokePlay": "eb000aec"
  },
  "Hired Raiders": {
-  "bespokePlay": "bae06143"
+  "bespokePlay": "3c60ec33"
  },
  "Indentured Workers": {
   "getCardDiscount": "e99600d6"
@@ -150,7 +150,7 @@
   "action": "e811e166"
  },
  "Power Supply Consortium": {
-  "bespokePlay": "a5e5d8c7"
+  "bespokePlay": "0a188e57"
  },
  "Robotic Workforce": {
   "bespokeCanPlay": "4c9129c8",
@@ -162,7 +162,7 @@
  },
  "Sabotage": {
   "title": "e2deea8c",
-  "bespokePlay": "8d538cb4"
+  "bespokePlay": "9034454c"
  },
  "Standard Technology": {
   "onStandardProject": "bc393f51"
@@ -441,7 +441,7 @@
   "onCardPlayed": "e1135ea9"
  },
  "Splice": {
-  "onCardPlayedByAnyPlayer": "d8be9061"
+  "onCardPlayedByAnyPlayer": "a27c800e"
  },
  "Tycho Magnetics": {
   "canAct": "fdd004da",

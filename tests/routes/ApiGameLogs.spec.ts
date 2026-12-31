@@ -12,6 +12,7 @@ import {Phase} from '@/common/Phase';
 import {GameLogs} from '@/server/routes/GameLogs';
 import {IGame} from '@/server/IGame';
 import {LogMessage} from '@/common/logs/LogMessage';
+import {LogUpdate} from '@/common/models/LogUpdate';
 use(chaiAsPromised);
 
 describe('ApiGameLogs', () => {
@@ -375,5 +376,157 @@ describe('ApiGameLogs', () => {
     scaffolding.url = '/api/game/logs?id=' + player.id;
     await scaffolding.get(ApiGameLogs.INSTANCE, res);
     expect(res.statusCode).eq(statusCode.forbidden);
+  });
+
+  // Each run starts with a client that has lines a, b and c, with timestamps 1, 2 and 3.
+  for (const run of [
+    {
+      description: 'first request',
+      query: 'from=0',
+      log: [['a', 1], ['b', 2], ['c', 3]],
+      expected: {from: 0, messages: ['a', 'b', 'c'], cursor: {lines: 3, timestamp: 3, view: ''}},
+    },
+    {
+      description: 'empty log',
+      query: 'from=0',
+      log: [],
+      expected: {from: 0, messages: [], cursor: undefined},
+    },
+    {
+      description: 'nothing new',
+      query: 'from=3&last=3',
+      log: [['a', 1], ['b', 2], ['c', 3]],
+      expected: {from: 3, messages: [], cursor: {lines: 3, timestamp: 3, view: ''}},
+    },
+    {
+      description: 'new lines',
+      query: 'from=3&last=3',
+      log: [['a', 1], ['b', 2], ['c', 3], ['d', 4], ['e', 5]],
+      expected: {from: 3, messages: ['d', 'e'], cursor: {lines: 5, timestamp: 5, view: ''}},
+    },
+    {
+      description: 'undo',
+      query: 'from=3&last=3',
+      log: [['a', 1], ['b', 2]],
+      expected: {from: 0, messages: ['a', 'b'], cursor: {lines: 2, timestamp: 2, view: ''}},
+    },
+    {
+      description: 'undo, then the same number of lines',
+      query: 'from=3&last=3',
+      log: [['a', 1], ['b', 2], ['x', 6]],
+      expected: {from: 0, messages: ['a', 'b', 'x'], cursor: {lines: 3, timestamp: 6, view: ''}},
+    },
+    {
+      description: 'undo, then more lines',
+      query: 'from=3&last=3',
+      log: [['a', 1], ['b', 2], ['x', 6], ['y', 7]],
+      expected: {from: 0, messages: ['a', 'b', 'x', 'y'], cursor: {lines: 4, timestamp: 7, view: ''}},
+    },
+    {
+      description: 'missing last',
+      query: 'from=3',
+      log: [['a', 1], ['b', 2], ['c', 3]],
+      expected: {from: 0, messages: ['a', 'b', 'c'], cursor: {lines: 3, timestamp: 3, view: ''}},
+    },
+  ] as const) {
+    it('pulls a log update: ' + run.description, async () => {
+      const [game, player] = testGame(1);
+      await scaffolding.ctx.gameLoader.add(game);
+      game.gameLog.length = 0;
+      for (const [message, timestamp] of run.log) {
+        game.log(message);
+        game.gameLog[game.gameLog.length - 1].timestamp = timestamp;
+      }
+
+      scaffolding.url = `/api/game/logs?id=${player.id}&${run.query}`;
+      await scaffolding.get(ApiGameLogs.INSTANCE, res);
+      const update = JSON.parse(res.content);
+
+      expect(update.from).eq(run.expected.from);
+      expect(update.messages.map((message: LogMessage) => message.message)).deep.eq(run.expected.messages);
+      expect(update.cursor).deep.eq(run.expected.cursor);
+    });
+  }
+
+  it('counts but omits private lines for other players in a log update', async () => {
+    const [game, player, player2] = testGame(2);
+    await scaffolding.ctx.gameLoader.add(game);
+    game.gameLog.length = 0;
+    game.log('Everyone sees this.');
+    game.log('Only player 2 sees this.', (_b) => {}, {reservedFor: player2});
+    game.gameLog[1].timestamp = 1234;
+
+    scaffolding.url = '/api/game/logs?id=' + player.id + '&from=0';
+    await scaffolding.get(ApiGameLogs.INSTANCE, res);
+    const update = JSON.parse(res.content);
+
+    expect(update.messages).has.length(1);
+    expect(update.messages[0].message).eq('Everyone sees this.');
+    expect(update.cursor).deep.eq({lines: 2, timestamp: 1234, view: ''});
+  });
+
+  describe('an update after what a viewer may see has changed', () => {
+    let game: IGame;
+    let player: TestPlayer;
+    let cursor: LogUpdate['cursor'];
+
+    async function update(id: string, query: string = ''): Promise<LogUpdate> {
+      res = new MockResponse();
+      const position = cursor === undefined ? 'from=0' : `from=${cursor.lines}&last=${cursor.timestamp}&view=${cursor.view}`;
+      scaffolding.url = `/api/game/logs?id=${id}&${position}${query}`;
+      await scaffolding.get(ApiGameLogs.INSTANCE, res);
+      expect(res.statusCode, res.content).eq(statusCode.ok);
+      const result: LogUpdate = JSON.parse(res.content);
+      cursor = result.cursor;
+      return result;
+    }
+
+    const read = (result: LogUpdate) => [result.from, ...result.messages.map((message) => message.message)];
+
+    beforeEach(async () => {
+      cursor = undefined;
+      let player2: TestPlayer;
+      [game, player, player2] = testGame(2, {judgeLink: true, judgeUndo: true});
+      await scaffolding.ctx.gameLoader.add(game);
+      game.gameLog.length = 0;
+      game.log('a');
+      game.log('b', (_b) => {}, {reservedFor: player2});
+      game.log('c');
+    });
+
+    it('sends the whole log once the game has ended, when private lines are no longer hidden', async () => {
+      expect(read(await update(player.id))).deep.eq([0, 'a', 'c']);
+
+      game.log('d');
+      game.phase = Phase.END;
+      const ended = await update(player.id);
+
+      expect(read(ended)).deep.eq([0, 'a', 'b', 'c', 'd']);
+      expect(ended.messages[1].owner).eq(game.players[1].color);
+      expect(ended.messages.some((message) => message.playerId !== undefined)).is.false;
+      expect(read(await update(player.id))).deep.eq([4]);
+    });
+
+    it('sends the whole log after a rewind, without the lines it hid, and then only new ones', async () => {
+      await update(player.id);
+
+      game.log('rewound');
+      game.rewinds = [{saveId: 3, restoredSaveId: 1, logStart: 2, logEnd: 3}];
+      expect(read(await update(player.id))).deep.eq([0, 'a', 'rewound']);
+
+      game.log('e');
+      expect(read(await update(player.id))).deep.eq([4, 'e']);
+    });
+
+    it('sends the judge the whole log when the judge asks for the lines that a rewind hid', async () => {
+      game.judgePassword = 'secret';
+      game.rewinds = [{saveId: 3, restoredSaveId: 1, logStart: 2, logEnd: 3}];
+      expect(read(await update(game.judgeId!, '&password=secret'))).deep.eq([0, 'a', 'b']);
+
+      const all = await update(game.judgeId!, '&password=secret&undone=1');
+      expect(read(all)).deep.eq([0, 'a', 'b', 'c']);
+      expect(all.messages.map((message) => message.undone)).deep.eq([undefined, undefined, true]);
+      expect(read(await update(game.judgeId!, '&password=secret&undone=1'))).deep.eq([3]);
+    });
   });
 });

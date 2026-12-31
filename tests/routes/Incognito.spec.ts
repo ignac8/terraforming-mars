@@ -262,6 +262,13 @@ describe('Incognito routes', () => {
         unmasked: async (id) => isJudgeId(id) ? gameLogs.getLogsForJudge(game, undefined) : gameLogs.getLogsForGameView(id, game, undefined),
       },
       {
+        name: 'api/game/logs from a line on',
+        viewers: ['player', 'spectator', 'judge'],
+        kind: 'names',
+        request: (id) => call(ApiGameLogs.INSTANCE, 'get', `/api/game/logs?id=${id}${credentials(id)}&from=0`),
+        unmasked: async (id) => isJudgeId(id) ? gameLogs.getLogUpdateForJudge(game, undefined) : gameLogs.getLogUpdate(id, game, undefined),
+      },
+      {
         name: 'api/rewind/vote',
         viewers: ['player'],
         kind: 'colors',

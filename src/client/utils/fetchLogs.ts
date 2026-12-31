@@ -1,14 +1,18 @@
 import {paths} from '@/common/app/paths';
-import {LogMessage} from '@/common/logs/LogMessage';
+import {LogCursor, LogUpdate} from '@/common/models/LogUpdate';
 import {ViewModel} from '@/common/models/PlayerModel';
 import {passwordParam} from '@/client/utils/playerPassword';
 import {localColors} from '@/client/utils/localColors';
 
 let abortController: AbortController | undefined;
 
-/** `undone`: the judge's log with the lines that rewinds hid, each marked. */
-export async function fetchLogs(view: ViewModel, generation: number, undone: boolean = false): Promise<Array<LogMessage> | undefined> {
-  // Aborts any pending request for a previous generation before starting the new one.
+/**
+ * Fetches the log lines after `cursor`, or the whole log if it's undefined.
+ *
+ * `undone`: the judge's log with the lines that rewinds hid, each marked.
+ */
+export async function fetchLogs(view: ViewModel, cursor: LogCursor | undefined, undone: boolean = false): Promise<LogUpdate | undefined> {
+  // Aborts any pending request before starting the new one.
   // If the past call is complete, .abort() does nothing.
   abortController?.abort();
   abortController = new AbortController();
@@ -16,7 +20,8 @@ export async function fetchLogs(view: ViewModel, generation: number, undone: boo
   // A serverId visit leaves an open seat unclaimed, so the log request carries the serverId too.
   const serverId = new URLSearchParams(window.location.search).get('serverId');
   const serverIdParam = serverId === null ? '' : '&serverId=' + encodeURIComponent(serverId);
-  const url = `${paths.API_GAME_LOGS}?id=${view.id}&generation=${generation}${passwordParam(view)}${serverIdParam}${undone ? '&undone=1' : ''}`;
+  const position = cursor === undefined ? 'from=0' : `from=${cursor.lines}&last=${cursor.timestamp}&view=${encodeURIComponent(cursor.view)}`;
+  const url = `${paths.API_GAME_LOGS}?id=${view.id}&${position}${passwordParam(view)}${serverIdParam}${undone ? '&undone=1' : ''}`;
 
   try {
     const resp = await fetch(url, {signal: abortController.signal});
