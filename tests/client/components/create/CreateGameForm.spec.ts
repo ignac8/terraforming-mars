@@ -429,6 +429,7 @@ describe('CreateGameForm', () => {
     await wrapper.vm.$nextTick();
     model.boards = [BoardName.HELLAS, BoardName.ARABIA_TERRA];
     model.requiresVenusTrackCompletion = true;
+    model.altVenusBoard = true;
     model.solarPhaseOption = true;
     model.automa = true;
     await wrapper.vm.$nextTick();
@@ -442,6 +443,7 @@ describe('CreateGameForm', () => {
     expect(model.boards).deep.eq([BoardName.ELYSIUM]);
     expect(model.solarPhaseOption).is.false;
     expect(model.requiresVenusTrackCompletion).is.false;
+    expect(model.altVenusBoard).is.false;
   });
 
   for (const run of [

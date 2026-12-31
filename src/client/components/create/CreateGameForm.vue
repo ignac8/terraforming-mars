@@ -1245,7 +1245,7 @@ export default defineComponent({
       if (this.beforeMarsBot === undefined) {
         return;
       }
-      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, requiresVenusTrackCompletion, goalPool, ...before} = this.beforeMarsBot;
+      const {boards, boardsLeft, expansions, solarPhaseOption, politicalAgendasExtension, altVenusBoard, requiresVenusTrackCompletion, goalPool, ...before} = this.beforeMarsBot;
       this.beforeMarsBot = undefined;
       // As in `applySettings`, keeps the expansion watchers from changing other settings.
       this.uploading = true;
@@ -1259,6 +1259,7 @@ export default defineComponent({
         }
       }
       this.politicalAgendasExtension = this.expansions.turmoil ? politicalAgendasExtension : 'Standard';
+      this.altVenusBoard = this.expansions.venus && altVenusBoard;
       this.requiresVenusTrackCompletion = this.expansions.venus && requiresVenusTrackCompletion;
       if (goalPool === 'maps-fan' && this.goals.random.pool === 'maps') {
         this.goals = {...this.goals, random: {...this.goals.random, pool: goalPool}};
