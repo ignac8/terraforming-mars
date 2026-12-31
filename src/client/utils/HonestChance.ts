@@ -1,22 +1,27 @@
 import {BoardName} from '@/common/boards/BoardName';
 import {BotLevel} from '@/common/bot/BotLevel';
 
+type Curves = Partial<Record<BotLevel, Partial<Record<number, readonly [step: number, slope: number]>>>>;
+
 /**
  * How far the chance that a bot tells is off: the step and the slope of a curve, by the number of the bot (`BotThought.bot`), its level and the number of players.
  *
  * Bots deal their opponents worse cards than these really hold, so they tell more than they win. Each curve comes from whole games of the same bot
  * at the same level in all seats and was checked on games that had no part in it. Another bot, or a level that thinks more or less, needs new ones.
  */
-const CURVES: Partial<Record<number, Partial<Record<BotLevel, Partial<Record<number, readonly [step: number, slope: number]>>>>>> = {
+const OF_BOT_5: Curves = {
+  5: {2: [0.65, 1.36], 3: [0.96, 1.80], 4: [1.00, 1.80], 5: [1.04, 2.04]},
+  6: {2: [0.84, 1.61], 3: [1.06, 1.91], 4: [1.07, 1.84], 5: [1.12, 1.97]},
+  7: {2: [0.86, 1.61], 3: [1.07, 1.91], 4: [1.08, 1.84]},
+};
+const CURVES: Partial<Record<number, Curves>> = {
   2: {
     5: {2: [0.53, 1.34]},
     7: {2: [0.79, 1.45]},
   },
-  5: {
-    5: {2: [0.65, 1.36], 3: [0.96, 1.80], 4: [1.00, 1.80], 5: [1.04, 2.04]},
-    6: {2: [0.84, 1.61], 3: [1.06, 1.91], 4: [1.07, 1.84], 5: [1.12, 1.97]},
-    7: {2: [0.86, 1.61], 3: [1.07, 1.91], 4: [1.08, 1.84]},
-  },
+  5: OF_BOT_5,
+  // Bot 6 has other learned numbers but deals and thinks in the same way. 48 games on the maps below agree with the curves of bot 5; its own ones aren't measured yet
+  6: OF_BOT_5,
 };
 
 /** The maps of the test games. */

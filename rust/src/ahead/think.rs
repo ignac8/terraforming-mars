@@ -90,6 +90,8 @@ pub struct Plan {
     pub wish: bool,
     /// Whether to note what the answers differ in. The thought is the same without it.
     pub why: bool,
+    /// Whether a map with numbers of its own gets them, see `Mind::of`.
+    pub maps: bool,
     /// The weights of these names, see `Weights`. So the site can choose them for each number of players.
     pub finish: f64,
     pub grow_fed: f64,
@@ -113,6 +115,7 @@ impl Plan {
         order: false,
         wish: false,
         why: false,
+        maps: false,
         finish: 0.0,
         grow_fed: 0.0,
         grow_whole: 0.0,

@@ -244,7 +244,9 @@ export class BotWords {
   /** The expansions that the smaller one knows. */
   private static readonly USUAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'tournament'];
   /** The maps that the smaller one knows, with their own milestones and awards. */
-  public static readonly USUAL_BOARDS: ReadonlyArray<BoardName> = [BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM];
+  public static readonly USUAL_BOARDS: ReadonlyArray<BoardName> = [
+    BoardName.THARSIS, BoardName.HELLAS, BoardName.ELYSIUM, BoardName.UTOPIA_PLANITIA, BoardName.VASTITAS_BOREALIS, BoardName.TERRA_CIMMERIA,
+  ];
 
   /** The program for this game. The larger program is slower, so it only gets what the smaller one doesn't know. */
   public static program({gameOptions: {boardName, expansions, solarPhaseOption}, milestones, awards}: IGame): Program {

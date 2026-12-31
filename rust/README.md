@@ -99,12 +99,12 @@ then resources on cards. In words the zeros at the end are left out.
 ## Two programs
 
 `bot.wasm` holds two programs from the same sources. The larger one plays every game that the rules know. The smaller one is for the base game on
-Tharsis, Hellas and Elysium with the goals of these maps. It is faster, because thinking copies the whole state of a game all the time.
+all maps but Amazonis Planitia, with the goals of these maps. It is faster, because thinking copies the whole state of a game all the time.
 
 - `BotWords.program` chooses for each game. An option that the smaller program doesn't know has to be asked there, and the smaller program has to refuse
   it when it reads the setup, see `Named::setup` in `src/words.rs`.
-- In the sources `cfg!(feature = "big")` tells them apart. What only the larger one needs asks a constant like `ALL_MAPS` in `src/def.rs` first, so that
-  it isn't even there in the smaller one.
+- In the sources `cfg!(feature = "big")` tells them apart. What only the larger one needs asks a constant like `HAS_EXPANSIONS` in `src/sizes.rs` first, so
+  that it isn't even there in the smaller one.
 - The server names the program in `Question.program`, and `RustBot` puts it in front of the text.
 - `cargo test` tests the smaller one, `cargo test --features big` the larger one. `npm run bot:prove` plays each game with the program that the server
   would choose, and with `"big": true` always with the larger one. With `"both": true` both play the same games and have to give the same answers.
@@ -120,9 +120,10 @@ those that come up at random as long as goals of fans are off. A game has any 5 
 - A new milestone or award needs a name in `src/def.rs` and lines in `src/aims.rs` and `src/bot/touch.rs`, where the compiler asks for them.
 - `npm run bot:prove '{"first": 0, "last": 60, "boards": "all", "goals": true}'` plays on all maps with random goals.
 
-Bots play on all of these maps but Amazonis Planitia, with the goals of the map. What the bot thinks a goal is worth was learned with the maps
-Tharsis, Hellas and Elysium. It counts the others in the same way, but nothing was learned about them yet. How often a bot really wins where it
-tells a chance was measured on these three maps only, so replays of the others show no chance: `src/client/utils/HonestChance.ts`.
+Bots play on all of these maps but Amazonis Planitia, with the goals of the map. On each of the six they have learned numbers of their own, one set
+for each number of players and one more for 2 players with all changed cards: `src/bot/by_map.rs`. A set that isn't there is `None`, and then the
+numbers for all maps count. The setting `maps` in `Thinking.ts` turns all of these sets on. How often a bot really wins where it tells a chance is
+known for some maps, levels and numbers of players only, see `src/client/utils/HonestChance.ts`.
 
 ## Colonies
 
@@ -152,7 +153,7 @@ npm run bot:prove '{"first": 0, "last": 60, "colonies": true, "only": "colonies"
 | `src/colonies.rs` | colony tiles, trade fleets and trades |
 | `src/cards` | effects of cards that are code, those of the promo cards in `src/cards/promo` and those of Colonies in `src/cards/colonies.rs` |
 | `src/data.rs`, `src/bot/data.rs` | made by `ts/cards.ts` from the game |
-| `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, and `Mind::of` chooses those for a game |
+| `src/bot` | the bot without thinking ahead. All numbers that it has learned are in `learned.rs`, those for single maps in `by_map.rs`, and `Mind::of` chooses those for a game |
 | `src/bot/touch.rs` | what a card changes and what milestones, awards and paying cards look at, so that a worth that can't change isn't worked out again. A new one of these needs its line there; `cargo test` stops where one is missing |
 | `src/ahead` | thinking ahead: tries the best few answers on copies of the game in which the hidden cards are drawn anew |
 | `src/ahead/why.rs` | what the bot thought, for people to read in the replay once the game has ended. `BotThoughts.ts` on the server keeps it with the answer |

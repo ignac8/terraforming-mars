@@ -21,19 +21,20 @@ const SETTINGS = {
  *
  * These are settings for Rust, see `Plan` there. `bot.wasm` can play as all of these bots.
  * `pairs`: tries the two actions of a turn together. `order`: turns them round if that is better. `wish`: sells cards for what it would like best.
- * `finish`, `growFed` and `growWhole`: see `Weights` in Rust.
+ * `finish`, `growFed` and `growWhole`: see `Weights` in Rust. `maps`: a map with learned numbers of its own gets them, see `rust/src/bot/by_map.rs`.
  */
 const BOTS: Readonly<Record<number, (players: number) => Readonly<Record<string, number>>>> = {
   4: () => ({}),
   5: (players) => ({pairs: 1, order: 1, wish: 1, ...players === 2 ? {finish: 1} : {finish: 2, growFed: 0.7, growWhole: 1}}),
+  6: (players) => ({...BOTS[5](players), maps: 1}),
 };
 
 /** Which of `BOTS` plays, by the players of the game. To go back to an earlier bot, put its number here. */
 const PLAYS: Readonly<Record<number, number>> = {
-  2: 5,
-  3: 5,
-  4: 5,
-  5: 5,
+  2: 6,
+  3: 6,
+  4: 6,
+  5: 6,
 };
 
 /**

@@ -689,25 +689,6 @@ named! {
     Politician
 }
 
-/// Whether this program plays on all maps with any milestones and awards, or only on Tharsis, Hellas and Elysium with their own.
-///
-/// What only the others need asks this first, so that it isn't even there in a program without them. `BotWords.program` chooses between the two.
-pub const ALL_MAPS: bool = cfg!(feature = "big");
-
-impl Milestone {
-    /// Whether it belongs to Tharsis, Hellas or Elysium.
-    pub fn is_usual(self) -> bool {
-        (self as usize) < Milestone::LandSpecialist as usize
-    }
-}
-
-impl Award {
-    /// As for milestones.
-    pub fn is_usual(self) -> bool {
-        (self as usize) < Award::Suburbian as usize
-    }
-}
-
 /// The most milestones and the most awards of a game. It is 5 of each, and one more with Venus. Only three of each can be claimed and funded.
 ///
 /// The program for smaller games has no room for the sixth, since each place takes time.

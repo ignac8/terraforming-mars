@@ -20,7 +20,7 @@ pub fn answer(question: &str, seed: u32, time_left: &mut dyn FnMut() -> f64, tog
     let (game, mut differences) = told.game_apart_from()?;
     let memory = told.look(&game);
     let p = told.seat;
-    let mut mind = Mind::of(&game.setup).clone();
+    let mut mind = if plan.maps { Mind::of(&game.setup) } else { Mind::for_all_maps(&game.setup).clone() };
     if plan.misjudge > 0.0 {
         mind = mind.misjudging(plan.misjudge, plan.person);
     }
@@ -76,6 +76,7 @@ fn read_plan(text: &str) -> Result<Plan, String> {
             "order" => plan.order = number > 0.0,
             "wish" => plan.wish = number > 0.0,
             "why" => plan.why = number > 0.0,
+            "maps" => plan.maps = number > 0.0,
             "finish" => plan.finish = number,
             "growFed" => plan.grow_fed = number,
             "growWhole" => plan.grow_whole = number,

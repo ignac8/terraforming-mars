@@ -4,8 +4,7 @@ import {BotTurn} from '@/server/bot/BotTurn';
 import {BotWords} from '@/server/bot/BotWords';
 import cards from '@/server/bot/cards.json';
 import {BoardName} from '@/common/boards/BoardName';
-import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
-import {testGame, TestGameOptions} from '../TestGame';
+import {testGame} from '../TestGame';
 import {writeBrokenBots} from './brokenBots';
 
 const QUESTION: Question = {program: '', text: 'pass or what?', ms: 0, seed: 1};
@@ -23,22 +22,14 @@ describe('RustBot', () => {
     expect(await Promise.all(answers)).deep.eq(['pass', 'heat', 'sell']);
   });
 
-  for (const run of [
-    {what: 'map', options: {boardName: BoardName.UTOPIA_PLANITIA}, expected: 'the bot does not know the board UtopiaPlanitia'},
-    {what: 'goal', options: {
-      randomMA: RandomMAOptionType.MANUAL,
-      customMA: {milestones: ['Briber', 'Mayor', 'Gardener', 'Builder', 'Planner'], awards: ['Landlord', 'Scientist', 'Banker', 'Thermalist', 'Miner']},
-    }, expected: 'only the larger program knows these goals'},
-  ] as ReadonlyArray<{what: string, options: Partial<TestGameOptions>, expected: string}>) {
-    it('only the larger program answers in a game with a new ' + run.what, async () => {
-      bot = new RustBot(1);
-      const [/* game */, player] = testGame(2, {...run.options, skipInitialCardSelection: false});
-      const text = 'plan work=0\n' + new BotTurn(new BotWords(cards), player).ask(player.getWaitingFor() ?? expect.fail('nothing is asked'));
+  it('only the larger program answers in a game on another map', async () => {
+    bot = new RustBot(1);
+    const [/* game */, player] = testGame(2, {boardName: BoardName.AMAZONIS_PLANITIA, skipInitialCardSelection: false});
+    const text = 'plan work=0\n' + new BotTurn(new BotWords(cards), player).ask(player.getWaitingFor() ?? expect.fail('nothing is asked'));
 
-      expect(await bot.answer({...QUESTION, program: BotWords.BIG, text})).matches(/^start /);
-      expect(await bot.answer({...QUESTION, text}).catch((e) => e.message)).eq(run.expected);
-    });
-  }
+    expect(await bot.answer({...QUESTION, program: BotWords.BIG, text})).matches(/^start /);
+    expect(await bot.answer({...QUESTION, text}).catch((e) => e.message)).eq('the bot does not know the board AmazonisPlanitia');
+  });
 
   it('questions that wait share the time, so that the last answer comes when it should', async () => {
     bot = new RustBot(1, files.slow);

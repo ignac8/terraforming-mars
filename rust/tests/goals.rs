@@ -1,4 +1,4 @@
-//! Milestones and awards of the maps after the first three: what the bot sees of them.
+//! Milestones and awards of the maps after the first three: what the bot sees of them, and which numbers it has on a map.
 
 use tm::bot::Mind;
 use tm::bot::view::{Powers, TileKind, View};
@@ -9,7 +9,7 @@ use tm::state::{CardSet, Game, Setup};
 
 /// The bot for 3 players that looks at milestones only, or at awards only.
 fn mind(milestones: bool) -> Mind {
-    let mut mind = Mind::of(&Setup { players: 3, ..Setup::USUAL }).clone();
+    let mut mind = Mind::for_all_maps(&Setup { players: 3, ..Setup::USUAL }).clone();
     *(if milestones { &mut mind.weights.award_push } else { &mut mind.weights.milestone }) = 0.0;
     mind
 }
@@ -31,9 +31,6 @@ fn stored(game: &Game, mind: &Mind, kind: Store) -> f64 {
 
 #[test]
 fn an_animal_counts_for_farmer_and_a_graphene_does_not() {
-    if !ALL_MAPS {
-        return;
-    }
     let mind = mind(true);
     let [a, b, c, d] = OTHERS;
     let game = game([Milestone::Farmer, a, b, c, d], BOARDS[0].goals.awards[..].try_into().unwrap());
@@ -44,9 +41,6 @@ fn an_animal_counts_for_farmer_and_a_graphene_does_not() {
 
 #[test]
 fn an_animal_counts_for_a_zoologist() {
-    if !ALL_MAPS {
-        return;
-    }
     let mind = mind(false);
     let game = game(BOARDS[0].goals.milestones[..].try_into().unwrap(), [Award::AZoologist, Award::Banker, Award::Miner, Award::Landlord, Award::Scientist]);
     assert!(stored(&game, &mind, Store::Animal) > 0.0);
@@ -55,9 +49,6 @@ fn an_animal_counts_for_a_zoologist() {
 
 #[test]
 fn only_the_first_resource_of_a_kind_counts_for_trader() {
-    if !ALL_MAPS {
-        return;
-    }
     let mind = mind(true);
     let [a, b, c, d] = OTHERS;
     let mut game = game([Milestone::Trader, a, b, c, d], BOARDS[0].goals.awards[..].try_into().unwrap());
@@ -76,9 +67,6 @@ fn only_the_first_resource_of_a_kind_counts_for_trader() {
 /// Pioneer needs colonies, Lobbyist delegates and Planetologist two Venus tags. Without those expansions the bot must not go after them.
 #[test]
 fn milestones_that_nobody_can_reach_are_worth_nothing() {
-    if !ALL_MAPS {
-        return;
-    }
     let mind = mind(true);
     let [a, b, c, _] = OTHERS;
     for milestone in [Milestone::Pioneer, Milestone::Lobbyist, Milestone::Planetologist] {
@@ -96,6 +84,17 @@ fn milestones_that_nobody_can_reach_are_worth_nothing() {
             assert_eq!(goals.tile(&view, 20, TileKind::City), 0.0);
             assert_eq!(goals.rating(&view, 1.0), 0.0);
             assert_eq!(goals.in_danger(&game, 0), 0);
+        }
+    }
+}
+
+#[test]
+fn a_map_with_numbers_of_its_own_gets_others_than_all_maps() {
+    for board in 0..BOARDS.len() as u8 {
+        for (players, rebalance) in [(2, 0), (2, 3), (3, 0), (4, 0), (5, 0)] {
+            let setup = Setup { board, players, rebalance, ..Setup::USUAL };
+            let [own, usual] = [Mind::of(&setup), Mind::for_all_maps(&setup).clone()].map(|mind| mind.weights.cash);
+            assert_eq!(own != usual, board < 6, "map {board}, {players} players, level {rebalance}");
         }
     }
 }

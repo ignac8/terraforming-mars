@@ -3,6 +3,7 @@
 //! Only a formula gives them a meaning, so another formula needs other numbers.
 #![cfg_attr(rustfmt, rustfmt_skip)]
 
+use super::by_map::BY_MAP;
 use super::pace::PLAYS;
 use crate::data::{CORPORATIONS, PROJECTS, TOURNAMENT_CORPORATIONS};
 use crate::sizes::{NUMBERS, count};
@@ -209,6 +210,26 @@ pub struct Weights {
     pub deny_other: f64,
 }
 
+/// The numbers for all maps, for each `kind_of` game.
+static FOR_ALL_MAPS: [Mind; 5] = [
+    Mind { weights: DUEL, draft: DUEL_DRAFT, ..MIND },
+    // `DUEL` was learned with printed cards and loses with all the changed ones
+    Mind { weights: DUEL_CHANGED, draft: DUEL_DRAFT, ..MIND },
+    MIND,
+    Mind { weights: FOUR, ..MIND },
+    // Denying in the first draft gains nothing with 5
+    Mind { weights: Weights { first_deny: 0.0, ..FOUR }, ..MIND },
+];
+
+/// Games of 2, of 2 with all changed cards, of 3, 4 and 5 players.
+fn kind_of(setup: &Setup) -> usize {
+    match (setup.players, setup.rebalance) {
+        (2, 3) => 1,
+        (2, _) => 0,
+        (players, _) => players as usize - 1,
+    }
+}
+
 /// All project cards and all corporations, also in a program that has no room for some of them. Tables have them by `Card::place`.
 const CARDS_LEARNED: usize = count(&PROJECTS);
 const CORPORATIONS_LEARNED: usize = count(&CORPORATIONS) + count(&TOURNAMENT_CORPORATIONS);
@@ -230,22 +251,18 @@ pub struct Mind {
 }
 
 impl Mind {
-    /// The numbers for such a game.
-    pub fn of(setup: &Setup) -> &'static Mind {
-        static FOR_THREE: Mind = MIND;
-        static FOR_FOUR: Mind = Mind { weights: FOUR, ..MIND };
-        // Denying in the first draft gains nothing with 5
-        static FOR_FIVE: Mind = Mind { weights: Weights { first_deny: 0.0, ..FOUR }, ..MIND };
-        static FOR_TWO: Mind = Mind { weights: DUEL, draft: DUEL_DRAFT, ..MIND };
-        // `DUEL` was learned with printed cards and loses with all the changed ones
-        static FOR_TWO_CHANGED: Mind = Mind { weights: DUEL_CHANGED, draft: DUEL_DRAFT, ..MIND };
-        match (setup.players, setup.rebalance) {
-            (2, 3) => &FOR_TWO_CHANGED,
-            (2, _) => &FOR_TWO,
-            (3, _) => &FOR_THREE,
-            (4, _) => &FOR_FOUR,
-            _ => &FOR_FIVE,
+    /// The numbers for such a game: those of its map if it has its own, otherwise those for all maps.
+    pub fn of(setup: &Setup) -> Mind {
+        let mut mind = Mind::for_all_maps(setup).clone();
+        if let Some(weights) = BY_MAP.get(setup.board as usize).and_then(|sets| sets[kind_of(setup)].as_ref()) {
+            mind.weights = weights.clone();
         }
+        mind
+    }
+
+    /// The numbers that such a game has on a map without its own.
+    pub fn for_all_maps(setup: &Setup) -> &'static Mind {
+        &FOR_ALL_MAPS[kind_of(setup)]
     }
 
     /// `draft` of a card with so many generations left.

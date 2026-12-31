@@ -22,7 +22,7 @@ fn play(card: Card, money: u16) -> Answer {
 }
 
 fn mind(finish: f64) -> Mind {
-    let mut mind = Mind::of(&HELLAS).clone();
+    let mut mind = Mind::for_all_maps(&HELLAS).clone();
     mind.weights.finish = finish;
     mind
 }
