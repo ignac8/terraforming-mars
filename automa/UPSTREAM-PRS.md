@@ -161,6 +161,8 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 |----|--------|----------|-------------------------------|
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
 | [#8946](https://github.com/terraforming-mars/terraforming-mars/pull/8946) | `marsbot-attack-cards-upstream` | Attack cards reach MarsBot's M€ and tracks. Was fork #116 | `setStock` and `setProduction` sit at the end of `IPlayer` and `Player`; automa has them higher until the merge |
+| [#8947](https://github.com/terraforming-mars/terraforming-mars/pull/8947) | `marsbot-in-player-count` | MarsBot as a choice in the number of players, kberg's idea | Automa keeps its MarsBot checkbox until the merge |
+| [#8948](https://github.com/terraforming-mars/terraforming-mars/pull/8948) | `marsbot-log-colons` | No colon after MarsBot's name in the log, reported by kberg | Automa has the old lines until the merge |
 
 ### Held on the fork
 
