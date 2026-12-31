@@ -815,6 +815,57 @@ describe('CreateGameForm', () => {
     expect(wrapper.find('.player-handicap').exists()).is.false;
   });
 
+  for (const run of [
+    {expansion: 'prelude', option: 'twoCorpsVariant'},
+    {expansion: 'venus', option: 'altVenusBoard'},
+  ] as const) {
+    it('turns an option off with its expansion ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      wrapper.vm.expansions[run.expansion] = true;
+      wrapper.vm[run.option] = true;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.newGameConfig[run.option]).is.true;
+
+      wrapper.vm.expansions[run.expansion] = false;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.newGameConfig[run.option]).is.false;
+    });
+  }
+
+  it('creates a MarsBot game', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    wrapper.vm.playersCount = 1;
+    wrapper.vm.expansions.tournament = false;
+    wrapper.vm.boards = [BoardName.THARSIS];
+    await wrapper.vm.$nextTick();
+    await wrapper.find('#automa-checkbox').setValue(true);
+    expect(wrapper.vm.validationErrors.notPlayableByMarsBot).deep.eq(['Draft variant', 'Initial Draft variant']);
+
+    await wrapper.find('#draft-checkbox').setValue(false);
+    await wrapper.find('#initialDraft-checkbox').setValue(false);
+    expect(wrapper.vm.validationErrors.notPlayableByMarsBot).is.empty;
+    const config = await wrapper.vm.serializeSettings();
+    expect(config?.automa?.enabled).is.true;
+  });
+
+  it('creates no MarsBot game for two players', async () => {
+    const wrapper = shallowMount(CreateGameForm, {
+      ...globalConfig,
+    });
+    wrapper.vm.playersCount = 1;
+    await wrapper.vm.$nextTick();
+    await wrapper.find('#automa-checkbox').setValue(true);
+    wrapper.vm.playersCount = 2;
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('#automa-checkbox').exists()).is.false;
+    expect(wrapper.vm.newGameConfig.automa?.enabled).is.false;
+  });
+
   it('sends which players are bots, and restores it with the last settings', async () => {
     PreferencesManager.INSTANCE.set('remember_create_game_settings', true);
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});

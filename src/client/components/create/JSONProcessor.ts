@@ -3,7 +3,7 @@ import {Expansion} from '@/common/cards/GameModule';
 import {JSONObject, JSONValue} from '../../../common/Types';
 import {CreateGameModel} from './CreateGameModel';
 import {PLAYER_COLORS} from '@/common/Color';
-import {NewPlayerModel} from '@/common/game/NewGameConfig';
+import {AutomaOptions, NewPlayerModel} from '@/common/game/NewGameConfig';
 import {BotLevel, HARDEST_BOT_LEVEL, isBotLevel} from '@/common/bot/BotLevel';
 import {CardName} from '@/common/cards/CardName';
 import {isCardRebalance} from '@/common/cards/CardRebalance';
@@ -124,6 +124,7 @@ export class JSONProcessor {
     this.includedCards = set(json_constants.INCLUDED_CARDS);
 
     this.model.playersCount = players.length;
+    this.model.automa = (json.automa as Partial<AutomaOptions> | undefined)?.enabled === true;
 
     const oldExpansionFields: Partial<Record<Expansion, string>> = {
       corpera: json_constants.CORPORATEERA,
@@ -200,6 +201,7 @@ export class JSONProcessor {
       'showOtherPlayersVP',
       'solarPhaseOption',
       'constants',
+      'automa',
       // Converted to goals, below.
       'randomMA',
       'modularMA',
