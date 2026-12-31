@@ -20,7 +20,7 @@ const CURVES: Partial<Record<number, Curves>> = {
     7: {2: [0.79, 1.45]},
   },
   5: OF_BOT_5,
-  // Bot 6 has other learned numbers but deals and thinks in the same way. 48 games on the maps below agree with the curves of bot 5; its own ones aren't measured yet
+  // Bot 6 has other learned numbers but deals and thinks in the same way, so it has the curves of bot 5 until its own are measured. In 48 games it won some more than they say when far ahead
   6: OF_BOT_5,
 };
 
