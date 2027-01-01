@@ -61,7 +61,8 @@ export class StJosephOfCupertinoMission extends Card implements IActionCard {
             if (spaceOwner === undefined || spaceOwner.color === 'neutral') {
               return undefined;
             }
-            if (player.game.marsBot?.hooks.handleStJosephCathedral(spaceOwner)) {
+            if (spaceOwner.isMarsBot) {
+              player.game.marsBot?.hooks.handleCathedral();
               return undefined;
             }
             if (spaceOwner.canAfford(2)) {

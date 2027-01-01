@@ -480,47 +480,30 @@ export class AutomaGameHooks {
 
   // ---- Cards ----
 
-  /**
-   * Has MarsBot pay 2 M€ for a St. Joseph cathedral on its city, and advance its least advanced track.
-   *
-   * Returns false when `cityOwner` is the human.
-   */
-  public handleStJosephCathedral(cityOwner: IPlayer): boolean {
-    if (!cityOwner.isMarsBot) {
-      return false;
-    }
-    if (this.marsBot.megacredits >= 2) {
-      this.marsBot.loseMc(2);
-      this.marsBot.advanceTrack(this.marsBot.marsBotBoard.getLeastAdvancedTrackIndex());
-      this.game.log('MarsBot pays 2 M€ and advances its least advanced track (${0})', (b) => b.cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
-    } else {
+  /** Pays 2 M€ for a St. Joseph cathedral on MarsBot's city to advance its least advanced track, when it can. */
+  public handleCathedral(): void {
+    if (this.marsBot.megacredits < 2) {
       this.game.log('MarsBot cannot afford 2 M€ (${0})', (b) => b.cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
+      return;
     }
-    return true;
+    this.marsBot.loseMc(2);
+    this.game.log('MarsBot pays 2 M€ and advances its least advanced track (${0})', (b) => b.cardName(CardName.ST_JOSEPH_OF_CUPERTINO_MISSION));
+    this.marsBot.advanceTrack(this.marsBot.marsBotBoard.getLeastAdvancedTrackIndex());
   }
 
-  /**
-   * Pays MarsBot 1 M€ instead of the card Sponsored Academies deals an opponent.
-   *
-   * Returns false when `opponent` is the human.
-   */
-  public handleOpponentCardDraw(opponent: IPlayer): boolean {
-    if (!opponent.isMarsBot) {
-      return false;
-    }
+  /** Pays MarsBot 1 M€ instead of the card Sponsored Academies deals it. */
+  public handleSponsoredAcademies(): void {
     this.marsBot.gainMc(1);
     this.game.log('MarsBot gains 1 M€ (${0})', (b) => b.cardName(CardName.SPONSORED_ACADEMIES));
-    return true;
   }
 
   /**
-   * Cuts `player`'s Galilean Waystation production to count half of MarsBot's Jovian track position, rounded down.
+   * Lowers `player`'s Galilean Waystation production to count half of MarsBot's Jovian track position, rounded down.
    *
-   * The card counts the whole position, as it does every opponent's Jovian tags.
+   * The card itself counts the whole position, as it does an opponent's Jovian tags.
    */
   public adjustGalileanWaystation(player: IPlayer): void {
-    const position = this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN);
-    const excess = Math.ceil(position / 2);
+    const excess = Math.ceil(this.marsBot.marsBotBoard.trackPosition(Tag.JOVIAN) / 2);
     player.production.add(Resource.MEGACREDITS, -excess, {log: true});
   }
 }
