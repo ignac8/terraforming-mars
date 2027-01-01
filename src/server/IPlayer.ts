@@ -206,7 +206,7 @@ export interface IPlayer {
    * If this is not set, anybody may act as this player, except in a game that requires login, where a logged-in user
    * must claim the seat first.
    */
-  user?: SeatOwner;
+  owner?: SeatOwner;
 
   // When set, this seat has been claimed, and only requests carrying this
   // password may read or act on it. Only ever sent to the seat's own player.

@@ -7,8 +7,8 @@
         <div class="create-game-page-container">
           <div class="create-game-page-column">
             <h4 v-i18n>№ of Players</h4>
-            <div v-for="pCount in [1,2,3,4,5,6]" :key="pCount">
-              <input type="radio" :value="pCount" name="playersCount" v-model="playersCount" :id="pCount+'-radio'">
+            <div v-for="pCount in PLAYERS_CHOICES" :key="pCount">
+              <input type="radio" :value="pCount" name="playersCount" v-model="playersChoice" :id="pCount+'-radio'">
               <label :for="pCount+'-radio'">
                 {{ getPlayersCountText(pCount) }}
               </label>
@@ -467,15 +467,6 @@
             </template>
           </div>
 
-          <div class="create-game-page-column" v-if="playersCount === 1">
-            <h4 v-i18n>MarsBot Options</h4>
-
-            <input type="checkbox" v-model="automa" id="automa-checkbox">
-            <label for="automa-checkbox">
-              <span v-i18n>MarsBot (Automa)</span>
-            </label>
-          </div>
-
           <div class="create-game-players-cont">
             <div class="create-game-page-column">
               <h4 v-i18n>Players</h4>
@@ -710,6 +701,10 @@ const CARD_REBALANCE_OPTIONS: ReadonlyArray<{value: CardRebalance, label: string
 const TOURNAMENT_CORPORATIONS = 5;
 
 const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
+
+/** The number of players, or `automa` for one player against MarsBot. */
+type PlayersChoice = number | 'automa';
+const PLAYERS_CHOICES: ReadonlyArray<PlayersChoice> = [1, 'automa', 2, 3, 4, 5, 6];
 
 export default defineComponent({
   name: 'CreateGameForm',
@@ -1001,6 +996,18 @@ export default defineComponent({
     hasTournamentCorporationsWithBots(): boolean {
       return !this.expansions.tournament && !this.hasChosenCorporations && this.startingCorporations === TOURNAMENT_CORPORATIONS && this.hasBots;
     },
+    PLAYERS_CHOICES(): typeof PLAYERS_CHOICES {
+      return PLAYERS_CHOICES;
+    },
+    playersChoice: {
+      get(): PlayersChoice {
+        return this.automa && this.playersCount === 1 ? 'automa' : this.playersCount;
+      },
+      set(choice: PlayersChoice) {
+        this.automa = choice === 'automa';
+        this.playersCount = choice === 'automa' ? 1 : choice;
+      },
+    },
     getPlayers(): Array<NewPlayerModel> {
       return this.players.slice(0, this.playersCount);
     },
@@ -1220,9 +1227,12 @@ export default defineComponent({
         return 'Standard';
       }
     },
-    getPlayersCountText(count: number): string {
+    getPlayersCountText(count: PlayersChoice): string {
       if (count === 1) {
         return translateText('Solo');
+      }
+      if (count === 'automa') {
+        return translateText('Automa');
       }
       return count.toString();
     },

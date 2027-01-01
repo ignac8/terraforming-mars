@@ -20,7 +20,10 @@ export class ApiProfile extends Handler {
       botsHaveToLearn: BotRules.INSTANCE.haveChanged,
     };
     if (ctx.user !== undefined) {
-      response.user = {name: ctx.user.name};
+      response.user = {
+        name: ctx.account?.displayName ?? ctx.user.name,
+        hasAccount: ctx.account !== undefined,
+      };
     }
     responses.writeJson(res, response);
     return Promise.resolve();

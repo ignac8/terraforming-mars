@@ -14,6 +14,8 @@ import {ApiGames} from '../routes/ApiGames';
 import {ApiHeapSnapshot} from '../routes/ApiHeapSnapshot';
 import {ApiIPs} from '../routes/ApiIPs';
 import {ApiLogout} from '../routes/ApiLogout';
+import {ApiMe} from '../routes/ApiMe';
+import {ApiMeGames} from '../routes/ApiMeGames';
 import {ApiMetrics} from '../routes/ApiMetrics';
 import {ApiPlayer} from '../routes/ApiPlayer';
 import {ApiProfile} from '../routes/ApiProfile';
@@ -121,6 +123,8 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.API_JUDGE_FREEZE, ApiJudgeFreeze.INSTANCE],
     [paths.API_JUDGE_REWIND, ApiJudgeRewind.INSTANCE],
     [paths.API_LOGOUT, ApiLogout.INSTANCE],
+    [paths.API_ME, ApiMe.INSTANCE],
+    [paths.API_ME_GAMES, ApiMeGames.INSTANCE],
     [paths.API_METRICS, ApiMetrics.INSTANCE],
     [paths.API_MOVE_ANALYSIS, ApiMoveAnalysis.INSTANCE],
     [paths.API_MOVE_MARKS, ApiMoveMarks.INSTANCE],
@@ -149,6 +153,8 @@ const handlers: Map<string, IHandler> = new Map(
     [paths.LOAD, Load.INSTANCE],
     [paths.LOAD_GAME, LoadGame.INSTANCE],
     [paths.LOGIN, Login.INSTANCE],
+    [paths.ME, ServeApp.INSTANCE],
+    [paths.ME_GAMES, ServeApp.INSTANCE],
     [paths.NEW_GAME, ServeApp.INSTANCE],
     [paths.PLAYER, ServeApp.INSTANCE],
     [paths.PLAYER_INPUT, PlayerInput.INSTANCE],
