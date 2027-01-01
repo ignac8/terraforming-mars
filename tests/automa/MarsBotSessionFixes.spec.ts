@@ -554,7 +554,7 @@ describe('MarsBotSessionFixes', () => {
       const options = cast(result, OrOptions).options;
       expect(options.map((o) => formatMessage(o.title))).deep.eq([
         'Remove 2 M€ from bronze',
-        'Remove 2 Microbe from MarsBot\'s Enceladus colony storage',
+        'Remove 2 Microbe from MarsBot\'s Enceladus storage',
       ]);
       options[1].process({type: 'option'}, human);
       expect(marsBot.shippingBoard.get(ColonyName.ENCELADUS)).to.eq(1);

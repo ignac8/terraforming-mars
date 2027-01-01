@@ -72,7 +72,7 @@ describe('MarsBot colony storage as stock resources', () => {
       expect(human.steel).eq(0);
       const amount = storagePrompt(game, human);
       const title = titleOf(amount);
-      expect(title).eq('Take ${0} ${1} from MarsBot: how many from its ${2} colony storage? The rest comes from its M€ supply');
+      expect(title).eq('Select how many of the ${0} ${1} to take from ${2} storage');
       expect(amount.toModel()).deep.include({type: 'amount', min: 0, max: 2, maxByDefault: true});
     });
 
@@ -372,8 +372,8 @@ describe('MarsBot colony storage as stock resources', () => {
       const or = prompt(game, human);
       const titles = or.options.map(titleOf);
       expect(titles).deep.eq([
-        'Steal ${0} plants from MarsBot\'s corporation card (the rest is lost)',
-        'Steal ${0} plants from MarsBot\'s M€ supply or its ${1} colony storage',
+        'Steal ${0} plants from MarsBot\'s corporation card',
+        'Steal ${0} plants from MarsBot\'s M€ supply or ${1} storage',
       ]);
       choose(or, 0, human);
 
