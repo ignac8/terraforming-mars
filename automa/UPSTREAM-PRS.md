@@ -1,7 +1,7 @@
 # Upstream PR tracker
 
 State of the one-file-at-a-time PR series against `terraforming-mars/terraforming-mars`,
-agreed after #8001 was deemed too big to review. Last updated: 2026-12-29, 21:55 CET. The fork PRs sit on main a8c192ad37: options in the `automa` bucket, `game.marsBot` and `marsBot.hooks`.
+agreed after #8001 was deemed too big to review. Last updated: 2027-01-01, 13:50 CET. The fork PRs sit on main a8c192ad37: options in the `automa` bucket, `game.marsBot` and `marsBot.hooks`.
 
 ## Merged
 
@@ -115,6 +115,7 @@ agreed after #8001 was deemed too big to review. Last updated: 2026-12-29, 21:55
 | [#8945](https://github.com/terraforming-mars/terraforming-mars/pull/8945) | `marsbot-create-form-upstream`: the MarsBot checkbox in the create-game form, which only shows errors. Was fork #132 (merged 2026-12-31). Automa divergence: the form also clears, greys out and brings back what MarsBot can't play |
 | [#8946](https://github.com/terraforming-mars/terraforming-mars/pull/8946) | `marsbot-attack-cards-upstream`: attack cards reach MarsBot's M€ and tracks. Was fork #116 (merged 2026-12-31) |
 | [#8948](https://github.com/terraforming-mars/terraforming-mars/pull/8948) | `marsbot-log-colons`: no colon after MarsBot's name in the log, reported by kberg (merged 2026-12-31) |
+| [#8947](https://github.com/terraforming-mars/terraforming-mars/pull/8947) | `marsbot-in-player-count`: MarsBot as a choice in the number of players, kberg's idea (merged 2026-12-31). Automa keeps its MarsBot checkbox until this is merged into it |
 | [#8930](https://github.com/terraforming-mars/terraforming-mars/pull/8930) | `marsbot-wiring-end-upstream`: the end of a game against MarsBot, and `Game` keeping MarsBot's place in the turn order (`first`, `playersPlusMarsBotInGenerationOrder`). Was fork #111 (merged 2026-12-29). Automa divergence: its own save fields instead of `SerializedMarsBot.player`, older saves get MarsBot as first player in even generations, and `stateHash` keeps the human as `first` |
 | [#8932](https://github.com/terraforming-mars/terraforming-mars/pull/8932) | `marsbot-venus-upstream`: MarsBot's side of Venus Next. Was fork #110 (merged 2026-12-29). Automa divergence: the draft and the corporation share in the floater card |
 | [#8929](https://github.com/terraforming-mars/terraforming-mars/pull/8929) | `tr-not-below-zero`: not MarsBot, a terraform rating stops at 0 (merged 2026-12-29). No divergence |
@@ -162,8 +163,8 @@ New MarsBot code goes through an existing call or adds one; it never writes game
 | PR | Branch | Contents | Divergence from automa branch |
 |----|--------|----------|-------------------------------|
 | [#8804](https://github.com/terraforming-mars/terraforming-mars/pull/8804) | `pg-saves-in-order` | Not MarsBot: each game's PostgreSQL saves are written in order. Fork #97 waits for it | None |
-| [#8947](https://github.com/terraforming-mars/terraforming-mars/pull/8947) | `marsbot-in-player-count` | MarsBot as a choice in the number of players, kberg's idea | Automa keeps its MarsBot checkbox until the merge |
-| [#8949](https://github.com/terraforming-mars/terraforming-mars/pull/8949) | `marsbot-goal-scores` | MarsBot's scores under the milestones and awards, asked for by kberg. Taken out of fork #133 | Automa pushes MarsBot's entry separately in `ServerModel` until the merge |
+| [#8949](https://github.com/terraforming-mars/terraforming-mars/pull/8949) | `marsbot-goal-scores` | MarsBot's scores under the milestones and awards, asked for by kberg. Taken out of fork #133 | Automa pushes MarsBot's entry separately in `ServerModel` until the merge, with the players' `getScore`, so some milestone numbers are wrong there |
+| [#8956](https://github.com/terraforming-mars/terraforming-mars/pull/8956) | `marsbot-stored-resources` | Attack cards hit MarsBot's colony storage and the plants on its corporation card. Was fork #117 | None in the code. Automa tests it in `MarsBotColonyStorageSteal.spec.ts` and `MarsBotSessionFixes.spec.ts` |
 
 ### Held on the fork
 
@@ -178,7 +179,7 @@ Each fork PR's body starts with what it waits for. Fork #73 to #81 were folded i
 | [#95](https://github.com/ignac8/terraforming-mars/pull/95) | `game-rng-random-type` (on `strong-game-rng`) | **CLOSED 2026-11-22** (kberg: "let's let this one go", it would only make sense limited to sfc32 and mulberry32; branch kept at `a5384c6c9`) | kberg's follow-up on #8749 ("What if rng was type Random? Could be a follow-up", we replied we'd do it once #8749 is in): `serialize()` abstract on `Random` (user chose this over a default throw, to keep the compile-time check), `ConstRandom` saves as `{kind: 'const', value}`, `UnseededRandom` as `{kind: 'unseeded'}`; `Game`/`IGame.rng` take `Random`; `GameRandom` gone; live games still save `sfc32`. 3 tests. Opened 2026-11-22. Head `a5384c6c9`. Never ported to automa |
 | [#29](https://github.com/ignac8/terraforming-mars/pull/29) | `fix-ocean-count-text` (on `main`) | **CLOSED 2026-11-22** (user: won't move it; branch kept at `7d2307c14`) | Stops hardcoding 9 oceans in card and tile text. Merges cleanly with main now. It changes translation keys, so check the locale edits (Polish and English text only) before it goes up |
 
-Moved upstream and closed on the fork: #116 as #8946, #132 as #8945, #115 as #8935, #112 as #8934, #107 as #8931, #110 as #8932, #111 as #8930, #100 as #8898, #101 as #8900, #103 as #8892, #104 as #8901, #113 as #8902, #106 as #8893, #126 as #8894, #94 as #8765, #48 as #8671, #49 and #67 as #8677, #51 as #8662, #56 as #8663, #64 as
+Moved upstream and closed on the fork: #117 as #8956, #116 as #8946, #132 as #8945, #115 as #8935, #112 as #8934, #107 as #8931, #110 as #8932, #111 as #8930, #100 as #8898, #101 as #8900, #103 as #8892, #104 as #8901, #113 as #8902, #106 as #8893, #126 as #8894, #94 as #8765, #48 as #8671, #49 and #67 as #8677, #51 as #8662, #56 as #8663, #64 as
 #8675, #65 as #8724, #66 as #8676, #68 as #8689, #69 as #8690, #70 as #8691, #71 as #8692, #72 as #8693. #57 went into #69 and
 #70 (its big-map MarsBot board stays unofficial and unbuilt). #128 closed 2026-12-27: #115 and #8901 cover it. #25 closed 2026-11-02: upstream made the same fix in
 693109c97. #14 (Head Start) merged into automa on 2026-11-02 and went up as #8666.
@@ -201,7 +202,6 @@ Amazonis Planitia (#157, #158) stays on the fork until the user decides otherwis
 |---------|--------|-----------|----------|
 | [#108](https://github.com/ignac8/terraforming-mars/pull/108) | `marsbot-draft` | Nothing | Draft the research phase against MarsBot |
 | [#114](https://github.com/ignac8/terraforming-mars/pull/114) | `marsbot-colonies-game` | Nothing | Set up and play Colonies against MarsBot |
-| [#117](https://github.com/ignac8/terraforming-mars/pull/117) | `marsbot-colony-storage` | Nothing | Let attack cards hit the resources MarsBot stores |
 | [#118](https://github.com/ignac8/terraforming-mars/pull/118) | `marsbot-card-hooks` | Nothing | Resolve player cards that affect MarsBot |
 | [#119](https://github.com/ignac8/terraforming-mars/pull/119) | `marsbot-prelude` | Nothing | Play Prelude against MarsBot |
 | [#120](https://github.com/ignac8/terraforming-mars/pull/120) | `marsbot-corp-events` | Nothing | Trigger MarsBot's corporation effects |
