@@ -7,8 +7,8 @@
         <div class="create-game-page-container">
           <div class="create-game-page-column">
             <h4 v-i18n>№ of Players</h4>
-            <div v-for="pCount in [1,2,3,4,5,6]" :key="pCount">
-              <input type="radio" :value="pCount" name="playersCount" v-model="playersCount" :id="pCount+'-radio'">
+            <div v-for="pCount in PLAYERS_CHOICES" :key="pCount">
+              <input type="radio" :value="pCount" name="playersCount" v-model="playersChoice" :id="pCount+'-radio'">
               <label :for="pCount+'-radio'">
                 {{ getPlayersCountText(pCount) }}
               </label>
@@ -438,70 +438,63 @@
               </label>
             </div>
 
-            <div class="create-game-page-column" v-if="playersCount === 1">
+            <div class="create-game-page-column" v-if="automa">
               <h4 v-i18n>MarsBot Options</h4>
 
-              <input type="checkbox" v-model="automa" id="automa-checkbox">
-              <label for="automa-checkbox">
-                <span v-i18n>MarsBot (Automa)</span>
+              <label for="automa-difficulty">
+                <span v-i18n>Difficulty:</span>&nbsp;
+                <select v-model="automaDifficultyChoice" id="automa-difficulty">
+                  <option value="easiest" v-i18n>Easiest</option>
+                  <option :value="Difficulty.EASY" v-i18n>Easy</option>
+                  <option :value="Difficulty.NORMAL" v-i18n>Normal</option>
+                  <option :value="Difficulty.HARD" v-i18n>Hard</option>
+                  <option :value="Difficulty.BRUTAL" v-i18n>Brutal</option>
+                  <option value="hardest" v-i18n>Hardest</option>
+                </select>
               </label>
 
-              <template v-if="automa">
-                <label for="automa-difficulty">
-                  <span v-i18n>Difficulty:</span>&nbsp;
-                  <select v-model="automaDifficultyChoice" id="automa-difficulty">
-                    <option value="easiest" v-i18n>Easiest</option>
-                    <option :value="Difficulty.EASY" v-i18n>Easy</option>
-                    <option :value="Difficulty.NORMAL" v-i18n>Normal</option>
-                    <option :value="Difficulty.HARD" v-i18n>Hard</option>
-                    <option :value="Difficulty.BRUTAL" v-i18n>Brutal</option>
-                    <option value="hardest" v-i18n>Hardest</option>
+              <input type="checkbox" v-model="automaCorpOption" id="automa-corp-checkbox">
+              <label for="automa-corp-checkbox">
+                <span v-i18n>MarsBot Corporation</span>
+              </label>
+
+              <input type="checkbox" v-model="automaNoGenerationLimit" id="automa-no-generation-limit-checkbox">
+              <label for="automa-no-generation-limit-checkbox">
+                <span v-i18n>No generation limit</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="The game goes on until Mars is terraformed. MarsBot no longer wins when the last generation ends.">&#9432;</span>
+              </label>
+
+              <input type="checkbox" v-model="automaFinalGreeneryNoCorpEffects" id="automa-final-greenery-no-corp-checkbox">
+              <label for="automa-final-greenery-no-corp-checkbox">
+                <span v-i18n>Final greeneries skip MarsBot's corporation</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end, MarsBot's tracker moving onto a final greenery doesn't trigger its corporation's cube there, such as Teractor's 2 M€. This makes MarsBot a little weaker. A designer left it up to the players.">&#9432;</span>
+              </label>
+
+              <template v-if="expansions.colonies">
+                <input type="checkbox" v-model="automaColonyVP" id="automa-colony-vp-checkbox">
+                <label for="automa-colony-vp-checkbox">
+                  <span v-i18n>MarsBot's leftover resources score 1/2 VP each</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end MarsBot gets 1 VP for every 2 resources left on its Colonies shipping board and floaters on its Venus board. This is how the designer intended it, but the rulebook leaves it out.">&#9432;</span>
+                </label>
+              </template>
+
+              <template v-if="expansions.turmoil">
+                <label for="automa-turmoil-tr">
+                  <span v-i18n>MarsBot starting TR:</span>&nbsp;
+                  <select v-model.number="automaTurmoilTRReduction" id="automa-turmoil-tr">
+                    <option :value="10" v-i18n>10 (rulebook)</option>
+                    <option :value="7" v-i18n>13 (harder)</option>
                   </select>
                 </label>
+                <div class="create-game-option-note">
+                  <span v-i18n>One less on Amazonis Planitia</span>
+                </div>
 
-                <input type="checkbox" v-model="automaCorpOption" id="automa-corp-checkbox">
-                <label for="automa-corp-checkbox">
-                  <span v-i18n>MarsBot Corporation</span>
+                <label for="automa-turmoil-delegates">
+                  <span v-i18n>MarsBot delegates seeded at setup:</span>&nbsp;
+                  <select v-model.number="automaTurmoilSetupDelegates" id="automa-turmoil-delegates">
+                    <option :value="0">0</option>
+                    <option :value="1">1</option>
+                    <option :value="2">2</option>
+                  </select>
                 </label>
-
-                <input type="checkbox" v-model="automaNoGenerationLimit" id="automa-no-generation-limit-checkbox">
-                <label for="automa-no-generation-limit-checkbox">
-                  <span v-i18n>No generation limit</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="The game goes on until Mars is terraformed. MarsBot no longer wins when the last generation ends.">&#9432;</span>
-                </label>
-
-                <input type="checkbox" v-model="automaFinalGreeneryNoCorpEffects" id="automa-final-greenery-no-corp-checkbox">
-                <label for="automa-final-greenery-no-corp-checkbox">
-                  <span v-i18n>Final greeneries skip MarsBot's corporation</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end, MarsBot's tracker moving onto a final greenery doesn't trigger its corporation's cube there, such as Teractor's 2 M€. This makes MarsBot a little weaker. A designer left it up to the players.">&#9432;</span>
-                </label>
-
-                <template v-if="expansions.colonies">
-                  <input type="checkbox" v-model="automaColonyVP" id="automa-colony-vp-checkbox">
-                  <label for="automa-colony-vp-checkbox">
-                    <span v-i18n>MarsBot's leftover resources score 1/2 VP each</span>&nbsp;<span class="tooltip" v-i18n data-tooltip="At game end MarsBot gets 1 VP for every 2 resources left on its Colonies shipping board and floaters on its Venus board. This is how the designer intended it, but the rulebook leaves it out.">&#9432;</span>
-                  </label>
-                </template>
-
-                <template v-if="expansions.turmoil">
-                  <label for="automa-turmoil-tr">
-                    <span v-i18n>MarsBot starting TR:</span>&nbsp;
-                    <select v-model.number="automaTurmoilTRReduction" id="automa-turmoil-tr">
-                      <option :value="10" v-i18n>10 (rulebook)</option>
-                      <option :value="7" v-i18n>13 (harder)</option>
-                    </select>
-                  </label>
-                  <div class="create-game-option-note">
-                    <span v-i18n>One less on Amazonis Planitia</span>
-                  </div>
-
-                  <label for="automa-turmoil-delegates">
-                    <span v-i18n>MarsBot delegates seeded at setup:</span>&nbsp;
-                    <select v-model.number="automaTurmoilSetupDelegates" id="automa-turmoil-delegates">
-                      <option :value="0">0</option>
-                      <option :value="1">1</option>
-                      <option :value="2">2</option>
-                    </select>
-                  </label>
-                </template>
               </template>
             </div>
           </div>
@@ -752,6 +745,10 @@ const MARSBOT_PRESETS: Record<MarsBotPreset, MarsBotSettings> = {
 
 const OFFICIAL_EXPANSIONS: ReadonlyArray<Expansion> = ['corpera', 'promo', 'venus', 'colonies', 'prelude', 'prelude2', 'turmoil'];
 
+/** The number of players, or `automa` for one player against MarsBot. */
+type PlayersChoice = number | 'automa';
+const PLAYERS_CHOICES: ReadonlyArray<PlayersChoice> = [1, 'automa', 2, 3, 4, 5, 6];
+
 export default defineComponent({
   name: 'CreateGameForm',
   data(): CreateGameModel & FormModel {
@@ -827,9 +824,8 @@ export default defineComponent({
     playersCount(value: number) {
       if (value === 1) {
         this.expansions.corpera = true;
-        // Loaded settings say themselves whether MarsBot plays.
+        // Loaded settings say themselves whether cards are drafted.
         if (!this.uploading) {
-          this.automa = true;
           this.draftVariant = true;
         }
       } else {
@@ -1023,6 +1019,18 @@ export default defineComponent({
     PLAYER_COLORS(): typeof PLAYER_COLORS {
       return PLAYER_COLORS;
     },
+    PLAYERS_CHOICES(): typeof PLAYERS_CHOICES {
+      return PLAYERS_CHOICES;
+    },
+    playersChoice: {
+      get(): PlayersChoice {
+        return this.automa && this.playersCount === 1 ? 'automa' : this.playersCount;
+      },
+      set(choice: PlayersChoice) {
+        this.automa = choice === 'automa';
+        this.playersCount = choice === 'automa' ? 1 : choice;
+      },
+    },
     getPlayers(): Array<NewPlayerModel> {
       return this.players.slice(0, this.playersCount);
     },
@@ -1176,9 +1184,12 @@ export default defineComponent({
         return 'Standard';
       }
     },
-    getPlayersCountText(count: number): string {
+    getPlayersCountText(count: PlayersChoice): string {
       if (count === 1) {
         return translateText('Solo');
+      }
+      if (count === 'automa') {
+        return translateText('Automa');
       }
       return count.toString();
     },

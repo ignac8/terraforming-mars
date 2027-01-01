@@ -202,22 +202,21 @@ describe('CreateGameForm', () => {
     expect(vm.newGameConfig.automa?.colonyVP).to.be.false;
   });
 
-  it('groups the MarsBot options under Multiplayer Options, solo only', async () => {
+  it('groups the MarsBot options under Multiplayer Options, against MarsBot only', async () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     const vm = wrapper.vm;
     const stackHeadings = () => wrapper.findAll('.create-game-page-column-stack > .create-game-page-column > h4').map((h) => h.text());
 
     expect(stackHeadings()).to.deep.eq(['Multiplayer Options', 'MarsBot Options']);
     const column = wrapper.findAll('.create-game-page-column').find((c) => c.find('h4').text() === 'MarsBot Options');
-    for (const id of ['automa-checkbox', 'automa-difficulty', 'automa-corp-checkbox', 'automa-no-generation-limit-checkbox',
+    for (const id of ['automa-difficulty', 'automa-corp-checkbox', 'automa-no-generation-limit-checkbox',
       'automa-final-greenery-no-corp-checkbox', 'automa-colony-vp-checkbox', 'automa-turmoil-tr', 'automa-turmoil-delegates']) {
       expect(column?.find('#' + id).exists(), id).to.be.true;
     }
 
-    // Solo without MarsBot hides Multiplayer Options, but the MarsBot switch stays.
     vm.automa = false;
     await vm.$nextTick();
-    expect(stackHeadings()).to.deep.eq(['MarsBot Options']);
+    expect(stackHeadings()).is.empty;
 
     vm.playersCount = 2;
     await vm.$nextTick();
@@ -908,15 +907,31 @@ describe('CreateGameForm', () => {
     });
   }
 
-  it('creates no MarsBot game for two players', async () => {
-    const wrapper = shallowMount(CreateGameForm, {
-      ...globalConfig,
-    });
-    await wrapper.find('#automa-checkbox').setValue(true);
-    wrapper.vm.playersCount = 2;
-    await wrapper.vm.$nextTick();
+  for (const run of [
+    {choice: '1', expected: {players: 1, automa: false}},
+    {choice: 'automa', expected: {players: 1, automa: true}},
+    {choice: '2', expected: {players: 2, automa: false}},
+  ] as const) {
+    it('picks the number of players ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      // Starts from the other kind of game, so that MarsBot has to come or go.
+      wrapper.vm.automa = !run.expected.automa;
+      await wrapper.vm.$nextTick();
 
-    expect(wrapper.find('#automa-checkbox').exists()).is.false;
+      await wrapper.find(`[id="${run.choice}-radio"]`).setValue(true);
+
+      expect(wrapper.vm.newGameConfig.players).has.length(run.expected.players);
+      expect(wrapper.vm.newGameConfig.automa?.enabled).eq(run.expected.automa);
+    });
+  }
+
+  it('leaves MarsBot out of a solo game picked after two players', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.find('[id="2-radio"]').setValue(true);
+    await wrapper.find('[id="1-radio"]').setValue(true);
+
     expect(wrapper.vm.newGameConfig.automa?.enabled).is.false;
   });
 });
