@@ -13,7 +13,16 @@
     </LogGenerationList>
     <div class="panel log-panel">
       <div id="logpanel-scrollable" class="panel-body" @scroll="updateScrollState">
-        <LogMessageComponent v-for="(message, index) in messages" :key="index" :class="{'log-undone': message.undone}" :message="message" :viewModel="viewModel" @click="messageClicked(message)" @spaceClicked="$emit('spaceClicked', $event)" />
+        <LogMessageComponent
+          v-for="(message, index) in messages"
+          :key="index"
+          v-memo="[message]"
+          :class="{'log-undone': message.undone}"
+          :data-generation="generationStarted(message)"
+          :message="message"
+          :viewModel="viewModel"
+          @click="messageClicked(message)"
+          @spaceClicked="$emit('spaceClicked', $event)" />
       </div>
       <button
         v-show="showScrollToBottomButton"
@@ -22,7 +31,7 @@
         aria-label="Latest logs"
         title="Latest logs"
         data-test="log-latest"
-        @click="showLatestLogs"
+        @click="scrollToEnd"
       >
         <svg class="log-latest-button-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
           <path d="M12 5v14M19 12l-7 7-7-7" />
@@ -45,8 +54,9 @@ import {getPreferences} from '@/client/utils/PreferencesManager';
 import LogMessageComponent from '@/client/components/logpanel/LogMessageComponent.vue';
 import LogMessageInspector from '@/client/components/logpanel/LogMessageInspector.vue';
 import LogGenerationList from '@/client/components/logpanel/LogGenerationList.vue';
+import {ClientLog} from '@/client/utils/ClientLog';
 import {fetchLogs} from '@/client/utils/fetchLogs';
-import {latestLoggedGeneration, logOfGeneration} from '@/client/utils/generationLog';
+import {announcedGeneration, latestLoggedGeneration} from '@/client/utils/generationLog';
 
 const BOTTOM_SCROLL_THRESHOLD = 24; // Roughly one line of log text.
 
@@ -55,12 +65,12 @@ type Refs = {
 };
 
 type LogPanelModel = {
-  messages: Array<LogMessage>,
+  log: ClientLog,
   selectedGeneration: number,
   showScrollToBottomButton: boolean,
-  // True while the panel should keep following the newest generation as it changes.
-  // False once the player manually navigates to an earlier generation.
-  following: boolean,
+  // Where the panel scrolled to when a generation was clicked. That generation stays
+  // selected while the panel is still there. Undefined after a scroll or a new message.
+  clickedScrollTop: number | undefined,
 };
 
 export default defineComponent({
@@ -86,10 +96,10 @@ export default defineComponent({
   },
   data(): LogPanelModel {
     return {
-      messages: [],
-      selectedGeneration: -1,
+      log: ClientLog.for(this.viewModel.id),
+      selectedGeneration: this.viewModel.game.generation,
       showScrollToBottomButton: false,
-      following: true,
+      clickedScrollTop: undefined,
     };
   },
   components: {
@@ -100,69 +110,99 @@ export default defineComponent({
   emits: ['spaceClicked'],
   watch: {
     viewModel(): void {
-      // Earlier generations don't change, so only refresh when following the newest one.
-      if (this.following) {
-        this.showLatestLogs();
+      if (this.viewModel.id !== this.log.id) {
+        this.log = ClientLog.for(this.viewModel.id);
       }
+      this.updateLog();
     },
     replayLog(): void {
-      // An earlier generation stays as it is, unless the replay went back past it.
-      if (this.following || this.selectedGeneration > this.generation) {
-        this.showLatestLogs();
-      } else {
-        this.getLogsForGeneration(this.selectedGeneration);
-      }
+      this.keepPlace(this.isNearBottom());
     },
   },
   methods: {
     messageClicked(message: LogMessage) {
       this.typedRefs.messageInspector.show(message);
     },
+    /* The generation `message` starts, if it starts one. */
+    generationStarted(message: LogMessage): number | undefined {
+      return announcedGeneration(message);
+    },
+    generationElements(): Array<HTMLElement> {
+      return Array.from(this.scrollablePanel?.querySelectorAll<HTMLElement>('[data-generation]') ?? []);
+    },
     selectGeneration(gen: number): void {
-      this.following = gen === this.generation;
-      if (gen !== this.selectedGeneration) {
-        this.getLogsForGeneration(gen, gen === this.generation ? 'bottom' : undefined);
-      }
       this.selectedGeneration = gen;
-    },
-    showLatestLogs(): void {
-      this.following = true;
-      this.selectedGeneration = this.generation;
-      this.getLogsForGeneration(this.generation, 'bottom');
-    },
-    getLogsForGeneration(generation: number, scrollPosition?: 'bottom'): void {
-      const messages = this.messages;
-      if (this.replayLog !== undefined) {
-        messages.splice(0, messages.length, ...logOfGeneration(this.replayLog, generation));
-        if (scrollPosition === 'bottom') {
-          this.$nextTick(this.scrollToEnd);
-        }
+      const panel = this.scrollablePanel;
+      if (panel === null) {
         return;
       }
-      fetchLogs(this.viewModel.id, generation)
-        .then((data) => {
-          if (!data) {
-            return;
-          }
-          messages.length = 0;
-          messages.push(...data);
-          if (getPreferences().enable_sounds && window.location.search.includes('experimental=1') ) {
-            SoundManager.newLog();
-          }
-          if (scrollPosition === 'bottom') {
-            this.$nextTick(this.scrollToEnd);
-          }
-        });
+      if (gen === 1) {
+        panel.scrollTop = 0;
+      } else {
+        const element = this.generationElements().find((e) => Number(e.dataset.generation) === gen);
+        if (element !== undefined) {
+          panel.scrollTop += element.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+        }
+      }
+      this.clickedScrollTop = panel.scrollTop;
+    },
+    async updateLog(): Promise<void> {
+      if (this.replayLog !== undefined) {
+        return;
+      }
+      const log = this.log;
+      const update = await fetchLogs(log.id, log.cursor);
+      if (update === undefined) {
+        return;
+      }
+      const follow = this.isNearBottom();
+      if (!log.apply(update)) {
+        return;
+      }
+      if (getPreferences().enable_sounds && window.location.search.includes('experimental=1') ) {
+        SoundManager.newLog();
+      }
+      await this.keepPlace(follow);
+    },
+    /* Once new messages are on the screen, goes to their end if `follow`, and otherwise stays where it is. */
+    async keepPlace(follow: boolean): Promise<void> {
+      await this.$nextTick();
+      this.clickedScrollTop = undefined;
+      if (follow) {
+        this.scrollToEnd();
+      } else {
+        this.updateScrollState();
+      }
     },
     scrollToEnd() {
       const scrollablePanel = this.scrollablePanel;
       if (scrollablePanel !== null) {
         scrollablePanel.scrollTop = scrollablePanel.scrollHeight;
+        this.clickedScrollTop = undefined;
         this.updateScrollState();
       }
     },
     updateScrollState(): void {
       this.showScrollToBottomButton = !this.isNearBottom();
+      if (this.clickedScrollTop !== undefined && this.scrollablePanel?.scrollTop === this.clickedScrollTop) {
+        return;
+      }
+      this.clickedScrollTop = undefined;
+      this.selectedGeneration = this.lowestVisibleGeneration();
+    },
+    /* The generation of the lowest message on the screen. */
+    lowestVisibleGeneration(): number {
+      const panel = this.scrollablePanel;
+      if (panel === null || this.messages.length === 0) {
+        return this.generation;
+      }
+      const bottom = panel.getBoundingClientRect().bottom;
+      const element = this.generationElements().findLast((e) => {
+        const rect = e.getBoundingClientRect();
+        // A message counts once at least half of it is showing.
+        return rect.top + rect.height / 2 <= bottom;
+      });
+      return element === undefined ? 1 : Number(element.dataset.generation);
     },
     isNearBottom(): boolean {
       const scrollablePanel = this.scrollablePanel;
@@ -176,6 +216,9 @@ export default defineComponent({
   computed: {
     typedRefs(): Refs {
       return this.$refs as unknown as Refs;
+    },
+    messages(): ReadonlyArray<LogMessage> {
+      return this.replayLog ?? this.log.messages;
     },
     /**
      * The newest generation to show. A replayed board can be a generation ahead of its log: loading the save at the
@@ -199,7 +242,8 @@ export default defineComponent({
     },
   },
   mounted() {
-    this.showLatestLogs();
+    this.scrollToEnd();
+    this.updateLog();
   },
 });
 

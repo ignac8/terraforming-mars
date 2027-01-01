@@ -99,5 +99,17 @@
   "${0} spent ${1}${2} to gain 20:r:megacredits: and 1:r:corruption:": "${0} a dépensé ${1} ${2} pour gagner 20 M€ et 1 corruption",
   "gain 1:p:megacredits:": "",
   "Allow undo": "Autoriser annulation",
-  "${0} had no events": "${0} n'a pas d'évènement"
+  "${0} had no events": "${0} n'a pas d'évènement",
+  "${0} acted as World Government and increased Venus scale": "${0} a agit en tant que Gouvernement Mondial et a augmenté le niveau de terraformation de Venus",
+  "${0} acted as World Government and placed an ocean": "${0} a agit en tant que Gouvernement Mondial et a placé un Océan",
+  "${0} acted as World Government and increased oxygen level": "${0} a agit en tant que Gouvernement Mondial et a augmenté le niveau d'oxygène",
+  "${0} acted as World Government and increased temperature": "${0} a agit en tant que Gouvernement Mondial et a augmenté la température",
+  "${0} acted as World Government and raised the mining rate ${1} step(s)": "${0} a agi en Conseiller du Gouvernement Mondial et a augmenté le niveau d'extraction de ${1}",
+  "${0} raised the mining rate ${1} step(s)": "${0} a augmenté le niveau d'extraction de ${1}",
+  "${0} acted as World Government and raised the habitat rate ${1} step(s)": "${0} a agi en Conseiller du Gouvernement Mondial et a augmenté le niveau de peuplement de ${1}",
+  "${0} raised the habitat rate ${1} step(s)": "${0} a augmenté le niveau de peuplement de ${1}",
+  "${0} acted as World Government and raised the logistic rate ${1} step(s)": "${0} a agi en Conseiller du Gouvernement Mondial et a augmenté le niveau de logistique de ${1}",
+  "${0} raised the logistic rate ${1} step(s)": "${0} a augmenté le niveau de logistique de ${1}",
+  "${0} increased Venus scale ${1} step(s)": "${0} a augmenté Vénus de ${1}",
+  "${0} raised the Venus scale ${1} step(s)": "${0} a augmenté Vénus de ${1}"
 }

@@ -202,22 +202,21 @@ describe('CreateGameForm', () => {
     expect(vm.newGameConfig.automa?.colonyVP).to.be.false;
   });
 
-  it('groups the MarsBot options under Multiplayer Options, solo only', async () => {
+  it('groups the MarsBot options under Multiplayer Options, against MarsBot only', async () => {
     const wrapper = shallowMount(CreateGameForm, {...globalConfig});
     const vm = wrapper.vm;
     const stackHeadings = () => wrapper.findAll('.create-game-page-column-stack > .create-game-page-column > h4').map((h) => h.text());
 
     expect(stackHeadings()).to.deep.eq(['Multiplayer Options', 'MarsBot Options']);
     const column = wrapper.findAll('.create-game-page-column').find((c) => c.find('h4').text() === 'MarsBot Options');
-    for (const id of ['automa-checkbox', 'automa-difficulty', 'automa-corp-checkbox', 'automa-no-generation-limit-checkbox',
+    for (const id of ['automa-difficulty', 'automa-corp-checkbox', 'automa-no-generation-limit-checkbox',
       'automa-final-greenery-no-corp-checkbox', 'automa-colony-vp-checkbox', 'automa-turmoil-tr', 'automa-turmoil-delegates']) {
       expect(column?.find('#' + id).exists(), id).to.be.true;
     }
 
-    // Solo without MarsBot hides Multiplayer Options, but the MarsBot switch stays.
     vm.automa = false;
     await vm.$nextTick();
-    expect(stackHeadings()).to.deep.eq(['MarsBot Options']);
+    expect(stackHeadings()).is.empty;
 
     vm.playersCount = 2;
     await vm.$nextTick();
@@ -429,6 +428,7 @@ describe('CreateGameForm', () => {
     await wrapper.vm.$nextTick();
     model.boards = [BoardName.HELLAS, BoardName.ARABIA_TERRA];
     model.requiresVenusTrackCompletion = true;
+    model.altVenusBoard = true;
     model.solarPhaseOption = true;
     model.automa = true;
     await wrapper.vm.$nextTick();
@@ -442,6 +442,7 @@ describe('CreateGameForm', () => {
     expect(model.boards).deep.eq([BoardName.ELYSIUM]);
     expect(model.solarPhaseOption).is.false;
     expect(model.requiresVenusTrackCompletion).is.false;
+    expect(model.altVenusBoard).is.false;
   });
 
   for (const run of [
@@ -651,7 +652,7 @@ describe('CreateGameForm', () => {
 
       const left = onTheSite.filter((id) => !inTheApp.includes(id));
       expect(left).to.have.members([
-        ...[1, 2, 3, 4, 5, 6].map((count) => `${count}-radio`), 'automa-checkbox', 'firstIndex', // Always one person against MarsBot
+        ...[1, 'automa', 2, 3, 4, 5, 6].map((count) => `${count}-radio`), 'firstIndex', // Always one person against MarsBot
         'settings-file', // The app has no file picker
         'Player 1 name', // 'Your name' in the app
       ]);
@@ -678,9 +679,8 @@ describe('CreateGameForm', () => {
       expect(vm.playersCount).eq(1);
       expect(vm.automa).eq(true);
       expect(wrapper.find('.create-game').classes()).to.include('create-game--marsbot-only');
-      // Nothing to choose from: no player count, no MarsBot toggle, no first player.
+      // Nothing to choose from: no player count, no first player.
       expect(wrapper.findAll('input[name="playersCount"]')).has.length(0);
-      expect(wrapper.find('#automa-checkbox').exists()).eq(false);
       expect(wrapper.findAll('input[name="firstIndex"]')).has.length(0);
       expect(wrapper.find('.discord-invite').exists()).eq(false);
       // What MarsBot itself allows stays: its difficulty, the board (MarsBot plays several maps), draft, undo.
@@ -978,6 +978,53 @@ describe('CreateGameForm', () => {
 
     expect(wrapper.find('.create-game-player-name').exists()).is.false;
     expect(wrapper.find('.player-handicap').exists()).is.false;
+  });
+
+  for (const run of [
+    {expansion: 'prelude', option: 'twoCorpsVariant'},
+    {expansion: 'venus', option: 'altVenusBoard'},
+  ] as const) {
+    it('turns an option off with its expansion ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      wrapper.vm.expansions[run.expansion] = true;
+      wrapper.vm[run.option] = true;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.newGameConfig[run.option]).is.true;
+
+      wrapper.vm.expansions[run.expansion] = false;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.newGameConfig[run.option]).is.false;
+    });
+  }
+
+  for (const run of [
+    {choice: '1', expected: {players: 1, automa: false}},
+    {choice: 'automa', expected: {players: 1, automa: true}},
+    {choice: '2', expected: {players: 2, automa: false}},
+  ] as const) {
+    it('picks the number of players ' + JSON.stringify(run), async () => {
+      const wrapper = shallowMount(CreateGameForm, {
+        ...globalConfig,
+      });
+      // Starts from the other kind of game, so that MarsBot has to come or go.
+      wrapper.vm.automa = !run.expected.automa;
+      await wrapper.vm.$nextTick();
+
+      await wrapper.find(`[id="${run.choice}-radio"]`).setValue(true);
+
+      expect(wrapper.vm.newGameConfig.players).has.length(run.expected.players);
+      expect(wrapper.vm.newGameConfig.automa?.enabled).eq(run.expected.automa);
+    });
+  }
+
+  it('leaves MarsBot out of a solo game picked after two players', async () => {
+    const wrapper = shallowMount(CreateGameForm, {...globalConfig});
+    await wrapper.find('[id="2-radio"]').setValue(true);
+    await wrapper.find('[id="1-radio"]').setValue(true);
+
+    expect(wrapper.vm.newGameConfig.automa?.enabled).is.false;
   });
 });
 

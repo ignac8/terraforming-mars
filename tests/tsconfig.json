@@ -8,6 +8,7 @@
         "testing/setup.ts",
         "client/vitest.setup.ts",
         "../src/client/genfiles.d.ts",
+        "styles/less.d.ts",
         "**/*.spec.ts"
     ]
 }

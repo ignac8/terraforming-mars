@@ -1,5 +1,6 @@
 import {LogMessage} from '../../common/logs/LogMessage';
 import {LogMessageType} from '../../common/logs/LogMessageType';
+import {LogCursor, LogUpdate} from '@/common/models/LogUpdate';
 import {ParticipantId, PlayerId} from '../../common/Types';
 import {Color} from '../../common/Color';
 import {IGame} from '../IGame';
@@ -32,8 +33,7 @@ export class GameLogs {
     let foundStart = generation === 1;
     const newMessages = [];
     for (const message of messages) {
-      // Older saves can have holes in their logs.
-      if (message?.type === LogMessageType.NEW_GENERATION) {
+      if (message.type === LogMessageType.NEW_GENERATION) {
         const value = Number(message.data[0]?.value);
         if (value === generation) {
           foundStart = true;
@@ -49,31 +49,53 @@ export class GameLogs {
   }
 
   /**
-   * The lines `playerId` may see: its own private lines and the public ones. Once the game has ended everyone sees
-   * every line, each private one in the form of `withOwner`.
+   * The lines of `messages` that `playerId` may see: its own private lines and the public ones. Once the game has
+   * ended everyone sees every line, each private one in the form of `withOwner`.
    */
-  public getLogsForGameView(playerId: ParticipantId, game: IGame, generation: number | undefined): Array<LogMessage> {
-    const colors = game.phase === Phase.END ? playerColors(game) : undefined;
-    const messagesForPlayer = (message: LogMessage) => {
-      try {
-        if (message === undefined || message === null) {
-          return false;
-        }
-        return colors !== undefined || message.playerId === undefined || message.playerId === playerId;
-      } catch (e) {
-        console.error('Error checking message for player', e);
-        return false;
-      }
-    };
+  private linesFor(playerId: ParticipantId, game: IGame, messages: ReadonlyArray<LogMessage>): Array<LogMessage> {
+    if (game.phase === Phase.END) {
+      const colors = playerColors(game);
+      return messages.map((message) => withOwner(message, colors));
+    }
+    return messages.filter((message) => message.playerId === undefined || message.playerId === playerId);
+  }
 
-    // The lines a rewind hid are from another line of play, so they neither show nor start or end a generation.
-    const log = visibleLog(game.gameLog, game.rewinds);
+  /** The lines a rewind hid are from another line of play, so they neither show nor start or end a generation. */
+  private shownLog(game: IGame): Array<LogMessage> {
+    // Older saves can have holes in their logs.
+    return visibleLog(game.gameLog, game.rewinds).filter((message) => message !== undefined && message !== null);
+  }
+
+  public getLogsForGameView(playerId: ParticipantId, game: IGame, generation: number | undefined): Array<LogMessage> {
+    const log = this.shownLog(game);
     // Default view keeps the payload small. An explicit generation request should
     // always return the full generation, including the current one.
-    const lines = generation === undefined ?
-      log.filter(messagesForPlayer).slice(-50) :
-      this.getLogsForGeneration(log, generation).filter(messagesForPlayer);
-    return colors === undefined ? lines : lines.map((line) => withOwner(line, colors));
+    if (generation === undefined) {
+      return this.linesFor(playerId, game, log).slice(-50);
+    }
+    return this.linesFor(playerId, game, this.getLogsForGeneration(log, generation));
+  }
+
+  /**
+   * The lines missing from a copy of the log that ends at `cursor`.
+   *
+   * If the cursor's timestamp doesn't match the game's log, some of the copy's lines were undone or rewound,
+   * and the result is the whole log. An undefined `cursor` is an empty copy.
+   *
+   * It is also the whole log once the game has ended, since a copy from before lacks the other players' private lines.
+   */
+  public getLogUpdate(playerId: ParticipantId, game: IGame, cursor: LogCursor | undefined): LogUpdate {
+    const log = this.shownLog(game);
+    // The caller expects the line at `cursor` to have the cursor's timestamp. If it doesn't, there was
+    // an undo or a rewind, so send the entire log.
+    const isCurrent = game.phase !== Phase.END && cursor !== undefined && log[cursor.lines - 1]?.timestamp === cursor.timestamp;
+    const start = isCurrent ? cursor.lines : 0;
+    const finalLine = log.at(-1);
+    return {
+      from: start,
+      messages: this.linesFor(playerId, game, log.slice(start)),
+      cursor: finalLine === undefined ? undefined : {lines: log.length, timestamp: finalLine.timestamp},
+    };
   }
 
   public getLogsForGameEnd(game: IGame): Array<string> {
@@ -81,7 +103,7 @@ export class GameLogs {
       throw new Error('Game is not over');
     }
 
-    return visibleLog(game.gameLog, game.rewinds).filter((message) => message !== undefined && message !== null).map((message) => Log.applyData(message, (datum: LogMessageData) => {
+    return this.shownLog(game).map((message) => Log.applyData(message, (datum: LogMessageData) => {
       if (datum.type === undefined || datum.value === undefined) {
         return '';
       }

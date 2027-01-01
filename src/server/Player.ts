@@ -74,7 +74,7 @@ import {TRSource} from '../common/cards/TRSource';
 import {IParty} from './turmoil/parties/IParty';
 import {newStandardDraft} from './Draft';
 import {Message} from '../common/logs/Message';
-import {AuthUserId, toAuthUserId} from '@/server/server/auth/AuthUser';
+import {SeatOwner, toSeatOwner} from '@/server/server/auth/Account';
 import {AlliedParty} from '../common/turmoil/Types';
 import {PlayedCards} from './cards/PlayedCards';
 import {From} from './logs/From';
@@ -185,7 +185,7 @@ export class Player implements IPlayer {
   public totalDelegatesPlaced: number = 0;
   public globalParameterSteps: Record<GlobalParameter, number> = {...DEFAULT_GLOBAL_PARAMETER_STEPS};
 
-  public user?: AuthUserId;
+  public owner?: SeatOwner;
   public inputRequestedAt?: number;
   public requestId?: string;
   public clock: Clock = new Clock();
@@ -280,14 +280,6 @@ export class Player implements IPlayer {
   public setup(game: IGame) {
     this.game = game;
     (this.opponents as Array<IPlayer>).push(...game.playersPlusMarsBot.filter((p) => p !== this));
-  }
-
-  public setStock(stock: Stock): void {
-    this.stock = stock;
-  }
-
-  public setProduction(production: Production): void {
-    this.production = production;
   }
 
   /**
@@ -1841,7 +1833,7 @@ export class Player implements IPlayer {
   public serialize(): SerializedPlayer {
     const result: SerializedPlayer = {
       id: this.id,
-      user: this.user,
+      owner: this.owner,
       // Used only during set-up
       pickedCorporationCard: this.pickedCorporationCard?.name,
       // Terraforming Rating
@@ -1989,7 +1981,7 @@ export class Player implements IPlayer {
     player.colonies.usedTradeFleets = d.tradesThisGeneration;
     player.turmoilPolicyActionUsed = d.turmoilPolicyActionUsed;
     player.politicalAgendasActionUsedCount = d.politicalAgendasActionUsedCount;
-    player.user = d.user === undefined ? undefined : toAuthUserId(d.user);
+    player.owner = d.owner === undefined ? undefined : toSeatOwner(d.owner);
 
     // Rebuild removed from play cards (Playwrights, Odyssey)
     player.removedFromPlayCards = cardsFromJSON(d.removedFromPlayCards);
@@ -2045,5 +2037,13 @@ export class Player implements IPlayer {
     const cb = typeof(input) === 'function' ? input : () => input;
     const action = new SimpleDeferredAction(this, cb, priority);
     this.game.defer(action);
+  }
+
+  public setStock(stock: Stock): void {
+    this.stock = stock;
+  }
+
+  public setProduction(production: Production): void {
+    this.production = production;
   }
 }

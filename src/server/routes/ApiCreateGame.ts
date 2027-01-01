@@ -21,11 +21,10 @@ import {CEO_CARDS_DEALT_PER_PLAYER, MAX_PLAYER_NAME_LENGTH} from '../../common/c
 import {hasNegativeEscapeVelocityOption, sanitizeEscapeVelocityOptions} from '../../common/game/escapeVelocity';
 import {CardName} from '@/common/cards/CardName';
 import {modularMABlocksMarsBot} from '@/common/automa/MarsBotBoards';
-import {MARSBOT_BOARD_CHOICES} from '@/common/automa/MarsBotLimits';
 import {Difficulty} from '@/common/automa/AutomaTypes';
 import {moveIntoAutomaBucket} from '@/common/automa/legacyAutomaOptions';
 import {AutomaGameSetup} from '../automa/AutomaGameSetup';
-import {intersection, isObject} from '@/common/utils/utils';
+import {inplaceRemove, isObject} from '@/common/utils/utils';
 import {StrongRandom} from '@/common/utils/Random';
 import {BoardName} from '@/common/boards/BoardName';
 import {validateCustomMA} from '@/common/ma/CustomMA';
@@ -33,6 +32,7 @@ import {RandomMAOptionType} from '@/common/ma/RandomMAOptionType';
 import {isCompatible} from '@/server/ma/MAManifest';
 import {milestoneManifest} from '@/server/milestones/Milestones';
 import {awardManifest} from '@/server/awards/Awards';
+import {settingsMarsBotCannotPlay} from '@/common/game/validateNewGameConfig';
 
 function parseQuotaConfig(struct: unknown): QuotaConfig {
   if (!isObject(struct)) {
@@ -89,14 +89,15 @@ function getQuotaConfigs(): Array<QuotaConfig> {
 function validateCustomLists(config: NewGameConfig): void {
   const playerCount = config.players.length;
 
-  function validateList(list: ReadonlyArray<unknown> | undefined, perPlayerCount: number, type: string): void {
-    if (list === undefined) {
+  function validateList(list: Array<CardName> | undefined, perPlayerCount: number, type: string): void {
+    if (list === undefined || list.length === 0) {
       return;
     }
     const required = playerCount * perPlayerCount;
-    // Mons Insurance never reaches the deck of a MarsBot game.
-    const dealt = config.automa?.enabled === true ? list.filter((name) => name !== CardName.MONS_INSURANCE) : list;
-    if (list.length > 0 && dealt.length < required) {
+    if (config.automa?.enabled === true) {
+      inplaceRemove(list, CardName.MONS_INSURANCE);
+    }
+    if (list.length < required) {
       throw RouteError.badRequest(`Must select at least ${required} ${type}`);
     }
   }
@@ -136,6 +137,10 @@ function validate(config: NewGameConfig): void {
   }
   if (![undefined, ...Object.values(Difficulty)].includes(config.automa?.difficulty)) {
     throw RouteError.badRequest('MarsBot\'s difficulty is easy, normal, hard or brutal');
+  }
+  const notPlayable = settingsMarsBotCannotPlay(config);
+  if (notPlayable.length > 0) {
+    throw RouteError.badRequest('MarsBot cannot play with: ' + notPlayable.join(', '));
   }
   if (config.players.some((p) => typeof p.name === 'string' && p.name.length > MAX_PLAYER_NAME_LENGTH)) {
     throw RouteError.badRequest(`Player names can have at most ${MAX_PLAYER_NAME_LENGTH} characters`);
@@ -225,7 +230,7 @@ function toGameOptions(config: NewGameConfig, boardName: BoardName): GameOptions
 /** Picks one of the config's boards at random. A MarsBot game draws from those MarsBot can play, or gets Tharsis. */
 function pickBoard(config: NewGameConfig): BoardName {
   const boards = config.automa?.enabled === true ?
-    intersection(config.boards, MARSBOT_BOARD_CHOICES).filter((name) => !modularMABlocksMarsBot(name, config)) :
+    config.boards.filter((name) => !modularMABlocksMarsBot(name, config)) :
     config.boards;
   return boards[Math.floor(Math.random() * boards.length)] ?? BoardName.THARSIS;
 }
@@ -257,11 +262,8 @@ async function createGame(config: NewGameConfig): Promise<IGame> {
   const firstPlayerId = players[firstPlayerIdx].id;
   const boardName = pickBoard(config);
   const gameOptions = toGameOptions(config, boardName);
-  if (gameOptions.automa.enabled) {
-    AutomaGameSetup.sanitizeGameOptions(gameOptions);
-    if (gameOptions.randomMA === RandomMAOptionType.MANUAL) {
-      validateMarsBotGoals(gameOptions);
-    }
+  if (gameOptions.automa.enabled && gameOptions.randomMA === RandomMAOptionType.MANUAL) {
+    validateMarsBotGoals(gameOptions);
   }
 
   if (gameOptions.clonedGamedId !== undefined && !gameOptions.clonedGamedId.startsWith('#')) {

@@ -50,6 +50,8 @@
       />
       <AdminHome v-else-if="screen === 'admin'" />
       <LoginHome v-else-if="screen === 'login-home'" />
+      <MyAccount v-else-if="screen === 'my-account'" />
+      <MyGames v-else-if="screen === 'my-games'" />
       <Help v-else-if="screen === 'help'" />
     </div>
     <div class="notice" v-i18n>
@@ -70,6 +72,8 @@ const GameHome = defineAsyncComponent(() => import('@/client/components/GameHome
 const GamesOverview = defineAsyncComponent(() => import('@/client/components/GamesOverview.vue'));
 const Help = defineAsyncComponent(() => import('@/client/components/help/Help.vue'));
 const LoginHome = defineAsyncComponent(() => import('@/client/components/auth/LoginHome.vue'));
+const MyAccount = defineAsyncComponent(() => import('@/client/components/auth/MyAccount.vue'));
+const MyGames = defineAsyncComponent(() => import('@/client/components/auth/MyGames.vue'));
 const LoadGameForm = defineAsyncComponent(() => import('@/client/components/LoadGameForm.vue'));
 const PlayerHome = defineAsyncComponent(() => import('@/client/components/PlayerHome.vue'));
 const SpectatorHome = defineAsyncComponent(() => import('@/client/components/SpectatorHome.vue'));
@@ -101,6 +105,8 @@ type Screen = 'admin' |
             'help' |
             'load' |
             'login-home' |
+            'my-account' |
+            'my-games' |
             'player-home' |
             'replay' |
             'spectator-home' |
@@ -169,6 +175,8 @@ export default defineComponent({
     Help,
     AdminHome,
     LoginHome,
+    MyAccount,
+    MyGames,
     ReplayScreen,
   },
   computed: {
@@ -381,6 +389,10 @@ export default defineComponent({
       app.screen = 'admin';
     } else if (currentPathname === paths.LOGIN) {
       app.screen = 'login-home';
+    } else if (window.location.pathname === '/' + paths.ME) {
+      app.screen = 'my-account';
+    } else if (window.location.pathname === '/' + paths.ME_GAMES) {
+      app.screen = 'my-games';
     } else {
       app.screen = 'start-screen';
     }

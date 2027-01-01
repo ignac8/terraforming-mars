@@ -41,5 +41,9 @@
     "When you raise temperature, gain 3:r:megacredits: per step raised": "Quando alzi la Temperatura guadagni 3 M€ per ogni livello alzato",
     "Convert 6:r:heat: into temperature": "Converti 6 Calore in un livello di Temperatura",
     "When you place a tile, gain 2:r:heat:": "Quando piazzi una tessera guadagni 2 Calore",
-  "Allow undo": "Permetti annulla"
+  "Allow undo": "Permetti annulla",
+  "${0} acted as World Government and increased Venus scale": "${0} ha agito come Governo Mondiale e ha incrementato Venere",
+  "${0} acted as World Government and placed an ocean": "${0} ha agito come Governo Mondiale e ha posizionato una tessera Oceano",
+  "${0} acted as World Government and increased oxygen level": "${0} ha agito come Governo Mondiale e ha incrementato il livello di Ossigeno",
+  "${0} acted as World Government and increased temperature": "${0} ha agito come Governo Mondiale e ha incrementato la Temperatura"
 }

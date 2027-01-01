@@ -106,6 +106,7 @@ const NO_ERRORS: ValidationErrors = {
   invalidCustomMA: '',
   milestonesMissingExpansions: false,
   awardsMissingExpansions: false,
+  notPlayableByMarsBot: [],
 };
 
 function helpers(
@@ -172,6 +173,7 @@ describe('validateNewGameConfig', () => {
     expect(validate({players: players(1), expansions}).soloWithoutCorporateEra).is.true;
     expect(validate({players: players(2), expansions}).soloWithoutCorporateEra).is.false;
     expect(validate({players: players(1)}).soloWithoutCorporateEra).is.false;
+    expect(validate({players: players(1), expansions, automa: {enabled: true, difficulty: Difficulty.NORMAL}}).soloWithoutCorporateEra).is.false;
   });
 
   it('infinite energy bug', () => {
@@ -374,4 +376,24 @@ describe('validateNewGameConfig', () => {
       data: [{type: LogMessageDataType.RAW_STRING, value: '5'}],
     });
   });
+
+  for (const run of [
+    {setting: {}, expected: []},
+    {setting: {boards: [BoardName.HELLAS, BoardName.ARABIA_TERRA]}, expected: ['Arabia Terra']},
+    {setting: {expansions: {...newGameConfig().expansions, venus: true, extras: true}}, expected: ['Extras']},
+    {setting: {solarPhaseOption: true}, expected: ['World Government Terraforming']},
+    {setting: {altVenusBoard: true}, expected: ['Alt. Venus Board']},
+    {setting: {requiresVenusTrackCompletion: true}, expected: ['Mandatory Venus Terraforming']},
+    {setting: {politicalAgendasExtension: 'Chairman'}, expected: ['Agendas']},
+    {setting: {draftVariant: true, initialDraft: true, twoCorpsVariant: true}, expected: []},
+    {setting: {randomMA: RandomMAOptionType.LIMITED, modularMA: true}, expected: []},
+    {setting: {soloTR: true}, expected: ['63 TR solo mode']},
+  ] as const) {
+    it('names what MarsBot cannot play, ' + JSON.stringify(run), () => {
+      const config = {players: players(1), boards: [BoardName.THARSIS], ...run.setting} as Partial<NewGameConfig>;
+
+      expect(validate({...config, automa: marsBot()}).notPlayableByMarsBot).deep.eq(run.expected);
+      expect(validate(config).notPlayableByMarsBot).is.empty;
+    });
+  }
 });
